@@ -18,7 +18,7 @@ type ConversationLookup = { conversationId: string | null; history: ChatHistoryE
 async function loadConversationHistory(conversationId: string): Promise<ChatHistoryEntry[]> {
   if (!supabaseAdmin) return [];
 
-  const { data, error } = await supabaseAdmin
+  const { data, error, status } = await supabaseAdmin
     .from('chat_messages')
     .select('role, content, created_at, is_fallback, failure_mode')
     .eq('conversation_id', conversationId)
@@ -26,7 +26,7 @@ async function loadConversationHistory(conversationId: string): Promise<ChatHist
     .limit(HISTORY_MSG_LIMIT);
 
   if (error || !data) {
-    console.warn('Discord: failed to load conversation history:', safeErrorFields(error));
+    console.warn('Discord: failed to load conversation history:', safeErrorFields(error, status));
     return [];
   }
 
@@ -53,14 +53,14 @@ export async function loadConversationForReply(
   const refId = message.reference?.messageId;
   if (!refId) return { conversationId: null, history: [] };
 
-  const { data: refMsg, error: refErr } = await supabaseAdmin
+  const { data: refMsg, error: refErr, status: refStatus } = await supabaseAdmin
     .from('chat_messages')
     .select('id, conversation_id')
     .eq('discord_message_id', refId)
     .maybeSingle();
 
   if (refErr) {
-    console.warn('Discord: failed to look up reply-parent message:', safeErrorFields(refErr));
+    console.warn('Discord: failed to look up reply-parent message:', safeErrorFields(refErr, refStatus));
     return { conversationId: null, history: [] };
   }
   if (!refMsg?.conversation_id) return { conversationId: null, history: [] };
@@ -90,7 +90,7 @@ export async function loadRecentConversation(authorDiscordId: string): Promise<C
   if (!supabaseAdmin) return { conversationId: null, history: [] };
 
   const since = new Date(Date.now() - RECENT_CONVERSATION_WINDOW_MS).toISOString();
-  const { data: conv, error: convErr } = await supabaseAdmin
+  const { data: conv, error: convErr, status: convStatus } = await supabaseAdmin
     .from('chat_conversations')
     .select('id')
     .eq('platform', PLATFORM_DISCORD)
@@ -101,7 +101,7 @@ export async function loadRecentConversation(authorDiscordId: string): Promise<C
     .maybeSingle();
 
   if (convErr) {
-    console.warn('Discord: recent-conversation lookup failed:', safeErrorFields(convErr));
+    console.warn('Discord: recent-conversation lookup failed:', safeErrorFields(convErr, convStatus));
     return { conversationId: null, history: [] };
   }
   if (!conv) return { conversationId: null, history: [] };

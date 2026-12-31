@@ -47,7 +47,7 @@ export async function getABTestById(testId: string): Promise<ABTest | null> {
 
 export async function createABTest(name: string, target: ABTestTarget, variants: ABVariant[]): Promise<ABTest | null> {
   if (!supabaseAdmin) return null;
-  const { data, error } = await writeAnswer(supabaseAdmin
+  const { data, error, status } = await writeAnswer(supabaseAdmin
     .from('ab_tests')
     .insert({ name, target, variants })
     .select()
@@ -56,7 +56,7 @@ export async function createABTest(name: string, target: ABTestTarget, variants:
       throw error;
     });
   if (error) {
-    console.error('Failed to create AB test:', safeErrorFields(error));
+    console.error('Failed to create AB test:', safeErrorFields(error, status));
     return null;
   }
   return data;
@@ -111,10 +111,10 @@ export async function getABTestResults(test: ABTest): Promise<ABTestResults | nu
   if (!supabaseAdmin) return null;
 
   // Aggregate server-side. Supabase's default 1000-row limit can silently truncate .select() results.
-  const { data: rows, error } = await supabaseAdmin
+  const { data: rows, error, status } = await supabaseAdmin
     .rpc('get_ab_test_counts', { p_test_id: test.id });
   if (error) {
-    console.error('Failed to fetch AB event counts:', safeErrorFields(error));
+    console.error('Failed to fetch AB event counts:', safeErrorFields(error, status));
     return null;
   }
 

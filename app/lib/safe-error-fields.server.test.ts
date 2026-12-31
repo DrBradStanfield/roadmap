@@ -17,6 +17,13 @@ describe('US-15 AC7e: safeErrorFields', () => {
     expect(safeErrorFields({ code: 'email_exists', status: 422 })).toEqual({ code: 'email_exists', status: 422 });
   });
 
+  it('takes the status of a database reply beside its error, keeps the name, and shows no status of 0', () => {
+    expect(safeErrorFields({ code: '57014' }, 500)).toEqual({ code: '57014', status: 500 });
+    expect(safeErrorFields(new TypeError('x'), 504)).toEqual({ name: 'TypeError', code: 'unknown', status: 504 });
+    for (const none of [0, undefined]) expect(safeErrorFields({ code: '' }, none)).toEqual({ code: 'unknown' });
+    expect(safeErrorFields({ status: 422 }, 0)).toEqual({ code: 'unknown', status: 422 });
+  });
+
   it('issue #927: refuses an all-digit code longer than a SQLSTATE, the shape of a Shopify customer id', () => {
     expect(safeErrorFields({ code: '7012345678901' })).toEqual({ code: 'unknown' });
     expect(safeErrorFields({ code: '123456' })).toEqual({ code: 'unknown' });
@@ -68,6 +75,7 @@ describe('US-15 AC7e (issue #928): server logs name an error by safeErrorFields 
 
 // These also keep an error's text out of thrown words, Sentry extras and the browser console.
 const CODE_ONLY = [
+  'app/lib/chat-purge-cron.server.ts',
   'app/lib/product-events.server.ts',
   'app/lib/youtube-bot-store.server.ts',
   'app/lib/discord-bot-persist.server.ts',

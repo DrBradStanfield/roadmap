@@ -38,7 +38,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
 
   if (!conversationId && !p.silent) {
     const title = generateTitle(p.userMessage);
-    const { data: conv, error: convErr } = await supabaseAdmin
+    const { data: conv, error: convErr, status: convStatus } = await supabaseAdmin
       .from('chat_conversations')
       .insert({
         user_id: DISCORD_BOT_PROFILE_ID,
@@ -51,7 +51,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
     if (convErr || !conv) {
       Sentry.captureException(new Error('Discord: failed to create conversation'), {
         tags: { platform: PLATFORM_DISCORD },
-        extra: { dbError: safeErrorFields(convErr) },
+        extra: { dbError: safeErrorFields(convErr, convStatus) },
       });
       return;
     }
@@ -59,7 +59,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   }
 
   // Save the user message first to keep the thread in chronological order.
-  const { error: userErr } = p.silent ? { error: null } : await supabaseAdmin
+  const { error: userErr, status: userStatus } = p.silent ? { error: null, status: 0 } : await supabaseAdmin
     .from('chat_messages')
     .insert({
       conversation_id: conversationId,
@@ -71,14 +71,14 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   if (userErr) {
     Sentry.captureException(new Error('Discord: failed to save user message'), {
       tags: { platform: PLATFORM_DISCORD },
-      extra: { dbError: safeErrorFields(userErr), conversationId },
+      extra: { dbError: safeErrorFields(userErr, userStatus), conversationId },
     });
   }
 
   // Replies to the first Discord message find this conversation via discord_message_id.
   const firstSentId = p.assistantDiscordMessageIds[0] ?? null;
   const assistantMessageId = p.silent ? null : crypto.randomUUID();
-  const { error: asstErr } = !assistantMessageId ? { error: null } : await supabaseAdmin
+  const { error: asstErr, status: asstStatus } = !assistantMessageId ? { error: null, status: 0 } : await supabaseAdmin
     .from('chat_messages')
     .insert(answerRow({
       id: assistantMessageId,
@@ -91,13 +91,13 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   if (asstErr) {
     Sentry.captureException(new Error('Discord: failed to save assistant message'), {
       tags: { platform: PLATFORM_DISCORD },
-      extra: { dbError: safeErrorFields(asstErr), conversationId },
+      extra: { dbError: safeErrorFields(asstErr, asstStatus), conversationId },
     });
     return;
   }
 
   // When the match event points to an assistant row, save that row first.
-  const { error: evtErr } = await supabaseAdmin
+  const { error: evtErr, status: evtStatus } = await supabaseAdmin
     .from('chat_match_events')
     .insert(matchEventRow({
       messageId: assistantMessageId,
@@ -119,7 +119,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   if (evtErr) {
     Sentry.captureException(new Error('Discord: match-event insert failed'), {
       tags: { platform: PLATFORM_DISCORD },
-      extra: { dbError: safeErrorFields(evtErr), messageId: assistantMessageId },
+      extra: { dbError: safeErrorFields(evtErr, evtStatus), messageId: assistantMessageId },
     });
   }
 

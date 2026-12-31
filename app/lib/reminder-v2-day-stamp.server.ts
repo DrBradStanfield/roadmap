@@ -1,14 +1,14 @@
 import { requireAdmin } from './reminder-v2.server';
-import { safeErrorFields } from './safe-error-fields.server';
+import { safeErrorWords } from './safe-error-fields.server';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 async function readRow(id: string): Promise<{ stamp: string | null; off: boolean }> {
-  const { data, error } = await requireAdmin()
+  const { data, error, status } = await requireAdmin()
     .from('reminder_optin_v2')
     .select('attempting_on, schedule')
     .eq('id', id)
     .maybeSingle();
-  if (error) throw new Error(`reminder_optin_v2 day-stamp read failed: ${safeErrorFields(error).code}`);
+  if (error) throw new Error(`reminder_optin_v2 day-stamp read failed: ${safeErrorWords(error, status)}`);
   if (!data) throw new Error('reminder_optin_v2 day-stamp: row gone');
   return { stamp: (data.attempting_on as string | null) ?? null, off: (data.schedule as unknown[]).length === 0 };
 }
@@ -24,12 +24,12 @@ export async function stampReminderDay(id: string, today: string): Promise<'stam
 
   // Guard the update so a late write cannot move a later stamp back.
   // PostgREST needs a separate read here. Do not chain .select().
-  const { error } = await requireAdmin()
+  const { error, status } = await requireAdmin()
     .from('reminder_optin_v2')
     .update({ attempting_on: today })
     .eq('id', id)
     .or(`attempting_on.is.null,attempting_on.lt.${today}`);
-  if (error) throw new Error(`reminder_optin_v2 day-stamp write failed: ${safeErrorFields(error).code}`);
+  if (error) throw new Error(`reminder_optin_v2 day-stamp write failed: ${safeErrorWords(error, status)}`);
 
   const after = await readRow(id);
   if (after.off) return 'switched-off';
