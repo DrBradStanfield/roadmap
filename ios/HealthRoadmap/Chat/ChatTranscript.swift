@@ -112,7 +112,7 @@ extension ChatLine {
         for run in string.runs {
             guard let link = run.link, !link.isSourceLink else { continue }
             let words = String(string[run.range].characters)
-            if link.absoluteString == "mailto:" + words, words.wholeMatch(of: #/[^\s?,;@]+@[^\s?,;@]+/#) != nil { continue }
+            if link.absoluteString == "mailto:" + words, words.wholeMatch(of: #/[^\s?,;@%&]+@[^\s?,;@%&]+/#) != nil { continue }
             string[run.range].link = nil
         }
         return string

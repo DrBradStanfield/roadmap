@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, and About you and a test's page change it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you and a test's page change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 
@@ -38,6 +38,14 @@ writer can share the file without a save being lost; the cloud session's `phoneW
 comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
 (`kept`); a draft that must outlive a screen goes in a ViewModel.
 
+## Deleting everything
+
+`Eraser` holds where "Delete all my data" is (`Erase`, changed only by its `transition`), one for every window, beside the store.
+`EraseTurn` is the store's turn that does it: the engine makes the empty record and says when a file is not one, and the
+first run's mark and the unit choices go before the file is replaced. The bytes the turn read are compared again under the file's lock.
+`RecordStore.erasures` tells every model that holds something of the record to drop it, whoever erased it. A new model that
+holds a page, a draft or a value must collect it. The words are `eraseWords` in `shared-constants.json`.
+
 ## What a person types
 
 `entry/` holds the one path a typed answer takes to the record. A `Turn` says where it is (`Entry`), and changes only by
@@ -68,7 +76,7 @@ Kotlin holds three rules, two checks and some words that health-core or the iPho
 which addresses are links, and which rows are blood pressure and Lp(a). `ValueWords` holds the iPhone's words on a test's
 page. `SharedWords` holds four of health-core's, and the iPhone's for a record that will not open, the
 welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
-title My health, Loading, and the sentence for when nothing can be shown. Chart colours and the words of the questions
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions and those of Delete
 are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
 
 `HealthSpeedTest` logs its times under `HealthSpeed`.

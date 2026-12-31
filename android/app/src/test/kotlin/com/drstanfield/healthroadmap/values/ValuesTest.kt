@@ -43,6 +43,17 @@ class ValuesTest {
 
     private fun sheet(entry: Entry = Entry.Waiting(), revision: Int = 5, text: String = "80.25", day: LocalDate = today, over: Shown = shown) = ValueSheet(over, day, text, turn = Turn(revision, entry))
 
+    /** US-83 AC8. */
+    @Test
+    fun anEraseClosesWhateverIsOpenAndNoLateAnswerOpensItAgain() {
+        val closed = Values.Idle(revision = 5)
+        val open = listOf(Values.Idle("No.", "weight", 5), Values.Removing(removal, 5), Values.Changing("weight", 5), Values.Open(sheet()), Values.Open(sheet(Entry.Saving)), Values.Open(sheet(Entry.Occupied(correct))))
+        for (state in open) assertEquals("$state", closed to null, transition(state, ValuesEvent.Erased))
+        for (late in listOf(ValuesEvent.Asked(Answered(5, good)), ValuesEvent.Asked(Failed("No.", null, correct)), ValuesEvent.Asked(UnitLanded(shown, null)), ValuesEvent.Landed("No."))) {
+            assertEquals("$late", closed to null, transition(closed, late))
+        }
+    }
+
     @Test
     fun everySheetAnswersEveryEvent() {
         val events = listOf(

@@ -96,8 +96,12 @@ class RemovalTest {
     fun aValueOfAnErasedRecordIsNotRemoved() {
         val identity = { record: String -> changed(record, "meta") { JsonObject(it.jsonObject + ("erasedAt" to JsonPrimitive("2026-12-01T00:00:00.000Z"))) } }
         run.open()
+        val first = run.remove("weight", day("weight"))
         ask("weight", day("weight"))
         run.eraseElsewhere()
+        confirm()
+        run.isDropped()
+        run.send(first)
         confirm()
         assertEquals(changedWords, said)
         assertEquals(stored(StoreStage.sample, "weight").count { it.status == "active" }, rows("weight").count { it.status == "active" })

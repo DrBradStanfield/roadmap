@@ -48,6 +48,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
 
+    val eraser = Eraser(::erase)
+
     init {
         CoroutineScope(Dispatchers.IO).launch {
             open()
@@ -135,6 +137,21 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         if (drawn is Landed) return written(file.create(text), drawn.record, null)
         send(FoundNone)
         return SaveResult.NotSaved()
+    }
+
+    /** Every save asked for before it lands first and is erased with the rest. One asked for after it names the older erase, and is refused. */
+    private suspend fun erase(ask: RunErase): EraseEvent = turn {
+        if (!::engine.isInitialized) return@turn EraseEvent.Ended(EraseOutcome.NotRead)
+        val before = open
+        send(SaveBegan)
+        val erased = attempt {
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+        } ?: Erased(EraseOutcome.NotSaved)
+        when {
+            erased.record != null -> send(StoreEvent.Erased(erased.record))
+            before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
+        }
+        erased.answer
     }
 
     /** Answered after every save asked for before it. */
@@ -248,12 +265,12 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     private suspend fun newRecord(): String? {
         val now = Instant.now()
-        val locale = Locale.getDefault()
-        val zone = ZoneId.systemDefault().id
-        val made = engine.newRecord(now, locale, zone) ?: return null
-        val units = engine.phoneUnitSystem(locale, zone) ?: return made
+        val made = engine.newRecord(now, Locale.getDefault(), ZoneId.systemDefault().id) ?: return null
+        val units = phoneUnits() ?: return made
         return engine.edit(made, EngineEdit.Units(units), Seen("", 0, units, "", emptyMap()), now).valueOrNull()?.record
     }
+
+    private suspend fun phoneUnits(): String? = engine.phoneUnitSystem(Locale.getDefault(), ZoneId.systemDefault().id)
 
     private fun send(event: StoreEvent) {
         shown.value = transition(shown.value, event)
