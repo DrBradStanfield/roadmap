@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.values
 
+import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.health.MeasureRead
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.record.StoreStage
@@ -13,6 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** US-83 AC5. Which unit a typed number is read in. */
@@ -26,6 +29,8 @@ class ValuesUnitsTest {
     }
 
     private fun active(test: String) = stored(run.text, test).filter { it.status == "active" }
+
+    private fun tapped(page: MeasureRead, to: String) = ValuesEvent.UnitTapped(Shown(page.row, null, page.seen), to)
 
     @Test
     fun aNumberIsReadInTheUnitsShownInBothSystems() {
@@ -41,8 +46,8 @@ class ValuesUnitsTest {
         run.save()
         assertEquals(2.586, active("ldl").single { it.day == "2026-10-28" }.value, 0.01)
 
-        run.send(ValuesEvent.UnitTapped(run.page("weight").row, "si"))
-        assertEquals(Values.Idle(revision = onMain { (run.model.state as Values.Idle).revision }), onMain { run.model.state })
+        run.send(tapped(run.page("weight"), "si"))
+        assertNull(onMain { (run.model.state as Values.Idle).words })
         run.sheet("weight", correcting = today)
         assertEquals("81.6" to "kg", run.shown.shown.run { now to unit })
         run.type("82")
@@ -90,7 +95,7 @@ class ValuesUnitsTest {
         assertEquals(listOf("mg/dL", "20", null), listOf(run.shown.shown.unit, run.shown.text, run.words))
         run.save()
         assertEquals("kept in the unit the record holds", listOf(50.0 to "nmol/L"), active("lpa").filter { it.day == today }.map { it.value to it.unit })
-        run.send(ValuesEvent.UnitTapped(run.page("lpa").row, "nmol/L"))
+        run.send(tapped(run.page("lpa"), "nmol/L"))
         assertEquals("nmol/L", run.page("lpa").row.unit)
     }
 
@@ -98,7 +103,7 @@ class ValuesUnitsTest {
     fun aUnitThatCannotBeKeptSaysSo() {
         run.open()
         run.disk.choicesFail = true
-        run.send(ValuesEvent.UnitTapped(run.page("weight").row, "conventional"))
+        run.send(tapped(run.page("weight"), "conventional"))
         assertEquals(SharedWords.NOT_SAVED, onMain { (run.model.state as Values.Idle).words })
         assertEquals("kg", run.page("weight").row.unit)
     }
@@ -113,5 +118,58 @@ class ValuesUnitsTest {
         assertEquals("kg", run.shown.shown.unit)
         run.save()
         assertEquals(80.0, active("weight").last().value, 0.0)
+    }
+
+    @Test
+    fun aSheetWhoseLipoproteinAUnitChangedElsewhereIsRefused() {
+        run.open()
+        run.sheet("lpa")
+        run.type("20")
+        runBlocking { run.store.save(EngineEdit.LpaUnit("mg/dL"), run.shown.shown.seen) }
+        val before = run.text
+        run.save()
+        assertEquals(listOf("nmol/L", "20"), listOf(run.shown.shown.unit, run.shown.text))
+        assertEquals("Your Lp(a) unit changed while this was open, so this was not saved. Close this and enter the value again.", run.words)
+        assertEquals(before, run.text)
+    }
+
+    @Test
+    fun aLipoproteinAUnitChosenBeforeAnEraseIsNotWrittenAfterIt() {
+        val erased = "Your record changed while this was open, so this was not saved. Close this and enter the value again."
+        run.open()
+        run.sheet("lpa")
+        run.ask(ValueEvent.UnitTapped("mg/dL"))
+        run.ask(ValueEvent.UnitTapped("mg/L"))
+        assertEquals("a sheet can change it twice", listOf("mg/L", null), listOf(run.shown.shown.unit, run.words))
+        val page = run.page("lpa")
+        run.eraseElsewhere()
+        run.ask(ValueEvent.UnitTapped("nmol/L"))
+        val after = run.text
+        assertEquals(listOf(erased, "mg/L"), listOf(run.words, run.page("lpa").row.unit))
+        run.ask(ValueEvent.UnitTapped("nmol/L"))
+        assertEquals("and again", erased, run.words)
+        run.send(ValuesEvent.Closed)
+        run.send(tapped(page, "nmol/L"))
+        assertEquals("the page", erased, onMain { (run.model.state as Values.Idle).words })
+        assertEquals(after, run.text)
+    }
+
+    /** As on the iPhone once the box is left: more digits are no longer waited for. */
+    @Test
+    fun aNumberRefusedAtSaveIsOfferedTheOtherUnit() {
+        run.open()
+        run.sheet("creatinine")
+        run.type("1")
+        assertNull("more digits may come", run.words)
+        run.save()
+        assertEquals("conventional", (run.shown.turn.entry as Entry.Judged).answer?.offer?.unit)
+        assertTrue("${run.words}", "10" in run.words.orEmpty())
+        run.type("10")
+        assertEquals("typing goes on", null to true, run.words to run.shown.turn.canSave)
+        run.type("1")
+        run.save()
+        run.ask(ValueEvent.UnitTapped("conventional"))
+        run.save()
+        assertEquals(88.4, active("creatinine").single { it.day == today }.value, 0.1)
     }
 }

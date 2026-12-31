@@ -146,6 +146,24 @@ class ValuesModelTest {
         }
     }
 
+    /** The correction did reach the record, so the row it names is a mistake already. */
+    @Test
+    fun aCorrectionThatIsNotConfirmedSaysSoAndIsNeverMadeTwice() {
+        run.open()
+        run.sheet("weight", correcting = "2026-11-20")
+        run.type("81")
+        run.disk.folderSyncFails = true
+        run.save()
+        assertEquals(listOf("81", SharedWords.NOT_SAVED), listOf(run.shown.text, run.words))
+        run.disk.folderSyncFails = false
+        val after = run.text
+        run.save()
+        assertEquals("81", run.shown.text)
+        assertFalse(run.words.isNullOrEmpty())
+        assertEquals(after, run.text)
+        assertEquals(listOf(81.0), active("weight").filter { it.day == "2026-11-20" }.map { it.value })
+    }
+
     @Test
     fun aDoubleTapSavesOnce() {
         run.open()

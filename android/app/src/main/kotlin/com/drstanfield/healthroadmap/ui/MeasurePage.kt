@@ -39,6 +39,7 @@ import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.ValueWords
 import com.drstanfield.healthroadmap.health.counts
+import com.drstanfield.healthroadmap.health.id
 import com.drstanfield.healthroadmap.health.latest
 import com.drstanfield.healthroadmap.health.struck
 import com.drstanfield.healthroadmap.health.words
@@ -73,7 +74,7 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: Valu
             item("chart") { BandRow(Part.TOP) { ChartCard(read, listOfNotNull(tintOf(tints, row), colourOf(tints.diastolic))) } }
             item("unit") {
                 BandRow(Part.BOTTOM) {
-                    UnitRow(read.history.unit, unitMenu(read.row, read.seen, values.words.lpaUnits), values.ready) { values.send(ValuesEvent.UnitTapped(read.row, it)) }
+                    UnitRow(read.history.unit, unitMenu(read.row, read.seen, values.words.lpaUnits), values.ready) { values.send(ValuesEvent.UnitTapped(Shown(read.row, null, read.seen), it)) }
                 }
             }
         }
@@ -84,7 +85,7 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: Valu
         }
         if (rows.isNotEmpty() && read.row.takesOneNumber) item("how") { BandRow(Part.BARE) { Note(ValueWords.HOW_TO_CORRECT) } }
     }
-    (values.state as? Values.Idle)?.words?.let { NotSaved(it) { values.send(ValuesEvent.WordsRead) } }
+    (values.state as? Values.Idle)?.takeIf { it.row == row.id }?.words?.let { NotSaved(it) { values.send(ValuesEvent.WordsRead) } }
 }
 
 @Composable

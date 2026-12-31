@@ -82,22 +82,22 @@ class ValuesTest {
     @Test
     fun everyStateAnswersEveryEvent() {
         val events = listOf(
-            ValuesEvent.Opened(shown, today), ValuesEvent.Closed, ValuesEvent.UnitTapped(row, "conventional"), ValuesEvent.UnitLanded("No."),
+            ValuesEvent.Opened(shown, today), ValuesEvent.Closed, ValuesEvent.UnitTapped(shown, "conventional"), ValuesEvent.UnitLanded("No."),
             ValuesEvent.WordsRead, ValuesEvent.Asked(Saved(null)), ValuesEvent.Asked(Answered(5, good)), ValuesEvent.Asked(Failed("No.", null)),
         )
         val fresh = sheet(revision = 6, text = "")
-        val idle = Values.Idle("Last.", 5)
-        val switching = Values.Switching(5)
+        val idle = Values.Idle("Last.", "waist", 5)
+        val switching = Values.Switching("weight", 5)
         val open = Values.Open(sheet())
         val saving = Values.Open(sheet(Entry.Saving))
         val asking = Values.Open(sheet(Entry.Occupied(correct)))
         val closed = Values.Idle(revision = 5)
         val table = mapOf(
             idle to listOf(
-                Values.Open(fresh) to ValuesEffect.Ask(EntryEffect.Judge, fresh), idle to null, switching to ValuesEffect.SwitchUnits(row, "conventional"),
+                Values.Open(fresh) to ValuesEffect.Ask(EntryEffect.Judge, fresh), idle to null, switching to ValuesEffect.SwitchUnits(shown, "conventional"),
                 idle to null, closed to null, idle to null, idle to null, idle to null,
             ),
-            switching to events.map { if (it is ValuesEvent.UnitLanded) Values.Idle("No.", 5) to null else switching to null },
+            switching to events.map { if (it is ValuesEvent.UnitLanded) Values.Idle("No.", "weight", 5) to null else switching to null },
             open to events.map {
                 when (it) {
                     ValuesEvent.Closed -> closed to null
@@ -160,7 +160,8 @@ class ValuesTest {
         val open = Values.Open(sheet(Entry.Occupied(correct)))
         val things = listOf(
             open, ValuesEvent.Asked(TextChanged("80.25")), ValuesEvent.Asked(DayPicked(today)), ValuesEvent.Opened(shown, today),
-            ValuesEffect.Ask(EntryEffect.Replace(correct), open.sheet), ValuesEvent.UnitTapped(row, "si"), ValuesEffect.SwitchUnits(row, "si"),
+            ValuesEffect.Ask(EntryEffect.Replace(correct), open.sheet), ValuesEvent.UnitTapped(shown, "si"), ValuesEffect.SwitchUnits(shown, "si"),
+            Values.Switching("weight", 5), Values.Idle("No.", "weight", 5),
         )
         for (thing in things) for (part in listOf("80", "2026", "eight")) assertFalse("$thing", part in thing.toString())
         assertSame(shown, open.sheet.shown)

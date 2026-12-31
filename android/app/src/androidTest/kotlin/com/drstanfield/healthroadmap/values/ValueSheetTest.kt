@@ -241,18 +241,19 @@ class ValueSheetTest {
     }
 
     @Test
-    fun aUnitIsChosenFromTheMenuAndOneThatFailsSaysSo() {
+    fun aUnitIsChosenFromTheMenuAndOneThatFailsSaysSoOnItsOwnPage() {
         show()
-        openPage("Weight")
-        val unit = hasText("Unit") and hasClickAction()
+        openPage("LDL cholesterol")
         run.disk.choicesFail = true
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(unit)
-        stage.onNode(unit).performClick()
-        tap("US")
-        waitFor(hasText("Not saved"))
+        run.send(ValuesEvent.UnitTapped(run.page("weight").run { Shown(row, null, seen) }, "conventional"))
+        stage.onNodeWithText("Not saved").assertDoesNotExist()
+        goBack()
+        openPage("Weight")
         stage.onNodeWithText("That could not be saved.").fetchSemanticsNode()
         tap("OK")
         run.disk.choicesFail = false
+        val unit = hasText("Unit") and hasClickAction()
+        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(unit)
         stage.onNode(unit).performClick()
         tap("US")
         waitFor(hasText("lbs"))
