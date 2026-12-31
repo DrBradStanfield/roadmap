@@ -3,8 +3,8 @@
  * Labels must never carry results, values or reasoning.
  */
 import type { ScreeningInputs } from './types';
-import { getPostFollowupDueDate, getScreeningNextDueDate, isSex, SCREENING_FOLLOWUP_INFO } from './types';
-import { completedFollowupDue } from './followup-due';
+import { getScreeningNextDueDate, isSex, SCREENING_FOLLOWUP_INFO } from './types';
+import { completedFollowupDue, followupMonthCard } from './followup-due';
 import { AGREED_NOT_HAVING, SCREENING_REFS, followupRuns, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningScheduleLabels, type ScreeningId, type ScreeningRule } from './screening-rules';
 import type {
   MeasurementDates,
@@ -112,8 +112,6 @@ function screeningSchedule(
   // Outside the routine gate only a follow-up is left to remind of (Dr Brad's rule).
   const followupKeeps = (r: ScreeningRule, status: string | undefined, ...answers: [method: string | undefined, lastDate: string | undefined, result: string | undefined]) =>
     status !== AGREED_NOT_HAVING && followupRuns(r, age, sex, ...answers);
-  // Outside the routine gate, a completed, dated follow-up sets the reminder alone, as on its card.
-  const followupDue = (routine: boolean, after: Date | null, ...others: Array<Date | null>) => (!routine && after) || earliest(after, ...others);
 
   if ((takes(COLORECTAL) || followupKeeps(COLORECTAL, s.colorectalFollowupStatus, s.colorectalMethod, s.colorectalLastDate, s.colorectalResult))
     && s.colorectalMethod && s.colorectalMethod !== 'not_yet_started') {
@@ -124,17 +122,21 @@ function screeningSchedule(
   }
 
   if (takes(BREAST) && s.breastFrequency && s.breastFrequency !== 'not_yet_started') {
-    push(BREAST, s.breastFrequency, earliest(
-      getScreeningNextDueDate(s.breastLastDate, s.breastFrequency),
-      completedFollowupDue('breast', s.breastFrequency, s.breastResult, s.breastFollowupStatus, s.breastFollowupDate, s.breastLastDate),
-      followupDueDate(BREAST, s.breastResult, s.breastFollowupStatus, s.breastLastDate),
-    ));
+    const after = completedFollowupDue(BREAST, s);
+    if (!followupMonthCard('breast', s.breastResult, s.breastFollowupStatus, s.breastFollowupDate)) {
+      push(BREAST, s.breastFrequency, after ?? earliest(
+        getScreeningNextDueDate(s.breastLastDate, s.breastFrequency),
+        followupDueDate(BREAST, s.breastResult, s.breastFollowupStatus, s.breastLastDate),
+      ));
+    }
   }
 
   if ((takes(CERVICAL) || followupKeeps(CERVICAL, s.cervicalFollowupStatus, s.cervicalMethod, s.cervicalLastDate, s.cervicalResult))
     && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
-    push(CERVICAL, s.cervicalMethod, followupDue(takes(CERVICAL),
-      completedFollowupDue('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate),
+    const after = followupMonthCard('cervical', s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate)
+      ? getScreeningNextDueDate(s.cervicalLastDate, 12)
+      : completedFollowupDue(CERVICAL, s);
+    push(CERVICAL, s.cervicalMethod, !takes(CERVICAL) && after ? after : earliest(after,
       getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
       followupDueDate(CERVICAL, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalLastDate),
     ));
@@ -147,8 +149,8 @@ function screeningSchedule(
     SCREENING_REFS.lungSmoker(s) && (lungRoutine || followupKeeps(LUNG, s.lungFollowupStatus, s.lungScreening, s.lungLastDate, s.lungResult)) &&
     s.lungScreening && s.lungScreening !== 'not_yet_started'
   ) {
-    push(LUNG, s.lungScreening, followupDue(lungRoutine,
-      completedFollowupDue('lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate, s.lungLastDate),
+    const after = completedFollowupDue(LUNG, s);
+    push(LUNG, s.lungScreening, after ?? earliest(
       getScreeningNextDueDate(s.lungLastDate, s.lungScreening),
       followupDueDate(LUNG, s.lungResult, s.lungFollowupStatus, s.lungLastDate),
     ));
@@ -163,11 +165,10 @@ function screeningSchedule(
   ) {
     let due: Date | null;
     if (opensFollowup(DEXA, s.dexaResult)) {
-      const reviewed = getPostFollowupDueDate('dexa', 'dexa_scan', s.dexaResult, s.dexaFollowupStatus, s.dexaFollowupDate);
-      const fromScan = getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan');
-      const reviewIsOlder = !!reviewed && s.dexaFollowupDate!.slice(0, 7) < s.dexaLastDate.slice(0, 7);
-      due = reviewed ? (reviewIsOlder ? fromScan : reviewed)
-        : earliest(fromScan, followupDueDate(DEXA, s.dexaResult, s.dexaFollowupStatus, s.dexaLastDate));
+      due = completedFollowupDue(DEXA, s) ?? earliest(
+        getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan'),
+        followupDueDate(DEXA, s.dexaResult, s.dexaFollowupStatus, s.dexaLastDate),
+      );
     } else {
       due = getScreeningNextDueDate(s.dexaLastDate, s.dexaResult === 'osteopenia' ? 'dexa_osteopenia' : 'dexa_normal');
     }

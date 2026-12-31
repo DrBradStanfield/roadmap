@@ -1,5 +1,5 @@
-import { opensFollowup, postFollowupIntervals, ruleOf, type ScreeningId } from './screening-rules';
-import type { Suggestion } from './types';
+import { opensFollowup, postFollowupIntervals, readScreening, ruleOf, type ScreeningId, type ScreeningRule } from './screening-rules';
+import type { ScreeningInputs, Suggestion } from './types';
 
 // Months after completed follow-up, keyed by "{screeningType}_{method}".
 // Colorectal defaults to 36 months when the report gives no follow-up time.
@@ -33,10 +33,15 @@ export function followupMonthCard(type: ScreeningId, result: string | undefined,
   };
 }
 
-// For the reminder: until the month is given, 12 months after the test.
-export function completedFollowupDue(type: ScreeningId, method: string | undefined, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined, lastDate: string | undefined): Date | null {
-  return followupMonthCard(type, result, followupStatus, followupDate) ? getScreeningNextDueDate(lastDate, 12)
-    : getPostFollowupDueDate(type, method, result, followupStatus, followupDate);
+// Brad, 2026-12-31: a completed review before the newest DEXA scan no longer sets the next date.
+export function completedFollowupDue(rule: ScreeningRule, s: ScreeningInputs): Date | null {
+  const { id, choice, result } = rule;
+  const after = getPostFollowupDueDate(id, readScreening(s, choice.key), result && readScreening(s, result.key),
+    readScreening(s, `${id}_followup_status`), readScreening(s, `${id}_followup_date`));
+  if (id === 'dexa' && after && s.dexaFollowupDate && s.dexaLastDate && s.dexaFollowupDate.slice(0, 7) < s.dexaLastDate.slice(0, 7)) {
+    return getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan');
+  }
+  return after;
 }
 
 // Screening intervals in months.

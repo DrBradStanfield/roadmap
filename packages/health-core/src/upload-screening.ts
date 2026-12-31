@@ -10,8 +10,9 @@ import { screeningDate, screeningsToInputs } from './screening-inputs';
 import { localDay } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
+import { birthInBounds } from './calc-basic';
 import { computeReminderSchedule } from './reminder-schedule';
-import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, SCREENING_RULES, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, ruleTakes, screeningAge, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
 import { getPostFollowupDueDate, getScreeningNextDueDate, isScreeningEligible } from './types';
@@ -89,9 +90,14 @@ const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(f
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => readScreening(file.screenings, key));
   if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
-  const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
+  // US-13 AC6a: a missing breast follow-up month pauses reminders, not later abnormal letters.
+  const at = new Date(now);
+  const eligible = r.id === 'breast' && !screeningDate(done)
+    ? ruleTakes(r, r.cardAges, screeningAge(birthInBounds(file.profile), at) ?? 0, file.profile.sex ?? undefined)
+      && !!screeningDate(answerIn(file, r.dateKey!), at) && r.choice.options.some(o => o.value === method && method !== r.notStarted)
+    : computeReminderSchedule({ ...file, reminderPreferences: [] }, at).some(i => i.category === r.reminder?.category);
   const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done)) ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
-  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
+  return eligible && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
 }
 
 // While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing.
