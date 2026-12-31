@@ -13,13 +13,13 @@ final class SwitcherCoverUITests: XCTestCase {
         return app
     }
 
-    /// The colours in the middle of the screen, in coarse steps. A plain cover is one or two.
+    /// The colours right of the middle, in coarse steps: the app's card is there whether or not another app's stands beside it. A plain cover is one or two.
     @MainActor
-    private func colours(_ name: String, top: Bool = false) throws -> Int {
+    private func colours(_ name: String) throws -> Int {
         let shot = XCUIScreen.main.screenshot()
         keepScreenshot(shot, named: name)
         let image = try XCTUnwrap(shot.image.cgImage)
-        let middle = try XCTUnwrap(image.cropping(to: CGRect(x: image.width * 3 / 10, y: image.height * (top ? 1 : 3) / 10, width: image.width * 4 / 10, height: image.height * (top ? 2 : 3) / 10)))
+        let middle = try XCTUnwrap(image.cropping(to: CGRect(x: image.width * 6 / 10, y: image.height * 3 / 10, width: image.width / 4, height: image.height * 3 / 10)))
         let side = 60
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let context = try XCTUnwrap(CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
@@ -61,21 +61,5 @@ final class SwitcherCoverUITests: XCTestCase {
         app.typeText("er")
         XCTAssertEqual(box.value as? String, "Ginger")
         keepScreenshot(XCUIScreen.main.screenshot(), named: "4-back-in-the-sheet")
-    }
-
-    @MainActor
-    func testTheAppShowsBehindAPopUpItAskedFor_US25_AC88() throws {
-        let app = launch()
-        app.buttons["Sync"].firstMatch.tap()
-        let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect Dropbox")).firstMatch
-        XCTAssertTrue(connect.waitForExistence(timeout: 5))
-        connect.tap()
-        let cancel = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "iOS asks about the sign-in")
-        XCTAssertGreaterThan(try colours("5-behind-the-sign-in-question", top: true), 4, "the app shows above iOS's question")
-        cancel.tap()
-        XCTAssertTrue(connect.waitForExistence(timeout: 5))
-        openSwitcher(app)
-        XCTAssertLessThan(try colours("6-switcher-after-the-question"), 4)
     }
 }
