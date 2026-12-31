@@ -1,12 +1,15 @@
 import { createHash, verify } from 'node:crypto';
 import * as z from '../../packages/health-core/src/zod-classic';
 import { challengeCodec, CHALLENGE_TTL_MS } from './app-attest.server';
-import { appRoutesOff } from './app-gate.server';
+import { streamLabRead } from './app-lab-read.server';
+import { parseLabRequest } from './lab-extract-one.server';
+import { readLabBody } from './lab-read-places.server';
+import { appRoutesOff, bodyReadFailed, dailyKeyCap, inboxLimit, readUpTo, reserveShared, type AppUseKind } from './app-gate.server';
 import { APP_CHAT_BODY_CAP, attestedChat, postOnly, unavailable } from './app-routes.server';
 import { androidRoots } from './android-roots.server';
 import { androidStatus } from './android-status.server';
 import { verifyAndroid } from './android-attest.server';
-import { readBody, SMALL_BODY_CAP } from './capped-body.server';
+import { SMALL_BODY_CAP } from './capped-body.server';
 import { chatDocs } from './chat-system-prompt.server';
 import { clientKey, type IpKey, type PlainKey } from './ip-key.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.server';
@@ -40,20 +43,25 @@ const hex = /^[a-f0-9]{64}$/i;
 const envelope = z.object({ challenge: z.string(), x5c: z.unknown().optional() });
 const chain = z.array(z.string()).min(2).max(8);
 const json = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+function logLimit(_kind: AppUseKind, reason: string) {
+  console.log(reason);
+}
+
 function refuse(status: number, reason: string) {
   console.log(reason);
   return json(status, { success: false, reason });
 }
 
-export async function androidRoute(request: Request, route: 'challenge' | 'register' | 'chat') {
+export async function androidRoute(request: Request, route: 'challenge' | 'register' | AppUseKind) {
   const signer = process.env.ANDROID_SIGNER_SHA256;
   if (process.env.ANDROID_APP_ENABLED !== 'on' || appRoutesOff() || !signer || !hex.test(signer) ||
       !androidRoots.length || !process.env.SHOPIFY_API_SECRET) return unavailable();
   if (request.method !== 'POST') return postOnly();
   if (route === 'challenge') return json(200, { challenge: challenge.newChallenge() });
   if (route === 'register') return register(request, Buffer.from(signer, 'hex'));
+  if (route === 'lab') return signedRequest(request, route);
   if (process.env.CHAT_ENABLED === 'false' || chatDocs().kind === 'missing') return unavailable();
-  return chat(request);
+  return signedRequest(request, route);
 }
 
 async function register(request: Request, signer: Buffer) {
@@ -98,7 +106,10 @@ async function register(request: Request, signer: Buffer) {
   }
 }
 
-async function chat(request: Request) {
+const readChat = readUpTo(APP_CHAT_BODY_CAP);
+
+async function signedRequest(request: Request, kind: AppUseKind) {
+  const start = Date.now();
   const ip = clientKey(request, 'fly');
   const id = request.headers.get('x-android-key');
   const signature = request.headers.get('x-android-signature');
@@ -109,43 +120,67 @@ async function chat(request: Request) {
   if (!limits.keyFailures.remaining(id)) return refuse(429, 'limit');
   const refund = limits.failures.reserve(ip, 1);
   if (!refund) return refuse(429, 'limit');
+  let release: (() => void) | undefined;
   let charged = false;
   const failed = (status: number, reason: string) => { charged = true; return refuse(status, reason); };
   try {
     const { data, error } = await supabaseAdmin!.from('android_attest_keys').select('public_key').eq('key_id', id).maybeSingle();
     if (error) throw error;
     if (!data) return failed(401, 'unknown');
-    const body = await readBody(request, APP_CHAT_BODY_CAP);
-    if (body === 'too_large') return failed(413, 'size');
-    if (!body) return refuse(400, 'incomplete');
+    const got = kind === 'lab' ? await readLabBody(request, ip, 'lab-read') : await readChat(request, ip);
+    if (got === 'busy') return unavailable();
+    if (got === 'too_large') return failed(413, 'size');
+    if (!got) return kind === 'lab' ? bodyReadFailed() : refuse(400, 'incomplete');
+    release = got.release;
+    const { body } = got;
+    if (kind === 'lab' && body.byteLength < Number(request.headers.get('content-length'))) return bodyReadFailed();
     const digest = createHash('sha256').update(body).digest('hex');
     const message = ['android', request.method, new URL(request.url).pathname, count, digest].join('\n');
     const sig = Buffer.from(signature, 'base64');
     if (sig.toString('base64') !== signature || !verify('sha256', Buffer.from(message), data.public_key, sig)) {
       return failed(401, 'signature');
     }
-    const keyBack = limits.keyFailures.reserve(id, 1);
-    if (!keyBack) return refuse(429, 'limit');
-    const ipBack = limits.ip.reserve(ip, 1);
-    const machineBack = ipBack && limits.machine.reserve('machine', 1);
-    let outcome;
-    try {
-      const result = await supabaseAdmin!.rpc('android_attest_use', {
-        p_key_id: id, p_count: Number(count), p_cap: machineBack ? 60 : 0,
-      });
-      if (result.error) throw result.error;
-      outcome = result.data;
-    } finally {
-      if (outcome !== 'ok') { ipBack?.(); machineBack?.(); }
-      if (outcome !== 'stale' && outcome !== 'unknown') keyBack();
-    }
-    if (outcome === 'stale' || outcome === 'unknown') return refuse(401, outcome);
-    if (outcome === 'limit' || !machineBack) return refuse(429, 'limit');
-    if (outcome !== 'ok') return refuse(503, 'storage');
-    return attestedChat(request.url, body);
+    const lab = kind === 'lab' ? parseLabRequest(body) : null;
+    const refusal = await spendCounter(id, Number(count), ip, kind, lab?.inbox === true);
+    if (refusal) return refusal;
+    if (kind === 'chat') return attestedChat(request.url, body);
+    if (!lab || !release) return json(400, { success: false, error: 'Invalid request' });
+    const response = streamLabRead({ data: lab, start, release });
+    release = undefined;
+    return response;
   } catch {
     return refuse(503, 'storage');
   } finally {
+    release?.();
     if (!charged) refund();
   }
+}
+
+function reserveChat(ip: IpKey) {
+  const ipBack = androidLimits.ip.reserve(ip, 1);
+  if (!ipBack) return null;
+  const machineBack = androidLimits.machine.reserve('machine', 1);
+  if (!machineBack) { ipBack(); return null; }
+  return () => { ipBack(); machineBack(); };
+}
+
+async function spendCounter(id: string, count: number, ip: IpKey, kind: AppUseKind, inbox: boolean) {
+  const keyBack = androidLimits.keyFailures.reserve(id, 1);
+  if (!keyBack) return refuse(429, 'limit');
+  const shared = kind === 'chat' ? reserveChat(ip) : reserveShared(kind, ip, inbox ? id : undefined, logLimit);
+  let outcome;
+  try {
+    const result = await supabaseAdmin!.rpc('android_attest_use', {
+      p_key_id: id, p_count: count, p_kind: kind, p_cap: shared ? dailyKeyCap(kind, inbox) : 0,
+    });
+    if (result.error) throw result.error;
+    outcome = result.data;
+  } finally {
+    if (outcome !== 'ok') shared?.();
+    if (outcome !== 'stale' && outcome !== 'unknown') keyBack();
+  }
+  if (outcome === 'stale' || outcome === 'unknown') return refuse(401, outcome);
+  if (outcome === 'limit' || !shared) return inbox ? inboxLimit(kind, logLimit) : refuse(429, 'limit');
+  if (outcome !== 'ok') return refuse(503, 'storage');
+  return null;
 }
