@@ -6,7 +6,6 @@ extension AppleHealthSync {
         /// This device has no Health database.
         case unavailable
         case disconnected
-        /// The outcome is how the last pass ended.
         case idle(Outcome)
         /// However many refreshes ask during a pass, only one more is queued.
         case running(queued: Bool)

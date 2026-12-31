@@ -1,8 +1,4 @@
-// One edit, guarded, on any target (I-1; I-2 step 4): the checks every write the app asks for
-// passes, in one place, whichever record it lands on: the cloud session (cloud.ts) or the phone's
-// file (phone-edit.ts), held to one refusal table (phone-edit.test.ts). Only the target knows how
-// to recognise an erase and accept a write. The caller applies the edit or moves the test:
-// a target adds guards, never row logic.
+// Cloud and phone edits share one refusal table. The target guards erases and writes while callers own row logic.
 import { isCoreRow } from '../../packages/health-core/src/blood-tests';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEdit, type Edit, type EditOutcome } from './my-data';
@@ -23,7 +19,6 @@ export interface Shown {
   choicesJson?: string;
 }
 
-/** Where a guarded edit lands. */
 export interface EditTarget {
   /** The record as the target holds it now. */
   readonly file: RoadmapFile;
@@ -40,7 +35,7 @@ export interface EditTarget {
 /** Only edits whose number is read in the user's units can be misread after a
  *  unit change: a value, a correction, a height. */
 function dependsOnUnits(edit: Edit, file: RoadmapFile): boolean {
-  // A lab value's correction is in the unit its row is stored in, whatever the record's units (review R7);
+  // A lab value's correction is in the unit its row is stored in, whatever the record's units;
   // a core blood test's is read in the record's units, like a vital's, though it is a lab row (US-66 AC6).
   if (edit.kind === 'correct') {
     return file.measurements.some((row) => row.id === edit.id) || file.labValues.some((row) => row.id === edit.id && isCoreRow(row));

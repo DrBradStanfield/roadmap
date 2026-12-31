@@ -11,13 +11,10 @@ export interface SheetAnswers { status: MedicineStatus; drug: string | null; dos
 export type WordsPlace = 'status' | 'medicine' | 'dose';
 
 export interface MedicineSheet {
-  /** The sections below the status and the footer that carries the engine's refusal words. */
   layout: { medicine: boolean; dose: boolean; words: WordsPlace };
-  /** The medicine the dose belongs to, null before a pick in a multi-medicine class. */
   choice: MedicineChoice | null;
-  /** The medicine has listed strengths or the class takes a typed dose. */
   needsDose: boolean;
-  /** The answer the sheet holds, 'unchanged' for a held dose, null when it has none. What Save does with it: medicineSheetSave. */
+  /** A held dose counts as 'unchanged'. */
   answer: MedicineAnswer | 'unchanged' | null;
 }
 
@@ -65,7 +62,7 @@ export function medicineSheet(row: Pick<MedicineRow, 'key' | 'choices' | 'typedD
 
 export type MedicineSave = { kind: 'wait' } | { kind: 'close' } | { kind: 'write'; answer: MedicineAnswer };
 
-/** What Save does. `row` is the row the sheet opened with, never a newer one: another device may have changed the record since. */
+/** Use the row shown when the sheet opened. Another device may have changed it since. */
 export function medicineSheetSave(row: Pick<MedicineRow, 'key' | 'status' | 'drug' | 'dose' | 'doseUnit' | 'choices' | 'typedDose'>, held: SheetAnswers): MedicineSave {
   const { answer } = medicineSheet(row, held);
   if (!answer) return { kind: 'wait' };

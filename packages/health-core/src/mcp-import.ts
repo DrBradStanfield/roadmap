@@ -65,7 +65,6 @@ export interface ExtractedFile {
 export interface ImportBundle {
   route: ImportRoute;
   files: ExtractedFile[];
-  // Pass these folder names as `fileNames` next.
   remaining: string[];
   // The user's date wins over the file's date.
   fileDates?: Record<string, string>;
@@ -102,7 +101,6 @@ export type ImportRefusal = { refusal: string };
 export interface ImportSurface {
   // Absent means no age limit.
   maxCorrectionAgeDays?: number;
-  // The calling assistant's pinned label.
   client?: string;
   // The budget starts before the record read. All phases share one deadline in epoch ms.
   budgetMs: number;

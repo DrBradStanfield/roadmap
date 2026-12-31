@@ -4,9 +4,7 @@ import { eraseLater } from './erase-identity';
 
 export const CHAT_HISTORY_SCHEMA_VERSION = 1;
 
-/** Newest conversations kept on write. */
 export const CHAT_HISTORY_MAX_CONVERSATIONS = 50;
-/** Prior turns a chat request carries. */
 export const MAX_HISTORY_MESSAGES = 20;
 /** Keep this at least as high as the message limit so pasted questions fit. */
 export const MAX_HISTORY_TURN_CHARS = 8000;
@@ -22,7 +20,7 @@ export interface ChatFileMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  createdAt: string; // ISO
+  createdAt: string;
   /** Fallback or refusal assistant turn, never re-served. Set once at write. */
   isFallback?: true;
   /** 'left' means the reply arrived after switching conversations. No edits applied.
@@ -33,7 +31,7 @@ export interface ChatFileMessage {
 export interface ChatFileConversation {
   id: string;
   title: string;
-  createdAt: string; // ISO
+  createdAt: string;
   updatedAt: string; // ISO time of last message or edit. Later wins for live titles.
   /** Monotonic tombstone: once true on any device, true everywhere forever. */
   deleted?: boolean;
