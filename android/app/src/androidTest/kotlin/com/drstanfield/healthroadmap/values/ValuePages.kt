@@ -29,6 +29,7 @@ import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
 import com.drstanfield.healthroadmap.ui.RoadmapApp
@@ -56,9 +57,10 @@ abstract class ValuePages(name: String) {
             val model = RecordModel(activity.application, run.store)
             activity.setContent {
                 val state by model.state.collectAsState()
+                val erase by run.store.eraser.state.collectAsState()
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     RoadmapTheme(dark) {
-                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::send), model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
+                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::send), EraseControls(erase, model.words, run.store.eraser::send), model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
                     }
                 }
             }

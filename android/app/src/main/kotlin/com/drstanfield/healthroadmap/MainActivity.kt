@@ -5,16 +5,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
+import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.ui.AboutYouPage
+import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
@@ -37,16 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         kept = SaveableStateRegistry(model.kept) { true }
-        setContent {
-            val state by model.state.collectAsState()
-            RoadmapTheme {
-                RoadmapApp(
-                    state, model.tints, ValueControls(values.state, model.words, values::send), model::open, kept,
-                    aboutYou = { AboutYouPage(it, aboutYou, model.words) },
-                    cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
-                ) { model.send(HealthEvent.Back) }
-            }
-        }
+        setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, kept) } }
     }
 
     override fun onResume() {
@@ -62,4 +56,16 @@ class MainActivity : ComponentActivity() {
     internal companion object {
         const val SAMPLE = "sample"
     }
+}
+
+/** The app's screens over what one activity holds. */
+@Composable
+internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, kept: SaveableStateRegistry) {
+    val state by model.state.collectAsState()
+    val erase by model.store.eraser.state.collectAsState()
+    RoadmapApp(
+        state, model.tints, ValueControls(values.state, model.words, values::send), EraseControls(erase, model.words, model.store.eraser::send), model::open, kept,
+        aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
+        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
+    ) { model.send(HealthEvent.Back) }
 }

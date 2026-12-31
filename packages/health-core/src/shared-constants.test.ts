@@ -17,6 +17,7 @@
  * US-25 AC13j: `typedValueKept` is TYPED_VALUE_KEPT (AppleHealthSection.typedKept, in Settings).
  * US-52 AC28: `chat` is the question cap MAX_CHARS, MAX_HISTORY_MESSAGES and CUT_NOTICE (ChatLimits), and `cuts` are
  * cutText's answers, replayed by ChatLimits.cut.
+ * US-83 AC8: `eraseWords` are Android's "Delete all my data"; those the iPhone says too are held to EraseText, "iPhone" for "phone".
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
@@ -27,7 +28,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ENTRY_WORDS, QUESTION_WORDS } from './entry-words';
+import { ENTRY_WORDS, ERASE_WORDS, QUESTION_WORDS } from './entry-words';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
 import { cutText, MAX_HISTORY_MESSAGES } from './chat-history';
@@ -84,7 +85,7 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
-    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS,
+    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
     chat: {
@@ -225,6 +226,15 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
         .replace('\\(index + 1) of \\(OnboardingStep.questions.count)', '{index} of {count}') + swiftSource('MyData.swift');
       for (const word of Object.values(table.entryWords)) expect(sheets.includes('"' + word + '"'), word).toBe(true);
       for (const word of Object.values(table.questionWords)) expect(questions.includes('"' + word + '"'), word).toBe(true);
+    });
+
+    it('US-83 AC8: the erase words the iPhone says too are EraseText\'s, with "iPhone" for "phone"', () => {
+      const { title, confirmTitle, confirmDetail, confirm, damaged, notRead } = table.eraseWords;
+      const said = (name: string) => match('MyData/EraseText.swift', new RegExp(`static let ${name} = "(.*?)"`))[1];
+      const phones = (words: string) => words.replace(/this phone/g, 'this iPhone');
+      expect({ title, confirmTitle, confirmDetail, confirm }).toEqual({ title: said('title'), confirmTitle: said('finalTitle'), confirmDetail: said('finalMessage'), confirm: said('deleteButton') });
+      expect(phones(notRead)).toBe(said('unreadable') + said('deleteTheApp'));
+      expect(`${phones(damaged)} Copies in a cloud account may return if you reconnect.`).toBe(said('confirmLocal'));
     });
 
     it('US-03 AC14: BloodPressureSheet.pressureOrder is PRESSURE_ORDER', () => {

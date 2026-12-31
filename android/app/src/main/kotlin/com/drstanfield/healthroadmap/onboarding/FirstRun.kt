@@ -39,12 +39,21 @@ sealed interface FirstRunEvent {
     data class Landed(val plan: OnboardingPlanAnswer?, val record: OpenRecord) : FirstRunEvent
     data class BackTapped(val from: OnboardingPlanPage) : FirstRunEvent
     data object Finished : FirstRunEvent
+
+    /** The record the questions were over is erased, and what was typed goes with it. */
+    data object Erased : FirstRunEvent
+
+    /** The person has seen that everything is deleted. */
+    data object StartedOver : FirstRunEvent
 }
 
 sealed interface FirstRunEffect {
     data object Create : FirstRunEffect
     data class Ask(val effect: EntryEffect) : FirstRunEffect
     data object Finish : FirstRunEffect
+
+    /** Asks whatever the record as it now is leaves to ask. */
+    data object Resume : FirstRunEffect
 }
 
 fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEffect?> = when (state) {
@@ -58,7 +67,7 @@ fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEf
     }
     is FirstRun.Welcome -> if (event == FirstRunEvent.StartTapped) FirstRun.Starting to FirstRunEffect.Create else state to null
     is FirstRun.Asking -> state.on(event)
-    FirstRun.Failed, FirstRun.Done -> state to null
+    FirstRun.Failed, FirstRun.Done -> if (event == FirstRunEvent.StartedOver) FirstRun.Deciding to FirstRunEffect.Resume else state to null
 }
 
 private fun FirstRun.Asking.on(event: FirstRunEvent): Pair<FirstRun, FirstRunEffect?> = when (event) {
@@ -69,6 +78,7 @@ private fun FirstRun.Asking.on(event: FirstRunEvent): Pair<FirstRun, FirstRunEff
     }
     is FirstRunEvent.BackTapped -> previous.takeIf { event.from == question.step && question.turn.open }
         ?.let { ask(plan, question.moved(it)) } ?: (this to null)
+    FirstRunEvent.Erased -> FirstRun.Deciding to FirstRunEffect.Resume
     FirstRunEvent.Finished -> if (question.busy) FirstRun.Done to null else this to null
     else -> this to null
 }

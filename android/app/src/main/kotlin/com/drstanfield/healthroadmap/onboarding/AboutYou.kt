@@ -21,6 +21,9 @@ sealed interface AboutYouEvent {
     data class HeightOpened(val question: Question) : AboutYouEvent
     data object HeightClosed : AboutYouEvent
     data class Asked(val event: EntryEvent) : AboutYouEvent
+
+    /** The record these details were in is erased. */
+    data object Erased : AboutYouEvent
 }
 
 sealed interface AboutYouEffect {
@@ -28,7 +31,7 @@ sealed interface AboutYouEffect {
     data class Ask(val effect: EntryEffect) : AboutYouEffect
 }
 
-fun transition(state: AboutYou, event: AboutYouEvent): Pair<AboutYou, AboutYouEffect?> = when (state) {
+fun transition(state: AboutYou, event: AboutYouEvent): Pair<AboutYou, AboutYouEffect?> = if (event == AboutYouEvent.Erased) AboutYou.Showing() to null else when (state) {
     is AboutYou.Showing -> when (event) {
         is AboutYouEvent.Picked -> AboutYou.Saving to AboutYouEffect.Save(event.edit)
         is AboutYouEvent.HeightOpened -> AboutYou.Height(event.question) to AboutYouEffect.Ask(EntryEffect.Judge)

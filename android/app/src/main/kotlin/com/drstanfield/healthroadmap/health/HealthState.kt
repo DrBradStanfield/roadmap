@@ -18,7 +18,8 @@ sealed interface HealthState {
     /** No record is on this phone yet. */
     data object Start : HealthState
 
-    data class Closed(val record: StoreState.Closed) : HealthState
+    /** The only page over it is `Page.Delete`. */
+    data class Closed(val record: StoreState.Closed, val pages: List<Page> = emptyList()) : HealthState
 
     /** `pages` lie over My health, the one on screen last. */
     data class Shown(val health: Health, val pages: List<Page> = emptyList()) : HealthState
@@ -47,6 +48,10 @@ sealed interface Page {
 
     data object AboutYou : Page {
         override val key = "aboutYou"
+    }
+
+    data object Delete : Page {
+        override val key = "delete"
     }
 
     data class Guide(val link: LibraryLink, val read: Load<GuideRead> = Load.Loading) : Page {
@@ -78,6 +83,12 @@ sealed interface HealthEvent {
     /** `of` is the drawing of the record the page was read from. */
     data class PageRead(val page: Page, val of: Health) : HealthEvent
     data object Back : HealthEvent
+
+    /** The record was erased. Its pages go, and Delete stays for an erase that was not confirmed to be tried again. */
+    data object Erased : HealthEvent
+
+    /** Everything is deleted for certain, so nothing is left to delete. */
+    data object Deleted : HealthEvent
 }
 
 /** The only place the screen changes. A page that was left before its answer came stays left, and an answer from an older record fills nothing. */
@@ -85,22 +96,40 @@ fun HealthState.on(event: HealthEvent): HealthState = when (event) {
     is HealthEvent.Stored -> when (val store = event.store) {
         StoreState.Opening -> HealthState.Loading
         StoreState.NoRecord -> HealthState.Start
-        is StoreState.Closed -> HealthState.Closed(store)
-        is StoreState.Open -> store.record.health.let { health -> HealthState.Shown(health, pages.mapNotNull { it.on(health) }) }
+        is StoreState.Closed -> HealthState.Closed(store, pages.filter { it == Page.Delete })
+        is StoreState.Open -> store.record.health.let { health ->
+            val same = (this as? HealthState.Shown)?.health?.erase == health.erase
+            HealthState.Shown(health, if (same) pages.mapNotNull { it.on(health) } else pages.filter { it == Page.Delete })
+        }
     }
-    is HealthEvent.Opened -> pages { open -> if (open.any { it.key == event.page.key }) open else open + event.page }
-    is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key && health === event.of) event.page else it } }
+    is HealthEvent.Opened -> pages { open ->
+        val cannot = this is HealthState.Closed && event.page != Page.Delete
+        if (cannot || open.any { it.key == event.page.key }) open else open + event.page
+    }
+    is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key && (this as? HealthState.Shown)?.health === event.of) event.page else it } }
     HealthEvent.Back -> pages { it.dropLast(1) }
+    HealthEvent.Erased -> pages { open -> open.filter { it == Page.Delete } }
+    HealthEvent.Deleted -> pages { emptyList() }
 }
 
-val HealthState.pages: List<Page> get() = (this as? HealthState.Shown)?.pages.orEmpty()
+val HealthState.pages: List<Page>
+    get() = when (this) {
+        is HealthState.Shown -> pages
+        is HealthState.Closed -> pages
+        HealthState.Loading, HealthState.Start -> emptyList()
+    }
 
-private fun HealthState.pages(change: HealthState.Shown.(List<Page>) -> List<Page>): HealthState =
-    if (this is HealthState.Shown) copy(pages = change(pages)) else this
+val HealthState.deleting: Boolean get() = pages.lastOrNull() == Page.Delete
+
+private fun HealthState.pages(change: (List<Page>) -> List<Page>): HealthState = when (this) {
+    is HealthState.Shown -> copy(pages = change(pages))
+    is HealthState.Closed -> copy(pages = change(pages))
+    HealthState.Loading, HealthState.Start -> this
+}
 
 /** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question. */
 private fun Page.on(health: Health): Page? = when (this) {
     is Page.Measure -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
-    is Page.Guide, Page.AboutYou -> this
+    is Page.Guide, Page.AboutYou, Page.Delete -> this
 }

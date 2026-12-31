@@ -186,6 +186,18 @@
     "weightOccupied": "Today already has a weight",
     "replaceWeight": "Replace today's weight with this one? The old value stays in your history, marked as replaced."
   },
+  "eraseWords": {
+    "title": "Delete all my data",
+    "detail": "This deletes your health record on this phone.",
+    "confirmTitle": "Delete everything?",
+    "confirmDetail": "This cannot be undone.",
+    "confirm": "Delete everything",
+    "damaged": "This app can't read your record. Deleting it from this phone can't be undone.",
+    "deleted": "Your health record is deleted.",
+    "notConfirmed": "Your record looks empty, but the app could not confirm the deletion. Try again.",
+    "notRead": "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.",
+    "notSaved": "Your health record was not deleted: the erase could not be saved. Try again."
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
   "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {

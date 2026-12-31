@@ -7,9 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.open
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -31,6 +34,18 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         }
     }
 
+    init {
+        viewModelScope.launch { store.erasures.collect { send(FirstRunEvent.Erased) } }
+        viewModelScope.launch {
+            val deleted = Erase.Finished(EraseOutcome.Deleted)
+            while (true) {
+                store.eraser.state.first { it == deleted }
+                store.eraser.state.first { it != deleted }
+                send(FirstRunEvent.StartedOver)
+            }
+        }
+    }
+
     fun send(event: FirstRunEvent) {
         val (next, effect) = transition(state, event)
         state = next
@@ -40,6 +55,7 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
     private suspend fun carryOut(effect: FirstRunEffect, question: Question?) {
         when (effect) {
             FirstRunEffect.Create -> create()
+            FirstRunEffect.Resume -> resume()
             is FirstRunEffect.Ask -> when (val came = store.carryOut(effect.effect, question ?: return, judge)) {
                 is EntryEvent.Saved -> (came.record ?: question.record).let { send(FirstRunEvent.Landed(store.questions.plan(it), it)) }
                 else -> send(FirstRunEvent.Asked(came))
@@ -66,11 +82,13 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
     private suspend fun resume() {
         val record = store.open ?: return send(FirstRunEvent.NotPlanned)
         val plan = store.questions.plan(record) ?: return send(FirstRunEvent.NotPlanned)
+        val draft = store.questions.draft(record)
+        if (store.open?.health?.erase != record.health.erase) return resume()
         if (plan.needsFlow == false && record.weight != null) {
             store.endFirstRun()
             send(FirstRunEvent.NothingToAsk)
         } else {
-            send(FirstRunEvent.Planned(plan, record, store.questions.draft(record)))
+            send(FirstRunEvent.Planned(plan, record, draft))
         }
     }
 }

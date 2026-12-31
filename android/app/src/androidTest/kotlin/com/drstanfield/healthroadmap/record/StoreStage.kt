@@ -51,6 +51,7 @@ internal class CountingDisk : Disk by PhoneDisk {
     var isFull = false
     var folderSyncFails = false
     var choicesFail = false
+    var markFails = false
 
     /** RecordFile answers for its own failures, so this makes one escape it, once a record is in place. */
     var throwsAfterRecord = false
@@ -65,6 +66,7 @@ internal class CountingDisk : Disk by PhoneDisk {
     }
 
     override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC)
+        else if (markFails && file.name == ".first-run.tmp") throw ErrnoException("open", OsConstants.EIO)
         else if (choicesFail && file.name == ".unit-choices.json.tmp") throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.create(file)
 
     override fun lock(file: File): Closeable {

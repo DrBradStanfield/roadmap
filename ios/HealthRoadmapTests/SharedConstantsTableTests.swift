@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "46faf4d1528d3de070f4136e8fb30030301be585d6f01fb6e9cb6cd18d5303bd"
+    static let tableSHA256 = "72df414a5cdb1bb78ab61edffcbb3922b3dfca30a6fc8e8e8ea892851de92046"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -109,6 +109,17 @@ final class SharedConstantsTableTests: XCTestCase {
             XCTAssertEqual(step.name, words[String(describing: step)])
         }
         for sex in ["female", "male"] { XCTAssertEqual(MyData.sexLabel(sex), words[sex]) }
+    }
+
+    /// Android's words, with "iPhone" for "phone". Its others name fewer copies, or are its own.
+    func testAndroidErasesInTheseWords_US83_AC8() throws {
+        let words = try XCTUnwrap(try table()["eraseWords"] as? [String: String]).mapValues { $0.replacingOccurrences(of: "this phone", with: "this iPhone") }
+        XCTAssertEqual(EraseText.title, words["title"])
+        XCTAssertEqual(EraseText.finalTitle, words["confirmTitle"])
+        XCTAssertEqual(EraseText.finalMessage, words["confirmDetail"])
+        XCTAssertEqual(EraseText.deleteButton, words["confirm"])
+        XCTAssertEqual(EraseText.unreadable, words["notRead"])
+        XCTAssertEqual(EraseText.confirmLocal, try XCTUnwrap(words["damaged"]) + " Copies in a cloud account may return if you reconnect.")
     }
 
     func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {
