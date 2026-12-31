@@ -23,7 +23,7 @@ beforeEach(async () => {
   ({ getShownErase, initRoadmapStore, saveUpload } = await import('./roadmap-data'));
   ({ trackProductEvent } = await import('./server-api'));
   vi.mocked(trackProductEvent).mockClear();
-}, 30_000);
+});
 
 const s: Extract<UploadState, { phase: 'saving' }> = { phase: 'saving', platform: 'web', run: 1, files: [], started: '', firstRead: null, attempt: 1 };
 const io = { holds: () => false, original: () => null, mimeType: () => '' };

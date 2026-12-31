@@ -20,7 +20,7 @@ beforeEach(async () => {
   ({ StartingInfoVitals } = await import('../components/StartingInfoVitals'));
   storage = await import('./storage');
   adapter = await import('../storage/local-storage-adapter');
-}, 30_000);
+});
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 

@@ -72,7 +72,7 @@ beforeEach(async () => {
       } };
     } };
   } }));
-}, LOAD.timeout);
+});
 afterEach(async () => {
   await new Promise((r) => requestAnimationFrame(r)); // a closed chat gives the bubble the focus a frame later
   document.body.replaceChildren();
