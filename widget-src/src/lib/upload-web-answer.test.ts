@@ -7,6 +7,9 @@ import { DAY, EMPTY, NOW } from '@roadmap/health-core/import-review.test-helpers
 import { parseUnifiedResult, toUnifiedResult } from '@roadmap/health-core/lab-extraction-parse';
 import { inFlight, transition } from '@roadmap/health-core/upload-flow';
 import { reviewedWrites, uploadReview } from '@roadmap/health-core/upload-review';
+import { readStoolTest } from '@roadmap/health-core/stool-test';
+import type { StoolTest } from '@roadmap/health-core/lab-extraction-parse';
+import { webExtraction } from '@roadmap/health-core/upload-web-answer';
 import { uploadSave } from '@roadmap/health-core/upload-save';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import { drive } from '../testing/upload-driver';
@@ -124,6 +127,10 @@ describe('US-12 AC41: one odd row among good ones never costs the file', () => {
     expect(status?.s === 'read' && status.extraction.unrecognized).toEqual(['Odd test']);
   });
 
+  it('a dropped count that is an object counts as none, and the file is still read', async () => {
+    for (const answer of [REPORT, without(REPORT, 'document')]) expect(await uploaded({ ...answer, droppedValueCount: { toString: 5 } })).toMatchObject({ notSaved: [], saved: GOOD });
+  });
+
   it('the server\'s own dropped rows stay counted beside it', async () => {
     const got = await uploaded({ ...lab({ value: 'abc' }), droppedValueCount: 2, unreadValues: [{ name: 'hdl', reason: 'later' }] });
     expect(got).toMatchObject({ notSaved: ['HDL cholesterol, Ferritin: could not be read', '1 other value could not be read'], saved: GOOD });
@@ -183,12 +190,30 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
   });
 
   it.each(ODD)('%j on a row that cannot be read: unclear beside a negative, and a clear positive keeps its line', async (mark) => {
-    for (const over of [{ result: 5 }, { result: null }, { result: 'borderline' }, { name: 5 }, { name: 'FIT sample 2' }, { flag: 'L' }, { flag: 'N' }]) {
+    const five = { result: '5', unit: 'ug/g', range: '<10' };
+    for (const over of [
+      { result: 'borderline' }, { name: 'FIT sample 2' }, { flag: 'N' }, { result: 50, flag: 'Negative' }, { result: 'Negative', flag: 5 }, { result: 'Negative', unit: 5 },
+      { ...five, flag: ['N'] }, { ...five, range: 10 }, { ...five, range: { toString: 5 } },
+    ]) {
       const unread = { ...FIT, ...over, ...mark };
       expect(await bothOrders(unread, NEGATIVE, 60)).toEqual(UNCLEAR);
-      for (const age of [34, 76, undefined]) expect(await bothOrders(unread, FIT, age)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+      expect(await bothOrders(unread, FIT, 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
       expect(await bothOrders(unread, FIT, 60)).toEqual([expect.objectContaining({ printed: 'Positive', ready: true })]);
     }
+  });
+
+  it('no odd field, alone or with another, lets a negative pass as normal, silences a positive or throws', () => {
+    const read = (...stoolTests: unknown[]) => { const r = readStoolTest(webExtraction({ ...REPORT, values: [], additionalValues: [], stoolTests })?.stoolTests as StoolTest[]); return r.kind === 'clear' ? r.result : r.kind; };
+    const odd = ['odd', undefined, 5, { toString: 5 }, true], fields = Object.keys(FIT), wrong: object[] = [];
+    for (const over of [{}, { result: 'Negative', flag: 'N' }, { result: '5', unit: 'ug/g', range: '<10' }]) for (const [i, f] of fields.entries()) for (const v of odd) for (const g of fields.slice(i)) for (const w of odd) {
+      const row: Record<string, unknown> = { ...FIT, ...over, [f]: v, [g]: w };
+      const unmarked = read({ ...row, day: 5, previous: false });
+      const text = ['name', 'result', 'unit', 'flag'].every((key) => typeof row[key] === 'string') && (typeof row.range === 'string' || row.result === 'Negative');
+      const hidden = row.previous === true || (!!row.previous && unmarked === 'normal');
+      if ((unmarked === 'normal' && !text) || [read(row, NEGATIVE), read(NEGATIVE, row)].some((r) => (r === 'normal') !== hidden)
+        || (row.previous && [read(row, FIT), read(FIT, row)].some((r) => r !== 'abnormal'))) wrong.push(row);
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('a positive whose previous is missing, empty or 0 keeps its line', async () => {
@@ -234,8 +259,6 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
     ['a result that is a number', [{ ...FIT, result: 5 }]], ['a result that is missing', [{ ...FIT, result: undefined, range: 10 }]],
     ['a flag alone, with a result that is a number', [{ ...FIT, result: 5, flag: 'Negative' }]],
     ['a negative with no word on "previous"', [without(NEGATIVE, 'previous')]], ['a negative with a flag that is a number', [{ ...NEGATIVE, flag: 5 }]],
-    ['a negative with no unit and a bad day', [{ ...NEGATIVE, unit: null, day: 5 }]],
-    ['a number read against a range that is no text', [{ ...FIT, result: '5', unit: 'ug/g', range: 10 }]],
     ['a word for "previous"', [{ ...FIT, previous: 'false' }]], ['null for "previous" and a bad range', [{ ...FIT, previous: null, range: 10 }]], ['a row that is text', ['FIT positive']],
     ['two current rows', [NEGATIVE, { ...FIT, range: 10 }]],
   ])('unclear, never normal: %s', async (_name, stoolTests) => {

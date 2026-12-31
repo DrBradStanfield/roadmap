@@ -18,14 +18,15 @@ const filled = (blank: object, x: unknown): Record<string, unknown> | null =>
 
 const isPositive = (read: StoolReading) => read.kind === 'clear' && read.result === 'abnormal';
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-/** A stool row the schema refuses. A positive stays positive. `previous: null` reads as unclear: for a result that is no text, and for a normal one unless each cell it rests on is text. A mark for `previous` that is not a boolean means previous on a negative. A positive, or a row that cannot be read, is hidden only by `true` or by another row that is `shown` as positive. */
+/** A stool row the schema refuses. A positive stays positive. `previous: null` reads as unclear. A row is `negative` only where each cell it rests on is text. A mark for `previous` that is not a boolean means previous on a negative; any other row is hidden only by `true` or by another row that is `shown` as positive. */
 function stoolRow(raw: unknown, alone: boolean, shown: boolean): StoolTest {
   const r = Object(raw) as Record<string, unknown>;
-  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat(Infinity).map(text).filter(Boolean).join(), range: String(r.range ?? '').trim(), day: text(r.day), symptoms: typeof r.symptoms === 'string' ? text(r.symptoms) : r.symptoms ? 'yes' : '' };
+  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat(Infinity).map(text).filter(Boolean).join(), range: typeof r.range === 'number' ? String(r.range) : text(r.range), day: text(r.day), symptoms: typeof r.symptoms === 'string' ? text(r.symptoms) : r.symptoms ? 'yes' : '' };
   const read = readStoolTest([{ ...row, previous: false }]);
-  if (r.previous) return { ...row, previous: r.previous === true || (read.kind === 'clear' && read.result === 'normal' ? !alone : shown) || null };
-  const sure = r.previous === false && [r.name, r.unit, r.flag].every((v) => typeof v === 'string') && (typeof r.range === 'string' || !/\d/.test(row.result));
-  return { ...row, previous: typeof r.result === 'string' && r.previous !== null && (isPositive(read) || (read.kind === 'clear' && sure)) ? false : null };
+  const readable = [r.name, r.result, r.unit, r.flag].every((v) => typeof v === 'string') && (typeof r.range === 'string' || !/\d/.test(row.result));
+  const negative = readable && read.kind === 'clear' && read.result === 'normal';
+  if (r.previous) return { ...row, previous: r.previous === true || (negative ? !alone : shown) || null };
+  return { ...row, previous: (isPositive(read) && typeof r.result === 'string' && r.previous !== null) || (negative && r.previous === false) ? false : null };
 }
 
 /** The website's check. Null refuses the file. The schema drops the whole stool list for one bad row, so that list is read row by row. */
@@ -56,6 +57,6 @@ function readByRow(raw: unknown): UnifiedExtractionResult | null {
     unrecognized: Array.isArray(x.unrecognized) ? x.unrecognized.filter((v) => typeof v === 'string') : [],
     document: x.classification === 'lab_report' ? null : filled({ classification: x.classification, title: '', documentDate: null, contentMarkdown: '', metadata: {} }, x.document),
     unreadValues: [...(Array.isArray(x.unreadValues) ? x.unreadValues.map(unreadValue) : []), ...unread],
-    droppedValueCount: (count.safeParse(Number(x.droppedValueCount)).data ?? 0) + unread.length,
+    droppedValueCount: (count.safeParse(typeof x.droppedValueCount === 'object' ? 0 : Number(x.droppedValueCount)).data ?? 0) + unread.length,
   }).data ?? null;
 }
