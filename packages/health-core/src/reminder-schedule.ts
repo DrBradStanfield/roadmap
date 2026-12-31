@@ -253,7 +253,7 @@ export function computeReminderSchedule(file: RoadmapFile, now: Date, keep: (ite
 }
 
 function ageSexOf(file: RoadmapFile, now: Date): { age: number; sex: 'male' | 'female' | undefined } | null {
-  const age = screeningAge(birthInBounds(file.profile), now);
+  const age = screeningAge(birthInBounds(file.profile, now), now);
   if (age === undefined) return null;
   const sex = isSex(file.profile.sex) ? file.profile.sex : undefined;
   return { age, sex };

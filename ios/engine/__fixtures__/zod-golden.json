@@ -3255,12 +3255,12 @@
   "results": [
    "0/ ok \"sign-in\"",
    "0/:extra ok \"sign-in\"",
-   "whole:undefined refused #8aac007073568478 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "whole:null refused #8aac007073568478 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "whole:string refused #8aac007073568478 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "whole:number refused #8aac007073568478 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "whole:array refused #8aac007073568478 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "whole:object refused #8aac007073568478 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]"
+   "whole:undefined refused #7acc6987c8502c05 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "whole:null refused #7acc6987c8502c05 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "whole:string refused #7acc6987c8502c05 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "whole:number refused #7acc6987c8502c05 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "whole:array refused #7acc6987c8502c05 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "whole:object refused #7acc6987c8502c05 [\"invalid_value@: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]"
   ]
  },
  "FAILED_REASON": {
@@ -3426,23 +3426,23 @@
    "1/ok:object refused #745b37663d990f7e [\"invalid_value@ok: Invalid input: expected false\"]",
    "1/ok:long refused #745b37663d990f7e [\"invalid_value@ok: Invalid input: expected false\"]",
    "1/ok:padded refused #745b37663d990f7e [\"invalid_value@ok: Invalid input: expected false\"]",
-   "1/reason:delete refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:null refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:undefined refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:empty refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:word refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:digits refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:zero refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:minus refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:half refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:huge refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:nan refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:inf refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:true refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:array refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:object refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:long refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
-   "1/reason:padded refused #99c12e40efe399f7 [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"\"]",
+   "1/reason:delete refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:null refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:undefined refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:empty refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:word refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:digits refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:zero refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:minus refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:half refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:huge refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:nan refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:inf refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:true refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:array refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:object refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:long refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
+   "1/reason:padded refused #33b257d03c8148fa [\"invalid_value@reason: Invalid option: expected one of \\\"sign-in\\\"|\\\"too-new\\\"|\\\"storage-full\\\"|\\\"unreachable\\\"|\\\"not-open\\\"|\\\"no-original\\\"|\\\"different-record\\\"\"]",
    "1/message:delete refused #69500bf2ac7e7f9f [\"invalid_type@message: Invalid input: expected string, received undefined\"]",
    "1/message:null refused #e24277082d6aa039 [\"invalid_type@message: Invalid input: expected string, received null\"]",
    "1/message:undefined refused #69500bf2ac7e7f9f [\"invalid_type@message: Invalid input: expected string, received undefined\"]",
@@ -4812,15 +4812,15 @@
  },
  "checkArgs.cloudOpen": {
   "edges": [
-   "[\"0/:own-__proto__\",{\"0\":\"dropbox\",\"1\":\"2026-01-15\",\"2\":true,\"3\":true,\"__proto__\":\"abc\"}]",
-   "[\"0/:own-constructor\",{\"0\":\"dropbox\",\"1\":\"2026-01-15\",\"2\":true,\"3\":true,\"constructor\":\"abc\"}]"
+   "[\"0/:own-__proto__\",{\"0\":\"dropbox\",\"1\":\"2026-01-15\",\"2\":true,\"3\":true,\"4\":true,\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"dropbox\",\"1\":\"2026-01-15\",\"2\":true,\"3\":true,\"4\":true,\"constructor\":\"abc\"}]"
   ],
   "edgeResults": [
    "0/:own-__proto__ returned \"accepted\"",
    "0/:own-constructor returned \"accepted\""
   ],
   "seeds": [
-   "{\"0\":\"dropbox\",\"1\":\"2026-01-15\",\"2\":true,\"3\":true}"
+   "{\"0\":\"dropbox\",\"1\":\"2026-01-15\",\"2\":true,\"3\":true,\"4\":true}"
   ],
   "results": [
    "0/ returned \"accepted\"",
@@ -4893,6 +4893,23 @@
    "0/3:object threw cloudOpen: mergePhone is not the contract's type",
    "0/3:long threw cloudOpen: mergePhone is not the contract's type",
    "0/3:padded threw cloudOpen: mergePhone is not the contract's type",
+   "0/4:delete returned \"accepted\"",
+   "0/4:null threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:undefined returned \"accepted\"",
+   "0/4:empty threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:word threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:digits threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:zero threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:minus threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:half threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:huge threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:nan threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:inf threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:true returned \"accepted\"",
+   "0/4:array threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:object threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:long threw cloudOpen: sameRecordOnly is not the contract's type",
+   "0/4:padded threw cloudOpen: sameRecordOnly is not the contract's type",
    "whole:undefined threw cloudOpen: provider is not the contract's type",
    "whole:null threw cloudOpen: provider is not the contract's type",
    "whole:string threw cloudOpen: provider is not the contract's type",
@@ -6448,6 +6465,46 @@
    "whole:number threw labSearchJson: text is not the contract's type",
    "whole:array threw labSearchJson: text is not the contract's type",
    "whole:object threw labSearchJson: text is not the contract's type"
+  ]
+ },
+ "checkArgs.bloodTestSearchJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:null threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:undefined threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:minus threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:half threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:huge threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:nan threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:inf threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:true threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:array threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:object threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:null threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:string threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:number threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:array threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:object threw bloodTestSearchJson: ask is not the contract's type"
   ]
  },
  "checkArgs.bpSysAdvance": {

@@ -303,7 +303,7 @@ describe('US-09 AC30 — the other states open the one picker, current={reconnec
     const subs = [...dialog()!.querySelectorAll('.hr-modal-sub')].map((p) => p.textContent);
     expect(subs[0]).toBe(PICKER_GUEST_LEAD);
     expect(PICKER_GUEST_LEAD).toBe(
-      'Saved your record to Dropbox, Google Drive or GitHub before? Open it here. If not, it is in this browser, and you can choose a home for it now.',
+      'Saved your record to Dropbox, Google Drive or GitHub before? Open it here. If not, it is in this browser, and you can choose a home for it now. Safari can clear it after a week without a visit.',
     );
   });
 
@@ -323,13 +323,12 @@ describe('US-09 AC30 — the other states open the one picker, current={reconnec
     expect(dialog()!.textContent).not.toContain(PICKER_GUEST_LEAD);
   });
 
-  it('AC13: a reconnect session offers no log-off, which would wipe edits that never reached the cloud', () => {
-    mount('local', 'dropbox');
-    act(() => openBackendPicker());
-    expect(dialog()!.textContent).not.toContain('Log off this device');
-    cleanup();
-    mount('dropbox'); // connected and reachable: log-off stays
-    act(() => openBackendPicker());
-    expect(dialog()!.textContent).toContain('Log off this device');
+  it('US-09 AC89a: log off is offered in a reconnect session too, and never to a guest', () => {
+    for (const [offered, ...page] of [[true, 'local', 'dropbox'], [true, 'dropbox'], [false, 'local']] as const) {
+      mount(...(page as unknown as Parameters<typeof mount>));
+      act(() => openBackendPicker());
+      expect(dialog()!.textContent!.includes('Log off this device')).toBe(offered);
+      cleanup();
+    }
   });
 });

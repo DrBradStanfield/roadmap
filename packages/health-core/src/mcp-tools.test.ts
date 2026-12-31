@@ -1424,13 +1424,11 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
     expect(reportFeedback({ ...GOOD, detail: 'the line-height is set to 1.5' }, NOW).status).toBe('rejected');
   });
 
-  // US-32 AC9a names this gap: the guard reads ASCII digits only (full-width
-  // ones fold to ASCII first, AC9c), and a whole number typed onto the front of
-  // a name is one word. These still file; the Sentry scrub leaves most of them
-  // as written, and the two below with another name near them are redacted.
-  it('still files a number in non-ASCII digits, or a whole number glued in front of a name', () => {
+  // US-32 AC9a names this gap: a whole number typed onto the front of a name is
+  // one word. These still file; the Sentry scrub leaves most of them as written,
+  // and the two below with another name near them are redacted.
+  it('still files a whole number glued in front of a name', () => {
     for (const detail of [
-      'my bmi ٣١ is wrong', // Arabic-Indic digits
       'my 140ldl is wrong',
       'my 31bmi is wrong',
       'my .5ldl is wrong', // starts with its point: read as "5ldl"
@@ -4416,6 +4414,25 @@ describe('US-65 AC3 — write tools never echo a hidden value', () => {
     const { payload } = prepareImport(hidden(base()), bundleOf([extracted('lipids.pdf', modelAnswer)]), IMPORT_CTX);
     expect(payload.candidates[0].slot).toEqual({ state: 'held_different', existingRowId: 'h1', replaceable: false });
     expect(JSON.stringify(payload)).not.toContain('synthetic');
+  });
+});
+
+// US-65 AC3d: correct_value refuses a measurement whose metric this build does not know.
+describe('US-65 AC3d: correct_value on a metric this version does not know', () => {
+  it.each<[string, unknown, string | undefined]>([
+    ['a newer app\'s metric', 'synthetic_future_metric', undefined],
+    ['a newer app\'s metric, sent with a unit', 'synthetic_future_metric', 'kg'],
+    ['a metric named like an object\'s own key, sent with a unit', 'constructor', 'kg'],
+    ['a metric that is a number', 42, undefined],
+  ])('%s: refused in words, and the record stays as it was', async (_label, metricType, unit) => {
+    const file = createEmptyFile(CTX) as unknown as { measurements: unknown[] };
+    file.measurements.push({ id: 'x1', metricType, value: 5, recordedAt: '2026-07-14', createdAt: '2026-07-14T08:00:00Z', source: 'manual', status: 'active', correctsId: null });
+    const json = JSON.stringify(file);
+    const cloud = new MemoryCloud();
+    cloud.files.set(ROADMAP_FILE_NAME, { json, version: 1 });
+    const answer = await runToolOverSync(recordSync(new MemoryAdapter(cloud), 'test', NOW), 'correct_value', { id: 'x1', newValue: 6, ...(unit ? { unit } : null) }, NOW);
+    expect(answer).toMatchObject({ isError: true, reason: 'unknown-metric', text: 'Unknown core metric. Nothing was written.' });
+    expect(cloud.files.get(ROADMAP_FILE_NAME)!.json).toBe(json);
   });
 });
 

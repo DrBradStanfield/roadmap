@@ -1,8 +1,9 @@
-import { stableStringify, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
-import type { MeasurementStatus } from './validation';
+import { stableStringify, type FileMeasurement, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
+import { healthStoreName, type MeasurementStatus } from './validation';
 import { v2FormOf } from './core-rows';
 import { baseIdOf } from './merge-fields';
 import { cmpStr, dayOf, latestStamp } from './record-time';
+import { isBpCrisis } from './units';
 
 interface SlottableRow {
   id: string;
@@ -16,9 +17,46 @@ export function rowIsNewer(a: Pick<SlottableRow, 'id' | 'createdAt'>, b: Pick<Sl
   return a.id > b.id;
 }
 
+export const isActive = (row: { status?: string }) => row.status === undefined || row.status === 'active';
+
+// A phone or watch wrote these with no person choosing the number. Lab rows have no `metricType`.
+export function isImported(row: object): boolean {
+  const { metricType, source } = row as { metricType?: unknown; source?: unknown };
+  return metricType !== undefined && healthStoreName(source) !== undefined;
+}
+
+// Both halves of an imported pair in the crisis range. One import gives them one stamp and one time.
+// Not one that a person corrected: told by the link, and for another phone's copy by the store's id.
+function crisisHalves(rows: readonly FileMeasurement[]): Set<string> {
+  const byPerson = new Set(rows.filter((row) => !isImported(row)).map((row) => row.correctsId));
+  const reading = (row: FileMeasurement) => JSON.stringify([row.source, row.externalId ?? row.id]);
+  const corrected = new Set(rows.filter((row) => byPerson.has(row.id)).map(reading));
+  const halves = rows.filter((row) => isActive(row) && isImported(row) && !corrected.has(reading(row)));
+  const pairOf = (row: FileMeasurement) => [row.source, row.createdAt, row.recordedAt].join();
+  const bottoms = new Map(halves.filter((row) => row.metricType === 'diastolic_bp').map((row) => [pairOf(row), row]));
+  return new Set(halves.filter((row) => row.metricType === 'systolic_bp').flatMap((top) => {
+    const bottom = bottoms.get(pairOf(top));
+    return bottom && isBpCrisis(top.value, bottom.value) ? [top.id, bottom.id] : [];
+  }));
+}
+
+// The order of a day's values: an imported blood pressure in the crisis range, then what a person,
+// a letter or a report gave, then any other imported reading.
+export function dayValueRank(rows: readonly FileMeasurement[]): (row: { id: string }) => number {
+  const crisis = crisisHalves(rows);
+  return (row) => (crisis.has(row.id) ? 2 : isImported(row) ? 0 : 1);
+}
+
 // Blood pressure reads and writes must agree with merge on the active row in each slot.
-export function slotKeeps<R extends { id: string; createdAt?: string | null }>(held: R | undefined, row: R): R {
-  return !held || rowIsNewer({ id: row.id, createdAt: row.createdAt ?? '' }, { id: held.id, createdAt: held.createdAt ?? '' }) ? row : held;
+// `rows` is the record's rows, read only when a slot holds two active ones.
+export function slotKeeps(rows: readonly FileMeasurement[]) {
+  let rankOf: ((row: { id: string }) => number) | undefined;
+  return <R extends { id: string; createdAt?: string | null }>(held: R | undefined, row: R): R => {
+    if (!held) return row;
+    rankOf ??= dayValueRank(rows);
+    const order = rankOf(row) - rankOf(held);
+    return order > 0 || (!order && rowIsNewer({ id: row.id, createdAt: row.createdAt ?? '' }, { id: held.id, createdAt: held.createdAt ?? '' })) ? row : held;
+  };
 }
 
 // Use the old form so moving a blood test cannot change its #dup- id or base-id winner.
@@ -83,15 +121,17 @@ export function unionSlotRows<T extends Pick<SlottableRow, 'id' | 'status'>>(row
   });
 }
 
-// A folded core value must yield to a real active value in its slot, whatever the clocks say.
+// `ranksOf` puts some rows of a slot above others, whatever the clocks say.
 export function mergeSlotted<T extends SlottableRow>(
   local: T[],
   remote: T[],
   metricKeyOf: (row: T) => string,
-  yields: (row: T) => boolean = () => false,
+  ranksOf: (rows: T[]) => (row: T) => number = () => () => 0,
 ): T[] {
+  const all = unionSlotRows([...remote, ...local]);
+  const rank = ranksOf(all);
   const bySlot = new Map<string, T[]>();
-  for (const row of unionSlotRows([...remote, ...local])) {
+  for (const row of all) {
     const slot = `${metricKeyOf(row)}@${dayOf(row.recordedAt)}`;
     const arr = bySlot.get(slot);
     if (arr) arr.push(row);
@@ -103,7 +143,7 @@ export function mergeSlotted<T extends SlottableRow>(
     const actives = rows.filter((r) => r.status === 'active');
     if (actives.length > 1) {
       let winner = actives[0];
-      const beats = (a: T, b: T) => (yields(a) === yields(b) ? rowIsNewer(a, b) : yields(b));
+      const beats = (a: T, b: T) => (rank(a) === rank(b) ? rowIsNewer(a, b) : rank(a) > rank(b));
       for (const r of actives) if (beats(r, winner)) winner = r;
       for (const r of rows) {
         if (r.status === 'active' && r.id !== winner.id) r.status = 'entered-in-error';

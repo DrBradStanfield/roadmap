@@ -287,3 +287,33 @@ describe('US-35 AC7, AC18, AC21: the parked receipt', () => {
     await expect(importer(adapter).open(commit(), record, NOW, deadline())).rejects.toMatchObject({ status: 401 });
   });
 });
+
+describe('US-35 AC10d: the whole-call budget setting', () => {
+  // A cloud folder answers after a moment, and a request whose time is up fails.
+  async function importWith(setting: string) {
+    vi.stubEnv('MCP_IMPORT_BUDGET_MS', setting);
+    vi.resetModules();
+    const { hostedImporter: fresh } = await import('./mcp-import.server');
+    const folder = new Folder([['a.pdf', PDF]]);
+    const listed = await folder.list();
+    folder.list = async (_prefix?: string, signal?: AbortSignal) => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      signal?.throwIfAborted();
+      return listed;
+    };
+    const surface = fresh({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'rt', exp: 0 }, adapter: folder, client: 'claude', maxCorrectionAgeDays: 90, clock: () => Date.parse(NOW), extract: reads });
+    return { budgetMs: surface.budgetMs, bundle: await surface.extract!({}, record, Date.now() + surface.budgetMs) };
+  }
+
+  it.each(['40s', '40,000', '40000   # whole-call budget', '-1', '   '])('%j is not a number of 0 or more: the call has 40 s, reads the folder and warns once by name', async (setting) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await importWith(setting)).toMatchObject({ budgetMs: 40_000, bundle: { files: [{ name: 'a.pdf', status: 'extracted' }], remaining: [] } });
+    expect(warn.mock.calls).toEqual([['MCP_IMPORT_BUDGET_MS is not a number of 0 or more, so the default 40000 applies.']]);
+  });
+
+  it.each([['', 40_000], ['25000', 25_000]])('%j gives %i ms, with no warning', async (setting, budgetMs) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await importWith(setting)).toMatchObject({ budgetMs, bundle: { files: [{ name: 'a.pdf', status: 'extracted' }] } });
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

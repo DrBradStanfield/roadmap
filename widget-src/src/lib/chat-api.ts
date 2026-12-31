@@ -1,10 +1,11 @@
 import * as Sentry from '@sentry/react';
+import { chatContextForServer } from '@roadmap/health-core/chat-payload';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { readProposedEdits } from '@roadmap/health-core/chat-edits-apply';
 import { refuseUnreadableEdits, type ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
 import { PROXY_PATH, parseJsonResponse } from './server-api';
-import { chatBodyParts, chatQueryParts, fetchWithTransientRetry, getGuestSessionToken, guestThreadGone, setGuestSessionToken, threadNotFound, tokenOf } from './chat-request';
+import { chatBodyParts, fetchHistory, fetchWithTransientRetry, getGuestSessionToken, guestThreadGone, setGuestSessionToken, threadNotFound, tokenOf } from './chat-request';
 import { askChatHistory, getChatHistory, hasChatHistoryLayer } from './chat-history-access';
 import { chatAskedUnder } from './chat-erase';
 import { askReplyMark, saveExchange } from './chat-history-save';
@@ -131,9 +132,7 @@ export async function listConversations(): Promise<ChatListResult | null> {
     if (store) return { conversations: store.listConversations(), isGuest: false };
     kind = 'fetch';
     const gen = logOffId();
-    const qs = chatQueryParts();
-    const params = qs.length ? `?${qs.join('&')}` : '';
-    const response = await fetchWithTransientRetry(`${PROXY_PATH}/api/chat${params}`);
+    const response = await fetchHistory();
     if (!response.ok) {
       Sentry.captureMessage('Chat listConversations failed', {
         level: 'warning',
@@ -175,8 +174,7 @@ export async function loadConversation(conversationId: string, signal?: AbortSig
     if (store) return store.getMessages(conversationId);
     kind = 'fetch';
     const gen = logOffId();
-    const params = [`conversationId=${encodeURIComponent(conversationId)}`, ...chatQueryParts()].join('&');
-    const response = await fetchWithTransientRetry(`${PROXY_PATH}/api/chat?${params}`, { signal });
+    const response = await fetchHistory(conversationId, signal);
     if (!response.ok) {
       const data = await parseJsonResponse<ChatReply>(response).catch(() => null);
       if (guestThreadGone(response.status, data, gen) || threadNotFound(response.status, data)) return 'gone'; 
@@ -242,7 +240,7 @@ export async function sendMessage(
           body: JSON.stringify({
             message,
             conversationId: conversationId || undefined,
-            ...(guestInputs ? { guestInputs } : {}),
+            ...(guestInputs ? { guestInputs: chatContextForServer(guestInputs) } : {}),
             ...(LOCAL_FIRST ? { history: history.slice(-MAX_HISTORY_MESSAGES).map(({ role, content }) => ({ role, content })) } : {}),
             ...chatBodyParts(sessionToken),
             ...(articleHandle ? { articleHandle } : {}),

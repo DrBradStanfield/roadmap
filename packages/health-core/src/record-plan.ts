@@ -48,14 +48,14 @@ export interface RecordPlan {
 }
 
 /** `derived` must hold this record's inputs at `now`. No usable height means no plan. */
-export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
+export function computeRecordPlan(file: RoadmapFile, now: Date, unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
   derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>> = derivePlanInputs(file, rawDose, now)): RecordPlan | null {
   return recordPlanWithKidney(file, now, unitOverrides, derived)?.plan ?? null;
 }
 
-/** The supplement list uses the returned eGFR to omit the fiber drink even when the eGFR is outdated. */
+/** The supplement list uses the returned eGFR, outdated or not, and potassium to omit the fiber drink. */
 export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides: Partial<Record<MetricType, UnitSystem>> | undefined,
-  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>>): { plan: RecordPlan; eGFR: number | undefined } | null {
+  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>>): { plan: RecordPlan; eGFR: number | undefined; highPotassium: boolean } | null {
   const validation = validateHealthInputs(derived.inputs, now);
   const inputs = planInputsFrom(derived.inputs, validation);
   if (!inputs) return null;
@@ -68,7 +68,7 @@ export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides
     ...recordProteinCards({ inputs, results: measures, us }),
     recordLowSaltCard(),
     fiberCard(),
-    ...recordPotassiumCards(measures.eGFR, inputs.labEgfrOutdated),
+    ...recordPotassiumCards(measures.eGFR, inputs),
     recordLipidDietCard(),
     ...recordAlcoholCards(inputs.alcohol),
     ...recordFitnessCards(),
@@ -93,5 +93,5 @@ export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
-  return { plan, eGFR: measures.eGFR };
+  return { plan, eGFR: measures.eGFR, highPotassium: !!inputs.highPotassium };
 }

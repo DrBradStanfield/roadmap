@@ -45,6 +45,13 @@ describe('screenJson: the alcohol question\'s words (US-60 AC7)', () => {
     expect(drawn.find((s) => s.id === 'reduce-alcohol')?.alcoholQuestion).toEqual(appAlcoholQuestion(undefined, false));
   });
 
+  it('names About you alone only when the app asks for the layout (US-83 AC5)', () => {
+    const message = (...more: unknown[]) => shown(JSON.parse((screenJson as (...a: unknown[]) => string)(record(), NOW, 'phone', '{}', ...more)).plan.sections
+      .flatMap((s: { cards: Card[] }) => s.cards)).find((s) => s.id === 'reduce-alcohol')?.alcoholQuestion;
+    expect(message(false, undefined, true)).toEqual(appAlcoholQuestion(undefined, false, true));
+    expect(message(false, undefined, false)).toEqual(appAlcoholQuestion(undefined, false));
+  });
+
   it('says the answer follows the plan to every device only while a cloud record is open in the engine', async () => {
     const dropbox = new FakeDropbox();
     dropbox.put(await recordWith(['2026-10-01'], 'web'));

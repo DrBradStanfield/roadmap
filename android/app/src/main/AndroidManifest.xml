@@ -24,6 +24,7 @@
         <!-- Compose brings this exported receiver. Only the launcher may be exported. -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
             tools:node="remove" />
     </application>
 </manifest>

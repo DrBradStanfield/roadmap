@@ -7,7 +7,7 @@ import { type AccessPayload, chargeWrites, claimImport, connectionKey, importFil
 import { audienceFor, hash, type SealAudience, sha256Hex } from './mcp-seal.server';
 import { SPENT_RECEIPT, earlyRefusal, openStep, signStep, UUID } from './mcp-step.server';
 import { recordServerEvent } from './product-events.server';
-import { machineFiles } from './rate-limiter';
+import { envCap, machineFiles } from './rate-limiter';
 import { deadlineSignal, StorageError, type StorageAdapter, type StoredFile } from '../../packages/health-core/src/adapter';
 import { type ImportFileReason, IMPORT_REFUSALS } from '../../packages/health-core/src/import-hints';
 import {
@@ -39,7 +39,7 @@ export { MAX_IMPORT_FILE_BYTES, MAX_IMPORT_ZIP_BYTES, MAX_ZIP_ENTRIES, sniff, un
 
 
 // ChatGPT cuts a tool call off at 60 s, so 40 s leaves room for transport and the receipt.
-export const MCP_IMPORT_BUDGET_MS = Number(process.env.MCP_IMPORT_BUDGET_MS || 40_000);
+export const MCP_IMPORT_BUDGET_MS = envCap('MCP_IMPORT_BUDGET_MS', process.env.MCP_IMPORT_BUDGET_MS, 40_000);
 // Time kept back to slot, park the payload and answer.
 const BUDGET_RESERVE_MS = 4_000;
 export const IMPORT_FILES_PER_CALL = 5;

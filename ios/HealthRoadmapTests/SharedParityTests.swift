@@ -124,7 +124,7 @@ final class SharedParityTests: XCTestCase {
         let given = SupplementSearch(state: "new", options: [
             SupplementSearchOption(kind: "custom", key: nil, name: "m"), SupplementSearchOption(kind: "choice", key: "omega-3", name: "Omega-3"),
             SupplementSearchOption(kind: "later", key: nil, name: "x"), SupplementSearchOption(kind: "choice", key: "unknown", name: "Unknown"),
-        ])
+        ], named: nil)
         XCTAssertEqual(AddSupplementSheet.rows(given, choices: choices), [.custom("m"), .choice(choices[1])])
         XCTAssertEqual(AddSupplementSheet.rows(nil, choices: choices), [], "an engine without the door lists nothing")
         XCTAssertThrowsError(try HealthEngine.readSupplementSearchJson(#"{"state":"new","options":"m"}"#), "a wrong-typed answer does not read")

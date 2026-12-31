@@ -94,6 +94,8 @@ The second line names the row holding that day and gives you the command to fix 
 
 Nothing was overwritten. The old row is still in the file, marked as an error and pointing at the new one, and the new row keeps the original date. This is how hospital records work, and it is why you can always see what you were told and when. A correction changes the value and never the date, so `--date` is refused here.
 
+A correction takes one number. A blood pressure is two rows, so correct each number's own row, in two runs: the bottom number first when you are lowering them, the top number first when you are raising them. `npx tsx tools/get-plan.ts ~/health-roadmap.json --json` shows the row ids. `--diastolic` is refused here.
+
 Add `--expect <n>` and the correction only goes through if the row still holds that value; if someone else changed it first, the command refuses instead of correcting the wrong number. Worth adding whenever a script, not a person, is deciding what to correct.
 
 ## Add a lab test

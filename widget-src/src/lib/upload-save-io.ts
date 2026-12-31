@@ -8,7 +8,11 @@ export function webUploadIO(held: Held): WebUploadIO {
     const file = h?.file;
     if (file) return () => Promise.resolve(file);
     const entry = h?.entry;
-    return entry ? () => entry.async('blob') : null;
+    return entry ? async () => {
+      const blob = await entry.async('blob');
+      if (!blob) throw new Error('Over the size limit');
+      return blob;
+    } : null;
   };
   return {
     holds: (fileId) => original(fileId) !== null,

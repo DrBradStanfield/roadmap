@@ -271,6 +271,7 @@ private struct LaunchFiles: Sendable {
 
     @concurrent
     static func read() async throws -> LaunchFiles {
+        LaunchSweep.run()
         #if DEBUG
         let record = try DemoRecord.recordFolder()
         try DemoRecord.writeUnreadable(in: record)
@@ -282,6 +283,7 @@ private struct LaunchFiles: Sendable {
         let record = try RecordStore.appFolder()
         let engineFolder = try? EngineFolder.live()
         #endif
+        RecordStore.sweepStaged(in: record)
         return LaunchFiles(bundled: try BundledEngine(), engineFolder: engineFolder, record: record, deviceId: try RecordStore.deviceId(in: record))
     }
 }

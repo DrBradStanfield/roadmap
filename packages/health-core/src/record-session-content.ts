@@ -1,4 +1,5 @@
 import { eraseOf } from './erase-identity';
+import { countedScreenings } from './file-inputs';
 import { CLOCK_KEYS } from './merge-fields';
 import { activeAddresses, addressKey, shownOptIn } from './reminder-rows';
 import { stableStringify, type RoadmapFile } from './roadmap-file';
@@ -18,6 +19,8 @@ export function visibleContentOf(file: RoadmapFile): string {
   for (const [key, value] of Object.entries(rest)) {
     seen[key] = Array.isArray(value) ? value.map((row) => stableStringify(row, CLOCK_KEYS)).sort() : value;
   }
+  // Whether an answer counts is decided by its clocks, which are left out below.
+  seen.counted = countedScreenings(file.screenings, file.screeningHistory);
   // Only the shown row and active addresses are visible in the reminders control.
   if (reminderOptIn) seen.reminderOptIn = { shown: shownOptIn(file), addresses: activeAddresses(file).map(addressKey).sort() };
   return stableStringify([eraseOf(file), seen], CLOCK_KEYS);

@@ -121,13 +121,19 @@ const unitPattern = (unit: string) => escapeRe(unit.toLowerCase())
 
 const INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 const PLAIN_UNITS = SCRUB_UNITS.filter(u => u !== 'in' && u !== '"');
-export const SCRUB_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
+const TIGHT_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
+export const SCRUB_UNIT_PATTERN = TIGHT_UNIT_PATTERN.replace(/\//g, '\\s{0,3}/\\s{0,3}');
 
 // Bound email parts to keep matching linear. A lookbehind can miss an adjacent address.
 export const EMAIL_SOURCE = String.raw`[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}`;
 export const EMAIL_RE = new RegExp(EMAIL_SOURCE, 'g');
 export const UNIT_VALUE_RE = new RegExp(
-  `\\b${NUMBER}\\s*(?:(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z])|${INCH_UNIT})`, 'gi');
+  `\\b${NUMBER}\\s*(?:(?:${TIGHT_UNIT_PATTERN})(?![A-Za-z])|${INCH_UNIT})`, 'gi');
+// Run last, and keep the unit: its last word can be the name of the next number ("mg / g creatinine 40").
+export const SPACED_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z]))`, 'gi');
+// A name after the unit can have taken the unit's own digits ("4.2 x10^[value] / L WBC").
+const TAKEN_UNIT_PATTERN = SCRUB_UNIT_PATTERN.replace(/10(?=\\s)|\\d\+|\[3³\]/g, (digits) => `(?:${digits}|\\[value\\])`);
+export const TAKEN_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${TAKEN_UNIT_PATTERN})(?![A-Za-z]))`, 'gi');
 // Digits straight after a name can be its value ("ldl140").
 // The 1 in "A1c" must never mask the value in "Hb A1c 7.2".
 const METRIC_NAME = `(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS)})(?![a-z])`;
@@ -157,12 +163,13 @@ const PAIR_JOIN = '(?:[ \\t]{1,3}/[ \\t]{0,3}|/[ \\t]{1,3}|[ \\t]{1,3}over[ \\t]
 const PAIR_PARTS_RE = new RegExp(
   `${VALUE}${PAIR_JOIN}(?!${DIGIT_NAMES})${PLAIN}${NUMBER_END}|(?<![\\da-z.,-])${PLAIN}(?:-${PLAIN})?${NOT_NAME_DIGITS}(?=${PAIR_JOIN}${VALUE})`, 'gi');
 // Never shorten text. The hooks drop strings over 200 characters in `extra` after scrubbing.
-const asValue = (number: string): string => '[value]'.repeat(Math.ceil(number.length / 7));
+export const asValue = (number: string): string => '[value]'.repeat(Math.ceil(number.length / 7));
 // The optional third item is a character the pattern cannot match without.
 export const FINAL_PASSES: ReadonlyArray<readonly [RegExp, (taken: string, ...parts: string[]) => string, string?]> = [
   [NAME_BREAK_VALUE_RE, (_, name, gap, number) => name + gap + asValue(number), '\n'],
   [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, '\n'],
   [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), '['],
+  [SPACED_UNIT_VALUE_RE, (_, number, unit) => asValue(number) + unit, '/'],
 ];
 
 export function feedbackVocabulary(

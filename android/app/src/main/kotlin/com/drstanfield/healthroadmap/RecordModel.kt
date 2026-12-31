@@ -7,11 +7,15 @@ import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.on
 import com.drstanfield.healthroadmap.health.pages
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.erasures
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +25,9 @@ import kotlinx.coroutines.launch
 class RecordModel(application: Application, internal val store: RecordStore) : ViewModel() {
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
-    val tints: RowTints = RowTints.read(application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() })
+    private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
+    val tints: RowTints = RowTints.read(shared)
+    val words: QuestionWords = QuestionWords.read(shared)
 
     /** Scroll and open cards for the activity's next life. They stay in memory: Android's own saved state goes outside the app. */
     var kept: Map<String, List<Any?>> = emptyMap()
@@ -34,6 +40,16 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
                 if ((next as? StoreState.Open)?.record?.health !== before) state.value.pages.forEach(::read)
             }
         }
+    }
+
+    init {
+        viewModelScope.launch {
+            store.erasures.collect {
+                send(HealthEvent.Erased)
+                kept = emptyMap()
+            }
+        }
+        viewModelScope.launch { store.eraser.state.collect { if (it == Erase.Finished(EraseOutcome.Deleted)) send(HealthEvent.Deleted) } }
     }
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }
@@ -53,8 +69,10 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         viewModelScope.launch {
             val read = when (page) {
                 is Page.Measure -> page.copy(read = Load.of(reader.measure(page.row)))
-                is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link)))
+                is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link, page.view)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))
+                is Page.Screening -> page.copy(seen = record.seen)
+                Page.AboutYou, Page.Delete -> page
             }
             send(HealthEvent.PageRead(read, record.health))
         }

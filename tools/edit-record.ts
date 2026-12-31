@@ -56,6 +56,8 @@ correct    --id      the row id to correct (get-plan --json shows them). The new
                      --unit converts, as it does for add — for a core metric and
                      a catalogued test alike. Leave it off when the number is
                      already in the unit the row is stored in.
+                     One number per run: each number of a blood pressure has
+                     its own row.
 
 Before writing, the record is copied to <file>.bak-<ISO> (the last ${BACKUPS_KEPT} are kept)
 and the new version is written through a temp file, so a failed write cannot
@@ -67,6 +69,13 @@ The file format and the rules this enforces: docs/agent-access.md
 
 const FLAGS = ['--metric', '--test', '--value', '--diastolic', '--unit', '--date', '--id', '--expect'] as const;
 type Flag = typeof FLAGS[number];
+
+const TAKES: Record<'add' | 'correct', readonly string[]> = {
+  add: ['--metric', '--test', '--value', '--diastolic', '--unit', '--date'],
+  correct: ['--id', '--value', '--unit', '--expect', '--date'], // runCorrect refuses --date in its own words.
+};
+const CORRECT_BOTH = "To correct both numbers of a blood pressure, run correct once for each, with that number's own --id and --value: " +
+  'the bottom number first when lowering them, the top number first when raising them. `get-plan --json` shows the row ids.';
 
 interface Args {
   command: string;
@@ -166,10 +175,10 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
   }
   const value = numberFlag(args, '--value');
   const ctx = { now, latestDay: latestDayOnEarth(now) };
+  if (args.flags['--diastolic'] !== undefined && metric !== 'systolic_bp') throw new PlanError('--diastolic goes with --metric systolic_bp', BOTH_FLAGS);
 
   if (metric) {
     const diastolic = args.flags['--diastolic'] === undefined ? undefined : numberFlag(args, '--diastolic');
-    if (diastolic !== undefined && metric !== 'systolic_bp') throw new PlanError('--diastolic goes with --metric systolic_bp', BOTH_FLAGS);
     const result = diastolic === undefined
       ? appendMeasurement(record, { metricType: metric, value, unit, recordedAt: date, ...ctx })
       : appendPressurePair(record, { systolic: value, diastolic, unit, recordedAt: date, ...ctx });
@@ -187,7 +196,7 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
 function runCorrect(args: Args, record: RoadmapFile, now: string): Change {
   const id = args.flags['--id'];
   if (!id) throw new PlanError('correct needs --id', 'Run `npx tsx tools/get-plan.ts <file> --json` to see the row ids.');
-  if (args.flags['--date']) throw new PlanError('A correction cannot change the date', 'The new row keeps the original date. Drop --date.');
+  if (args.flags['--date'] !== undefined) throw new PlanError('A correction cannot change the date', 'The new row keeps the original date. Drop --date.');
   const result = correctValue(record, {
     id,
     newValue: numberFlag(args, '--value'),
@@ -213,6 +222,12 @@ export async function run(argv: string[]): Promise<number> {
     const args = parseArgs(argv);
     if (args.command !== 'add' && args.command !== 'correct') {
       throw new PlanError(`Unknown command "${args.command}"`, 'The commands are `add` and `correct`.');
+    }
+    const takes = TAKES[args.command];
+    const extra = Object.keys(args.flags).find((flag) => !takes.includes(flag));
+    if (extra) {
+      throw new PlanError(`${extra} does not go with ${args.command}`,
+        `Nothing was written. ${extra === '--diastolic' ? CORRECT_BOTH : 'Run with --help for the options.'}`);
     }
     record = args.path;
     const now = new Date().toISOString();

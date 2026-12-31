@@ -9,19 +9,23 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RecordMedicineRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
-import com.drstanfield.healthroadmap.bridge.ScreeningHistoryEntry
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.SupplementListRow
+import com.drstanfield.healthroadmap.bridge.SupplementSaved
 import com.drstanfield.healthroadmap.bridge.TopicLabel
+import java.math.BigDecimal
 
 /** My health as drawn, top to bottom. */
 class Health(val screen: ScreenAnswer, val lines: List<Line>) {
+    /** Which erase the record is from. Another one is another record: nothing drawn over the first belongs to it. */
+    val erase: String get() = screen.erase.orEmpty()
+
     fun heading(topic: String): Int = lines.indexOfFirst { (it.content as? Content.Heading)?.topic?.topic == topic }
     fun screening(id: String): Int = lines.indexOfFirst { (it.content as? Content.Screening)?.line?.id == id }
 }
 
-data class Line(val content: Content, val topic: TopicLabel?, val part: Part, val label: String? = null, val badge: String? = null) {
+data class Line(val content: Content, val topic: TopicLabel?, val part: Part, val label: String? = null, val badge: String? = null, val category: String? = null) {
     val key: String get() = "${topic?.topic.orEmpty()}.${content.key}"
 }
 
@@ -80,8 +84,8 @@ sealed interface Content {
         override val key get() = "heading"
     }
 
-    /** `opens` is the row whose page a tap shows, which for a worked-out number is not its own. */
-    data class Value(val id: String, val reading: Reading, val opens: MyDataRow) : Content {
+    /** `opens` is the row whose page a tap shows, which for a worked-out number is not its own. The trend has the colour of `tinted`. */
+    data class Value(val id: String, val reading: Reading, val opens: MyDataRow, val tinted: MyDataRow = opens) : Content {
         override val key get() = "value.$id"
     }
 
@@ -96,7 +100,6 @@ sealed interface Content {
     data class Screening(
         val line: HealthLayoutLine.Screening,
         val group: FormGroup,
-        val tests: List<ScreeningHistoryEntry>,
         val suggestions: List<Suggestion>,
         val measure: MyDataRow?,
     ) : Content {
@@ -107,8 +110,8 @@ sealed interface Content {
         override val key get() = "medicine.${row.key}"
     }
 
-    /** `taken` is the person's own entry, where the engine shows since when. */
-    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?) : Content {
+    /** `taken` is the person's own entry, once ticked. `tick` is what a tick saves. With `confirm` the card opens first, and its button says this. */
+    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?, val tick: SupplementSaved?, val confirm: String?) : Content {
         override val key get() = "supplement.${row.key}"
     }
 
@@ -137,3 +140,6 @@ sealed interface Content {
 val MyDataRow.id: String get() = series?.let { "$it:$metric" } ?: metric
 
 val LibraryLink.words: String get() = label ?: title
+
+/** As the iPhone's `doseText` writes a number: "30", never "30.0". */
+fun Double.plain(): String = BigDecimal.valueOf(this).stripTrailingZeros().toPlainString()

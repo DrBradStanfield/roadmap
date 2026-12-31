@@ -37,7 +37,8 @@
       "storage-full",
       "unreachable",
       "not-open",
-      "no-original"
+      "no-original",
+      "different-record"
     ],
     "failed": [
       "engine-error",
@@ -93,14 +94,14 @@
       "kind": "refused",
       "ok": false,
       "reason": "not-found",
-      "message": "No value in this record has id missing"
+      "message": "Your record changed while this was open, so this was not saved. Close this and enter the value again."
     },
     {
       "producer": "my-data.ts applyEdit correct",
       "kind": "refused",
       "ok": false,
       "reason": "not-active",
-      "message": "Value row-1 is already entered-in-error; correct the active row for that day, if there is one"
+      "message": "Your record changed while this was open, so this was not saved. Close this and enter the value again."
     },
     {
       "producer": "my-data.ts applyEdit supplement",
@@ -341,6 +342,13 @@
       "ok": false,
       "reason": "unreachable",
       "message": "The record in Dropbox did not answer. Nothing was written"
+    },
+    {
+      "producer": "cloud-adapters.ts cloudFailure",
+      "kind": "cloud",
+      "ok": false,
+      "reason": "different-record",
+      "message": "This account already has a different record. Nothing was changed. To use that record, delete this app and install it again."
     }
   ],
   "decoderOnly": [

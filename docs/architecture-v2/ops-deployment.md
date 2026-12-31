@@ -135,7 +135,7 @@ Rollback: there is **no JS rollback bundle**. The legacy `health-tool.js` was re
 
 - **AI endpoints behind HMAC.** `/api/chat` and `/api/lab-import-v2` verify the Shopify app-proxy signature (`verifyAppProxySignature()`, ±10-min replay window, stale-timestamp rejected before crypto) — a cryptographic front-door check curl can't fake. This superseded the forgeable Origin allow-list.
 - **Confidentiality is the absence of a read path,** not the allow-list. No endpoint returns anyone's email; no list, lookup, or search exists. The Origin/CORS allow-list is anti-abuse only — and **localhost is never on it** (hard rule: a rogue local page must not be able to drive OAuth or server endpoints).
-- **Rate limits + a hard daily $ cap** bound AI abuse cost; per-IP limits + a 10-min block on the opt-in endpoint.
+- **Rate limits + daily limits** on lab files and chat turns bound AI cost, counted per machine; per-IP limits + a 10-min block on the opt-in endpoint.
 - **Two tokens, never interchanged** (reminders): the cloud token stays on the device; the capability token controls only reminder dates.
-- **BYOK key hygiene:** the user's Anthropic key is `localStorage`-only, never synced; strict CSP and no `innerHTML` of untrusted content; users are advised to use a spend-limited key.
+- **BYOK key hygiene:** the user's Anthropic key is `localStorage`-only, never synced; raw HTML is held to an allow-list ([`raw-html-guard.test.ts`](../../scripts/raw-html-guard.test.ts)); users are advised to use a spend-limited key.
 - **Supabase** RLS is deny-all; the service-role key lives only in Fly secrets. Secrets are env-only and gitleaks-scanned in CI.

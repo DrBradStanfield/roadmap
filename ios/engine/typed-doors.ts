@@ -39,7 +39,7 @@ export function typedEntryJson(ask: string): string {
   checkArgs('typedEntryJson', arguments);
   const a = TYPED_ENTRY_ASK.parse(JSON.parse(ask));
   if (a.kind === 'bloodPressure') return pressure(a);
-  const metric = a.kind === 'labAdd' || (a.kind === 'correct' && a.labUnit !== undefined) ? '' : a.metric;
+  const metric = a.kind === 'labAdd' || a.kind === 'labAddName' || (a.kind === 'correct' && a.labUnit !== undefined) ? '' : a.metric;
   const { file, choices } = display(a);
   const unit = cellUnitFor(file, metric, choices);
   const { value, message } = field(a.text, metric, unit, a.editing);
@@ -47,6 +47,10 @@ export function typedEntryJson(ask: string): string {
   switch (a.kind) {
     case 'correct': return entry(null, { kind: a.kind, id: a.id, value });
     case 'labAdd': return entry(null, { kind: a.kind, series: a.series, value, day: a.day, unit: a.labUnit });
+    case 'labAddName': {
+      const unit = a.labUnit.trim();
+      return unit ? entry(null, { kind: a.kind, name: a.name, value, unit, day: a.day }) : entry(null);
+    }
     case 'add': return entry(null, { kind: a.kind, metric, value, day: a.day });
   }
 }

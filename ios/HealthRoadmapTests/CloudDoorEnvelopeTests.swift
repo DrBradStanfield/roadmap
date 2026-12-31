@@ -141,6 +141,11 @@ final class CloudDoorEnvelopeTests: XCTestCase {
             XCTAssertEqual(read.rawValue, reason)
             XCTAssertEqual(SyncProblem(error!).kind, kind, reason)
         }
+        let other = try engine(resolving("cloudOpen", "{ kind: 'cloud', ok: false, reason: 'different-record', message: 'Its own words.' }"))
+        let refused = await fails { try await other.cloudOpen(provider: .dropbox, deviceId: "test", firstConnect: true, sameRecordOnly: true) }
+        XCTAssertEqual(refused?.localizedDescription, "Its own words.")
+        XCTAssertEqual(refused.map(SyncProblem.init)?.kind, .differentRecord)
+        XCTAssertEqual(refused.map(SyncProblem.init)?.words(.dropbox), "Its own words.")
         let refresh = try engine(resolving("cloudRefresh", "{ kind: 'cloud', ok: false, reason: 'sign-in', message: 'x' }"))
         let refreshed = await fails { try await refresh.cloudRefresh() }
         XCTAssertEqual(refreshed.map(SyncProblem.init)?.kind, .signIn)

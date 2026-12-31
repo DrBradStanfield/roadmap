@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -82,6 +82,25 @@
     "diastolic_bp": "#D37A70"
   },
   "labTint": "#6680A6",
+  "metricTintDark": {
+    "weight": "#BE88DA",
+    "waist": "#8684CF",
+    "blood_pressure": "#E6817B",
+    "hba1c": "#E6B261",
+    "ldl": "#61A3E6",
+    "apob": "#92CDE6",
+    "total_cholesterol": "#73BDCA",
+    "hdl": "#65BC7B",
+    "triglycerides": "#E6CF61",
+    "creatinine": "#9B8B76",
+    "lpa": "#A0708C",
+    "diastolic_bp": "#DAA39C"
+  },
+  "labTintDark": "#738195",
+  "markerTint": {
+    "light": "#6366F1",
+    "dark": "#818CF8"
+  },
   "lpaUnits": [
     "nmol/L",
     "mg/dL",
@@ -186,7 +205,84 @@
     "weightOccupied": "Today already has a weight",
     "replaceWeight": "Replace today's weight with this one? The old value stays in your history, marked as replaced."
   },
+  "eraseWords": {
+    "title": "Delete all my data",
+    "detail": "This deletes your health record on this phone.",
+    "confirmTitle": "Delete everything?",
+    "confirmDetail": "This cannot be undone.",
+    "confirm": "Delete everything",
+    "damaged": "This app can't read your record. Deleting it from this phone can't be undone.",
+    "deleted": "Your health record is deleted.",
+    "notConfirmed": "Your record looks empty, but the app could not confirm the deletion. Try again.",
+    "notRead": "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.",
+    "notSaved": "Your health record was not deleted: the erase could not be saved. Try again."
+  },
+  "screeningWords": {
+    "add": "Add",
+    "addTest": "Add a test",
+    "edit": "Edit",
+    "editTest": "Edit test",
+    "past": "Past tests",
+    "latest": "Latest test",
+    "next": "Next",
+    "when": "When was the test?",
+    "clearDate": "Clear this date",
+    "removeTest": "Remove this test",
+    "removeTitle": "Remove this test?",
+    "remove": "Remove"
+  },
+  "supplementWords": {
+    "dose": "Dose",
+    "stop": "Stop taking {name}",
+    "stopDetail": "It stays in your record as stopped, and you can take it again.",
+    "stopTitle": "Stop taking {name}?",
+    "stopNow": "Stop taking",
+    "addTitle": "Add a supplement",
+    "search": "Search or type a name",
+    "addName": "Add “{name}”",
+    "featured": "Featured"
+  },
+  "medicineWords": {
+    "status": "Status",
+    "medicine": "Medicine",
+    "dose": "Dose",
+    "other": "Other",
+    "notSure": "Not sure",
+    "record": "Record this medicine",
+    "change": "Change this medicine",
+    "statuses": {
+      "notTaking": "Not taking",
+      "taking": "Taking",
+      "notTolerated": "Not tolerated"
+    }
+  },
+  "bloodTestWords": {
+    "addTitle": "Add blood test",
+    "search": "Type a blood test name",
+    "addName": "Add “{name}” as a new test"
+  },
+  "chartWords": {
+    "previous": "previous {value}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "latest": "Latest",
+    "none": "None",
+    "empty": "No values to draw yet.",
+    "changes": "Recorded medication changes",
+    "ranges": {
+      "W": "Week",
+      "M": "Month",
+      "6M": "Six months",
+      "Y": "Year"
+    }
+  },
+  "phoneWords": {
+    "place": "On this phone only",
+    "placeDetail": "Saved only on this phone and left out of its backups.",
+    "notConfirmed": "This phone could not confirm that this was saved. Check it before you try again."
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
+  "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {
     "questionChars": 8000,
     "historyMessages": 20,

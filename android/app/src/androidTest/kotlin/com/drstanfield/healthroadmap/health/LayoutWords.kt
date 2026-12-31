@@ -16,7 +16,7 @@ internal fun wordsOf(screen: ScreenAnswer): List<Words> {
     val topics = layout.topics.flatMap { topic ->
         val drawn = topic.groups.flatMap { group ->
             val lines = group.lines.flatMap { it.words(screen) }
-            if (lines.isEmpty()) lines else listOfNotNull(group.heading, group.badge).map(::Words) + lines + listOfNotNull(group.foot).map(::Words)
+            if (lines.isEmpty()) lines else listOfNotNull(group.heading, group.category, group.badge).map(::Words) + lines + listOfNotNull(group.foot).map(::Words)
         }
         if (drawn.isEmpty()) drawn else listOf(Words(labels.getValue(topic.id).title)) + drawn
     }
@@ -27,7 +27,7 @@ private fun HealthLayoutLine.words(screen: ScreenAnswer): List<Words> {
     val data = screen.myData
     fun words(name: String, vararg more: String?) = listOf(Words(name, more.filterNotNull()))
     return when (this) {
-        is HealthLayoutLine.Row -> data.rows.single { it.id == id }.let { words(it.label, target, it.latest?.value) }
+        is HealthLayoutLine.Row -> data.rows.single { it.id == id }.let { words(it.label, target, it.latest?.value ?: "Add") }
         is HealthLayoutLine.Derived -> when (id) {
             "whtr" -> checkNotNull(data.whtr).let { words(it.label, it.target, it.latest?.value) }
             "egfr" -> words(checkNotNull(label), target, data.egfr?.value)

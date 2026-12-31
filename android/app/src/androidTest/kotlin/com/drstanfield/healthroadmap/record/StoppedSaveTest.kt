@@ -80,20 +80,21 @@ class StoppedSaveTest {
         assertTrue("no stop left a part-written file", strays >= 4)
     }
 
-    /** Answers a latch that opens when the other process has died. */
-    private fun startSave(stopBefore: Int, first: Boolean, large: Boolean): CountDownLatch {
-        val gone = CountDownLatch(1)
-        val connection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName, binder: IBinder) =
-                Messenger(binder).send(Message.obtain(null, stopBefore, if (first) 1 else 0, if (large) 1 else 0))
+    private fun startSave(stopBefore: Int, first: Boolean, large: Boolean) = context.startStopped(stopBefore, if (first) 1 else 0, if (large) 1 else 0)
+}
 
-            // Unbinding here stops Android starting the service again.
-            override fun onServiceDisconnected(name: ComponentName) {
-                context.unbindService(this)
-                gone.countDown()
-            }
+/** Answers a latch that opens when the other process has died. */
+internal fun Context.startStopped(stopBefore: Int, work: Int, large: Int = 0): CountDownLatch {
+    val gone = CountDownLatch(1)
+    val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) = Messenger(binder).send(Message.obtain(null, stopBefore, work, large))
+
+        // Unbinding here stops Android starting the service again.
+        override fun onServiceDisconnected(name: ComponentName) {
+            unbindService(this)
+            gone.countDown()
         }
-        assertTrue(context.bindService(Intent(context, StoppedSaveService::class.java), connection, Context.BIND_AUTO_CREATE))
-        return gone
     }
+    assertTrue(bindService(Intent(this, StoppedSaveService::class.java), connection, Context.BIND_AUTO_CREATE))
+    return gone
 }

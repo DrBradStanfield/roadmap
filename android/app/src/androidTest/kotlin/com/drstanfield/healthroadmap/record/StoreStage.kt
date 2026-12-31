@@ -50,7 +50,9 @@ internal class CountingDisk : Disk by PhoneDisk {
     /** No room for a record. The small files beside it still fit. */
     var isFull = false
     var folderSyncFails = false
+    var folderSyncs = 0
     var choicesFail = false
+    var markFails = false
 
     /** RecordFile answers for its own failures, so this makes one escape it, once a record is in place. */
     var throwsAfterRecord = false
@@ -65,6 +67,7 @@ internal class CountingDisk : Disk by PhoneDisk {
     }
 
     override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC)
+        else if (markFails && file.name == ".first-run.tmp") throw ErrnoException("open", OsConstants.EIO)
         else if (choicesFail && file.name == ".unit-choices.json.tmp") throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.create(file)
 
     override fun lock(file: File): Closeable {
@@ -79,7 +82,7 @@ internal class CountingDisk : Disk by PhoneDisk {
 
     override fun isFull(error: Exception): Boolean = if (throwsAfterRecord) throw IllegalStateException("escapes") else PhoneDisk.isFull(error)
 
-    override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder)
+    override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder).also { folderSyncs++ }
 
     override fun read(file: File): ByteArray? = if (readFails) throw ErrnoException("read", OsConstants.EIO) else PhoneDisk.read(file)
 }

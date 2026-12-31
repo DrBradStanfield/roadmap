@@ -16,10 +16,12 @@ extension RecordStore {
         return folder
     }
 
+    nonisolated static let deviceIdName = "device-id"
+
     /// Kept in the backup-excluded folder so a restored phone gets a new id
     /// and never writes a shared cloud record as the old phone.
     nonisolated static func deviceId(in folder: URL) throws -> String {
-        let file = folder.appending(path: "device-id")
+        let file = folder.appending(path: deviceIdName)
         if let id = try? String(contentsOf: file, encoding: .utf8), id.hasPrefix("ios-") { return id }
         let id = "ios-" + UUID().uuidString.lowercased()
         try write(id, to: file)
@@ -35,13 +37,30 @@ extension RecordStore {
     /// Stages and moves so moveItem fails if a record already exists,
     /// preventing overwrite or a half-written first record.
     nonisolated static func create(_ json: String, at file: URL) throws {
-        let staged = file.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).json")
+        let staged = file.deletingLastPathComponent().appending(path: stagedName(UUID()))
         try write(json, to: staged)
         do {
             try FileManager.default.moveItem(at: staged, to: file)
         } catch {
             try? FileManager.default.removeItem(at: staged)
             throw error
+        }
+    }
+
+    nonisolated private static func stagedName(_ id: UUID) -> String { ".\(id.uuidString).json" }
+
+    nonisolated static func isStagedName(_ name: String) -> Bool {
+        UUID(uuidString: String(name.dropFirst().dropLast(5))).map(stagedName) == name
+    }
+
+    /// Removes what a stopped `create` left behind. Call only before the launch writes here:
+    /// iOS runs one process of the app, so no staged file is in use then.
+    nonisolated static func sweepStaged(in folder: URL) {
+        let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
+        for file in files ?? [] {
+            guard isStagedName(file.lastPathComponent),
+                  (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+            try? FileManager.default.removeItem(at: file)
         }
     }
 }

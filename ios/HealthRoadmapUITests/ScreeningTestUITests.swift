@@ -8,7 +8,7 @@ final class ScreeningTestUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
         app.launch()
-        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Colorectal")).firstMatch
+        let row = colorectalRow(app)
         _ = row.waitForExistence(timeout: 20)
         for _ in 0..<20 where !(row.exists && row.isHittable) { app.swipeUp() }
         row.tap()
@@ -65,7 +65,7 @@ final class ScreeningTestUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
         app.launch()
-        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Colorectal")).firstMatch
+        let row = colorectalRow(app)
         _ = row.waitForExistence(timeout: 20)
         for _ in 0..<20 where !(row.exists && row.isHittable) { app.swipeUp() }
         row.tap()
@@ -92,7 +92,7 @@ final class ScreeningTestUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
         app.launch()
-        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Colorectal")).firstMatch
+        let row = colorectalRow(app)
         _ = row.waitForExistence(timeout: 20)
         for _ in 0..<20 where !(row.exists && row.isHittable) { app.swipeUp() }
         row.tap()

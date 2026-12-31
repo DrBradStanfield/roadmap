@@ -259,12 +259,6 @@ struct LibraryIndex: Decodable, Equatable, Sendable {
     let groups: [LibraryGroup]
 }
 
-struct LibraryLink: Decodable, Hashable, Sendable {
-    let id: String
-    let title: String
-    var label: String?
-}
-
 struct LibraryPage: Decodable, Equatable, Sendable {
     let id: String
     let title: String
@@ -383,10 +377,11 @@ enum SyncFailureKind: Codable, Hashable, Sendable {
     case tooNew
     case storageFull
     case unreachable
+    case differentRecord
     /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    static let allCases: [SyncFailureKind] = [.signIn, .tooNew, .storageFull, .unreachable]
+    static let allCases: [SyncFailureKind] = [.signIn, .tooNew, .storageFull, .unreachable, .differentRecord]
 
     init(rawValue: String) {
         self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
@@ -398,6 +393,7 @@ enum SyncFailureKind: Codable, Hashable, Sendable {
         case .tooNew: return "too-new"
         case .storageFull: return "storage-full"
         case .unreachable: return "unreachable"
+        case .differentRecord: return "different-record"
         case .unknown(let text): return text
         }
     }

@@ -40,6 +40,7 @@ final class ChatHistoryStore {
     // A new conversation has no tombstone to block them.
     nonisolated static func eraseBegan() { erased.withLock { $0 += 1 } }
 
+    nonisolated static let fileName = "chat-history.json", countName = "chat-erase-count.json"
     private let engine: HealthEngine
     private let file: URL
     /// The record source and epoch last counted for this chat file.
@@ -49,8 +50,8 @@ final class ChatHistoryStore {
     init(engine: HealthEngine, folder: URL, deviceId: String) {
         self.engine = engine
         self.deviceId = deviceId
-        file = folder.appending(path: "chat-history.json")
-        countFile = folder.appending(path: "chat-erase-count.json")
+        file = folder.appending(path: Self.fileName)
+        countFile = folder.appending(path: Self.countName)
     }
 
     func refresh() async {

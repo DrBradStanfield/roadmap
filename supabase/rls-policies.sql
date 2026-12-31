@@ -509,8 +509,8 @@ CREATE INDEX IF NOT EXISTS idx_chat_messages_fallback
 --
 -- classification: 'ROUTE' | 'GREETING' | 'PRODUCT' | 'ACCOUNT' | 'ERROR' | NULL
 --   NULL on rows from before the classifier shipped.
--- router_skipped: TRUE iff the classifier said SKIP AND the router was not
---   called. Default FALSE so pre-flag rows correctly report "router fired".
+-- router_skipped: TRUE iff there is no router result. Default FALSE so
+--   pre-flag rows correctly report "router fired".
 
 ALTER TABLE chat_match_events
   ADD COLUMN IF NOT EXISTS classification TEXT;
@@ -885,6 +885,46 @@ BEGIN
 END; $$;
 REVOKE EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, boolean) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
+-- ===== Android chat keys (US-84) =====
+CREATE TABLE IF NOT EXISTS android_attest_keys (
+  key_id text PRIMARY KEY,
+  public_key text NOT NULL,
+  sign_count bigint NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE android_attest_keys ADD COLUMN IF NOT EXISTS use_day date;
+ALTER TABLE android_attest_keys ADD COLUMN IF NOT EXISTS chat_uses integer NOT NULL DEFAULT 0;
+ALTER TABLE android_attest_keys ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON android_attest_keys FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON android_attest_keys TO service_role;
+
+CREATE OR REPLACE FUNCTION android_attest_use(p_key_id text, p_count bigint, p_cap integer)
+RETURNS text
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  r android_attest_keys%ROWTYPE;
+  today date;
+  used integer;
+BEGIN
+  SELECT * INTO r FROM android_attest_keys WHERE key_id = p_key_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN 'unknown'; END IF;
+  IF p_count IS NULL OR p_count <= r.sign_count OR p_count > 9007199254740991 THEN
+    RETURN 'stale';
+  END IF;
+  today := (clock_timestamp() AT TIME ZONE 'utc')::date;
+  used := CASE WHEN r.use_day = today THEN r.chat_uses ELSE 0 END;
+  UPDATE android_attest_keys SET sign_count = p_count, use_day = today,
+    chat_uses = used + CASE WHEN used < p_cap THEN 1 ELSE 0 END
+    WHERE key_id = p_key_id;
+  RETURN CASE WHEN used < p_cap THEN 'ok' ELSE 'limit' END;
+END;
+$$;
+REVOKE ALL ON FUNCTION android_attest_use(text, bigint, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION android_attest_use(text, bigint, integer) TO service_role;
 NOTIFY pgrst, 'reload schema';
 
 -- ===== Lock down SECURITY DEFINER functions (2026-10-21) =====

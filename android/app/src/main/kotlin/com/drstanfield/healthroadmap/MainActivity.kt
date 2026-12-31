@@ -5,19 +5,48 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
+import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.medicines.MedicinesModel
+import com.drstanfield.healthroadmap.onboarding.AboutYou
+import com.drstanfield.healthroadmap.onboarding.AboutYouModel
+import com.drstanfield.healthroadmap.onboarding.FirstRun
+import com.drstanfield.healthroadmap.onboarding.FirstRunModel
+import com.drstanfield.healthroadmap.screenings.ScreeningsModel
+import com.drstanfield.healthroadmap.supplements.SupplementsModel
+import com.drstanfield.healthroadmap.ui.AboutYouPage
+import com.drstanfield.healthroadmap.ui.AlcoholOver
+import com.drstanfield.healthroadmap.ui.EraseControls
+import com.drstanfield.healthroadmap.ui.FirstRunPages
+import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import com.drstanfield.healthroadmap.ui.ScreeningControls
+import com.drstanfield.healthroadmap.ui.SupplementControls
+import com.drstanfield.healthroadmap.ui.ValueControls
+import com.drstanfield.healthroadmap.values.ValuesModel
 
 class MainActivity : ComponentActivity() {
     internal val model: RecordModel by viewModels {
         viewModelFactory { initializer { RecordModel(application, recordStore(application, intent.getBooleanExtra(SAMPLE, false))) } }
     }
+
+    internal val firstRun: FirstRunModel by viewModels { viewModelFactory { initializer { FirstRunModel(model.store) } } }
+    internal val aboutYou: AboutYouModel by viewModels { viewModelFactory { initializer { AboutYouModel(model.store) } } }
+
+    internal val values: ValuesModel by viewModels { viewModelFactory { initializer { ValuesModel(model.store) } } }
+
+    internal val screenings: ScreeningsModel by viewModels { viewModelFactory { initializer { ScreeningsModel(model.store) } } }
+
+    internal val supplements: SupplementsModel by viewModels { viewModelFactory { initializer { SupplementsModel(model.store) } } }
+
+    internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
     private lateinit var kept: SaveableStateRegistry
 
@@ -25,10 +54,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         kept = SaveableStateRegistry(model.kept) { true }
-        setContent {
-            val state by model.state.collectAsState()
-            RoadmapTheme { RoadmapApp(state, model.tints, model::open, kept) { model.send(HealthEvent.Back) } }
-        }
+        setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
     }
 
     override fun onResume() {
@@ -44,4 +70,21 @@ class MainActivity : ComponentActivity() {
     internal companion object {
         const val SAMPLE = "sample"
     }
+}
+
+/** The app's screens over what one activity holds. */
+@Composable
+internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
+    val state by model.state.collectAsState()
+    val erase by model.store.eraser.state.collectAsState()
+    RoadmapApp(
+        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+        ScreeningControls(screenings.state, model.words, screenings::send),
+        SupplementControls(supplements.state, model.words, supplements),
+        MedicineControls(medicines.state, model.words, medicines), model::open, kept,
+        aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
+        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
+        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
+    ) { model.send(HealthEvent.Back) }
+    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
 }

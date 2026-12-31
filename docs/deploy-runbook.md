@@ -151,6 +151,10 @@ fly status -c fly.edu.toml
 #     ask the live chatbot a question on microvitamin.com and on drstanfield.com.)
 ```
 
+**Ask both apps from outside:** `node tools/server-probes.mjs` (US-46 AC25). It is free, sends no key and saves nothing.
+It checks that each app answers and refuses a stranger. One machine answers each question, not both, and an old build
+gives the same answers as a new one, so it does not show which build runs. `fly status` lists every machine.
+
 ### Roll back a bad deploy
 
 **First choice:** revert the bad merge in a PR, wait for green CI on main, run Deploy. It covers both servers, both store
@@ -406,6 +410,7 @@ Moved out of CLAUDE.md 2026-09-24 (entropy pass). `.env` has all of them.
   YouTube bot tokens.
 - **`RUN_SHARED_CRONS` (fly.toml `[env]`, health-tool-app only; not a secret):** `'true'` starts the reminder and chat-purge crons. Both apps share their `cron_lock` rows and the winning machine runs the job with its own app's env (reminder links from `SHOPIFY_APP_URL`, the purge's `CHAT_QUESTION_ARCHIVE`), so only the main app runs them. Anything but the exact string `'true'`, unset included, is off. Never set it as a Fly secret: a secret overrides `[env]`, so a stray value would switch the crons off on the main app or on on edu. Trending is per store and runs on both apps. Deploy order: § Deploy Workflow, "Shared crons".
 - **iPhone app gate (US-52, edu app only):** `APP_ATTEST_TEAM_ID` (unset = the app routes answer 503), `APP_ATTEST_BUNDLE_ID` (default `com.drstanfield.healthroadmap`), `APP_ATTEST_ALLOW_DEVELOPMENT=1` (accept Xcode-signed keys, off in production), `APP_CHAT_DAILY_CAP` (default 500 turns/machine/day), `APP_LAB_DAILY_CAP` (default 300 files/machine/day). `APP_ATTEST_DEV_BYPASS=1` is for a local server only; it is refused unless `NODE_ENV` is development or test. Run the App Attest section of `supabase/rls-policies.sql` first.
+- **Android chat (US-84, edu only)** stays off unless `ANDROID_APP_ENABLED=on`. First apply the US-84 block of `supabase/rls-policies.sql`, set `ANDROID_SIGNER_SHA256` to the release app signing certificate SHA-256 (64 hex digits without separators), and check the existing `SHOPIFY_API_SECRET`. Verify a release device before enabling. Unset the switch to stop all three routes. `ANDROID_CHAT_DAILY_CAP` defaults to 500 per process.
 - **Chat switches** (optional, both default on): `CHAT_ENABLED=false` answers
   every chat POST 503; `CHAT_STREAMING=false` makes `/api/chat` ignore
   `stream: true` and answer JSON, which the widget reads unchanged (US-15 AC16).

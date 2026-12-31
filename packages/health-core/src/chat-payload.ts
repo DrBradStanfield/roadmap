@@ -4,7 +4,7 @@ import type { CreatinineDay, HealthInputs } from './types';
 import type { UnitSystem } from './units';
 import { AGREED_NOT_HAVING } from './screening-rules';
 import { SCREENING_KEYS } from './upsert-schemas';
-import { savedDoseMg, savedUnitWords } from './chat-edit-dose';
+import { sentDose } from './chat-edit-dose';
 import { screeningRange, screeningsToInputs, type ApiMedication, type ApiScreening } from './mappings';
 import { buildMeasurementHistory, newestExactPoint, HISTORY_CAP_PER_METRIC, type MeasurementHistoryMap } from './measurement-history';
 import type { Comparator } from './lab-limits';
@@ -13,6 +13,12 @@ import type { Comparator } from './lab-limits';
 const AGREED_CHECKED = `${AGREED_NOT_HAVING}:checked`;
 // For rows whose stamps were just checked. The browser's stored chat copy holds this spelling too.
 export const markChecked = <T extends { value: string }>(rows: readonly T[]): T[] => rows.map((r) => (r?.value === AGREED_NOT_HAVING ? { ...r, value: AGREED_CHECKED } : r));
+
+// Brad's server never learns that the potassium is high. Only a chat on the person's own key keeps the mark.
+export function chatContextForServer<T extends object>(context: T): Omit<T, 'highPotassium'> {
+  const { highPotassium: _kept, ...sent } = context as T & { highPotassium?: true };
+  return sent;
+}
 
 export function chatContextOf(
   inputs: Partial<HealthInputs> & CreatinineDay,
@@ -29,12 +35,14 @@ export function chatContextOf(
   for (const field of Object.keys(inputs.limits ?? {})) delete sent[field];
   // The server reads the day from measurementHistory so the phone needn't allow this key.
   delete sent.creatinineDay;
+  // Installed phones strip a key they do not know. This one already closes the same advice.
+  if (inputs.highPotassium) sent.labEgfrOutdated = true;
   return {
     ...(sent as Partial<HealthInputs>),
     unitSystem,
     // Rows from localStorage may be anything. The dose goes in mg, and no unlisted word of its unit leaves the device.
     medications: medications.flatMap(m => (m && typeof m === 'object'
-      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: savedDoseMg(m), ...(savedUnitWords(m) && { doseUnit: savedUnitWords(m) }) }] : [])),
+      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, ...sentDose(m) }] : [])),
     screenings: screeningRowsSent,
     ...(Object.keys(measurementHistory).length > 0 ? { measurementHistory } : {}),
   };

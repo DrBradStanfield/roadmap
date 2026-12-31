@@ -81,7 +81,7 @@ export function profileRows(file: RoadmapFile, now: string) {
       heightText: heightCm == null ? null : formatHeightDisplay(heightCm, system),
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
-    vo2Bands: sex && birthYear !== undefined ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
+    vo2Bands: sex && birthYear != null ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
   };
 }
 

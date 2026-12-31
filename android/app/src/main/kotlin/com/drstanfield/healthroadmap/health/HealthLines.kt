@@ -54,7 +54,7 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         if (drawn.isEmpty()) return emptyList()
         return drawn.mapIndexed { place, (line, content) ->
             val first = place == 0
-            Line(content, label, Part.of(place, drawn.size), line.heading ?: group.heading.takeIf { first }, group.badge.takeIf { first })
+            Line(content, label, Part.of(place, drawn.size), line.heading ?: group.heading.takeIf { first }, group.badge.takeIf { first }, group.category.takeIf { first })
         } + listOfNotNull(group.foot?.let { bare(Content.Note("under.$index", it), label) })
     }
 
@@ -68,20 +68,19 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
     /** Null for what this app has nothing to draw for: a kind a later engine added, and the slots for live and hospital data. */
     private fun content(line: HealthLayoutLine): Content? = when (line) {
         is HealthLayoutLine.Row -> rows.getValue(line.id).let { Content.Value(line.id, Reading.of(it, line.target), it) }
-        is HealthLayoutLine.Derived -> Content.Value(line.id, derived(line), rows.getValue(line.opens))
+        is HealthLayoutLine.Derived -> Content.Value(line.id, derived(line), rows.getValue(line.opens), rows.getValue(if (line.id == "egfr") "creatinine" else line.opens))
         is HealthLayoutLine.Suggestion -> Content.Card(suggestions.getValue(line.id), line.question?.let(questions::getValue))
         is HealthLayoutLine.Question -> Content.Question(questions.getValue(line.id))
         is HealthLayoutLine.Screening -> Content.Screening(
             line,
             screenings.getValue(line.id),
-            data.screeningHistory?.get(line.id).orEmpty(),
             line.suggestions.map(suggestions::getValue),
             line.row?.let(rows::getValue),
         )
         is HealthLayoutLine.Medicine -> Content.Medicine(medicines.getValue(line.id), line.add)
         is HealthLayoutLine.Supplement -> if (line.source == LIST) {
             val row = listed.getValue(line.id)
-            Content.Supplement(row, line.day, line.day?.let { active.getValue(row.savedKey ?: row.key) }, line.addDose)
+            Content.Supplement(row, line.day, row.savedKey?.let(active::getValue), line.addDose, line.tick, if (line.asks == true) data.supplements.list?.words?.confirm ?: missing(line.id) else null)
         } else {
             Content.OtherSupplement(active.getValue(line.id), line.day, line.addDose)
         }

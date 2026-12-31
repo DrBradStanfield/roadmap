@@ -103,6 +103,22 @@ struct ChatLine: Identifiable, Equatable {
     }
 }
 
+extension ChatLine {
+    /// The person's own words stay as typed. An answer's links follow health-core's `chat-link-cases.json`:
+    /// https, or an email address that is itself the text shown.
+    var shownText: AttributedString {
+        guard role == .assistant, var string = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        else { return AttributedString(text) }
+        for run in string.runs {
+            guard let link = run.link, !link.isSourceLink else { continue }
+            let words = String(string[run.range].characters)
+            if link.absoluteString == "mailto:" + words, words.wholeMatch(of: #/[^\s?,;@%&]+@[^\s?,;@%&]+/#) != nil { continue }
+            string[run.range].link = nil
+        }
+        return string
+    }
+}
+
 /// One history write per reply.
 enum ChatHistorySave: Equatable {
     case unmarked, saved, unsaved

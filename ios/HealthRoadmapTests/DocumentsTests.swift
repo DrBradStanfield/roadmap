@@ -164,6 +164,21 @@ final class DocumentsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 
+    func testAFailedSaveLeavesNoFolder_US73_AC12() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Originals \(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let other = try DocumentPage.write(Data("%PDF other".utf8), named: "Letter.pdf", in: folder)
+        for name in [String(repeating: "a", count: 300) + ".pdf", "..", "/"] {
+            XCTAssertThrowsError(try DocumentPage.write(Data("%PDF".utf8), named: name, in: folder), name)
+            let original = MyData.Document.Original(name: name, mimeType: "application/pdf", previewName: name)
+            let outcome = await DocumentPage.fetch(original, in: folder) { .file(Data("%PDF".utf8)) }
+            XCTAssertEqual(outcome, .problem("Could not load the original file from your cloud storage."), name)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)),
+                           [other.deletingLastPathComponent().lastPathComponent], name)
+        }
+        XCTAssertEqual(try Data(contentsOf: other), Data("%PDF other".utf8))
+    }
+
     func testTheOriginalIsReadOnlyFromAnOpenCloud_US73_AC12() async throws {
         let engine = try HealthEngine()
         do {

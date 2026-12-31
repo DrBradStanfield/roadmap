@@ -38,7 +38,7 @@ vi.mock('../lib/chat-router.server', async (original) => ({
   ...await original<typeof import('../lib/chat-router.server')>(),
   routeQuery: vi.fn(), reportRouterFailure: vi.fn(),
 }));
-vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
+vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
 
 import { action } from './api.chat';
 import { invalidateSubscriptions, SUBSCRIPTION_HELP_LINE } from '../lib/subscription-gateway.server';

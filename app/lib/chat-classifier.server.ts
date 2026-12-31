@@ -8,7 +8,6 @@ import { CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL, Classification, PROMPT_CACHE, 
 
 export interface ClassificationResult {
   classification: Classification;
-  routerSkipped: boolean;
   latencyMs: number;
   cacheHit: boolean;
   raw: string;
@@ -51,7 +50,6 @@ export async function classifyMessage(
   if (!prompt) {
     return {
       classification: Classification.ERROR,
-      routerSkipped: false,
       latencyMs: Date.now() - t0,
       cacheHit: false,
       raw: '',
@@ -115,7 +113,6 @@ export async function classifyMessage(
 
     return {
       classification,
-      routerSkipped: classification !== Classification.ROUTE && classification !== Classification.ERROR,
       latencyMs,
       cacheHit,
       raw,
@@ -129,8 +126,6 @@ export async function classifyMessage(
       : String(err);
     return {
       classification: Classification.ERROR,
-      // On classifier failure, the caller must still fire the router.
-      routerSkipped: false,
       latencyMs,
       cacheHit: false,
       raw,

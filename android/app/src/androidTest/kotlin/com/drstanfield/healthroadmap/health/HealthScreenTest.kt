@@ -7,7 +7,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -67,13 +70,27 @@ class HealthScreenTest {
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
         stage.waitUntil(WAIT) { stage.onAllNodesWithText("Loading").fetchSemanticsNodes().isEmpty() && stage.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).fetchSemanticsNodes().size == 1 }
-        val items = read.history.rows.size + read.tiles.size + read.guides.size + 1 + if (read.due == null) 0 else 1
+        val items = read.history.rows.size + read.tiles.size + read.guides.size + 3 + if (read.due == null) 0 else 1
         val seen = stage.scrollThrough(HISTORY_LIST, items)
         val values = read.history.rows.map { "${it.value} ${read.history.unit}" }
         assertEquals(values, seen.filter { it in values })
 
         stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Android recreates the activity for a turned phone or a new theme. */
+    @Test
+    fun aChartKeepsItsRangeWhenTheAppIsRecreated() {
+        val weight = hasContentDescription("Weight,", substring = true)
+        val month = hasContentDescription("Month") and hasClickAction()
+        stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNode(weight).performClick()
+        stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNode(month).assertIsNotSelected().performClick()
+        stage.activityRule.scenario.recreate()
+        stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNode(month).assertIsSelected()
     }
 
     @Test
@@ -90,7 +107,7 @@ class HealthScreenTest {
         val row = health.screen.myData.bloodTests.first { it.metric == "creatinine" }
         val read = checkNotNull(runBlocking { reader.measure(row) })
         stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))), fontScale = 2f)
-        stage.scrollThrough(HISTORY_LIST, read.history.rows.size, stage::assertNothingIsCut)
+        stage.scrollThrough(HISTORY_LIST, read.history.rows.size + read.tiles.size + read.guides.size + 3, stage::assertNothingIsCut)
         stage.show(HealthState.Shown(health, listOf(Page.Question(checkNotNull(health.screen.plan.questions).cards.first()))), fontScale = 2f)
         stage.assertNothingIsCut()
     }

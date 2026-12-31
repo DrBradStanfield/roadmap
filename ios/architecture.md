@@ -274,6 +274,14 @@ three forms; a later Android app follows the same three:
   changed case, then update the pin. A disagreement is reported, never settled by marking cases
   expected to differ. First use:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
+  `CloudConnection` differs in one way (US-25 AC11m, 2026-12-31): its reference, health-core's `cloud-connection.ts`,
+  is not run by the web, whose connection is rebuilt from storage on each load. `cloud-connection.test.ts` holds the
+  reference to the rows of `CloudConnectionTests.swift`. Change a hand-written row in both.
+
+  The pure decisions of the phone's health sync also live in health-core (`health-sync.ts`, US-72 AC23, which lists
+  the rules that are only in Swift). The web does not run them.
+  `HealthSyncTableTests` replays `health-sync-cases.json` against Swift's run, erase gate and owed deletes.
+  Private decisions about reads, writes, settling deletes, access and adopted erases have separate fake-store tests.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
   widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
@@ -645,7 +653,7 @@ medicine edits through `saveRecordMedication`.
   so a phone restored from a backup gets a new id and never writes a shared cloud record as
   the old phone (it was in UserDefaults, which is backed up; moved 2026-10-21). If the mark cannot be set, the app does not start (it
   fails closed); Brad may prefer a read-only record instead. The first record is staged beside the file and moved into
-  place, which fails if a file is already there. A record the app cannot open or read,
+  place, which fails if a file is already there; the next launch clears a staged file left behind (US-25 AC69a). A record the app cannot open or read,
   including JSON that fails health-core's record shape check, is kept as it is and never written over.
   Dates are always Gregorian and numbers are read by health-core's
   `parseLocalisedNumber`, whatever the phone's calendar and number format. Gotcha (2026-10-21): `URL.path()`
@@ -729,7 +737,8 @@ medicine edits through `saveRecordMedication`.
   sign-in. The account a sign-in belongs to is kept (`sync-account`); signing in again as
   another account is refused, because merging would put one person's record into
   another's: the user disconnects first, then connects the other account (a fresh connect
-  then lifts the phone's record, as any first connect does). Connecting a different cloud
+  then lifts the phone's record, as any first connect does; once a connection has finished here,
+  only into the same record, US-25 AC87, below). Connecting a different cloud
   while an open is in flight is refused once the sign-in returns, before any token or file
   is kept (US-25 AC11j, review of PR 1281, 2026-11-11): the open is single-flight, so the
   connect would join the other cloud's open and leave the cloud on file naming one cloud
@@ -782,8 +791,10 @@ medicine edits through `saveRecordMedication`.
   ("Disconnecting…"), which closes S22. A same-cloud sign-in during its open restarts the open
   under the new tokens, since the old one may already have asked with the revoked grant. The
   state equals what a relaunch reads: a connect keeps the tokens first and writes the provider
-  file last, and a failed keep removes what it kept; Disconnect copies down, then removes the
-  provider file first, the decision, then the rest as cleanup, which a launch with no provider
+  file last, and a failed keep removes what it kept; `sync-first-connect`, written just before
+  the provider file and removed once the first open lands, keeps a first connect first across a
+  relaunch (US-25 AC85), rather than a pending marker, which would merge without the lift; Disconnect copies
+  down, then removes the provider file first, the decision, then the rest as cleanup, which a launch with no provider
   file finishes. A provider file that will not go leaves the connection exactly as it was and
   says "Couldn't disconnect from <cloud>. Try again." A late `opened` is only dropped, not
   closed: the engine has already closed its session, since any newer open or close supersedes
@@ -798,6 +809,12 @@ medicine edits through `saveRecordMedication`.
   cloud (round 2). A sign-in voided by a
   Disconnect is dropped before any refusal is worded (C3). A failed copy-down never stops
   Disconnect (owner): nothing is lost and the existing words show.
+  The same record (2026-12-31, US-25 AC87): with `sync-history` on file, a first connect passes
+  `sameRecordOnly`, and `liftDeviceCopy` checks inside the merge, so a retry after a conflict checks
+  the copy it read. With the flag a lift that fails stops the open, since the session's own open
+  would merge a pending phone copy unchecked. A refusal is a cloud reason (`different-record`), not a
+  new state: `CloudSync.open` removes the provider file, then sends `keepFailed`, whose row ends at
+  phone. `run` hands the refusal back so `connect` throws it into the alerts already there.
   PR 2 (2026-11-12, US-25 AC16e): "an erase is running" has one source, `DataEraser.phase`.
   CloudSync's own `erasing` flag is gone; it was set only during the cloud erase's engine call,
   so a phone-only erase left Connect live (a first connect could lift a half-erased record) and a
@@ -985,7 +1002,8 @@ exact list matched to `types.ts` in the spike).
   `externalId` (the field exists, roadmap-file.ts). Dedup checks ALL rows, entered-in-error
   included, so a sample is never imported twice.
 - The importer only fills an empty (metric, day) slot or corrects a slot whose active row
-  came from Apple Health. It never supersedes a value a person typed or corrected.
+  came from Apple Health. It never supersedes a value a person typed or corrected,
+  except a blood pressure in the crisis range (US-25 AC13j).
   Otherwise a scale re-sync would undo a user's correction every time.
 - **A sample deleted in the Health app is ignored.** The row stays. The record is
   append-only. The app never removes a value by itself. A person can mark one as entered in error (US-04 AC12).
@@ -1017,11 +1035,13 @@ Decisions made building it (agent, 2026-10-21; Brad to confirm):
   First built as wall-clock time labelled Z; the adversary review found the web showed it
   on the wrong day, so it fell before any real data (2026-10-21).
 - **A blood pressure lands whole or not at all.** Its halves carry the correlation's id
-  (`pairId`); a pair with a half refused (out of range, a typed half, a later reading) or
+  (`pairId`); a pair with a half refused (out of range, a typed half unless US-25 AC13j lets the
+  pair stand, a later reading) or
   missing (Health shows only the half the person allowed) lands neither.
-- **Single device only.** These rules hold on one phone. Across devices the merge keeps the
-  newest-written row of a slot, so a phone import written after a web-typed value for the
-  same day can win the merge, and a later-written earlier reading can stay active. The write
+- **Across devices** the merge follows the same order as the import (US-25 AC13j, 2026-12-30),
+  whatever was written first: an imported blood pressure in the crisis range that nobody corrected,
+  then a typed value, then any other reading. Between two readings it keeps the newest-written, so a
+  later-written earlier reading can stay active. The write
   version (below) has the same limit: when a merge picks another device's correction with a
   shorter chain, its version does not rise, so Health keeps the old value. Fixing these is
   merge-class work for the cloud-sync slice (adversary plus Codex); a version of (chain
@@ -2024,18 +2044,23 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   runs health-core's `appendMeasurement` or `correctValue` for each half on one record and
   returns the first refusal, so both rows land or neither. Two Swift calls in a row would
   save a lone systolic when the diastolic is refused. The record keeps two rows per day,
-  as the web pairs them; no new row shape. Replacing corrects only the half that changed:
-  re-correcting the unchanged half joins merge's last-writer-wins and can silently undo
-  another device's fix of it (review 2026-10-22, reproduced with `mergeFiles`). The exact
+  as the web pairs them; no new row shape. Replacing corrects the half that changed,
+  and health-core saves the other again with the same stamp (US-03 AC13, Brad 2026-12-29), so the
+  merge takes or leaves the pair whole. The cost, accepted: another device's fix of the other half
+  of the same reading stays in the history only (superseded, 2026-10-22: the unchanged half kept
+  its row for that reason). The exact
   same pair writes nothing. A held day is asked about before any half is written, and a
   replace carries the active row ids the user saw (`seenIds`); other ids at save time
   refuse it, as a single value's stale correction is refused.
 - **The history replays the day** (orchestrator, 2026-10-22, after a re-check found
   the window-based struck pairs dropping and duplicating values). All the day's rows, in
-  write order (`createdAt`, a correction after the row it names, then id), grouped into
-  writes: one row per half, within 5 s of the write's first row, never a correction of a
-  row in the same write (the web, CLI and MCP stamp each half with its own clock). Each
-  write sets its halves and leaves a snapshot; the pair now is active, the rest struck.
+  order of their instants (`createdAt` in any form, a correction after the row it names, then id), grouped into
+  writes, and the writes then put in order: one a slow clock stamped no later than the write it
+  corrects comes after that write. A write has one row per half, within 5 s of the write's first row, never a correction of a
+  row in the same write unless that row is itself a manual correction less than a second old (the web
+  corrects both halves one after the other without a wait, and each correction saves both). Each
+  write sets its halves and leaves a snapshot; the newest write with an active row is the pair now,
+  the rest are struck.
   One choice beyond the brief: a row merge set aside shows over the pair as it stood but
   does not change it, or a lost write would leak into every later snapshot and into the
   active pair. Ids are per snapshot, so the active and a struck pair never share one.
@@ -2045,7 +2070,8 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   unit-change guard does not refuse it. Wheels saved unchanged write nothing, so a metric
   height is never rounded to the nearest inch.
 - **A pushed page, not a sheet.** Apple Health's pattern: range picker, headline, chart,
-  values. The range logic (`ChartRange`) is presentation, so it is Swift and unit-tested;
+  values. The range logic (`ChartRange`, and what is in view) is hand-ported in Swift and Kotlin, each held
+  to health-core's `chart-days-cases.json` and `chart-view-cases.json`;
   values and pairs come from the engine. Days are midnight UTC and the chart reads them
   in UTC, so no zone moves a point to the next day. No target band: the engine has no
   per-metric target to give, and drawing one is a clinical call.

@@ -153,8 +153,10 @@ describe('adding and correcting a lab value (US-25 AC25)', () => {
     });
   });
 
-  it('refuses to correct a row already entered in error', () => {
-    expect(applyEdit(ferritin(), { kind: 'correct', id: 'f2', value: 99 }, NOW)).toMatchObject({ ok: false, reason: 'not-active' });
+  it.each([['f2', 'not-active'], ['no-such-row', 'not-found']])('US-25 AC86: refuses to correct %s in plain words, with no row id', (id, reason) => {
+    expect(applyEdit(ferritin(), { kind: 'correct', id, value: 99 }, NOW)).toEqual({
+      ok: false, reason, message: 'Your record changed while this was open, so this was not saved. Close this and enter the value again.',
+    });
   });
 });
 

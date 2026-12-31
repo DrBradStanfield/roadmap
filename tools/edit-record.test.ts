@@ -217,6 +217,65 @@ describe('US-31 AC3 — correct', () => {
   });
 });
 
+describe('US-31 AC10b — an option the command does not take is refused, and nothing is written', () => {
+  function pressureFile(): RoadmapFile {
+    const file = fixture();
+    for (const [id, metricType, value] of [['s1', 'systolic_bp', 130], ['d1', 'diastolic_bp', 85]] as const) {
+      file.measurements.push(createMeasurement({ id, metricType, value, recordedAt: '2026-07-14', createdAt: '2026-07-14T08:00:00Z', source: 'manual' }));
+    }
+    return file;
+  }
+  const pair = (path: string) => ['systolic_bp', 'diastolic_bp'].map((type) =>
+    read(path).measurements.filter((m) => m.metricType === type && m.status === 'active'));
+
+  it('correct --diastolic says how to correct both numbers, and the two commands it names do it', async () => {
+    const { dir, path } = writeFixture(pressureFile());
+    const before = readFileSync(path, 'utf8');
+    expect(await captureRun(['correct', path, '--id', 's1', '--value', '80', '--diastolic', '60'])).toEqual({
+      code: 1, stdout: '',
+      stderr: 'edit_record: --diastolic does not go with correct\n  Nothing was written. To correct both numbers of a blood pressure, run correct once for each, with that number\'s own --id and --value: the bottom number first when lowering them, the top number first when raising them. `get-plan --json` shows the row ids.\n',
+    });
+    expect(readFileSync(path, 'utf8')).toBe(before);
+    expect(backups(dir)).toEqual([]);
+
+    const [[top], [bottom]] = pair(path);
+    expect((await captureRun(['correct', path, '--id', bottom.id, '--value', '60'])).code).toBe(0);
+    expect((await captureRun(['correct', path, '--id', top.id, '--value', '80'])).code).toBe(0);
+    expect(pair(path).map((rows) => rows.map((m) => m.value))).toEqual([[80], [60]]);
+    const [[lowTop], [lowBottom]] = pair(path);
+    expect((await captureRun(['correct', path, '--id', lowTop.id, '--value', '140'])).code).toBe(0);
+    expect((await captureRun(['correct', path, '--id', lowBottom.id, '--value', '90'])).code).toBe(0);
+    expect(pair(path).map((rows) => rows.map((m) => m.value))).toEqual([[140], [90]]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['correct', '--metric', ['--id', 's1', '--value', '120', '--metric', 'ldl'], '--metric does not go with correct'],
+    ['correct', '--test', ['--id', 's1', '--value', '120', '--test', 'tsh'], '--test does not go with correct'],
+    ['correct', 'an empty --date', ['--id', 's1', '--value', '120', '--date', ''], 'A correction cannot change the date'],
+    ['add', '--id', ['--metric', 'hdl', '--value', '1.2', '--id', 'm1'], '--id does not go with add'],
+    ['add', '--expect', ['--metric', 'hdl', '--value', '1.2', '--expect', '3.4'], '--expect does not go with add'],
+    ['add --test', '--diastolic', ['--test', 'tsh', '--value', '2', '--unit', 'mIU/L', '--diastolic', '80'], '--diastolic goes with --metric systolic_bp'],
+  ])('%s refuses %s', async (command, _, flags, message) => {
+    const { dir, path } = writeFixture(pressureFile());
+    const before = readFileSync(path, 'utf8');
+    const result = await captureRun([command.split(' ')[0], path, ...flags]);
+    expect([result.code, result.stdout]).toEqual([1, '']);
+    expect(result.stderr).toContain(`edit_record: ${message}\n`);
+    expect(readFileSync(path, 'utf8')).toBe(before);
+    expect(backups(dir)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('takes every option the command does use (control)', async () => {
+    const { dir, path } = writeFixture(pressureFile());
+    expect((await captureRun(['correct', path, '--id', 's1', '--value', '120', '--unit', 'mmHg', '--expect', '130'])).code).toBe(0);
+    expect((await captureRun(['add', path, '--metric', 'systolic_bp', '--value', '118', '--diastolic', '78', '--unit', 'mmHg', '--date', '2026-08-14'])).code).toBe(0);
+    expect((await captureRun(['add', path, '--test', 'tsh', '--value', '2', '--unit', 'mIU/L', '--date', '2026-08-14'])).code).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe('US-31 AC8 — the write, as the person running it sees it', () => {
   it('names the backup it made in the line it prints', async () => {
     const { dir, path } = writeFixture();

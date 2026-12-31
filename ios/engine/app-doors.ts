@@ -1,4 +1,4 @@
-import { chatContextOf } from '../../packages/health-core/src/chat-payload';
+import { chatContextForServer, chatContextOf } from '../../packages/health-core/src/chat-payload';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
 import { rawDose, type ApiMedication } from '../../packages/health-core/src/mappings';
@@ -12,9 +12,9 @@ import { failureOf } from './failure';
 export function chatContextJson(recordJson: string, nowIso: string, deviceId: string): string {
   checkArgs('chatContextJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
+  const { inputs, unitSystem } = derivePlanInputs(file, rawDose, new Date(nowIso));
   const dated = currentValueRows(file);
-  return JSON.stringify(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings, file.screeningHistory), dated));
+  return JSON.stringify(chatContextForServer(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings, file.screeningHistory), dated)));
 }
 
 // Swift reads and saves the file. Keep the device path in memory so it settles before Swift asks.

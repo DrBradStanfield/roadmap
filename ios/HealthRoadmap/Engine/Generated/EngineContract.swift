@@ -8,7 +8,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "ad0596679cecc641"
+    static let contractHash = "109a915ab69b385c"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -34,10 +34,11 @@ enum CloudReason: Codable, Hashable, Sendable {
     case unreachable
     case notOpen
     case noOriginal
+    case differentRecord
     /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    static let allCases: [CloudReason] = [.signIn, .tooNew, .storageFull, .unreachable, .notOpen, .noOriginal]
+    static let allCases: [CloudReason] = [.signIn, .tooNew, .storageFull, .unreachable, .notOpen, .noOriginal, .differentRecord]
 
     init(rawValue: String) {
         self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
@@ -51,6 +52,7 @@ enum CloudReason: Codable, Hashable, Sendable {
         case .unreachable: return "unreachable"
         case .notOpen: return "not-open"
         case .noOriginal: return "no-original"
+        case .differentRecord: return "different-record"
         case .unknown(let text): return text
         }
     }

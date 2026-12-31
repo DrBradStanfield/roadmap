@@ -8,6 +8,7 @@ import {
   extractIdentifiers, checkLinks, productMentions, lintEntry, validateAllowList, isAllowed, queueItem, queueCovered, appendFixQueue, queueLine,
   type Entry, type RuleId, type Finding, type AllowEntry, type Topic, type LintState, type DueItem, type Fetch, type Stats, type LintResult,
 } from './knowledge-lint-rules';
+import { positiveInt } from './search-knowledge';
 export {
   SLICE_WEEKS, PATHS, contentHash, bucketOf, entryFrom, loadCorpus, normalise, splitReferences, findMarkers, ruleMarkers, extractIdentifiers,
   ruleIdentifiers, checkLinks, ruleGrokipedia, doseTokens, ruleDose, productMentions, lintEntry, validateAllowList, pairAllowances, isAllowed,
@@ -358,7 +359,7 @@ export async function main(argv: string[], root: string, log: (s: string) => voi
       return 0;
     }
     const r = await runLint(root, has('--check-links') ? {
-      checkLinks: { cap: Number(getArg(argv, '--link-cap', '500')), delayMs: Number(getArg(argv, '--link-delay-ms', '1000')), fetchImpl: fetch },
+      checkLinks: { cap: positiveInt('--link-cap', getArg(argv, '--link-cap', '500')), delayMs: Number(getArg(argv, '--link-delay-ms', '1000')), fetchImpl: fetch },
     } : {});
     const md = renderReport(r);
     log(md);

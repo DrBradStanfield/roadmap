@@ -1070,13 +1070,17 @@ var unitPattern = (unit) => escapeRe(unit.toLowerCase()).replace(
 );
 var INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 var PLAIN_UNITS = SCRUB_UNITS.filter((u) => u !== "in" && u !== '"');
-var SCRUB_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
+var TIGHT_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
+var SCRUB_UNIT_PATTERN = TIGHT_UNIT_PATTERN.replace(/\//g, "\\s{0,3}/\\s{0,3}");
 var EMAIL_SOURCE = String.raw`[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}`;
 var EMAIL_RE = new RegExp(EMAIL_SOURCE, "g");
 var UNIT_VALUE_RE = new RegExp(
-  `\\b${NUMBER}\\s*(?:(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z])|${INCH_UNIT})`,
+  `\\b${NUMBER}\\s*(?:(?:${TIGHT_UNIT_PATTERN})(?![A-Za-z])|${INCH_UNIT})`,
   "gi"
 );
+var SPACED_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z]))`, "gi");
+var TAKEN_UNIT_PATTERN = SCRUB_UNIT_PATTERN.replace(/10(?=\\s)|\\d\+|\[3³\]/g, (digits) => `(?:${digits}|\\[value\\])`);
+var TAKEN_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${TAKEN_UNIT_PATTERN})(?![A-Za-z]))`, "gi");
 var METRIC_NAME = `(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS)})(?![a-z])`;
 var NAME_GAP = `(?:(?!${METRIC_NAME})[^\\d\\n]){0,20}?`;
 var METRIC_THEN_VALUE_RE = new RegExp(
@@ -1112,8 +1116,14 @@ var asValue = (number) => "[value]".repeat(Math.ceil(number.length / 7));
 var FINAL_PASSES = [
   [NAME_BREAK_VALUE_RE, (_, name, gap, number) => name + gap + asValue(number), "\n"],
   [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, "\n"],
-  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), "["]
+  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), "["],
+  [SPACED_UNIT_VALUE_RE, (_, number, unit) => asValue(number) + unit, "/"]
 ];
+
+// packages/health-core/src/parseNumber.ts
+function asciiDigits(s) {
+  return s.replace(/[\u0660-\u0669\u06F0-\u06F9\u066B]/g, (c) => c === "٫" ? "." : String(c.charCodeAt(0) % 16));
+}
 
 // packages/health-core/src/sentry-scrub.ts
 function decodePath(path) {
@@ -1162,9 +1172,13 @@ function scrubStrings(input, maxDepth = 10, currentDepth = 0) {
   }
   return out;
 }
+var runPasses = (scrubbed) => FINAL_PASSES.reduce((text, [re, to, needs]) => needs && !text.includes(needs) ? text : text.replace(re, to), scrubbed);
 function finalPasses(scrubbed, maxDepth = 10, currentDepth = 0) {
   if (typeof scrubbed === "string") {
-    return FINAL_PASSES.reduce((text, [re, to, needs]) => needs && !text.includes(needs) ? text : text.replace(re, to), scrubbed);
+    const asWritten = runPasses(scrubbed);
+    const ascii = asciiDigits(asWritten);
+    const read = ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
+    return read.includes("[value]") ? read.replace(TAKEN_UNIT_VALUE_RE, (_, number, unit) => asValue(number) + unit) : read;
   }
   if (scrubbed === null || typeof scrubbed !== "object" || currentDepth >= maxDepth) return scrubbed;
   if (Array.isArray(scrubbed)) return scrubbed.map((v) => finalPasses(v, maxDepth, currentDepth + 1));

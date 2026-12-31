@@ -40,19 +40,65 @@ const SHAPES = Object.entries({ ...PATTERNS, ...LOCAL_PATTERNS }).map(([name, re
 // A folder means its .env* files.
 const OTHER_SECRET_SOURCES = ['~/.fly/config.yml', '~/Documents/claude_business.nosync', '~/Documents/claude_business.nosync/claude-integration'];
 
+const PAIR = /(?<![\w.-])(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*("(?:[^"\\]|\\.)*"?|'[^']*'?|[^\s,{}[\]]+)/g;
+// `.` stops at a lone CR, U+2028 and U+2029, which a line here can hold. `[^]` does not.
+const MAPPING = /^(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*([^]+?),?$/;
+const NOTE = /(?<!\s)\s+#[^]*$/;
+const TOKEN = /("(?:[^"\\]|\\.)*"|[^\s,:{}[\]"]+)(\s*:)?/g;
+
+function jsonValues(text) {
+  JSON.parse(text);
+  let [line, at] = [1, 0];
+  return [...text.matchAll(TOKEN)].flatMap(({ 1: token, 2: isKey, index }) => {
+    line += text.slice(at, index).split('\n').length - 1;
+    at = index;
+    const v = JSON.parse(token);
+    return isKey ? [] : [String(v), ...[JSON.stringify(v), token].map((s) => s.replace(/^"|"$/g, ''))].map((value) => ({ value, line }));
+  });
+}
+
+// A line that is no KEY=value: each `key: value` in it, and the line itself.
+function lineValues(line) {
+  if (/^(#|-----)/.test(line) || !/[\p{L}\p{N}]/u.test(line)) return [];
+  const found = [...line.matchAll(PAIR), MAPPING.exec(line)].flatMap((m) => m?.[2] ?? []);
+  return [...found, line.replace(/^- |,$/g, '')].flatMap((raw) => {
+    // With a lone CR, U+2028 or U+2029: also cut at the first note after the last of them, and with the opening quote mark kept.
+    const at = raw.search(/[\r\u2028\u2029][^\r\u2028\u2029]*$/);
+    const cuts = [raw, raw.replace(NOTE, ''), ...(at < 0 ? [] : [(raw.slice(0, at) + raw.slice(at).replace(NOTE, '')).trimEnd()])];
+    return cuts.flatMap((v) => [v.replace(/^(["'`])([^]*?)\1?$/, '$2'), ...(at < 0 ? [] : [v])]).flatMap((value) => [{ value }, { value: value.replace(/\\"/g, '"') }]);
+  });
+}
+
+// `=` can be the padding of a base64 line, not the end of a name.
+const padded = ([, key, value]) => /^=+$/.test(value) || (/^(#|$)/.test(value) && /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[\w-]{11,}$/.test(key));
+
 // Commented-out values count too. A # can be part of an unquoted value.
 // Node's parser reads double-quoted values across lines.
 function envValues(text, yaml) {
-  const out = yaml ? [] : Object.entries(parseEnv(text)).map(([key, value]) => ({ key, value }));
-  const sep = yaml ? ':(?=\\s)' : '=';
-  for (const raw of text.split(/\r?\n/)) {
-    const m = new RegExp(`^(?:export\\s+)?([A-Za-z_][\\w.-]*)\\s*${sep}\\s*(.*)$`).exec(raw.trim().replace(/^#+\s*/, ''));
-    if (!m) continue;
-    const q = /^"((?:[^"\\]|\\.)*)"/.exec(m[2]) ?? /^(['`])(.*?)\1/.exec(m[2])?.slice(1);
-    const values = q ? [q.at(-1), q.at(-1).replace(/\\"/g, '"')] : [m[2].trim(), m[2].replace(/\s*#.*$/, '').trim()];
-    for (const value of new Set(values)) out.push({ key: m[1], value });
+  if (!yaml && /^\s*[[{]/.test(text)) {
+    try { return jsonValues(text); } catch { /* read it by lines */ }
   }
-  return out;
+  const lines = text.split(/\r?\n/);
+  const sep = yaml ? ':(?=\\s)' : '=';
+  // Privacy: outside a plain KEY=value line, what looks like a key can be part of a secret (`user:password`).
+  const keys = lines.map((l) => new RegExp(`^(?=.*$)(?:#+\\s*)?(?:export\\s+)?([A-Za-z_][\\w.-]*)${sep}${yaml ? ' +' : ''}[^=#\\s]`).exec(l.trim())?.[1]);
+  // Node's parser reads an indented comment as a key when the line before it is a comment, so give each line one.
+  const lineOf = new Map(yaml ? [] : lines.flatMap((l, i) => Object.keys(parseEnv(`#\n${l}`)).map((key) => [key, i + 1])));
+  const out = [];
+  for (const [i, raw] of lines.entries()) {
+    const m = new RegExp(`^(?:export\\s+)?([A-Za-z_][\\w.-]*)\\s*${sep}\\s*([^]*)$`).exec(raw.trim().replace(/^#+\s*/, ''));
+    // A line that holds a separator can hold several lines: read it both ways.
+    const bare = !m || padded(m) || /[\r\u2028\u2029]/.test(raw.trim());
+    for (const v of bare && !yaml ? lineValues(raw.trim()) : []) out.push({ ...v, line: i + 1 });
+    if (!m || /^=*$/.test(m[2])) continue;
+    const q = /^"((?:[^"\\]|\\.)*)"/.exec(m[2]) ?? /^(['`])([^]*?)\1/.exec(m[2])?.slice(1);
+    const values = q ? [q.at(-1), q.at(-1).replace(/\\"/g, '"')] : [m[2].trim(), m[2].replace(/(?<!\s)\s*#[^]*$/, '').trim()];
+    for (const value of new Set(values)) out.push({ name: m[1], value, line: i + 1 });
+  }
+  // Last, because Node's parser can take the value of `a b= ` from the next line, which has its own number above.
+  const parsed = Object.entries(yaml ? {} : parseEnv(text)).map(([name, value]) => ({ name, value, line: lineOf.get(name) }));
+  // A value over several lines first, so that a line inside it does not lend its name.
+  return [...parsed.filter((v) => v.value.includes('\n')), ...out, ...parsed].map((v) => ({ ...v, key: keys[v.line - 1] }));
 }
 
 const fold = (s) => s.normalize('NFKC').replace(/[\p{Cf}\s]/gu, '').toLowerCase();
@@ -97,7 +143,8 @@ function sourceValues(root, home) {
     const path = src.replace(/^~\//, `${home}/`);
     if (/\.ya?ml$/.test(path)) { if (absentOr(path, () => statSync(path))) files.push(path); } else envFiles(path);
   }
-  return files.flatMap((f) => absentOr(f, () => envValues(readFileSync(f, 'utf8'), /\.ya?ml$/.test(f))) ?? []);
+  return files.flatMap((f) => (absentOr(f, () => envValues(readFileSync(f, 'utf8'), /\.ya?ml$/.test(f))) ?? [])
+    .map(({ name, key, value, line }) => ({ name, key: key ?? `a line without KEY= in ${f}${line ? `, line ${line}` : ''}`, value })));
 }
 
 // Trust only the main checkout's .env for the token and IDs. Never print the token.
@@ -112,7 +159,7 @@ function loadConfig(env, root, home) {
   });
   if (!SNOWFLAKE.test(channel)) throw new Refused(`${CHANNEL_KEY} is not a Discord channel id (17 to 20 digits)`);
   const values = sourceValues(root, home);
-  const shared = values.find((v) => /^DISCORD_.*TOKEN$/.test(v.key) && v.key !== TOKEN_KEY && v.value.trim() === token);
+  const shared = values.find((v) => /^DISCORD_[\w.-]*TOKEN$/.test(v.name) && v.name !== TOKEN_KEY && v.value.trim() === token);
   if (shared) throw new Refused(`${TOKEN_KEY} is also ${shared.key}; this tool needs its own bot`);
   const secrets = [{ key: TOKEN_KEY, value: token }, ...values.filter((v) => secretShaped(v.value))].map((v) => ({ ...v, forms: forms(v.value) }));
   const general = (mainEnv[GENERAL_KEY] ?? '').trim();

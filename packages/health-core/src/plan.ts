@@ -19,7 +19,7 @@ import { UNIT_DEFS, type MetricType, type UnitSystem } from './units';
 import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
 import { getValidationErrors } from './validation';
 
-export { derivePlanInputs, labEgfrFrom, labEgfrOf, planInputsFrom, withLabEgfr, type LabEgfr, type PlanLab } from './plan-inputs';
+export { derivePlanInputs, labEgfrFrom, labEgfrOf, highPotassiumOf, planInputsFrom, withLabEgfr, type LabEgfr, type PlanLab } from './plan-inputs';
 
 /** Kill switch: set false if the repo 404s so agent surfaces stop naming repo URLs. */
 export const REPO_PUBLIC = true;
@@ -65,7 +65,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
 }
 
 /** The basis stays out of the Plan JSON the bridge reads. */
-export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
+export function planAndBasis(file: RoadmapFile, now: Date, unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
   const derived = { ...derivePlanInputs(file, savedDoseMg, now), medications: planMedications(file.medications, savedDoseMg) };
   // Prostate cards read the newest usable saved PSA. Keep the record’s answers in `screenings`.
   const plan = planFromInputs({

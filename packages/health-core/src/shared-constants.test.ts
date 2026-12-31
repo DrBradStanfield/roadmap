@@ -6,7 +6,8 @@
  * for a year at a moment (DayText.latestBirthMonth); `heightFeet` and `heightInches` are the
  * feet and inches `cmToFeetInches` gives across UNIT_DEFS' height range (FeetInchesSheet's
  * wheels); `advancePauseMs` is ADVANCE_PAUSE_MS (SystolicAdvance.pause); `metricTint` and
- * `labTint` are metric-tint.ts (MetricChart.palette's light values); `lpaUnits` is LPA_UNITS, in
+ * `labTint` are metric-tint.ts (MetricChart.palette's light values; US-83 AC4: `metricTintDark` and `labTintDark` its dark ones,
+ * `markerTint` MetricChart.markerColor); `lpaUnits` is LPA_UNITS, in
  * its order (RecordStore.lpaUnits, US-25 AC43). US-25 AC55: `topicIds` is TOPICS' order (HealthTopic's
  * cases); `uploadLabsPlacements` is UPLOAD_LABS_PLACEMENTS (HealthTopic.uploadLabsEvent); `syncWords` are the three save words both
  * clients say (sync-words.ts, SyncStatusText.headline), `{provider}` for the provider's name; US-09
@@ -14,8 +15,10 @@
  * (the "Sign in again" rows, OAuthClient.Failure.signInAgain, SyncProblem's unreachable words); `recordChangedSinceAsked` is RECORD_CHANGED_SINCE_ASKED (ChatEdits.moved);
  * `chatDeleted` is the chat step's line beside a record not erased (EraseText.failed, notWritten).
  * US-03 AC14: `pressureOrder` is PRESSURE_ORDER (BloodPressureSheet.pressureOrder, the line under its boxes).
+ * US-25 AC13j: `typedValueKept` is TYPED_VALUE_KEPT (AppleHealthSection.typedKept, in Settings).
  * US-52 AC28: `chat` is the question cap MAX_CHARS, MAX_HISTORY_MESSAGES and CUT_NOTICE (ChatLimits), and `cuts` are
  * cutText's answers, replayed by ChatLimits.cut.
+ * US-83 AC8: `eraseWords` are Android's "Delete all my data"; those the iPhone says too are held to EraseText, "iPhone" for "phone".
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
@@ -26,13 +29,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ENTRY_WORDS, QUESTION_WORDS } from './entry-words';
+import { BLOOD_TEST_WORDS, CHART_WORDS, ENTRY_WORDS, ERASE_WORDS, MEDICINE_WORDS, PHONE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { SCREENING_GUIDES } from './screening-page';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
+import { TYPED_VALUE_KEPT } from './device-import';
 import { cutText, MAX_HISTORY_MESSAGES } from './chat-history';
 import { CUT_NOTICE, MAX_CHARS } from './chat-turn';
 import { RECORD_CHANGED_SINCE_ASKED } from './erase';
 import { eraseOutcomeWords } from './erase-outcome';
-import { LAB_TINT, METRIC_TINT } from './metric-tint';
+import { LAB_TINT, LAB_TINT_DARK, MARKER_TINT, METRIC_TINT, METRIC_TINT_DARK } from './metric-tint';
+import { categoryWords } from './plan-card-words';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
 import { UPLOAD_LIMITS } from './upload-rules';
@@ -67,13 +73,16 @@ function feetAndInches() {
 
 function generate() {
   return {
-    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts',
+    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
     advancePauseMs: ADVANCE_PAUSE_MS,
     metricTint: METRIC_TINT,
     labTint: LAB_TINT,
+    metricTintDark: METRIC_TINT_DARK,
+    labTintDark: LAB_TINT_DARK,
+    markerTint: MARKER_TINT,
     lpaUnits: LPA_UNITS,
     topicIds: TOPICS.map((t) => t.topic),
     uploadLabsPlacements: UPLOAD_LABS_PLACEMENTS,
@@ -82,8 +91,9 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
-    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS,
+    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
+    typedValueKept: TYPED_VALUE_KEPT,
     chat: {
       questionChars: MAX_CHARS, historyMessages: MAX_HISTORY_MESSAGES, cutNotice: CUT_NOTICE,
       cuts: CUTS.map(([text, max]) => ({ text, max, kept: cutText(text, max) })),
@@ -119,6 +129,8 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     expect(one('FeetInchesSheet.swift', 'static let inchesRange = (\\d+)\\.\\.\\.(\\d+)')).toEqual([table.heightInches.min, table.heightInches.max]);
     expect(one('SystolicAdvance.swift', 'static let pause = Duration\\.milliseconds\\((\\d+)\\)')).toEqual([table.advancePauseMs]);
 
+    expect(swiftSource('Health/AppleHealthSection.swift')).toContain(`static let typedKept = "${table.typedValueKept}"`);
+
     // Older engines omit these fields. Check the defaults and the names wired into Limits.today.
     const reader = 'LabUpload/LabFileReader.swift';
     const rules = 'LabUpload/UploadRules.swift';
@@ -146,14 +158,17 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     expect(JSON.parse(`[${m![1]}]`)).toEqual(generate().lpaUnits);
   });
 
-  it('the Swift palette\'s light values equal metric-tint.ts', () => {
+  it('the Swift palette equals metric-tint.ts, light and dark', () => {
     const swift = swiftSource('MetricChart.swift');
-    const light = (key: string) => [...(new RegExp(`^[ \\t]*${key}: \\[(.*)\\],[ \\t]*$`, 'm').exec(swift)?.[1] ?? '')
-      .matchAll(/Color\(light: 0x([0-9A-F]{6}), dark: 0x[0-9A-F]{6}\)/g)].map((m) => `#${m[1]}`);
-    const { blood_pressure, diastolic_bp, ...rest } = METRIC_TINT;
-    for (const [metric, tint] of Object.entries(rest)) expect(light(`"${metric}"`), metric).toEqual([tint]);
-    expect(light('MyData\\.bloodPressure'), 'blood pressure').toEqual([blood_pressure, diastolic_bp]);
-    expect(light('"psa"'), 'the lab slate').toEqual([LAB_TINT]);
+    const drawn = (line: RegExp) => [...(line.exec(swift)?.[1] ?? '').matchAll(/Color\(light: 0x([0-9A-F]{6}), dark: 0x([0-9A-F]{6})\)/g)].map((m) => [`#${m[1]}`, `#${m[2]}`]);
+    const tints = (key: string) => drawn(new RegExp(`^[ \\t]*${key}: \\[(.*)\\],[ \\t]*$`, 'm'));
+    const both = (metric: string) => [METRIC_TINT[metric], METRIC_TINT_DARK[metric]];
+    const { blood_pressure: _systolic, diastolic_bp: _diastolic, ...rest } = METRIC_TINT;
+    for (const metric of Object.keys(rest)) expect(tints(`"${metric}"`), metric).toEqual([both(metric)]);
+    expect(tints('MyData\\.bloodPressure'), 'blood pressure').toEqual([both('blood_pressure'), both('diastolic_bp')]);
+    expect(tints('"psa"'), 'the lab slate').toEqual([[LAB_TINT, LAB_TINT_DARK]]);
+    expect(drawn(/static let markerColor = (.*)/), 'a medicine change').toEqual([[MARKER_TINT.light, MARKER_TINT.dark]]);
+    expect(Object.keys(METRIC_TINT_DARK)).toEqual(Object.keys(METRIC_TINT));
   });
 
   // US-25 AC55: CI runs no Swift, so each Swift copy is read from its source here too.
@@ -220,6 +235,63 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
         .replace('\\(index + 1) of \\(OnboardingStep.questions.count)', '{index} of {count}') + swiftSource('MyData.swift');
       for (const word of Object.values(table.entryWords)) expect(sheets.includes('"' + word + '"'), word).toBe(true);
       for (const word of Object.values(table.questionWords)) expect(questions.includes('"' + word + '"'), word).toBe(true);
+    });
+
+    it('US-83 AC5: the screening words and guide questions are the iPhone\'s', () => {
+      const sheet = ['RecordScreeningTestView', 'FormFieldRow'].map((name) => swiftSource(`${name}.swift`)).join('\n');
+      for (const word of Object.values(table.screeningWords)) expect(sheet.includes(`"${word}"`), word).toBe(true);
+      const said = [...swiftSource('ScreeningInfoCard.swift').matchAll(/static let (\w+) = "(.*)"/g)].map(([, id, words]) => [id, words]);
+      expect(SCREENING_GUIDES).toEqual(Object.fromEntries(said));
+    });
+
+    it('US-83 AC5: the supplement words are the iPhone\'s', () => {
+      const sheet = swiftSource('SupplementSheet.swift').replace(/\\\((?:row\.)?name\)/g, '{name}').replace(/\\u\{(201[CD])\}/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
+      for (const word of Object.values(table.supplementWords)) expect(sheet.includes(`"${word}"`), word).toBe(true);
+    });
+
+    it('US-83 AC5: the words of Add blood test are the iPhone\'s', () => {
+      const sheet = swiftSource('AddBloodTestSheet.swift').replace('\\(answer.query)', '{name}').replace(/\\u\{(201[CD])\}/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
+      for (const word of Object.values(table.bloodTestWords)) expect(sheet.includes(`"${word}"`), word).toBe(true);
+    });
+
+    it('US-83 AC4: the words of a value\'s card and chart are the iPhone\'s', () => {
+      const { ranges, previous, ...words } = table.chartWords;
+      const said = ['DayText', 'MetricDetailView', 'PageHeadline', 'MetricChart'].map((name) => swiftSource(`${name}.swift`)).join('\n');
+      for (const word of Object.values(words)) expect(said.includes(`"${word}"`), word).toBe(true);
+      expect(match('ValueRow.swift', /previous\.map \{ "(.*)" \}/)[1].replace('\\($0)', '{value}')).toBe(previous);
+      const letters = Object.fromEntries([...swiftSource('ChartRange.swift').matchAll(/(\w+) = "(\w+)"/g)].map(([, name, range]) => [name, range]));
+      const spoken = [...swiftSource('ChartRange.swift').matchAll(/case \.(\w+): "(.*)"/g)].map(([, name, word]) => [letters[name], word]);
+      expect(ranges).toEqual(Object.fromEntries(spoken));
+    });
+
+    it('US-83 AC4: a grouped card names its category in the iPhone\'s words', () => {
+      expect(swiftSource('Plan/PlanCardView.swift')).toContain('Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized)');
+      expect(['blood_pressure', 'nutrition'].map(categoryWords)).toEqual(['Blood Pressure', 'Nutrition']);
+    });
+
+    it('US-83 AC5: the medicine words are the iPhone\'s', () => {
+      const { statuses, record, change, ...words } = table.medicineWords;
+      const hints = [record, change].map((order) => order.replace(' ', 's '));
+      expect(match('MyData/MedicationsSection.swift', /accessibilityHint\(row\.summary == nil \? "(.*)" : "(.*)"\)/).slice(1)).toEqual(hints);
+      const sheet = swiftSource('MedicationsSection.swift');
+      for (const word of Object.values(words)) expect(sheet.includes(`"${word}"`), word).toBe(true);
+      const said = [...swiftSource('MyData.swift').matchAll(/case \.(notTaking|taking|notTolerated): "(.*)"/g)].map(([, status, label]) => [status, label]);
+      expect(statuses).toEqual(Object.fromEntries(said));
+    });
+
+    it('US-83 AC5: where the record is kept is said in the iPhone\'s words, with "iPhone" for "phone"', () => {
+      const phones = (words: string) => words.replace('this phone', 'this iPhone');
+      expect(match('Sync/SyncStatusText.swift', /guard let provider else \{ return "(.*)" \}/)[1]).toBe(phones(table.phoneWords.place));
+      expect(match('Sync/SyncStatusText.swift', /return "(Saved only on this iPhone[^."]*\.) Connect Dropbox/)[1]).toBe(phones(table.phoneWords.placeDetail));
+    });
+
+    it('US-83 AC8: the erase words the iPhone says too are EraseText\'s, with "iPhone" for "phone"', () => {
+      const { title, confirmTitle, confirmDetail, confirm, damaged, notRead } = table.eraseWords;
+      const said = (name: string) => match('MyData/EraseText.swift', new RegExp(`static let ${name} = "(.*?)"`))[1];
+      const phones = (words: string) => words.replace(/this phone/g, 'this iPhone');
+      expect({ title, confirmTitle, confirmDetail, confirm }).toEqual({ title: said('title'), confirmTitle: said('finalTitle'), confirmDetail: said('finalMessage'), confirm: said('deleteButton') });
+      expect(phones(notRead)).toBe(said('unreadable') + said('deleteTheApp'));
+      expect(`${phones(damaged)} Copies in a cloud account may return if you reconnect.`).toBe(said('confirmLocal'));
     });
 
     it('US-03 AC14: BloodPressureSheet.pressureOrder is PRESSURE_ORDER', () => {

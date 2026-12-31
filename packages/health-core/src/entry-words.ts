@@ -1,3 +1,6 @@
+import { CHART_RANGES } from './chart-days';
+import { eraseOutcomeWords } from './erase-outcome';
+
 export const ENTRY_WORDS = {
   save: 'Save', cancel: 'Cancel', day: 'Day', unit: 'Unit', printedUnit: 'Unit, as the lab printed it',
   now: 'Now {value} {unit}', correct: 'Correct {day}', placeholder: '0',
@@ -18,4 +21,55 @@ export const QUESTION_WORDS = {
   feet: 'Feet', inches: 'Inches', centimetres: 'Height in centimetres', pounds: 'Weight in pounds', kilograms: 'Weight in kilograms',
   weightOccupied: 'Today already has a weight',
   replaceWeight: "Replace today's weight with this one? The old value stays in your history, marked as replaced.",
+};
+
+export const SUPPLEMENT_WORDS = {
+  dose: 'Dose', stop: 'Stop taking {name}', stopDetail: 'It stays in your record as stopped, and you can take it again.',
+  stopTitle: 'Stop taking {name}?', stopNow: 'Stop taking',
+  addTitle: 'Add a supplement', search: 'Search or type a name', addName: 'Add \u201C{name}\u201D', featured: 'Featured',
+};
+
+export const BLOOD_TEST_WORDS = {
+  addTitle: 'Add blood test', search: 'Type a blood test name', addName: 'Add \u201C{name}\u201D as a new test',
+};
+
+export const MEDICINE_WORDS = {
+  status: 'Status', medicine: 'Medicine', dose: 'Dose', other: 'Other', notSure: 'Not sure',
+  // An order, not the iPhone's "Records": TalkBack says "Double tap to" first.
+  record: 'Record this medicine', change: 'Change this medicine',
+  statuses: { notTaking: 'Not taking', taking: 'Taking', notTolerated: 'Not tolerated' },
+};
+
+/** A value's card on My health and its chart. `ranges` are said, by the letters on the picker. */
+export const CHART_WORDS = {
+  previous: 'previous {value}', today: 'Today', yesterday: 'Yesterday',
+  latest: 'Latest', none: 'None', empty: 'No values to draw yet.', changes: 'Recorded medication changes',
+  ranges: Object.fromEntries(CHART_RANGES.map(({ range, spoken }) => [range, spoken])),
+};
+
+export const SCREENING_WORDS = {
+  add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
+  next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',
+  removeTest: 'Remove this test', removeTitle: 'Remove this test?', remove: 'Remove',
+};
+
+/** Android alone says these: where the record is kept, `SyncStatusText.swift`'s words with "phone" for "iPhone", and what a save that reached the file but not surely the disk says. */
+export const PHONE_WORDS = {
+  place: 'On this phone only',
+  placeDetail: 'Saved only on this phone and left out of its backups.',
+  notConfirmed: 'This phone could not confirm that this was saved. Check it before you try again.',
+};
+
+/** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
+export const ERASE_WORDS = {
+  title: 'Delete all my data',
+  detail: 'This deletes your health record on this phone.',
+  confirmTitle: 'Delete everything?',
+  confirmDetail: 'This cannot be undone.',
+  confirm: 'Delete everything',
+  damaged: "This app can't read your record. Deleting it from this phone can't be undone.",
+  deleted: 'Your health record is deleted.',
+  notConfirmed: 'Your record looks empty, but the app could not confirm the deletion. Try again.',
+  notRead: 'Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.',
+  notSaved: eraseOutcomeWords({ record: 'not-saved', chat: null }),
 };

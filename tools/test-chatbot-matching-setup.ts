@@ -83,18 +83,6 @@ export const VALID_HANDLES = new Set(BLOG_INDEX.map(e => e.handle));
 
 const SUMMARY_CAP = args.includes('--summary-cap') ? parseInt(getArg('--summary-cap', String(ROUTER_SUMMARY_MAX_CHARS)), 10) : ROUTER_SUMMARY_MAX_CHARS;
 
-// Keep in sync with repairHandle() in app/lib/chat-router.server.ts. tsx cannot import it.
-export function repairHandle(h: string): string {
-  if (VALID_HANDLES.has(h)) return h;
-  for (const t of ['guideline', 'reference', 'article']) {
-    if (h.startsWith(`${t}-`)) {
-      const stripped = h.slice(t.length + 1);
-      if (VALID_HANDLES.has(stripped)) return stripped;
-    }
-  }
-  return h;
-}
-
 export const ROUTER_INDEX_BLOCK = routerIndexBlock(BLOG_INDEX, SUMMARY_CAP);
 
 // Must mirror {{ENTRY_COUNT}} substitution in app/lib/chat-system-prompt.server.ts.
@@ -138,6 +126,15 @@ export interface TestQuery {
 const LOADED_QUERIES: TestQuery[] = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'test-queries.json'), 'utf-8')
 );
+// expected_classification is tools/test-classifier.ts's.
+const QUERY_KEYS = new Set<string>(['query', 'expected', 'category', 'source', 'notes', 'must_not_route', 'must_mention', 'must_not_mention', 'must_not_claim',
+  'must_match', 'must_not_match', 'max_length_chars', 'max_words', 'answer_handles', 'surface', 'saved_chat', 'youtube_video', 'user_context',
+  'expect_profile_edit', 'history', 'pending', 'expected_classification'] satisfies (keyof TestQuery | 'expected_classification')[]);
+const unreadKeys = LOADED_QUERIES.flatMap(q => Object.keys(q).filter(k => !QUERY_KEYS.has(k)).map(k => `${k} on: ${q.query}`));
+if (unreadKeys.length > 0) {
+  console.error(`test-queries.json has keys no check reads: ${unreadKeys.join(', ')}`);
+  process.exit(1);
+}
 const ALL_QUERIES = includePending ? LOADED_QUERIES : LOADED_QUERIES.filter(q => !q.pending);
 
 export let filtered = fixedHandlesOnly ? [] : ALL_QUERIES.filter(q => Array.isArray(q.expected));

@@ -35,6 +35,13 @@ describe('US-83 AC5 typedEntryJson', () => {
     }
   });
 
+  it('US-83 AC5: a named test goes in the unit typed, trimmed, and waits for one', () => {
+    const named = (name: string, labUnit: string, text = '85') => entry({ kind: 'labAddName', name, labUnit, text });
+    expect(named('Zeta marker', ' zu/L ')).toEqual({ message: null, canSave: true, editJson: JSON.stringify({ kind: 'labAddName', name: 'Zeta marker', value: 85, unit: 'zu/L', day }) });
+    expect(named('Zeta marker', '  ')).toEqual({ message: null, canSave: false, editJson: null });
+    expect(named('Zeta marker', '', '1,234').message).toBe('Did you mean 1234 or 1.234?');
+  });
+
   it('keeps the focused footer and Save in step on a partial value', () => {
     const field = { kind: 'add', metric: 'weight', text: '1' };
     expect(entry({ ...field, editing: true })).toMatchObject({ message: null, canSave: true });
@@ -84,7 +91,9 @@ describe('US-83 AC5 typedEntryJson', () => {
     const correct = (diastolic: string) => pressure({ systolic: '128', diastolic, replace }).editJson;
     expect(save(record, correct('82')).record).toBe(record);
     const next = save(record, correct('80')).record;
-    expect(JSON.parse(next).measurements[0]).toMatchObject({ value: 128.4, status: 'active' });
+    // Both numbers are saved again (US-03 AC13), and the untouched one keeps its exact value.
+    const active = JSON.parse(next).measurements.filter((row: { status: string }) => row.status === 'active');
+    expect(active.map((row: { metricType: string; value: number }) => [row.metricType, row.value]).sort()).toEqual([['diastolic_bp', 80], ['systolic_bp', 128.4]]);
     expect(save(next, correct('79'))).toMatchObject({ ok: false, reason: 'record-changed' });
   });
 

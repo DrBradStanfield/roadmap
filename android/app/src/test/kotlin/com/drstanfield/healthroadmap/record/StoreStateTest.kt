@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.record
 import com.drstanfield.healthroadmap.health.emptyHealth
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
 import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
+import com.drstanfield.healthroadmap.record.StoreEvent.Erased
 import com.drstanfield.healthroadmap.record.StoreEvent.FoundNone
 import com.drstanfield.healthroadmap.record.StoreEvent.Landed
 import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
@@ -26,17 +27,32 @@ class StoreStateTest {
 
     @Test
     fun everyStateAnswersEveryEvent() {
-        val events = listOf(CreateBegan, SaveBegan, Landed(new), FoundNone, CannotOpen(damaged), RetryBegan)
+        val events = listOf(CreateBegan, SaveBegan, Landed(new), FoundNone, CannotOpen(damaged), RetryBegan, Erased(new, confirmed = true))
         val table = mapOf(
-            Opening to listOf(Opening, Opening, Ready(new), NoRecord, damaged, Opening),
-            NoRecord to listOf(Opening, NoRecord, NoRecord, NoRecord, NoRecord, NoRecord),
-            Ready(old) to listOf(Ready(old), Saving(old), Ready(old), Ready(old), Ready(old), Ready(old)),
-            Saving(old) to listOf(Saving(old), Saving(old), Ready(new), NoRecord, damaged, Saving(old)),
-            newer to List(events.size) { newer },
-            damaged to List(events.size) { damaged },
-            unloaded to List(events.size - 1) { unloaded } + Opening,
+            Opening to listOf(Opening, Opening, Ready(new), NoRecord, damaged, Opening, Ready(new)),
+            NoRecord to listOf(Opening) + List(6) { NoRecord },
+            Ready(old) to listOf(Ready(old), Saving(old)) + List(5) { Ready(old) },
+            Saving(old) to listOf(Saving(old), Saving(old), Ready(new), NoRecord, damaged, Saving(old), Ready(new)),
+            newer to List(6) { newer } + Ready(new),
+            damaged to List(6) { damaged } + Ready(new),
+            unloaded to List(5) { unloaded } + Opening + Ready(new),
         )
         for ((state, row) in table) events.zip(row).forEach { (event, next) -> assertEquals("$state on $event", next, transition(state, event)) }
+    }
+
+    /** Only a write says whether the disk confirmed it. Until one does, every other event keeps what the last one said. */
+    @Test
+    fun aWriteThatWasNotConfirmedIsKnownUntilOneIs() {
+        for (known in listOf(true, false)) {
+            assertEquals(Saving(old, known), transition(Ready(old, known), SaveBegan))
+            assertEquals("nothing written", Ready(new, known), transition(Saving(old, known), Landed(new)))
+            for (written in listOf(true, false)) {
+                assertEquals(Ready(new, written), transition(Saving(old, known), Landed(new, written)))
+                assertEquals(Ready(new, written), transition(Saving(old, known), Erased(new, written)))
+            }
+        }
+        assertEquals(Ready(new, false), transition(Opening, Landed(new, false)))
+        assertEquals(Ready(new, false), transition(damaged, Erased(new, false)))
     }
 
     @Test

@@ -1,0 +1,20 @@
+[
+  {"name": "a citation", "text": "It fell ([Smith 2024](https://doi.org/10.1016/S0140-6736)).", "ios": ["https://doi.org/10.1016/S0140-6736"], "web": ["https://doi.org/10.1016/S0140-6736"]},
+  {"name": "https in any case", "text": "[A](HTTPS://example.org/a)", "ios": ["HTTPS://example.org/a"], "web": ["HTTPS://example.org/a"]},
+  {"name": "the capsules' store", "text": "[Sleep](https://microvitamin.com/products/sleep)", "ios": ["https://microvitamin.com/products/sleep"], "web": ["https://microvitamin.com/products/sleep"]},
+  {"name": "the drink's store", "text": "[Potassium Fiber](https://potassiumfiber.com)", "ios": ["https://potassiumfiber.com"], "web": ["https://potassiumfiber.com"]},
+  {"name": "Dr Brad's site", "text": "[Roadmap](https://drstanfield.com/pages/roadmap)", "ios": ["https://drstanfield.com/pages/roadmap"], "web": ["https://drstanfield.com/pages/roadmap"]},
+  {"name": "a written address: the iPhone links it, the website prints it", "text": "See https://youtu.be/jtvFe_cibS8 for more.", "ios": ["https://youtu.be/jtvFe_cibS8"], "web": []},
+  {"name": "a written email address: the same", "text": "Please email **brad@microvitamin.com**.", "ios": ["mailto:brad@microvitamin.com"], "web": []},
+  {"name": "an email link behind other words is text", "text": "[Write to us](mailto:a@example.org)", "ios": [], "web": []},
+  {"name": "an email link that fills in a message is text", "text": "[a@example.org](mailto:a@example.org?body=x)", "ios": [], "web": []},
+  {"name": "only one plain email address opens a message", "text": "[a@example.org?body=x](mailto:a@example.org?body=x) [a@example.org,b@example.org](mailto:a@example.org,b@example.org) [a@example.org;b@example.org](mailto:a@example.org;b@example.org)", "ios": [], "web": []},
+  {"name": "an email link with a percent sign or an ampersand is text", "text": "[a%2Cb%40example.com@example.org](mailto:a%2Cb%40example.com@example.org) [a@example.org%2Cb](mailto:a@example.org%2Cb) [a&b@example.org](mailto:a&b@example.org) [a@example.org&b](mailto:a@example.org&b)", "ios": [], "web": []},
+  {"name": "http is text", "text": "[A](http://example.org) and www.example.org", "ios": [], "web": []},
+  {"name": "phone is text", "text": "[Call](tel:123)", "ios": [], "web": []},
+  {"name": "message is text", "text": "[Text](sms:123)", "ios": [], "web": []},
+  {"name": "another scheme is text", "text": "[Open](example-app://a)", "ios": [], "web": []},
+  {"name": "a path is text", "text": "[Here](/pages/roadmap)", "ios": [], "web": []},
+  {"name": "https with no host: a link on the iPhone, and on the website only after two slashes", "text": "[A](https:example.org/a) [B](https:///example.org/b)", "ios": ["https:example.org/a", "https:///example.org/b"], "web": ["https:///example.org/b"]},
+  {"name": "https beside another scheme", "text": "[A](https://example.org) [B](tel:123) [C](https://example.com)", "ios": ["https://example.org", "https://example.com"], "web": ["https://example.org", "https://example.com"]}
+]

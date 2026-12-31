@@ -365,7 +365,7 @@ describe('US-63 AC6: nothing private is posted', () => {
     }
     await refusedClean('q=fixture+secret+99', 'SPACE_KEY', 'fixture secret 99');
   });
-  it('US-63 X5: a `key: value` line counts only in YAML, never in a .env comment', async () => {
+  it('US-63 X5: a `key: value` line never counts in a .env comment', async () => {
     writeFileSync(join(root, '.env'), `${readFileSync(join(root, '.env'), 'utf8')}# Note: rotate this every month\n`);
     expect((await go(['post', 'please rotate this every month'])).code).toBe(0);
   });
@@ -377,6 +377,168 @@ describe('US-63 AC6: nothing private is posted', () => {
   it('US-63 X8: a multi-line double-quoted .env value is refused', async () => {
     writeFileSync(join(root, '.env.local'), 'MULTI="first-line-abc\nsecond-line-xyz"\n');
     await refusedClean('it is first-line-abc second-line-xyz', 'MULTI', 'second-line-xyz');
+  });
+  const made = ['fixture', 'value', '4711'].join('-');
+  const NO_KEY = 'a line without KEY= in ';
+  it.each([
+    ['JSON', `{"api_key": "${made}", "list": [1]}`, NO_KEY],
+    ['JSON over several lines', `{\n  "outer": {\n    "api_key": "${made}"\n  }\n}\n`, NO_KEY],
+    ['JSON with a trailing comma', `{\n  "api_key": "${made}",\n}\n`, NO_KEY],
+    ['pairs in braces', `{user: x, db_password: ${made}}`, NO_KEY],
+    ['pairs in braces with no space', `{user:x,db_password:${made}}`, NO_KEY],
+    ['a `key: value` line', `SERVICE_KEY: ${made}   # note`, NO_KEY],
+    ['a quoted `key: value` line', `SERVICE_KEY: "${made}"`, NO_KEY],
+    ['the value alone', made, NO_KEY],
+    ['JSON whose key is no name', `{"${made}+": "${made}"}`, NO_KEY],
+    ['a list item', `- ${made}`, NO_KEY],
+    ['an array item with a trailing comma', `[\n  "${made}",\n]`, NO_KEY],
+  ])('US-63 AC6a: %s in an env file counts, and the refusal shows no value', async (_form, text, reason) => {
+    writeFileSync(join(root, '.env.local'), `${text}\n`);
+    await refusedClean(`see ${made} ok`, reason, made);
+  });
+  it.each(['', 'https://', 'SERVICE: see https://', 'one,'])('US-63 AC6a: outside KEY=value the refusal names the file and no part of the line (%s)', async (before) => {
+    const name = ['fixture', 'name', '77'].join('');
+    writeFileSync(join(root, '.env.local'), `${before}${name}:${made}\n`);
+    await refusedClean(`see ${name}:${made} ok`, `${NO_KEY}${join(root, '.env.local')}`, name);
+  });
+  it.each([
+    ['a bare line', `# note\n\nA=1\n${made}\nB=2`, 4],
+    ['CRLF line ends', `# note\r\n\r\nA=1\r\n${made}\r\nB=2`, 4],
+    ['CRLF and `key: value`', `A=1\r\nSERVICE: ${made} # note\r\n`, 2],
+    ['a line after a value of several lines', `MULTI="first part\nsecond part\nthird part"\n${made}`, 4],
+    ['a line inside a value of several lines', `MULTI="first part\n${made}\nthird part"`, 2],
+    ['a KEY that is no name', `A=1\nhttps://site.example/?q=${made}\nB=2`, 2],
+    ['a KEY that is no name, given twice', `my note=old\nA=1\nmy note=${made}`, 3],
+    ['a KEY that is no name with only a space after it', `my note= \n${made}`, 2],
+    ['an indented comment under a comment', `# note\n # my note=${made}`, 2],
+    ['JSON on one line after blank lines', `\n\n{"a": 1, "b": "${made}"}`, 3],
+    ['JSON over several lines', `{\n  "a": [1,\n    {"b": null}],\n  "c": "${made}"\n}`, 4],
+    ['JSON with CRLF line ends', `{\r\n  "a": "x\\ny",\r\n  "c": "${made}"\r\n}`, 3],
+    ['JSON whose value is on the line after its key', `{\n  "c"\n  :\n  "${made}"\n}`, 4],
+    ['JSON that does not parse', `{\n  "a": 1,\n  "c": "${made}",\n}`, 3],
+    ['a line separator inside an earlier line', `one\u2028two\u2029three\n${made}`, 2],
+  ])('US-63 AC6a: the refusal gives the line number: %s', async (_form, text, line) => {
+    writeFileSync(join(root, '.env.local'), text);
+    await refusedClean(`see ${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line ${line}\n`, made);
+  });
+  it('US-63 AC6a: a value over several lines has the number of its first line', async () => {
+    writeFileSync(join(root, '.env.local'), `A=1\nmy note="first part\n${made}"\n`);
+    await refusedClean(`see first part\n${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, made);
+  });
+  it('US-63 AC6a: the line number is the same whatever the value', async () => {
+    const said = new Set<string>();
+    for (const value of [made, 'zz-9', 'other fixture 12345', `${'long-fixture-'.repeat(40)}1`].map((v) => v.padEnd(9, '0'))) {
+      writeFileSync(join(root, '.env.local'), `A=1\n${value}\n`);
+      said.add((await go(['post', `see ${value}`])).stderr);
+    }
+    expect([...said]).toEqual([expect.stringMatching(/, line 2\n$/)]);
+  });
+  it('US-63 AC6a: a JSON key is no value, and a string may look like JSON', async () => {
+    writeFileSync(join(root, '.env.local'), `{"plain-fixture-key" : "{\\"inner-fixture\\": [1]}"}`);
+    expect((await go(['post', 'see plain-fixture-key'])).code).toBe(0);
+    fetchMock.mockClear();
+    await refusedClean('see {"inner-fixture": [1]}', `${NO_KEY}${join(root, '.env.local')}, line 1\n`, 'inner-fixture');
+  });
+  it.each([['CR', '\r'], ['U+2028', '\u2028'], ['U+2029', '\u2029'], ['U+0085', '\u0085']])('US-63 AC6a: a line holding %s counts whole and cut at its note', async (_name, mark) => {
+    for (const [line, value] of [
+      [`${made} # one${mark}two`, made], [`SERVICE: ${made} # one${mark}two`, made], [`# OLD_KEY=${made} # one${mark}two`, made],
+      [`SERVICE: my ${made}${mark}tail`, `my ${made}${mark}tail`], [`SERVICE: "${made}${mark}tail"`, `${made}${mark}tail`], [`# OLD_KEY='${made}${mark}tail'`, `${made}${mark}tail`],
+    ]) {
+      writeFileSync(join(root, '.env.local'), `${line}\n`);
+      await refusedClean(`see ${value} ok`, 'text holds the value of', made);
+    }
+  });
+  it.each([['CR', '\r'], ['U+2028', '\u2028'], ['U+2029', '\u2029']])('US-63 AC6a: a KEY=value line holding %s counts in the other forms too', async (_name, mark) => {
+    for (const line of [`A=user:${made}${mark}tail`, `A=1${mark}SERVICE: ${made}${mark}B=2`, `A=1${mark}{"k": "${made}"}`]) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see ${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, made);
+    }
+  });
+  it.each([['CR', '\r'], ['U+2028', '\u2028'], ['U+2029', '\u2029']])('US-63 AC6a: a line holding %s also counts cut at the first note after it, and with its opening quote mark', async (_name, mark) => {
+    for (const [line, post] of [[`ab #${made}${mark}# note`, `ab #${made}`], [`k: ab #${made}${mark}x # note`, `ab #${made} x`], [`"12${mark}4567`, '"124567']]) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see ${post} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, post);
+    }
+  });
+  it('US-63 AC6a: a value over several lines is named by its own key', async () => {
+    const inner = ['Fixture', '19', 'Name'].join('');
+    writeFileSync(join(root, '.env.local'), `MULTI="one\n${inner}=${made}\n"\n`);
+    await refusedClean(`see one\n${inner}=${made} ok`, 'text holds the value of MULTI\n', inner);
+  });
+  it('US-63 AC6a: a base64 line with its padding and a note is not named', async () => {
+    const bytes = ['Fixture', '17', 'Bytes'].join('');
+    for (const [line, post] of [[`${bytes}= #my-note-12`, 'see #my-note-12'], [`${bytes}= # note`, `see ${bytes}=`], [`${bytes}= #my-note-1\u2028more`, 'see #my-note-1 more'], [`${bytes}==\u2028next-line-12`, 'see ==next-line-12']]) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(post, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, bytes);
+    }
+  });
+  it('US-63 AC6a: a key is named only when its own line is a plain KEY=value', async () => {
+    const name = ['Fixture', '18', 'Name'].join('');
+    for (const [line, at] of [[`${name}= \n${made}`, 3], [`${name}=\t\n"${made}"`, 3], [`${name}= ${made}`, 2], [`${name} =${made}`, 2], [`# ${name}= ${made}`, 2], [`${name}= "one\n${made}"`, 2]] as const) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see =one\n${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line ${at}\n`, name);
+    }
+    for (const line of [`${name}=${made}`, `  export ${name}=${made} # note`, `#${name}='${made}'`, `${name}="one\n${made}"`]) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see one\n${made} ok`, `text holds the value of ${name}\n`, made);
+    }
+  });
+  it('US-63 AC6a: a value that starts with # right after the = is given by its line', async () => {
+    const name = ['Fixture', '18', 'Name'].join('');
+    writeFileSync(join(root, '.env.local'), `B=1\n${name}=#${made}\n`);
+    await refusedClean(`see #${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, name);
+  });
+  it('US-63 AC6a: a JSON value also counts as it is written in the file', async () => {
+    const written = made.replaceAll('-', '\\/');
+    writeFileSync(join(root, '.env.local'), `{"k": "${written}"}`);
+    await refusedClean(`see ${written} ok`, `${NO_KEY}${join(root, '.env.local')}, line 1\n`, written);
+  });
+  it('US-63 AC6a: another bot with the same token is refused however its line is written', async () => {
+    for (const line of [`DISCORD_OTHER_BOT_TOKEN=${TOKEN}`, `DISCORD_OTHER_BOT_TOKEN = ${TOKEN}`]) {
+      writeFileSync(join(root, '.env.local'), `${line}\n`);
+      const r = await go(['read']);
+      expect(r.stderr).toContain('this tool needs its own bot');
+      expect(r.stderr).not.toContain(TOKEN);
+    }
+  });
+  it('US-63 AC6a: a line of 200,000 characters is read in under five seconds', { timeout: 60_000 }, async () => {
+    const n = 200_000;
+    for (const mark of ['', '\r', '\u2028', '\u2029', '\u0085']) {
+      for (const line of [`word${' #'.repeat(n / 2)}${mark}end`, `# K=${' '.repeat(n)}v${mark}end`, `# K=v${' '.repeat(n)}w${mark}end`, `k:${' '.repeat(n)}v${mark}end`]) {
+        writeFileSync(join(root, '.env.local'), `${line}\n`);
+        const start = performance.now();
+        await go(['post', '  ']);
+        expect(performance.now() - start, JSON.stringify([line.slice(0, 6), mark])).toBeLessThan(5000);
+      }
+    }
+  });
+  it('US-63 AC6a: a line of 60,000 pairs is read', async () => {
+    writeFileSync(join(root, '.env.local'), `${'k:v,'.repeat(60_000)}k:${made}\n`);
+    await refusedClean(`see ${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line 1\n`, made);
+  });
+  it('US-63 AC6a: a url-safe base64 line counts with its padding', async () => {
+    const line = `${['Fixture', 'bytes', '17'].join('-')}_c=`;
+    writeFileSync(join(root, '.env.local'), `${line}\n`);
+    await refusedClean(`see ${line} ok`, NO_KEY, line);
+  });
+  it('US-63 AC6a: a value of several words after `key:` counts whole', async () => {
+    const words = ['plain', 'fixture', 'words'].join(' ');
+    writeFileSync(join(root, '.env.local'), `PASS_PHRASE: ${words}\n`);
+    await refusedClean(`see ${words} ok`, NO_KEY, words);
+  });
+  it('US-63 AC6a: a base64 line counts with its padding, one `=` or two', async () => {
+    for (const bytes of ['fixture-bytes-17c', 'fixture-bytes-16']) {
+      const line = Buffer.from(bytes).toString('base64').replace(/[+/]/g, 'x');
+      expect(line).toMatch(/[^=]={1,2}$/);
+      writeFileSync(join(root, '.env.local'), `${line}\n`);
+      await refusedClean(`see ${line} ok`, NO_KEY, line);
+    }
+  });
+  it('US-63 AC6a: an empty KEY=, a comment and a ruled line hold no value', async () => {
+    writeFileSync(join(root, '.env.example'), 'DISCORD_AGENT_BOT_TOKEN=\n# key: rotate this monthly\n================\n');
+    for (const text of ['set DISCORD_AGENT_BOT_TOKEN= there', 'please rotate this monthly', '================']) {
+      expect((await go(['post', text])).code, text).toBe(0);
+    }
   });
 });
 
