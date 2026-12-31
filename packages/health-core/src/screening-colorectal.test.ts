@@ -206,7 +206,7 @@ describe('US-07 AC1h: roadmap_text.html (spec lines 75-80)', () => {
   });
 
   it('[159] is Siegel 2019, appended after [158]; nothing before it shifts, and it is cited', () => {
-    expect(REF_LIST).toHaveLength(176); // Later additions include [167] to [176] for the supplement guide.
+    expect(REF_LIST).toHaveLength(177); // Later additions include [167] to [176] for the supplement guide and [177] for potassium.
     // Spec line 79, in the list's own markup: *x* as <em>, **x** as <strong>, the DOI as the list's "DOI: <a>" link.
     const md = specLine('**Page**', '- New reference [159]: ').slice('- New reference [159]: '.length);
     const [citation, doi] = md.split(' doi:');
