@@ -116,7 +116,7 @@ const unifiedResultSchema = z.object({
 });
 
 // Keep an unnamed row's day so it leaves the count with its column.
-function unreadValue(row: unknown): UnreadLabValue {
+export function unreadValue(row: unknown): UnreadLabValue {
   const { metric, name, recordedAt } = (row ?? {}) as Record<string, unknown>;
   const test = typeof metric === 'string' ? metric.trim() : typeof name === 'string' ? name.trim() : '';
   const day = labDay.safeParse(recordedAt);
