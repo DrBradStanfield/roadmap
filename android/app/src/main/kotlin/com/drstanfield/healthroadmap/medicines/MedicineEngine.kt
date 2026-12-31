@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.entry.Verdict
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.record.RecordChanged
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -33,7 +34,7 @@ class MedicineEngine(private val engine: EngineClient) {
             now != null && save(now, sheet.draft)?.kind == CLOSE -> null
             else -> throw RecordChanged()
         }
-    }
+    }.onFailure { if (it is CancellationException) throw it }
 
     private companion object {
         /** The ask is strict: a null field is left out. */
