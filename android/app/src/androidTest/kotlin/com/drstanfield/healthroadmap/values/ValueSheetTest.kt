@@ -1,23 +1,12 @@
 package com.drstanfield.healthroadmap.values
 
 import android.os.Bundle
-import android.view.WindowInsets
-import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.SaveableStateRegistry
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,107 +15,27 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.unit.Density
-import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.drstanfield.healthroadmap.MainActivity
-import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.entry.Entry
-import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
-import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.bytesOf
 import com.drstanfield.healthroadmap.health.composeKeeps
 import com.drstanfield.healthroadmap.health.empty
-import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
-import com.drstanfield.healthroadmap.ui.RoadmapApp
-import com.drstanfield.healthroadmap.ui.RoadmapTheme
-import com.drstanfield.healthroadmap.ui.ValueControls
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 
-/** US-83 AC5. A test's page and its sheet as they are tapped and typed, in the app's own window. */
-class ValueSheetTest {
-    @get:Rule
-    val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
-    private val run = ValuesStage("value-sheet")
-    private val box = hasSetTextAction()
-
-    @After
-    fun leave() {
-        run.stage.clear()
-    }
-
-    /** The app's screens over the test's own record. */
-    private fun show(record: String = StoreStage.sample, fontScale: Float = 1f, dark: Boolean = false) {
-        run.open(record)
-        stage.activityRule.scenario.onActivity { activity ->
-            val model = RecordModel(activity.application, run.store)
-            activity.setContent {
-                val state by model.state.collectAsState()
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                    RoadmapTheme(dark) {
-                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::send), model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
-                    }
-                }
-            }
-        }
-        waitFor(hasText("My health"))
-    }
-
-    private fun waitFor(what: SemanticsMatcher) = stage.waitUntil(20_000) { stage.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
-
-    private fun openPage(label: String) {
-        val row = hasContentDescription("$label,", substring = true) and hasClickAction()
-        waitFor(hasTestTag(HEALTH_LIST))
-        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(row)
-        stage.onNode(row).performClick()
-        waitFor(hasContentDescription("Add Data"))
-        stage.waitForIdle()
-    }
-
-    private fun goBack() = stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-
-    private fun tap(words: String) = stage.onNode(hasText(words) and hasClickAction()).performClick()
-
-    private fun tapValue(words: String) {
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText(words))
-        tap(words)
-        waitFor(box)
-    }
-
-    private fun startAdding(page: String? = null) {
-        page?.let(::openPage)
-        stage.onNodeWithContentDescription("Add Data").performClick()
-        waitFor(box)
-    }
-
-    private fun canSave() = stage.waitUntil(20_000) { run.shown.turn.canSave }
-
-    private fun closes() {
-        stage.waitUntil(20_000) { run.isClosed }
-        stage.waitForIdle()
-    }
-
-    /** Nothing in the sheet is cut, and it is drawn over the keyboard. */
-    private fun assertSheetIsWhole() {
-        stage.waitUntil(20_000) { stage.activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
-        stage.waitForIdle()
-        stage.assertNothingIsCut()
-    }
-
+/** US-83 AC5. A test's page and its sheet as they are tapped and typed. */
+class ValueSheetTest : ValuePages("value-sheet") {
     private fun walk(fontScale: Float, dark: Boolean) {
         show(fontScale = fontScale, dark = dark)
         openPage("Weight")
@@ -257,16 +166,6 @@ class ValueSheetTest {
         stage.onNode(unit).performClick()
         tap("US")
         waitFor(hasText("lbs"))
-    }
-
-    @Test
-    fun bloodPressureCannotBeChangedYet() {
-        show()
-        openPage("Blood pressure")
-        stage.onNodeWithContentDescription("Add Data").assertIsNotEnabled()
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText("124/79", substring = true))
-        assertTrue(stage.onAllNodes(hasText("124/79", substring = true) and hasClickAction()).fetchSemanticsNodes().isEmpty())
-        assertTrue(stage.onAllNodes(hasText("Tap a value to correct it", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     /** Through the app itself. */

@@ -7,8 +7,10 @@ import com.drstanfield.healthroadmap.record.Seen
 /** Lp(a), whose unit the record keeps. A lab test filed under that name has its own. */
 val MyDataRow.hasOwnUnit: Boolean get() = series == null && metric == "lpa"
 
-/** Blood pressure is two numbers and has a sheet of its own, which this app does not have yet. */
-val MyDataRow.takesOneNumber: Boolean get() = metric != "blood_pressure"
+const val BLOOD_PRESSURE = "blood_pressure"
+
+/** Blood pressure is two numbers. A lab test filed under that name is one. */
+val MyDataRow.isPressure: Boolean get() = series == null && metric == BLOOD_PRESSURE
 
 /** "si" or "conventional". */
 fun Seen.unitsOf(row: MyDataRow): String = choices[row.metric] ?: units

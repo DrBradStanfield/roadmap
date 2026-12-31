@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { stampProfile } from './state-edits';
 import { migrateFile } from './migrate';
 import { mergeFiles } from './merge';
-import { copyCloudDown, liftDeviceCopy } from './record-transfer';
+import { importDeviceSamples } from './device-import';
+import { buildErasedFile } from './erase';
+import { copyCloudDown, DifferentRecordError, liftDeviceCopy } from './record-transfer';
+import { fitReview, writeScreeningDates } from './upload-screening';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
 import type { RecordHost } from './record-host';
@@ -150,4 +153,158 @@ it.each([true, false])('US-82 AC14 carries inbox=%s through connect and an unrel
   const old = stampProfile(migrateFile(JSON.parse(JSON.stringify(connected)), ctx), { sex: 'female' }, ctx.now);
   expect(old.profile.inbox).toBe(inbox);
   expect(mergeFiles(record([]), old, ctx).profile).toMatchObject({ inbox, sex: 'female' });
+});
+
+describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
+  const NOW_ISO = new Date(NOW).toISOString();
+  const ctx = { deviceId: 'd', now: NOW_ISO };
+  const text = (a: MemoryAdapter) => a.cloud.files.get(ROADMAP_FILE_NAME)?.json;
+  const erase = (own: RoadmapFile) => buildErasedFile({ stored: null, own, device: null, ctx });
+  function pair(phone: RoadmapFile | null, account: RoadmapFile | null, cloud = new MemoryAdapter(new MemoryCloud())) {
+    const device = new MemoryAdapter(new MemoryCloud());
+    if (phone) put(device, phone);
+    if (account) put(cloud, account);
+    return { cloud, device, ...host(cloud, device) };
+  }
+  async function expectRefused(phone: RoadmapFile, account: RoadmapFile) {
+    const { cloud, device, host: h, pending } = pair(phone, account);
+    const before = [text(device), text(cloud)];
+    const refusal = await liftDeviceCopy(h, { sameRecordOnly: true }).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(DifferentRecordError);
+    expect((refusal as Error).message).toBe('This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.');
+    expect([text(device), text(cloud)]).toEqual(before);
+    expect(cloud.cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
+    expect(pending.value).toBe(false);
+  }
+
+  it('refuses two different records with rows, and writes neither', () => expectRefused(record(['p']), record(['a'])));
+
+  it('refuses two records whose only common sign is a field clock at 1970: an imported height, a FIT letter', async () => {
+    const height = (id: string) => importDeviceSamples(record([id]), [{ externalId: `h-${id}`, metricType: 'height', value: 175, measuredAt: '2026-10-02T08:00:00.000Z' }], { now: NOW_ISO, source: 'apple_health' }).file;
+    const test = { name: 'FIT', result: 'Negative', day: '2026-10-02', symptoms: '', previous: false, range: '', flag: '', unit: '' };
+    const fit = (id: string) => writeScreeningDates(record([id]), [{ ...fitReview([test], {}, { age: 62 }, record([id]), NOW_ISO)!.screening!, ticked: true }], NOW_ISO).file;
+    for (const make of [height, fit]) {
+      expect(JSON.stringify(make('p'))).toContain('1970-01-01T00:00:00.000Z');
+      await expectRefused(make('p'), make('a'));
+    }
+  });
+
+  it('refuses two records whose creation time was recovered as 1970', async () => {
+    const answers = (sex: 'male' | 'female') => migrateFile({ schemaVersion: 1, profile: { sex } }, ctx);
+    expect(answers('male').meta.createdAt).toBe('1970-01-01T00:00:00.000Z');
+    await expectRefused(answers('male'), answers('female'));
+  });
+
+  it('joins on one shared row, a corrected or moved one included', async () => {
+    const { cloud, host: h } = pair(record(['s', 'p']), record(['s#mv-0123abcd', 'a']));
+    expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+    expect(ids(get(cloud))).toEqual(expect.arrayContaining(['a', 'p']));
+  });
+
+  it("delivers an erase made on the phone, known by the phone's erase list", async () => {
+    const { cloud, host: h } = pair(erase(record(['s'])), record(['s']));
+    await liftDeviceCopy(h, { sameRecordOnly: true });
+    expect(get(cloud).meta.eraseEpoch).toBe(1);
+    expect(ids(get(cloud))).toEqual([]);
+  });
+
+  it("takes an erase made elsewhere, known by the account's erase list", async () => {
+    const { cloud, host: h } = pair(record(['s', 'p']), erase(record(['s'])));
+    await liftDeviceCopy(h, { sameRecordOnly: true });
+    expect(ids(get(cloud))).toEqual(['p']);
+  });
+
+  it('knows a moved row an older app listed under its moved id alone', async () => {
+    const list = { ...record([], 1), erasedRows: { fromEpoch: 1, ids: ['s#mv-0000000a'] } };
+    const { cloud, host: h } = pair(record(['s', 'p']), list);
+    expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+    expect(get(cloud).measurements.map((row) => row.id)).toEqual(['p']);
+  });
+
+  it('counts a listed row as an erase, whatever the count says', async () => {
+    const { host: h } = pair({ ...record([]), erasedRows: { fromEpoch: 1, ids: ['gone'] } }, record(['a']));
+    await expect(liftDeviceCopy(h, { sameRecordOnly: true })).rejects.toThrow(DifferentRecordError);
+  });
+
+  it('refuses an erase with an empty list, on either side', async () => {
+    const empty = erase(record([]));
+    expect(empty.erasedRows?.ids).toEqual([]);
+    await expectRefused(empty, record(['a']));
+    await expectRefused(record(['p']), empty);
+  });
+
+  it('refuses a record of answers alone, even its own', async () => {
+    const own = stampProfile(record([]), { sex: 'female' }, NOW_ISO);
+    await expectRefused(own, own);
+  });
+
+  it.each<[string, (file: RoadmapFile) => RoadmapFile]>([
+    ['an Inbox answer', (f) => stampProfile(f, { inbox: false }, NOW_ISO)],
+    ['a cleared answer', (f) => stampProfile(f, { alcohol: null }, NOW_ISO)],
+    ['a screening answer', (f) => ({ ...f, screenings: { ...f.screenings, colorectal_method: 'fit_annual' } as never })],
+    ['a reminder sign-up', (f) => ({ ...f, reminderOptIn: { status: 'active', token: 't', email: 'a@example.com', updatedAt: NOW_ISO, lamport: 1 } as never })],
+  ])('never counts %s as blank, on either side', async (_, answer) => {
+    await expectRefused(answer(record([])), record(['a']));
+    await expectRefused(record(['p']), answer(record([])));
+  });
+
+  const units = (): RoadmapFile => ({ ...record([]), profile: { ...record([]).profile, unitSystem: 'si' } });
+  it.each<[string, RoadmapFile | null]>([['no file', null], ['an empty record', record([])], ['a record holding only its units', units()]])(
+    'copies the phone up into an account with %s', async (_, account) => {
+      const { cloud, host: h } = pair(record(['p']), account);
+      expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+      expect(ids(get(cloud))).toEqual(['p']);
+    });
+
+  it.each<[string, RoadmapFile]>([['an empty record', record([])], ['a record holding only its units', units()]])(
+    'opens any account for a phone with %s', async (_, phone) => {
+      const { cloud, host: h } = pair(phone, record(['a']));
+      expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+      expect(ids(get(cloud))).toEqual(['a']);
+    });
+
+  it('checks again on the read after a conflict', async () => {
+    class Raced extends MemoryAdapter {
+      async write(...args: Parameters<MemoryAdapter['write']>) {
+        if (this.cloud.files.size === 0) put(this, record(['a']));
+        return super.write(...args);
+      }
+    }
+    const { cloud, host: h } = pair(record(['p']), null, new Raced(new MemoryCloud()));
+    await expect(liftDeviceCopy(h, { sameRecordOnly: true })).rejects.toBeInstanceOf(DifferentRecordError);
+    expect(ids(get(cloud))).toEqual(['a']);
+  });
+
+  it('after a write that may have landed, a refusal is reported as that write, not as nothing changed', async () => {
+    class Overwritten extends MemoryAdapter {
+      async write(...args: Parameters<MemoryAdapter['write']>) {
+        const landed = await super.write(...args);
+        put(this, record(['a']));
+        return landed;
+      }
+    }
+    const { host: h, pending } = pair(record(['p']), null, new Overwritten(new MemoryCloud()));
+    const failure = await liftDeviceCopy(h, { sameRecordOnly: true }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(StorageError);
+    expect(failure).not.toBeInstanceOf(DifferentRecordError);
+    expect((failure as StorageError).outcome).toBe('may-have-landed');
+    expect(pending.value).toBe(true);
+  });
+
+  it('stops on a phone copy that cannot be read now, and passes one that is not JSON', async () => {
+    const failing = (error: StorageError) => {
+      class Failing extends MemoryAdapter { async read(): Promise<never> { throw error; } }
+      return host(new MemoryAdapter(new MemoryCloud()), new Failing()).host;
+    };
+    const native = new StorageError('no', undefined, undefined, undefined, undefined, 'refused');
+    await expect(liftDeviceCopy(failing(native), { sameRecordOnly: true })).rejects.toBe(native);
+    expect(await liftDeviceCopy(failing(native))).toBe('unreadable');
+    expect(await liftDeviceCopy(failing(new StorageError('no', undefined, new SyntaxError('x'), undefined, undefined, 'no-answer')), { sameRecordOnly: true })).toBe('unreadable');
+  });
+
+  it('joins different records without the option, as before', async () => {
+    const { cloud, host: h } = pair(record(['p']), record(['a']));
+    await liftDeviceCopy(h);
+    expect(ids(get(cloud))).toEqual(['a', 'p']);
+  });
 });

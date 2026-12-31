@@ -19,11 +19,15 @@ class Shown(val row: MyDataRow, val correcting: MetricHistoryRow?, val seen: See
     val unit: String get() = correcting?.unit ?: row.unit
 }
 
-/** One value being added or corrected. */
-data class ValueSheet(val shown: Shown, val day: LocalDate, val text: String = "", val turn: Turn = Turn()) : Unprinted()
+/** Where the person is. `TOP_TYPED` lasts until they do anything else: only a key moves them on to a blood pressure's bottom number. */
+enum class Place { TOP, TOP_TYPED, BOTTOM }
+
+/** One value being added or corrected. `bottom` is a blood pressure's second number, and `text` its first. */
+data class ValueSheet(val shown: Shown, val day: LocalDate, val text: String = "", val bottom: String = "", val at: Place = Place.TOP, val turn: Turn = Turn()) : Unprinted()
 
 sealed interface ValueEvent : EntryEvent.Typed {
-    data class TextChanged(val text: String) : Unprinted(), ValueEvent
+    data class TextChanged(val text: String, val bottom: Boolean = false) : Unprinted(), ValueEvent
+    data class Focused(val bottom: Boolean) : ValueEvent
     data class DayPicked(val day: LocalDate) : Unprinted(), ValueEvent
 
     /** `to` is an Lp(a) unit, "si" or "conventional". */
@@ -41,8 +45,13 @@ fun ValueSheet.on(event: EntryEvent): Pair<ValueSheet, EntryEffect?> = when (eve
 }
 
 private fun ValueSheet.changedBy(event: ValueEvent): Pair<ValueSheet, EntryEffect?> = when (event) {
-    is ValueEvent.TextChanged -> if (event.text == text) this to null else copy(text = event.text, turn = turn.changed()) to EntryEffect.Judge
-    is ValueEvent.DayPicked -> copy(day = event.day, turn = turn.changed()) to EntryEffect.Judge
+    is ValueEvent.TextChanged -> when {
+        event.text == (if (event.bottom) bottom else text) -> this to null
+        event.bottom -> copy(bottom = event.text, at = Place.BOTTOM, turn = turn.changed()) to EntryEffect.Judge
+        else -> copy(text = event.text, at = Place.TOP_TYPED, turn = turn.changed()) to EntryEffect.Judge
+    }
+    is ValueEvent.Focused -> if (event.bottom == (at == Place.BOTTOM)) this to null else copy(at = if (event.bottom) Place.BOTTOM else Place.TOP, turn = turn.changed(turn.words)) to EntryEffect.Judge
+    is ValueEvent.DayPicked -> copy(day = event.day, at = if (at == Place.TOP_TYPED) Place.TOP else at, turn = turn.changed()) to EntryEffect.Judge
     is ValueEvent.UnitTapped -> copy(turn = turn.saving()) to EntryEffect.SwitchUnits(event.to)
     is ValueEvent.UnitLanded -> this to null
 }
