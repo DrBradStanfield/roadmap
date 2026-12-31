@@ -100,6 +100,14 @@ describe('My health documents (US-73 AC12)', () => {
     expect(shelf([])).toEqual({ scans: [], others: [] });
   });
 
+  it('US-14 AC19: a lab unit keeps its star, in a line and in a table, and code and emphasis stay as they are', () => {
+    const { others } = shelf([doc('labs', { title: 'Labs', extractedText: 'White cells 6.1 10*3/uL, platelets 250 10*9/L, *flagged*, `10*3`\n\n| Test | Unit |\n|---|---|\n| WBC | 10*3/uL |' })]);
+    expect(others[0].blocks).toEqual([
+      { kind: 'paragraph', text: 'White cells 6.1 10\\*3/uL, platelets 250 10\\*9/L, *flagged*, `10*3`' },
+      { kind: 'table', rows: [['Test', 'Unit'], ['WBC', '10\\*3/uL']] },
+    ]);
+  });
+
   it('US-14 AC17: sends each document\'s blocks under the iPhone\'s rules, a first heading that repeats the title left out', () => {
     const { others } = shelf([doc('letter', { title: 'Clinic Letter', date: '2026-02-01', extractedText: '# Clinic Letter\n##### Notes\n+ seen\n1) recheck\none\ntwo' })]);
     expect(others[0].blocks).toEqual([

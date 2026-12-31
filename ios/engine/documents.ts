@@ -30,6 +30,9 @@ export function documentShelf(file: RoadmapFile): DocumentShelf {
   return selectDocuments(file, shownDocument);
 }
 
+/** A star between two digits is a lab unit (10*3/uL), never emphasis: escaped for the phones' own markdown, and left alone in code, where an escape would show. */
+const keepUnitStars = (md: string) => md.replace(/`[^`]+`|(\d)\*(?=\d)/g, (all, digit?: string) => (digit === undefined ? all : `${digit}\\*`));
+
 function shownDocument(d: DocumentView): ShownDocument {
   return {
     id: d.id,
@@ -37,7 +40,7 @@ function shownDocument(d: DocumentView): ShownDocument {
     typeLabel: DOCUMENT_TYPE_LABELS[d.documentType] ?? d.documentType,
     day: d.documentDate,
     content: d.contentMd,
-    blocks: documentBlocks(d.contentMd, d.title, IPHONE_BLOCK_RULES),
+    blocks: documentBlocks(keepUnitStars(d.contentMd), d.title, IPHONE_BLOCK_RULES),
     sourceFileName: d.sourceFileName,
     original: d.fileRef ? { name: d.fileRef.split('/').pop() || d.fileRef, mimeType: d.mimeType ?? '', previewName: originalPreview(d.fileRef, d.mimeType)?.name ?? null } : null,
   };
