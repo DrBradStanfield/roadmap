@@ -39,7 +39,7 @@ private fun HealthLayoutLine.words(screen: ScreenAnswer): List<Words> {
         is HealthLayoutLine.Medicine -> data.medicines.orEmpty().single { it.key == id }.let { words(it.label, it.summary ?: add) }
         is HealthLayoutLine.Supplement -> listOfNotNull(heading).map(::Words) + if (source == "list") {
             val list = checkNotNull(data.supplements.list)
-            words((list.rows + list.group?.rows.orEmpty()).single { it.key == id }.title, day)
+            words((list.rows + list.group?.rows.orEmpty()).single { it.key == id }.title, day, addDose)
         } else {
             words(data.supplements.active.single { it.key == id }.name, day, addDose)
         }
