@@ -4,21 +4,23 @@ import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { KnownIndex } from '@roadmap/health-core/upload-known';
 import { BUSY_NOTICE_TEXT, EMPTY_ZIP_TEXT, FAIL_TEXT, LEFT_OUT_TEXT, OVER_LIMIT_TEXT, REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import type { LabImportResult, PageContent } from './api-types';
+import type { EndReview } from './inbox-review';
 import { readResult, shortName, type FileNotice, type FileNoticeReason, type FileResult } from './upload-pipeline';
 
 export const MAX_FILES = UPLOAD_LIMITS.web.filesPerPick; // Also the server's per-IP daily limit.
 
-// entry is a ZIP member inflated when read. note explains why a file gave no pages.
+// entry is a ZIP member inflated when read, null when it is over the size limit. note explains why a file gave no pages.
 export interface HeldFile {
   file?: File;
-  entry?: { async(type: 'blob'): Promise<Blob> };
+  entry?: { async(type: 'blob'): Promise<Blob | null> };
   pages?: PageContent[];
   note?: FileNotice;
 }
 
 // leftOut counts files past MAX_FILES. docx includes oversize files.
 // known indexes the record's files by content, read once per pick.
-export interface Held { run: number; leftOut: number; docx: number; known: KnownIndex | null; files: Map<string, HeldFile> }
+// finish tells the Inbox how its review ended. The state's `inbox` says whether one is open.
+export interface Held { run: number; leftOut: number; docx: number; known: KnownIndex | null; files: Map<string, HeldFile>; finish?: EndReview }
 
 export const emptyHeld = (run = 0): Held => ({ run, leftOut: 0, docx: 0, known: null, files: new Map() });
 

@@ -2,11 +2,17 @@ package com.drstanfield.healthroadmap.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -29,50 +36,89 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
+import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.health.deleting
+import com.drstanfield.healthroadmap.values.Values
 
+/** `cover` stands over everything but a record that will not open and Delete all my data. What an erase asks or says stands over that too. */
 @Composable
-fun RoadmapApp(state: HealthState, tints: RowTints, open: (Page) -> Unit, kept: SaveableStateRegistry? = null, back: () -> Unit) {
+fun RoadmapApp(
+    state: HealthState,
+    tints: RowTints,
+    values: ValueControls,
+    erase: EraseControls,
+    open: (Page) -> Unit,
+    kept: SaveableStateRegistry? = null,
+    aboutYou: @Composable (Health) -> Unit = {},
+    cover: (@Composable () -> Unit)? = null,
+    back: () -> Unit,
+) {
     // Never Compose's own registry: Android keeps that one outside the app, and it would name each open test and guide.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-            when (state) {
-                HealthState.Loading -> Waiting()
-                HealthState.Start -> Message(stringResource(R.string.app_name))
-                is HealthState.Closed -> Message(state.record.heading, state.record.words)
-                is HealthState.Shown -> Pages(state, tints, open, back)
+            when {
+                state is HealthState.Closed -> if (state.deleting) {
+                    BackHandler(onBack = back)
+                    DeletePage(erase, back)
+                } else {
+                    Message(state.record.heading, state.record.words) {
+                        Spacer(Modifier.height(16.dp))
+                        DeleteRow(erase.words) { open(Page.Delete) }
+                    }
+                }
+                cover != null && !state.deleting -> cover()
+                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, open, aboutYou, back) }
+                else -> Waiting()
             }
         }
+        EraseOver(erase)
     }
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, open: (Page) -> Unit, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
         back()
     }
     BackHandler(state.pages.isNotEmpty(), leave)
-    AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
-        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) {
-            when (page) {
-                null -> HealthList(state.health, tints, open)
-                is Page.Measure -> PageFrame(page.row.label, leave) { page.read.Shown { MeasurePage(page.row, it, tints, open) } }
-                is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
-                is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
-            }
+    // A sheet that closes goes at once: what is left of it on screen would take taps meant for the page.
+    AnimatedContent(
+        values.state as? Values.Open,
+        transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
+        contentKey = { it != null },
+        label = "sheet",
+    ) { over ->
+        if (over != null) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
+        AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
+            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, open, aboutYou, leave) }
         }
     }
+    (values.state as? Values.Removing)?.let { RemoveDialog(it.removal, values.send) }
 }
 
 @Composable
-private fun PageFrame(title: String?, back: () -> Unit, content: @Composable () -> Unit) {
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, leave: () -> Unit) = when (page) {
+    null -> HealthList(state.health, tints, open)
+    is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
+        page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
+    }
+    is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
+    Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
+    Page.Delete -> DeletePage(erase, leave)
+    is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
+}
+
+@Composable
+private fun PageFrame(title: String?, back: () -> Unit, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        PageBar(title, back)
+        PageBar(title, back, action = action)
         content()
     }
 }
@@ -85,19 +131,20 @@ private fun <T> Load<T>.Shown(content: @Composable (T) -> Unit) = when (this) {
 }
 
 @Composable
-private fun Waiting() {
+internal fun Waiting() {
     val words = stringResource(R.string.loading)
     Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(Modifier.semantics { contentDescription = words }) }
 }
 
 @Composable
-private fun Unavailable() = Message(null, stringResource(R.string.failed))
+internal fun Unavailable() = Message(null, stringResource(R.string.failed))
 
 @Composable
-private fun Message(heading: String?, words: String? = null) {
+private fun Message(heading: String?, words: String? = null, under: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         heading?.let { Text(it, Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall) }
         words?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        under()
     }
 }
 

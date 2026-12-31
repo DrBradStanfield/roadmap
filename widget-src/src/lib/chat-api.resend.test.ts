@@ -9,11 +9,9 @@ vi.mock('@sentry/react', () => ({ captureMessage: vi.fn(), captureException: vi.
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('./build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
 const recordExchange = vi.hoisted(() => vi.fn(async (_exchange: unknown) => []));
-// Each read of the history file finds one more erase mark than the read before it.
-const askChatHistory = vi.hoisted(() => {
-  let reads = 0;
-  return vi.fn(async () => ({ store: { recordExchange, heldChanges: () => [] }, askedMarks: [`mark-${++reads}`] }));
-});
+// Each read of the history file finds one more erase mark than the read before it in the same test.
+const history = vi.hoisted(() => ({ reads: 0 }));
+const askChatHistory = vi.hoisted(() => vi.fn(async () => ({ store: { recordExchange, heldChanges: () => [] }, askedMarks: [`mark-${++history.reads}`] })));
 vi.mock('./chat-history-access', () => ({ hasChatHistoryLayer: () => true, getChatHistory: vi.fn(), askChatHistory }));
 
 import { sendMessage, type ChatMessage } from './chat-api';
@@ -26,6 +24,7 @@ const body = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body);
 beforeEach(() => {
   fetchMock.mockReset();
   recordExchange.mockClear();
+  history.reads = 0;
   vi.stubGlobal('fetch', fetchMock);
   // The browser refuses to store the new session, so only the send itself can carry it.
   vi.stubGlobal('localStorage', { getItem: (key: string) => (key.includes('guest_session') ? 'old-session' : null), setItem: () => { throw new Error('synthetic quota'); }, removeItem: () => {} });

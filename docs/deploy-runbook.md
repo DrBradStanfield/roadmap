@@ -151,6 +151,10 @@ fly status -c fly.edu.toml
 #     ask the live chatbot a question on microvitamin.com and on drstanfield.com.)
 ```
 
+**Ask both apps from outside:** `node tools/server-probes.mjs` (US-46 AC25). It is free, sends no key and saves nothing.
+It checks that each app answers and refuses a stranger. One machine answers each question, not both, and an old build
+gives the same answers as a new one, so it does not show which build runs. `fly status` lists every machine.
+
 ### Roll back a bad deploy
 
 **First choice:** revert the bad merge in a PR, wait for green CI on main, run Deploy. It covers both servers, both store

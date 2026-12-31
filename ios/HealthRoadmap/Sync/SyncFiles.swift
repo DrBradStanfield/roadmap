@@ -7,6 +7,9 @@ struct SyncFiles {
     let provider: URL
     /// The connected account's id, so "Sign in again" as someone else is refused.
     let account: URL
+    /// The connected cloud's id until its first open lands, written before the provider file. With no such file, or
+    /// another cloud's id in it, the connection is not a first connect (US-25 AC85).
+    let firstConnect: URL
     /// Account email shown in Sync. Absent when the provider gave none.
     /// Removed on Disconnect and on "Delete all my data".
     let email: URL
@@ -22,6 +25,7 @@ struct SyncFiles {
     init(folder: URL) {
         provider = folder.appending(path: "sync-provider")
         account = folder.appending(path: "sync-account")
+        firstConnect = folder.appending(path: "sync-first-connect")
         email = folder.appending(path: "sync-account-email")
         history = folder.appending(path: "sync-history")
         pending = folder.appending(path: "sync-pending")

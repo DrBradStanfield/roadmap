@@ -48,6 +48,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
+    private val firstRun = File(folder, "first-run")
 
     fun read(): OnDisk = read(record)
 
@@ -55,7 +56,13 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun create(text: String): RecordResult = save(text, over = null)
 
     /** Saves only over the very text the new one was made from, so no other writer's save is lost. */
-    fun replace(text: String, over: String): RecordResult = save(text, over)
+    fun replace(text: String, over: String): RecordResult = replace(text, over.encodeToByteArray())
+
+    /** The same for a file that may not be text. */
+    fun replace(text: String, over: ByteArray): RecordResult = save(text, over)
+
+    /** The record's own bytes, text or not. Null when there are none or they cannot be read. */
+    fun bytes(): ByteArray? = runCatching { disk.read(record) }.getOrNull()
 
     /**
      * Null when it cannot be read or made. A damaged id is replaced.
@@ -82,33 +89,52 @@ class RecordFile internal constructor(private val folder: File, private val disk
     /** The units each test is shown in on this phone, as JSON. They are no part of the record. */
     fun unitChoices(): String? = (read(choices) as? Record)?.text
 
-    fun keepUnitChoices(json: String): Boolean = synchronized(saving) {
-        runCatching { disk.lock(lockFile()).use { put(choices, json) } !is NotSaved }.getOrDefault(false)
+    fun keepUnitChoices(json: String): Boolean = keep(choices, json)
+
+    /** A mark beside the record says its first questions are not all answered. One that cannot be read counts as there. */
+    fun firstRunUnderWay(): Boolean = read(firstRun) != Absent
+
+    fun beginFirstRun(): Boolean = keep(firstRun, "")
+
+    /** True once the folder is synced without the mark, which confirms every save before it too. */
+    fun endFirstRun(): Boolean = synchronized(saving) {
+        runCatching {
+            disk.lock(lockFile()).use { if (firstRunUnderWay()) disk.remove(firstRun) }
+            synced() || synced()
+        }.getOrDefault(false)
+    }
+
+    private fun keep(file: File, text: String): Boolean = synchronized(saving) {
+        runCatching { disk.lock(lockFile()).use { put(file, text) } !is NotSaved }.getOrDefault(false)
     }
 
     /** Removes what a stopped save left behind. */
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device, choices).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }
 
     private fun read(file: File): OnDisk = try {
-        disk.read(file)?.let { Record(it.decodeToString(throwOnInvalidSequence = true)) } ?: Absent
-    } catch (_: CharacterCodingException) {
-        Damaged
+        onDisk(disk.read(file))
     } catch (_: Exception) {
         DidNotLoad
     }
 
-    private fun save(text: String, over: String?): RecordResult = synchronized(saving) {
+    private fun onDisk(bytes: ByteArray?): OnDisk = try {
+        bytes?.let { Record(it.decodeToString(throwOnInvalidSequence = true)) } ?: Absent
+    } catch (_: CharacterCodingException) {
+        Damaged
+    }
+
+    private fun save(text: String, over: ByteArray?): RecordResult = synchronized(saving) {
         try {
             if (over == null) makeFolder()
             disk.lock(lockFile()).use {
-                val there = read(record)
-                if (if (over == null) there == Absent else (there as? Record)?.text == over) put(record, text) else NotSaved(there)
+                val there = try { disk.read(record) } catch (_: Exception) { return NotSaved(DidNotLoad) }
+                if (if (over == null) there == null else over.contentEquals(there)) put(record, text) else NotSaved(onDisk(there))
             }
         } catch (error: Exception) {
             NotSaved(read(record), reason(error))

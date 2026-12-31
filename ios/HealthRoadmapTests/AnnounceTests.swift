@@ -37,14 +37,16 @@ final class Heard {
     }
 
     /// Cancel is the bar's first button and Save its last.
-    func button(_ save: Bool) throws -> UIBarButtonItem {
-        let bar = try XCTUnwrap(all(UINavigationBar.self).first?.topItem)
-        let items = (bar.leadingItemGroups + bar.trailingItemGroups).flatMap(\.barButtonItems)
-        return try XCTUnwrap(save ? items.last : items.first)
+    func button(_ save: Bool) -> UIBarButtonItem? {
+        let bar = all(UINavigationBar.self).first?.topItem
+        let items = ((bar?.leadingItemGroups ?? []) + (bar?.trailingItemGroups ?? [])).flatMap(\.barButtonItems)
+        return save ? items.last : items.first
     }
 
+    /// A button that is off has no action. Both are off while a save runs.
     func tap(_ save: Bool) async throws {
-        let item = try button(save)
+        try await until { self.button(save)?.action != nil }
+        let item = try XCTUnwrap(button(save))
         UIApplication.shared.sendAction(try XCTUnwrap(item.action), to: item.target, from: item, for: nil)
         try await settle()
         if !save { try await until { self.sheet == nil } }
@@ -112,7 +114,7 @@ final class AnnounceTests: XCTestCase {
             defer { heard.stop() }
             try await heard.open(row.sheet)
             for (box, text) in row.typed.enumerated() { try await heard.type(text, in: box) }
-            if row.saves == nil { XCTAssertFalse(try heard.button(true).isEnabled, row.0) }
+            if row.saves == nil { XCTAssertFalse(try XCTUnwrap(heard.button(true)).isEnabled, row.0) }
             for _ in 0..<(row.saves ?? 0) { try await heard.tap(true) }
             try await heard.tap(false)
             XCTAssertEqual(heard.words, row.said, row.0)

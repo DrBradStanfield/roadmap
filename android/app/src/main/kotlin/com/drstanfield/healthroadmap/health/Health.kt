@@ -17,6 +17,9 @@ import com.drstanfield.healthroadmap.bridge.TopicLabel
 
 /** My health as drawn, top to bottom. */
 class Health(val screen: ScreenAnswer, val lines: List<Line>) {
+    /** Which erase the record is from. Another one is another record: nothing drawn over the first belongs to it. */
+    val erase: String get() = screen.erase.orEmpty()
+
     fun heading(topic: String): Int = lines.indexOfFirst { (it.content as? Content.Heading)?.topic?.topic == topic }
     fun screening(id: String): Int = lines.indexOfFirst { (it.content as? Content.Screening)?.line?.id == id }
 }

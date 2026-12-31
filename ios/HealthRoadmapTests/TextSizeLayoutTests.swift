@@ -75,6 +75,9 @@ final class TextSizeLayoutTests: XCTestCase {
             probe.log.reset()
             window.traitOverrides.userInterfaceStyle = .dark
         }
+        // A slow Mac draws later. The half second starts once every window has drawn again.
+        let deadline = Date.now + 20
+        while shown.contains(where: { $0.1.log.drawn == 0 }), .now < deadline { RunLoop.main.run(until: .now + 0.05) }
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
         return shown.map(\.1.log)
     }
@@ -208,6 +211,7 @@ final class TextSizeLayoutTests: XCTestCase {
             let card = screen.size.width - 56
             let room = CGSize(width: screen.size.width, height: screen.size.height - screen.insets)
             let welcome = WelcomeView(sync: nil, start: {})
+            XCTAssertGreaterThan(texts.drawn, 0, "\(screen.name) \(category.rawValue): the screen drew its words")
             XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
             // The scrolling words take at least five lines. Each story text takes at most three.
             let words = texts.lines > 4

@@ -1,5 +1,6 @@
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
+import { heldWord } from '../../packages/health-core/src/cloud-leave';
 import { LiveRefresh } from '../../packages/health-core/src/live-refresh';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
@@ -126,7 +127,7 @@ function keepPhoneCopy(at: Open): void {
   void saveRecordInto(at.phone, at.session.file, { deviceId: at.host.deviceId(), now: new Date().toISOString() }).catch(() => {});
 }
 
-export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean): Promise<string> {
+export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean, sameRecordOnly?: boolean): Promise<string> {
   checkArgs('cloudOpen', arguments);
   // Take the id before any await so the latest call wins.
   const id = ++latest;
@@ -141,11 +142,22 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   if (superseded()) throw new Error('superseded');
   const phone = new PhoneFileAdapter();
   const host = hostFor(provider, deviceId, phone, id);
+  const openFailure = (error: unknown): Error => {
+    end(host.store);
+    if (superseded()) return new Error('superseded');
+    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
+    const failure = cloudFailure(provider, error);
+    if (failure.reason === 'too-new') {
+      __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
+    }
+    return failure;
+  };
   if (firstConnect) {
     try {
-      await liftDeviceCopy(host);
-    } catch {
-      // The session opened below merges the phone copy, still marked pending.
+      await liftDeviceCopy(host, { sameRecordOnly });
+    } catch (error) {
+      // The session below merges a pending phone copy without checking whose record it is.
+      if (sameRecordOnly) throw openFailure(error);
     }
     if (superseded()) {
       end(host.store);
@@ -160,14 +172,7 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
-    end(host.store);
-    if (superseded()) throw new Error('superseded');
-    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
-    const failure = cloudFailure(provider, error);
-    if (failure.reason === 'too-new') {
-      __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
-    }
-    throw failure;
+    throw openFailure(error);
   }
   const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0 };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });
@@ -329,7 +334,6 @@ export async function cloudFlush(): Promise<CloudWord<'cloudFlush'>> {
 }
 
 // Join any save in flight before deciding whether Disconnect must wait.
-// A refusal after possible delivery leaves the erase outcome unknown.
 export async function eraseHeld(): Promise<CloudWord<'cloudEraseHeld'>> {
   const at = open;
   if (at) {
@@ -338,10 +342,7 @@ export async function eraseHeld(): Promise<CloudWord<'cloudEraseHeld'>> {
   } else {
     await sendOwed();
   }
-  const held = at ? at.host.erase() : readErase();
-  if (held.kind === 'none') return 'none';
-  if (held.failure === 'definite' && held.delivery === 'possible') return 'unknown';
-  return held.failure === 'transient' && !holdsStill(held.since, clock.now()) ? 'expired' : held.failure;
+  return heldWord(at ? at.host.erase() : readErase(), clock.now());
 }
 
 // Swift ignores notifications from session 0.
@@ -356,14 +357,6 @@ async function sendOwed(): Promise<void> {
   } finally {
     end(host.store);
   }
-}
-
-// A transient failure holds Disconnect for 24 hours from the first failed send.
-export const HOLD_MS = 24 * 60 * 60 * 1000;
-
-// A clock set backwards still counts as within the hold.
-export function holdsStill(since: number, now: number): boolean {
-  return now - since < HOLD_MS;
 }
 
 async function flush(at: Open): Promise<CloudWord<'cloudFlush'>> {

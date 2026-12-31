@@ -303,7 +303,7 @@ private struct ProductDetails: View {
     let suggestion: Suggestion
 
     var body: some View {
-        if let link = suggestion.link {
+        if let link = suggestion.link, link.isSourceLink {
             Link(destination: link) {
                 Label("View product", systemImage: "arrow.up.right.square")
                     .font(.subheadline.weight(.medium))
@@ -340,14 +340,10 @@ struct EvidenceDetails: View {
             if !references.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(references, id: \.url) { reference in
-                        Link(destination: reference.url) {
-                            Label(reference.label, systemImage: "arrow.up.right.square")
-                                .font(.footnote)
-                                .foregroundStyle(Color.accentColor)
-                                .multilineTextAlignment(.leading)
-                                .padding(.vertical, 4)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
+                        if reference.url.isSourceLink {
+                            Link(destination: reference.url) { ReferenceLabel(text: reference.label, linked: true) }
+                        } else {
+                            ReferenceLabel(text: reference.label, linked: false)
                         }
                     }
                 }
@@ -355,6 +351,22 @@ struct EvidenceDetails: View {
                 .padding(.trailing, linkRoom)
             }
         }
+    }
+}
+
+/// A hidden icon keeps its room, so plain words wrap and stand as a link's do.
+private struct ReferenceLabel: View {
+    let text: String
+    let linked: Bool
+
+    var body: some View {
+        Label { Text(text) } icon: { Image(systemName: "arrow.up.right.square").opacity(linked ? 1 : 0).accessibilityHidden(true) }
+            .font(.footnote)
+            .foregroundStyle(linked ? Color.accentColor : .secondary)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 

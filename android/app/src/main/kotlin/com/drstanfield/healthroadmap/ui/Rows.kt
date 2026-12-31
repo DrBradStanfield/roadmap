@@ -7,18 +7,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -39,14 +44,14 @@ import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.TopicLabel
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Reading
+import com.drstanfield.healthroadmap.health.SharedWords
 import java.math.BigDecimal
 
 @Composable
-fun Title() = Text(
-    stringResource(R.string.my_health),
-    Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() },
-    style = MaterialTheme.typography.headlineLarge,
-)
+fun Title(aboutYou: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Text(stringResource(R.string.my_health), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+    IconButton(aboutYou) { Icon(painterResource(R.drawable.about_you), SharedWords.ABOUT_YOU, tint = MaterialTheme.colorScheme.primary) }
+}
 
 @Composable
 fun DueLine(text: String, open: () -> Unit) {
@@ -89,15 +94,15 @@ private fun Pill(words: String, modifier: Modifier, open: () -> Unit) {
 }
 
 @Composable
-fun NoticeCard(notice: HealthLayoutNotice) {
+fun NoticeCard(notice: HealthLayoutNotice, act: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp)) {
         Text(notice.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         Quiet(notice.text)
-        notice.action?.let { Later(it) }
+        notice.action?.let { TextButton(act, contentPadding = PaddingValues(0.dp)) { Text(it, style = MaterialTheme.typography.bodyLarge) } }
     }
 }
 
-/** A control that writes. This app only reads, so it is drawn grey and TalkBack says it is off. */
+/** A control this app cannot act on yet, drawn grey. TalkBack says it is off. */
 @Composable
 fun Later(words: String, modifier: Modifier = Modifier, adds: Boolean = false) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -175,25 +180,30 @@ private fun symbolOf(topic: String): Int? = when (topic) {
 
 fun SupplementEntry.dosed(): String? = dose?.let { listOfNotNull(BigDecimal.valueOf(it).stripTrailingZeros().toPlainString(), unit).joinToString(" ") }
 
-/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. */
+/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. `opens` marks one that opens a menu or a calendar. */
 @Composable
-fun Beside(name: String, answer: String?, under: String? = null) {
-    val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 13.dp)
-    val words = @Composable { modifier: Modifier ->
-        Column(modifier) {
+fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: String? = null, opens: Boolean = false) {
+    val row = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 13.dp)
+    val words = @Composable { room: Modifier ->
+        Column(room) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             under?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
+    val more = @Composable { Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, scaled(18)) }
     if (largeText()) {
         Column(row, Arrangement.spacedBy(2.dp)) {
             words(Modifier)
-            answer?.let { Quiet(it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                answer?.let { Quiet(it, Modifier.weight(1f, fill = false)) }
+                if (opens) more()
+            }
         }
     } else {
         Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             words(Modifier.weight(1f))
             answer?.let { Quiet(it, Modifier.widthIn(max = 220.dp), TextAlign.End) }
+            if (opens) more()
         }
     }
 }

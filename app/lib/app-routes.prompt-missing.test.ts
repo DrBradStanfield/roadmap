@@ -37,7 +37,7 @@ vi.mock('./product-events.server', async (original) => ({
   ...await original<typeof import('./product-events.server')>(),
   recordServerEvent: vi.fn(),
 }));
-vi.mock('./chat-classifier.server', () => ({ classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
+vi.mock('./chat-classifier.server', () => ({ classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
 vi.mock('./app-attest.server', async (original) => {
   const real = await original<typeof import('./app-attest.server')>();
   return { ...real, attestConfig: (env?: NodeJS.ProcessEnv) => { const c = real.attestConfig(env); return c && { ...c, rootPem: mocks.rootPem }; } };

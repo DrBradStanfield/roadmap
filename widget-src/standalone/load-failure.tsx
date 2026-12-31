@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isRecordRefusal, isStorageFailure } from '@roadmap/health-core/sync-manager';
 import { SchemaTooNewError } from '@roadmap/health-core/migrate';
@@ -46,10 +47,10 @@ export function LoadFailurePanel({ error, connectFailed, neutral = false, classN
  * reload, as the iPhone names an app update (US-25 AC6b; #929). A connect that
  * failed on the way (US-09 AC1a) is said here too, or this panel hides it (#925).
  */
-export function showLoadFailure(error: unknown, connectFailed?: string): never {
+export function showLoadFailure(error: unknown, connectFailed?: string, below?: ReactNode): never {
   const container = document.getElementById(HOST_ROOT.tool);
   if (container && isStorageFailure(error)) {
-    createRoot(container).render(<LoadFailurePanel error={error} connectFailed={connectFailed} />);
+    createRoot(container).render(<><LoadFailurePanel error={error} connectFailed={connectFailed} />{below}</>);
   }
   throw error;
 }

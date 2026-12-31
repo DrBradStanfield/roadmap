@@ -53,7 +53,8 @@ enum WelcomeConnect {
              .storageFull:
             Failure(words: problem.words(provider), offersTryAgain: true)
         case .signIn,
-             .tooNew:
+             .tooNew,
+             .differentRecord:
             Failure(words: problem.words(provider), offersTryAgain: false)
         }
     }

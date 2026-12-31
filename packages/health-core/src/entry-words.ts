@@ -1,3 +1,5 @@
+import { eraseOutcomeWords } from './erase-outcome';
+
 export const ENTRY_WORDS = {
   save: 'Save', cancel: 'Cancel', day: 'Day', unit: 'Unit', printedUnit: 'Unit, as the lab printed it',
   now: 'Now {value} {unit}', correct: 'Correct {day}', placeholder: '0',
@@ -18,4 +20,18 @@ export const QUESTION_WORDS = {
   feet: 'Feet', inches: 'Inches', centimetres: 'Height in centimetres', pounds: 'Weight in pounds', kilograms: 'Weight in kilograms',
   weightOccupied: 'Today already has a weight',
   replaceWeight: "Replace today's weight with this one? The old value stays in your history, marked as replaced.",
+};
+
+/** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
+export const ERASE_WORDS = {
+  title: 'Delete all my data',
+  detail: 'This deletes your health record on this phone.',
+  confirmTitle: 'Delete everything?',
+  confirmDetail: 'This cannot be undone.',
+  confirm: 'Delete everything',
+  damaged: "This app can't read your record. Deleting it from this phone can't be undone.",
+  deleted: 'Your health record is deleted.',
+  notConfirmed: 'Your record looks empty, but the app could not confirm the deletion. Try again.',
+  notRead: 'Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.',
+  notSaved: eraseOutcomeWords({ record: 'not-saved', chat: null }),
 };

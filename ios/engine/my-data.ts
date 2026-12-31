@@ -22,7 +22,7 @@ import { readableView } from '../../packages/health-core/src/readable-rows';
 import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
 import { cmToFeetInches, feetInchesToCm } from '../../packages/health-core/src/units-display';
 import { detectUnitSystem } from '../../packages/health-core/src/units-locale';
-import { applyPressure } from './blood-pressure';
+import { applyPressure, CHANGED } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, unitsOf, type UnitChoices } from '../../packages/health-core/src/record-display-units';
@@ -182,7 +182,8 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
       if (shownRange) return shownRange;
       const result = correctValue(file, { id: edit.id, newValue: edit.value, unit: shown && cellLabel(metric as MetricType, shown), now });
       if (result.ok) return { ok: true, file: result.file };
-      return { ok: false, reason: result.reason, message: result.message };
+      const gone = result.reason === 'not-active' || result.reason === 'not-found';
+      return { ok: false, reason: result.reason, message: gone ? CHANGED : result.message };
     }
     case 'medication': {
       const checked = medicationSchema.safeParse(edit, { error: zod3Message });

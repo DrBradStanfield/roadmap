@@ -6,11 +6,14 @@ import com.drstanfield.healthroadmap.health.SharedWords
 /** The record's text and what the engine drew from it. Never a data class: its text would print the record. */
 class OpenRecord(val text: String, val health: Health, val choices: Map<String, String>) {
     /** What a sheet opened now shows. The sheet keeps it until its save. */
-    val seen: Seen get() = health.screen.myData.run { Seen(health.screen.erase.orEmpty(), eraseEpoch ?: 0, unitSystem, lpaUnit.orEmpty(), choices) }
+    val seen: Seen get() = health.screen.myData.run { Seen(health.erase, eraseEpoch ?: 0, unitSystem, lpaUnit.orEmpty(), choices) }
 }
 
 /** An edit's numbers are read in these, whatever has changed since the sheet opened. `erase` is the record's erase identity, `choices` the per-test units. */
-class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: String, val choices: Map<String, String>)
+class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: String, val choices: Map<String, String>) {
+    /** The same erase, in the units `now` shows. */
+    fun inUnitsOf(now: Seen) = Seen(erase, epoch, now.units, now.lpaUnit, now.choices)
+}
 
 sealed interface StoreState {
     data object Opening : StoreState
@@ -26,7 +29,7 @@ sealed interface StoreState {
     /** `record` is the one from before the save. */
     data class Saving(override val record: OpenRecord) : Open
 
-    /** Only a file that did not load leaves this state, to be read again, so nothing is written over the others. `reason` is the engine's own words. */
+    /** A file that did not load is read again. The others leave this state only when the person deletes them. `reason` is the engine's own words. */
     data class Closed(val why: Why, val reason: String? = null) : StoreState {
         val heading get() = if (why == Why.DidNotLoad) SharedWords.DID_NOT_LOAD else SharedWords.NOT_OPENED
         val words get() = if (why == Why.DidNotLoad) SharedWords.DID_NOT_LOAD_DETAIL else listOfNotNull(SharedWords.NOT_OPENED_DETAIL, reason).joinToString(" ")
@@ -40,6 +43,9 @@ sealed interface StoreEvent {
     data object SaveBegan : StoreEvent
     data object RetryBegan : StoreEvent
     data class Landed(val record: OpenRecord) : StoreEvent
+
+    /** The person deleted everything, and `record` is the empty one in its place. */
+    data class Erased(val record: OpenRecord) : StoreEvent
     data object FoundNone : StoreEvent
     data class CannotOpen(val closed: StoreState.Closed) : StoreEvent
 }
@@ -47,13 +53,18 @@ sealed interface StoreEvent {
 fun transition(state: StoreState, event: StoreEvent): StoreState = when (state) {
     StoreState.Opening, is StoreState.Saving -> when (event) {
         is StoreEvent.Landed -> StoreState.Ready(event.record)
+        is StoreEvent.Erased -> StoreState.Ready(event.record)
         StoreEvent.FoundNone -> StoreState.NoRecord
         is StoreEvent.CannotOpen -> event.closed
         StoreEvent.CreateBegan, StoreEvent.SaveBegan, StoreEvent.RetryBegan -> state
     }
     StoreState.NoRecord -> if (event == StoreEvent.CreateBegan) StoreState.Opening else state
     is StoreState.Ready -> if (event == StoreEvent.SaveBegan) StoreState.Saving(state.record) else state
-    is StoreState.Closed -> if (event == StoreEvent.RetryBegan && state.why == StoreState.Why.DidNotLoad) StoreState.Opening else state
+    is StoreState.Closed -> when {
+        event is StoreEvent.Erased -> StoreState.Ready(event.record)
+        event == StoreEvent.RetryBegan && state.why == StoreState.Why.DidNotLoad -> StoreState.Opening
+        else -> state
+    }
 }
 
 /** Goes to the caller that asked, and is kept nowhere. */
@@ -68,3 +79,11 @@ sealed interface SaveResult {
 
     data class NotSaved(val reason: RecordResult.Reason = RecordResult.Reason.Other) : SaveResult
 }
+
+/** Why it was not saved, or null when it was. */
+val SaveResult.problem: String?
+    get() = when (this) {
+        SaveResult.Saved -> null
+        is SaveResult.Refused -> words
+        else -> SharedWords.NOT_SAVED
+    }

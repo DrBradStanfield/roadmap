@@ -48,7 +48,7 @@ const cron = dailyCron({
 export const startReminderV2Cron = cron.start;
 export const stopReminderV2Cron = cron.stop;
 
-type V2Result = 'sent' | 'none-due' | 'all-on-cooldown' | 'email-send-failed' | 'quiet-period' | 'attempted-today' | 'lock-lost';
+type V2Result = 'sent' | 'none-due' | 'all-on-cooldown' | 'email-send-failed' | 'quiet-period' | 'attempted-today' | 'switched-off' | 'lock-lost';
 
 // `anyDue` includes items still on cooldown.
 export function dueItemsFor(optin: ReminderV2Optin, todayStr: string): {
@@ -73,7 +73,8 @@ async function processOneOptin(optin: ReminderV2Optin, todayStr: string, holdsLo
 
   // At most one attempt per opt-in per day, even after failure or restart.
   // The stamp alone cannot keep passes apart. The cron lock does that.
-  if ((await stampReminderDay(optin.id, todayStr)) === 'attempted-today') return 'attempted-today';
+  const stamp = await stampReminderDay(optin.id, todayStr);
+  if (stamp !== 'stamped') return stamp;
 
   const unsubscribeUrl = buildUnsubscribeUrl(optin.token);
   const html = buildReminderV2EmailHtml(due, unsubscribeUrl, { fullSchedule: optin.schedule });
@@ -114,6 +115,7 @@ export async function processV2Reminders(todayStr: string, holdsLock: () => Prom
     'email-send-failed': 0,
     'quiet-period': 0,
     'attempted-today': 0,
+    'switched-off': 0,
   };
 
   while (true) {

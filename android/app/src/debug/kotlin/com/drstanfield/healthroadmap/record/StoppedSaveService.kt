@@ -9,20 +9,36 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.drstanfield.healthroadmap.engine.EngineHost
 import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
-/** Saves an invented record in its own process and kills that process before step `what`, or once the save is over. */
+/** Saves an invented record, or erases the one that is there, in its own process, and kills that process before step `what` or once the work is over. */
 class StoppedSaveService : Service() {
     override fun onBind(intent: Intent): IBinder = Messenger(Handler(Looper.getMainLooper(), ::save)).binder
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
         val file = RecordFile(place.folder, StoppingDisk(message.what))
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
+    /** Only the erase's own steps count, once the store has opened the record. */
+    private fun erase(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val store = RecordStore(RecordFile(place.folder, disk)) { EngineHost.open(assets) }
+        store.state.first { it is StoreState.Ready || it is StoreState.Closed }
+        disk.counting = true
+        store.eraser.send(EraseEvent.Asked)
+        if (store.eraser.state.first { it != Erase.Erasing } is Erase.ConfirmingLocal) store.eraser.send(EraseEvent.Confirmed)
+        val ended = store.eraser.state.first { it is Erase.Finished }
+        if (ended == Erase.Finished(EraseOutcome.Deleted)) place.finished.writeText("deleted")
         die()
     }
 }
@@ -38,17 +54,19 @@ internal class StoppedSave(context: Context) {
     }
 
     companion object {
+        const val ERASE = 2
+
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")
     }
 }
 
 /** Every write but the last is cut short, so a stop also lands inside the bytes. */
-private class StoppingDisk(private val stopBefore: Int) : Disk {
+private class StoppingDisk(private val stopBefore: Int, @Volatile var counting: Boolean = true) : Disk {
     private var steps = 0
 
     private fun <T> step(work: Disk.() -> T): T {
-        if (steps++ == stopBefore) die()
+        if (counting && steps++ == stopBefore) die()
         return PhoneDisk.work()
     }
 

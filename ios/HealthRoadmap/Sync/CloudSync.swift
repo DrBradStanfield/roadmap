@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import Observation
 
 /// RecordSession owns cloud writes and accesses PhoneFiles on the engine queue (US-25 AC11).
@@ -102,7 +101,7 @@ final class CloudSync: CloudPort {
         if onFile == nil { removeLeftovers() }
         syncedBefore = files.read(files.history).flatMap(CloudProvider.init(rawValue:))
         accountEmail = onFile == nil ? nil : files.read(files.email)
-        send(.launched(onFile))
+        send(.launched(onFile, firstConnect: onFile != nil && files.read(files.firstConnect) == onFile?.rawValue))
         // Queued, not waited for: the engine's queue runs it before any call made after this.
         engine.enqueue { [phone] in $0.attach(self, phone: phone) }
         store.onEdit = { [weak self] in _ = self?.send(.edited) }
@@ -147,7 +146,7 @@ final class CloudSync: CloudPort {
             await run(send(.keepFailed(attempt: connection.attempt, SyncProblem(error), onFile: files.exists(files.provider))))
             throw error
         }
-        await run(effects)
+        if let refusal = await run(effects) { throw refusal }
     }
 
     /// The app came to the foreground: re-read, or try again to open.
@@ -175,7 +174,10 @@ final class CloudSync: CloudPort {
 
     /// "Sync now": save what waits and read the cloud again.
     func syncNow() async {
-        guard let session = connection.shownSession else { return await run(send(.openStarted)) }
+        guard let session = connection.shownSession else {
+            await run(send(.openStarted))
+            return
+        }
         send(.syncStarted)
         do {
             let saved = try await engine.cloudFlush()
@@ -291,6 +293,7 @@ final class CloudSync: CloudPort {
     @discardableResult
     private func send(_ event: CloudConnection.Event) -> [CloudConnection.Effect] {
         let step = CloudConnection.transition(connection, event)
+        if connection.firstConnect, !step.next.firstConnect { files.remove(files.firstConnect) }
         if step.next != connection { connection = step.next }
         linkStore()
         return step.effects
@@ -313,13 +316,18 @@ final class CloudSync: CloudPort {
         }
     }
 
-    /// Runs a step's effects in order: those that need no wait now, then the rest.
-    private func run(_ effects: [CloudConnection.Effect]) async {
+    /// Runs a step's effects in order: those that need no wait now, then the rest. Returns `open`'s refusal.
+    @discardableResult
+    private func run(_ effects: [CloudConnection.Effect]) async -> Error? {
+        var refusal: Error?
         for effect in runNow(effects) {
             // Each runs only while the connection is at the attempt that decided it.
-            if case .open(let attempt) = effect, connection.attempt == attempt { await open() }
+            if case let .open(attempt, firstConnect, mergePhone) = effect, connection.attempt == attempt {
+                refusal = await open(firstConnect: firstConnect, mergePhone: mergePhone)
+            }
             if case .closeSession(let attempt) = effect, connection.attempt == attempt { _ = try? await engine.cloudClose(copyDown: false) }
         }
+        return refusal
     }
 
     /// Runs the effects that need no wait; returns the open and the close, which do.
@@ -344,13 +352,15 @@ final class CloudSync: CloudPort {
     }
 
     /// Keeps a sign-in: the account file first, so a launch finding it without a provider file
-    /// knows tokens may be left (`removeLeftovers`), then the tokens, and the provider file
+    /// knows tokens may be left (`removeLeftovers`), then the tokens, then the mark of an unfinished
+    /// first connect, which `send` removes once it ends (US-25 AC85), and the provider file
     /// last, since it is what a relaunch reads. A throw leaves no provider file it wrote, so
     /// the step's `keepFailed` decides.
     private func keep(_ signedIn: OAuthClient.SignedIn) throws {
         try files.write(signedIn.account, to: files.account)
         try oauth.keep(signedIn)
         if let email = signedIn.email { try files.write(email, to: files.email) } else { files.remove(files.email) }
+        if connection.firstConnect { try files.write(signedIn.provider.rawValue, to: files.firstConnect) }
         try files.write(signedIn.provider.rawValue, to: files.provider)
         // One cloud at a time: any other cloud's token is a leftover (a delete the Keychain
         // refused, a reinstall). Best effort, and never the cloud just kept.
@@ -361,17 +371,24 @@ final class CloudSync: CloudPort {
 
     /// Runs the open the state names. While it opens, edits go to the phone's file, marked
     /// pending; if any landed, the transition opens again so the session merges them in,
-    /// rather than showing a record without them.
-    private func open() async {
-        guard case .opening(let opening) = connection else { return }
+    /// rather than showing a record without them. Returns the refusal of an account that holds a different record.
+    private func open(firstConnect: Bool, mergePhone: Bool) async -> Error? {
+        guard case .opening(let opening) = connection else { return nil }
         let view: HealthEngine.CloudView
         do {
             // A reopen merges the phone's file in, whatever its marker says: it holds
             // the edits that made this open go round again.
             view = try await engine.cloudOpen(provider: opening.provider, deviceId: store.deviceId,
-                                              firstConnect: opening.firstConnect, mergePhone: opening.tries > 1)
+                                              firstConnect: firstConnect, mergePhone: mergePhone, sameRecordOnly: syncedBefore != nil)
         } catch {
-            return await run(send(.openFailed(attempt: opening.attempt, SyncProblem(error))))
+            let problem = SyncProblem(error)
+            guard problem.kind == .differentRecord else { return await run(send(.openFailed(attempt: opening.attempt, problem))) }
+            // A Disconnect or a second sign-in during the open owns the files now.
+            guard case .opening(let now) = connection, now.attempt == opening.attempt else { return nil }
+            let removed = removeProviderFile()
+            if removed { files.remove(files.pending) }
+            await run(send(.keepFailed(attempt: opening.attempt, problem, onFile: !removed)))
+            return error
         }
         // Decided as a step in the store's line: every edit asked for before it has
         // landed on the phone's file and been counted (US-09 AC4). The
@@ -383,7 +400,7 @@ final class CloudSync: CloudPort {
             return self.connection.shownSession == view.session
         }
         remindersOpened(session: view.session, accepted: accepted)
-        await run(later)
+        return await run(later)
     }
 
     /// A Disconnect that did not happen: connected as before, as a relaunch reads it, and the
@@ -409,6 +426,7 @@ final class CloudSync: CloudPort {
     private func removeLeftovers() {
         if files.exists(files.account) { signOutAll() }
         files.remove(files.email)
+        files.remove(files.firstConnect)
         files.remove(files.pending)
         files.remove(files.remindersPaused)
         files.removeInbox()
@@ -443,40 +461,4 @@ final class CloudSync: CloudPort {
         _ = runNow(send(.news(session: session, news, at: .now)))
         remindersHeard(news, session: session)
     }
-}
-
-/// The network coming back, from NWPathMonitor (US-09 AC30): `onReturn` runs on the main actor
-/// when the path is satisfied after it was not. The first report, at start, is never a return.
-/// Kept whole in this file so it can move out on its own.
-@MainActor
-final class NetworkReturn {
-    private let monitor = NWPathMonitor()
-    private let onReturn: () -> Void
-    private var satisfied: Bool?
-
-    init(onReturn: @escaping () -> Void) {
-        self.onReturn = onReturn
-        monitor.pathUpdateHandler = { [weak self] path in
-            let now = path.status == .satisfied
-            Task { @MainActor in self?.report(now) }
-        }
-        monitor.start(queue: DispatchQueue(label: "health-roadmap.network-return"))
-    }
-
-    deinit { monitor.cancel() }
-
-    private func report(_ now: Bool) {
-        let back = Self.isReturn(previous: satisfied, now: now)
-        satisfied = now
-        if back { onReturn() }
-    }
-
-    /// True when a path report is a return: satisfied after a report that was not.
-    nonisolated static func isReturn(previous: Bool?, now: Bool) -> Bool { previous == false && now }
-}
-
-extension HealthEngine {
-    /// The network came back: retry a failed save (US-09 AC30). An optional door: nil from an
-    /// engine without it, and nothing is retried on this trigger.
-    func cloudOnline() throws -> String? { try doorCloudOnline() }
 }

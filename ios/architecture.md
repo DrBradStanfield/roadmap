@@ -274,6 +274,9 @@ three forms; a later Android app follows the same three:
   changed case, then update the pin. A disagreement is reported, never settled by marking cases
   expected to differ. First use:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
+  `CloudConnection` differs in one way (US-25 AC11m, 2026-12-31): its reference, health-core's `cloud-connection.ts`,
+  is not run by the web, whose connection is rebuilt from storage on each load. `cloud-connection.test.ts` holds the
+  reference to the rows of `CloudConnectionTests.swift`. Change a hand-written row in both.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
   widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
@@ -645,7 +648,7 @@ medicine edits through `saveRecordMedication`.
   so a phone restored from a backup gets a new id and never writes a shared cloud record as
   the old phone (it was in UserDefaults, which is backed up; moved 2026-10-21). If the mark cannot be set, the app does not start (it
   fails closed); Brad may prefer a read-only record instead. The first record is staged beside the file and moved into
-  place, which fails if a file is already there. A record the app cannot open or read,
+  place, which fails if a file is already there; the next launch clears a staged file left behind (US-25 AC69a). A record the app cannot open or read,
   including JSON that fails health-core's record shape check, is kept as it is and never written over.
   Dates are always Gregorian and numbers are read by health-core's
   `parseLocalisedNumber`, whatever the phone's calendar and number format. Gotcha (2026-10-21): `URL.path()`
@@ -729,7 +732,8 @@ medicine edits through `saveRecordMedication`.
   sign-in. The account a sign-in belongs to is kept (`sync-account`); signing in again as
   another account is refused, because merging would put one person's record into
   another's: the user disconnects first, then connects the other account (a fresh connect
-  then lifts the phone's record, as any first connect does). Connecting a different cloud
+  then lifts the phone's record, as any first connect does; once a connection has finished here,
+  only into the same record, US-25 AC87, below). Connecting a different cloud
   while an open is in flight is refused once the sign-in returns, before any token or file
   is kept (US-25 AC11j, review of PR 1281, 2026-11-11): the open is single-flight, so the
   connect would join the other cloud's open and leave the cloud on file naming one cloud
@@ -782,8 +786,10 @@ medicine edits through `saveRecordMedication`.
   ("Disconnecting…"), which closes S22. A same-cloud sign-in during its open restarts the open
   under the new tokens, since the old one may already have asked with the revoked grant. The
   state equals what a relaunch reads: a connect keeps the tokens first and writes the provider
-  file last, and a failed keep removes what it kept; Disconnect copies down, then removes the
-  provider file first, the decision, then the rest as cleanup, which a launch with no provider
+  file last, and a failed keep removes what it kept; `sync-first-connect`, written just before
+  the provider file and removed once the first open lands, keeps a first connect first across a
+  relaunch (US-25 AC85), rather than a pending marker, which would merge without the lift; Disconnect copies
+  down, then removes the provider file first, the decision, then the rest as cleanup, which a launch with no provider
   file finishes. A provider file that will not go leaves the connection exactly as it was and
   says "Couldn't disconnect from <cloud>. Try again." A late `opened` is only dropped, not
   closed: the engine has already closed its session, since any newer open or close supersedes
@@ -798,6 +804,12 @@ medicine edits through `saveRecordMedication`.
   cloud (round 2). A sign-in voided by a
   Disconnect is dropped before any refusal is worded (C3). A failed copy-down never stops
   Disconnect (owner): nothing is lost and the existing words show.
+  The same record (2026-12-31, US-25 AC87): with `sync-history` on file, a first connect passes
+  `sameRecordOnly`, and `liftDeviceCopy` checks inside the merge, so a retry after a conflict checks
+  the copy it read. With the flag a lift that fails stops the open, since the session's own open
+  would merge a pending phone copy unchecked. A refusal is a cloud reason (`different-record`), not a
+  new state: `CloudSync.open` removes the provider file, then sends `keepFailed`, whose row ends at
+  phone. `run` hands the refusal back so `connect` throws it into the alerts already there.
   PR 2 (2026-11-12, US-25 AC16e): "an erase is running" has one source, `DataEraser.phase`.
   CloudSync's own `erasing` flag is gone; it was set only during the cloud erase's engine call,
   so a phone-only erase left Connect live (a first connect could lift a half-erased record) and a
