@@ -100,11 +100,13 @@ const APP_AUTH: AuthResult = { client: null, userId: 'app', customerId: null, ad
 
 async function chatAction(request: Request, app: boolean) {
   const t0 = Date.now();
+  let read = false;
   try {
     const parsed = await readChatBody(request, app);
     if (parsed instanceof Response) return parsed;
     const { body } = parsed;
-    if (!app && request.method === 'POST' && body.read === true) {
+    read = !app && request.method === 'POST' && body.read === true;
+    if (read) {
       return await readHistory(request, body.conversationId ?? null, body.sessionToken, body.localFirst === true);
     }
 
@@ -313,7 +315,7 @@ async function chatAction(request: Request, app: boolean) {
     if (error instanceof GuestRateLimitError) {
       return Response.json({ success: false, error: 'rate_limited' }, { status: 429 });
     }
-    reportChatError('Chat: Action failed');
-    return Response.json({ success: false, error: 'Failed to process message' }, { status: 500 });
+    reportChatError(read ? 'Chat: Loader failed' : 'Chat: Action failed');
+    return Response.json({ success: false, error: read ? 'Internal error' : 'Failed to process message' }, { status: 500 });
   }
 }

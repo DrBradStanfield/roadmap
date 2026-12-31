@@ -303,7 +303,7 @@ describe('US-09 AC30 — the other states open the one picker, current={reconnec
     const subs = [...dialog()!.querySelectorAll('.hr-modal-sub')].map((p) => p.textContent);
     expect(subs[0]).toBe(PICKER_GUEST_LEAD);
     expect(PICKER_GUEST_LEAD).toBe(
-      'Saved your record to Dropbox, Google Drive or GitHub before? Open it here. If not, it is in this browser, and you can choose a home for it now.',
+      'Saved your record to Dropbox, Google Drive or GitHub before? Open it here. If not, it is in this browser, and you can choose a home for it now. Safari can clear it after a week without a visit.',
     );
   });
 
