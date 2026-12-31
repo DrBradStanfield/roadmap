@@ -28,7 +28,7 @@ from the main `.env` and there is no webhook (a webhook can wear any name). `pos
 mentions switched off, so it can never ping @everyone, a role or a person, and never follows a
 redirect. It refuses empty text, text over 2000 characters, and more than 10 posts in a rolling
 hour (a lockfile keeps the count right when runs overlap; a post time more than a minute in the
-future counts as now, so a clock jump neither holds the cap shut nor reopens it). A refusal names the key, the file or the shape,
+future counts as now, so a clock jump neither holds the cap shut nor reopens it). A refusal names the key, the file and line, or the shape,
 never the value, and sends nothing.
 
 `history` pages backwards through the same channel: the newest N messages, or the N before

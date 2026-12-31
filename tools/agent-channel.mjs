@@ -42,46 +42,62 @@ const OTHER_SECRET_SOURCES = ['~/.fly/config.yml', '~/Documents/claude_business.
 
 const NAME = /^[A-Za-z_][\w.-]*$/;
 const PAIR = /(?<![\w.-])(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*("(?:[^"\\]|\\.)*"?|'[^']*'?|[^\s,{}[\]]+)/g;
-const MAPPING = /^(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*(.+?),?$/;
+// `.` stops at a lone CR, U+2028 and U+2029, which a line here can hold. `[^]` does not.
+const MAPPING = /^(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*([^]+?),?$/;
+const TOKEN = /("(?:[^"\\]|\\.)*"|[^\s,:{}[\]"]+)(\s*:)?/g;
 
 // Privacy: outside KEY=value, what looks like a key can be part of a secret (`user:password`).
-// These values carry no key, and the refusal names the file.
-const jsonValues = (v) =>
-  v && typeof v === 'object' ? Object.values(v).flatMap(jsonValues)
-    : [String(v), JSON.stringify(v).replace(/^"|"$/g, '')].map((value) => ({ value }));
+// These values carry no key, and the refusal names the file and the line.
+function jsonValues(text) {
+  JSON.parse(text);
+  let [line, at] = [1, 0];
+  return [...text.matchAll(TOKEN)].flatMap(({ 1: token, 2: isKey, index }) => {
+    line += text.slice(at, index).split('\n').length - 1;
+    at = index;
+    const v = JSON.parse(token);
+    return isKey ? [] : [String(v), ...[JSON.stringify(v), token].map((s) => s.replace(/^"|"$/g, ''))].map((value) => ({ value, line }));
+  });
+}
 
 // A line that is no KEY=value: each `key: value` in it, and the line itself.
 function lineValues(line) {
   if (/^(#|-----)/.test(line) || !/[\p{L}\p{N}]/u.test(line)) return [];
   const found = [...line.matchAll(PAIR), MAPPING.exec(line)].flatMap((m) => m?.[2] ?? []);
-  return [...found, line.replace(/^- |,$/g, '')].flatMap((raw) => [raw, raw.replace(/(?<!\s)\s+#.*$/, '')].flatMap((v) => {
-    const value = v.replace(/^(["'`])(.*?)\1?$/, '$2');
+  return [...found, line.replace(/^- |,$/g, '')].flatMap((raw) => [raw, raw.replace(/(?<!\s)\s+#[^]*$/, '')].flatMap((v) => {
+    const value = v.replace(/^(["'`])([^]*?)\1?$/, '$2');
     return [{ value }, { value: value.replace(/\\"/g, '"') }];
   }));
 }
 
 // `=` can be the padding of a base64 line, not the end of a name.
-const padded = ([, key, value]) => /^=+$/.test(value) || (!value && /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[\w-]{11,}$/.test(key));
+const padded = ([, key, value]) => /^=+$/.test(value) || (/^(#|$)/.test(value) && /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[\w-]{11,}$/.test(key));
 
 // Commented-out values count too. A # can be part of an unquoted value.
 // Node's parser reads double-quoted values across lines.
 function envValues(text, yaml) {
   if (!yaml && /^\s*[[{]/.test(text)) {
-    try { return jsonValues(JSON.parse(text)); } catch { /* read it by lines */ }
+    try { return jsonValues(text); } catch { /* read it by lines */ }
   }
-  const out = yaml ? [] : Object.entries(parseEnv(text)).map(([key, value]) => ({ key: NAME.test(key) ? key : undefined, value }));
+  const lines = text.split(/\r?\n/);
+  // Node's parser reads an indented comment as a key when the line before it is a comment, so give each line one.
+  const lineOf = new Map(yaml ? [] : lines.flatMap((l, i) => Object.keys(parseEnv(`#\n${l}`)).map((key) => [key, i + 1])));
+  const parsed = yaml ? [] : Object.entries(parseEnv(text));
+  // A value that starts with `=` can follow base64 padding, so its key is not named here.
+  const named = ([key, value]) => NAME.test(key) && !value.startsWith('=');
+  const out = parsed.filter(named).map(([key, value]) => ({ key, value }));
   const sep = yaml ? ':(?=\\s)' : '=';
-  for (const raw of text.split(/\r?\n/)) {
-    const m = new RegExp(`^(?:export\\s+)?([A-Za-z_][\\w.-]*)\\s*${sep}\\s*(.*)$`).exec(raw.trim().replace(/^#+\s*/, ''));
-    if (!m || padded(m)) {
-      if (!yaml) out.push(...lineValues(raw.trim()));
-      continue;
-    }
-    const q = /^"((?:[^"\\]|\\.)*)"/.exec(m[2]) ?? /^(['`])(.*?)\1/.exec(m[2])?.slice(1);
-    const values = q ? [q.at(-1), q.at(-1).replace(/\\"/g, '"')] : [m[2].trim(), m[2].replace(/\s*#.*$/, '').trim()];
-    for (const value of new Set(values)) out.push({ key: m[1], value });
+  for (const [i, raw] of lines.entries()) {
+    const m = new RegExp(`^(?:export\\s+)?([A-Za-z_][\\w.-]*)\\s*${sep}\\s*([^]*)$`).exec(raw.trim().replace(/^#+\s*/, ''));
+    // A line that holds a separator can hold several lines: read it both ways, and name no key.
+    const bare = !m || padded(m) || /[\r\u2028\u2029]/.test(raw.trim());
+    for (const v of bare && !yaml ? lineValues(raw.trim()) : []) out.push({ ...v, line: i + 1 });
+    if (!m || /^=*$/.test(m[2])) continue;
+    const q = /^"((?:[^"\\]|\\.)*)"/.exec(m[2]) ?? /^(['`])([^]*?)\1/.exec(m[2])?.slice(1);
+    const values = q ? [q.at(-1), q.at(-1).replace(/\\"/g, '"')] : [m[2].trim(), m[2].replace(/(?<!\s)\s*#[^]*$/, '').trim()];
+    for (const value of new Set(values)) out.push(bare ? { value, line: i + 1 } : { key: m[1], value });
   }
-  return out;
+  // Last, because Node's parser can take the value of `a b= ` from the next line, which has its own number above.
+  return [...out, ...parsed.filter((e) => !named(e)).map(([key, value]) => ({ value, line: lineOf.get(key) }))];
 }
 
 const fold = (s) => s.normalize('NFKC').replace(/[\p{Cf}\s]/gu, '').toLowerCase();
@@ -127,7 +143,7 @@ function sourceValues(root, home) {
     if (/\.ya?ml$/.test(path)) { if (absentOr(path, () => statSync(path))) files.push(path); } else envFiles(path);
   }
   return files.flatMap((f) => (absentOr(f, () => envValues(readFileSync(f, 'utf8'), /\.ya?ml$/.test(f))) ?? [])
-    .map(({ key = `a line without KEY= in ${f}`, value }) => ({ key, value })));
+    .map(({ key, value, line }) => ({ key: key ?? `a line without KEY= in ${f}${line ? `, line ${line}` : ''}`, value })));
 }
 
 // Trust only the main checkout's .env for the token and IDs. Never print the token.
