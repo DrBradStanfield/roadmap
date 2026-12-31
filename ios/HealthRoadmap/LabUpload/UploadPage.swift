@@ -60,11 +60,12 @@ enum UploadAction: Equatable, Sendable {
 
     /// Pass the view's `reviewed` untouched so Save writes only what was shown.
     /// With nil from an older view, Save writes its own plan.
-    /// A FIT is saved only when the page shown had it ready.
-    static func saveEvent(promised: [UploadViewReviewed]?, fits: [UploadViewFit]? = nil) -> String {
+    /// A FIT or a letter's screening is saved only when the page shown had it ready.
+    static func saveEvent(promised: [UploadViewReviewed]?, fits: [UploadViewFit]? = nil, letters: [UploadViewFit]? = nil) -> String {
         var event: [String: Any] = ["type": "saveStarted"]
         if let promised { event["reviewed"] = promised.map { ["file": $0.file, "ref": $0.ref, "lab": $0.lab] as [String: Any] } }
         if let fits { event["reviewedFits"] = fits.filter(\.ready).map(\.fileId) }
+        if let letters { event["reviewedLetters"] = letters.filter(\.ready).map(\.fileId) }
         return EngineNatives.json(event)
     }
 

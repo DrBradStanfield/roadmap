@@ -273,6 +273,7 @@ vi.mock('./product-events.server', async (importOriginal) => ({
 
 import {
   deleteByEmail,
+  enrolByEmail,
   getOptinsBatch,
   unsubscribeByToken,
   updateScheduleByToken,
@@ -508,4 +509,16 @@ describe('a verified opt-in whose row changes under it (Q1: retry once, then fai
     expect(settled[0].status).toBe('rejected');
     expect(db.row(OWNER)).toMatchObject({ provider: 'typed', token: 'tok-x2' });
   });
+});
+
+it('US-23 AC5: an opt-in, a push and an unsubscribe leave every other address as it was', async () => {
+  const others = ['typed', 'google-drive'].map((provider) => ({ email: `${provider}@example.com`, provider, token: `tok-${provider}`, schedule: [{ ...ITEM, dueAt: '2029-01-01' }] }));
+  others.forEach((o) => db.seed(o));
+  db.seed({ email: OWNER, provider: 'typed', token: 'tok-squat', schedule: SCHEDULE });
+  const { token } = await upsertVerifiedOptin(OWNER, SCHEDULE) as { token: string };
+  await updateScheduleByToken(token, [{ ...ITEM, dueAt: '2028-01-01' }]);
+  expect(await enrolByEmail('third@example.com', 'typed', SCHEDULE)).toMatchObject({ isNew: true });
+  await unsubscribeByToken(token);
+  expect(db.row(OWNER)?.schedule).toEqual([]);
+  for (const o of others) expect(db.row(o.email)).toMatchObject(o);
 });

@@ -20,7 +20,8 @@ import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
 
-export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
+/** `letters`: a phone app that draws a letter's box. The web always draws it. */
+export interface ScreeningPerson { age?: number; sex?: 'male' | 'female'; letters?: boolean }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
 export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string; disabled?: boolean }
@@ -32,6 +33,7 @@ const positiveFit = 'This FIT was positive. If you have not followed it up yet, 
 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
+  laterDocument: 'The document date must be later than your saved screening date.',
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
   noResult: (inForm: boolean): string => `Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`,
   dateOnly: 'Only this date is updated. Your stored result and follow-up answers stay as they are. If this is a newer test and the result was abnormal, talk to your doctor.',
@@ -202,6 +204,10 @@ export function screeningBox(
       if (metadata.printedResult === 'abnormal') return { line: positiveFit };
       return opensFollowup(rule, answerIn(record, rule.result.key)) && (!held || !date || date > held) ? { line: newerAbnormal } : null;
     }
+    if (person.letters && fixed && !movesForward(record, rule.dateKey!, fixed, now)
+      && (takesLetter(record, rule, metadata?.scanType, null, now) || takesLetter(record, rule, metadata?.scanType, start.day ?? start.month, now))) {
+      return { type, key: rule.dateKey!, date: fixed, scan: metadata?.scanType, ticked: false, disabled: true, result: null, hint: SCREENING_BOX_TEXT.laterDocument };
+    }
     if (date === null || !opensFollowup(rule, answerIn(record, rule.result.key)) || !movesForward(record, rule.dateKey!, date, now)) return null;
     const [, status, done] = chainKeys(rule), month = (key: string) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
     // "Normal" typed in the form ends the follow-up, so name that step only for the next due test, after a follow-up of the stored finding.
@@ -243,4 +249,6 @@ export function fitReview(rows: StoolTest[], fix: DocumentFix, person: Screening
   return { title, screening: box, printed: read.printed, line: line || undefined };
 }
 
+/** A result with a hint is the page saying the letter changes nothing. */
+export const readyLetter = (box?: ScreeningBox) => !!box?.ticked && !!box.date && (box.result === null || (resultGiven(box.result) && !box.hint));
 export const readyFit = (box?: ScreeningBox) => !!box?.ticked && !!box.date && !!box.result && resultGiven(box.result);

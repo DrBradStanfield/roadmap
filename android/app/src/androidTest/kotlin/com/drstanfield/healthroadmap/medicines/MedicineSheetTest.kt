@@ -346,7 +346,7 @@ class MedicineSheetTest : MedicinePages() {
         val left = sheet
         assertEquals(Erase.Finished(EraseOutcome.Deleted), runBlocking { store.erases() })
         waitUntil("the sheet goes") { closed }
-        waitFor("Your health record is deleted.")
+        waitFor("Your health record and reminders are deleted.")
         assertEquals(0, count(hasText("Status")))
         val after = files.record.readText()
         // The same sheet again, as a window that had not heard of the erase would hold it.

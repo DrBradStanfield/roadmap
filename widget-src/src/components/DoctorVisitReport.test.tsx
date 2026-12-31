@@ -190,3 +190,12 @@ it.each([1970, 2015])('prints one Screening h2 and a test h3 for birth year %i',
   expect(section.querySelector('.answer > h3')?.textContent).toMatch(/colorectal/i);
   expect(section.textContent).not.toContain('Cancer Screening');
 });
+
+it('draws a rising result as a rising line', async () => {
+  const file = full();
+  file.measurements.push({ ...file.measurements.find(m => m.id === 'weight10')!, id: 'weight09', value: 70, recordedAt: '2026-12-09' });
+  const { body } = await print(file);
+  const line = [...body.querySelectorAll('tr')].find(r => r.cells[0].textContent === 'Weight')!.querySelector('polyline')!;
+  const heights = line.getAttribute('points')!.split(' ').map(p => Number(p.split(',')[1]));
+  expect(heights[0]).toBeGreaterThan(heights[2]); // y runs down the page
+});

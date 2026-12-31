@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PHONE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PHONE_WORDS, QUESTION_WORDS, REMINDER_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import { SCREENING_GUIDES } from './screening-page';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
@@ -91,7 +91,7 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
-    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, documentWords: DOCUMENT_WORDS, phoneWords: PHONE_WORDS,
+    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, reminderWords: REMINDER_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, documentWords: DOCUMENT_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
     chat: {
@@ -299,6 +299,22 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('Sync/SyncStatusText.swift', /return "(Saved only on this iPhone[^."]*\.) Connect Dropbox/)[1]).toBe(phones(table.phoneWords.placeDetail));
     });
 
+    it('US-83 AC9: Android explains what happens to unused apps', () => {
+      expect(table.reminderWords.unused).toContain('a few months');
+      expect(table.reminderWords.unused).toContain('Settings');
+      expect(table.reminderWords.openSettings).toBe('Open Settings');
+    });
+
+    it('US-83 AC9: the reminder words follow the iPhone', () => {
+      const { toggle, settings, detail, sender, body } = table.reminderWords;
+      const section = 'Reminders/RemindersSection.swift';
+      expect(match(section, /Toggle\("(.*?)"/)[1]).toBe(toggle);
+      expect(match(section, /openSettings: Button\("(.*?)"/)[1]).toBe(settings.replace('Android', 'iPhone'));
+      expect(match(section, /Text\("(Worked out.*?)"/)[1]).toBe(detail.replace('this phone', 'this iPhone'));
+      expect(match('Reminders/ReminderScheduler.swift', /content.title = "(.*?)"/)[1]).toBe(sender);
+      expect(match('Reminders/ReminderScheduler.swift', /content.body = "(.*?)"/)[1]).toBe(body);
+    });
+
     it('US-83 AC8: the erase words the iPhone says too are EraseText\'s, with "iPhone" for "phone"', () => {
       const { title, confirmTitle, confirmDetail, confirm, damaged, notRead } = table.eraseWords;
       const said = (name: string) => match('MyData/EraseText.swift', new RegExp(`static let ${name} = "(.*?)"`))[1];
@@ -312,4 +328,25 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('MyData/BloodPressureSheet.swift', /^\s*static let pressureOrder = "(.*)"$/m)[1]).toBe(table.pressureOrder);
     });
   });
+});
+
+it('US-84: the shared chat table matches the phone request and refusal words', () => {
+  const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const client = swiftSource('Chat/ChatClient.swift');
+  const keys = /static let contextKeys: Set<String> = \[([^\]]+)\]/.exec(client)![1];
+  expect(table.keys).toEqual([...keys.matchAll(/"(\w+)"/g)].map(m => m[1]));
+  expect(table.historyMessages).toBe(MAX_HISTORY_MESSAGES);
+  expect(client).toContain('maxContextBytes = 512 * 1024');
+  expect(table.contextBytes).toBe(512 * 1024);
+  const routes = readCode(join(__dirname, '../../../app/lib/app-routes.server.ts'));
+  expect(routes).toContain('export const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;');
+  expect(table.bodyBytes).toBe(2 * 1024 * 1024);
+  const gate = readCode(join(__dirname, '../../../app/lib/app-gate.server.ts'));
+  const unsigned = /const unauthorized = .*?refuse\(401, reason, '([^']+)'/.exec(gate)![1];
+  expect(table.words.NewKeyNextTap).toBe(unsigned + ' Please try again.');
+  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
+    swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
+  for (const [key, sentence] of Object.entries(table.words)) {
+    if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
+  }
 });

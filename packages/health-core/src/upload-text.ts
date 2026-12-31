@@ -50,6 +50,7 @@ export const UPLOAD_TEXT = {
   stoppedLine: 'Not read: you stopped the upload.',
   documentsLine: (m: number) => (m === 1 ? '1 letter or document will be saved' : `${m} letters and documents will be saved`),
   noDate: 'No date',
+  documentDate: 'Document date',
   setDate: 'Set the date',
   removeDate: 'Remove the date',
   filesRow: (n: number) => `Files (${n})`,

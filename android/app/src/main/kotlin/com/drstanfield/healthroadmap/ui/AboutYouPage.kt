@@ -36,7 +36,7 @@ import com.drstanfield.healthroadmap.values.SYSTEMS
 import java.time.Instant
 
 @Composable
-fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, delete: () -> Unit) {
+fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, delete: () -> Unit, reminders: @Composable () -> Unit) {
     val data = health.screen.myData
     val profile = data.profile
     val state = model.state
@@ -72,6 +72,7 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, del
             Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
             Quiet(words.phoneWords.placeDetail)
         }
+        reminders()
     }
     if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
 }
