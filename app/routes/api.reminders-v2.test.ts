@@ -76,7 +76,9 @@ describe('the oracle reply shape', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ token: 'tok-new', email });
-    expect(sendPlanReadyEmail).toHaveBeenCalledTimes(1);
+    expect(sendPlanReadyEmail).toHaveBeenCalledExactlyOnceWith(email, 'cloud', {
+      schedule: SCHEDULE, unsubscribeUrl: expect.stringMatching(/\/reminders-v2\/unsubscribe\?token=tok-new$/),
+    });
     expect(recordServerEvent).toHaveBeenCalledWith('reminder_optin', { provider: 'dropbox' });
   });
 
