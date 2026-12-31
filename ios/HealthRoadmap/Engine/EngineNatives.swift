@@ -28,6 +28,7 @@ final class EngineNatives {
     var inboxCursors = InboxCursors()
     private let session: URLSession
     private let queue: DispatchSerialQueue
+    private let gate: PartsGate
     /// A self-test context for a downloaded engine. Refuse every request.
     private let quarantined: Bool
     private var tasks: [Int: URLSessionTask] = [:]
@@ -37,9 +38,10 @@ final class EngineNatives {
     private var nextId = 1
     private var stamps = 0
 
-    init(session: URLSession, queue: DispatchSerialQueue, quarantined: Bool = false) {
+    init(session: URLSession, queue: DispatchSerialQueue, gate: PartsGate, quarantined: Bool = false) {
         self.session = session
         self.queue = queue
+        self.gate = gate
         self.quarantined = quarantined
     }
 
@@ -70,13 +72,26 @@ final class EngineNatives {
         context.setObject(natives, forKeyedSubscript: "__native" as NSString)
     }
 
+    /// Only `HealthEngine.retire` calls it.
+    func retire() {
+        for task in tasks.values { task.cancel() }
+        for timer in timers.values { timer.cancel() }
+        (tasks, timers, cancelled) = ([:], [:], [])
+        inbox?.retire()
+        (cloud, phone, inbox) = (nil, nil, nil)
+    }
+
+    /// The one way back into JavaScript from a timer, a request or the main thread. A retired engine takes none.
+    private func answering(_ work: @escaping @Sendable () -> Void) -> DispatchWorkItem {
+        DispatchWorkItem { [gate] in if !gate.retired { work() } }
+    }
 
     private func request(method: String, url: String, headers: String, body: Data?, done: JSValue) -> Int {
         let id = nextId
         nextId += 1
         let answer = EngineQueueOnly(done)
         let refuse = { (why: String) in
-            self.queue.async { answer.value.call(withArguments: [0, "", "{}", NSNull(), why, Self.json(["kind": "refused"])]) }
+            self.queue.async(execute: self.answering { answer.value.call(withArguments: [0, "", "{}", NSNull(), why, Self.json(["kind": "refused"])]) })
         }
         let scope = inboxCursors.scope(for: phone?.account)
         let fields = (try? JSONDecoder().decode([String: String].self, from: Data(headers.utf8))) ?? [:]
@@ -120,10 +135,10 @@ final class EngineNatives {
     }
 
     private func token(from port: CloudPort?, provider: String, force: Bool, then answer: @escaping @Sendable (TokenAnswer) -> Void) {
-        let queue = queue
+        let (queue, owner) = (queue, EngineQueueOnly(self))
         Task { @MainActor in
             let token = await port?.accessToken(provider: provider, force: force) ?? .failed("Not connected.", cause: .signIn)
-            queue.async { answer(token) }
+            queue.async(execute: owner.value.answering { answer(token) })
         }
     }
 
@@ -131,7 +146,7 @@ final class EngineNatives {
         let owner = EngineQueueOnly(self)
         let queue = queue
         let task = session.dataTask(with: request) { data, response, error in
-            queue.async {
+            queue.async(execute: owner.value.answering {
                 owner.value.tasks.removeValue(forKey: id)
                 let done = answer.value
                 guard let context = done.context else { return }
@@ -155,7 +170,7 @@ final class EngineNatives {
                     status, HTTPURLResponse.localizedString(forStatusCode: status), headersJSON,
                     Self.arrayBuffer(data ?? Data(), in: context), NSNull(),
                 ])
-            }
+            })
         }
         task.delegate = NoRedirects.shared
         tasks[id] = task
@@ -168,7 +183,7 @@ final class EngineNatives {
         nextId += 1
         let job = EngineQueueOnly(run)
         let owner = EngineQueueOnly(self)
-        let item = DispatchWorkItem {
+        let item = answering {
             owner.value.timers.removeValue(forKey: id)
             job.value.call(withArguments: [])
         }
@@ -233,7 +248,8 @@ final class EngineNatives {
         let notify: @convention(block) (String, String, Int) -> Void = { event, payload, session in
             guard let port = owner.value.cloud else { return }
             let news = HealthEngine.CloudNews(event, payload, order: owner.value.stamp())
-            DispatchQueue.main.async { port.notify(news, session: session) }
+            let gate = owner.value.gate
+            DispatchQueue.main.async { if !gate.retired { port.notify(news, session: session) } }
         }
         return [
             "accessToken": accessToken, "phoneRead": phoneRead, "phoneWrite": phoneWrite,

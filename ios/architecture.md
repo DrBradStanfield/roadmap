@@ -347,6 +347,13 @@ A signature means "the key holder approved this bundle", nothing more.
   must beat both the bundled engine and the highest version this phone ever accepted
   (anti-rollback), and `minVersion` raises a floor the phone keeps, which kills a bad
   release.
+- **An engine can be retired (2027-01-01, US-25 AC89).** `PartsGate` holds one life, open, frozen or retired, changed
+  only by `PartsLife.transition`. Work takes a ticket as it is asked for (a task-local, so what it calls passes too)
+  and ends it when done. Frozen refuses work without a running ticket and can be lifted; retired is final and needs every
+  ticket ended. The engine asks the gate at each way in (`callValue`, `evaluate`, `perform`, `optionalCall`), and
+  `EngineNatives.answering` is the one way back in from a timer, a request or the main thread. So a part needs no flag of
+  its own. `.serving` work is let in while frozen, because closing a cloud session needs a token and hands the record over.
+  Nothing calls `freeze` or `retire` yet.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
   events. `bridge.test.ts` (Node) and `EngineBridgeContractTests` (XCTest) fail if either
@@ -2264,7 +2271,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     (the list's side: on screen, at rest, its anchors, the scroll) and `CloudPrompt` (the one backup
     offer after the third own save). Why: § The tour's one state, below.
   - `Engine/`: `HealthEngine.swift` loads the bundle into a `JSContext` and awaits its
-    Promises; `EngineNatives.swift` is the bridge (D2); `PhoneFiles.swift` the phone's copy
+    Promises; `PartsGate.swift` is what refuses once they are frozen or retired (D3); `EngineNatives.swift` is the bridge (D2); `PhoneFiles.swift` the phone's copy
     of the health record and pending marker the natives read and write; `EngineHTTP.swift` its network
     fence (D3); `HealthEngine+Cloud.swift` the typed cloud doors and `HealthEngine+Erase.swift`
     the erase doors. The generated bundle and its `health-engine.json` sidecar sit beside them.

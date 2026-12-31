@@ -57,7 +57,7 @@ final class ChatHistoryStore {
     func refresh() async {
         refreshes += 1
         let (file, deviceId, mine) = (file, deviceId, refreshes)
-        let read = await engine.perform { try? $0.chatConversations(historyJSON: Self.stored(file), now: .now, deviceId: deviceId) }
+        let read = try? await engine.perform { try $0.chatConversations(historyJSON: Self.stored(file), now: .now, deviceId: deviceId) }
         if mine == refreshes { list = HistoryList.transition(list, .read(read?.filter { !deleting.contains($0.id) })) }
     }
 
@@ -75,7 +75,7 @@ final class ChatHistoryStore {
         send(.open(id: conversationId))
         let (file, deviceId, attempt) = (file, deviceId, thread.attempt)
         return Task {
-            let read = await engine.perform { try? $0.chatMessages(historyJSON: Self.stored(file), conversationId: conversationId, now: .now, deviceId: deviceId) }
+            let read = try? await engine.perform { try $0.chatMessages(historyJSON: Self.stored(file), conversationId: conversationId, now: .now, deviceId: deviceId) }
             send(read == nil ? .unreadable(attempt: attempt) : .loaded(attempt: attempt))
             return thread == .ready(attempt: attempt) ? read : nil
         }
@@ -96,7 +96,7 @@ final class ChatHistoryStore {
     @discardableResult
     func record(_ exchange: ChatExchange, askedAt: Int) async -> ChatHistorySave.Event {
         let (file, deviceId) = (file, deviceId)
-        let result = await engine.perform { engine -> ChatHistorySave.Event in
+        let result = try? await engine.perform { engine -> ChatHistorySave.Event in
             guard askedAt == Self.erasures,
                   let next = try? engine.recordChatExchange(historyJSON: Self.stored(file), exchange: exchange, now: .now, deviceId: deviceId),
                   next.holdsReply
@@ -104,7 +104,7 @@ final class ChatHistoryStore {
             return Self.write(next.value, to: file) ? .written : .failed
         }
         if result == .written { await refresh() }
-        return result
+        return result ?? .failed
     }
 
     @discardableResult
@@ -115,12 +115,12 @@ final class ChatHistoryStore {
         refreshes += 1
         let (file, deviceId) = (file, deviceId)
         return Task {
-            let deleted = await engine.perform { engine in
+            let deleted = try? await engine.perform { engine in
                 guard let next = try? engine.deleteChat(historyJSON: Self.stored(file), conversationId: conversationId, now: .now, deviceId: deviceId) else { return false }
                 return Self.write(next, to: file)
             }
             deleting.remove(conversationId)
-            if !deleted { undeleted.insert(conversationId) }
+            if deleted != true { undeleted.insert(conversationId) }
             await refresh()
         }
     }
@@ -152,7 +152,7 @@ final class ChatHistoryStore {
     /// Serialize removal with saves so an earlier reply cannot write the file back.
     func removeForErase() async -> Bool {
         let remove = writeErased
-        return await engine.perform { _ in remove(nil) }
+        return (try? await engine.perform { _ in remove(nil) }) ?? false
     }
 
     /// When an erase is due, count it only after the chat write or removal succeeds.
@@ -160,7 +160,7 @@ final class ChatHistoryStore {
     @discardableResult
     func followErase(source: String, copiedFrom: String?, epoch: Int?, open: Bool) async -> ChatErase {
         let (file, countFile, deviceId, keep) = (file, countFile, deviceId, writeErased)
-        let due = await engine.perform { engine -> ChatErase in
+        let due = try? await engine.perform { engine -> ChatErase in
             let counted = (try? Data(contentsOf: countFile)).flatMap { try? JSONDecoder().decode(ChatErase.Count.self, from: $0) }
             let due = ChatErase.due(source: source, copiedFrom: copiedFrom, epoch: epoch, counted: counted, open: open)
             guard due != .none, let epoch else { return due }
@@ -177,7 +177,7 @@ final class ChatHistoryStore {
             leave()
             await refresh()
         }
-        return due
+        return due ?? ChatErase.none
     }
 
     @discardableResult
