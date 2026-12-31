@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.MyDataProfile
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.SharedWords
@@ -29,7 +30,6 @@ import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouEvent
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.Question
-import com.drstanfield.healthroadmap.onboarding.QuestionEvent
 import java.time.Instant
 
 @Composable
@@ -63,11 +63,11 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords) {
 
 @Composable
 private fun HeightDialog(question: Question, profile: MyDataProfile, words: QuestionWords, send: (AboutYouEvent) -> Unit) {
-    val ask = { event: QuestionEvent -> send(AboutYouEvent.Asked(event)) }
-    val problem = question.problem()
+    val ask = { event: EntryEvent -> send(AboutYouEvent.Asked(event)) }
+    val problem = question.entry.problem()
     AlertDialog(
         onDismissRequest = { send(AboutYouEvent.HeightClosed) },
-        confirmButton = { TextButton({ ask(QuestionEvent.Continued(question.revision)) }, enabled = question.canContinue) { Text(words.entryWords.save) } },
+        confirmButton = { TextButton({ ask(EntryEvent.Continued(question.revision)) }, enabled = question.canContinue) { Text(words.entryWords.save) } },
         dismissButton = { TextButton({ send(AboutYouEvent.HeightClosed) }, enabled = !question.busy) { Text(words.entryWords.cancel) } },
         title = { Text(words.questionWords.height) },
         text = {

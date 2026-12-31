@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.onboarding
 
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.entry.EntryEffect
+import com.drstanfield.healthroadmap.entry.EntryEvent
 
 /** The person's own details, each saved as it is picked. */
 sealed interface AboutYou {
@@ -18,18 +20,18 @@ sealed interface AboutYouEvent {
     data class NotSaved(val words: String) : AboutYouEvent
     data class HeightOpened(val question: Question) : AboutYouEvent
     data object HeightClosed : AboutYouEvent
-    data class Asked(val event: QuestionEvent) : AboutYouEvent
+    data class Asked(val event: EntryEvent) : AboutYouEvent
 }
 
 sealed interface AboutYouEffect {
     data class Save(val edit: EngineEdit.Profile) : AboutYouEffect
-    data class Ask(val effect: QuestionEffect) : AboutYouEffect
+    data class Ask(val effect: EntryEffect) : AboutYouEffect
 }
 
 fun transition(state: AboutYou, event: AboutYouEvent): Pair<AboutYou, AboutYouEffect?> = when (state) {
     is AboutYou.Showing -> when (event) {
         is AboutYouEvent.Picked -> AboutYou.Saving to AboutYouEffect.Save(event.edit)
-        is AboutYouEvent.HeightOpened -> AboutYou.Height(event.question) to AboutYouEffect.Ask(QuestionEffect.Judge)
+        is AboutYouEvent.HeightOpened -> AboutYou.Height(event.question) to AboutYouEffect.Ask(EntryEffect.Judge)
         else -> state to null
     }
     AboutYou.Saving -> when (event) {
