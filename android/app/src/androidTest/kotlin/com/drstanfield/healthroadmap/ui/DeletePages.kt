@@ -20,6 +20,7 @@ import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.pages
 import com.drstanfield.healthroadmap.health.sampleIntent
+import com.drstanfield.healthroadmap.medicines.MedicinesModel
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.onboarding.onMain
@@ -58,6 +59,7 @@ abstract class DeletePages {
         val aboutYou = AboutYouModel(store)
         val screenings = ScreeningsModel(store)
         val supplements = SupplementsModel(store)
+        val medicines = MedicinesModel(store)
     }
 
     internal lateinit var held: Held
@@ -78,7 +80,7 @@ abstract class DeletePages {
     protected fun draw(dark: Boolean = false) {
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
-                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, screenings, supplements, SaveableStateRegistry(emptyMap()) { true }) } }
+                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, screenings, supplements, medicines, SaveableStateRegistry(emptyMap()) { true }) } }
             }
         }
         stage.waitForIdle()

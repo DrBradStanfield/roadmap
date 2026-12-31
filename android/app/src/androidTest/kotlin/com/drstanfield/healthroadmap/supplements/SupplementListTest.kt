@@ -13,12 +13,14 @@ import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.healthOf
 import com.drstanfield.healthroadmap.health.tints
+import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.ui.HealthList
+import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.SupplementControls
 import java.time.Instant
@@ -161,7 +163,7 @@ class SupplementListTest : SupplementPages() {
         val listed = runBlocking { checkNotNull(EngineClient(StoreStage.engine, "test").screen(files.record.readText(), Instant.now(), market = "US").valueOrNull()?.let(::healthOf)) }
         val asks = listed.lines.firstNotNullOf { line -> (line.content as? Content.Supplement)?.takeIf { it.confirm != null } }
         stage.activityRule.scenario.onActivity { activity ->
-            activity.setContent { RoadmapTheme(false) { HealthList(listed, tints, SupplementControls(held.supplements.state, held.record.words, held.supplements), {}, null) } }
+            activity.setContent { RoadmapTheme(false) { HealthList(listed, tints, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null) } }
         }
         toList(tick(asks.row.title))
         stage.onNode(tick(asks.row.title)).performClick()

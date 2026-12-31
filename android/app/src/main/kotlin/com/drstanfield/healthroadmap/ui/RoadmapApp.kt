@@ -44,6 +44,7 @@ import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.deleting
+import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.values.Values
@@ -58,6 +59,7 @@ fun RoadmapApp(
     erase: EraseControls,
     screenings: ScreeningControls,
     supplements: SupplementControls,
+    medicines: MedicineControls,
     open: (Page) -> Unit,
     kept: SaveableStateRegistry? = null,
     aboutYou: @Composable (Health) -> Unit = {},
@@ -79,7 +81,7 @@ fun RoadmapApp(
                     }
                 }
                 cover != null && !state.deleting -> cover()
-                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, open, aboutYou, dismiss, back) }
+                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, back) }
                 else -> Waiting()
             }
         }
@@ -88,7 +90,7 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -97,7 +99,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     BackHandler(state.pages.isNotEmpty(), leave)
     // A sheet that closes goes at once: what is left of it on screen would take taps meant for the page.
     AnimatedContent(
-        values.state as? Values.Open ?: screenings.test ?: supplements.open,
+        values.state as? Values.Open ?: screenings.test ?: supplements.open ?: medicines.state as? Medicines.Open,
         transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
         contentKey = { it?.javaClass },
         label = "sheet",
@@ -105,8 +107,9 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
         if (over is Values.Open) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
         if (over is Screenings.Testing) return@AnimatedContent TestPage(over, screenings)
         if (over is Supplements.Open) return@AnimatedContent SupplementPageShown(over.page, supplements)
+        if (over is Medicines.Open) return@AnimatedContent MedicinePage(over.sheet, medicines)
         AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
-            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, open, aboutYou, dismiss, leave) }
+            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, leave) }
         }
     }
     (values.state as? Values.Removing)?.removal?.run { RemoveDialog(words.title, value.body, words.remove, words.keep, { values.send(ValuesEvent.Confirmed) }) { values.send(ValuesEvent.Closed) } }
@@ -115,8 +118,8 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
 }
 
 @Composable
-private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, supplements, open, dismiss)
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
+    null -> HealthList(state.health, tints, supplements, medicines, open, dismiss)
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
         page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
     }

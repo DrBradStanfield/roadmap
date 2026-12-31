@@ -11,7 +11,9 @@ import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.RecordReader
 import com.drstanfield.healthroadmap.health.Removal
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.healthOf
+import com.drstanfield.healthroadmap.medicines.MedicineEngine
 import com.drstanfield.healthroadmap.onboarding.QuestionEngine
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
 import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
@@ -66,14 +68,16 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     val supplements get() = SupplementEngine(engine)
 
+    val medicines get() = MedicineEngine(engine)
+
     suspend fun number(typed: String): Double? = engine.number(typed)
 
     /** `seen` is what the sheet showed as it opened. */
     suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch -> made(record, edit, seen, epoch) }
 
     /** The edit is worked out in its own turn, from the record as it then stands. With none the record holds the change already, and a failure saves nothing. */
-    suspend fun save(seen: Seen, edit: (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
-        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch) }, { Made(null) })
+    suspend fun save(seen: Seen, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
+        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch) }, { Made(null, if (it is RecordChanged) SaveResult.Refused(SharedWords.CHANGED, null) else null) })
     }
 
     private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long): Made = when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
@@ -290,5 +294,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val DID_NOT_LOAD = CannotOpen(Closed(Why.DidNotLoad))
     }
 }
+
+/** What the person was changing is no longer as they saw it. */
+class RecordChanged : Exception()
 
 val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record

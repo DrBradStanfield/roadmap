@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.drstanfield.healthroadmap.bridge.FormOption
 import com.drstanfield.healthroadmap.screenings.Asked
 import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.screenings.ScreeningsEvent
@@ -53,7 +52,7 @@ fun TestPage(open: Screenings.Testing, controls: ScreeningControls) {
         // The step just opened stands lowest.
         LaunchedEffect(entry.shown, scroll.maxValue) { if (entry.shown != first && scroll.maxValue < Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue) }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            if (test.choices.methods.size > 1) Options(test.question.orEmpty(), test.choices.methods, entry.draft.method, ready) { send(TestEvent.MethodPicked(it)) }
+            if (test.choices.methods.size > 1) Options(test.question.orEmpty(), test.choices.methods.associate { it.value to it.label }, entry.draft.method, ready) { send(TestEvent.MethodPicked(it)) }
             if (entry.shown == Asked.MONTH) {
                 SheetCard {
                     Heading(words.`when`)
@@ -66,7 +65,7 @@ fun TestPage(open: Screenings.Testing, controls: ScreeningControls) {
                     Heading(words.`when`)
                     TextButton({ send(TestEvent.MonthAgain) }, enabled = ready) { Text(LocalDates.current.screening(entry.draft.month), style = MaterialTheme.typography.bodyLarge) }
                 }
-                Options(test.choices.resultQuestion, test.choices.results, entry.draft.result, ready) { send(TestEvent.ResultPicked(it)) }
+                Options(test.choices.resultQuestion, test.choices.results.associate { it.value to it.label }, entry.draft.result, ready) { send(TestEvent.ResultPicked(it)) }
             }
             Problem(entry.message, Modifier.fillMaxWidth())
             if (test.editing != null) {
@@ -79,20 +78,21 @@ fun TestPage(open: Screenings.Testing, controls: ScreeningControls) {
 }
 
 @Composable
-private fun Heading(words: String) = Text(words, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+fun Heading(words: String) = Text(words, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
+/** One answer of `options`, by value. */
 @Composable
-private fun Options(question: String, options: List<FormOption>, chosen: String, ready: Boolean, choose: (String) -> Unit) = SheetCard {
+fun Options(question: String, options: Map<String, String>, chosen: String?, ready: Boolean, choose: (String) -> Unit) = SheetCard {
     Heading(question)
     Column {
-        for (option in options) {
+        for ((option, words) in options) {
             Row(
-                Modifier.fillMaxWidth().selectable(option.value == chosen, ready, Role.RadioButton) { choose(option.value) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().selectable(option == chosen, ready, Role.RadioButton) { choose(option) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
-                RadioButton(option.value == chosen, null, enabled = ready)
-                Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                RadioButton(option == chosen, null, enabled = ready)
+                Text(words, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.medicines.MedicinesModel
 import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
@@ -23,6 +24,7 @@ import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
+import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
@@ -44,13 +46,15 @@ class MainActivity : ComponentActivity() {
 
     internal val supplements: SupplementsModel by viewModels { viewModelFactory { initializer { SupplementsModel(model.store) } } }
 
+    internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
+
     private lateinit var kept: SaveableStateRegistry
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         kept = SaveableStateRegistry(model.kept) { true }
-        setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, kept) } }
+        setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
     }
 
     override fun onResume() {
@@ -70,13 +74,14 @@ class MainActivity : ComponentActivity() {
 
 /** The app's screens over what one activity holds. */
 @Composable
-internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, kept: SaveableStateRegistry) {
+internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
     RoadmapApp(
         state, model.tints, ValueControls(values.state, model.words, values::send), EraseControls(erase, model.words, model.store.eraser::send),
         ScreeningControls(screenings.state, model.words, screenings::send),
-        SupplementControls(supplements.state, model.words, supplements), model::open, kept,
+        SupplementControls(supplements.state, model.words, supplements),
+        MedicineControls(medicines.state, model.words, medicines), model::open, kept,
         aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
         dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
         cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },

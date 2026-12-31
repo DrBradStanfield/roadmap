@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.bridge.MedicineSheetSave
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
@@ -91,6 +92,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     suspend fun supplementDose(ask: String): EngineResult<SupplementDoseSave> = host.call(EngineDoor.SUPPLEMENT_DOSE_SAVE_JSON, listOf(ask)).read(SupplementDoseSave.serializer())
 
     suspend fun supplementSearch(ask: String): SupplementSearch? = optional(EngineDoor.SUPPLEMENT_SEARCH_JSON, listOf(ask), SupplementSearch.serializer())
+
+    /** What Save does on a medicine's sheet. The ask is `contract-medicine-sheet.ts`'s, as JSON. */
+    suspend fun medicineSave(ask: String): MedicineSheetSave? = optional(EngineDoor.MEDICINE_SHEET_SAVE_JSON, listOf(ask), MedicineSheetSave.serializer())
 
     /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
     suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =
