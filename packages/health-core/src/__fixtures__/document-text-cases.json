@@ -189,7 +189,7 @@
    ]
   },
   {
-   "text": "[**bold link**](https://example.test)",
+   "text": "**[bold link](https://example.test)**",
    "runs": [
     {
      "text": "bold link",
