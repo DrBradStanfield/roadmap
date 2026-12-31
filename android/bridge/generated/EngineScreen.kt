@@ -479,7 +479,8 @@ data class SupplementListRow(
     val ticked: Boolean,
     val savedName: String? = null,
     val savedKey: String? = null,
-    val confirmInCard: Boolean? = null
+    val confirmInCard: Boolean? = null,
+    val stoppedKey: String? = null
 )
 
 @Serializable

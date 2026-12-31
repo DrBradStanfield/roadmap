@@ -46,7 +46,7 @@ const productCard = z.object({
 }).check(z.meta({ id: 'SupplementProductCard' }));
 const listRow = z.object({
   key: text, name: text, title: text, line: word, card: maybe(suggestion), dose: flag,
-  product: maybe(productCard), ticked: flag, savedName: word, savedKey: word, confirmInCard: maybe(flag),
+  product: maybe(productCard), ticked: flag, savedName: word, savedKey: word, confirmInCard: maybe(flag), stoppedKey: maybe(text),
 }).check(z.meta({ id: 'SupplementListRow' }));
 const supplementList = z.object({
   words: z.object({ inside: text, whichOne: text, placeholder: text, confirm: word }).check(z.meta({ id: 'SupplementListWords' })),

@@ -146,10 +146,19 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
         let outcome = try await sync.switchTo(.dropbox, authenticate: signIn())
         guard case .failed = outcome else { return XCTFail("the switch is refused: \(outcome)") }
         XCTAssertEqual(SyncStatusText.switchEnded(outcome, from: .googleDrive, to: .dropbox, connected: sync.provider),
-                       "This account already has a different record. Nothing was changed. To use that record, delete this app and install it again. " + notConnected)
+                       "This account already has a different record. To use that record, export this one first if you want to keep it, then delete this app and install it again. " + notConnected)
         try assertOnThePhone(sync, store)
         XCTAssertNil(text("sync-first-connect"))
         XCTAssertEqual(dropbox.file?.text, cloud)
+    }
+
+    func testASwitchToAnEmptyAccountTakesTheRecordWithNoQuestion_US25_AC87() async throws {
+        let (store, sync) = try await driveOpen()
+        XCTAssertNil(dropbox.file, "the account is empty")
+        guard case .moved = try await sync.switchTo(.dropbox, authenticate: signIn()) else { return XCTFail("the switch connects, asking nothing") }
+        XCTAssertTrue(sync.recordOpen)
+        XCTAssertEqual(activeDays(dropbox.record), ["2026-09-01"])
+        XCTAssertEqual(activeDays(store.recordJSON), ["2026-09-01"])
     }
 
     func testASwitchStopsWhenTheCloudCannotBeReached_US25_AC11n() async throws {

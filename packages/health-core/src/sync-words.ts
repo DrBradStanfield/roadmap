@@ -1,5 +1,5 @@
-export const PLACE = { web: 'this browser', phone: 'this iPhone' } as const;
-type Place = (typeof PLACE)[keyof typeof PLACE];
+export const PLACE = { web: 'this browser', phone: 'this iPhone', android: 'this phone' } as const;
+export type Place = (typeof PLACE)[keyof typeof PLACE];
 
 export const SAVING_TO = (provider: string) => `Saving to ${provider}…`;
 export const SYNCED_TO = (provider: string) => `Synced to ${provider}`;

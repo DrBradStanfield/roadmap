@@ -16,6 +16,11 @@ describe('renderMarkdown', () => {
     expect(renderMarkdown('*italic*')).toContain('<em>italic</em>');
   });
 
+  it('US-14 AC19: a lab unit keeps its star', () => {
+    const html = renderMarkdown('White cells 6.1 10*3/uL, platelets 250 10*9/L, *flagged*, `10*3`');
+    expect(html).toBe('<p>White cells 6.1 10&#42;3/uL, platelets 250 10&#42;9/L, <em>flagged</em>, <code>10&#42;3</code></p>');
+  });
+
   it('renders unordered lists', () => {
     const result = renderMarkdown('- item 1\n- item 2');
     expect(result).toContain('<ul>');

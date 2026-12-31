@@ -424,7 +424,7 @@ class ScreeningQuestionsTest : ScreeningPages() {
         val open = (held.screenings.state as Screenings.Asking).question.open
         assertEquals(Erase.Finished(EraseOutcome.Deleted), runBlocking { store.erases() })
         waitUntil("the question goes") { held.screenings.state == Screenings.Idle() }
-        waitFor("Your health record is deleted.")
+        waitFor("Your health record and reminders are deleted.")
         val after = files.record.readText()
         send(ScreeningsEvent.Answered(open, FieldEvent.Cleared))
         send(ScreeningsEvent.FieldOpened(open))

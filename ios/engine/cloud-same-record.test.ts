@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { add, days, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
-const SENTENCE = 'This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.';
+const SENTENCE = 'This account already has a different record. Nothing was changed. To use that record, export this one first if you want to keep it, then delete this app and install it again.';
+const ON_A_SWITCH = 'This account already has a different record. To use that record, export this one first if you want to keep it, then delete this app and install it again.';
 const ACCOUNT = '2026-10-01', PHONE = '2026-10-02';
 const parsed = (text: string | null) => JSON.parse(text!) as RoadmapFile;
 const settled = () => new Promise((done) => setTimeout(done, 50));
@@ -16,12 +17,20 @@ async function setUp(phoneRecord?: RoadmapFile) {
 }
 
 describe('a reconnected cloud must hold the same record (US-25 AC87)', () => {
+  it('uses the explicit rule ahead of the old flag on first connect', async () => {
+    const { engine, dropbox } = await setUp();
+    const open: typeof import('./cloud').cloudOpen = engine.cloudOpen;
+    expect(JSON.parse(await open('dropbox', '', true, false, false, 'same-record'))).toMatchObject({ reason: 'different-record' });
+    expect(JSON.parse(await open('dropbox', '', true, false, true, 'never-erased'))).toHaveProperty('record');
+    expect(days(dropbox.record)).toEqual([ACCOUNT, PHONE]);
+  });
+
   it.each(['dropbox', 'google-drive'])('refuses a different record on %s: no session, both records as they were', async (provider) => {
     const server = provider === 'dropbox' ? new FakeDropbox() : new FakeDrive();
     server.put(await recordWith([ACCOUNT], 'web'));
     const { engine, state } = await phone(server, JSON.stringify(await recordWith([PHONE], 'ios-1')));
     const before = [state.phoneText, server.file!.text];
-    expect(JSON.parse(await engine.cloudOpen(provider, 'ios-1', true, false, true))).toEqual({ kind: 'cloud', ok: false, reason: 'different-record', message: SENTENCE });
+    expect(JSON.parse(await engine.cloudOpen(provider, 'ios-1', true, false, true))).toEqual({ kind: 'cloud', ok: false, reason: 'different-record', message: SENTENCE, switchMessage: ON_A_SWITCH });
     await settled();
     expect([state.phoneText, server.file!.text]).toEqual(before);
     expect(state.pending).toBe(false);

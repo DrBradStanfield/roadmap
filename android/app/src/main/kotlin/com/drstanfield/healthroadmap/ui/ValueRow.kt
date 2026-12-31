@@ -44,11 +44,11 @@ private fun Reading.spoken(dates: Dates): String = listOfNotNull(
 
 /** A row with no value offers to add one on its page. */
 @Composable
-fun ValueRow(reading: Reading, tint: Color, open: () -> Unit) {
+fun ValueRow(reading: Reading, tint: Color, open: (() -> Unit)? = null) {
     val spoken = reading.spoken(LocalDates.current)
     val row = Modifier
         .fillMaxWidth()
-        .clickable(onClick = open)
+        .then(if (open == null) Modifier else Modifier.clickable(onClick = open))
         .semantics(mergeDescendants = true) { contentDescription = spoken }
         .heightIn(min = 60.dp)
         .padding(horizontal = 16.dp, vertical = 11.dp)

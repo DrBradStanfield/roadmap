@@ -4,6 +4,7 @@
  * States, events and effects are plain JSON, so a native client can also pass them through an engine door.
  */
 import type { StorageBackendId } from './adapter';
+import { PLACE, type Place } from './sync-words';
 
 export type CloudProvider = Extract<StorageBackendId, 'dropbox' | 'google-drive'>;
 
@@ -129,7 +130,7 @@ export function statusOf(state: CloudConnection, pending: boolean): CloudStatus 
   }
 }
 
-export function transition(state: CloudConnection, event: CloudEvent): CloudStep {
+export function transition(state: CloudConnection, event: CloudEvent, place: Place = PLACE.phone): CloudStep {
   const stay = step(state);
   switch (event.type) {
     case 'launched':
@@ -142,7 +143,7 @@ export function transition(state: CloudConnection, event: CloudEvent): CloudStep
       return state.provider === event.provider ? stay : refuseAnother(state, event.provider);
 
     case 'signInReturned':
-      return signInReturned(state, event);
+      return signInReturned(state, event, place);
 
     case 'keepFailed':
       if ((state.kind !== 'opening' && state.kind !== 'open') || state.attempt !== event.attempt) return stay;
@@ -233,7 +234,7 @@ function ended(state: Open, outcome: CloudOutcome, at: Instant): CloudStep {
   }
 }
 
-function signInReturned(state: CloudConnection, event: Extract<CloudEvent, { type: 'signInReturned' }>): CloudStep {
+function signInReturned(state: CloudConnection, event: Extract<CloudEvent, { type: 'signInReturned' }>, place: Place): CloudStep {
   if (state.kind === 'closing') return step(state, { type: 'cancel' });
   if (state.kind === 'phone') {
     if (event.key !== state.attempt) return step(state, { type: 'cancel' });
@@ -251,7 +252,7 @@ function signInReturned(state: CloudConnection, event: Extract<CloudEvent, { typ
   if (event.otherAccount) {
     return step(state, {
       type: 'refuse',
-      message: `That is a different ${LABELS[event.provider]} account from the one this iPhone syncs with. To use it, disconnect first, then connect it.`,
+      message: `That is a different ${LABELS[event.provider]} account from the one ${place} syncs with. To use it, disconnect first, then connect it.`,
     });
   }
   if (state.kind === 'open') return reopen(state, { type: 'keep' }, { type: 'showPhone' });

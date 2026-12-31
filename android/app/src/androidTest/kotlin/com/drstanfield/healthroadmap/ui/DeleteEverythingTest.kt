@@ -5,6 +5,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import com.drstanfield.healthroadmap.Export
+import com.drstanfield.healthroadmap.shareRecord
 import com.drstanfield.healthroadmap.engine.shell
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
@@ -26,6 +28,27 @@ import org.junit.Test
 
 /** US-83 AC8. "Delete all my data" as it is tapped. */
 class DeleteEverythingTest : DeletePages() {
+    /** US-83 AC16 */
+    @Test
+    fun erasingAfterTheChooserReturnsClearsTheCopy() {
+        show()
+        val app = stage.activity.application
+        val export = held.record.export
+        val file = onMain {
+            export.start("health-roadmap.json")
+            val copy = (export.state as Export.Writing).file
+            shareRecord(app, copy, "{}")
+            export.ready(copy)
+            export.returned()
+            copy
+        }
+        assertTrue(file.exists())
+        openDelete()
+        askTwice()
+        waitFor(DELETED)
+        assertTrue(!file.exists())
+    }
+
     @Test
     fun everythingGoesOnlyAfterTheSecondYesAndTheQuestionsStartAgain() {
         show()
@@ -75,7 +98,7 @@ class DeleteEverythingTest : DeletePages() {
         waitFor(NOT_CONFIRMED)
         assertEquals("never said to be deleted", 0, count(hasText(DELETED)))
         tapInDialog("OK")
-        waitFor("This deletes your health record on this phone.")
+        waitFor("This deletes your health record and reminders on this phone.")
         assertEquals(FirstRun.Done, held.firstRun.state)
         files.disk.folderSyncFails = false
         askTwice()
@@ -127,7 +150,7 @@ class DeleteEverythingTest : DeletePages() {
         waitFor(NOT_CONFIRMED)
         tapInDialog("OK")
         // The questions are under the page, which stays so that the erase can be tried again.
-        waitFor("This deletes your health record on this phone.")
+        waitFor("This deletes your health record and reminders on this phone.")
         files.disk.folderSyncFails = false
         askTwice()
         waitFor(DELETED)
@@ -170,7 +193,7 @@ class DeleteEverythingTest : DeletePages() {
             waitFor("Your record could not be opened")
             stage.assertNothingIsCut()
             tap("Delete all my data")
-            waitFor("This deletes your health record on this phone.")
+            waitFor("This deletes your health record and reminders on this phone.")
             stage.assertNothingIsCut()
             tap("Delete everything")
             waitFor("This cannot be undone.")

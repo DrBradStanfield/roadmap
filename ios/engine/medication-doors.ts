@@ -6,6 +6,7 @@ import * as z from '../../packages/health-core/src/zod';
 import { commit, ERASED, NOT_OPEN, open } from './cloud';
 import { oneDocumentSaveAtATime } from './cloud-documents';
 import { Refusal } from './my-data';
+import { ThisPhone } from './place';
 import { readUploadRecord, Refused, REFUSAL_WORDS } from './upload-doors';
 
 const OFFER = z.looseObject({
@@ -51,7 +52,7 @@ export function medicationEdit(edit: Edit, record: string, recordId: string, era
     const current = asked ? asked.session.file : readUploadRecord(record, now, device);
     const save = (file: typeof current, outcome: object) => {
       if (asked && file !== current && commit(asked, file, erase, now)) {
-        throw new Refusal('phone-write', 'This iPhone could not save the record.');
+        throw new Refusal('phone-write', `${ThisPhone()} could not save the record.`);
       }
       const saved = asked ? JSON.stringify(asked.session.file) : file === current ? record : JSON.stringify(file);
       return JSON.stringify({ ok: true, record: saved, erase: asked?.session.eraseIdentity, outcome });

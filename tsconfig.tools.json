@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["env.d.ts", "tools/**/*.ts", "scripts/**/*.ts", "*.config.ts", "packages/health-core/*.config.ts", "widget-src/vite*.ts", "widget-src/src/vite-env.d.ts"],
+  "exclude": ["**/*.test.ts"],
+  "compilerOptions": { "lib": ["DOM", "DOM.Iterable", "ES2024"] }
+}

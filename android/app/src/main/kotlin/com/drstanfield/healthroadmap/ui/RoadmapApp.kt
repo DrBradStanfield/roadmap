@@ -47,6 +47,7 @@ import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.health.available
 import com.drstanfield.healthroadmap.health.belowSheet
 import com.drstanfield.healthroadmap.health.deleting
 import com.drstanfield.healthroadmap.medicines.Medicines
@@ -149,16 +150,20 @@ private fun <T : Any> Over(over: T?, content: @Composable (T?) -> Unit) = Animat
 @Composable
 private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
     null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss)
-    is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
-        page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
+    is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
+        if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }
-    is Page.AllData -> PageFrame(values.words.chartWords.allTitle, leave) { page.read.Shown { AllDataPage(page.row, it, values) } }
+    is Page.AllData -> PageFrame(values.words.chartWords.allTitle, leave) {
+        val read = page.read.available
+        if (read != null) AllDataPage(page.row, read, values, values.ready && page.read is Load.Shown)
+        else if (page.read is Load.Loading || page.read is Load.Reading) Waiting() else Unavailable()
+    }
     is Page.Document -> PageFrame(page.document.typeLabel, leave) { DocumentPage(page.document, values.words.documentWords) }
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
     is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
-    is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
+    is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }
 }
 
 @Composable
@@ -171,8 +176,8 @@ private fun PageFrame(title: String?, back: (() -> Unit)?, action: @Composable (
 
 @Composable
 private fun <T> Load<T>.Shown(content: @Composable (T) -> Unit) = when (this) {
-    Load.Loading -> Waiting()
-    Load.Failed -> Unavailable()
+    Load.Loading, is Load.Reading -> Waiting()
+    Load.Failed, is Load.Unread -> Unavailable()
     is Load.Shown -> content(value)
 }
 

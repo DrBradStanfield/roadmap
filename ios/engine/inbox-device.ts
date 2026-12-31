@@ -1,6 +1,7 @@
 import { eraseLater } from '../../packages/health-core/src/erase-identity';
 import type { RequestFlags } from '../../packages/health-core/src/upload-rules';
 import * as z from '../../packages/health-core/src/zod';
+import { thisPhone } from './place';
 
 /** Swift's side: one JSON request in, one JSON answer out. A read answers later, through `done`. */
 export type InboxPort = (request: string, bytes?: ArrayBuffer, done?: (answer: string) => void) => unknown;
@@ -47,7 +48,7 @@ const heldList = () => held.safeParse(loadList()).data;
 
 export function removeList(): void {
   ask({ kind: 'remove' });
-  if (listText() !== null) throw Error('The Inbox list is still on this iPhone.');
+  if (listText() !== null) throw Error(`The Inbox list is still on ${thisPhone()}.`);
 }
 
 /** Compare-and-swap: nothing else runs between the read and the write. */

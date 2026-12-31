@@ -236,4 +236,22 @@ describe('US-06: collision-safe custom supplement additions', () => {
     const reloaded = await page();
     expect(reloaded.container.querySelectorAll('.supplement-row')).toHaveLength(0);
   });
+
+  it('US-80 AC31: a supplement added by typing its name is unticked and ticked again as one entry, with its dose', async () => {
+    await seed();
+    await saveSupplement('custom_creatine', 'creatine', 3, 'g', undefined, undefined, getShownErase());
+    await flushRoadmapStore();
+    const [original] = (await persisted()).supplements;
+    const view = await page();
+    const box = () => view.getByRole('checkbox', { name: 'Creatine' });
+    await waitFor(() => expect(box()).toHaveProperty('checked', true));
+    // The second tap comes before any save has settled.
+    fireEvent.click(box());
+    fireEvent.click(box());
+    await settle();
+    const after = await persisted();
+    expect(after.supplements).toEqual([expect.objectContaining({ id: original.id, supplementKey: 'custom_creatine', supplementName: 'creatine', doseValue: 3, doseUnit: 'g', status: 'active' })]);
+    // Rows of one millisecond can be kept in either order.
+    expect(after.supplementHistory.map(s => s.changeType).sort()).toEqual(['started', 'started', 'stopped']);
+  });
 });

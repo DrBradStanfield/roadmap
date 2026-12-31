@@ -159,6 +159,7 @@ class EraseStoreTest {
         for ((name, bytes) in damaged) {
             mark.delete()
             stage.record.writeBytes(bytes)
+            val reminders = File(stage.folder, "reminders").apply { writeText("{}") }
             val store = stage.store()
             val closed = store.settled()
             assertTrue(name, closed is StoreState.Closed)
@@ -168,7 +169,10 @@ class EraseStoreTest {
             assertEquals(name, closed to false, store.settled() to mark.exists())
 
             store.erases()
+            assertTrue(reminders.exists())
             assertEquals(name, Finished(Deleted), store.removesDamaged())
+            assertEquals(1L, store.eraseCount)
+            assertFalse(reminders.exists())
             assertTrue(name, onFile.isEmpty && onFile.epoch == 0L && mark.exists())
             assertEquals(name, stage.record.readText(), store.opened().text)
         }
