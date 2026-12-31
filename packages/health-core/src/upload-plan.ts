@@ -50,7 +50,7 @@ export function fitRows(s: UploadState, record: RoadmapFile, now: string, person
 }
 
 // Pass the same review to uploadSavePlan and uploadView.
-// The web passes the person's age and sex for screening. The phone does so only for an app that draws the FIT row.
+// The web passes the person's age and sex for screening. The phone does so only for an app that draws the FIT row, and `person.letters` only for one that draws a letter's.
 export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, person?: ScreeningPerson): UploadSavePlan {
   // Match upload-known.ts: use only rows this build can read.
   const views = record.documents.filter((d) => !d.deleted && isReadableRow('documents', d)).map(documentView);
@@ -72,7 +72,7 @@ export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string,
       // Start from the reader's answer so Save matches the card even if another writer
       // adds a row for these bytes meanwhile.
       const start = letterStart(doc, now);
-      const screening = s.platform === 'web' && person ? screeningBox(doc.metadata, start, fixedDate, fix.screening, person, record, now, fix.result) : null;
+      const screening = person && (s.platform === 'web' || person.letters) ? screeningBox(doc.metadata, start, fixedDate, fix.screening, person, record, now, fix.result) : null;
       documents.push({ fileId: f.id, fields: {
         ...readDocumentFields(doc, uploadFileName(f)),
         documentType: fix.kind ?? doc.classification,
