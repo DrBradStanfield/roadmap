@@ -152,12 +152,14 @@ export function savedUnitWords({ drugName, doseValue, doseUnit }: DoseRow): stri
   return words.every(isDoseWord) ? unit : fallback;
 }
 
-/** The words name the unit of the number sent. */
+/** The words name the unit of the number sent. A weekly injection goes in mg; any other microgram dose with words goes as saved, and the server reads it with `savedDoseMg`. */
 export function sentDose(row: Parameters<typeof savedDoseMg>[0]): { doseValue: number | null; doseUnit?: string } {
   const doseValue = savedDoseMg(row);
   const words = savedUnitWords(row);
-  const doseUnit = words && doseValue !== row.doseValue ? microgramsAsMg(words) : words;
-  return { doseValue, ...(doseUnit && { doseUnit }) };
+  if (!words || doseValue === row.doseValue) return { doseValue, ...(words && { doseUnit: words }) };
+  const unit = row.doseUnit!; // converted, so it holds known words only
+  const mg = doseValue !== null && doseFrequency(unit) !== 'daily' && microgramsAsMg(unit);
+  return mg ? { doseValue, doseUnit: mg.replace(/\s+/g, ' ') } : { doseValue: row.doseValue, doseUnit: unit };
 }
 
 /** The dose with those words ("80 mg weekly"), else null. */

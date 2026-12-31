@@ -4,6 +4,7 @@
 // the row shows the number and unit as saved. Reading never writes the record.
 import { describe, expect, it } from 'vitest';
 import { savedDoseMg } from './chat-edit-dose';
+import { GLP1_DRUGS, SGLT2I_DRUGS, STATIN_DRUGS } from './types';
 import { createEmptyFile, createMeasurement, type FileMedication, type RoadmapFile } from './roadmap-file';
 import { computePlan } from './plan';
 import { lipidCascade, weightCascade } from './medication-cascades';
@@ -122,11 +123,45 @@ describe('US-67 AC9: through each reader', () => {
 
   it.each([
     ['statin', 'atorvastatin', 5000, 'mcg weekly'], ['statin', 'atorvastatin', 20000, 'mcg twice daily'], ['glp1', 'semaglutide_injection', 250, 'mcg twice daily'],
+    ['glp1', 'other', 2000, 'mcg weekly'], ['glp1', 'semaglutide_injection', 1, 'mcg weekly'], // not a usual dose in micrograms
   ] as const)('%s %s %s "%s" has no known dose in the plan and both chats, which get its saved words', (key, drug, value, unit) => {
     const file = fileWith(med(key, drug, value, unit));
     const payload = chatContextOf({}, 'si', file.medications as never, [], []);
     for (const medications of [planOf(file).medications, ...[buildChatContextJson(payload), buildRecordChatContextJson(payload)].map((json) => JSON.parse(json!).medications)])
       expect(medications).toEqual({ [key]: { drug, dose: null }, dosesAsSaved: { [key]: `${value} ${unit}` } });
+  });
+
+  const chatsOf = (file: RoadmapFile) => {
+    const payload = chatContextOf({}, 'si', file.medications as never, [], []);
+    return [buildChatContextJson(payload), buildRecordChatContextJson(payload)].map((json) => JSON.parse(json!).medications);
+  };
+
+  it('the number of a microgram dose with a known wording is never the dose in mg, in either chat, for any drug with a dose table', () => {
+    for (const [key, drugs] of Object.entries({ statin: STATIN_DRUGS, glp1: GLP1_DRUGS, sglt2i: SGLT2I_DRUGS })) for (const drug of Object.keys(drugs))
+      for (const unit of ['mcg', 'mcg daily', 'mcg weekly', `mcg${' '.repeat(45)}daily`, `mcg${' '.repeat(45)}weekly`]) for (const value of [0.5, 1, 20, 250, 900])
+        for (const medications of chatsOf(fileWith(med(key, drug, value, unit)))) expect([null, value / 1000], `${drug} ${value} ${unit}`).toContain(medications[key].dose);
+  });
+
+  it('semaglutide injection 1 "mcg weekly": the chat gets the weight cards of get_plan', () => {
+    const file = fileWith(med('glp1', 'semaglutide_injection', 1, 'mcg weekly'));
+    const payload = chatContextOf({ heightCm: 175, sex: 'male', birthYear: 1970, birthMonth: 1, weightKg: 110 }, 'si', file.medications as never, [], []);
+    const ids = JSON.parse(buildChatContextJson(payload, undefined, { now: new Date(NOW) })!).currentSuggestions.map((s: { id: string }) => s.id);
+    expect(ids).toContain('weight-med-glp1-dose');
+    expect(ids).not.toContain('weight-med-glp1-increase');
+    expect(planOf(file).ids).toContain('weight-med-glp1-dose');
+  });
+
+  it('a microgram unit of 41 to 64 characters keeps words beside its dose in both chats', () => {
+    const long = (end: string) => `mcg${' '.repeat(45)}${end}`;
+    for (const [key, drug, value, unit, dose, words] of [
+      ['glp1', 'semaglutide_injection', 250, long('weekly'), 0.25, '0.25 mg weekly'],
+      ['glp1', 'semaglutide_injection', 1, long('weekly'), null, '1 (unit not listed)'],
+      ['statin', 'atorvastatin', 20000, long('daily'), null, '20000 (unit not listed)'],
+    ] as const) {
+      const file = fileWith(med(key, drug, value, unit));
+      expect(planOf(file).medications).toEqual({ [key]: { drug, dose }, dosesAsSaved: { [key]: `${value} (unit not listed)` } });
+      for (const medications of chatsOf(file)) expect(medications).toEqual({ [key]: { drug, dose }, dosesAsSaved: { [key]: words } });
+    }
   });
 
   it('atorvastatin 20 mcg reads as no dose: the plan asks for the dose, the row shows 20 mcg as saved', () => {
