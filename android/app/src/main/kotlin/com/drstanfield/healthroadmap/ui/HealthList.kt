@@ -28,7 +28,7 @@ import com.drstanfield.healthroadmap.health.RowTints
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) {
+fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
@@ -60,7 +60,7 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) = when (content) {
+private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }

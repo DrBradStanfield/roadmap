@@ -36,9 +36,9 @@ import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.hasEvidence
 import com.drstanfield.healthroadmap.onboarding.opensWith
 
-/** A suggestion: its title, and all its text and sources once opened, with Dismiss where the engine has a question to ask. A plain tip shows its line and opens nothing. */
+/** A suggestion: its title, and all its text and sources once opened, with Dismiss where the engine has a question to ask. With no `dismiss` it is off. A plain tip shows its line and opens nothing. */
 @Composable
-fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: (AlcoholWords) -> Unit) {
+fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     if (suggestion.plain == true && !suggestion.hasEvidence) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text(suggestion.title, style = MaterialTheme.typography.titleMedium)
@@ -49,7 +49,7 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
             SuggestionDetails(suggestion)
             question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
             suggestion.alcoholQuestion?.let { words ->
-                words.opensWith?.let { label -> OutlinedButton({ dismiss(words) }) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
+                words.opensWith?.let { label -> OutlinedButton({ dismiss?.invoke(words) }, enabled = dismiss != null) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
             }
         }
     }

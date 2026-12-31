@@ -56,7 +56,7 @@ fun RoadmapApp(
     open: (Page) -> Unit,
     kept: SaveableStateRegistry? = null,
     aboutYou: @Composable (Health) -> Unit = {},
-    dismiss: (AlcoholWords) -> Unit = {},
+    dismiss: ((AlcoholWords) -> Unit)? = {},
     cover: (@Composable () -> Unit)? = null,
     back: () -> Unit,
 ) {
@@ -83,7 +83,7 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: (AlcoholWords) -> Unit, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -106,7 +106,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
 }
 
 @Composable
-private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: (AlcoholWords) -> Unit, leave: () -> Unit) = when (page) {
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
     null -> HealthList(state.health, tints, open, dismiss)
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
         page.read.Shown { MeasurePage(page.row, it, tints, values, open) }

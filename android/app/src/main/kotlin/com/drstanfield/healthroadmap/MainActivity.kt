@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
@@ -67,7 +68,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     RoadmapApp(
         state, model.tints, ValueControls(values.state, model.words, values::send), EraseControls(erase, model.words, model.store.eraser::send), model::open, kept,
         aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
-        dismiss = aboutYou::askAboutAlcohol,
+        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
         cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
     ) { model.send(HealthEvent.Back) }
     AlcoholOver(aboutYou.state, model.words, aboutYou::send)
