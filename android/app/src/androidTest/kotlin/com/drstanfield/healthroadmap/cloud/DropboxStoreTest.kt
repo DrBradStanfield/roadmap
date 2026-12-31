@@ -25,6 +25,11 @@ import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.SyncFile
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.units
+import com.drstanfield.healthroadmap.reminders.Delivery
+import com.drstanfield.healthroadmap.reminders.Permission
+import com.drstanfield.healthroadmap.reminders.ReminderEvent
+import com.drstanfield.healthroadmap.reminders.Reminders
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -54,6 +59,13 @@ class DropboxStoreTest {
         lateinit var host: EngineHost
         lateinit var box: Dropbox
         lateinit var store: RecordStore
+        val alarms = mutableListOf<String>()
+        private val delivery = object : Delivery {
+            override fun permission() = Permission.Allowed
+            override fun cancel() { alarms += "cancel" }
+            override fun replace(next: ZonedDateTime?) { alarms += "replace" }
+            override fun post() { alarms += "post" }
+        }
         val text get() = (file.read() as RecordResult.Record).text
 
         init {
@@ -64,7 +76,7 @@ class DropboxStoreTest {
         fun launch(extra: String = "") {
             if (::host.isInitialized) host.close()
             box = Dropbox(file, http, alias)
-            store = RecordStore(box) { ports ->
+            store = RecordStore(box, Reminders(delivery)) { ports ->
                 host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
                 else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
                 host
@@ -339,6 +351,29 @@ class DropboxStoreTest {
                 assertFalse((phone.box.files.link() as Link.Connected).firstConnect)
                 assertTrue("mg/L" in remote.record!!)
             }
+        }
+    }
+
+    @Test
+    fun remindersStayOnThroughAnEditHereAndOneFromAnotherPhone() = runBlocking {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val epoch = phone.store.opened().seen.epoch
+            phone.store.remind(ReminderEvent.TappedOn(1))
+            phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+            phone.alarms.clear()
+            phone.switch()
+            assertFalse("cancel" in phone.alarms)
+            assertTrue("replace" in phone.alarms)
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            phone.status("synced")
+            val expected = Phone().run { connect(); switch().also { host.call(EngineDoor.CLOUD_FLUSH, emptyList()); status("synced") } }
+            phone.alarms.clear()
+            phone.store.resume()
+            phone.store.state.first { (it as? StoreState.Open)?.record?.seen?.units == expected }
+            phone.store.remind()
+            assertFalse("cancel" in phone.alarms)
+            assertTrue("replace" in phone.alarms)
         }
     }
 
