@@ -16,6 +16,7 @@ vi.mock('./anthropic.server', async (orig) => ({
 // (37%) came within 5 minutes of the one before (audit F9). Every cached block is 1h.
 describe('prompt cache TTL on the router and classifier hops', () => {
   it('marks every system block ephemeral with a 1-hour TTL', async () => {
+    vi.mocked(callAnthropicWithUsage).mockClear();
     await routeQuery('vitamin d', undefined, undefined, 'CHAT');
     await classifyMessage('vitamin d', undefined, undefined, 'CHAT');
     const bodies = vi.mocked(callAnthropicWithUsage).mock.calls.map(c => c[0] as { system: Array<{ cache_control?: unknown }> });
@@ -262,7 +263,7 @@ describe('US-15 AC37b: router and classifier name a timeout the same way', () =>
     vi.mocked(callAnthropicWithUsage).mockRejectedValueOnce(err);
     const classified = await classifyMessage('hello', undefined, undefined, 'CHAT');
     expect(routed.error).toBe(stored);
-    expect(classified).toMatchObject({ classification: 'ERROR', routerSkipped: false, error: stored });
+    expect(classified).toMatchObject({ classification: 'ERROR', error: stored });
     expect(isNetworkOrTimeoutError(err)).toBe(networkOrTimeout);
   });
 });

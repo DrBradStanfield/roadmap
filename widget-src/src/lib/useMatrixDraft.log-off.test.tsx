@@ -5,13 +5,22 @@
  * the device as a draft. useMatrixDraft persisted it with no latch check.
  * Synthetic values; harness as StartingInfoVitals.numeric-units.test.tsx.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from './matrix-save';
-import { StartingInfoVitals } from '../components/StartingInfoVitals';
-import { noteCloudPage, noteDevicePage, VITALS_DRAFT_KEY } from './storage';
-import { listenForOtherTabsLogOff, roadmapLocalWritesStopped } from '../storage/local-storage-adapter';
+import { VITALS_DRAFT_KEY } from './browser-keys';
+
+// A log-off stops a page's writes for good, so each test loads a fresh page.
+let StartingInfoVitals: typeof import('../components/StartingInfoVitals').StartingInfoVitals;
+let storage: typeof import('./storage');
+let adapter: typeof import('../storage/local-storage-adapter');
+beforeEach(async () => {
+  vi.resetModules();
+  ({ StartingInfoVitals } = await import('../components/StartingInfoVitals'));
+  storage = await import('./storage');
+  adapter = await import('../storage/local-storage-adapter');
+});
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -31,16 +40,16 @@ function weightInput() {
 
 describe('US-09 AC2e: matrix drafts after another tab logs off', () => {
   it('control: before any log-off a typed value is kept as a draft', () => {
-    noteDevicePage(); // the page's record is open, on this device (US-11 AC6)
+    storage.noteDevicePage(); // the page's record is open, on this device (US-11 AC6)
     fireEvent.change(weightInput(), { target: { value: '80' } });
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).not.toBeNull();
   });
 
   it('after a heard log-off, a typed value is not written, and the draft key is left alone', () => {
-    listenForOtherTabsLogOff();
-    noteCloudPage('memory');
+    adapter.listenForOtherTabsLogOff();
+    storage.noteCloudPage('memory');
     window.dispatchEvent(Object.assign(new Event('storage'), { key: 'health_roadmap_log_off_signal' }));
-    expect(roadmapLocalWritesStopped()).toBe(true);
+    expect(adapter.roadmapLocalWritesStopped()).toBe(true);
     // A page that did not begin the log-off leaves the draft key alone: it may
     // hold a draft written under the new sign-in.
     const theirs = JSON.stringify({ draft: { values: { weight: '79' } }, backfills: {}, meta: {} });

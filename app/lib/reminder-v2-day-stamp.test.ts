@@ -136,7 +136,9 @@ describe('US-23 AC15: the reminder day-stamp', () => {
   it('no write in the send path asks for its rows back (.select() on an update)', async () => {
     db.rows = [due('a')];
     await (await freshProcess())(D);
-    for (const calls of db.builders.filter((c) => c.includes('update'))) expect(calls).not.toContain('select');
+    const writes = db.builders.filter((c) => c.includes('update'));
+    expect(writes).toHaveLength(2); // the stamp, then last_sent
+    for (const calls of writes) expect(calls).not.toContain('select');
   });
 
   it('a restart after the hour sends nobody a second email the same day, a send in flight at the kill included', async () => {

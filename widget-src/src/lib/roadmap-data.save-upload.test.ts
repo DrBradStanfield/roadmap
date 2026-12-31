@@ -5,15 +5,25 @@
  * the commit refused (US-12 AC6) is counted as today's writers count it: a core value's `measurement_refused` with the
  * same keys and throttle key, a lab unit's `lab_unit_refused`; a refused lab number sends nothing (no event exists).
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RefusedCode, UploadState } from '@roadmap/health-core/upload-flow';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import type { UploadEngine } from '../storage/upload-save-store';
-import { getShownErase, initRoadmapStore, saveUpload } from './roadmap-data';
-import { trackProductEvent } from './server-api';
 
 vi.mock('./server-api', () => ({ trackProductEvent: vi.fn(), PROXY_PATH: '', parseJsonResponse: vi.fn() }));
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
+
+// A fresh module graph per test is a fresh page: no record is open yet.
+let getShownErase: typeof import('./roadmap-data').getShownErase;
+let initRoadmapStore: typeof import('./roadmap-data').initRoadmapStore;
+let saveUpload: typeof import('./roadmap-data').saveUpload;
+let trackProductEvent: typeof import('./server-api').trackProductEvent;
+beforeEach(async () => {
+  vi.resetModules();
+  ({ getShownErase, initRoadmapStore, saveUpload } = await import('./roadmap-data'));
+  ({ trackProductEvent } = await import('./server-api'));
+  vi.mocked(trackProductEvent).mockClear();
+});
 
 const s: Extract<UploadState, { phase: 'saving' }> = { phase: 'saving', platform: 'web', run: 1, files: [], started: '', firstRead: null, attempt: 1 };
 const io = { holds: () => false, original: () => null, mimeType: () => '' };

@@ -1,3 +1,4 @@
+import { doseFrequency } from './chat-edit-dose';
 import { fileScreeningRows } from './file-inputs';
 import { screeningWrites } from './input-form';
 import { chatMedicationChange } from './medication-change';
@@ -14,7 +15,7 @@ export const RECORD_DRUG_KEYS = MEDICATION_KEYS.filter((k): k is RecordDrugKey =
 export function saveRecordMedication(file: RoadmapFile, save: MedicationSave & { medicationKey: RecordDrugKey }, now: string): StateEditResult {
   const held = file.medications.find((m) => m.medicationKey === save.medicationKey);
   const same = held && held.drugName === save.drugName &&
-    (save.medicationKey === 'metformin' || (held.doseValue === save.doseValue && held.doseUnit === save.doseUnit));
+    ((save.medicationKey === 'metformin' && doseFrequency(held.doseUnit) !== 'multiple') || (held.doseValue === save.doseValue && held.doseUnit === save.doseUnit));
   if (same || isEscalationKey(save.medicationKey)) return { file, changeType: null };
   const { reset } = chatMedicationChange({ kind: 'medication', ...save }, file.medications, new Set());
   const answered = reset !== null && file.medications.some((m) => m.medicationKey === reset && m.drugName !== 'not_yet');

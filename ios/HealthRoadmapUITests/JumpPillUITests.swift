@@ -13,7 +13,7 @@ final class JumpPillUITests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 20), "the jump pills")
         pill.tap()
 
-        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH[c] %@", "Colorectal")).firstMatch
+        let row = colorectalRow(app)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the Colorectal row")
         var last = CGRect.null
         for _ in 0..<20 {

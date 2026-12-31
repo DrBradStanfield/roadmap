@@ -192,6 +192,7 @@ describe('prepareSwitch (US-09 AC13)', () => {
     disconnectSpy.mockClear();
     cloudReadSpy.mockClear();
     Object.defineProperty(globalThis, 'localStorage', { value: makeStorage(), writable: true, configurable: true });
+    Object.defineProperty(globalThis, 'location', { value: { reload: vi.fn(), search: '', href: 'http://localhost/' }, writable: true, configurable: true });
     // A fresh page on this storage: one loaded on an earlier test's logged-off storage reads as logged off (US-09 AC56).
     vi.resetModules();
     ({ prepareSwitch } = await import('./connect'));

@@ -119,6 +119,7 @@ describe('US-65 AC7: an on-device record the app refuses at load is explained, n
     expect(localStorage.getItem(FILE_KEY)).toBe(stored);
     expect(localStorage.getItem(REV_KEY)).toBe(REV);
     expect(vi.mocked(fetch)).toHaveBeenCalled(); // the cloud was tried first
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Log off this device']); // US-09 AC89a
     await vi.waitFor(() => expect(rejections).toHaveLength(1));
     expect((rejections[0] as Error).name).toBe('SchemaTooNewError');
   });

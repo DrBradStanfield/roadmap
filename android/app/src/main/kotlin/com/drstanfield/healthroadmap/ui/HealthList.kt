@@ -60,10 +60,10 @@ private fun Over(line: Line) {
 
 @Composable
 private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit) = when (content) {
-    Content.Title -> Title()
+    Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
-    is Content.Notice -> NoticeCard(content.notice)
+    is Content.Notice -> NoticeCard(content.notice) { open(Page.AboutYou) }
     is Content.Heading -> TopicHeading(content.topic)
     is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
     is Content.Card -> SuggestionRow(content.suggestion, content.question) { open(Page.Question(it)) }
