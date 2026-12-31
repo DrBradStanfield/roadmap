@@ -88,6 +88,14 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
 
     private let cancelledSignIn: OAuthClient.Authenticate = { _, _ in throw OAuthClient.Failure.cancelled }
 
+    /// Drive's record as another device left it in Dropbox, with one more row.
+    private func sameRecord(adding day: String) throws -> [String: Any] {
+        var copy = try JSONSerialization.jsonObject(with: Data(drive.text.utf8)) as! [String: Any]
+        let rows = try XCTUnwrap(copy["measurements"] as? [[String: Any]])
+        copy["measurements"] = rows + (try XCTUnwrap(record(days: [day], device: "web")["measurements"] as? [[String: Any]]))
+        return copy
+    }
+
     private let stopped = "Google Drive could not be reached, so your record there could not be copied to this iPhone. Try again once it answers."
     private let notConnected = "Google Drive is disconnected and Dropbox did not connect. Your record is on this iPhone only."
 
@@ -116,7 +124,7 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
     }
 
     func testASwitchFromAnOpenCloudCopiesDownThenConnectsTheNewOne_US25_AC11n() async throws {
-        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        dropbox.put(try sameRecord(adding: "2026-10-01"))
         let (store, sync) = try await driveOpen()
         guard case .moved = try await sync.switchTo(.dropbox, authenticate: signIn()) else { return XCTFail("the switch connects") }
         XCTAssertEqual(sync.provider, .dropbox)
@@ -129,6 +137,19 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(sync.syncedBefore, .dropbox)
         XCTAssertEqual(try relaunched().provider, .dropbox)
         XCTAssertEqual(drive.unexpected, [], "nothing was written to Drive")
+    }
+
+    func testASwitchToAnAccountWithADifferentRecordIsRefused_US25_AC87() async throws {
+        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        let cloud = dropbox.file?.text
+        let (store, sync) = try await driveOpen()
+        let outcome = try await sync.switchTo(.dropbox, authenticate: signIn())
+        guard case .failed = outcome else { return XCTFail("the switch is refused: \(outcome)") }
+        XCTAssertEqual(SyncStatusText.switchEnded(outcome, from: .googleDrive, to: .dropbox, connected: sync.provider),
+                       "This account already has a different record. Nothing was changed. To use that record, delete this app and install it again. " + notConnected)
+        try assertOnThePhone(sync, store)
+        XCTAssertNil(text("sync-first-connect"))
+        XCTAssertEqual(dropbox.file?.text, cloud)
     }
 
     func testASwitchStopsWhenTheCloudCannotBeReached_US25_AC11n() async throws {
@@ -235,7 +256,7 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
     }
 
     func testASwitchOrConnectDuringASwitchsSignInIsSettledByTheState_US25_AC11n() async throws {
-        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        dropbox.put(try sameRecord(adding: "2026-10-01"))
         let (_, sync) = try await driveOpen()
         let switching = heldSignIn()
         let first = Task { try await sync.switchTo(.dropbox, authenticate: switching.authenticate) }

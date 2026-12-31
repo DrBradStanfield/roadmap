@@ -40,7 +40,7 @@ vi.mock('../lib/chat-persist.server', async (original) => {
   return { ...real, matchEventRow: vi.fn(real.matchEventRow), answerRow: vi.fn(real.answerRow) };
 });
 vi.mock('../lib/chat-classifier.server', () => ({
-  classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false,
+  classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false,
 }));
 
 import { action } from './api.chat';

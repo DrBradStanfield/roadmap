@@ -13,4 +13,4 @@ export const cloudWords = {
 
 export type CloudWord<K extends keyof typeof cloudWords> = typeof cloudWords[K][number];
 
-export const FAILURE_KINDS = ['sign-in', 'too-new', 'storage-full', 'unreachable'] as const;
+export const FAILURE_KINDS = ['sign-in', 'too-new', 'storage-full', 'unreachable', 'different-record'] as const;

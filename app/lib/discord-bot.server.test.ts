@@ -54,7 +54,7 @@ describe('US-15 AC27: stored text cuts keep surrogate pairs whole (Sentry 6Y)', 
         cacheHit: false,
         error: 'parse',
       },
-      classifier: { classification: 'ROUTE', routerSkipped: false },
+      classifier: { classification: 'ROUTE' },
       contextRecent: [],
     });
 
@@ -86,23 +86,23 @@ describe('US-15 AC37: router_output_tokens on the Discord row', () => {
         handles: [], rawJson: '{"handles":[]}', latencyMs: 1, cacheHit: false, error: null,
         usage: { inputTokens: 900, outputTokens: 37, cacheCreationTokens: 0, cacheReadTokens: 0 },
       },
-      classifier: { classification: 'ROUTE', routerSkipped: false },
+      classifier: { classification: 'ROUTE' },
     });
     expect(row()?.router_output_tokens).toBe(37);
   });
 
   it('US-50 AC14: the row records replaced picks and reduced masters in router_context', async () => {
     supa.inserts.length = 0;
-    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'ROUTE', routerSkipped: false }, replaced: ['old-post'], reduced: ['a-master'] });
+    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'ROUTE' }, replaced: ['old-post'], reduced: ['a-master'] });
     expect(row()?.router_context).toMatchObject({ platform: 'discord', replaced: ['old-post'], reduced: ['a-master'] });
     supa.inserts.length = 0;
-    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'ROUTE', routerSkipped: false } });
+    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'ROUTE' } });
     expect(row()?.router_context).not.toHaveProperty('replaced');
   });
 
   it('US-15 AC37: reads null when the router did not run', async () => {
     supa.inserts.length = 0;
-    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'GREETING', routerSkipped: true } });
+    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'GREETING' } });
     expect(row()?.router_output_tokens).toBeNull();
   });
 });
@@ -134,7 +134,7 @@ describe('US-15 AC37a: the Discord turn rows, column for column', () => {
 
   it('a turn the router ran for', async () => {
     supa.inserts.length = 0;
-    await persistConversation({ ...turn, routerResult, classifier: { classification: 'ROUTE', routerSkipped: false } });
+    await persistConversation({ ...turn, routerResult, classifier: { classification: 'ROUTE' } });
     expect(supa.inserts).toEqual(rows(supa.inserts[2].row.id, {
       matched_handles: ['apob'], router_version: ROUTER_VERSION, router_latency_ms: 15, router_cache_hit: true,
       router_input_tokens: 900, router_cache_read_tokens: 120, router_output_tokens: 37, router_error: null,
@@ -150,7 +150,7 @@ describe('US-15 AC37a: the Discord turn rows, column for column', () => {
       handles: [], rawJson: 'x'.repeat(600), latencyMs: 8000, cacheHit: false, error: 'timeout',
       usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 },
     };
-    await persistConversation({ ...turn, routerResult: failed, classifier: { classification: 'ROUTE', routerSkipped: false } });
+    await persistConversation({ ...turn, routerResult: failed, classifier: { classification: 'ROUTE' } });
     expect(supa.inserts).toEqual(rows(supa.inserts[2].row.id, {
       matched_handles: [], router_version: ROUTER_VERSION, router_latency_ms: 8000, router_cache_hit: false,
       router_input_tokens: 0, router_cache_read_tokens: 0, router_output_tokens: 0,
@@ -161,7 +161,7 @@ describe('US-15 AC37a: the Discord turn rows, column for column', () => {
 
   it('a turn the router did not run for: every router column is null', async () => {
     supa.inserts.length = 0;
-    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'GREETING', routerSkipped: true } });
+    await persistConversation({ ...turn, routerResult: null, classifier: { classification: 'GREETING' } });
     expect(supa.inserts).toEqual(rows(supa.inserts[2].row.id, {
       matched_handles: [], router_version: null, router_latency_ms: null, router_cache_hit: null,
       router_input_tokens: null, router_cache_read_tokens: null, router_output_tokens: null, router_error: null,
@@ -179,7 +179,7 @@ describe('US-15 AC52: the Discord match event stores question text as the web do
       conversationId: null, authorId: 'u1', userMessage: 'a\u0007b' + 'c'.repeat(700), userDiscordMessageId: 'm1',
       assistantContent: 'An answer.', silent: false, assistantDiscordMessageIds: ['m2'],
       usage: { inputTokens: 1, outputTokens: 1, cacheCreationTokens: 0, cacheReadTokens: 0 },
-      isFallback: false, routerResult: null, classifier: { classification: 'ROUTE', routerSkipped: false },
+      isFallback: false, routerResult: null, classifier: { classification: 'ROUTE' },
       contextFirst: 'f'.repeat(600), contextRecent: ['x\u0000y', 'r'.repeat(600)],
     });
     const evt = supa.inserts.find((i) => i.table === 'chat_match_events')?.row;
@@ -196,7 +196,7 @@ describe('US-15 AC52: the Discord match event stores question text as the web do
       assistantContent: 'Sorry', silent: false, assistantDiscordMessageIds: ['m2'],
       usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 },
       isFallback: true, failureMode: 'api-error', errorDetail: 'e'.repeat(600),
-      routerResult: null, classifier: { classification: 'ROUTE', routerSkipped: false }, contextRecent: [],
+      routerResult: null, classifier: { classification: 'ROUTE' }, contextRecent: [],
     });
     expect(supa.inserts.find((i) => i.table === 'chat_messages' && i.row.role === 'assistant')?.row)
       .toMatchObject({ is_fallback: true, failure_mode: 'api-error', error_detail: 'e'.repeat(500), model: CHAT_MODEL });

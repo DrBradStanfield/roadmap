@@ -11,7 +11,7 @@ const spies = vi.hoisted(() => ({
   read: (): string => 'synthetic prompt',
   callAnthropic: vi.fn(async () => { throw new Error('no model call in this test'); }),
   streamAnthropic: vi.fn(async () => { throw new Error('no model call in this test'); }),
-  classify: vi.fn(async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 })),
+  classify: vi.fn(async () => ({ classification: 'SKIP', latencyMs: 0 })),
   route: vi.fn(),
   dbCalls: [] as string[],
   audit: vi.fn(),

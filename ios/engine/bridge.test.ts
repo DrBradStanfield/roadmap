@@ -33,9 +33,9 @@ const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts, inbox.ts, value-doors.ts or typed-doors.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts or typed-doors.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -56,6 +56,8 @@ const SAMPLE_ARGS: Record<string, unknown[]> = {
   historyJson: [SAMPLE, 'ldl', NOW, 'phone', '{}'],
   remindersJson: [SAMPLE, NOW, 'phone'],
 };
+// A promise door needs its own fakes, so its older call is tested in the file named here.
+const PROMISE_DOORS_TESTED: Record<string, string> = { cloudOpen: 'cloud-same-record.test.ts' };
 /** A door's answer with its timing fields (`ms`) left out, which differ call to call. */
 const untimed = (text: string) => JSON.stringify(JSON.parse(text, (key, value) => (key === 'ms' ? undefined : value)));
 
@@ -378,6 +380,7 @@ describe('bridge contract (US-25 AC18)', () => {
   it('every optional door answers an older app\'s call as it answers undefined optional arguments', () => {
     for (const name of Object.keys(optional.doors)) {
       if (optionalArgs(name).length === 0) continue; // a return-only addition: no argument an older app could omit
+      if (PROMISE_DOORS_TESTED[name]) continue;
       const args = SAMPLE_ARGS[name];
       expect(args, `${name}: add its contract arguments to SAMPLE_ARGS`).toBeDefined();
       expect(args.length, name).toBe(contract.doors[name].args.length);

@@ -48,7 +48,7 @@ describe('runPipeline on an unreadable classifier answer (US-15 AC48)', () => {
     ['refusal', 'classifier=ERROR (refusal)'],
     ['unparseable: PROMOTION', 'classifier=ERROR (unparseable)'],
   ])('US-15 AC48: skips error %s silently, keeping the claim', async (error, skipReason) => {
-    vi.mocked(classifyMessage).mockResolvedValueOnce({ classification: 'ERROR', routerSkipped: false, latencyMs: 1, cacheHit: false, raw: '', usage, error });
+    vi.mocked(classifyMessage).mockResolvedValueOnce({ classification: 'ERROR', latencyMs: 1, cacheHit: false, raw: '', usage, error });
     const outcome = await runPipeline(thread, entry, 'The video body.');
     expect(outcome).toMatchObject({ posted: false, classification: 'ERROR', skipReason, routerResult: null });
     expect(shouldUnclaim(outcome)).toBe(false);
@@ -57,7 +57,7 @@ describe('runPipeline on an unreadable classifier answer (US-15 AC48)', () => {
   });
 
   it('US-15 AC48: a classifier timeout still fails open to the router and the answer, and a failed answer unclaims', async () => {
-    vi.mocked(classifyMessage).mockResolvedValueOnce({ classification: 'ERROR', routerSkipped: false, latencyMs: 5000, cacheHit: false, raw: '', usage, error: 'timeout' });
+    vi.mocked(classifyMessage).mockResolvedValueOnce({ classification: 'ERROR', latencyMs: 5000, cacheHit: false, raw: '', usage, error: 'timeout' });
     vi.mocked(routeQuery).mockResolvedValueOnce({ handles: [], rawJson: '{"handles":[]}', usage, latencyMs: 1, cacheHit: false, error: null });
     vi.mocked(getChatCompletion).mockResolvedValueOnce({ content: 'Sorry', usage, isFallback: true, failureMode: 'api-error' } as Awaited<ReturnType<typeof getChatCompletion>>);
     const outcome = await runPipeline(thread, entry, 'The video body.');
