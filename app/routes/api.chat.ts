@@ -50,6 +50,24 @@ async function getGuest(request: Request, sessionToken?: string | null): Promise
   };
 }
 
+async function readHistory(request: Request, conversationId: string | null, sessionToken: string | null, localFirst: boolean): Promise<Response> {
+  if ((localFirst || !getCustomerId(request)) && !sessionToken) {
+    // Any nonempty customer ID needs Shopify’s HMAC check, even a duplicate treated as a guest.
+    if (new URL(request.url).searchParams.getAll('logged_in_customer_id').some((v) => v !== '')) await authenticate.public.appProxy(request);
+    if (conversationId) return conversationNotFound();
+    return Response.json({
+      success: true,
+      conversations: [],
+      isGuest: true,
+    });
+  }
+
+  const auth = await getSignedIn(request, localFirst) ?? await getGuest(request, sessionToken);
+
+  if (conversationId) return await loadMessages(auth, conversationId);
+  return await listConversations(auth);
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   try {
     const url = new URL(request.url);
@@ -58,23 +76,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       return Response.json({ success: false, error: 'Invalid conversationId' }, { status: 400 });
     }
 
-    const sessionToken = url.searchParams.get('sessionToken');
-    const localFirst = url.searchParams.get('localFirst') === '1';
-    if ((localFirst || !getCustomerId(request)) && !sessionToken) {
-      // Any nonempty customer ID needs Shopify’s HMAC check, even a duplicate treated as a guest.
-      if (url.searchParams.getAll('logged_in_customer_id').some((v) => v !== '')) await authenticate.public.appProxy(request);
-      if (conversationId) return conversationNotFound();
-      return Response.json({
-        success: true,
-        conversations: [],
-        isGuest: true,
-      });
-    }
-
-    const auth = await getSignedIn(request, localFirst) ?? await getGuest(request, sessionToken);
-
-    if (conversationId) return await loadMessages(auth, conversationId);
-    return await listConversations(auth);
+    return await readHistory(request, conversationId, url.searchParams.get('sessionToken'), url.searchParams.get('localFirst') === '1');
   } catch (error) {
     // Shopify appProxy rejects unsigned requests by throwing a 400 Response; rethrow it.
     if (error instanceof Response) throw error;
@@ -99,14 +101,17 @@ const APP_AUTH: AuthResult = { client: null, userId: 'app', customerId: null, ad
 async function chatAction(request: Request, app: boolean) {
   const t0 = Date.now();
   try {
+    const parsed = await readChatBody(request, app);
+    if (parsed instanceof Response) return parsed;
+    const { body } = parsed;
+    if (!app && request.method === 'POST' && body.read === true) {
+      return await readHistory(request, body.conversationId ?? null, body.sessionToken, body.localFirst === true);
+    }
+
     if (process.env.CHAT_ENABLED === 'false') {
       return Response.json({ success: false, error: 'Chat is temporarily disabled' }, { status: 503 });
     }
     if (request.method !== 'DELETE' && chatDocs().kind === 'missing') return Response.json({ success: false, error: 'Chat is temporarily disabled' }, { status: 503 });
-
-    const parsed = await readChatBody(request, app);
-    if (parsed instanceof Response) return parsed;
-    const { body } = parsed;
 
     const signedIn = app ? APP_AUTH : await getSignedIn(request, body.localFirst === true);
     const { message, conversationId } = body;
