@@ -184,16 +184,14 @@ describe('US-25 AC34: Google Drive', () => {
     const { drive, engine, state } = await driveOpen();
     const answer = drive.answer.bind(drive);
     let search = '';
-    let previous = '';
     let checks = 0;
     let erasePatches = 0;
     drive.answer = (url, headers, body, method) => {
       const u = new URL(url);
       const at = `${method} ${u.pathname} ${u.searchParams.get('alt') ?? ''}`;
       if (u.pathname === '/drive/v3/files') search = u.searchParams.get('q') ?? '';
-      // The second consecutive version read is the write check. A load reads bytes between them.
-      const check = at === 'GET /drive/v3/files/file-1 ' && previous === at && search.includes('health-roadmap.json');
-      previous = at;
+      // Another device saves before each version read, so the write's check always finds a newer file.
+      const check = at === 'GET /drive/v3/files/file-1 ' && search.includes('health-roadmap.json');
       if (method === 'PATCH' && body?.includes('"eraseEpoch":1')) erasePatches += 1;
       if (check) {
         checks += 1;

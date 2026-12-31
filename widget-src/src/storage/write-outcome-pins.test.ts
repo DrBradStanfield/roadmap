@@ -60,12 +60,12 @@ function recordJson(): string {
 /**
  * Each provider holds one record (none for a Drive create) and answers reads;
  * the one scripted call fails: the upload, or for drive-check the version
- * read just before it (the second version read after a record search).
+ * read just before it (after the write's own record search: armed search number `lookup`, then every second one, as a retry reads first).
  * `armed` holds the failure back while a session opens.
  */
-function stub(kind: Kind, failure: Failure, armed: () => boolean): void {
+function stub(kind: Kind, failure: Failure, armed: () => boolean, lookup: number): void {
   const json = recordJson();
-  let versionReads = 0;
+  let searches = 0;
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
     const url = String(input);
     const method = init.method ?? 'GET';
@@ -89,11 +89,11 @@ function stub(kind: Kind, failure: Failure, armed: () => boolean): void {
       }
       if (url.includes('mimeType')) return Response.json({ files: [{ id: 'folder1', name: 'Health Roadmap' }] });
       if (url.includes('/files?q=')) {
-        versionReads = 0;
+        if (armed()) searches++;
         return Response.json({ files: kind === 'drive-create' ? [] : [{ id: 'r1', createdTime: '2026-01-01T00:00:00.000Z' }] });
       }
       if (url.includes('fields=version')) {
-        if (++versionReads === 2 && kind === 'drive-check' && armed()) return failWith(failure);
+        if (kind === 'drive-check' && searches >= lookup && (searches - lookup) % 2 === 0) return failWith(failure);
         return Response.json({ version: '3' });
       }
       if (url.includes('alt=media')) return new Response(json);
@@ -138,7 +138,7 @@ class RefusingDevice extends MemoryAdapter {
 
 async function eraseOutcome(kind: Kind, failure: Failure): Promise<'put back' | 'kept'> {
   let armed = false;
-  stub(kind, failure, () => armed);
+  stub(kind, failure, () => armed, 3); // an erase reads the record, then saves: a read, then the write
   const host: RecordHost = {
     tier: 'cloud', store: adapterOf(kind),
     clearOffFileData: () => {},
@@ -160,7 +160,7 @@ async function eraseOutcome(kind: Kind, failure: Failure): Promise<'put back' | 
 }
 
 async function outcomeOf(kind: Kind, failure: Failure): Promise<Outcome> {
-  stub(kind, failure, () => true);
+  stub(kind, failure, () => true, 2);
   const sync = new SyncManager(adapterOf(kind), 'phone', ROADMAP_DOC, { now: () => NOW });
   const error = await sync.save(ROADMAP_DOC.migrate(JSON.parse(recordJson()), ctx)).then(() => null, (e: unknown) => e);
   expect(error).not.toBeNull();

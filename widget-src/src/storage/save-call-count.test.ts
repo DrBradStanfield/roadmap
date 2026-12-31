@@ -24,7 +24,7 @@ const DOWN = 'downloads the whole record';
 const UP = 'uploads the whole record';
 /** One save after the first. Raise a number only for a call the save cannot do without. */
 const CALLS: Record<Cloud, Calls> = {
-  'google-drive': { 'searches by name': 3, 'reads the file\'s details': 4, [DOWN]: 3, [UP]: 1 },
+  'google-drive': { 'searches by name': 3, 'reads the file\'s details': 3, [DOWN]: 3, [UP]: 1 },
   dropbox: { [DOWN]: 2, [UP]: 1 },
   github: { [DOWN]: 2, [UP]: 1 },
   'self-host': { [DOWN]: 2, [UP]: 1 },

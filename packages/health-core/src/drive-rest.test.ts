@@ -257,6 +257,42 @@ describe('step 2: a version that moved raises ConflictError (US-32 phase 2)', ()
     expect(file.content).toBe(before);
   });
 
+  it('with one copy, one version read is the last call before the upload, and the file is made ready before it', async () => {
+    const drive = new FakeDrive();
+    drive.install();
+    seed(drive);
+    const adapter = new DriveAdapter('access-token');
+    const { version } = await adapter.read(ROADMAP_FILE_NAME);
+
+    const migrate = vi.spyOn(ROADMAP_DOC, 'migrate');
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const work = () => migrate.mock.calls.length + stringify.mock.calls.filter(([value]) => (value as RoadmapFile | null)?.measurements).length;
+    const order: string[] = [];
+    const answer = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+      order.push(`${init?.method ?? 'GET'} ${/fields=version|alt=media|q=/.exec(input)?.[0] ?? 'upload'}, work done ${work()}`);
+      return answer(input, init);
+    });
+    await adapter.write(ROADMAP_FILE_NAME, record(), version);
+    vi.restoreAllMocks();
+    expect(order.slice(0, 3)).toEqual(['GET q=, work done 2', 'GET fields=version, work done 2', 'PATCH upload, work done 2']);
+  });
+
+  it('with two copies, the version of the one it writes is read again before the upload', async () => {
+    const drive = new FakeDrive();
+    drive.install();
+    const file = seed(drive);
+    drive.create(ROADMAP_FILE_NAME, JSON.stringify(record()));
+    const adapter = new DriveAdapter('access-token');
+    const { version } = await adapter.read(ROADMAP_FILE_NAME);
+
+    // Another device saves after the write has read both versions.
+    let reads = 0;
+    drive.onVersionRead = () => { if (++reads === 2) drive.clobber(file.id, JSON.stringify(record())); };
+    await expect(adapter.write(ROADMAP_FILE_NAME, record(), version)).rejects.toBeInstanceOf(ConflictError);
+    expect(drive.requests.some((r) => r.startsWith('PATCH'))).toBe(false);
+  });
+
   it('the SyncManager re-merges on that conflict, and both writers survive', async () => {
     const drive = new FakeDrive();
     drive.install();
@@ -421,7 +457,7 @@ describe('a caller’s signal reaches `fetch` on every call the import makes (US
     const adapter = new DriveAdapter('token');
     const calls: Array<(signal: AbortSignal) => Promise<unknown>> = [
       (s) => adapter.read(ROADMAP_FILE_NAME, s),
-      (s) => adapter.write(ROADMAP_FILE_NAME, { a: 1 }, null, s),
+      (s) => adapter.write(ROADMAP_FILE_NAME, record(), null, s),
       (s) => adapter.list('imports', s),
       (s) => adapter.remove('imports/pending-x.json', s),
     ];

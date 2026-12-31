@@ -245,10 +245,10 @@ export async function writeDriveRecord(token: string, requested: object, expecte
     // That retry, already past every copy (epoch, readable and seen all equal), keeps its epoch.
     if (epoch < copies.seen || (epoch === copies.seen && epoch > copies.readable)) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: copies.seen + 1 } };
   }
-  const state = await recordSnapshot(token, known, signal, expectedId);
-  if (state.token !== (copies ? copies.of : expected)) throw new ConflictError(`${PROVIDER} record membership or contributing version changed`);
   const intended = ROADMAP_DOC.migrate(body, context);
   const json = JSON.stringify(body);
+  const state = await recordSnapshot(token, known, signal, expectedId);
+  if (state.token !== (copies ? copies.of : expected)) throw new ConflictError(`${PROVIDER} record membership or contributing version changed`);
 
   async function verify(id: string) {
     try {
@@ -305,10 +305,10 @@ export async function writeDriveRecord(token: string, requested: object, expecte
   for (const [at, copy] of state.copies.entries()) {
     if (copy.id !== winner && !(everyCopy && copies?.targets.includes(copy.id))) continue;
     try {
-      // A last version check before upload; it sends no upload, so its own
-      // failure stored nothing (S62b). Only Drive's 400, 403 (not a limit)
-      // and 404 on the PATCH stored nothing (US-10 AC16).
-      await driveCheckVersion(token, copy.id, state.versions[at], signal);
+      // One copy: the snapshot's version read, just made, is the last check before the upload.
+      // A check sends no upload, so its own failure stored nothing (S62b). Only Drive's 400,
+      // 403 (not a limit) and 404 on the PATCH stored nothing (US-10 AC16).
+      if (state.copies.length > 1) await driveCheckVersion(token, copy.id, state.versions[at], signal);
       const version = await driveUpdateFile(token, copy.id, json, signal).catch(error => {
         throw updateFailed(`${PROVIDER} record update failed.`, error);
       });

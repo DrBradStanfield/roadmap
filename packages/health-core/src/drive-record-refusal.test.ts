@@ -48,13 +48,12 @@ function failWith(failure: Failure): Response {
 
 /**
  * One record on Drive (or none, for a first create), and one scripted failure.
- * The pre-upload check is the second version read after a record search: the
- * first belongs to the snapshot, the second to driveUpdateIfVersion.
+ * The pre-upload check is the version read after the write's own record search
+ * (with one copy, the only one before the upload).
  */
 function drive(step: Step, failure: Failure, opts: { armed?: () => boolean; lookup?: number } = {}) {
   const exists = step !== 'create';
   let json = recordJson();
-  let versionReads = 0;
   let searches = 0;
   let uploaded = false;
   const armed = opts.armed ?? (() => true);
@@ -70,13 +69,12 @@ function drive(step: Step, failure: Failure, opts: { armed?: () => boolean; look
     }
     if (url.includes('mimeType')) return Response.json({ files: [{ id: 'folder1', name: 'Health Roadmap' }] });
     if (url.includes('/files?q=')) {
-      versionReads = 0;
       // The save's read searches first; the write's own lookup is the next armed search (`lookup`, default 2).
-      if (step === 'lookup' && armed() && ++searches === (opts.lookup ?? 2)) return failWith(failure);
+      if (armed() && ++searches === (opts.lookup ?? 2) && step === 'lookup') return failWith(failure);
       return Response.json({ files: exists ? [{ id: 'r1', createdTime: '2026-01-01T00:00:00.000Z' }] : [] });
     }
     if (url.includes('fields=version')) {
-      if (++versionReads === 2 && step === 'check' && armed()) return failWith(failure);
+      if (step === 'check' && searches === (opts.lookup ?? 2)) return failWith(failure);
       return Response.json({ version: uploaded ? '4' : '3' });
     }
     if (url.includes('alt=media')) {
