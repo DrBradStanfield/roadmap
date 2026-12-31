@@ -20,7 +20,7 @@ const text = (v: unknown) => (typeof v === 'string' ? v : '');
 /** A stool row the schema refuses. A positive stays positive. `previous: null` reads as unclear: for a result that is no text, and for a normal one unless each cell it rests on is text. */
 function stoolRow(raw: unknown, alone: boolean): StoolTest {
   const r = Object(raw) as Record<string, unknown>;
-  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat().filter((v) => typeof v === 'string').join(), range: String(r.range ?? ''), day: text(r.day), symptoms: r.symptoms ? 'yes' : '' };
+  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat(Infinity).filter((v) => typeof v === 'string').join(), range: String(r.range ?? ''), day: text(r.day), symptoms: r.symptoms ? 'yes' : '' };
   if (r.previous) return { ...row, previous: r.previous === true || !alone || null };
   const read = readStoolTest([{ ...row, previous: false }]);
   const sure = r.previous === false && [r.name, r.unit, r.flag].every((v) => typeof v === 'string') && (typeof r.range === 'string' || !/\d/.test(row.result));

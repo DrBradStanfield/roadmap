@@ -155,7 +155,7 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
   });
 
   it('a high number is positive with a number for its range, or its flag in a list', async () => {
-    for (const over of [{ range: 10, flag: 'H' }, { range: '<10', flag: ['H'] }]) expect(await shown([{ ...FIT, result: '50', unit: 'ug/g', ...over }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+    for (const over of [{ range: 10, flag: 'H' }, { range: '<10', flag: ['H'] }, { range: '<10', flag: [['H']] }]) expect(await shown([{ ...FIT, result: '50', unit: 'ug/g', ...over }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
   });
 
   it('a bad previous row does not hide the positive one', async () => {
