@@ -11,13 +11,14 @@ actor HealthEngine {
         case refused(String, reason: RefusalReason? = nil, existingId: String? = nil)
         case cloud(CloudReason)
         /// The one cloud failure whose message is for the person.
-        case differentRecord(String)
+        /// `onSwitch` is the message after a switch.
+        case differentRecord(String, onSwitch: String? = nil)
 
         init(_ failure: EngineFailure) {
             switch failure {
             case .refused(let reason, let message, let existingId): self = .refused(message, reason: reason, existingId: existingId)
-            case .cloud(.differentRecord, let message): self = .differentRecord(message)
-            case .cloud(let reason, _): self = .cloud(reason)
+            case .cloud(.differentRecord, let message, let onSwitch): self = .differentRecord(message, onSwitch: onSwitch)
+            case .cloud(let reason, _, _): self = .cloud(reason)
             case .failed(let reason, let message): self = .callFailed(message, reason: reason)
             }
         }
@@ -28,7 +29,7 @@ actor HealthEngine {
             // Never show engine exception text to the user.
             case .loadFailed: "Something went wrong as the app started. Close it and open it again."
             case .callFailed, .cloud: "Something went wrong inside the app."
-            case .refused(let words, _, _), .differentRecord(let words): words
+            case .refused(let words, _, _), .differentRecord(let words, _): words
             }
         }
     }

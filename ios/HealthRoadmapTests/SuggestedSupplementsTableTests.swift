@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class SuggestedSupplementsTableTests: XCTestCase {
     // Check the Swift against each changed row before updating this pin.
-    static let tableSHA256 = "dd39bf8b33841d6ac6223754e0a180eed6b765670fbf735366a94efccbc7f142"
+    static let tableSHA256 = "aba152939b36f055f2444900ac3995305280f18ec49037e0963a1b349f138fe8"
 
     private struct Saved: Decodable, Equatable {
         let key: String, name: String, dose: Double?, unit: String?

@@ -29,9 +29,7 @@ struct ConnectCloudButton<Label: View>: View {
         signingIn = true
         defer { signingIn = false }
         do {
-            try await sync.connect(provider) { url, scheme in
-                try await webAuthenticationSession.authenticate(using: url, callbackURLScheme: scheme)
-            }
+            try await sync.connect(provider, authenticate: webAuthenticationSession.signIn)
             connected()
         } catch OAuthClient.Failure.cancelled {
         } catch {

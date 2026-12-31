@@ -8,7 +8,7 @@ type Failure = z.infer<typeof FAILURE> & z.infer<typeof REMINDER_REFUSAL>;
 
 /** `eraseHeldWords` is only for the failed news. The envelope never sends it. */
 export class CloudFailure extends Error {
-  constructor(readonly reason: z.infer<typeof CLOUD_REASON>, message: string, readonly eraseHeldWords?: string) {
+  constructor(readonly reason: z.infer<typeof CLOUD_REASON>, message: string, readonly eraseHeldWords?: string, readonly switchMessage?: string) {
     super(message);
   }
 }
@@ -22,7 +22,9 @@ export function failureOf(error: unknown): Failure {
         ...(error.existingId !== undefined && { existingId: error.existingId }),
         ...(error.reminderHeader && { reminderHeader: error.reminderHeader }) };
     }
-    if (error instanceof CloudFailure) return { kind: 'cloud', ok: false, reason: error.reason, message: error.message };
+    if (error instanceof CloudFailure) {
+      return { kind: 'cloud', ok: false, reason: error.reason, message: error.message, ...(error.switchMessage && { switchMessage: error.switchMessage }) };
+    }
     const reason = error instanceof SyntaxError || error instanceof RecordShapeError ? 'invalid-record' : 'engine-error';
     return { kind: 'failed', ok: false, reason, message: String(error) };
   } catch {

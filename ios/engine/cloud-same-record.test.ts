@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { add, days, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
-const SENTENCE = 'This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.';
+const SENTENCE = 'This account already has a different record. Nothing was changed. To use that record, export this one first if you want to keep it, then delete this app and install it again.';
+const ON_A_SWITCH = 'This account already has a different record. To use that record, export this one first if you want to keep it, then delete this app and install it again.';
 const ACCOUNT = '2026-10-01', PHONE = '2026-10-02';
 const parsed = (text: string | null) => JSON.parse(text!) as RoadmapFile;
 const settled = () => new Promise((done) => setTimeout(done, 50));
@@ -21,7 +22,7 @@ describe('a reconnected cloud must hold the same record (US-25 AC87)', () => {
     server.put(await recordWith([ACCOUNT], 'web'));
     const { engine, state } = await phone(server, JSON.stringify(await recordWith([PHONE], 'ios-1')));
     const before = [state.phoneText, server.file!.text];
-    expect(JSON.parse(await engine.cloudOpen(provider, 'ios-1', true, false, true))).toEqual({ kind: 'cloud', ok: false, reason: 'different-record', message: SENTENCE });
+    expect(JSON.parse(await engine.cloudOpen(provider, 'ios-1', true, false, true))).toEqual({ kind: 'cloud', ok: false, reason: 'different-record', message: SENTENCE, switchMessage: ON_A_SWITCH });
     await settled();
     expect([state.phoneText, server.file!.text]).toEqual(before);
     expect(state.pending).toBe(false);

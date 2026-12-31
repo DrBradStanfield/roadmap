@@ -1,6 +1,6 @@
 import { SUPPLEMENT_OPTIONS, type Suggestion, type SuggestionReference } from './types';
 import { firstSentence } from './card-wording-general';
-import { supplementNameKey } from './input-form';
+import { newestSupplement, supplementNameKey } from './input-form';
 import { EGFR_THRESHOLDS } from './units';
 
 export interface SupplementPoint { text: string; sources: SuggestionReference[] }
@@ -48,8 +48,9 @@ export interface SupplementMenu {
   fdaLine: string | null;
 }
 
-/** Untick and edit the matched record row using `savedKey`, which may be a `custom_` key. */
-export type ShownSupplementRow = SupplementMenuRow & { ticked: boolean; savedName: string | null; savedKey: string | null };
+/** Untick and edit the matched record row using `savedKey`, which may be a `custom_` key.
+ *  `stoppedKey` is the stopped record row a tick brings back. */
+export type ShownSupplementRow = SupplementMenuRow & { ticked: boolean; savedName: string | null; savedKey: string | null; stoppedKey?: string };
 
 export const SUPPLEMENT_LIST_WORDS = {
   inside: 'What\'s inside, and why',
@@ -67,7 +68,7 @@ export interface ShownSupplements {
   fdaLine: string | null;
 }
 
-export interface SupplementRecordRow { supplementKey: string; supplementName: string; status?: string }
+export interface SupplementRecordRow { supplementKey: string; supplementName: string; status?: string; updatedAt?: string }
 
 export const SUGGESTED_SUPPLEMENTS: readonly { key: string; cardId: string }[] = [
   { key: 'microvitamin', cardId: 'supplement-micronutrient-base' },
@@ -119,22 +120,34 @@ export function tickStep(row: Pick<ShownSupplementRow, 'confirmInCard'>, checked
 
 export function savedKeyFor(row: Pick<SupplementMenuRow, 'key' | 'name' | 'title' | 'product'>, active: ReadonlyMap<string, string>, taken: ReadonlySet<string> = new Set()): string | null {
   if (active.has(row.key)) return row.key;
-  if (row.product) return null;
-  const names = new Set([row.name, row.title].map(supplementNameKey));
-  for (const [key, name] of active) {
-    if (key.startsWith('custom_') && !taken.has(key) && names.has(supplementNameKey(name.trim()))) return key;
-  }
+  const names = typedNames(row);
+  for (const [key, name] of active) if (!taken.has(key) && names(key, name)) return key;
   return null;
+}
+
+/** Whether an entry added by typing its name names this row. A product row takes only its own key. */
+function typedNames(row: Pick<SupplementMenuRow, 'name' | 'title' | 'product'>): (key: string, name: string) => boolean {
+  const names = new Set([row.name, row.title].map(supplementNameKey));
+  return (key, name) => !row.product && key.startsWith('custom_') && names.has(supplementNameKey(name.trim()));
+}
+
+/** The entry the row last stood for. On one instant the row's own key, then the lowest, so every device picks the same. */
+function stoppedKeyFor(row: SupplementMenuRow, records: readonly SupplementRecordRow[]): string | undefined {
+  const names = typedNames(row);
+  const own = (r: SupplementRecordRow) => Number(r.supplementKey !== row.key);
+  const stopped = records.filter((r) => r.status === 'stopped' && typeof r.supplementName === 'string' && (r.supplementKey === row.key || names(r.supplementKey, r.supplementName)))
+    .sort((a, b) => own(a) - own(b) || (a.supplementKey < b.supplementKey ? -1 : 1));
+  return newestSupplement(stopped)?.supplementKey;
 }
 
 export interface SupplementSaved { key: string; name: string; dose: number | null; unit: string | null }
 
 /** What a tick saves. A stopped row comes back as it was, and a new one takes the usual dose where its row offers one. */
-export function tickSave(row: Pick<SupplementMenuRow, 'key' | 'name' | 'dose'>, { stopped, choices }: { stopped: readonly SupplementSaved[]; choices: readonly SupplementSaved[] }): SupplementSaved {
-  const same = (s: SupplementSaved) => s.key === row.key;
-  const before = stopped.find(same);
-  const { dose = null, unit = null } = before ?? (row.dose ? choices.find(same) : undefined) ?? {};
-  return { key: row.key, name: before?.name ?? row.name, dose, unit };
+export function tickSave(row: Pick<ShownSupplementRow, 'key' | 'name' | 'dose' | 'stoppedKey'>, { stopped, choices }: { stopped: readonly SupplementSaved[]; choices: readonly SupplementSaved[] }): SupplementSaved {
+  const before = stopped.find((s) => s.key === row.stoppedKey);
+  if (before) return { key: before.key, name: before.name, dose: before.dose, unit: before.unit };
+  const { dose = null, unit = null } = (row.dose ? choices.find((s) => s.key === row.key) : undefined) ?? {};
+  return { key: row.key, name: row.name, dose, unit };
 }
 
 /** Use the potassium gate's eGFR.
@@ -156,7 +169,8 @@ export function shownSupplements(menu: SupplementMenu, records: readonly Supplem
   };
   const shown = (row: SupplementMenuRow): ShownSupplementRow => {
     const key = savedKey(row);
-    return { ...row, ticked: key !== null, savedName: key ? active.get(key) ?? null : null, savedKey: key };
+    const stoppedKey = key ? undefined : stoppedKeyFor(row, records);
+    return { ...row, ticked: key !== null, savedName: key ? active.get(key) ?? null : null, savedKey: key, ...(stoppedKey && { stoppedKey }) };
   };
   // A typed entry ticks the first row it names. Group rows count only once shown.
   const all = menu.rows.map(shown);

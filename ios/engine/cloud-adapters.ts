@@ -370,7 +370,8 @@ function dropboxFull(error: unknown): boolean {
 /** A cloud failure as a door throws it: its kind, and health-core's words for it. */
 export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
   const held = heldErase(error);
-  const { message } = error instanceof DifferentRecordError ? error : describeStorageFailure(error, `The record in ${LABELS[provider]}`);
+  if (error instanceof DifferentRecordError) return new CloudFailure('different-record', error.message, undefined, error.switchMessage);
+  const { message } = describeStorageFailure(error, `The record in ${LABELS[provider]}`);
   return new CloudFailure(failureKind(error), message, held ? eraseHeldWords(held, LABELS[provider]) : undefined);
 }
 
