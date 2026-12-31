@@ -378,7 +378,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         }
         val moved = drawn.record.health.screen.movedRecord ?: return drawn
         val result = file.replace(moved, over = text)
-        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices), confirmed = result == RecordResult.Saved)
+        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices, drawn.record.session), confirmed = result == RecordResult.Saved)
     }
 
     private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {

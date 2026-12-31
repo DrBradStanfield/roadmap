@@ -31,7 +31,7 @@ internal class AppStores {
 private var dropbox: Dropbox? = null
 
 /** The person's own Dropbox, one for the app. The made-up record has none. */
-internal fun dropbox(app: Application): Dropbox = synchronized(stores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
+internal fun dropbox(app: Application): Dropbox = synchronized(appStores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
 
 private fun sampleFile(app: Application): RecordFile {
     val folder = File(app.noBackupFilesDir, "Sample").apply { deleteRecursively() }
