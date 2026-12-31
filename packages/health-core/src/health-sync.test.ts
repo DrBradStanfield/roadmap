@@ -69,6 +69,10 @@ describe('US-72 AC10, AC16, US-25 AC16: deletes owed to the health store', () =>
       expect(eraseGate(true, seen, now)).toBe('adopt');
       expect(adoptionClearsIncompleteMedicines(seen, now)).toBe(false);
     }
+    for (const never of [{ source: 'phone' }, { source: 'phone', epoch: null }]) {
+      expect(eraseGate(true, { source: 'phone', epoch: 0 }, never)).toBe('keep');
+      expect(adoptionClearsIncompleteMedicines({ source: 'phone', epoch: 0 }, never)).toBe(false);
+    }
     for (const seen of [now, { ...now, epoch: 3 }]) {
       expect(eraseGate(true, seen, now)).toBe('keep');
       expect(adoptionClearsIncompleteMedicines(seen, now)).toBe(false);
@@ -78,6 +82,7 @@ describe('US-72 AC10, AC16, US-25 AC16: deletes owed to the health store', () =>
   it('a new erase keeps the newer versions and restarts the count', () => {
     expect(owingWritten(owed, { a: 1, b: 2, c: 1 })).toEqual({ ids: { a: 2, b: 2, c: 1 }, failedPays: 0 });
     expect(owing(owed, 'a', 1)).toEqual(owed);
+    expect(owing({ ids: {}, failedPays: 2 }, 'a', 1)).toEqual({ ids: { a: 1 }, failedPays: 0 });
   });
 
   it('a newer version saved during a delete stays owed', () => {
@@ -102,6 +107,10 @@ describe('US-72 AC10, AC16, US-25 AC16: deletes owed to the health store', () =>
     expect(goneIds(sent, null, kinds, all)).toEqual({});
     expect(goneIds(sent, { deleted: ['d', 'other'], asked: ['weight'] }, kinds, all)).toEqual({ a: 2, d: 4 });
     expect(goneIds(sent, { deleted: [], asked: [...all, 'extra'] }, kinds, all)).toEqual(sent);
+    for (const kind of [null, 'retired']) {
+      expect(goneIds({ a: 2 }, { deleted: [], asked: all }, { a: kind }, all)).toEqual({ a: 2 });
+      expect(goneIds({ a: 2 }, { deleted: [], asked: ['weight', 'retired'] }, { a: kind }, all)).toEqual({});
+    }
   });
 });
 
@@ -115,6 +124,7 @@ describe('US-25 AC13, AC14, AC15, AC15b, US-72 AC10: reading and writing', () =>
     expect(writeDue(write, { a: 4 }, paid, true)).toBe(false);
     expect(writeDue(write, {}, paid, false)).toBe(false);
     expect(writeDue({ ...write, kind: null }, {}, paid, true)).toBe(false);
+    expect(writeDue({ syncId: 'a', version: 3 }, {}, paid, true)).toBe(false);
     expect(writeDue({ ...write, syncId: 'constructor' }, {}, paid, true)).toBe(true);
     expect(writeDue({ ...write, version: 0 }, {}, paid, true)).toBe(false);
   });
