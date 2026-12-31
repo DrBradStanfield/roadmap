@@ -340,6 +340,9 @@ export const BP_THRESHOLDS = {
   crisisDia: 120,
 } as const;
 
+// The crisis card and the order of a day's values both ask this.
+export const isBpCrisis = (sys: number, dia: number): boolean => sys >= BP_THRESHOLDS.crisisSys || dia >= BP_THRESHOLDS.crisisDia;
+
 /** mL/min/1.73m² */
 export const EGFR_THRESHOLDS = {
   normal: 70,

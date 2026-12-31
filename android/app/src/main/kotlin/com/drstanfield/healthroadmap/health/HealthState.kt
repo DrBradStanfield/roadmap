@@ -7,10 +7,15 @@ import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.StatTile
+import com.drstanfield.healthroadmap.record.StoreState
 
 sealed interface HealthState {
     data object Loading : HealthState
-    data object Failed : HealthState
+
+    /** No record is on this phone yet. */
+    data object Start : HealthState
+
+    data class Closed(val record: StoreState.Closed) : HealthState
 
     /** `pages` lie over My health, the one on screen last. */
     data class Shown(val health: Health, val pages: List<Page> = emptyList()) : HealthState
@@ -54,21 +59,35 @@ class MeasureRead(
 class GuideRead(val page: LibraryPage, val reading: LibraryReading)
 
 sealed interface HealthEvent {
-    data class Drawn(val health: Health) : HealthEvent
-    data object NotDrawn : HealthEvent
+    data class Stored(val store: StoreState) : HealthEvent
     data class Opened(val page: Page) : HealthEvent
-    data class PageRead(val page: Page) : HealthEvent
+
+    /** `of` is the drawing of the record the page was read from. */
+    data class PageRead(val page: Page, val of: Health) : HealthEvent
     data object Back : HealthEvent
 }
 
-/** The only place the screen changes. A page that was left before its answer came stays left. */
+/** The only place the screen changes. A page that was left before its answer came stays left, and an answer from an older record fills nothing. */
 fun HealthState.on(event: HealthEvent): HealthState = when (event) {
-    is HealthEvent.Drawn -> HealthState.Shown(event.health)
-    HealthEvent.NotDrawn -> HealthState.Failed
+    is HealthEvent.Stored -> when (val store = event.store) {
+        StoreState.Opening -> HealthState.Loading
+        StoreState.NoRecord -> HealthState.Start
+        is StoreState.Closed -> HealthState.Closed(store)
+        is StoreState.Open -> store.record.health.let { health -> HealthState.Shown(health, pages.mapNotNull { it.on(health) }) }
+    }
     is HealthEvent.Opened -> pages { open -> if (open.any { it.key == event.page.key }) open else open + event.page }
-    is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key) event.page else it } }
+    is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key && health === event.of) event.page else it } }
     HealthEvent.Back -> pages { it.dropLast(1) }
 }
 
-private fun HealthState.pages(change: (List<Page>) -> List<Page>): HealthState =
+val HealthState.pages: List<Page> get() = (this as? HealthState.Shown)?.pages.orEmpty()
+
+private fun HealthState.pages(change: HealthState.Shown.(List<Page>) -> List<Page>): HealthState =
     if (this is HealthState.Shown) copy(pages = change(pages)) else this
+
+/** The page over a newly drawn record: what it showed stays until it is read again. Null when the record no longer has it. */
+private fun Page.on(health: Health): Page? = when (this) {
+    is Page.Measure -> health.screen.myData.rows.find { it.id == row.id }?.let { copy(row = it) }
+    is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
+    is Page.Guide -> this
+}

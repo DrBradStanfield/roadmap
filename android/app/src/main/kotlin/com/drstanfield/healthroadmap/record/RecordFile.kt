@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.record
 
 import android.content.Context
 import com.drstanfield.healthroadmap.record.RecordResult.Absent
+import com.drstanfield.healthroadmap.record.RecordResult.Damaged
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
 import com.drstanfield.healthroadmap.record.RecordResult.NotSaved
 import com.drstanfield.healthroadmap.record.RecordResult.OnDisk
@@ -10,6 +11,7 @@ import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
 import java.io.File
+import java.nio.charset.CharacterCodingException
 import java.util.UUID
 
 /** Never a data class: its text would print the record. */
@@ -19,6 +21,9 @@ sealed interface RecordResult {
     class Record(val text: String) : OnDisk
 
     data object Absent : OnDisk
+
+    /** The bytes are there and are not text. */
+    data object Damaged : OnDisk
 
     data object DidNotLoad : OnDisk
 
@@ -42,14 +47,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
+    private val choices = File(folder, "unit-choices.json")
 
     fun read(): OnDisk = read(record)
 
     /** Saves only when no record is there. */
-    fun create(text: String): RecordResult = save(text, first = true)
+    fun create(text: String): RecordResult = save(text, over = null)
 
-    /** Saves only over a record that can be read. */
-    fun replace(text: String): RecordResult = save(text, first = false)
+    /** Saves only over the very text the new one was made from, so no other writer's save is lost. */
+    fun replace(text: String, over: String): RecordResult = save(text, over)
 
     /**
      * Null when it cannot be read or made. A damaged id is replaced.
@@ -73,27 +79,36 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     private fun storedId(): String? = disk.read(device)?.decodeToString()?.takeIf(deviceIdShape::matches)
 
+    /** The units each test is shown in on this phone, as JSON. They are no part of the record. */
+    fun unitChoices(): String? = (read(choices) as? Record)?.text
+
+    fun keepUnitChoices(json: String): Boolean = synchronized(saving) {
+        runCatching { disk.lock(lockFile()).use { put(choices, json) } !is NotSaved }.getOrDefault(false)
+    }
+
     /** Removes what a stopped save left behind. */
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { listOf(record, device, choices).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }
 
     private fun read(file: File): OnDisk = try {
         disk.read(file)?.let { Record(it.decodeToString(throwOnInvalidSequence = true)) } ?: Absent
+    } catch (_: CharacterCodingException) {
+        Damaged
     } catch (_: Exception) {
         DidNotLoad
     }
 
-    private fun save(text: String, first: Boolean): RecordResult = synchronized(saving) {
+    private fun save(text: String, over: String?): RecordResult = synchronized(saving) {
         try {
-            if (first) makeFolder()
+            if (over == null) makeFolder()
             disk.lock(lockFile()).use {
                 val there = read(record)
-                if (if (first) there == Absent else there is Record) put(record, text) else NotSaved(there)
+                if (if (over == null) there == Absent else (there as? Record)?.text == over) put(record, text) else NotSaved(there)
             }
         } catch (error: Exception) {
             NotSaved(read(record), reason(error))
