@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page, a screening's page and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 
@@ -70,6 +70,11 @@ asked about. A `SupplementPage` is one supplement's page or the search, each wit
 status together, so a `SupplementChange` says only what the person changed, and `editOf` makes the edit inside the save's own turn (`RecordStore.save(seen, edit)`)
 from the entry as it then stands. What a tick saves comes with the layout.
 
+`medicines/` holds a medicine's sheet: its status, medicine and dose, one draft saved together. `Medicines` says whether a sheet is open, and `MedicineSheet`
+what is picked in it. What it opens on, what it asks and when a dose is cleared are ported from `record-medicine-sheet.ts` and held to its table;
+the engine says whether Save is on and what it writes (`medicineSheetSaveJson`). The engine does not know what the sheet showed, so `editOf` compares the row
+in the save's own turn and throws `RecordChanged` when it is another.
+
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
 `on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. `AboutYou` also holds the alcohol suggestion's question, which `AlcoholOver` draws over My health,
 so every pick, the record's units too, takes one path to the record. The engine plans the steps (`onboardingPlanJson`).
@@ -83,9 +88,9 @@ sends My health's layout (`health-layout.ts`): its topics, cards, lines and thei
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
 `HealthState.on(event)` is the only place the screen changes. Controls that cannot act yet are drawn grey and off.
 
-Kotlin holds three rules, three checks and some words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the latest month a birth can have,
+Kotlin holds some rules, checks and words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the medicine sheet's rules, the latest month a birth can have,
 which addresses are links, which rows are blood pressure and Lp(a), and which alcohol answers it can save. `ValueWords` holds the iPhone's words on a test's
-page. `SharedWords` holds four of health-core's, and the iPhone's for a record that will not open, the
+page. `SharedWords` holds four of health-core's, the engine's for a record that changed, and the iPhone's for a record that will not open, the
 welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
 title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions and those of Delete
 are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
@@ -128,4 +133,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screen that adds files.

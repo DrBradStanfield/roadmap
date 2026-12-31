@@ -55,6 +55,9 @@ class SharedRulesTest {
     }
 
     @Test
+    fun theWordsForARecordThatChangedAreTheEngines() = assertTrue(File("../../ios/engine/blood-pressure.ts").readText().contains("CHANGED = '${SharedWords.CHANGED}'"))
+
+    @Test
     fun theWordsForARecordThatWillNotOpenAreTheIPhones() {
         val phone = File("../../ios/HealthRoadmap/MyData/RecordFile.swift").readText()
         assertTrue(phone.contains("refused ? \"${SharedWords.NOT_OPENED}\" : \"${SharedWords.DID_NOT_LOAD}\""))

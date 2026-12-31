@@ -21,6 +21,10 @@ import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.medicines.Dose
+import com.drstanfield.healthroadmap.medicines.MedicineDraft
+import com.drstanfield.healthroadmap.medicines.Medicines
+import com.drstanfield.healthroadmap.medicines.MedicinesEvent
 import com.drstanfield.healthroadmap.record.changed
 import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.screenings.ScreeningsEvent
@@ -172,6 +176,33 @@ class SavedStateTest {
         stage.activityRule.scenario.recreate()
         waitFor("Add “Zorblium”")
         stage.activityRule.scenario.onActivity { it.supplements.send(SupplementsEvent.Closed) }
+        stage.waitForIdle()
+    }
+
+    /** The sheet, what is picked and what is typed. */
+    @Test
+    fun aMedicinesSheetAndDraftAreKeptInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        val names = listOf("tatin", "zetimibe", "taking", "Taking", "tolerated", "Medicine", "4321", "Not sure")
+        fun assertNamesNothing() = assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+        fun sheet() = (stage.activity.medicines.state as Medicines.Open).sheet
+        waitFor("My health")
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Statin") and hasClickAction())
+        assertNamesNothing()
+        stage.onNode(hasText("Statin") and hasClickAction()).performClick()
+        waitFor("Status")
+        stage.onNode(hasText("Rosuvastatin") and hasClickAction()).performScrollTo().performClick()
+        stage.onNode(hasText("Other") and hasClickAction()).performScrollTo().performClick()
+        waitFor("Dose")
+        stage.onNode(hasSetTextAction()).performTextReplacement("4321")
+        assertNamesNothing()
+        val before = stage.activity
+        stage.activityRule.scenario.recreate()
+        waitFor("Status")
+        assertNotSame(before, stage.activity)
+        assertEquals(MedicineDraft("taking", "rosuvastatin", Dose.Typed("4321")), sheet().draft)
+        assertNamesNothing()
+        stage.activityRule.scenario.onActivity { it.medicines.send(MedicinesEvent.Closed) }
         stage.waitForIdle()
     }
 

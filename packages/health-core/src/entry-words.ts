@@ -28,6 +28,11 @@ export const SUPPLEMENT_WORDS = {
   addTitle: 'Add a supplement', search: 'Search or type a name', addName: 'Add \u201C{name}\u201D', featured: 'Featured',
 };
 
+export const MEDICINE_WORDS = {
+  status: 'Status', medicine: 'Medicine', dose: 'Dose', other: 'Other', notSure: 'Not sure',
+  statuses: { notTaking: 'Not taking', taking: 'Taking', notTolerated: 'Not tolerated' },
+};
+
 export const SCREENING_WORDS = {
   add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
   next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',

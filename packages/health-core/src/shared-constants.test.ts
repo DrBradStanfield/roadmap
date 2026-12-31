@@ -28,7 +28,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ENTRY_WORDS, ERASE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { ENTRY_WORDS, ERASE_WORDS, MEDICINE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import { SCREENING_GUIDES } from './screening-page';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
@@ -86,7 +86,7 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
-    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS,
+    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
     chat: {
@@ -239,6 +239,14 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     it('US-83 AC5: the supplement words are the iPhone\'s', () => {
       const sheet = swiftSource('SupplementSheet.swift').replace(/\\\((?:row\.)?name\)/g, '{name}').replace(/\\u\{(201[CD])\}/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
       for (const word of Object.values(table.supplementWords)) expect(sheet.includes(`"${word}"`), word).toBe(true);
+    });
+
+    it('US-83 AC5: the medicine words are the iPhone\'s', () => {
+      const { statuses, ...words } = table.medicineWords;
+      const sheet = swiftSource('MedicationsSection.swift');
+      for (const word of Object.values(words)) expect(sheet.includes(`"${word}"`), word).toBe(true);
+      const said = [...swiftSource('MyData.swift').matchAll(/case \.(notTaking|taking|notTolerated): "(.*)"/g)].map(([, status, label]) => [status, label]);
+      expect(statuses).toEqual(Object.fromEntries(said));
     });
 
     it('US-83 AC8: the erase words the iPhone says too are EraseText\'s, with "iPhone" for "phone"', () => {

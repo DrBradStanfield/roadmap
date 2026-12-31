@@ -172,9 +172,11 @@ private fun symbolOf(topic: String): Int? = when (topic) {
 
 fun SupplementEntry.dosed(): String? = dose?.let { listOfNotNull(it.plain(), unit).joinToString(" ") }
 
-/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. `opens` marks one that opens a menu, a calendar or a page. */
+/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. `opens` marks one that opens a menu, a calendar or a page, and `add` stands in for an answer not given yet. */
 @Composable
-fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: String? = null, @DrawableRes opens: Int? = null) {
+fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: String? = null, @DrawableRes opens: Int? = null, add: String? = null) {
+    val said = answer ?: add
+    val color = if (answer == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val row = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 13.dp)
     val words = @Composable { room: Modifier ->
         Column(room) {
@@ -187,14 +189,14 @@ fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: 
         Column(row, Arrangement.spacedBy(2.dp)) {
             words(Modifier)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                answer?.let { Quiet(it, Modifier.weight(1f, fill = false)) }
+                said?.let { Quiet(it, Modifier.weight(1f, fill = false), color = color) }
                 more()
             }
         }
     } else {
         Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             words(Modifier.weight(1f))
-            answer?.let { Quiet(it, Modifier.widthIn(max = 220.dp), TextAlign.End) }
+            said?.let { Quiet(it, Modifier.widthIn(max = 220.dp), TextAlign.End, color) }
             more()
         }
     }
