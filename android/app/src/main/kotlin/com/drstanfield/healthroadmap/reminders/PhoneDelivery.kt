@@ -11,6 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.IntentCompat
+import androidx.core.content.PackageManagerCompat
+import androidx.core.content.UnusedAppRestrictionsConstants
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.health.QuestionWords
@@ -27,6 +30,12 @@ internal class PhoneDelivery(private val app: Application) : Delivery {
     private val alarms = checkNotNull(app.getSystemService(AlarmManager::class.java))
     private val notices = checkNotNull(app.getSystemService(NotificationManager::class.java))
     private val words by lazy { app.assets.open("shared-constants.json").bufferedReader().use { QuestionWords.read(it.readText()).reminderWords } }
+
+    override fun restrictions(): Restrictions {
+        if (Build.VERSION.SDK_INT < 31) return Restrictions.None
+        val status = runCatching { PackageManagerCompat.getUnusedAppRestrictionsStatus(app).get() }.getOrNull()
+        return if (status == UnusedAppRestrictionsConstants.API_31) Restrictions.Active else Restrictions.None
+    }
 
     override fun permission(): Permission {
         notices.createNotificationChannel(NotificationChannel(CHANNEL, words.title, NotificationManager.IMPORTANCE_DEFAULT))
@@ -69,6 +78,10 @@ internal class PhoneDelivery(private val app: Application) : Delivery {
             .build()
         notices.notify(1, notice)
     }
+}
+
+internal fun Context.unusedAppSettings() {
+    startActivity(IntentCompat.createManageUnusedAppRestrictionsIntent(this, packageName))
 }
 
 internal fun Context.notificationSettings() {

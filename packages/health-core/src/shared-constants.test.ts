@@ -292,6 +292,12 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('Sync/SyncStatusText.swift', /return "(Saved only on this iPhone[^."]*\.) Connect Dropbox/)[1]).toBe(phones(table.phoneWords.placeDetail));
     });
 
+    it('US-83 AC9: Android explains what happens to unused apps', () => {
+      expect(table.reminderWords.unused).toContain('a few months');
+      expect(table.reminderWords.unused).toContain('Settings');
+      expect(table.reminderWords.openSettings).toBe('Open Settings');
+    });
+
     it('US-83 AC9: the reminder words follow the iPhone', () => {
       const { toggle, settings, detail, sender, body } = table.reminderWords;
       const section = 'Reminders/RemindersSection.swift';

@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.reminders
 
 import android.content.Intent
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,19 +16,25 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.ui.DELETED
 import com.drstanfield.healthroadmap.ui.DeletePages
 import java.time.ZonedDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** US-83 AC9. Only Android's permission and alarm services are stood in for. */
+/** US-83 AC9. The real screens and store with a test delivery service. */
 class ReminderSwitchTest : DeletePages() {
     private var permission = Permission.Allowed
     @Volatile private var alarm: ZonedDateTime? = null
+    private var restrictions = Restrictions.Active
+    private var checking: () -> Unit = {}
     private val reminders = Reminders(object : Delivery {
-        override fun permission() = permission
+        override fun permission() = permission.also { checking() }
+        override fun restrictions() = restrictions
         override fun cancel() { alarm = null }
         override fun replace(next: ZonedDateTime?) { alarm = next }
         override fun post() = Unit
@@ -45,6 +52,42 @@ class ReminderSwitchTest : DeletePages() {
         runBlocking { store.resume() }
         about()
         waitFor(words.toggle)
+    }
+
+    @Test fun recreationDuringTheTapReleasesTheSwitch() {
+        open()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        checking = {
+            entered.countDown()
+            release.await(20, TimeUnit.SECONDS)
+        }
+        try {
+            tap(words.toggle)
+            assertTrue(entered.await(20, TimeUnit.SECONDS))
+            stage.activityRule.scenario.recreate()
+            draw()
+        } finally {
+            release.countDown()
+        }
+        runBlocking { store.remind() }
+        stage.waitUntil(20_000) { reminders.view.value.mode == ReminderMode.Off }
+        stage.onNodeWithText(words.toggle).assertIsEnabled().assertIsOff()
+        tap(words.toggle)
+        stage.waitUntil(20_000) { alarm != null }
+    }
+
+    @Test fun onlyActiveRestrictionsOnEnabledRemindersNeedSettings() {
+        open()
+        stage.onNodeWithText(words.unused).assertDoesNotExist()
+        tap(words.toggle)
+        waitFor(words.unused)
+        stage.onNodeWithText(words.openSettings).assertIsEnabled()
+        restrictions = Restrictions.None
+        runBlocking { store.resume() }
+        stage.onNodeWithText(words.unused).assertDoesNotExist()
+        stage.onNodeWithText(words.openSettings).assertDoesNotExist()
+        stage.onNodeWithText(words.toggle).assertIsOn()
     }
 
     @Test fun switchAndDelete() {

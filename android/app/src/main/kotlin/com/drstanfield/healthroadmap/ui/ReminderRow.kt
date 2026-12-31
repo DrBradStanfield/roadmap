@@ -28,9 +28,15 @@ import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent.*
 import com.drstanfield.healthroadmap.reminders.ReminderMode.Asking
 import com.drstanfield.healthroadmap.reminders.Reminders
+import com.drstanfield.healthroadmap.reminders.Restrictions
 import com.drstanfield.healthroadmap.reminders.notificationSettings
 import com.drstanfield.healthroadmap.reminders.permissionAsked
+import com.drstanfield.healthroadmap.reminders.unusedAppSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun reminderSwitch(store: RecordStore): (Boolean) -> Unit {
@@ -39,7 +45,7 @@ internal fun reminderSwitch(store: RecordStore): (Boolean) -> Unit {
     val reminders = store.reminders ?: return {}
     fun finish(granted: Boolean) {
         val ask = reminders.view.value.mode as? Asking ?: return
-        scope.launch { store.remind(Asked(ask.attempt, granted, null, ask.epoch, null)) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { store.remind(Asked(ask.attempt, granted, null, ask.epoch, null)) }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         context.permissionAsked()
@@ -47,8 +53,15 @@ internal fun reminderSwitch(store: RecordStore): (Boolean) -> Unit {
     }
     return { on ->
         scope.launch {
+            if (!on) return@launch store.remind(TappedOff)
             val attempt = System.nanoTime()
-            store.remind(if (on) TappedOn(attempt) else TappedOff)
+            try {
+                store.remind(TappedOn(attempt))
+            } catch (stopped: CancellationException) {
+                // The store still runs the tap after this activity loses its launcher.
+                withContext(NonCancellable) { store.remind(Asked(attempt, false, null, null, null)) }
+                throw stopped
+            }
             val state = reminders.view.value
             if ((state.mode as? Asking)?.attempt == attempt) when (state.permission) {
                 Permission.Allowed -> finish(true)
@@ -75,6 +88,10 @@ internal fun ReminderRow(reminders: Reminders, words: QuestionWords.Reminders, t
         }
         if (state.permission == Permission.Settings) {
             TextButton({ context.notificationSettings() }) { Text(words.settings) }
+        }
+        if (state.restrictions == Restrictions.Active) {
+            Quiet(words.unused)
+            TextButton({ context.unusedAppSettings() }) { Text(words.openSettings) }
         }
         state.items.forEach { Beside(it.label, it.dueText) }
         Quiet(words.detail)

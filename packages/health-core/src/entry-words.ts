@@ -63,9 +63,10 @@ export const PHONE_WORDS = {
   notConfirmed: 'This phone could not confirm that this was saved. Check it before you try again.',
 };
 
-/** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
 export const REMINDER_WORDS = {
   title: 'Reminders',
+  unused: 'Android may switch reminders off if you don’t open this app for a few months. You can turn this off in Settings.',
+  openSettings: 'Open Settings',
   toggle: 'Remind me when something is due',
   settings: 'Notifications are off in Android Settings. Turn them on',
   detail: 'Worked out on this phone from your record, with nothing sent anywhere. The lock screen says only that a check-up is due, never which one.',
@@ -73,6 +74,7 @@ export const REMINDER_WORDS = {
   body: 'A check-up is due. Open the app to see which.',
 };
 
+/** "Delete all my data" on Android covers the record and reminders on this phone. */
 export const ERASE_WORDS = {
   title: 'Delete all my data',
   detail: 'This deletes your health record and reminders on this phone.',

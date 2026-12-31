@@ -59,7 +59,7 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val rem
     )
 
     @Serializable
-    class Reminders(val title: String, val toggle: String, val settings: String, val detail: String, val sender: String, val body: String)
+    class Reminders(val title: String, val unused: String, val openSettings: String, val toggle: String, val settings: String, val detail: String, val sender: String, val body: String)
 
     @Serializable
     class Erase(

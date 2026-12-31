@@ -13,11 +13,19 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 
-internal class ReminderView(val mode: ReminderMode, val permission: Permission, val items: List<ReminderItem>) : Unprinted()
+internal class ReminderView(
+    val mode: ReminderMode,
+    val permission: Permission,
+    val items: List<ReminderItem>,
+    val restrictions: Restrictions = Restrictions.None,
+) : Unprinted()
 
 internal enum class Permission { Ask, Allowed, Settings }
 
+internal enum class Restrictions { None, Active }
+
 internal interface Delivery {
+    fun restrictions(): Restrictions = Restrictions.None
     fun permission(): Permission
     fun cancel()
     fun replace(next: ZonedDateTime?)
@@ -42,7 +50,7 @@ class Reminders internal constructor(private val delivery: Delivery) {
     internal fun erase(count: Long) {
         if (count <= erased) return
         erased = count
-        view.value = ReminderView(transition(view.value.mode, Erased).first, view.value.permission, emptyList())
+        view.value = ReminderView(transition(view.value.mode, Erased), view.value.permission, emptyList())
         cancel()
     }
 
@@ -53,19 +61,20 @@ class Reminders internal constructor(private val delivery: Delivery) {
         val permission = delivery.permission()
         val before = view.value.mode
         val epoch = answer?.eraseEpoch ?: header
-        val read = transition(transition(before, Compatible).first, Read(epoch)).first
+        val read = transition(transition(before, Compatible), Read(epoch))
         val next = when {
-            event == TappedOff -> transition(read, TappedOff).first
-            read.consent != saved?.epoch -> transition(read, Erased).first
+            event == TappedOff -> transition(read, TappedOff)
+            read.consent != saved?.epoch -> transition(read, Erased)
             event is Asked -> transition(read, event.copy(epoch = answer?.eraseEpoch,
-                granted = event.granted && permission == Permission.Allowed && event.askedAt == epoch)).first
-            event is TappedOn && answer != null -> transition(read, event.copy(epoch = epoch)).first
+                granted = event.granted && permission == Permission.Allowed && event.askedAt == epoch))
+            event is TappedOn && answer != null -> transition(read, event.copy(epoch = epoch))
             else -> read
         }
         if (next.consent == null && (saved != null || event == TappedOff)) {
             if (!file.clearReminders() && file.reminders() != null) return cancel()
         }
-        view.value = ReminderView(next, permission, answer?.upcoming.orEmpty())
+        val restrictions = if (next is On) delivery.restrictions() else Restrictions.None
+        view.value = ReminderView(next, permission, answer?.upcoming.orEmpty(), restrictions)
         if (answer == null || text == null || next.consent != answer.eraseEpoch) return cancel()
         deliver(file, answer, text, saved, permission, restore, now)
     }
@@ -80,7 +89,7 @@ class Reminders internal constructor(private val delivery: Delivery) {
         if (!file.keepReminders(Json.encodeToString(keep))) {
             if (saved == null) {
                 file.clearReminders()
-                view.value = ReminderView(transition(view.value.mode, TappedOff).first, permission, answer.upcoming)
+                view.value = ReminderView(transition(view.value.mode, TappedOff), permission, answer.upcoming)
             }
             return cancel()
         }
