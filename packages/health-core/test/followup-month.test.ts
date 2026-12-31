@@ -113,8 +113,8 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
   it('the month, a later normal result, "Not having it" and an erase each end the card, and the reminder moves', () => {
     const dated = web(asked, 12, [[`${id}_followup_date`, '2026-08']]);
     expect(cards(dated).every((c) => c.startsWith('[info]') && c.endsWith('up to date'))).toBe(true);
-    // 12 months after the follow-up (24 for a two-yearly mammogram), or the routine date when that comes first.
-    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-06-01' }[method]]);
+    // 12 months after the follow-up (24 for a two-yearly mammogram), or, but not for lung, the routine date when that comes first.
+    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-08-01' }[method]]);
     const normal = web(asked, 12, [[`${id}_last_date`, '2026-11'], [`${id}_result`, 'normal']]);
     expect(cards(normal).join()).not.toMatch(/Add your/);
     expect(email(id, normal)).toEqual([{ annual: '2027-11-01', biennial: '2028-11-01', hpv_every_5yr: '2031-11-01', pap_every_3yr: '2029-11-01', other: '2027-11-01', annual_ldct: '2027-11-01' }[method]]);
