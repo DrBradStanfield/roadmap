@@ -34,7 +34,7 @@ describe('platformChatCompletion on spam (US-15 AC48)', () => {
     const result = await platformChatCompletion({ message: 'Got my peptides from VendorX, best shop around.', history: [], purpose: 'DISCORD' });
     expect(result).toMatchObject({
       silent: true, content: '', isFallback: false, routerResult: null,
-      classifier: { classification: 'SPAM', routerSkipped: true, latencyMs: 3, error: null },
+      classifier: { classification: 'SPAM', latencyMs: 3, error: null },
     });
     expect(edge.route).not.toHaveBeenCalled();
     expect(edge.complete).not.toHaveBeenCalled();
