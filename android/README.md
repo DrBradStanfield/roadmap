@@ -127,7 +127,8 @@ Decode answers with `Json { ignoreUnknownKeys = true }`. An optional field is nu
 default, so an older engine that leaves it out still decodes; an open list of reasons is a string
 value class, so a reason a later engine adds still decodes.
 
-CI does not compile this Kotlin; its test checks structure only.
+CI compiles this Kotlin on a pull request that changes it (`android-compile`, which warns and holds no merge)
+and runs none of its tests.
 The contract types 54 of 68 door answers (25 of 32 required and 29 of 36 optional).
 The client reads the other 14 as JSON text.
 
