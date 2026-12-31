@@ -1,4 +1,3 @@
-// History must never break the chat.
 import { ConflictError } from './adapter';
 import {
   CHAT_HISTORY_MAX_CONVERSATIONS,
@@ -128,7 +127,7 @@ export class ChatSession {
     return new ChatSession(host, sync, (doc) => new SyncManager(host.store, ctx.deviceId, doc, opts), await sync.load(), null);
   }
 
-  /** `stored`: a fresh read of the store. True once it holds all of this copy (US-09 AC89). */
+  /** `stored`: a fresh read of the store. True once it holds all of this copy. */
   heldBy(stored: unknown): boolean {
     const ctx = contextOf(this.host);
     const held = migrateChatHistoryFile(stored, ctx);
@@ -170,11 +169,9 @@ export class ChatSession {
     isNew: boolean;
     userText: string;
     assistantText: string;
-    /** Server-issued assistant message id, when there is one. */
     assistantMessageId?: string | null;
     /** A fallback or refusal line: stored so the dedup never re-serves it after a reload. */
     isFallback?: boolean;
-    // 'left' means the user opened another conversation and the edits applied nowhere.
     notSaved?: 'left';
     // A new marker since the question blocks saving a conversation absent from storage.
     askedMarks?: readonly string[];
@@ -306,7 +303,6 @@ export class ChatSession {
     this.fenceSeen = fence;
   }
 
-  // A failed write leaves replies held.
   private async persist(deleted = false, erase?: MergeStep): Promise<'written' | 'closed' | 'empty'> {
     let held: string[] = [];
     const step: MergeStep = (merged, remote) => {

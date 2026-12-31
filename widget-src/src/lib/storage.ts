@@ -109,6 +109,7 @@ export interface LoadedData {
   medications: ApiMedication[];
   screenings: ApiScreening[];
   labEgfr: LabEgfr | null;
+  highPotassium?: true;
   psa: MirrorPsa | null;
 }
 
@@ -187,6 +188,7 @@ export function loadFromLocalStorage(): LoadedData | null {
       labEgfr: lab.labEgfrDate === undefined ? null
         : limit ? labEgfrFrom(limit.bound, lab.labEgfrDate, limit.comparator)
         : lab.labEgfr !== undefined ? labEgfrFrom(lab.labEgfr, lab.labEgfrDate) : null,
+      ...(data.highPotassium === true && { highPotassium: true as const }),
       // In this untrusted copy, null, empty strings and text mean no PSA, never zero.
       // Only literal true counts for raisedBefore.
       psa: data.psa && typeof data.psa.value === 'number' && Number.isFinite(data.psa.value) && isClinicalDay(data.psa.recordedAt)
@@ -399,7 +401,7 @@ export function loadGuestInputs(): (ChatContextPayload & ShownUnits) | null {
   const merged = mergeLongitudinalInputs(cached.inputs, rows);
   if (Object.keys(merged).length === 0) return null;
   const creatinine = rows.find(m => m.metricType === 'creatinine')?.recordedAt;
-  const inputs = withLabEgfr(merged, typeof creatinine === 'string' ? dayOf(creatinine) : null, cached.labEgfr, localDay(new Date()));
+  const inputs = withLabEgfr({ ...merged, ...(cached.highPotassium && { highPotassium: true as const }) }, typeof creatinine === 'string' ? dayOf(creatinine) : null, cached.labEgfr, localDay(new Date()));
   const unitOverrides = getJson<Record<string, UnitSystem>>(UNIT_OVERRIDES_KEY) ?? {}; // the server checks each one
   return { ...chatContextOf(inputs, chatUnitSystem(cached.inputs.unitSystem), cached.medications, cached.screenings, rows), unitOverrides };
 }

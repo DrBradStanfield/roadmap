@@ -64,7 +64,6 @@ const bandWord = '(normal|negative|borderline|indeterminate|equivocal|high|eleva
 const labelBefore = new RegExp(`^(?:\\(${bandWord}\\)|${bandWord}\\b)\\s*[:=]?\\s*`, 'i');
 const labelAfter = new RegExp(`\\s*(?:[([]${bandWord}[)\\]]|(?:[:=–-]\\s*|\\b)${bandWord})$`, 'i');
 
-/** One printed band. A value sits in it from `low` up to `high`. */
 function readBand(text: string, unit: string) {
   const found = text.match(labelBefore) ?? text.match(labelAfter);
   const range = (found ? text.replace(found[0], '') : text).trim().replace(/^[([](.*)[)\]]$/, '$1');

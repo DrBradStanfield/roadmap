@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as z from '../../../packages/health-core/src/zod-classic';
 import { emptyHeld, readOutcome } from './upload-read';
 import { checkLabImportQuota, labImport } from './upload-api';
+import { fakeClock, realClock, SILENT, SILENT_CASES } from '../testing/silent-server';
 import { labImportPageSchema, labImportRequestSchema } from '../../../packages/health-core/src/validation';
 
 const FILES = [{ fileName: 'a.pdf', pages: [{ type: 'image' as const, content: 'AAAA', mimeType: 'image/png' }] }];
@@ -121,6 +122,28 @@ describe('US-12 AC10: the quota preflight says why it refused', () => {
   it('a 200 that allows passes the remaining count through', async () => {
     stubFetch(() => jsonResponse({ allowed: true, remaining: 12 }));
     expect(await checkLabImportQuota()).toEqual({ allowed: true, remaining: 12 });
+  });
+});
+
+describe('US-12 AC10a: a silent limit check does not hold the upload', () => {
+  afterEach(realClock);
+  it.each(SILENT_CASES)('$kind, AbortSignal.timeout $hasTimeout: goes on at 10 s, as after a failed check', async ({ kind, hasTimeout }) => {
+    fakeClock(hasTimeout);
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => SILENT[kind](init)));
+    let quota: unknown = null;
+    void checkLabImportQuota().then((q) => { quota = q; });
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(quota).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(quota).toEqual({ allowed: true, remaining: 0 });
+  });
+
+  it('the limit still holds after 9 s', async () => {
+    fakeClock(true);
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => setTimeout(() => resolve(jsonResponse({ allowed: false, remaining: 0 })), 9_000))));
+    const quota = checkLabImportQuota();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await quota).toEqual({ allowed: false, remaining: 0, reason: 'quota' });
   });
 });
 

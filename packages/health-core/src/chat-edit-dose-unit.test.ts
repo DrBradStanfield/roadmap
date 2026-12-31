@@ -7,7 +7,7 @@
 // to ask the person.
 import { describe, expect, it } from 'vitest';
 import { medicationDoseAsk, parseProposedEdit, parseProposedEdits, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
-import { DOSE_UNIT_ASK, NOT_DAILY_ASK } from './chat-edit-dose';
+import { DOSE_UNIT_ASK, NOT_DAILY_ASK, TOTAL_ASK } from './chat-edit-dose';
 import { roadmapToolResults } from './run-roadmap';
 import { medicationsToInputs, rawDose } from './mappings';
 import { weightCascade } from './medication-cascades';
@@ -250,9 +250,9 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
   });
 
   it.each(['mg twice daily', 'mg 2x/day', 'mg 2x/d', 'mg bid', 'mg b.i.d.', 'mg tid', 'mg q12h', 'mg twice everyday', 'mg three times daily', 'mg two times a day', 'mg every 12 hours'])(
-    '"Rosuvastatin 5mg" in the name with "%s": the general answer asks, as with the number in its own field', (doseUnit) => {
-      asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit }, DOSE_UNIT_ASK);
-      asks(input('statin', 'rosuvastatin', 5, doseUnit), DOSE_UNIT_ASK);
+    '"Rosuvastatin 5mg" in the name with "%s": ask for the total, as with the number in its own field', (doseUnit) => {
+      asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit }, TOTAL_ASK);
+      asks(input('statin', 'rosuvastatin', 5, doseUnit), TOTAL_ASK);
     });
 
   it.each(['mg', 'MG', 'mg.', 'mcg', 'units', '', 'daily', 'mg daily', 'mg/d', 'mg everyday', 'mg once a day', 'mg every 24 hours'])(
@@ -273,12 +273,12 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
       asks(input('statin', 'rosuvastatin', 5000, unit));
       asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit: unit });
     }
-    asks(input('statin', 'rosuvastatin', 5, 'milli grams twice daily'), DOSE_UNIT_ASK);
+    asks(input('statin', 'rosuvastatin', 5, 'milli grams twice daily'), TOTAL_ASK);
   });
 
   it.each(['mg three times daily', 'mg two times a day'])('metformin 500 "%s" never saves without a question', (doseUnit) => {
-    asks(input('metformin', 'ir_500', 500, doseUnit), DOSE_UNIT_ASK);
-    asks({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit }, DOSE_UNIT_ASK);
+    asks(input('metformin', 'ir_500', 500, doseUnit), TOTAL_ASK);
+    asks({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit }, TOTAL_ASK);
   });
 
   it('micrograms a day convert as plain micrograms do', () => {
@@ -288,8 +288,14 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
     }
   });
 
-  it.each(['mg twice daily', 'mg 2x/day', 'mg bid', 'mg b.i.d.', 'g', 'units'])('rosuvastatin 5 "%s" is not called less than daily: the general answer asks; metformin saves', (unit) => {
-    asks(input('statin', 'rosuvastatin', 5, unit), DOSE_UNIT_ASK); // 5 mg twice a day is not 5 mg a day
+  it.each(['mg twice daily', 'mg 2x/day', 'mg bid', 'mg b.i.d.', 'mg tds', 'mg by mouth twice daily'])('US-67 AC2b: "%s" needs a confirmed total', doseUnit => {
+    expect(TOTAL_ASK).toMatch(/ask.*total.*never calculate/i);
+    asks(input('statin', 'rosuvastatin', 5, doseUnit), TOTAL_ASK);
+    asks({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit }, TOTAL_ASK);
+  });
+
+  it.each(['g', 'units'])('rosuvastatin 5 "%s" is not called less than daily: the general answer asks; metformin saves', (unit) => {
+    asks(input('statin', 'rosuvastatin', 5, unit), DOSE_UNIT_ASK);
     expect(round({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit: unit } as never)).toMatchObject({ ask: null, saved: [{ drugName: 'ir_500' }] });
   });
 

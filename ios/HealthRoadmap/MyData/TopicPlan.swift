@@ -11,12 +11,10 @@ enum HealthTopic: String, CaseIterable, Identifiable {
     /// The scroll id of the topic's heading, for the jump pills.
     var anchor: String { "topic.\(rawValue)" }
 
-    /// The jump pills (Brad, round 6): only these three, the same for every record; Screening in Cholesterol's
-    /// place (Brad 2026-12-09).
+    /// Keep the same three shortcuts for every record.
     static let pills: [HealthTopic] = [.bloodTests, .screening, .supplements]
 
-    /// The headings that carry "Upload labs" (US-73 AC14, Brad 2026-11-23), each with the event
-    /// that names it; nil for the rest. The web's list: health-core `UPLOAD_LABS_PLACEMENTS`.
+    /// Match health-core’s UPLOAD_LABS_PLACEMENTS on the web (US-73 AC14).
     var uploadLabsEvent: Analytics.Event? {
         switch self {
         case .weight: .uploadLabsWeight
@@ -104,7 +102,6 @@ struct HealthPage {
     /// In the engine's order (`myData.planRows`, health-core cholesterolRows).
     private(set) var lipids: [Lipid] = []
     private(set) var lipidColumn = ValueRow.Column([])
-    // Blood tests.
     private(set) var bloodTests: [MyData.Row] = []
     /// The lab tests, less the lab eGFR when it sits under creatinine.
     private(set) var labs: [MyData.Row] = []
@@ -203,7 +200,6 @@ struct HealthPage {
     /// A jump shortcut's word, the engine's; none without it.
     func shortcut(_ topic: HealthTopic) -> String { labels[topic.rawValue]?.shortcut ?? "" }
 
-    /// Every suggestion as the page holds it: in a card, and on a row.
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
         (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
          screenings.values.flatMap { $0 })
@@ -238,13 +234,11 @@ extension HealthPage {
 }
 
 extension MyData {
-    /// Every row My health holds: vitals, blood tests, PSA and the lab tests.
     var rows: [Row] { vitals + bloodTests + [psa] + (labTests ?? []) }
 
     /// The row with this id among `rows`; nil for none.
     func row(_ id: String?) -> Row? { rows.first { $0.id == id } }
 
-    /// The plan tiles a row's page shows, by key, as the engine sends them (`planRows.tilePages`).
     func tileKeys(for id: String) -> [String] { planRows?.value?.tilePages[id] ?? [] }
 }
 

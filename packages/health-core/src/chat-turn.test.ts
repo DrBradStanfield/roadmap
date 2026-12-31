@@ -577,6 +577,28 @@ describe('§3 Shown chat, list and load', () => {
       expect(state).toEqual({ ...S, list: { phase: 'read' }, conversations: [convB] });
       expect(effects).toEqual([]);
     });
+    // US-15 AC64b: the list was asked for before the reply made the thread.
+    describe('a thread a reply started while the list was being read', () => {
+      const send1 = (s: ChatState) => transition(transition({ ...s, list: reading(3) }, { ...SEND, nonce: 'n1' }).state, { type: 'done', turn: 1, now: T1, result: { ...RES, conversationId: 'N' } }).state;
+      const FIRST = initialChatState({ erase: 'E0', moving: 'none' });
+      const ids = (s: ChatState) => s.conversations.map((c) => c.id);
+      it('stays, first, when the list lacks it; the chat on screen does not move', () => {
+        const { state } = transition(send1(FIRST), E);
+        expect(ids(state)).toEqual(['N', 'B']);
+        expect(state.shown.id).toBe('N');
+      });
+      it('is listed once, as the list has it, when the list holds it', () => {
+        expect(transition(send1(FIRST), { ...E, conversations: [{ id: 'N', title: 'listed' }, convB] }).state.conversations).toEqual([{ id: 'N', title: 'listed' }, convB]);
+      });
+      it('stays when the person has opened a new chat before the list lands', () => {
+        expect(ids(step(send1(FIRST), { type: 'new-chat' }, E).state)).toEqual(['N', 'B']);
+      });
+      it('does not come back once deleted or erased', () => {
+        expect(ids(step(send1(FIRST), { type: 'thread-gone', id: 'N', tell: true }, E).state)).toEqual(['B']);
+        const erased = transition(send1(FIRST), { type: 'erase-shown', erase: 'E1', by: 'own' }).state;
+        expect(ids(transition(erased, { ...E, read: erased.seq.read }).state)).toEqual(['B']);
+      });
+    });
     it('list-landed r\' = r, null | conversations kept, the list failed (C26, US-15 AC64a)', () => {
       expect(transition({ ...S, list: reading(3) }, { ...E, conversations: null })).toEqual({ state: { ...S, list: { phase: 'failed' } }, effects: [] });
     });

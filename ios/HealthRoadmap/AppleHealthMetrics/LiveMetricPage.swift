@@ -20,7 +20,6 @@ struct LiveHealthPage: View {
 struct LiveMetricPage: View {
     let live: LiveHealth
     let metric: LiveMetric
-    /// The card's reading date.
     let reading: Date?
     let bands: Vo2MaxBands?
     @State private var range: LiveRange

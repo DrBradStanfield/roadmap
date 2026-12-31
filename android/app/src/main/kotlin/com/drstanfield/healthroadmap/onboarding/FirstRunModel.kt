@@ -1,0 +1,74 @@
+package com.drstanfield.healthroadmap.onboarding
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.StoreState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** Holds the first run and what is typed in it, in memory only. */
+class FirstRunModel(private val store: RecordStore, private val judge: Judge = { store.questions.judge(it) }) : ViewModel() {
+    // Snapshot state, not a flow: a text box needs its own text back at once, or fast typing loses letters.
+    var state: FirstRun by mutableStateOf(FirstRun.Deciding)
+        private set
+
+    init {
+        viewModelScope.launch {
+            val found = store.state.first { it == StoreState.NoRecord || it is StoreState.Open }
+            when {
+                found == StoreState.NoRecord -> send(FirstRunEvent.FoundNoRecord)
+                store.firstRunUnderWay() -> resume()
+                else -> send(FirstRunEvent.NothingToAsk)
+            }
+        }
+    }
+
+    fun send(event: FirstRunEvent) {
+        val (next, effect) = transition(state, event)
+        state = next
+        if (effect != null) viewModelScope.launch { carryOut(effect, (next as? FirstRun.Asking)?.question) }
+    }
+
+    private suspend fun carryOut(effect: FirstRunEffect, question: Question?) {
+        when (effect) {
+            FirstRunEffect.Create -> create()
+            is FirstRunEffect.Ask -> when (val came = store.carryOut(effect.effect, question ?: return, judge)) {
+                is QuestionEvent.Saved -> send(FirstRunEvent.Landed(store.questions.plan(came.record), came.record))
+                else -> send(FirstRunEvent.Asked(came))
+            }
+            FirstRunEffect.Finish -> if (store.endFirstRun()) {
+                send(FirstRunEvent.Finished)
+            } else {
+                question?.let { send(FirstRunEvent.Asked(QuestionEvent.Failed(SharedWords.NOT_SAVED, store.open ?: it.record))) }
+            }
+        }
+    }
+
+    /** The mark comes first, so a stop between the two leaves no record without its questions. */
+    private suspend fun create() {
+        val made = if (store.beginFirstRun()) store.create() else SaveResult.NotSaved()
+        when (made) {
+            SaveResult.Saved, SaveResult.NotConfirmed -> resume()
+            is SaveResult.Refused -> send(FirstRunEvent.NotStarted(made.words))
+            is SaveResult.NotSaved -> send(FirstRunEvent.NotStarted(SharedWords.NOT_SAVED))
+        }
+    }
+
+    /** The mark can outlive the last answer, so the record says whether anything is left to ask. */
+    private suspend fun resume() {
+        val record = store.open ?: return send(FirstRunEvent.NotPlanned)
+        val plan = store.questions.plan(record) ?: return send(FirstRunEvent.NotPlanned)
+        if (plan.needsFlow == false && record.weight != null) {
+            store.endFirstRun()
+            send(FirstRunEvent.NothingToAsk)
+        } else {
+            send(FirstRunEvent.Planned(plan, record, store.questions.draft(record)))
+        }
+    }
+}

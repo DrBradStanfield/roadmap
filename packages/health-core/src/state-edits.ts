@@ -15,7 +15,6 @@ import type { FileMedication, FileScreenings, FileSupplement, HistoryChangeType,
 export interface StateEditResult {
   // The file passed in is never mutated.
   file: RoadmapFile;
-  // Null when the save changed nothing that counts.
   changeType: HistoryChangeType | null;
 }
 

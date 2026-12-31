@@ -17,7 +17,6 @@ export interface PlanFromInputs {
   screenings: ScreeningInputs;
   // All active measurements for dated lipids and the newest usable saved PSA.
   psaRows: readonly ApiMeasurement[];
-  // Per-metric display units.
   unitOverrides?: Partial<Record<MetricType, UnitSystem>>;
   // One instant for validation, cards and screening questions.
   now: Date;
