@@ -6,7 +6,6 @@ export interface InboxSource {
   connected(): boolean;
   /** The record's own answer, known offline too. */
   setting(): boolean | null | undefined;
-  /** True once the record holds everything saved here and in the cloud. */
   refresh(): Promise<boolean>;
   identify(): Promise<string | null>;
 }

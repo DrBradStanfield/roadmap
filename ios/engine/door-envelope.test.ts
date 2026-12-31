@@ -49,6 +49,9 @@ const CALLS: Record<string, unknown[]> = {
   onboardingPlanJson: [JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: '2026-10-01', today: '2026-10-21', healthAsked: true, onlyMissing: false, fromHealth: ['sex'] })],
   moveTestJson: [JSON.stringify({ kind: 'eligible', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', units: 'si', lpaUnit: 'nmol/L' })],
   removeValueJson: [JSON.stringify({ kind: 'offer', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', metric: 'ldl', dates: {} })],
+  // US-83 AC5
+  typedEntryJson: [JSON.stringify({ kind: 'add', text: '72', metric: 'weight', editing: false, day: '2026-10-20', epoch: 0, units: 'si', lpaUnit: 'nmol/L', choices: {} })],
+  onboardingAnswerJson: [JSON.stringify({ step: 'sex', sex: 'male', saved: null })],
   otherUnitJson: ['ldl', '130', 'si'],
   bpSysAdvance: ['120', ''],
   supplementDoseSaveJson: [JSON.stringify({ text: '5', stored: null, shown: '' })],

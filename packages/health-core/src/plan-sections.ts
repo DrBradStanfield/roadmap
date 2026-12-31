@@ -82,9 +82,8 @@ export function planSections(suggestions: Suggestion[]): PlanSection[] {
 
 export type TopicId = 'weight' | 'sleep' | 'fitness' | 'bloodPressure' | 'cholesterol' | 'screening' | 'skin' | 'bloodTests' | 'supplements' | 'other';
 
-/** One colour of a topic, its band or its tint. */
 export interface TopicBand { light: string; dark: string }
-/** Behind a topic's cards on My health, on every client. Red means status only, so a red topic's band is neutral. A warm band turns brown in dark mode, so it takes a cool colour there. */
+/** Red signals status only. Cool bands avoid brown in dark mode. */
 const BANDS = {
   purple: { light: '#F3E8FB', dark: '#150C1B' }, blue: { light: '#E1F1F9', dark: '#07151C' }, peachEmerald: { light: '#FDEADE', dark: '#04190F' }, peachPlum: { light: '#FDEADE', dark: '#190B1D' },
   amberAqua: { light: '#FDF2DA', dark: '#041A1C' }, indigo: { light: '#E9EAFB', dark: '#0E0E1E' }, green: { light: '#E5F5E8', dark: '#08170C' },

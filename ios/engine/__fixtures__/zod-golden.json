@@ -7885,6 +7885,86 @@
    "whole:object returned \"accepted\""
   ]
  },
+ "checkArgs.typedEntryJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw typedEntryJson: ask is not the contract's type",
+   "0/0:null threw typedEntryJson: ask is not the contract's type",
+   "0/0:undefined threw typedEntryJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw typedEntryJson: ask is not the contract's type",
+   "0/0:minus threw typedEntryJson: ask is not the contract's type",
+   "0/0:half threw typedEntryJson: ask is not the contract's type",
+   "0/0:huge threw typedEntryJson: ask is not the contract's type",
+   "0/0:nan threw typedEntryJson: ask is not the contract's type",
+   "0/0:inf threw typedEntryJson: ask is not the contract's type",
+   "0/0:true threw typedEntryJson: ask is not the contract's type",
+   "0/0:array threw typedEntryJson: ask is not the contract's type",
+   "0/0:object threw typedEntryJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw typedEntryJson: ask is not the contract's type",
+   "whole:null threw typedEntryJson: ask is not the contract's type",
+   "whole:string threw typedEntryJson: ask is not the contract's type",
+   "whole:number threw typedEntryJson: ask is not the contract's type",
+   "whole:array threw typedEntryJson: ask is not the contract's type",
+   "whole:object threw typedEntryJson: ask is not the contract's type"
+  ]
+ },
+ "checkArgs.onboardingAnswerJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:null threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:undefined threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:minus threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:half threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:huge threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:nan threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:inf threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:true threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:array threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:object threw onboardingAnswerJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw onboardingAnswerJson: ask is not the contract's type",
+   "whole:null threw onboardingAnswerJson: ask is not the contract's type",
+   "whole:string threw onboardingAnswerJson: ask is not the contract's type",
+   "whole:number threw onboardingAnswerJson: ask is not the contract's type",
+   "whole:array threw onboardingAnswerJson: ask is not the contract's type",
+   "whole:object threw onboardingAnswerJson: ask is not the contract's type"
+  ]
+ },
  "checkArgs.onboardingPlanJson": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",

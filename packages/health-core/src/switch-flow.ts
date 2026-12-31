@@ -1,6 +1,5 @@
 import type { StorageBackendId } from './adapter';
 
-/** The picker step a move started from, shown when reopened. */
 export type MoveStep = 'list' | 'github' | 'self-host' | 'log-off';
 
 export type SwitchTarget = Exclude<StorageBackendId, 'file' | 'memory'>;
@@ -30,7 +29,7 @@ export type SwitchEvent =
   | { type: 'clearError' }
   | { type: 'restored' } // browser back-forward cache showed the page again
   | { type: 'reopened' }
-  | { type: 'stayed'; run: number }; // Still here after the hand-off timeout. A stopped load gives no signal.
+  | { type: 'stayed'; run: number }; // A stopped load gives no signal.
 
 export function stepOf(state: SwitchFlow): MoveStep | null {
   if (state.kind === 'idle') return null;

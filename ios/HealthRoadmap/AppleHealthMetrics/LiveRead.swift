@@ -4,7 +4,6 @@ import Foundation
 struct ReadFor: Equatable {
     let wakes: Int
     let shows: Int
-    /// The metric's history removals.
     var removals = 0
 }
 

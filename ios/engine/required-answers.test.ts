@@ -1,3 +1,4 @@
+import { cases as layoutCases, splitCards } from './health-layout.test-helpers';
 import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -197,6 +198,11 @@ async function sentFields(): Promise<Set<string>> {
   };
   for (const row of rows) for (const door of ['screenJson', 'historyJson', 'chatEditsJson', 'remindersJson'] as const) {
     walk((schema.doors[door] as { result: WireType }).result, JSON.parse(row[door]));
+  }
+  walk(schema.doors.screenJson.result!, DOORS.screenJson.result.parse(splitCards()));
+  for (const record of [...Object.values(layoutCases), records.conventional, full]) {
+    const value = JSON.parse(entry.screenJson(JSON.stringify(record), now, deviceId, '{}', true, 'USA', true));
+    walk(schema.doors.screenJson.result!, DOORS.screenJson.result.parse(value));
   }
   const check = (name: keyof typeof readerAnswers, json: string) => {
     const value = JSON.parse(json);

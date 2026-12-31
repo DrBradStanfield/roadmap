@@ -255,6 +255,15 @@ The form is the onboarding (US-62 AC13). `computeFormStage(inputs, saved)` in `m
 
 Pulsing `.field-attention` CSS class highlights the next field to fill. Once open on a record the whole form stays open while an answer is retyped; an erase starts the onboarding again.
 
+## Adding New Screening Types (silent-data-loss checklist)
+
+1 `types.ts` ScreeningInputs (the file's `FileScreenings` is built from it) · 2 `upsert-schemas.ts` SCREENING_KEYS
+and `screening-inputs.ts` screeningsToInputs · 3 the published `docs/health-roadmap-file.schema.json` FileScreenings key
+· 4 its row in `screening-rules.ts` and `suggestions-screening.ts` logic · 5 questions: that row plus `input-form.ts`
+(screeningForm gates, screeningWrites clears) build them once; the web (`ScreeningQuestions.tsx`, `BoneDensity.tsx`)
+and the iPhone engine draw what they are given, so only a new field kind touches UI code · 6 `mappings.test.ts`
+round-trip test. Miss a step = the value silently fails to round-trip.
+
 ## API Endpoints
 
 **There are NO health-data CRUD endpoints in v2.** Measurements, profile, medications and supplements read and write the user's local file via `RoadmapStore`, never the server. Auth per route is also in the routes table above.
@@ -286,6 +295,8 @@ Pulsing `.field-attention` CSS class highlights the next field to fill. Once ope
 **Email (Resend)**: `email.server.ts` sends welcome + reminder emails. The v1 welcome triggers (sync-embed / first server measurement save) are retired with the CRUD API; welcome/transactional email in v2 is tied to the reminder-opt-in path. Env: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`. (HIPAA-aware: no health *values* in emails.)
 
 **Reminder emails (v2)**: The browser computes the user's reminder schedule from their local file and opts in via `POST api/reminders-v2`, which stores `{ email, provider, token, schedule, last_sent }` in `reminder_optin_v2`. A daily cron (`reminder-v2-cron.server.ts`, batches of 50, health-tool-app only: `RUN_SHARED_CRONS`) reads due items and sends consolidated reminders; the server is a "dumb scheduler" (no health data, no per-category preference table). Unsubscribe is the token link. (The v1 `reminder_preferences`/`reminder_log` tables + their cron are deleted.)
+
+**Clarity**: read it through its MCP server, at most 10 calls a day.
 
 **Audit logging**: Operational writes logged to `audit_logs` via `logAudit()` (anonymized; no health values).
 

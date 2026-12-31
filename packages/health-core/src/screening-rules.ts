@@ -383,7 +383,7 @@ export const followupStarted = (status: unknown): boolean => status === 'schedul
 /** Breast, cervical and lung. After a completed follow-up colorectal asks the result again instead. */
 export const asksEachResult = (r: ScreeningRule): boolean => !!r.newAbnormalRestarts && r.id !== 'colorectal';
 
-/** Is this follow-up answer about one test, so that a later test asks again? A booking is, for all five screenings (Dr Brad's rule). */
+/** Dr Brad treats a booking as specific to one test for all five screenings. */
 export const followupPerTest = (r: ScreeningRule, status: unknown): boolean => status === 'scheduled' || (status === 'completed' && asksEachResult(r));
 
 export function readScreening(scr: ScreeningInputs, key: string): string {
