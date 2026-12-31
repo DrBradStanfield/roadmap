@@ -1,6 +1,6 @@
 // US-31 AC8f: a write after an erase clears this record's own older temporary files.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chmodSync, existsSync, futimesSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, futimesSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROADMAP_FILE_NAME } from './adapter';
@@ -61,6 +61,14 @@ describe('US-31 AC8f: temporary files and the erase', () => {
     const old = beside(temp(), JSON.stringify(record(0)));
     await save(1);
     expect(existsSync(old)).toBe(false);
+  });
+
+  it('leaves a folder at a temporary name, and the save has no warning', async () => {
+    const folder = join(dir, temp());
+    mkdirSync(folder);
+    utimesSync(folder, new Date('2026-08-01T09:00:00Z'), new Date('2026-08-01T09:00:00Z'));
+    expect(await save(1)).not.toHaveProperty('warning');
+    expect(existsSync(folder)).toBe(true);
   });
 
   it('keeps a temporary file written since this save took its lock', async () => {
