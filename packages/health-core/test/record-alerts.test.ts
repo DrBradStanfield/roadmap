@@ -48,6 +48,14 @@ describe.each(screenCallers(NOW, 'alerts'))('$name (US-73 AC31)', ({ draw }) => 
     expect(planned.alerts).toEqual(screen.alerts);
   });
 
+  it('US-73 AC31 dates only the pressure card from the saved pair, however old', () => {
+    const file = bleeding(withBp(woman(), 186, 122));
+    for (const row of file.measurements) if (row.metricType.endsWith('_bp')) row.recordedAt = '2024-03-03';
+    const [pressure, report] = shown(file).alerts!;
+    expect(pressure.readingDate).toBe('Reading from 3 March 2024');
+    expect(report).not.toHaveProperty('readingDate');
+  });
+
   it('a corrected reading clears the card', () => {
     let file = withBp(woman(), 186, 80);
     expect(ids(file)).toEqual([CRISIS]);

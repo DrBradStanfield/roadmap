@@ -21,6 +21,7 @@ struct SafetyCard: View {
                     .foregroundStyle(tint)
                 }
                 SuggestionTitle(title: card.title).accessibilityAddTraits(.isHeader)
+                if let date = card.readingDate { Text(date).font(.subheadline).foregroundStyle(.secondary) }
                 Text(card.description).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .contain)

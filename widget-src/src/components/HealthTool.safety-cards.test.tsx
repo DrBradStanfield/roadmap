@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // US-73 AC31: the two safety cards, above every topic of My health. Synthetic records only.
-import { expect, it, vi } from 'vitest';
+import { useLayoutEffect } from 'react';
+import { SafetyCards } from './SafetyCards';
+import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { flushRoadmapStore, getShownErase, saveScreening } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
@@ -37,6 +39,8 @@ async function show(pressure: [number, number], { bleeding = false, heightCm = 1
 it('draws both under the page title and above the first topic, each once, with its words', async () => {
   const { view, regions, titles } = await show([186, 122], { bleeding: true });
   expect(titles).toEqual([CRISIS, BLEEDING]);
+  expect(within(regions[0]).getByText('Reading from 12 October 2026')).toBeTruthy();
+  expect(within(regions[1]).queryByText(/^Reading from/)).toBeNull();
   expect(view.getAllByText(CRISIS)).toHaveLength(1);
   expect(view.getAllByText(BLEEDING)).toHaveLength(1);
   const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -82,4 +86,40 @@ it('no class, id or attribute in or around the cards says what they are, because
       expect(`${name}=${value}`).not.toMatch(/safety|alert|urgent|crisis|bleed|bp-|screening|endometrial|warning|danger|error/i);
     }
   }
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+const card = { id: 'one', category: 'general', priority: 'urgent', title: 'One', description: 'Text' } as const;
+
+it('US-73 AC31 stops once before the parent layout effect, even after a remount', () => {
+  const calls: string[] = [];
+  const clarity = vi.fn((command: string) => calls.push(command));
+  vi.stubGlobal('clarity', clarity);
+  function Page({ visible }: { visible: boolean }) {
+    useLayoutEffect(() => { if (document.querySelector('.mh-lead')) calls.push('layout'); });
+    return <SafetyCards cards={visible ? [card] : []}/>;
+  }
+  const page = render(<Page visible={false}/>);
+  expect(calls).toEqual([]);
+  page.rerender(<Page visible/>);
+  page.unmount();
+  render(<Page visible/>);
+  expect(calls).toEqual(['stop', 'layout', 'layout']);
+  expect(clarity.mock.calls).toEqual([['stop']]);
+});
+
+it.each([false, true])('US-73 AC31 blocks a late start with a pending loader %s', (pending) => {
+  const queue: string[] = [];
+  vi.stubGlobal('clarity', pending ? Object.assign((command: string) => queue.push(command), { q: queue }) : undefined);
+  render(<SafetyCards cards={[card]}/>).unmount();
+  const late = vi.fn();
+  const page = window as unknown as { clarity: ((command: string) => void) & { q?: string[] } };
+  page.clarity.q ??= [];
+  page.clarity.q.unshift('start');
+  const pendingCommands = page.clarity.q;
+  page.clarity = late;
+  pendingCommands.forEach(late);
+  page.clarity('start');
+  expect(late).not.toHaveBeenCalled();
 });

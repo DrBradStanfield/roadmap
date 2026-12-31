@@ -1,13 +1,27 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect } from 'react';
 import { evidenceHeading, PRIORITY_WORDS } from '@roadmap/health-core/plan-card-words';
 import type { Suggestion } from '@roadmap/health-core/types';
 import { trackProductEvent } from '../lib/server-api';
 import { Chevron } from './icons';
 import { CardEvidence, useOpenEvidence } from './PlanCards';
 
+// The storefront queues commands until its async script replaces window.clarity.
+// Discard a pending start and keep later assignments from installing a recorder.
+// A late tag can prepend a start to .q before replacing the function.
+const stopped = Object.defineProperty(() => {}, 'q', { get: () => [], set: () => {} });
+function stopRecording() {
+  const page = window as Window & { clarity?: (command: string) => void };
+  if (page.clarity === stopped) return;
+  try { page.clarity?.('stop'); } catch { /* A broken recorder must not hide the cards. */ }
+  try {
+    Object.defineProperty(page, 'clarity', { configurable: true, get: () => stopped, set: stopped });
+  } catch { /* A host may have locked the global. */ }
+}
+
 /** The screen's `alerts`, above every topic (US-73 AC31). The iPhone's twin is SafetyCard.swift.
  *  Clarity records classes, ids and attributes even on masked text, so none here says what the cards are. */
 export function SafetyCards({ cards }: { cards: readonly Suggestion[] | undefined }) {
+  useLayoutEffect(() => { if (cards?.length) stopRecording(); }, [cards]);
   if (!cards?.length) return null;
   return <div className="mh-lead">{cards.map(card => <SafetyCard key={card.id} card={card}/>)}</div>;
 }
@@ -24,6 +38,7 @@ function SafetyCard({ card }: { card: Suggestion }) {
         {PRIORITY_WORDS[card.priority]}
       </p>
       <h3 id={id} className="suggestion-title">{card.title}</h3>
+      {card.readingDate && <p className="suggestion-desc">{card.readingDate}</p>}
       <p className="suggestion-desc">{card.description}</p>
       {/* The event carries its name alone: never which card. */}
       <button type="button" className="suggestion-head" aria-expanded={open} aria-describedby={id}

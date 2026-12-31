@@ -93,7 +93,7 @@ export const EXCLUDED_TEXT = [
 export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dulaglutide'];
 
 /** The two safety cards My health shows above its topics (Brad, 2026-12-31), and their ids in the bundle's text. */
-export const SCREEN_ALERT_INPUTS = ['bp-crisis.ts', 'record-alerts.ts', 'screening-bleeding.ts'];
+export const SCREEN_ALERT_INPUTS = ['bp-crisis.ts', 'month-label.ts', 'record-alerts.ts', 'screening-bleeding.ts'];
 export const SCREEN_ALERT_TEXT = ['"bp-crisis"', '"screening-endometrial-bleeding"'];
 
 /** Shared screen reads used by the iPhone in addition to the record plan itself. */

@@ -141,7 +141,8 @@ describe('US-73 AC31: My health\'s safety cards are the full plan\'s two, word f
       const plan = planned(file);
       if (!plan) continue;
       const shown = alerts(file);
-      expect(shown, name).toEqual(plan.filter((s) => SAFETY.includes(s.id)));
+      expect(shown, name).toEqual(plan.filter((s) => SAFETY.includes(s.id)).map((s) =>
+        s.id === 'bp-crisis' ? { ...s, readingDate: expect.stringMatching(/^Reading from /) } : s));
       shown.forEach((s) => seen.add(s.id));
     }
     expect([...seen].sort()).toEqual(SAFETY);

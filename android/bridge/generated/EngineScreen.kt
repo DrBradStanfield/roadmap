@@ -414,7 +414,8 @@ data class Suggestion(
     val alcoholQuestion: AlcoholWords? = null,
     val authority: String? = null,
     val plain: Boolean? = null,
-    val figure: CardFigure? = null
+    val figure: CardFigure? = null,
+    val readingDate: String? = null
 )
 
 @Serializable

@@ -57,6 +57,8 @@ final class SafetyCardTests: XCTestCase {
 
         let both = try drawn(record { set(186, 122, in: &$0); bleeds(&$0) })
         XCTAssertEqual(both.alerts.map(\.id), ["bp-crisis", "screening-endometrial-bleeding"])
+        XCTAssertTrue(both.alerts.first?.readingDate?.hasPrefix("Reading from ") == true)
+        XCTAssertNil(both.alerts.last?.readingDate)
         XCTAssertEqual(both.alerts.map(\.priority), ["urgent", "urgent"])
         XCTAssertTrue(both.alerts.allSatisfy(\.hasEvidence))
     }
