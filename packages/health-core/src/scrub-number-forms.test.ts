@@ -91,8 +91,8 @@ describe.each(COPIES)('US-09 AC7n: the text scrub reads Arabic and Persian digit
     }
   });
 
-  it('a text read again in ASCII digits is no shorter', () => {
-    for (const long of ['\u0669\u0663\u0663 mg/L then', '\u0669 mg/g creatinine then'].map((head) => head.padEnd(204, 'x'))) {
+  it('a text read again in ASCII digits, or with a long number before a spaced unit, is no shorter', () => {
+    for (const long of ['\u0669\u0663\u0663 mg/L then', '\u0669 mg/g creatinine then', '4.987654321987654321 x10^9 / L WBC then'].map((head) => head.padEnd(204, 'x'))) {
       expect(lastScrub(long)).not.toMatch(/9/);
       expect(lastScrub(long).length).toBeGreaterThanOrEqual(204);
     }
