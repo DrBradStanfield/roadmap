@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 
 // route-helpers.server.ts imports shopify.server.ts, which boots the whole
 // Shopify app (env validation + a live Postgres session-storage connection) at
@@ -19,6 +19,7 @@ beforeAll(() => {
   savedSecret = process.env.SHOPIFY_API_SECRET;
   process.env.SHOPIFY_API_SECRET = TEST_PROXY_SECRET;
 });
+beforeEach(() => { mocks.getOrCreateSupabaseUser.mockClear(); });
 afterAll(() => {
   process.env.SHOPIFY_API_SECRET = savedSecret;
 });
