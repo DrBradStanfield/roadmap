@@ -34,6 +34,8 @@ export const BLOOD_TEST_WORDS = {
 
 export const MEDICINE_WORDS = {
   status: 'Status', medicine: 'Medicine', dose: 'Dose', other: 'Other', notSure: 'Not sure',
+  // An order, not the iPhone's "Records": TalkBack says "Double tap to" first.
+  record: 'Record this medicine', change: 'Change this medicine',
   statuses: { notTaking: 'Not taking', taking: 'Taking', notTolerated: 'Not tolerated' },
 };
 
@@ -41,6 +43,13 @@ export const SCREENING_WORDS = {
   add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
   next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',
   removeTest: 'Remove this test', removeTitle: 'Remove this test?', remove: 'Remove',
+};
+
+/** Android alone says these: where the record is kept, `SyncStatusText.swift`'s words with "phone" for "iPhone", and what a save that reached the file but not surely the disk says. */
+export const PHONE_WORDS = {
+  place: 'On this phone only',
+  placeDetail: 'Saved only on this phone and left out of its backups.',
+  notConfirmed: 'This phone could not confirm that this was saved. Check it before you try again.',
 };
 
 /** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */

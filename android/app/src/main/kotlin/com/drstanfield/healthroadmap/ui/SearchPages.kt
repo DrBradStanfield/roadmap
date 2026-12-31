@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -69,7 +70,7 @@ fun TestSearchPage(search: TestSearch, controls: ValueControls) {
     }
 }
 
-/** Words as they are typed. */
+/** Words as they are typed. The box itself says the placeholder to TalkBack, empty or filled. */
 @Composable
 fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default, type: (String) -> Unit) {
     var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -81,7 +82,7 @@ fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: Ke
         },
         modifier.semantics { contentDescription = placeholder },
         textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = { Text(placeholder) },
+        placeholder = { Text(placeholder, Modifier.clearAndSetSemantics {}) },
         singleLine = true,
         keyboardOptions = keyboard,
         shape = RoundedCornerShape(14.dp),

@@ -66,6 +66,9 @@ class SharedRulesTest {
     }
 
     @Test
+    fun theWordsForASaveThatWasNotConfirmedAreHealthCores() = assertTrue(source("entry-words.ts").contains("notConfirmed: '${SharedWords.NOT_CONFIRMED}'"))
+
+    @Test
     fun theWordsOfTheWelcomeAndAboutYouAreTheIPhones() {
         fun phone(name: String) = File("../../ios/HealthRoadmap/$name").readText()
         val welcome = phone("App/WelcomeView.swift")

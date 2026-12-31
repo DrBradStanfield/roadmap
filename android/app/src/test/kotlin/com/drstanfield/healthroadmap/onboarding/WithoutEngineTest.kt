@@ -48,6 +48,6 @@ class WithoutEngineTest {
             val came = store.carryOut(EntryEffect.SaveAnswer, question) { good.copy(editJson = json) }
             assertEquals(json, EntryEvent.Failed(SharedWords.NOT_SAVED, null), came)
         }
-        assertEquals("no edit at all", EntryEvent.Saved(null), store.carryOut(EntryEffect.SaveAnswer, question) { good.copy(editJson = null) })
+        assertEquals("no edit, and no open record that could hold the answer", EntryEvent.Failed(SharedWords.DID_NOT_LOAD_DETAIL, null), store.carryOut(EntryEffect.SaveAnswer, question) { good.copy(editJson = null) })
     }
 }
