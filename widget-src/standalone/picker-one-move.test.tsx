@@ -71,9 +71,9 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  localStorage.clear(); // before the page loads: it keeps the log-off id it finds
   vi.resetModules();
   ({ BackendPickerModal } = await import('./backend-picker'));
-  localStorage.clear();
   localStorage.setItem(BACKEND_KEY, 'dropbox');
   localStorage.setItem(DROPBOX_TOKENS, JSON.stringify({
     accessToken: 'sl.SYNTHETIC_ACCESS', refreshToken: 'SYNTHETIC_REFRESH', expiresAt: Date.now() + 3_600_000,
