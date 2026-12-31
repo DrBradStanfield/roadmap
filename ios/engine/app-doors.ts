@@ -14,7 +14,9 @@ export function chatContextJson(recordJson: string, nowIso: string, deviceId: st
   const file = readView(recordJson, nowIso, deviceId);
   const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
   const dated = currentValueRows(file);
-  return JSON.stringify(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings, file.screeningHistory), dated));
+  // Installed apps strip keys they do not know. labEgfrOutdated already closes the same advice.
+  const { highPotassium: _sent, ...context } = chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings, file.screeningHistory), dated);
+  return JSON.stringify(context);
 }
 
 // Swift reads and saves the file. Keep the device path in memory so it settles before Swift asks.

@@ -67,6 +67,7 @@ export const healthInputSchema = z.object({
   labEgfr: z.optional(z.number().check(z.gte(1, 'eGFR must be at least 1 mL/min/1.73m²'), z.lte(200, 'eGFR must be at most 200 mL/min/1.73m²'))),
   labEgfrDate: z.optional(z.string().check(z.regex(ISO_DATE, 'eGFR date must be YYYY-MM-DD'))),
   labEgfrOutdated: z.optional(z.literal(true)),
+  highPotassium: z.optional(z.literal(true)),
   alcohol: z.optional(z.enum(ALCOHOL_ANSWERS)),
 });
 

@@ -29,6 +29,8 @@ export function chatContextOf(
   for (const field of Object.keys(inputs.limits ?? {})) delete sent[field];
   // The server reads the day from measurementHistory so the phone needn't allow this key.
   delete sent.creatinineDay;
+  // The phones' chat sends this key, which closes the same advice, in place of highPotassium.
+  if (inputs.highPotassium) sent.labEgfrOutdated = true;
   return {
     ...(sent as Partial<HealthInputs>),
     unitSystem,

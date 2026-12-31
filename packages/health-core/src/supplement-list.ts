@@ -129,11 +129,11 @@ export function savedKeyFor(row: Pick<SupplementMenuRow, 'key' | 'name' | 'title
 
 /** Use the potassium gate's eGFR.
  *  potassiumMedicine includes current medicines and active supplements named in the warning. */
-export interface DrinkWarningRecord { eGFR: number | undefined; potassiumMedicine: boolean }
+export interface DrinkWarningRecord { eGFR: number | undefined; potassiumMedicine: boolean; highPotassium?: boolean }
 
 // Hide the drink below the potassium gate’s eGFR threshold of 45, even if outdated.
-export function drinkWarningApplies({ eGFR, potassiumMedicine }: DrinkWarningRecord): boolean {
-  return potassiumMedicine || (eGFR !== undefined && eGFR < EGFR_THRESHOLDS.mildlyDecreased);
+export function drinkWarningApplies({ eGFR, potassiumMedicine, highPotassium }: DrinkWarningRecord): boolean {
+  return potassiumMedicine || !!highPotassium || (eGFR !== undefined && eGFR < EGFR_THRESHOLDS.mildlyDecreased);
 }
 
 export function shownSupplements(menu: SupplementMenu, records: readonly SupplementRecordRow[]): ShownSupplements {
