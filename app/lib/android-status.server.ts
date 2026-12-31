@@ -37,7 +37,8 @@ export function statusCache() {
       }
       try {
         const next = await pending;
-        if (next && (!cached || next.issued >= cached.issued)) cached = next;
+        // An older copy never replaces a newer one. It still counts as read, since Google's caches differ.
+        if (next) cached = cached && cached.issued > next.issued ? { ...cached, read: next.read } : next;
       } catch { /* An earlier list serves until it is too old. */ }
     }
     if (!cached || !within(cached.issued, MAX_AGE_MS)) throw new Error('status');

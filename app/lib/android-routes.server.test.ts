@@ -227,6 +227,32 @@ it('US-84 AC2 rereads the list hourly, serves an earlier one through an outage f
   expect(mock.download).toHaveBeenCalledTimes(3);
 });
 
+it('US-84 AC2 an older copy of the list never replaces a newer one, and is not asked for again within the hour', async () => {
+  const listed = async (serial: string, age: number) => {
+    const res = status({ [serial]: { status: 'REVOKED' } });
+    res.headers.set('age', String(age));
+    mock.download.mockResolvedValueOnce(res);
+    return [...await cache()];
+  };
+  expect(await listed('aa', 0)).toEqual(['aa']);
+  vi.setSystemTime(now + 3600_000);
+  expect(await listed('bb', 7200)).toEqual(['aa']);
+  vi.setSystemTime(now + 3600_000 + 60_000);
+  expect([...await cache()]).toEqual(['aa']);
+  expect(mock.download).toHaveBeenCalledTimes(2);
+});
+
+it('US-84 AC2 a list that turns two days old within the hour is read again', async () => {
+  const old = status();
+  old.headers.set('age', String(2 * 86400 - 60));
+  mock.download.mockResolvedValueOnce(old);
+  await cache();
+  vi.setSystemTime(now + 61_000);
+  mock.download.mockRejectedValueOnce(Error());
+  await expect(cache()).rejects.toThrow();
+  expect(mock.download).toHaveBeenCalledTimes(2);
+});
+
 it('US-84 AC4 a full table of other addresses never locks out a new one', async () => {
   for (const table of [limits.attempts, limits.failures, limits.ip]) {
     for (let i = 0; i < MAX_TRACKED_KEYS; i++) table.take(`other-${i}` as IpKey, 1);
