@@ -95,6 +95,12 @@ describe('US-64 AC23 pins for the knowledge-lint split', () => {
     expect({ out, report: read('report.md'), json: read('r.json'), queue: read('docs/loops/chat-health/lint-fix-queue.json'),
       metrics: read('docs/loops/chat-health/metrics.csv'), fetches: calls }).toMatchSnapshot();
   });
+  it.each(['abc', '0', '-5', '1.5'])('US-43 AC2a: --link-cap %s is refused before a link is checked or a file written', async (cap) => {
+    expect(await run(['--out', 'report.md', '--check-links', '--link-delay-ms', '0', '--link-cap', cap]))
+      .toBe('exit 1\nknowledge-lint: --link-cap must be a whole number of 1 or more');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(read('report.md')).toBe('<missing>');
+  });
   it('--dry-run lists the due handles', async () => {
     expect(await run(['--dry-run'])).toMatchSnapshot();
   });

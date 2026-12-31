@@ -16,14 +16,14 @@ const FIXTURES = [
 const ONE_CASE = 'ESTIMATE router calls=2 '; // One case, one run, and the warm-up.
 
 // `INDEX` in `flags` stands for a synthetic index file.
-async function run(flags: string[], key = true) {
+async function run(flags: string[], key = true, fixtures: object[] = FIXTURES) {
   const dir = mkdtempSync(join(tmpdir(), 'chatbot-flags-'));
   try {
     const index = join(dir, 'index.json');
     writeFileSync(index, JSON.stringify(INDEX));
     let calls = 0;
     const r = await runHarness(flags.map(f => (f === 'INDEX' ? index : f)), {
-      fixtures: FIXTURES, key,
+      fixtures, key,
       fetch: async () => { calls++; return textReply('{"handles":["pin-a"]}'); },
     });
     return { status: r.status, out: noColour(r.out), err: r.err, calls };
@@ -179,5 +179,15 @@ describe('the harness takes the written commands listed here (US-15 AC24d)', () 
     expect(r.out, r.err).toContain('Passing:     1');
     expect(r.calls).toBe(4);
     expect(r.status).toBe(0);
+  });
+});
+
+describe('test-chatbot-matching refuses a case with a key it does not read (US-15 AC24f)', () => {
+  it.each([
+    ['a misspelt check', { must_not_mentoin: ['x'] }, 'must_not_mentoin'],
+    ['a misspelt check on a pending case', { pending: 'later', must_macth: ['x'] }, 'must_macth'],
+  ])('%s exits 1 naming the key and the case, with no API call', async (_label, extra, key) => {
+    const cases = [FIXTURES[0], { ...FIXTURES[1], ...extra }];
+    refused(await run([...SYNTHETIC, '--answer-check', '--estimate'], true, cases), `test-queries.json has keys no check reads: ${key} on: q-flags-two`);
   });
 });

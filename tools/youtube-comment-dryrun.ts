@@ -7,8 +7,9 @@ import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
 import { escapeHtml } from './escape-html.mjs';
 import { filterThread, loadVideoBody, runPipeline } from '../app/lib/youtube-bot-pipeline.server';
-import { YOUTUBE_MODEL, getArg as getArgOf } from '../packages/health-core/src/models';
+import { YOUTUBE_MODEL } from '../packages/health-core/src/models';
 import { extractVideoId, isOwnName, type DryRunResult, type YouTubeComment } from './youtube-comment-dryrun-rules';
+import { positiveInt } from './search-knowledge';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,11 +18,18 @@ const CLAUDE_BUSINESS_TOOLS = '/Users/bradstanfield/Documents/claude_business.no
 
 
 const args = process.argv.slice(2);
-const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
 
 const videoArg = args.find(a => !a.startsWith('--')) ?? '';
-const limit = parseInt(getArg('--limit', '50'), 10);
-const concurrency = Math.max(1, parseInt(getArg('--concurrency', '3'), 10));
+const countArg = (flag: string, defaultValue: string) => {
+  try {
+    return positiveInt(flag, args.includes(flag) ? args[args.indexOf(flag) + 1] : defaultValue);
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`);
+    process.exit(1);
+  }
+};
+const limit = countArg('--limit', '50');
+const concurrency = countArg('--concurrency', '3');
 
 if (!videoArg) {
   console.error('Usage: npx tsx tools/youtube-comment-dryrun.ts <videoUrlOrId> [--limit 50] [--concurrency 3]');
