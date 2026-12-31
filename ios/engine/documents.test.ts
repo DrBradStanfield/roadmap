@@ -108,6 +108,14 @@ describe('My health documents (US-73 AC12)', () => {
     ]);
   });
 
+  it('US-14 AC19: a stray mark reaches no other cell, and a title with a unit is still not drawn twice', () => {
+    const { others } = shelf([doc('odd', { title: 'WBC 10*3/uL', extractedText: '# WBC 10*3/uL\n- Patient`s 1*2\n- ``a ` 1*2``\n\n| Patient`s | `10*3` |' })]);
+    expect(others[0].blocks).toEqual([
+      { kind: 'bullets', items: ['Patient`s 1\\*2', '``a ` 1*2``'] },
+      { kind: 'table', rows: [['Patient`s', '`10*3`']] },
+    ]);
+  });
+
   it('US-14 AC17: sends each document\'s blocks under the iPhone\'s rules, a first heading that repeats the title left out', () => {
     const { others } = shelf([doc('letter', { title: 'Clinic Letter', date: '2026-02-01', extractedText: '# Clinic Letter\n##### Notes\n+ seen\n1) recheck\none\ntwo' })]);
     expect(others[0].blocks).toEqual([
