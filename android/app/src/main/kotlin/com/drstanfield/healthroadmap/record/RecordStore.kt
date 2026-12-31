@@ -21,6 +21,7 @@ import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
 import java.time.ZoneId
@@ -63,15 +64,22 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     val values get() = ValueEngine(engine)
 
+    val supplements get() = SupplementEngine(engine)
+
     suspend fun number(typed: String): Double? = engine.number(typed)
 
     /** `seen` is what the sheet showed as it opened. */
-    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
-        when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
-            is EngineResult.Answer -> Made(made.value.record)
-            is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
-            else -> Made(null)
-        }
+    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch -> made(record, edit, seen, epoch) }
+
+    /** The edit is worked out in its own turn, from the record as it then stands. With none the record holds the change already, and a failure saves nothing. */
+    suspend fun save(seen: Seen, edit: (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
+        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch) }, { Made(null) })
+    }
+
+    private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long): Made = when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
+        is EngineResult.Answer -> Made(made.value.record)
+        is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
+        else -> Made(null)
     }
 
     /** Marks a value's rows as a mistake. Nothing is deleted, and nothing changes when any of them has changed since the page showed it. */

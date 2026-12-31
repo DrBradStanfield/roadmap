@@ -57,6 +57,7 @@ const supplementList = z.object({
 const supplement = z.object({
   key: text, name: text, dose: maybe(number), unit: word, startedDay: text, stoppedDay: word,
 }).check(z.meta({ id: 'SupplementEntry' }));
+const supplementSaved = z.object({ key: text, name: text, dose: maybe(number), unit: word }).check(z.meta({ id: 'SupplementSaved' }));
 const choice = z.object({ key: text, name: text, featured: flag, dose: maybe(number), unit: word }).check(z.meta({ id: 'SupplementChoice' }));
 const supplements = z.object({
   active: z.array(supplement), stopped: z.array(supplement), choices: z.array(choice), units: strings, takenNames: maybe(strings),
@@ -158,7 +159,7 @@ const healthLine = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('screening'), id: text, title: text, summary: word, due: word, line: word, suggestions: strings, row: word, add: word, page: maybe(screeningPage) }),
   z.object({ kind: z.literal('question'), id: text }),
   z.object({ kind: z.literal('medicine'), id: text, add: word }),
-  z.object({ kind: z.literal('supplement'), id: text, source: text, heading: word, day: word, addDose: word }),
+  z.object({ kind: z.literal('supplement'), id: text, source: text, heading: word, day: word, addDose: word, tick: maybe(supplementSaved), asks: maybe(flag) }),
   z.object({ kind: z.literal('stopped'), id: text, heading: word, day: text, action: text, addDose: word }),
   z.object({ kind: z.literal('action'), id: text, label: text }),
   z.object({ kind: z.literal('slot'), id: text }),

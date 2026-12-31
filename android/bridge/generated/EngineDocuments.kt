@@ -112,7 +112,9 @@ sealed interface HealthLayoutLine {
         val source: String,
         val heading: String? = null,
         val day: String? = null,
-        val addDose: String? = null
+        val addDose: String? = null,
+        val tick: SupplementSaved? = null,
+        val asks: Boolean? = null
     ) : HealthLayoutLine
 
     @Serializable
@@ -298,6 +300,14 @@ data class ShelfDocuments(
 data class ShelfNumberedItem(
     val marker: String,
     val text: String
+)
+
+@Serializable
+data class SupplementSaved(
+    val key: String,
+    val name: String,
+    val dose: Double? = null,
+    val unit: String? = null
 )
 
 @Serializable

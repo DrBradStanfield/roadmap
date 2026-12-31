@@ -14,7 +14,7 @@ import org.junit.Test
 /** US-83 AC5. The table health-core writes and the iPhone replays too. */
 class TypedNumberTest {
     private val table = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/typed-number-cases.json")).readText()).jsonObject
-    private val shared = mapOf("pressure" to TypedNumber.PRESSURE, "value" to TypedNumber.VALUE)
+    private val shared = mapOf("pressure" to TypedNumber.PRESSURE, "value" to TypedNumber.VALUE, "dose" to TypedNumber.DOSE)
 
     @Test
     fun everyTextIsTakenOrRefusedAsHealthCoreSays() {
@@ -22,7 +22,9 @@ class TypedNumberTest {
         assertTrue(cases.size >= 110)
         for (case in cases) for ((name, kind) in shared) {
             val text = case.getValue("text").jsonPrimitive.content
-            assertEquals("$name: \"$text\"", case.getValue("accepts").jsonObject.getValue(name).jsonPrimitive.boolean, kind.accepts(text))
+            val taken = case.getValue("accepts").jsonObject.getValue(name).jsonPrimitive.boolean
+            if (text in OVER_THE_DOSE_LIMIT && kind == TypedNumber.DOSE) assertEquals(text, false to true, taken to kind.accepts(text))
+            else assertEquals("$name: \"$text\"", taken, kind.accepts(text))
         }
     }
 
@@ -43,5 +45,10 @@ class TypedNumberTest {
         assertEquals(null, TypedNumber.PRESSURE.revert("12", "128"))
         assertEquals(null, TypedNumber.PRESSURE.revert("128", ""))
         assertEquals("a stored number the box would not take", null, TypedNumber.PRESSURE.revert("128.45", "128.4"))
+    }
+
+    private companion object {
+        /** The box counts digits only. The engine refuses these as they are typed. */
+        val OVER_THE_DOSE_LIMIT = setOf("99999.99")
     }
 }

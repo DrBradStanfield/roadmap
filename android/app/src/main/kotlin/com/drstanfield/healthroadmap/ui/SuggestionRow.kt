@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -55,20 +55,19 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
 }
 
 /**
- * A row that opens in place. `closed` shows only while it is shut and `under` always; `marked` says it cites sources;
- * `ticked` that the person takes it.
+ * A row that opens in place. `closed` shows only while it is shut; `marked` says it cites sources; `start` leaves room before the title.
  */
 @Composable
 fun Opening(
     title: String,
     marked: Boolean = false,
-    ticked: Boolean = false,
     closed: String? = null,
     inset: Dp = 16.dp,
-    under: @Composable () -> Unit = {},
+    start: Dp = inset,
+    opened: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     details: @Composable () -> Unit,
 ) {
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by opened
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Column {
         Column(
@@ -76,21 +75,18 @@ fun Opening(
                 .fillMaxWidth()
                 .clickable { open = !open }
                 .semantics {
-                    if (ticked) selected = true
                     if (open) collapse { open = false; true } else expand { open = true; true }
                 }
                 .heightIn(min = 52.dp)
-                .padding(horizontal = inset, vertical = 16.dp),
+                .padding(start = start, top = 16.dp, end = inset, bottom = 16.dp),
             Arrangement.spacedBy(6.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (ticked) Symbol(R.drawable.check_circle, MaterialTheme.colorScheme.primary, 22.dp)
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (marked && !largeText()) SourcesMark()
                 Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, Modifier.rotate(turn))
             }
             if (!open) closed?.let { Quiet(it) }
-            under()
             if (marked && largeText()) SourcesMark()
         }
         AnimatedVisibility(open) {

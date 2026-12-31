@@ -8,7 +8,7 @@ import type { AssembledScreen, RecordScreenOptions } from './record-screen';
 import type { RoadmapFile, ScreeningTestId } from './roadmap-file';
 import { phoneScreeningSummary, screeningRowLine } from './screening-row';
 import { screeningPage, type ScreeningPage } from './screening-page';
-import type { ShownSupplements } from './supplement-list';
+import { tickSave, tickStep, type ShownSupplements, type SupplementSaved } from './supplement-list';
 import { longDate } from './upload-text';
 
 type Line =
@@ -19,7 +19,7 @@ type Line =
       suggestions: string[]; row?: string; add?: string; page: ScreeningPage }
   | { kind: 'question'; id: string }
   | { kind: 'medicine'; id: string; add?: string }
-  | { kind: 'supplement'; id: string; source: 'list' | 'active'; heading?: string; day?: string; addDose?: string }
+  | { kind: 'supplement'; id: string; source: 'list' | 'active'; heading?: string; day?: string; addDose?: string; tick?: SupplementSaved; asks?: boolean }
   | { kind: 'stopped'; id: string; heading?: string; day: string; action: string; addDose?: string }
   | { kind: 'action'; id: 'addBloodTest' | 'addSupplement'; label: string }
   | { kind: 'slot'; id: 'liveMetrics' | 'providerMedicines' | 'screeningNote' };
@@ -93,7 +93,7 @@ function screeningGroups({ myData: data, plan }: Screen): Group[] {
   }));
 }
 
-function supplements({ active, stopped, layout }: Data['supplements'], list?: ShownSupplements): Group[] {
+function supplements({ active, stopped, choices, layout }: Data['supplements'], list?: ShownSupplements): Group[] {
   const groups: Group[] = [];
   const since = (r: typeof active[number]) => ({
     day: `Since ${longDate(r.startedDay) ?? r.startedDay}`, addDose: r.dose === null ? 'Add dose' : undefined,
@@ -103,6 +103,7 @@ function supplements({ active, stopped, layout }: Data['supplements'], list?: Sh
     if (rows.length) groups.push({ lines: rows.map(r => {
       const dose = r.ticked && r.dose && active.find(a => a.key === r.savedKey);
       return { kind: 'supplement', source: 'list', id: r.key, ...(dose && since(dose)),
+        ...(!r.ticked && { tick: tickSave(r, { stopped, choices }), asks: tickStep(r, true) === 'open' || undefined }),
         heading: r === list.group?.rows[0] ? list.group.title : undefined };
     }) });
   }
