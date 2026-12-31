@@ -92,4 +92,38 @@ describe('deploy docs name what exists', () => {
     expect(steps('docs/deploy-runbook.md')).toEqual(['shopify.app.toml', 'shopify.app.edu.toml'].map((config) => `shopify app deploy --allow-updates --config ${config}`));
     for (const doc of ['docs/architecture-v2/ops-deployment.md', 'docs/architecture-v2/teardown-rejected-gotchas.md', 'docs/gotchas/shopify.md']) expect(steps(doc), doc).toEqual([]);
   });
+
+  it('US-46 AC19d: one rollback procedure, which the other pages point to', () => {
+    const page = (doc: string) => read(doc).join('\n');
+    expect(page('docs/deploy-runbook.md').match(/^#+ Roll back a bad deploy$/gm)).toHaveLength(1);
+    for (const doc of ['CHANGELOG.md', 'docs/architecture-v2/ops-deployment.md']) expect(page(doc), doc).toMatch(/deploy-runbook\.md\)[^\n]*Roll back a bad deploy/);
+    for (const doc of ['docs/deploy-runbook.md', 'docs/architecture-v2/ops-deployment.md', 'docs/lab-upload-overview.md']) {
+      expect(page(doc), doc).not.toMatch(/revert\w*`?\s+the\s+(?:v2\s+)?teardown|rollback asset/i);
+    }
+    expect(read('docs/deploy-runbook.md').length).toBeLessThan(500);
+  });
+
+  it('US-46 AC19d: the key table lists each key deploy.yml uses, with a month and a renewal that reaches the production environment', () => {
+    const used = [...new Set([...read('.github/workflows/deploy.yml').join('\n').matchAll(/secrets\.([A-Z_]+)/g)].map(([, name]) => name))].sort();
+    const rows = read('docs/deploy-runbook.md').flatMap((l) => {
+      const [, name, end, renew] = l.match(/^\| `([A-Z_]+)` \| ([^|]+) \| (.+) \|$/) ?? [];
+      return name ? [{ name, end, renew }] : [];
+    });
+    expect(rows.map((r) => r.name).sort()).toEqual(used);
+    for (const { name, end, renew } of rows) {
+      expect(end, name).toMatch(/^(?:[A-Z][a-z]+ 20\d\d(?: at the latest)?|No date)$/);
+      expect(renew, name).toContain(`gh secret set ${name} --env production`);
+    }
+    const registry = read('docs/loops/loop-master-architecture-explanation.md').filter((l) => l.startsWith('| `') && l.includes('gh secret set'));
+    expect(registry).toHaveLength(2);
+    for (const row of registry) expect(row).toMatch(/gh secret set \S+ --env production/);
+  });
+
+  it('US-46 AC19d: CHANGELOG.md says where the releases are, and the folders and workflows it names exist', () => {
+    const page = read('CHANGELOG.md');
+    expect(page[0]).toBe('# Where the releases are');
+    const named = [...page.join('\n').matchAll(/actions\/workflows\/([\w-]+\.yml)|`(ios\/[\w-]+)\/`/g)].map(([, workflow, folder]) => folder ?? `.github/workflows/${workflow}`);
+    expect(named).toEqual(['.github/workflows/deploy.yml', '.github/workflows/pages.yml', 'ios/engine-release']);
+    for (const path of named) expect(existsSync(join(ROOT, path)), path).toBe(true);
+  });
 });
