@@ -226,7 +226,7 @@ export function fitReview(rows: StoolTest[], fix: DocumentFix, person: Screening
   if (read.kind === 'unclear') return { title, line: `${normalStepText} ${newerAbnormal}` };
   const day = validDay(read.day, { now });
   const date = fix.date === undefined ? day : validDay(fix.date, { now });
-  const ticked = fix.screening ?? (age >= 45 && !!day && !read.symptoms);
+  const ticked = fix.screening ?? (!!day && !read.symptoms);
   const answer = fix.result ?? (read.symptoms ? '' : read.result);
   const box = screeningBox({ screeningType: 'colorectal', scanType: FIT, printedResult: read.result, picked: !!fix.date }, { title, day, month: null }, date, ticked, person, record, now, answer);
   if (!box || 'line' in box) return box && { title, printed: read.printed, line: box.line };
