@@ -34,13 +34,7 @@ function SentRegion({ sent }: { sent: boolean }) {
   return <p className="hr-sr-only" role="status">{sent ? THANKS : '\u00a0'}</p>;
 }
 
-interface FeedbackFormProps {
-  initialExpanded?: boolean;
-  onClose?: () => void;
-  showSourceLink?: boolean;
-}
-
-export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink = true }: FeedbackFormProps) {
+export function FeedbackForm({ initialExpanded = false }: { initialExpanded?: boolean }) {
   const [mode, send] = useReducer(feedbackTransition, { kind: initialExpanded ? 'open' : 'closed' });
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -49,9 +43,6 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
   const formShown = mode.kind === 'open' || mode.kind === 'sending' || mode.kind === 'failed';
   const filled = email.trim() !== '' && message.trim() !== '';
   const canSubmit = filled && mode.kind !== 'sending';
-  // A new onClose each render must not restart the thank-you timer.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const thanksRef = useRef<HTMLParagraphElement>(null);
   const linkRef = useRef<HTMLButtonElement>(null);
 
@@ -68,18 +59,13 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
     takeDroppedFocus(thanksRef.current!);
     setEmail('');
     setMessage('');
-    const timer = setTimeout(() => { send({ type: 'thanked' }); onCloseRef.current?.(); }, 3000);
+    const timer = setTimeout(() => send({ type: 'thanked' }), 3000);
     return () => clearTimeout(timer);
   }, [mode.kind]);
 
   useEffect(() => {
     if (mode.kind === 'closed' && mode.afterThanks) takeDroppedFocus(linkRef.current!);
   }, [mode]);
-
-  function handleClose() {
-    send({ type: 'close' });
-    onClose?.();
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -92,7 +78,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
     send({ type: success ? 'sendOk' : 'sendFailed', sendId });
   }
 
-  const sourceLink = showSourceLink && (
+  const sourceLink = (
     <a href="https://github.com/DrBradStanfield/roadmap" target="_blank" rel="noopener noreferrer" className="source-code-link">
       View source code
     </a>
@@ -158,7 +144,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
             <button
               type="button"
               className="feedback-cancel"
-              onClick={handleClose}
+              onClick={() => send({ type: 'close' })}
             >
               Cancel
             </button>

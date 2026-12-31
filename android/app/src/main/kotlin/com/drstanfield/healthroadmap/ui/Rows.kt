@@ -180,25 +180,30 @@ private fun symbolOf(topic: String): Int? = when (topic) {
 
 fun SupplementEntry.dosed(): String? = dose?.let { listOfNotNull(BigDecimal.valueOf(it).stripTrailingZeros().toPlainString(), unit).joinToString(" ") }
 
-/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. */
+/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. `opens` marks one that opens a menu or a calendar. */
 @Composable
-fun Beside(name: String, answer: String?, under: String? = null) {
-    val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 13.dp)
-    val words = @Composable { modifier: Modifier ->
-        Column(modifier) {
+fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: String? = null, opens: Boolean = false) {
+    val row = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 13.dp)
+    val words = @Composable { room: Modifier ->
+        Column(room) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             under?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
+    val more = @Composable { Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, scaled(18)) }
     if (largeText()) {
         Column(row, Arrangement.spacedBy(2.dp)) {
             words(Modifier)
-            answer?.let { Quiet(it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                answer?.let { Quiet(it, Modifier.weight(1f, fill = false)) }
+                if (opens) more()
+            }
         }
     } else {
         Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             words(Modifier.weight(1f))
             answer?.let { Quiet(it, Modifier.widthIn(max = 220.dp), TextAlign.End) }
+            if (opens) more()
         }
     }
 }

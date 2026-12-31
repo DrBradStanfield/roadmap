@@ -26,7 +26,6 @@ export interface PlatformCompletionResult extends ChatCompletionResult {
   reduced?: string[];
   classifier: {
     classification: Classification;
-    routerSkipped: boolean;
     latencyMs: number;
     error: string | null;
   };
@@ -64,7 +63,6 @@ export async function platformChatCompletion(params: {
   const { turn, classifier: classifierResult } = await classifyTurn(message, routerHistory, purpose);
   const classifier = {
     classification: classifierResult.classification,
-    routerSkipped: classifierResult.routerSkipped,
     latencyMs: classifierResult.latencyMs,
     error: classifierResult.error,
   };

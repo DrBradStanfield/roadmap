@@ -42,7 +42,7 @@ vi.mock('./product-events.server', async (original) => ({
   ...await original<typeof import('./product-events.server')>(),
   recordServerEvent: mocks.event,
 }));
-vi.mock('./chat-classifier.server', () => ({ classifyMessage: async () => ({ routerSkipped: false, classification: 'ROUTE', latencyMs: 0 }), shouldFireRouter: () => true }));
+vi.mock('./chat-classifier.server', () => ({ classifyMessage: async () => ({ classification: 'ROUTE', latencyMs: 0 }), shouldFireRouter: () => true }));
 vi.mock('./anthropic.server', async (original) => ({
   ...await original<typeof import('./anthropic.server')>(),
   extractOrClassify: mocks.extract,

@@ -19,9 +19,10 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.health.SharedWords
 
 @Composable
-fun PageBar(title: String?, back: () -> Unit) {
+fun PageBar(title: String?, back: () -> Unit, action: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(back) { Icon(painterResource(R.drawable.arrow_back), SharedWords.BACK) }
-        title?.let { Text(it, Modifier.padding(horizontal = 8.dp, vertical = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
+        title?.let { Text(it, Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
+        action()
     }
 }

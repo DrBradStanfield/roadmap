@@ -127,7 +127,7 @@ function keepPhoneCopy(at: Open): void {
   void saveRecordInto(at.phone, at.session.file, { deviceId: at.host.deviceId(), now: new Date().toISOString() }).catch(() => {});
 }
 
-export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean): Promise<string> {
+export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean, sameRecordOnly?: boolean): Promise<string> {
   checkArgs('cloudOpen', arguments);
   // Take the id before any await so the latest call wins.
   const id = ++latest;
@@ -142,11 +142,22 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   if (superseded()) throw new Error('superseded');
   const phone = new PhoneFileAdapter();
   const host = hostFor(provider, deviceId, phone, id);
+  const openFailure = (error: unknown): Error => {
+    end(host.store);
+    if (superseded()) return new Error('superseded');
+    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
+    const failure = cloudFailure(provider, error);
+    if (failure.reason === 'too-new') {
+      __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
+    }
+    return failure;
+  };
   if (firstConnect) {
     try {
-      await liftDeviceCopy(host);
-    } catch {
-      // The session opened below merges the phone copy, still marked pending.
+      await liftDeviceCopy(host, { sameRecordOnly });
+    } catch (error) {
+      // The session below merges a pending phone copy without checking whose record it is.
+      if (sameRecordOnly) throw openFailure(error);
     }
     if (superseded()) {
       end(host.store);
@@ -161,14 +172,7 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
-    end(host.store);
-    if (superseded()) throw new Error('superseded');
-    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
-    const failure = cloudFailure(provider, error);
-    if (failure.reason === 'too-new') {
-      __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
-    }
-    throw failure;
+    throw openFailure(error);
   }
   const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0 };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BusyError } from '../../packages/health-core/src/adapter';
 import { createEmptyFile, type FileDocument } from '../../packages/health-core/src/roadmap-file';
 
@@ -13,6 +13,8 @@ vi.mock('./cloud', () => ({
 const { documentSave: door, oneDocumentSaveAtATime } = await import('./cloud-documents');
 const { failureOf } = await import('./failure');
 const documentSave = (...args: Parameters<typeof door>) => door(...args).catch((error: unknown) => JSON.stringify(failureOf(error)));
+
+beforeEach(() => { cloud.commits.length = 0; });
 
 function session(name: string) {
   const puts: string[] = [];
@@ -52,7 +54,6 @@ describe('documentSave checks for an erase before every write, retries included 
       throw new BusyError('busy', 0, 409);
     };
     cloud.open = a.at;
-    cloud.commits.length = 0;
     const answer = documentSave('', letter, choice, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone');
     await vi.runAllTimersAsync();
     vi.useRealTimers();
@@ -69,7 +70,6 @@ describe('documentSave on a record holding a document row this build cannot read
       mimeType: 'image/jpeg', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'older.jpg' } as unknown as FileDocument;
     a.at.session.file.documents = [hidden];
     cloud.open = a.at;
-    cloud.commits.length = 0;
     const dated = JSON.stringify({ ...JSON.parse(choice), documentDate: '2026-09-14' });
     const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });
@@ -87,7 +87,6 @@ describe('documentSave on a record holding a document row this build cannot read
       contentHash: 'sha256-older', mimeType: 'application/pdf', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'older.pdf' } as unknown as FileDocument;
     a.at.session.file.documents = [hidden];
     cloud.open = a.at;
-    cloud.commits.length = 0;
     const dated = JSON.stringify({ ...JSON.parse(choice), documentDate: '2026-09-14' });
     const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });

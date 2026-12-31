@@ -1,11 +1,12 @@
 package com.drstanfield.healthroadmap.onboarding
 
 import com.drstanfield.healthroadmap.bridge.EngineEdit
-import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
+import com.drstanfield.healthroadmap.entry.Verdict
+import com.drstanfield.healthroadmap.entry.edit
 import com.drstanfield.healthroadmap.record.OpenRecord
 import java.time.Instant
 import java.time.LocalDate
@@ -54,7 +55,7 @@ class QuestionEngine(private val engine: EngineClient) {
         )
     }
 
-    suspend fun judge(question: Question): OnboardingAnswerResult? = off {
+    suspend fun judge(question: Question): Verdict? = off {
         val saved = question.record.profile
         when (question.step) {
             OnboardingPlanPage.SEX -> ask(SexAsk("sex", question.draft.sex, saved.sex))
@@ -85,12 +86,12 @@ class QuestionEngine(private val engine: EngineClient) {
     private suspend fun converted(question: Question, own: Box, us: Boolean): Box? {
         val seen = question.record.seen
         val metric = question.step.metric
-        val edit = ask(BoxAsk(metric, system(us), seen.lpaUnit, seen.epoch, emptyMap(), today(), true, own, null, null))?.edit?.getOrNull()
+        val edit = ask(BoxAsk(metric, systemOf(us), seen.lpaUnit, seen.epoch, emptyMap(), today(), true, own, null, null))?.edit?.getOrNull()
         val feet = (edit as? EngineEdit.Profile)?.heightFeet
         return when {
-            edit is EngineEdit.Add -> shown(metric, edit.value, system(us), us)
+            edit is EngineEdit.Add -> shown(metric, edit.value, systemOf(us), us)
             edit is EngineEdit.Profile && feet != null -> shown(metric, feet * INCHES_IN_A_FOOT + (edit.heightInches ?: 0.0), US, us)
-            edit is EngineEdit.Profile -> edit.height?.let { shown(metric, it, system(us), us) }
+            edit is EngineEdit.Profile -> edit.height?.let { shown(metric, it, systemOf(us), us) }
             else -> null
         }
     }
@@ -100,24 +101,26 @@ class QuestionEngine(private val engine: EngineClient) {
         return value?.toDoubleOrNull()?.let { shown(step.metric, it, record.units(step), us) } ?: Box.empty(us)
     }
 
-    private suspend fun shown(metric: String, value: Double, from: String, us: Boolean): Box? = engine.convert(metric, value, from, system(us))?.let { answer ->
+    private suspend fun shown(metric: String, value: Double, from: String, us: Boolean): Box? = engine.convert(metric, value, from, systemOf(us))?.let { answer ->
         val height = answer.feetInches.takeIf { us }
         if (height == null) Box(us, answer.text, "", "") else Box(us, "", height.feet.toString(), height.inches.toString())
     }
 
-    private suspend inline fun <reified T> ask(ask: T): OnboardingAnswerResult? = engine.onboardingAnswer(Json.encodeToString(ask))
+    private suspend inline fun <reified T> ask(ask: T): Verdict? =
+        engine.onboardingAnswer(Json.encodeToString(ask))?.run { Verdict(message, canContinue, editJson) }
 
     private suspend fun <T> off(work: suspend () -> T): T = withContext(Dispatchers.Default) { work() }
 
     private companion object {
-        const val US = "conventional"
         const val INCHES_IN_A_FOOT = 12
-        fun system(us: Boolean) = if (us) US else "si"
         fun today(): String = LocalDate.now().toString()
         val OnboardingPlanPage.metric get() = name.lowercase()
         fun OpenRecord.units(step: OnboardingPlanPage) = choices[step.metric]?.takeIf { step == OnboardingPlanPage.WEIGHT } ?: health.screen.myData.unitSystem
     }
 }
+
+internal const val US = "conventional"
+internal fun systemOf(us: Boolean) = if (us) US else "si"
 
 val OpenRecord.profile get() = health.screen.myData.profile
 val OpenRecord.weight get() = health.screen.myData.vitals.find { it.metric == "weight" }?.latest

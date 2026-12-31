@@ -43,7 +43,7 @@ import { action } from './api.chat';
 
 const id = '12345678-1234-4234-8234-123456789abc';
 const classifierSays = (classification: string) =>
-  mocks.classify.mockResolvedValue({ classification, routerSkipped: classification !== 'ROUTE' && classification !== 'ERROR', latencyMs: 0, cacheHit: false, raw: classification, usage, error: null });
+  mocks.classify.mockResolvedValue({ classification, latencyMs: 0, cacheHit: false, raw: classification, usage, error: null });
 
 beforeEach(() => {
   mocks.blocksOpts = [];

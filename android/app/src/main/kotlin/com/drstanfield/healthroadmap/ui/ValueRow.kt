@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.health.ValueWords
 
 private fun Reading.under(dates: Dates): String? = listOfNotNull(target, day?.let(dates::month)).joinToString(" · ").ifEmpty { null }
 
@@ -36,10 +37,11 @@ fun Reading.short(dates: Dates): String = listOfNotNull("$label ${value.orEmpty(
 private fun Reading.spoken(dates: Dates): String = listOfNotNull(
     label,
     under(dates),
-    value?.let { "$it $unit".trim() },
+    value?.let { "$it $unit".trim() } ?: ValueWords.ADD_SPOKEN,
     previous?.let { "${SharedWords.PREVIOUS} $it" },
 ).joinToString(", ")
 
+/** A row with no value offers to add one on its page. */
 @Composable
 fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, open: () -> Unit) {
     val spoken = reading.spoken(LocalDates.current)
@@ -76,6 +78,7 @@ private fun Amount(reading: Reading, side: Alignment.Horizontal, modifier: Modif
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodySmall
     Column(modifier, horizontalAlignment = side) {
+        if (reading.value == null) Text(ValueWords.ADD, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         reading.value?.let { value ->
             Text(
                 buildAnnotatedString {

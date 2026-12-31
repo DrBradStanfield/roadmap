@@ -1067,7 +1067,7 @@ var NORMALISER_SPELLINGS = {
 var unitPattern = (unit) => escapeRe(unit.toLowerCase()).replace(
   /×10[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\/µl|µ|m²|^u(?=\/)|^g(?=\/dl)/g,
   (part) => NORMALISER_SPELLINGS[part.startsWith("×") ? "×10" : part]
-);
+).replace(/\//g, "\\s{0,3}/\\s{0,3}");
 var INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 var PLAIN_UNITS = SCRUB_UNITS.filter((u) => u !== "in" && u !== '"');
 var SCRUB_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
@@ -1115,6 +1115,11 @@ var FINAL_PASSES = [
   [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), "["]
 ];
 
+// packages/health-core/src/parseNumber.ts
+function asciiDigits(s) {
+  return s.replace(/[\u0660-\u0669\u06F0-\u06F9\u066B]/g, (c) => c === "٫" ? "." : String(c.charCodeAt(0) % 16));
+}
+
 // packages/health-core/src/sentry-scrub.ts
 function decodePath(path) {
   try {
@@ -1126,7 +1131,7 @@ function decodePath(path) {
 function scrubUrl(url) {
   try {
     const parsed = new URL(url, "https://placeholder.invalid");
-    const path = scrubText(decodePath(parsed.pathname));
+    const path = scrubAscii(decodePath(parsed.pathname));
     return url.startsWith("http") ? parsed.origin + path : path;
   } catch {
     return REDACTED;
@@ -1149,6 +1154,10 @@ function scrubBreadcrumbData(data) {
   return kept;
 }
 function scrubText(text) {
+  const asWritten = scrubAscii(text);
+  return asciiDigits(asWritten) === asWritten ? asWritten : scrubAscii(asciiDigits(finalPasses(asWritten)));
+}
+function scrubAscii(text) {
   return text.replace(EMAIL_RE, "[email]").replace(UNIT_VALUE_RE, "[value]").replace(METRIC_THEN_VALUE_RE, "$1$2[value]").replace(VALUE_THEN_METRIC_RE, "[value]$2$3");
 }
 function scrubStrings(input, maxDepth = 10, currentDepth = 0) {

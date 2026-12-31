@@ -4,11 +4,13 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.RefusalReason
+import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.RecordReader
+import com.drstanfield.healthroadmap.health.Removal
 import com.drstanfield.healthroadmap.health.healthOf
 import com.drstanfield.healthroadmap.onboarding.QuestionEngine
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
@@ -19,6 +21,7 @@ import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -32,6 +35,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 
 /**
  * Holds the record, and changes it one turn at a time in the order asked.
@@ -54,38 +59,59 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     val questions get() = QuestionEngine(engine)
 
+    val values get() = ValueEngine(engine)
+
     /** `seen` is what the sheet showed as it opened. */
-    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = change { record ->
-        val first = put(edit, seen, record)
+    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
+        when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
+            is EngineResult.Answer -> Made(made.value.record)
+            is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
+            else -> Made(null)
+        }
+    }
+
+    /** Marks a value's rows as a mistake. Nothing is deleted, and nothing changes when any of them has changed since the page showed it. */
+    suspend fun remove(removal: Removal): SaveResult = save(removal.seen) { record, epoch ->
+        val answer = engine.removeValue(record.text) {
+            put("kind", "remove")
+            put("ids", Json.encodeToJsonElement(removal.value.ids))
+            put("target", "phone")
+            put("erase", "")
+            put("epoch", epoch)
+        }
+        Made((answer as? RemoveValueAnswer.Saved)?.record, (answer as? RemoveValueAnswer.Changed)?.let { SaveResult.Refused(it.message, null) })
+    }
+
+    /** What the engine made of a change: the next record, or why there is none. */
+    private class Made(val record: String?, val refused: SaveResult.Refused? = null)
+
+    private suspend fun save(seen: Seen, switching: Boolean = false, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
+        val first = put(seen, switching, record, make)
         val others = (shown.value as? StoreState.Ready)?.record
         // Another writer changed the file first, so the edit is worked out once more on what it wrote.
         if (first is SaveResult.NotSaved && others != null && others !== record) {
             send(SaveBegan)
-            put(edit, seen, others)
+            put(seen, switching, others, make)
         } else {
             first
         }
     }
 
-    private suspend fun put(edit: EngineEdit, seen: Seen, record: OpenRecord): SaveResult {
+    private suspend fun put(seen: Seen, switching: Boolean, record: OpenRecord, make: suspend (OpenRecord, Long) -> Made): SaveResult {
         // The engine compares epochs only. No record is at -1, so it refuses another erase identity in its own words.
-        val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1
-        val next = when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
-            is EngineResult.Answer -> made.value.record
-            is EngineResult.Failure -> (made.failure as? EngineFailure.Refused)?.let { return SaveResult.Refused(it.message, it.existingId) }
-            else -> null
-        }
-        if (next == record.text) return SaveResult.Saved
-        val switching = edit is EngineEdit.Units
-        val drawn = next?.let { draw(it, if (switching) emptyMap() else record.choices) } as? Landed ?: return SaveResult.NotSaved()
+        val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1L
+        val made = make(record, epoch)
+        val next = made.record
+        if (next == null || next == record.text) return made.refused ?: if (next == null) SaveResult.NotSaved() else SaveResult.Saved
+        val drawn = draw(next, if (switching) emptyMap() else record.choices) as? Landed ?: return SaveResult.NotSaved()
         return written(file.replace(next, over = record.text), drawn.record, record).also {
             if (switching && it !is SaveResult.NotSaved) file.keepUnitChoices("{}")
         }
     }
 
-    /** Shows one test in `system` on this phone only. Null goes back to the record's units. */
-    suspend fun chooseUnits(metric: String, system: String?): SaveResult = change { record ->
-        val choices = if (system == null) record.choices - metric else record.choices + (metric to system)
+    /** Shows one test in `system`, "si" or "conventional", on this phone only. The record's own is no choice, so the test follows the record again. */
+    suspend fun chooseUnits(metric: String, system: String): SaveResult = change { record ->
+        val choices = if (system == record.health.screen.myData.unitSystem) record.choices - metric else record.choices + (metric to system)
         val drawn = draw(record.text, choices)
         if (drawn !is Landed || !file.keepUnitChoices(Json.encodeToString(choices))) return@change SaveResult.NotSaved()
         send(drawn)
@@ -237,3 +263,5 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val DID_NOT_LOAD = CannotOpen(Closed(Why.DidNotLoad))
     }
 }
+
+val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record
