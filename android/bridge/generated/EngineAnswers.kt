@@ -182,13 +182,6 @@ data class LibraryIndex(
 )
 
 @Serializable
-data class LibraryLink(
-    val id: String,
-    val title: String,
-    val label: String? = null
-)
-
-@Serializable
 data class LibraryPage(
     val id: String,
     val title: String,

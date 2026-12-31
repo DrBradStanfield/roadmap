@@ -29,6 +29,7 @@ import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.settled
+import com.drstanfield.healthroadmap.screenings.ScreeningsModel
 import com.drstanfield.healthroadmap.values.ValuesModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -54,6 +55,7 @@ abstract class DeletePages {
         val values = ValuesModel(store)
         val firstRun = FirstRunModel(store)
         val aboutYou = AboutYouModel(store)
+        val screenings = ScreeningsModel(store)
     }
 
     internal lateinit var held: Held
@@ -74,7 +76,7 @@ abstract class DeletePages {
     protected fun draw(dark: Boolean = false) {
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
-                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, SaveableStateRegistry(emptyMap()) { true }) } }
+                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, screenings, SaveableStateRegistry(emptyMap()) { true }) } }
             }
         }
         stage.waitForIdle()

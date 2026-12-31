@@ -25,7 +25,7 @@ function render({ layout, myData: data }: Answer) {
     out.push('', title(topic.id));
     for (const group of topic.groups) {
       const rows = group.lines.map(l => {
-        const { kind, id, ...fields } = l;
+        const { kind, id, page: _, ...fields } = { page: undefined, ...l };
         const detail = Object.entries(fields).map(([k, v]) => v == null || String(v) === '' ? '' : ` ${k}=${v}`).join('');
         return `${kind} ${id}${detail}`;
       });

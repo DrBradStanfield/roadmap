@@ -24,6 +24,7 @@ import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
@@ -104,6 +105,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     /** What the top number of a blood pressure, as typed, says of moving on to the bottom one. */
     suspend fun advance(systolic: String, diastolic: String): BpAdvance? = text(EngineDoor.BP_SYS_ADVANCE, systolic, diastolic)?.let(::BpAdvance)
+
+    /** A typed number, or null when it does not read as one. */
+    suspend fun number(typed: String): Double? = optional(EngineDoor.NUMBER_JSON, listOf(typed), Double.serializer())
 
     /** `from` and `to` are "si" or "conventional". */
     suspend fun convert(metric: String, value: Double, from: String, to: String): UnitConversion? =

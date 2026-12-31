@@ -63,12 +63,13 @@ class LayoutTest {
         }
     }
 
-    /** The page each line of a measure or question opens, in the layout's order. */
+    /** The page each line of a measure, question or screening opens, in the layout's order. */
     private fun pages(health: Health) = checkNotNull(health.screen.layout).topics.flatMap { it.groups }.flatMap { it.lines }.mapNotNull {
         when (it) {
             is HealthLayoutLine.Row -> "measure.${it.id}"
             is HealthLayoutLine.Derived -> "measure.${it.opens}"
             is HealthLayoutLine.Question -> "question.${it.id}"
+            is HealthLayoutLine.Screening -> "screening.${it.id}"
             else -> null
         }
     }
@@ -76,12 +77,13 @@ class LayoutTest {
     @Test
     fun aTapOpensThePageTheLayoutNames() {
         val health = healthOf(sample)
-        val opened = health.lines.indices.filter { health.lines[it].content is Content.Value || health.lines[it].content is Content.Question }.map { index ->
+        val opened = health.lines.indices.filter { health.lines[it].content.run { this is Content.Value || this is Content.Question || this is Content.Screening } }.map { index ->
             val state = stage.show(HealthState.Shown(health))
             stage.onNodeWithTag(HEALTH_LIST).performScrollToIndex(index)
             val words = when (val content = health.lines[index].content) {
                 is Content.Value -> content.reading.label
                 is Content.Question -> content.card.label
+                is Content.Screening -> content.line.title
                 else -> error("no page")
             }
             stage.onAllNodes(hasText(words) and hasClickAction())[0].performClick()

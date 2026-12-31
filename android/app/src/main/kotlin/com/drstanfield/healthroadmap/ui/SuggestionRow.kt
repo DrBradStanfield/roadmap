@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,9 +35,9 @@ import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.hasEvidence
 import com.drstanfield.healthroadmap.onboarding.opensWith
 
-/** A suggestion: its title, and all its text and sources once opened, with Dismiss where the engine has a question to ask. A plain tip shows its line and opens nothing. */
+/** A suggestion: its title, and all its text and sources once opened, with Dismiss where the engine has a question to ask. With no `dismiss` it is off. A plain tip shows its line and opens nothing. */
 @Composable
-fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: (AlcoholWords) -> Unit) {
+fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     if (suggestion.plain == true && !suggestion.hasEvidence) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text(suggestion.title, style = MaterialTheme.typography.titleMedium)
@@ -49,7 +48,7 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
             SuggestionDetails(suggestion)
             question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
             suggestion.alcoholQuestion?.let { words ->
-                words.opensWith?.let { label -> OutlinedButton({ dismiss(words) }) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
+                words.opensWith?.let { label -> OutlinedButton({ dismiss?.invoke(words) }, enabled = dismiss != null) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
             }
         }
     }
@@ -57,13 +56,11 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
 
 /**
  * A row that opens in place. `closed` shows only while it is shut and `under` always; `marked` says it cites sources;
- * `ticked` that the person takes it; `aside` stands beside the title.
+ * `ticked` that the person takes it.
  */
 @Composable
 fun Opening(
     title: String,
-    style: TextStyle = MaterialTheme.typography.titleMedium,
-    aside: String? = null,
     marked: Boolean = false,
     ticked: Boolean = false,
     closed: String? = null,
@@ -88,8 +85,7 @@ fun Opening(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (ticked) Symbol(R.drawable.check_circle, MaterialTheme.colorScheme.primary, 22.dp)
-                Text(title, Modifier.weight(1f), style = style)
-                aside?.let { Quiet(it) }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (marked && !largeText()) SourcesMark()
                 Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, Modifier.rotate(turn))
             }

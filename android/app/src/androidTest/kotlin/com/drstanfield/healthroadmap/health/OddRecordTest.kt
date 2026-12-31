@@ -2,7 +2,6 @@ package com.drstanfield.healthroadmap.health
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -10,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -94,21 +94,14 @@ class OddRecordTest {
     }
 
     @Test
-    fun aScreeningWithNothingInsideDoesNotOpen() {
-        stage.show(HealthState.Shown(health))
-        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Lung"))
-        assertFalse(SemanticsActions.OnClick in stage.onNodeWithText("Lung").fetchSemanticsNode().config)
-    }
-
-    @Test
     fun theProstateRowOpensToThePsaAndItsPage() {
         stage.show(HealthState.Shown(health))
         stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Prostate"))
         stage.onNodeWithText("Prostate").performClick()
         val psa = health.screen.myData.psa
         val row = hasContentDescription("${psa.label},", substring = true)
-        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasAnyDescendant(row) or row)
-        stage.onNode(row).performClick()
+        stage.waitForIdle()
+        stage.onNode(row).performScrollTo().performClick()
         stage.waitForIdle()
         assertTrue(stage.onAllNodesWithText("Prostate").fetchSemanticsNodes().isEmpty())
         stage.onNodeWithText(psa.label).fetchSemanticsNode()

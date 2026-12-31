@@ -2,7 +2,7 @@
 import * as z from '../../packages/health-core/src/zod';
 import { text, flag, number } from './contract-wire';
 import { maybe } from './contract-upload-view';
-import { section, source } from './contract-library';
+import { libraryLink, section, source } from './contract-library';
 import { figure } from './contract-library-reading';
 
 const map = <T extends z.ZodMiniType>(type: T) => z.record(text, type);
@@ -143,11 +143,19 @@ const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
 }).check(z.meta({ id: 'ScreenPlan' }));
+export const screeningSeen = z.object({ method: text, date: text, result: text }).check(z.meta({ id: 'ScreeningSeen' }));
+const sheetTest = z.object({ id: word, method: text, date: text, result: word, line: word }).check(z.meta({ id: 'SheetTest' }));
+const screeningPage = z.object({
+  latest: maybe(sheetTest), shown: strings, followup: strings, asked: strings, past: z.array(sheetTest), methodQuestion: word, adds: flag,
+  tests: maybe(z.object({ methods: z.array(option), results: z.array(option), resultQuestion: text }).check(z.meta({ id: 'SheetChoices' }))),
+  seen: maybe(screeningSeen),
+  guide: maybe(libraryLink),
+}).check(z.meta({ id: 'ScreeningPage' }));
 const healthLine = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('row'), id: text, target: word }),
   z.object({ kind: z.literal('derived'), id: text, opens: text, label: word, target: word }),
   z.object({ kind: z.literal('suggestion'), id: text, question: word }),
-  z.object({ kind: z.literal('screening'), id: text, title: text, summary: word, due: word, line: word, suggestions: strings, row: word, add: word }),
+  z.object({ kind: z.literal('screening'), id: text, title: text, summary: word, due: word, line: word, suggestions: strings, row: word, add: word, page: maybe(screeningPage) }),
   z.object({ kind: z.literal('question'), id: text }),
   z.object({ kind: z.literal('medicine'), id: text, add: word }),
   z.object({ kind: z.literal('supplement'), id: text, source: text, heading: word, day: word, addDose: word }),

@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, a screening's page and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 
@@ -59,6 +59,11 @@ the sheet opens and changes only with a unit chosen in the sheet, never to a lat
 second number, saved as one edit. `Place` says which box the person is in, and whether a key put them there: only a key moves them on
 (`bpSysAdvance`). `Values` says whether a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
 The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
+
+`screenings/` holds a screening's questions and tests. `Screenings` says what the person is doing on the page: a choice being saved, a month or
+number being asked, a test open, or its removal being asked about. `TestEntry` steps one test (`screening-test-sheet.ts`) and `monthsOffered` gives a month
+question's choices; both are held to health-core's tables. The page, `ScreeningPage`, comes with the layout: health-core says which question stands under which test.
+A question keeps the test it is about (`OpenField.about`), sends it with the answer, and closes when that test leaves the page.
 
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
 `on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. `AboutYou` also holds the alcohol suggestion's question, which `AlcoholOver` draws over My health,
@@ -118,4 +123,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements, screenings and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements and files.

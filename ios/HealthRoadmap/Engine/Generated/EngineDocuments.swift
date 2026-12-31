@@ -9,6 +9,12 @@ struct DocumentFile: Decodable, Hashable, Sendable {
     var previewName: String?
 }
 
+struct FormOption: Codable, Hashable, Sendable {
+    let value: String
+    let label: String
+    var disabled: Bool?
+}
+
 struct HealthLayout: Decodable, Equatable, Sendable {
     let topics: [HealthLayoutTopic]
     let shortcuts: [String]
@@ -28,7 +34,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
     case row(id: String, target: String? = nil)
     case derived(id: String, opens: String, label: String? = nil, target: String? = nil)
     case suggestion(id: String, question: String? = nil)
-    case screening(id: String, title: String, summary: String? = nil, due: String? = nil, line: String? = nil, suggestions: [String], row: String? = nil, add: String? = nil)
+    case screening(id: String, title: String, summary: String? = nil, due: String? = nil, line: String? = nil, suggestions: [String], row: String? = nil, add: String? = nil, page: ScreeningPage? = nil)
     case question(id: String)
     case medicine(id: String, add: String? = nil)
     case supplement(id: String, source: String, heading: String? = nil, day: String? = nil, addDose: String? = nil)
@@ -39,7 +45,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
     case unknown(String)
 
     private enum Key: String, CodingKey {
-        case kind, id, target, opens, label, question, title, summary, due, line, suggestions, row, add, source, heading, day, addDose, action
+        case kind, id, target, opens, label, question, title, summary, due, line, suggestions, row, add, page, source, heading, day, addDose, action
     }
 
     init(from decoder: Decoder) throws {
@@ -52,7 +58,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
         case "suggestion":
             self = try .suggestion(id: json.decode(String.self, forKey: .id), question: json.decodeIfPresent(String.self, forKey: .question))
         case "screening":
-            self = try .screening(id: json.decode(String.self, forKey: .id), title: json.decode(String.self, forKey: .title), summary: json.decodeIfPresent(String.self, forKey: .summary), due: json.decodeIfPresent(String.self, forKey: .due), line: json.decodeIfPresent(String.self, forKey: .line), suggestions: json.decode([String].self, forKey: .suggestions), row: json.decodeIfPresent(String.self, forKey: .row), add: json.decodeIfPresent(String.self, forKey: .add))
+            self = try .screening(id: json.decode(String.self, forKey: .id), title: json.decode(String.self, forKey: .title), summary: json.decodeIfPresent(String.self, forKey: .summary), due: json.decodeIfPresent(String.self, forKey: .due), line: json.decodeIfPresent(String.self, forKey: .line), suggestions: json.decode([String].self, forKey: .suggestions), row: json.decodeIfPresent(String.self, forKey: .row), add: json.decodeIfPresent(String.self, forKey: .add), page: json.decodeIfPresent(ScreeningPage.self, forKey: .page))
         case "question":
             self = try .question(id: json.decode(String.self, forKey: .id))
         case "medicine":
@@ -87,7 +93,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
             try json.encode("suggestion", forKey: .kind)
             try json.encode(id, forKey: .id)
             try json.encode(question, forKey: .question)
-        case .screening(let id, let title, let summary, let due, let line, let suggestions, let row, let add):
+        case .screening(let id, let title, let summary, let due, let line, let suggestions, let row, let add, let page):
             try json.encode("screening", forKey: .kind)
             try json.encode(id, forKey: .id)
             try json.encode(title, forKey: .title)
@@ -97,6 +103,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
             try json.encode(suggestions, forKey: .suggestions)
             try json.encode(row, forKey: .row)
             try json.encode(add, forKey: .add)
+            try json.encode(page, forKey: .page)
         case .question(let id):
             try json.encode("question", forKey: .kind)
             try json.encode(id, forKey: .id)
@@ -142,6 +149,12 @@ struct HealthLayoutTopic: Decodable, Equatable, Sendable {
     let groups: [HealthLayoutGroup]
 }
 
+struct LibraryLink: Codable, Hashable, Sendable {
+    let id: String
+    let title: String
+    var label: String?
+}
+
 struct PhonePlanRows: Decodable, Equatable, Sendable {
     var weightTarget: String?
     let cholesterol: [String]
@@ -152,6 +165,33 @@ struct PhonePlanRows: Decodable, Equatable, Sendable {
     let tilePages: [String: [String]]
     var listsPsa: Lenient<Bool>?
     var offersPsa: Lenient<Bool>?
+}
+
+struct ScreeningPage: Codable, Hashable, Sendable {
+    var latest: SheetTest?
+    let shown: [String]
+    let followup: [String]
+    let asked: [String]
+    let past: [SheetTest]
+    var methodQuestion: String?
+    let adds: Bool
+    var tests: SheetChoices?
+    var seen: ScreeningSeen?
+    var guide: LibraryLink?
+}
+
+struct SheetChoices: Codable, Hashable, Sendable {
+    let methods: [FormOption]
+    let results: [FormOption]
+    let resultQuestion: String
+}
+
+struct SheetTest: Codable, Hashable, Sendable {
+    var id: String?
+    let method: String
+    let date: String
+    var result: String?
+    var line: String?
 }
 
 enum ShelfBlock: Codable, Equatable, Hashable, Sendable {
