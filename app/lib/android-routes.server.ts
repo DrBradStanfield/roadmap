@@ -14,11 +14,10 @@ import { createQuotaCounter, DAY_MS, envCap } from './rate-limiter';
 import { supabaseAdmin } from './supabase-client.server';
 
 const challenge = challengeCodec('android-attest-challenge/v1');
-const quota = <K extends string>(limit: number, window = DAY_MS) =>
-  createQuotaCounter<K>(limit, window, 60_000, { name: 'android', oneUse: true, quiet: true });
+const quota = <K extends string>(limit: number) => createQuotaCounter<K>(limit, DAY_MS, 60_000, { name: 'android' });
 
 export const androidLimits = {
-  spent: quota<PlainKey>(1, CHALLENGE_TTL_MS + 60_000),
+  spent: createQuotaCounter<PlainKey>(1, CHALLENGE_TTL_MS + 60_000, 60_000, { name: 'android', oneUse: true }),
   attempts: quota<IpKey>(10),
   registered: quota<IpKey>(50),
   failures: quota<IpKey>(200),
@@ -94,7 +93,7 @@ async function chat(request: Request) {
   const id = request.headers.get('x-android-key');
   const signature = request.headers.get('x-android-signature');
   const count = request.headers.get('x-android-counter');
-  if (!id || !hex.test(id) || !signature || signature.length > 100 || !count ||
+  if (!id || !/^[a-f0-9]{64}$/.test(id) || !signature || signature.length > 100 || !count ||
       !/^[1-9][0-9]*$/.test(count) || !Number.isSafeInteger(Number(count))) return refuse(401, 'headers');
   const limits = androidLimits;
   if (!limits.keyFailures.remaining(id)) return refuse(429, 'limit');

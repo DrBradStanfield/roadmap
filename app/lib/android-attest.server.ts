@@ -7,7 +7,7 @@ function requireProof(ok: unknown): asserts ok {
 interface Item { tag: number; value: Buffer; children: Item[] }
 
 // Universal tags retain the constructed bit. Explicit context tags use negative numbers (-1 for [0]).
-function parse(bytes: Buffer, depth = 0, ordered = false): Item[] {
+function parse(bytes: Buffer, depth = 0, ordered = false, nonDer?: Item[]): Item[] {
   requireProof(depth < 16);
   let i = 0;
   let previous = 0;
@@ -42,7 +42,7 @@ function parse(bytes: Buffer, depth = 0, ordered = false): Item[] {
     requireProof(i + size <= bytes.length);
     const value = bytes.subarray(i, i + size);
     i += size;
-    if (tag === 1) requireProof(size === 1 && (value[0] === 0 || value[0] === 255));
+    if (tag === 1) requireProof(size === 1);
     if (tag === 2 || tag === 10) {
       requireProof(size && !(value[0] & 128) && (size === 1 || value[0] || value[1] & 128));
     }
@@ -53,11 +53,16 @@ function parse(bytes: Buffer, depth = 0, ordered = false): Item[] {
     if (tag === 5) requireProof(!size);
     if (tag === 6) requireProof(size && !(value[size - 1] & 128) &&
       !value.some((b, j) => b === 128 && (!j || !(value[j - 1] & 128))));
-    const children = first & 32 ? parse(value, depth + 1, tag === 49) : [];
+    const children = first & 32 ? parse(value, depth + 1, tag === 49, nonDer) : [];
     if (tag < 0) requireProof(children.length === 1);
     if (ordered && start) requireProof(bytes.subarray(previous, start).compare(bytes.subarray(start, i)) <= 0);
     previous = start;
-    items.push({ tag, value, children });
+    const item = { tag, value, children };
+    if (tag === 1 && value[0] !== 0 && value[0] !== 255) {
+      requireProof(nonDer);
+      nonDer.push(item);
+    }
+    items.push(item);
     if (depth === 0) requireProof(start === 0);
   }
   return items;
@@ -103,7 +108,8 @@ function checkApp(software: Item, signer: Buffer) {
 }
 
 function checkDescription(bytes: Buffer, challenge: Buffer, signer: Buffer) {
-  const [v, level, km, kmLevel, nonce, id, software, hardware] = sequence(parse(bytes)[0], 8);
+  const nonDer: Item[] = [];
+  const [v, level, km, kmLevel, nonce, id, software, hardware] = sequence(parse(bytes, 0, false, nonDer)[0], 8);
   const version = number(v);
   requireProof(version >= 2);
   number(km);
@@ -115,13 +121,14 @@ function checkDescription(bytes: Buffer, challenge: Buffer, signer: Buffer) {
   const purposes = set(authorization(hardware, 1)).map(x => number(x));
   requireProof(purposes.includes(2) && purposes.every((n, i) => !i || n > purposes[i - 1]));
   const [key, locked, state, hash] = sequence(authorization(hardware, 704), version === 2 ? 3 : 4);
-  requireProof(field(key, 4).some(Boolean) && field(locked, 1)[0] === 255 && number(state, 10) === 0);
+  requireProof(nonDer.every(item => item === locked));
+  requireProof(field(key, 4).some(Boolean) && field(locked, 1)[0] !== 0 && number(state, 10) === 0);
   if (version > 2) field(hash, 4);
 }
 
 const DESCRIPTION = '2b06010401d679020111';
 
-function extensions(raw: Buffer, depth: number) {
+function extensions(raw: Buffer, depth: number, factorySigner: boolean) {
   const [tbs, algorithm] = sequence(parse(raw)[0], 3);
   const parts = sequence(tbs, 8);
   requireProof(parts[0].tag === -1 && number(parts[0].children[0]) === 2);
@@ -142,19 +149,19 @@ function extensions(raw: Buffer, depth: number) {
   if (depth || usage) {
     requireProof(usage);
     const bits = field(parse(usage)[0], 3);
-    requireProof(bits[1] & (depth ? 4 : 128));
+    requireProof(bits[1] & (depth && !factorySigner ? 4 : 128));
     requireProof(bits[bits.length - 1] & (1 << bits[0]));
   }
   const basic = values.get('551d13');
-  if (!depth && basic) sequence(parse(basic)[0], 0);
-  if (depth) {
-    requireProof(basic);
+  if (depth) requireProof(basic);
+  if (depth) requireProof(!values.has(DESCRIPTION));
+  if (basic && (!depth || factorySigner)) sequence(parse(basic)[0], 0);
+  else if (basic) {
     const constraints = sequence(parse(basic)[0]);
     requireProof(field(constraints[0], 1)[0] === 255 && constraints.length <= 2);
     if (constraints.length === 2) requireProof(number(constraints[1]) >= depth - 1);
-    requireProof(!values.has(DESCRIPTION));
   }
-  return values.get(DESCRIPTION);
+  return { desc: values.get(DESCRIPTION), issuerName: field(parts[3], 48), subject: field(parts[5], 48) };
 }
 
 export const serialKey = (hex: string) => hex.replaceAll(':', '').toLowerCase().replace(/^0+(?=.)/, '');
@@ -173,15 +180,26 @@ export function verifyAndroid(opts: {
     return cert;
   });
   requireProof(opts.roots.includes(keyHash(chain[chain.length - 1].publicKey)));
+  // KeyAttestationCertPath.provisioningMethod uses the subject immediately below the root.
+  const names = chain[chain.length - 2].subject.split('\n');
+  const factory = names.some(name => name.startsWith('serialNumber='));
+  const remote = names.includes('CN=Droid CA2') && names.includes('O=Google LLC');
+  requireProof(factory || remote || chain.length === 3 || chain.length === 4);
+  let signerSubject: Buffer | undefined;
   for (let i = chain.length - 1; i >= 0; i--) {
     const cert = chain[i];
     const issuer = chain[i + 1] ?? cert;
     requireProof(!chain.slice(i + 1).some(parent => parent.raw.equals(cert.raw)));
-    requireProof(cert.ca === (i > 0) && cert.checkIssued(issuer) && cert.verify(issuer.publicKey));
-    // The pinned key is the trust, so the root's own dates do not count.
-    if (issuer !== cert) requireProof(Date.parse(cert.validFrom) <= opts.now && opts.now <= Date.parse(cert.validTo));
+    const factorySigner = factory && i === 1 && issuer !== cert && !cert.ca;
+    const { desc, issuerName, subject } = extensions(cert.raw, i, factorySigner);
+    requireProof(cert.ca === (i > 0 && !factorySigner));
+    requireProof(signerSubject ? issuerName.equals(signerSubject) : cert.checkIssued(issuer));
+    if (factorySigner) signerSubject = subject;
+    requireProof(cert.verify(issuer.publicKey));
+    if (i && issuer !== cert && !factory) {
+      requireProof(Date.parse(cert.validFrom) <= opts.now && opts.now <= Date.parse(cert.validTo));
+    }
     requireProof(!opts.blocked.has(serialKey(cert.serialNumber)));
-    const desc = extensions(cert.raw, i);
     if (!i) {
       requireProof(desc);
       checkDescription(desc, opts.challenge, opts.signer);

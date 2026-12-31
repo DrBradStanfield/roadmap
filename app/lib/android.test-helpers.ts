@@ -19,7 +19,7 @@ export const signer = Buffer.alloc(32, 7);
 export const nonce = Buffer.alloc(56, 8);
 export interface Proof {
   version?: number; att?: number; km?: number; challenge?: Buffer; package?: string; extra?: boolean;
-  digests?: Buffer[]; app?: Buffer; noApp?: boolean; boot?: Buffer; unlocked?: boolean; state?: number;
+  digests?: Buffer[]; app?: Buffer; noApp?: boolean; boot?: Buffer; locked?: number | Buffer; state?: number;
   origin?: number; purpose?: number; software?: number; missing?: number; extraTag?: Buffer; hash?: boolean;
   malformed?: (bytes: Buffer) => Buffer;
 }
@@ -31,7 +31,7 @@ export function description(o: Proof = {}) {
   const fields = [
     [1, der(161, set(int(o.purpose ?? 2)))],
     [702, der(702, int(o.origin ?? 0))],
-    [704, der(704, seq(oct(o.boot ?? bytes(1)), o.unlocked ? hex('010100') : yes,
+    [704, der(704, seq(oct(o.boot ?? bytes(1)), der(1, Buffer.isBuffer(o.locked) ? o.locked : bytes(o.locked ?? 255)),
       level(o.state ?? 0), ...(o.hash ?? version > 2) ? [oct(bytes(3))] : []))],
   ] as const;
   const software = fields.filter(([id]) => id === o.software).map(([, value]) => value);
@@ -48,29 +48,42 @@ const middle = ec();
 export const root = ec('P-384');
 export const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
 type Pair = { privateKey: KeyObject; publicKey: KeyObject };
-const name = (cn: string) => seq(set(seq(hex('0603550403'), der(12, Buffer.from(cn)))));
+const attribute = (oid: number, value: string) => set(seq(der(6, bytes(85, 4, oid)), der(19, Buffer.from(value))));
+const upper = ec(), server = ec();
 interface Cert {
-  ca?: boolean; usage?: number; omitUsage?: boolean; end?: string; issuer?: string; subject?: string;
+  ca?: boolean; usage?: number; omitUsage?: boolean; start?: string; end?: string; issuer?: string;
+  critical?: boolean; mismatch?: boolean; remoteCN?: string; remoteOrg?: string; omitBasic?: boolean;
   key?: Pair; signedBy?: Pair; copies?: number; path?: number;
 }
-export function fixture(o: Proof = {}, overrides: Cert[] = [], anchor: Pair = root) {
-  const keys = [leaf, middle, anchor];
+export function fixture(o: Proof = {}, overrides: Cert[] = [], anchor: Pair = root, kind: 'remote' | 'factory' | 'unknown' = 'remote') {
+  const keys = kind === 'remote' ? [leaf, middle, server, upper, anchor] : [leaf, middle, upper, anchor];
+  const last = keys.length - 1;
+  const names = keys.map((_, i) => {
+    if (i === last - 1 && kind === 'remote') {
+      return seq(attribute(3, overrides[i]?.remoteCN ?? 'Droid CA2'), attribute(10, overrides[i]?.remoteOrg ?? 'Google LLC'));
+    }
+    if (i === last - 1 && kind === 'factory') return seq(attribute(5, '12345'));
+    return seq(attribute(3, String(i)));
+  });
   const desc = seq(hex('060a2b06010401d679020111'), oct(description(o)));
   const raw = keys.map((key, i) => {
     const c = overrides[i] ?? {};
-    const issuer = c.signedBy ?? keys[Math.min(i + 1, 2)];
+    const issuer = c.signedBy ?? keys[Math.min(i + 1, last)];
     const alg = issuer.publicKey.asymmetricKeyType === 'rsa' ? hex('300d06092a864886f70d01010b0500') : hex('300a06082a8648ce3d040302');
     const constraints = seq(hex('0603551d13'), yes, oct(seq((c.ca ?? i > 0) ? yes : bytes(), c.path == null ? bytes() : int(c.path))));
     const usage = c.usage ?? (i ? 4 : 128);
     const ku = seq(hex('0603551d0f'), yes, oct(der(3, bytes(usage === 4 ? 2 : usage === 128 ? 7 : 0, usage))));
-    const exts = seq(constraints, c.omitUsage ? bytes() : ku, ...Array(c.copies ?? (i ? 0 : 1)).fill(desc));
+    const unknown = c.critical ? seq(hex('0603551d42'), yes, oct(der(5))) : bytes();
+    const exts = seq(c.omitBasic ? bytes() : constraints, unknown, c.omitUsage ? bytes() : ku,
+      ...Array(c.copies ?? (i ? 0 : 1)).fill(desc));
     const date = (s: string) => der(23, Buffer.from(s));
-    const tbs = seq(der(160, int(2)), int(171 + i), alg, name(c.issuer ?? String(Math.min(i + 1, 2))),
-      seq(date('200101000000Z'), date(c.end ?? '400101000000Z')), name(c.subject ?? String(i)),
+    const tbs = seq(der(160, int(2)), int(171 + i), c.mismatch ? hex('300a06082a8648ce3d040303') : alg,
+      c.issuer ? seq(attribute(3, c.issuer)) : names[Math.min(i + 1, last)],
+      seq(date(c.start ?? '200101000000Z'), date(c.end ?? '400101000000Z')), names[i],
       (c.key ?? key).publicKey.export({ type: 'spki', format: 'der' }), der(163, exts));
     return seq(tbs, alg, der(3, bytes(0), sign('sha256', tbs, issuer.privateKey)));
   });
-  const pin = keyHash((overrides[2]?.key ?? anchor).publicKey);
+  const pin = keyHash((overrides[last]?.key ?? anchor).publicKey);
   return { chain: raw.map(x => x.toString('base64')), roots: [pin], signer, challenge: nonce,
     blocked: new Set<string>(), now: Date.UTC(2027, 0, 1) };
 }

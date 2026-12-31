@@ -7,6 +7,9 @@ const list = z.object({
   entries: z.record(z.string().regex(/^[a-f0-9]+(?::[a-f0-9]+)*$/i), z.object({ status: z.string().min(1) })),
 });
 
+// Google lets its caches serve one copy for a day.
+const MAX_AGE_MS = 2 * DAY_MS;
+
 async function download() {
   const response = await fetch('https://android.googleapis.com/attestation/status', {
     redirect: 'error', signal: AbortSignal.timeout(5000), cache: 'no-store',
@@ -27,16 +30,17 @@ export function statusCache() {
   let retry = 0;
   const within = (at: number, ms: number) => Date.now() >= at && Date.now() - at < ms;
   return async () => {
-    if (cached && within(cached.read, DAY_MS / 24)) return cached.blocked;
-    if (!pending && Date.now() >= retry) {
-      retry = Date.now() + 30_000;
-      pending = download().finally(() => { pending = undefined; });
+    if (!cached || !within(cached.read, DAY_MS / 24) || !within(cached.issued, MAX_AGE_MS)) {
+      if (!pending && Date.now() >= retry) {
+        retry = Date.now() + 30_000;
+        pending = download().finally(() => { pending = undefined; });
+      }
+      try {
+        const next = await pending;
+        if (next && (!cached || next.issued >= cached.issued)) cached = next;
+      } catch { /* An earlier list serves until it is too old. */ }
     }
-    try {
-      if (pending) cached = await pending;
-    } catch { /* An earlier list serves until it is too old. */ }
-    // Google lets its caches serve one copy for a day.
-    if (!cached || !within(cached.issued, 2 * DAY_MS)) throw new Error('status');
+    if (!cached || !within(cached.issued, MAX_AGE_MS)) throw new Error('status');
     return cached.blocked;
   };
 }

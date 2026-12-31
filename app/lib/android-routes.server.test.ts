@@ -5,6 +5,7 @@ import { fixture, leaf, signer } from './android.test-helpers';
 import { challengeValid, newChallenge } from './app-attest.server';
 import { androidLimits as limits } from './android-routes.server';
 import { appLimits } from './app-gate.server';
+import type { IpKey } from './ip-key.server';
 import { MAX_TRACKED_KEYS, webChatTurns } from './rate-limiter';
 import { ipBucket } from './ip-key.server';
 import * as issue from '../routes/api.android.v1.attest.challenge';
@@ -200,6 +201,7 @@ it.each(['network', 'timeout', 'http', 'syntax', 'shape', 'empty', 'old'])('regi
     return res;
   });
   expect((await enroll()).status).toBe(503);
+  expect((await enroll()).status).toBe(503);
   expect(mock.insert).not.toHaveBeenCalled();
   expect(mock.download.mock.calls[0][0]).toBe('https://android.googleapis.com/attestation/status');
   if (kind === 'timeout') expect(mock.download.mock.calls[0][1].signal?.aborted).toBe(true);
@@ -225,6 +227,25 @@ it('US-84 AC2 rereads the list hourly, serves an earlier one through an outage f
   expect(mock.download).toHaveBeenCalledTimes(3);
 });
 
+it('US-84 AC4 a full table of other addresses never locks out a new one', async () => {
+  for (const table of [limits.attempts, limits.failures, limits.ip]) {
+    for (let i = 0; i < MAX_TRACKED_KEYS; i++) table.take(`other-${i}` as IpKey, 1);
+  }
+  const alert = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await ready();
+  await turn(signed(1), 200);
+  expect(alert).toHaveBeenCalledWith('In-memory limit map full: android');
+});
+
+it('US-84 refuses status redirects', async () => {
+  mock.download.mockImplementationOnce(async (_, options) => {
+    if (options.redirect === 'error') throw Error();
+    return status();
+  });
+  expect((await enroll()).status).toBe(503);
+  expect(mock.insert).not.toHaveBeenCalled();
+});
+
 it('serializes duplicate counters and refuses out of order after duplicate registration', async () => {
   await ready();
   const replies = await Promise.all([1,1].map(n => chat.action({ request: signed(n) })));
@@ -233,6 +254,7 @@ it('serializes duplicate counters and refuses out of order after duplicate regis
   expect((await replies.find(x => x.status === 401)!.json()).reason).toBe('stale');
   await turn(signed(3), 200);
   expect((await enroll()).status).toBe(409);
+  expect(limits.attempts.remaining(ipBucket(undefined))).toBe(9);
   expect(await turn(signed(2), 401)).toBe('stale');
   expect(mock.classify.mock.calls[0][0]).toBe('invented');
   expect(mock.insert).toHaveBeenCalledTimes(2);

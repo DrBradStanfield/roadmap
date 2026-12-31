@@ -21,7 +21,7 @@ export function sweepExpired<V>(map: Map<string, V>, expiresAt: (entry: V) => nu
 
 // A one-use set must refuse new ids when full of live entries.
 // Dropping a live spent id would let it be spent again.
-export interface LimitMapOptions { name: string; maxKeys?: number; oneUse?: true; quiet?: true }
+export interface LimitMapOptions { name: string; maxKeys?: number; oneUse?: true }
 
 // Use one TTL per map and call room before every set so insertion order is expiry order.
 // Do not set the key if room returns false.
@@ -35,7 +35,7 @@ export function boundedMap<V>(map: Map<string, V>, expiresAt: (entry: V) => numb
       map.delete(oldest);
     }
     if (map.size < maxKeys) return true;
-    if (!options.quiet && now - warnedAt >= HOUR_MS) {
+    if (now - warnedAt >= HOUR_MS) {
       warnedAt = now;
       // Fixed text and the map's name only. Never log a key, an IP or anyone's count.
       console.error(`In-memory limit map full: ${options.name}`);
