@@ -281,7 +281,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     private suspend fun refreshReminders(event: ReminderEvent? = null, restore: Boolean = false) {
         val target = reminders ?: return
         attempt {
-            val text = (file.read() as? RecordResult.Record)?.text
+            // With a cloud open, the phone's copy is written later and merged, so its bytes differ from the record shown.
+            val text = open?.takeIf { it.session != null }?.text ?: (file.read() as? RecordResult.Record)?.text
             val newer = (shown.value as? Closed)?.why == Why.Newer
             val answer = if (text != null && (newer || text == open?.text)) engine.reminders(text, Instant.now()) else null
             target.refresh(file, eraseCount, event, if (newer) null else answer?.valueOrNull(),
