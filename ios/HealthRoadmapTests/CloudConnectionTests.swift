@@ -26,9 +26,13 @@ final class CloudConnectionTests: XCTestCase {
         .open(.init(provider: .dropbox, attempt: 4, connectedAt: 2, session: session, save: save))
     }
 
-    private func closedWith(_ problem: SyncProblem?, attempt: Int = 4, connectedAt: Int = 2) -> C {
-        .closed(.init(provider: .dropbox, attempt: attempt, connectedAt: connectedAt, problem: problem))
+    private func closedWith(_ problem: SyncProblem?, attempt: Int = 4, connectedAt: Int = 2, first: Bool = false) -> C {
+        .closed(.init(provider: .dropbox, attempt: attempt, connectedAt: connectedAt, firstConnect: first, problem: problem))
     }
+
+    private var closedFirst: C { closedWith(p, first: true) }
+
+    private func closingFirst(_ attempt: Int) -> C { .closing(.init(provider: .dropbox, attempt: attempt, firstConnect: true)) }
 
     private struct Row {
         let state: C
@@ -55,10 +59,12 @@ final class CloudConnectionTests: XCTestCase {
         rows += [
             row(.phone(attempt: 0), .launched(nil), .phone(attempt: 0)),
             row(.phone(attempt: 0), .launched(.dropbox), closedWith(nil, attempt: 0, connectedAt: 0)),
+            row(.phone(attempt: 0), .launched(.dropbox, firstConnect: true), closedWith(nil, attempt: 0, connectedAt: 0, first: true)),
+            row(.phone(attempt: 0), .launched(nil, firstConnect: true), .phone(attempt: 0)),
             row(phone, .signInReturned(key: 4, provider: .dropbox, otherAccount: false),
-                .opening(.init(provider: .dropbox, attempt: 5, connectedAt: 5, firstConnect: true)), [.keep, .open(attempt: 5)]),
+                .opening(.init(provider: .dropbox, attempt: 5, connectedAt: 5, firstConnect: true)), [.keep, .open(attempt: 5, firstConnect: true)]),
             row(phone, .signInReturned(key: 4, provider: .dropbox, otherAccount: true),
-                .opening(.init(provider: .dropbox, attempt: 5, connectedAt: 5, firstConnect: true)), [.keep, .open(attempt: 5)]),
+                .opening(.init(provider: .dropbox, attempt: 5, connectedAt: 5, firstConnect: true)), [.keep, .open(attempt: 5, firstConnect: true)]),
             row(phone, .signInReturned(key: 3, provider: .dropbox, otherAccount: false), phone, [.cancel]),
         ]
 
@@ -76,6 +82,10 @@ final class CloudConnectionTests: XCTestCase {
             row(closed, .signInReturned(key: 2, provider: .dropbox, otherAccount: true), closed, [.refuse(otherAccount)]),
             row(closedWith(p), .openStarted, trying(attempt: 5), [.open(attempt: 5)]),
             row(closed, .disconnectStarted, .closing(.init(provider: .dropbox, attempt: 5))),
+            row(closedFirst, .openStarted, trying(attempt: 5, first: true), [.open(attempt: 5, firstConnect: true)]),
+            row(closedFirst, .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5, first: true),
+                [.keep, .open(attempt: 5, firstConnect: true)]),
+            row(closedFirst, .disconnectStarted, closingFirst(5)),
         ]
 
         rows += drop(opening, [.launched(.dropbox), .signInStarted(.dropbox), .keepFailed(attempt: 3, p, onFile: true), .openStarted,
@@ -86,21 +96,27 @@ final class CloudConnectionTests: XCTestCase {
         rows += [
             row(opening, .signInStarted(.googleDrive), opening, [.refuse(another)]),
             row(opening, .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5), [.keep, .open(attempt: 5)]),
-            row(trying(first: true), .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5, first: true), [.keep, .open(attempt: 5)]),
+            row(trying(first: true), .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5, first: true), [.keep, .open(attempt: 5, firstConnect: true)]),
             row(opening, .signInReturned(key: 2, provider: .googleDrive, otherAccount: false), opening, [.refuse(another)]),
             row(opening, .keepFailed(attempt: 4, p, onFile: true), closedWith(p), [.closeSession(attempt: 4), .showPhone]),
             row(opening, .keepFailed(attempt: 4, p, onFile: false), .phone(attempt: 4), [.unkeep]),
+            row(trying(first: true), .keepFailed(attempt: 4, p, onFile: true), closedFirst, [.closeSession(attempt: 4), .showPhone]),
+            row(trying(first: true), .keepFailed(attempt: 4, p, onFile: false), .phone(attempt: 4), [.unkeep]),
+            row(trying(first: true), .openStarted, trying(first: true)),
             row(opening, .edited, trying(edits: 1)),
             row(opening, .opened(attempt: 4, session: 9, at: t1), openWith(.clean(t1), session: 9), [.remember(.dropbox)]),
+            row(trying(first: true), .opened(attempt: 4, session: 9, at: t1), openWith(.clean(t1), session: 9), [.remember(.dropbox)]),
             row(trying(held: held), .opened(attempt: 4, session: 9, at: t1), openWith(.failed(full), session: 9), [.showCloud(view), .remember(.dropbox)]),
-            row(trying(edits: 1), .opened(attempt: 4, session: 9, at: t1), trying(attempt: 5, tries: 2), [.open(attempt: 5)]),
-            row(trying(first: true, edits: 1), .opened(attempt: 4, session: 9, at: t1), trying(attempt: 5, tries: 2), [.open(attempt: 5)]),
+            row(trying(edits: 1), .opened(attempt: 4, session: 9, at: t1), trying(attempt: 5, tries: 2), [.open(attempt: 5, mergePhone: true)]),
+            row(trying(first: true, edits: 1), .opened(attempt: 4, session: 9, at: t1), trying(attempt: 5, tries: 2), [.open(attempt: 5, mergePhone: true)]),
             row(trying(tries: 3, edits: 1), .opened(attempt: 4, session: 9, at: t1), closedWith(SyncProblem(kind: .busy)), [.closeSession(attempt: 4)]),
             row(opening, .openFailed(attempt: 4, p), closedWith(p)),
+            row(trying(first: true), .openFailed(attempt: 4, p), closedFirst),
             row(opening, .news(session: 9, .failed(full), at: t1), trying(held: .init(failures: [9: full]))),
             row(trying(held: held), .news(session: 9, .synced, at: t1), trying(held: .init(news: [9: view]))),
             row(opening, .news(session: 9, .changed(view), at: t1), trying(held: .init(news: [9: view]))),
             row(opening, .disconnectStarted, .closing(.init(provider: .dropbox, attempt: 5))),
+            row(trying(first: true), .disconnectStarted, closingFirst(5)),
         ]
 
         rows += drop(open, [.launched(.dropbox), .signInStarted(.dropbox), .keepFailed(attempt: 3, p, onFile: true), .openStarted,
@@ -139,6 +155,8 @@ final class CloudConnectionTests: XCTestCase {
             row(closing, .disconnectEnded(attempt: 4, close: .copied), .phone(attempt: 4, copiedFrom: .dropbox)),
             row(closing, .disconnectEnded(attempt: 4, close: .unreachable), .phone(attempt: 4)),
             row(closing, .closeFailed(attempt: 4), closedWith(nil, attempt: 4, connectedAt: 4), [.showPhone]),
+            row(closingFirst(4), .closeFailed(attempt: 4), closedWith(nil, attempt: 4, connectedAt: 4, first: true), [.showPhone]),
+            row(closingFirst(4), .disconnectEnded(attempt: 4), .phone(attempt: 4)),
         ]
         return rows
     }
@@ -259,7 +277,7 @@ final class CloudConnectionTests: XCTestCase {
         mutating func run(_ effects: [C.Effect]) {
             for effect in effects {
                 switch effect {
-                case .open(let attempt): (engineSession, running) = (nil, attempt)
+                case .open(let attempt, _, _): (engineSession, running) = (nil, attempt)
                 case .closeSession: (engineSession, running) = (nil, nil)
                 case .unkeep: tokens = []
                 case .refuse, .cancel, .keep, .showPhone, .showCloud, .remember: break
