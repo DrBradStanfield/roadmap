@@ -54,12 +54,17 @@ export function isLabEgfrRow(l: LabRowLike): boolean {
   return labSlotKey(l.metricName) === 'egfr' && l.unit === resolveLabCatalogEntry(l.metricName)?.unit && 'labEgfr' in sanitizeInputs({ labEgfr: l.value });
 }
 
+// No urine potassium. The catalogue does not know the serum and plasma names.
+const POTASSIUM_WORDS = new Set(['potassium', 'k', 'serum', 'plasma', 'blood', 's', 'p']);
+function isBloodPotassium(name: string): boolean {
+  const words = name.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [];
+  return words.every((w) => POTASSIUM_WORDS.has(w)) && words.some((w) => w === 'potassium' || w === 'k');
+}
+
 // "> 5.5" is high and "< 5.5" is not.
 export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
-  const rows = labValues.filter((l) => {
-    const entry = resolveLabCatalogEntry(l.metricName);
-    return entry?.key === 'potassium' && displayLabUnit(l.unit, entry) === entry.unit;
-  });
+  const entry = resolveLabCatalogEntry('potassium')!;
+  const rows = labValues.filter((l) => isBloodPotassium(l.metricName) && displayLabUnit(l.unit, entry) === entry.unit);
   const newest = latestActivePerMetric(rows.map((l) => ({ ...l, metricType: 'potassium' })))[0];
   return newest && newest.value >= HIGH_POTASSIUM && !newest.comparator?.startsWith('<') ? { highPotassium: true } : {};
 }

@@ -49,6 +49,9 @@ describe('US-07 AC39: the newest saved potassium', () => {
     ['an old 5.9, now 4.4', [potassium(5.9, '2026-01-01'), potassium(4.4)], true],
     ['an old 4.4, now 5.9', [potassium(4.4, '2026-01-01'), potassium(5.9)], false],
     ['a 5.9 entered in error', [potassium(4.4, '2026-01-01'), potassium(5.9, undefined, { status: 'entered-in-error' })], true],
+    ['"Potassium, serum" 5.8', [potassium(5.8, undefined, { metricName: 'Potassium, serum' })], false],
+    ['"Plasma potassium (K+)" 5.8', [potassium(5.8, undefined, { metricName: 'Plasma potassium (K+)' })], false],
+    ['a urine potassium of 60', [potassium(60, undefined, { metricName: 'Urine potassium' })], true],
     ['a sodium of 140', [potassium(140, undefined, { metricName: 'Sodium' })], true],
   ] as const)('%s', (_name, rows, shown) => {
     expect(advice(fileWith(...rows))).toEqual(all(shown));
@@ -58,11 +61,9 @@ describe('US-07 AC39: the newest saved potassium', () => {
 describe('US-07 AC39: the website form and the chat read the same rule', () => {
   const file = fileWith(potassium(5.6));
   const rows = file.measurements.map((m) => ({ ...m, unit: '' }));
-  const context = (drop?: string) => {
+  const context = () => {
     const { inputs, unitSystem } = derivePlanInputs(file, rawDose, NOW);
-    const sent: Record<string, unknown> = { ...chatContextOf(inputs, unitSystem, [] as ApiMedication[], [], rows) };
-    if (drop) delete sent[drop];
-    return sent;
+    return chatContextOf(inputs, unitSystem, [] as ApiMedication[], [], rows);
   };
   const foods = (json: string | null) => /high-potassium|Increase potassium-rich/.test(json!);
 
@@ -71,13 +72,14 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
     expect(planInputs.highPotassium).toBe(true);
   });
 
-  it('the chat plan gives no potassium advice, also from a phone, which sends only labEgfrOutdated', () => {
-    expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined, highPotassium: undefined }))).toBe(true);
+  it('the chat plan gives no potassium advice, and the potassium stays on the device', () => {
+    expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined }))).toBe(true);
     expect(foods(buildChatContextJson(context()))).toBe(false);
-    expect(foods(buildChatContextJson(context('highPotassium')))).toBe(false);
+    expect(context()).not.toHaveProperty('highPotassium');
   });
 
-  it('a creatinine stated in the chat does not bring the advice back', () => {
+  it('a creatinine or a weight stated in the chat does not bring the advice back', () => {
+    expect(foods(runRoadmap(context(), { values: [{ field: 'weightKg', value: 75, unit: 'kg' }] }, NOW).contextJson)).toBe(false);
     const run = runRoadmap(context(), { values: [{ field: 'creatinine', value: 70, unit: 'µmol/L' }] }, NOW);
     expect(run.applied).toContain('creatinine');
     expect(foods(run.contextJson)).toBe(false);
