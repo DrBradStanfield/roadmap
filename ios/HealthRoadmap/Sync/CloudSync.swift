@@ -6,46 +6,6 @@ import Observation
 @MainActor
 @Observable
 final class CloudSync: CloudPort {
-    enum Status: Equatable {
-        /// Not connected: the record is the phone's file.
-        case onPhone
-        case connecting
-        case synced(Date)
-        case saving
-        case problem(SyncProblem)
-        case disconnecting
-    }
-
-    /// What a Disconnect did, for the screen that asked.
-    enum DisconnectOutcome: Equatable {
-        /// On the phone. `copied`: the cloud record was merged down first.
-        case done(copied: Bool)
-        /// An erase or another Disconnect is running: nothing changed.
-        case refused
-        /// The provider file could not be removed: still connected, nothing else touched.
-        case failed
-        /// A switch's copy-down could not reach the cloud with a session open, or the engine
-        /// threw: still connected, nothing removed (US-25 AC11n). A plain Disconnect never stops.
-        case unreachable
-        /// An erase made here is unsent over a failure that may pass: still open, nothing
-        /// closed or removed (US-25 AC16i). The next Disconnect asks again.
-        case eraseUnsent
-        /// The provider refused an erase made here and none of it reached the cloud: still open,
-        /// nothing closed or removed (US-25 AC35, AC36). Disconnect and a switch ask the person
-        /// first; a yes calls again with `acknowledging`.
-        case eraseRefused
-    }
-
-    /// What a switch did (US-25 AC11n).
-    enum SwitchOutcome {
-        /// No sign-in started: the Disconnect was refused, failed or stopped (`unreachable`).
-        case stopped(DisconnectOutcome)
-        /// Disconnected, then connected.
-        case moved
-        /// Disconnected, then the connect threw this.
-        case failed(Error)
-    }
-
     /// The one source for the provider, the status and the open session.
     private(set) var connection = CloudConnection.phone(attempt: 0)
     /// The connected cloud; nil when the record is the phone's file.
@@ -291,6 +251,22 @@ final class CloudSync: CloudPort {
         reminders?.cloudRead(.compatible)
         if !forSwitch { await shown.value }
         return .done(copied: closed == .copied)
+    }
+
+    /// Before a change of engine (US-25 AC92): saves what waits, then closes the session. True once no session is open and
+    /// what the cloud did not take is marked pending on the phone.
+    func closeForRelaunch() async -> Bool {
+        guard case .open = connection else { return true }
+        guard send(.disconnectStarted).isEmpty, case .closing(let closing) = connection else { return false }
+        let saved = (try? await engine.cloudFlush()) ?? false
+        guard connection == .closing(closing), (try? await engine.cloudClose(copyDown: false)) != nil else { return false }
+        return saved || files.exists(files.pending)
+    }
+
+    /// The change was given up. The caller asks for `foreground`, which opens the cloud again.
+    func putBack() {
+        guard case .closing(let closing) = connection else { return }
+        _ = runNow(send(.closeFailed(attempt: closing.attempt)))
     }
 
     /// One step from the connected cloud to `provider` (US-25 AC11n): Disconnect, then connect,

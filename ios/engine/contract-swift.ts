@@ -342,7 +342,7 @@ const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
 // The upload's doors that take `fits`, beside the FIT row's types.
 const UPLOAD_DOORS: readonly string[] = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
 const TYPED_DOORS = ['typedEntryJson', 'onboardingAnswerJson'];
-const SHEET_DOORS = ['bloodTestSearchJson'];
+const SHEET_DOORS = ['bloodTestSearchJson', 'phoneHoldsJson'];
 const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
 
 function doorsSwift(names: readonly string[], schema = contractSchema()): string {

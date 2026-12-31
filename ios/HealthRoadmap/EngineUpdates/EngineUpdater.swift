@@ -3,7 +3,7 @@ import Foundation
 import os
 
 /// Update requests send no health data, device ID or cookies.
-/// Verify the manifest before fetching the bundle. Stage it for next launch only.
+/// Verify the manifest before fetching the bundle. Staging changes nothing that runs: a launch or a relaunch (Launch) picks it up.
 @MainActor
 final class EngineUpdater {
     enum Outcome: Equatable {
@@ -18,7 +18,7 @@ final class EngineUpdater {
     private let appId: String
     private let appBuild: Int
     private let now: @Sendable () -> Date
-    private var running = false
+    private(set) var running = false
 
     private static let log = Logger(subsystem: "com.drstanfield.healthroadmap", category: "engine-update")
 
@@ -44,12 +44,26 @@ final class EngineUpdater {
 
     @discardableResult
     func checkIfDue() async -> Outcome {
-        guard !running else { return .busy }
+        await alone {
+            let outcome = await check()
+            if outcome != .notDue { Self.log.notice("engine update check: \(String(describing: outcome), privacy: .public)") }
+            return outcome
+        } ?? .busy
+    }
+
+    /// Checks and choices of an engine run one at a time: a choice never reads the folder while a download is being
+    /// staged in it. Nil when one is running.
+    func alone<T>(_ body: () async -> T) async -> T? {
+        guard !running else { return nil }
         running = true
         defer { running = false }
-        let outcome = await check()
-        if outcome != .notDue { Self.log.notice("engine update check: \(String(describing: outcome), privacy: .public)") }
-        return outcome
+        return await body()
+    }
+
+    /// The newest engine on the phone that may take over from `version`.
+    func newer(than version: Int) -> Int? {
+        guard let state = try? folder.readState(bundled: bundled.version) else { return nil }
+        return folder.stagedVersions().first { $0 > max(version, bundled.version) && $0 >= state.floor && !state.bad.contains($0) }
     }
 
     private enum Start: Sendable { case stop(Outcome), go(EngineFolder.State, Date) }

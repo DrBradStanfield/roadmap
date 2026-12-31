@@ -154,7 +154,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
 
 export { applyEditJson } from './phone-edit';
 export { typedEntryJson, onboardingAnswerJson } from './typed-doors';
-export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, removeValueJson } from './value-doors';
+export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, phoneHoldsJson, removeValueJson } from './value-doors';
 /** The captured sheet on the phone's file (US-25 AC11g). */
 export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
   checkArgs('phoneEdit', arguments);

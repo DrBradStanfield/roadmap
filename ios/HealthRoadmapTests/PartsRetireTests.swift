@@ -2,7 +2,7 @@ import UserNotifications
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC90: the parts that write or listen on their own, once their engine is frozen or retired. Nothing in the app does either yet.
+/// US-25 AC90: the parts that write or listen on their own, once their engine is frozen or retired.
 @MainActor
 final class PartsRetireTests: XCTestCase {
     private var folder: URL!

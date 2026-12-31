@@ -1,7 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC89: an engine and its record store, cloud and tokens, frozen and then retired. Nothing in the app does either yet.
+/// US-25 AC89: an engine and its record store, cloud and tokens, frozen and then retired.
 @MainActor
 final class EngineRetireTests: XCTestCase, CloudFixtures {
     private var folder: URL!

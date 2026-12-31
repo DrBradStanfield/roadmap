@@ -18,6 +18,7 @@ final class Analytics {
     enum Phase: Equatable { case waiting(early: [Event]), started }
     enum Step { case fired(Event), started }
     private var phase: Phase = .waiting(early: [])
+    private var planSent = false
     nonisolated static let earlyLimit = 20
 
     nonisolated static func transition(_ phase: Phase, _ step: Step) -> Phase {
@@ -47,6 +48,13 @@ final class Analytics {
 
     func screen(_ screen: Screen) {
         if case .started = phase { sdk.screen(screen.rawValue) }
+    }
+
+    /// Once per app open, across a change of engine.
+    func planShown() {
+        guard !planSent else { return }
+        planSent = true
+        event(.recordPlanShown)
     }
 
     func event(_ event: Event) {

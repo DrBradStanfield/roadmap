@@ -24,6 +24,7 @@
     "fileNamesJson": {"type":"array","items":{"type":"string"}},
     "moveTestJson": {"type":"ref","ref":"MoveTestAnswer"},
     "bpSysAdvance": {"type":"ref","ref":"BpAdvance","word":true},
+    "phoneHoldsJson": {"type":"bool"},
     "cloudEraseHeld": {"type":"ref","ref":"EraseHeldAnswer","word":true},
     "medicationRecordsRulesJson": {"type":"ref","ref":"ClinicalRulesVersion"},
     "labResultsRulesJson": {"type":"ref","ref":"ClinicalRulesVersion"},

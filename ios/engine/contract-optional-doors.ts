@@ -73,6 +73,13 @@ export const OPTIONAL_DOORS = {
     args: [['systolic', text], ['diastolic', text]],
     returns: "US-02 AC6, AC12: one bare word, never JSON (health-core bpSysAdvance): \"advance\" (move the focus to the diastolic at once), \"defer\" (move it after the pause, if the systolic still has it) or \"stay\", for the systolic and diastolic as typed; \"stay\" whenever the diastolic holds text. An engine before it has no such door: the app reads that as no move (optionalCall answers nil), as before, never a crash.",
   },
+  phoneHoldsJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['phoneJson', text], ['shownJson', text], ['nowIso', text], ['deviceId', text]],
+    returns: "US-25 AC92: true (health-core copyHolds) when merging the record shown (shownJson) into the phone's file (phoneJson) would change nothing, else false. The app asks it before it closes this engine for a newer one, and stays on this engine for any other answer. A text that does not read is refused, as readRecord refuses it. An engine before it has no such door: the app reads that as false (optionalCall answers nil), never a crash.",
+  },
   documentOriginal: {
     kind: 'promise',
     envelope: true,

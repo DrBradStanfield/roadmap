@@ -44,6 +44,7 @@
     "labSearchJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"text","type":"string"}],"result":{"type":"array","items":{"type":"ref","ref":"LabSearchMatch"}}},
     "bloodTestSearchJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"ask","type":"string"}],"result":{"type":"ref","ref":"BloodTestSearch"}},
     "bpSysAdvance": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"systolic","type":"string"},{"name":"diastolic","type":"string"}],"result":{"type":"ref","ref":"BpAdvance","word":true}},
+    "phoneHoldsJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"phoneJson","type":"string"},{"name":"shownJson","type":"string"},{"name":"nowIso","type":"string"},{"name":"deviceId","type":"string"}],"result":{"type":"bool"}},
     "documentOriginal": {"kind":"promise","envelope":true,"optionalDoor":true,"bytes":true,"args":[{"name":"id","type":"string"}]},
     "uploadVerdictsJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"request","type":"string"}],"result":{"type":"ref","ref":"UploadVerdicts"}},
     "cloudOnline": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[]},

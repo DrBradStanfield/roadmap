@@ -43,6 +43,7 @@ struct MyDataView: View {
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @Environment(Inbox.self) var inbox: Inbox?
     @Environment(TourGuide.self) var tour: TourGuide?
+    @Environment(OpenWork.self) private var open: OpenWork?
     /// The Inbox line on screen, which can lag the engine's.
     @State private var inboxLine: InboxLine?
     @State var liveDetail: LiveMetric?
@@ -73,6 +74,9 @@ struct MyDataView: View {
             .navigationDestination(item: $liveDetail) { metric in
                 if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil) }
             }
+            // A page pushed over the list, or another tab, takes it off the screen. A sheet does not.
+            .onAppear { open?.onList = true }
+            .onDisappear { open?.onList = false }
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
             .sheet(isPresented: showing(.sheet(.sync)), onDismiss: { gone(asksOffer: false) }) { SyncView(sync: sync) }

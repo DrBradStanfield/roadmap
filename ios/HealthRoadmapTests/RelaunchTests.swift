@@ -1,0 +1,432 @@
+import SwiftUI
+import XCTest
+@testable import HealthRoadmap
+
+/// US-25 AC92: a newer engine takes over while the app is open.
+@MainActor
+final class RelaunchTests: XCTestCase, CloudFixtures {
+    private var folder: URL!
+    private var engines: EngineFolder!
+    private var fixture: EngineReleaseFixture!
+    private var tokens: TokenStore!
+    private var dropbox: CloudSyncTests.FakeDropbox!
+    private var suite: String!
+    private let health = FakeHealthStore()
+    private let center = FakeNotificationCenter()
+    private let deliveries = HealthDeliveries()
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appending(path: "Relaunch \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        engines = try EngineReleaseFixture.folder()
+        fixture = try EngineReleaseFixture()
+        tokens = TokenStore(service: "test.\(UUID().uuidString)")
+        try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)
+        dropbox = CloudSyncTests.FakeDropbox()
+        suite = "RelaunchTests-\(UUID().uuidString)"
+        let fake = dropbox!
+        StubHTTP.handler = { fake.answer($0) }
+    }
+
+    override func tearDown() async throws {
+        tokens.delete(.dropbox)
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.removeItem(at: engines.url)
+    }
+
+    // MARK: Pieces
+
+    private var file: URL { RecordStore.file(in: folder) }
+    private func marker(_ name: String) -> URL { folder.appending(path: name) }
+    private func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: marker(name).path(percentEncoded: false)) }
+
+    private func parts(connected: Bool = false) async throws -> AppParts {
+        if connected { try Data("dropbox".utf8).write(to: marker("sync-provider")) }
+        let boot = EngineBoot(folder: engines, bundled: fixture.bundled, keys: fixture.keys, appBuild: 5, session: StubHTTP.session(), foreground: true)
+        let files = LaunchFiles(boot: boot, record: folder, deviceId: "ios-test")
+        let choice = try await boot.start()
+        let store = try await RecordStore.open(folder: folder, engine: choice.engine, deviceId: files.deviceId)
+        let outside = AppParts.Outside(oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()), center: center, sender: LabReadSender(),
+                                       reminderTaps: ReminderTaps(), health: health, deliveries: deliveries,
+                                       healthMemory: HealthSyncMemory(defaults: UserDefaults(suiteName: suite)!))
+        let parts = AppParts(engine: choice.engine, version: choice.version, store: store, files: files, outside: outside)
+        onScreen(parts)
+        return parts
+    }
+
+    private func onScreen(_ parts: AppParts) {
+        parts.open.onList = true
+        parts.open.quiet = { true }
+    }
+
+    private func launch(_ parts: AppParts) async -> Launch {
+        let launch = Launch(deliveries: deliveries, inFront: { true }) { parts }
+        _ = await landed(launch)
+        return launch
+    }
+
+    /// The parts in use once no build or relaunch runs.
+    private func landed(_ launch: Launch) async -> AppParts? {
+        for _ in 0..<1000 {
+            if case .ready(let parts) = launch.state { return parts }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("the launch never landed")
+        return nil
+    }
+
+    private func until(_ what: String, _ done: () -> Bool) async {
+        for _ in 0..<5000 where !done() { try? await Task.sleep(for: .milliseconds(1)) }
+        XCTAssertTrue(done(), what)
+    }
+
+    @discardableResult
+    private func stage(daysAfter days: Int = 2, throwsOnRealRecords: Bool = false) throws -> Int {
+        let release = fixture.staged(daysAfterBundled: days, throwsOnRealRecords: throwsOnRealRecords)
+        try engines.stage(release)
+        return release.version
+    }
+
+    private func save(_ value: Double, _ day: String, in store: RecordStore) async -> RecordStore.ApplyResult {
+        await store.apply(.add(metric: "weight", value: value, day: day))
+    }
+
+    // MARK: The swap
+
+    func testANewerEngineTakesOverWithTheSameRecord_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        await XCTAssertSaved(await save(80, "2026-10-01", in: old.store))
+        XCTAssertFalse(launch.relaunch(), "no newer engine")
+
+        let version = try stage()
+        XCTAssertTrue(launch.relaunch())
+        XCTAssertTrue(launch.state.relaunching, "covered in the same turn")
+        XCTAssertFalse(launch.relaunch(), "one at a time")
+        let landed = await landed(launch)
+        let new = try XCTUnwrap(landed)
+
+        XCTAssertEqual(new.version, version)
+        let running = try await new.engine.perform { try $0.evaluate("HealthEngine.engineVersion").toNumber()?.intValue }
+        XCTAssertEqual(running, version)
+        XCTAssertTrue(old.engine.gate.retired)
+        XCTAssertEqual(launch.putBacks, 0)
+        XCTAssertEqual(activeDays(new.store.recordJSON), ["2026-10-01"])
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), new.store.recordJSON)
+        XCTAssertEqual(try engines.readState(bundled: 0).proven, [version], "its own drawing ended the trial")
+        XCTAssertTrue(new.updater === old.updater)
+
+        await XCTAssertSaved(await save(81, "2026-10-02", in: new.store))
+        let late = await save(99, "2026-10-03", in: old.store)
+        XCTAssertNotEqual(late, .saved())
+        XCTAssertEqual(activeDays(try String(contentsOf: file, encoding: .utf8)), ["2026-10-01", "2026-10-02"])
+        onScreen(new)
+        XCTAssertFalse(launch.relaunch(), "nothing newer than the one running")
+    }
+
+    func testAnUnsentEditCrossesOnce_US25_AC92() async throws {
+        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        let old = try await parts(connected: true)
+        let launch = await launch(old)
+        await old.sync.start()
+        dropbox.online = false
+        await XCTAssertSaved(await save(81, "2026-10-02", in: old.store))
+        try stage()
+        await until("idle") { old.facts.ready }
+        XCTAssertTrue(launch.relaunch())
+        let landed = await landed(launch)
+        let new = try XCTUnwrap(landed)
+        XCTAssertFalse(new.engine === old.engine)
+        XCTAssertEqual(activeDays(new.store.recordJSON), ["2026-10-01", "2026-10-02"], "drawn from the phone, with no cloud")
+        XCTAssertTrue(exists("sync-pending"))
+
+        dropbox.online = true
+        await new.sync.start()
+        await new.sync.syncNow()
+        XCTAssertEqual(activeDays(dropbox.record), ["2026-10-01", "2026-10-02"])
+        XCTAssertEqual(activeDays(new.store.recordJSON), ["2026-10-01", "2026-10-02"])
+        XCTAssertFalse(exists("sync-pending"))
+    }
+
+    func testWorkAskedForRightAfterTheClaimNeverReachesTheOldEngine_US25_AC92() async throws {
+        HealthSyncMemory(defaults: UserDefaults(suiteName: suite)!).connected = true
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        health.pending[.weight] = [HealthSample(id: UUID(), metric: "weight", value: 79, at: try! Date("2026-10-05T08:00:00Z", strategy: .iso8601))]
+        XCTAssertTrue(launch.relaunch())
+
+        let delivered = Task { await deliveries.current?()?.delivered() }
+        let edit = await save(99, "2026-10-03", in: old.store)
+        XCTAssertNotEqual(edit, .saved())
+        do {
+            try await old.sync.connect(.dropbox, authenticate: signIn())
+            XCTFail("a sign-in started")
+        } catch {}
+        await delivered.value
+
+        let landed = await landed(launch)
+        let new = try XCTUnwrap(landed)
+        XCTAssertFalse(new.engine === old.engine)
+        XCTAssertEqual(activeDays(new.store.recordJSON), ["2026-10-05"], "the delivery waited for the new parts, and landed once")
+        XCTAssertFalse(exists("sync-provider"))
+    }
+
+    func testARelaunchKeepsRemindersOn_US25_AC92() async throws {
+        try Data("0".utf8).write(to: marker(ReminderScheduler.optInName))
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        XCTAssertTrue(launch.relaunch())
+        let landed = await landed(launch)
+        await landed?.reminders.refresh()
+        XCTAssertEqual(landed?.reminders.optedIn, true)
+        XCTAssertTrue(exists(ReminderScheduler.optInName))
+    }
+
+    // MARK: Given up
+
+    /// The old parts are open again: they save, and the cloud opens.
+    private func assertOpenAgain(_ old: AppParts, _ launch: Launch, file: StaticString = #filePath, line: UInt = #line) async {
+        let landed = await landed(launch)
+        XCTAssertTrue(landed?.engine === old.engine, file: file, line: line)
+        XCTAssertEqual(launch.putBacks, 1, file: file, line: line)
+        await old.sync.foreground() // What the app's own screen does when the parts are put back.
+        await XCTAssertSaved(await save(82, "2026-10-09", in: old.store), file: file, line: line)
+    }
+
+    func testAnEngineThatCannotPlanTheRecordIsMarkedBadAndTheOldOneStays_US25_AC92() async throws {
+        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        let old = try await parts(connected: true)
+        let launch = await launch(old)
+        await old.sync.start()
+        let version = try stage(throwsOnRealRecords: true)
+        await until("idle") { old.facts.ready }
+        XCTAssertTrue(launch.relaunch())
+        await assertOpenAgain(old, launch)
+        let state = try engines.readState(bundled: 0)
+        XCTAssertEqual(state.bad, [version])
+        XCTAssertNil(state.trying)
+        XCTAssertFalse(launch.relaunch(), "never tried again")
+
+        await old.sync.foreground()
+        XCTAssertTrue(old.sync.recordOpen)
+        await old.sync.syncNow()
+        XCTAssertEqual(activeDays(dropbox.record), ["2026-10-01", "2026-10-09"], "the edit made after it reaches the cloud")
+    }
+
+    func testAFailingDiskBlamesNoEngine_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        await XCTAssertSaved(await save(80, "2026-10-01", in: old.store))
+        let version = try stage()
+        let path = file.path(percentEncoded: false)
+        XCTAssertTrue(launch.relaunch())
+        // The trial is written down after the old file is proven and before the new engine reads it.
+        await until("on trial") { (try? engines.readState(bundled: 0).trying) == version }
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+        let landed = await landed(launch)
+        XCTAssertTrue(landed?.engine === old.engine)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        let state = try engines.readState(bundled: 0)
+        XCTAssertEqual(state.bad, [])
+        XCTAssertNil(state.trying, "no crash to answer for at the next launch")
+
+        XCTAssertTrue(launch.relaunch(), "tried again")
+        let next = await self.landed(launch)
+        XCTAssertEqual(next?.version, version)
+        XCTAssertEqual(next.map { activeDays($0.store.recordJSON) }, ["2026-10-01"])
+    }
+
+    func testAPhoneFileThatLacksARowStopsTheRelaunch_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        let before = try Data(contentsOf: file)
+        await XCTAssertSaved(await save(80, "2026-10-01", in: old.store))
+        try before.write(to: file)
+        try stage()
+        XCTAssertTrue(launch.relaunch())
+        await assertOpenAgain(old, launch)
+        XCTAssertNil(try engines.readState(bundled: 0).trying, "no engine was tried")
+        XCTAssertEqual(activeDays(old.store.recordJSON), ["2026-10-01", "2026-10-09"])
+    }
+
+    func testASaveThatHangsGivesTheOldPartsBack_US25_AC92() async throws {
+        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        let old = try await parts(connected: true)
+        await old.sync.start()
+        let (fake, upload, asked) = (dropbox!, StubHTTP.Gate(), CloudSyncTests.Counter())
+        StubHTTP.handler = { request in
+            var answer = fake.answer(request)
+            if request.url.path.hasSuffix("/files/upload") { asked.add(); answer.gate = upload }
+            return answer
+        }
+        await XCTAssertSaved(await save(81, "2026-10-02", in: old.store))
+        try stage()
+        await until("idle") { old.facts.ready }
+        old.engine.gate.freeze()
+        let next = await old.relaunched(limit: .milliseconds(500))
+        XCTAssertNil(next)
+        XCTAssertFalse(old.engine.gate.retired)
+        upload.open()
+        await old.sync.foreground()
+        await old.sync.syncNow()
+        XCTAssertTrue(old.sync.recordOpen)
+        XCTAssertEqual(activeDays(old.store.recordJSON), ["2026-10-01", "2026-10-02"])
+        XCTAssertEqual(activeDays(dropbox.record), ["2026-10-01", "2026-10-02"])
+    }
+
+    // MARK: When
+
+    func testOnlyAQuietAppIsReady_US25_AC92() {
+        let quiet = RelaunchFacts(idle: true, proven: true, recordReads: true, onMyHealth: true, chatDone: true, unitSwitches: 0,
+                                  connection: .phone(attempt: 0), erase: .idle, inboxDone: true, days: .idle(nil))
+        XCTAssertTrue(quiet.ready)
+        let open = CloudConnection.Open(provider: .dropbox, attempt: 1, connectedAt: 1, session: 1, save: .saving)
+        let rows: [(String, Bool, (inout RelaunchFacts) -> Void)] = [
+            ("work admitted before", false, { $0.idle = false }),
+            ("an engine still on trial", false, { $0.proven = false }),
+            ("a record that cannot be read", false, { $0.recordReads = false }),
+            ("a page, a sheet, a tour or typing", false, { $0.onMyHealth = false }),
+            ("a question, a review or an Undo in Chat", false, { $0.chatDone = false }),
+            ("a units switch", false, { $0.unitSwitches = 1 }),
+            ("a cloud closed", true, { $0.connection = .closed(.init(provider: .dropbox, attempt: 1, connectedAt: 1)) }),
+            ("a cloud open, its own save waiting", true, { $0.connection = .open(open) }),
+            ("a cloud opening", false, { $0.connection = .opening(.init(provider: .dropbox, attempt: 1, connectedAt: 1, firstConnect: false)) }),
+            ("a Disconnect", false, { $0.connection = .closing(.init(provider: .dropbox, attempt: 1)) }),
+            ("an erase", false, { $0.erase = .erasing }),
+            ("an erase's words unread", false, { $0.erase = .done(.refused("")) }),
+            ("an Inbox check or review", false, { $0.inboxDone = false }),
+            ("a saved-days question", false, { $0.days = .asking(.save) }),
+        ]
+        for (why, ready, change) in rows {
+            var facts = quiet
+            change(&facts)
+            XCTAssertEqual(facts.ready, ready, why)
+        }
+    }
+
+    func testAnInboxReadInFlightHoldsARelaunch_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        let ticket = try XCTUnwrap(old.engine.gate.admit())
+        XCTAssertFalse(launch.relaunch())
+        XCTAssertFalse(launch.state.relaunching)
+        old.engine.gate.end(ticket)
+        XCTAssertTrue(launch.relaunch())
+        _ = await landed(launch)
+    }
+
+    // The request is made under a ticket, as from work a pull started: that ticket's own end is waited for.
+    func testARequestWaitsForAQuietMoment_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        old.open.onList = false
+        try await old.engine.gate.run { launch.wantNewest() }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(launch.state.relaunching)
+        old.open.onList = true
+        await until("relaunching") { launch.state.relaunching }
+        let new = await landed(launch)
+        XCTAssertFalse(new?.engine === old.engine)
+    }
+
+    func testNoEngineIsChosenWhileOneIsDownloading_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        let updater = try XCTUnwrap(old.updater)
+        let hold = ClinicalHold()
+        let download = Task { await updater.alone { await hold.pause() } }
+        await hold.waitForPause()
+        XCTAssertFalse(launch.relaunch())
+        hold.release()
+        await download.value
+        XCTAssertTrue(launch.relaunch())
+        await until("choosing") { updater.running }
+        let check = await updater.checkIfDue()
+        XCTAssertEqual(check, .busy)
+        _ = await landed(launch)
+    }
+
+    func testFiveMinutesAwayAsksForTheNewestEngine_US25_AC92() async throws {
+        let launch = Launch(inFront: { true }) { throw CancellationError() }
+        let left = Date.now
+        XCTAssertFalse(launch.returned(at: left), "the first time on screen")
+        launch.left(at: left)
+        XCTAssertFalse(launch.returned(at: left + 299))
+        launch.left(at: left)
+        XCTAssertTrue(launch.returned(at: left + 300))
+        XCTAssertFalse(launch.returned(at: left + 900), "counted once")
+    }
+
+    /// The app's own screen over these parts: its views, not the test, say when nothing is in progress.
+    func testMyHealthIsCoveredThenDrawnAgain_US25_AC92() async throws {
+        let keys = ["welcomed", "onboarded"]
+        let before = keys.map { UserDefaults.app.object(forKey: $0) }
+        keys.forEach { UserDefaults.app.set(true, forKey: $0) }
+        defer { for (key, value) in zip(keys, before) { UserDefaults.app.set(value, forKey: key) } }
+        let old = try await parts()
+        (old.open.onList, old.open.quiet) = (false, { false })
+        await XCTAssertSaved(await old.store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
+        let launch = await launch(old)
+        let analytics = Analytics(sdk: CountingSDK(), projectId: nil)
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.rootViewController = UIHostingController(rootView: LaunchScreen(launch: launch, analytics: analytics))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        await until("ready, as the screen says") { old.facts.ready }
+
+        let sheet = UIViewController()
+        window.rootViewController?.present(sheet, animated: false)
+        await until("a sheet") { !old.facts.ready }
+        window.rootViewController?.dismiss(animated: false)
+        await until("ready again") { old.facts.ready }
+
+        try stage()
+        XCTAssertTrue(launch.relaunch())
+        await until("on trial") { (try? engines.readState(bundled: 0).trying) != nil }
+        let landed = await landed(launch)
+        let new = try XCTUnwrap(landed)
+        XCTAssertFalse(new.engine === old.engine)
+        await until("the new screen says it is ready") { new.facts.ready }
+    }
+
+    // A phone keeps one engine in memory however many it changes to.
+    func testTheOldPartsAreFreed_US25_AC92() async throws {
+        weak var engine: HealthEngine?
+        weak var store: RecordStore?
+        weak var sync: CloudSync?
+        var first: AppParts? = try await parts()
+        (engine, store, sync) = (first?.engine, first?.store, first?.sync)
+        let launch = Launch(deliveries: deliveries, inFront: { true }) { defer { first = nil }; return first! }
+        await until("built") { if case .ready = launch.state { true } else { false } }
+        try stage()
+        XCTAssertTrue(launch.relaunch())
+        await until("relaunched") { !launch.state.relaunching }
+        await until("the old engine is freed") { engine == nil }
+        await until("the old record is freed") { store == nil }
+        await until("the old sync is freed") { sync == nil }
+    }
+
+    func testARelaunchCountsThePlanShownOnce_US25_AC92() {
+        let sdk = CountingSDK()
+        let analytics = Analytics(sdk: sdk, projectId: "p", testing: false)
+        analytics.start(in: UIWindow())
+        analytics.planShown()
+        analytics.planShown()
+        XCTAssertEqual(sdk.events, [Analytics.Event.recordPlanShown.rawValue])
+    }
+}
+
+@MainActor
+private final class CountingSDK: AnalyticsSDK {
+    var events: [String] = []
+    func mask(_ view: UIView) {}
+    func start(projectId: String) -> Bool { true }
+    func screen(_ name: String) {}
+    func event(_ name: String) { events.append(name) }
+}

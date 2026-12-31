@@ -20,6 +20,7 @@ struct ChatView: View {
     @FocusState private var asking: Bool
     @State private var edits: ChatEdits
     @Environment(\.analytics) private var analytics
+    @Environment(OpenWork.self) private var openWork: OpenWork?
 
     init(engine: HealthEngine, store: RecordStore, history: ChatHistoryStore) {
         self.engine = engine
@@ -54,7 +55,10 @@ struct ChatView: View {
         }
         // An erase here or by sync drops an unanswered banner and Undo.
         .onChange(of: store.mark) { edits.follow(store.mark) }
-        .onAppear { edits.send = { [analytics] in analytics?.event($0) } }
+        .onAppear {
+            edits.send = { [analytics] in analytics?.event($0) }
+            openWork?.chatDone = { draft.isEmpty && !chat.busy && edits.nothingShown }
+        }
     }
 
 

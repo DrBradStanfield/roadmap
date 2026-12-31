@@ -185,6 +185,10 @@ actor HealthEngine {
         try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).map(Self.readBpSysAdvance)
     }
 
+    func phoneHolds(_ phoneJSON: String, shown: String, now: Date, deviceId: String) throws -> Bool {
+        try doorPhoneHoldsJson(phoneJson: phoneJSON, shownJson: shown, nowIso: now.formatted(Self.iso), deviceId: deviceId).map(Self.readPhoneHoldsJson) ?? false
+    }
+
     func documentOriginal(id: String) async throws -> Data? {
         try await doorDocumentOriginal(id: id) { EngineNatives.data($0) ?? Data() }
     }

@@ -358,7 +358,16 @@ A signature means "the key holder approved this bundle", nothing more.
   The parts that write with no door (chat history, Apple Health, its cards and days, reminders, the Inbox) ask the same
   gate (AC90); `atRetirement` stops what listens to iOS. Health deliveries go through `HealthDeliveries`, which `Launch`
   owns, because an erase drops the launch observers and the reconnect registers them again from one instance.
-  Nothing calls `freeze` or `retire` yet.
+- **A relaunch swaps the engine with the app open (2027-01-01, US-25 AC92).** Brad: most people never restart an app, so a
+  release must not wait for one. `Launch` owns it, `App/Relaunch.swift` does it. We build every part again rather than swap
+  the `JSContext` under live objects, because each part keeps state from its engine. The new engine reads and draws the record
+  *before* the old one retires, so any failure can put the old parts back; the cost is two engines in memory for that moment.
+  The readiness check (`RelaunchFacts`), the freeze and the task Health deliveries wait for are one main-actor turn. The
+  screens report what only they know through `OpenWork`. The old session is closed, not disconnected (`closeForRelaunch`), and
+  the engine's own merge says whether the phone's file holds the record on screen (`phoneHoldsJson`, an optional door the
+  website's rules and an over-the-air engine keep right), so an edit crosses in the file, never in memory.
+  `RootView` stays under the cover and is replaced by identity, so a relaunch given up leaves the screen as it was.
+  `EngineUpdater.alone` lets one check or choice of an engine run at a time.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
   events. `bridge.test.ts` (Node) and `EngineBridgeContractTests` (XCTest) fail if either
@@ -491,7 +500,7 @@ A signature means "the key holder approved this bundle", nothing more.
   `highWater` at the higher of the Keychain's and the bundled engine's version and
   `floor` at the Keychain's (review R8, N5). One that cannot be read (before first
   unlock) is "not now".
-- **Activation** (`EngineBoot`), only at a fresh launch, never mid-session. The staged file
+- **Activation** (`EngineBoot`), only at a fresh launch or a relaunch (below), never under parts that run. The staged file
   is read once; the signature and fields are checked again against today's pins (a key
   removed in an app update stops its bundles), and the hash against the bytes in memory,
   which are the bytes run (R6). Then a **quarantine** (R6, R11): the bundle loads in a
@@ -2257,7 +2266,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   live frame once, after both snapshots have read, waits for Apple's OK to have a place, and
   passes only once the sheet's windows are gone; each miss names its own cause (#1032).
 - `HealthRoadmap/`: the SwiftUI app, one folder per feature:
-  - `App/`: the entry point (`AppParts` makes the engine and the record once),
+  - `App/`: the entry point (`AppParts` makes the engine and the record at a launch), `Relaunch` (both again on a newer engine, D3),
     `RootView` (the tabs: My health, Chat; and the first-run cover),
     `WelcomeView` and `WelcomeConnect` (its cloud connect derives its phase from CloudSync
     each time and keeps no copy, so a relaunch waits on the launch open; US-54 AC2b; a failed open shows
