@@ -327,3 +327,13 @@ it('US-84: the shared chat table matches the phone request and refusal words', (
     if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
   }
 });
+
+it('US-83 AC20: upload consent follows the five phone paragraphs in order', () => {
+  const { uploadConsent } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const swift = swiftSource('Chat/AIConsent.swift');
+  const lab = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
+  expect(uploadConsent.paragraphs).toHaveLength(5);
+  expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].replaceAll('this iPhone', 'this phone')));
+  expect(swift).toContain(` : "${uploadConsent.title}"`);
+  expect(swift).toContain(`Text("${uploadConsent.agree}")`);
+});

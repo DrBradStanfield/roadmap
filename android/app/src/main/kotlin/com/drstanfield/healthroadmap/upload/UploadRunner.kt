@@ -1,0 +1,236 @@
+package com.drstanfield.healthroadmap.upload
+
+import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.bridge.RefusalReason
+import com.drstanfield.healthroadmap.bridge.UploadEffect
+import com.drstanfield.healthroadmap.bridge.UploadFlags
+import com.drstanfield.healthroadmap.bridge.UploadView
+import com.drstanfield.healthroadmap.chat.*
+import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
+import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.record.*
+import java.security.MessageDigest
+import java.time.Instant
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
+import kotlinx.serialization.json.*
+
+internal interface UploadFiles : AutoCloseable {
+    val picks: Map<String, UploadFile>
+    fun file(id: String): UploadFile
+    suspend fun list(id: String): Map<String, UploadFile>
+    suspend fun convert(id: String): Pages
+    fun pages(id: String): UploadFile
+    fun dropPages(id: String)
+    fun forget(id: String)
+
+    class Pages(val count: Int, val truncated: Boolean)
+}
+
+internal sealed interface Upload {
+    data object Starting : Upload
+    class Running(val state: String, val view: UploadView) : Upload
+    data object Closed : Upload
+}
+
+internal fun transition(current: Upload, next: Upload): Upload = when {
+    current == Upload.Closed || next == Upload.Starting -> current
+    else -> next
+}
+
+private fun event(type: String, fields: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject {
+    put("type", type)
+    fields()
+}
+
+private fun Map<String, UploadFile>.listed(picked: Boolean) = buildJsonArray {
+    for ((id, file) in this@listed) addJsonObject {
+        put("id", id)
+        put("name", file.name)
+        put("bytes", file.length)
+        if (picked) {
+            put("kind", if (file.type == "application/zip") "zip" else "file")
+            put("original", false)
+        }
+    }
+}
+
+internal class UploadRunner(
+    parent: CoroutineScope, private val store: RecordStore, private val seen: Seen,
+    private val files: UploadFiles, private val line: ChatLine,
+    private val send: suspend (UploadFile, String, UploadFlags) -> JsonObject,
+) {
+    constructor(parent: CoroutineScope, store: RecordStore, seen: Seen, files: UploadFiles, line: ChatLine, cache: java.io.File) :
+        this(parent, store, seen, files, line, LabRead(line, cache)::send)
+
+    private val engine = store.uploads
+    private val record get() = checkNotNull(store.open).also {
+        check(it.seen.erase == seen.erase && it.seen.epoch == seen.epoch)
+    }
+    private val held = MutableStateFlow<Upload>(Upload.Starting)
+    val state = held.asStateFlow()
+    private val queue = Channel<suspend CoroutineScope.() -> Unit>(Channel.UNLIMITED)
+    private val tasks = mutableMapOf<String, Job>()
+    private val session: Job = parent.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+        try {
+            coroutineScope {
+                launch {
+                    store.erasures.first()
+                    held.update { transition(it, Upload.Closed) }
+                    this@coroutineScope.cancel()
+                }
+                launch {
+                    store.state.map { (it as? StoreState.Open)?.record?.text }.distinctUntilChanged().drop(1).collect {
+                        enqueue { (held.value as? Upload.Running)?.let { draw(it.state) } }
+                    }
+                }
+                for (turn in queue) turn(this)
+            }
+        } catch (_: Exception) {
+            // A failed step loses its event. Never continue from the preceding state.
+        } finally {
+            held.update { transition(it, Upload.Closed) }
+            queue.cancel()
+            tasks.clear()
+            files.close()
+        }
+    }
+
+    fun close() { session.cancel() }
+    @Synchronized fun withdraw() {
+        close()
+        line.withdrawLabs()
+    }
+
+    fun pick() = enqueue {
+        if (held.value != Upload.Starting) return@enqueue
+        val start = checkNotNull(engine.uploadStart())
+        checkNotNull(engine.uploadVerdicts("{}"))
+        checkNotNull(engine.uploadUsage(start))
+        checkNotNull(engine.uploadSavePlan(start, record.text, Instant.now()))
+        val probe = engine.uploadSave(start, record.text, Instant.now()) as? EngineResult.Failure
+        check((probe?.failure as? EngineFailure.Refused)?.reason == RefusalReason.NOT_SAVING)
+        checkNotNull(engine.uploadStep(start, event("discard").toString(), record.text).valueOrNull())
+        draw(start)
+        step(event("picked") {
+            put("needsConsent", !line.labsAgreed())
+            put("files", files.picks.listed(true))
+            put("now", Instant.now().wire())
+        })
+    }
+
+    fun agree() = enqueue {
+        if ((held.value as? Upload.Running)?.view?.phase != "consent") return@enqueue
+        synchronized(this@UploadRunner) {
+            ensureActive()
+            check(store.open?.seen?.erase == seen.erase)
+            line.agreeLabs()
+        }
+        step(event("consented"))
+    }
+
+    fun stop() = enqueue { step(event("stop")) }
+    fun retry(id: String) = enqueue { step(event("retry") { put("id", id) }) }
+    fun discard() = enqueue { step(event("discard")) }
+    fun choose(id: String, change: JsonObject) = enqueue {
+        step(event("chose") { put("id", id); put("change", change); put("now", Instant.now().wire()) })
+    }
+
+    fun save(shown: Upload.Running) = enqueue {
+        if (held.value !== shown || !shown.view.save.enabled) return@enqueue
+        step(event("saveStarted") {
+            put("reviewed", Json.encodeToJsonElement(shown.view.reviewed.orEmpty()))
+            shown.view.fits?.let { put("reviewedFits", Json.encodeToJsonElement(it.filter { f -> f.ready }.map { f -> f.fileId })) }
+            shown.view.letters?.let { put("reviewedLetters", Json.encodeToJsonElement(it.filter { f -> f.ready }.map { f -> f.fileId })) }
+        })
+    }
+
+    private fun enqueue(turn: suspend CoroutineScope.() -> Unit) { queue.trySend(turn) }
+
+    private suspend fun draw(state: String) {
+        val view = checkNotNull(engine.uploadView(state, record.text, Instant.now()))
+        checkNotNull(view.phase)
+        held.update { transition(it, Upload.Running(state, view)) }
+    }
+
+    private suspend fun CoroutineScope.step(event: JsonObject) {
+        ensureActive()
+        val current = held.value as? Upload.Running ?: return
+        val next = checkNotNull(engine.uploadStep(current.state, event.toString(), record.text).valueOrNull())
+        draw(next.state)
+        ensureActive()
+        if (event["type"] == JsonPrimitive("streamEnded")) {
+            event.getValue("id").jsonPrimitive.content.takeIf { it in next.answered }?.let(files::dropPages)
+        }
+        for (effect in next.effects) carryOut(effect, next.state)
+        if ((held.value as? Upload.Running)?.view?.phase == "choosing") close()
+    }
+
+    private fun CoroutineScope.carryOut(effect: UploadEffect, state: String) {
+        when (effect) {
+            is UploadEffect.Abort -> effect.ids.forEach { tasks.remove(it)?.cancel() }
+            is UploadEffect.Forget -> effect.ids.forEach {
+                tasks.remove(it)?.cancel()
+                files.forget(it)
+            }
+            is UploadEffect.List -> work(effect.id, effect.run, "zipFailed") {
+                val members = files.list(effect.id)
+                event("listed") { put("members", members.listed(false)) }
+            }
+            is UploadEffect.Hash -> work(effect.id, effect.run, "hashFailed") {
+                val hash = files.file(effect.id).hash()
+                event("hashed") { put("hash", hash) }
+            }
+            is UploadEffect.Convert -> work(effect.id, effect.run, "convertFailed") {
+                val pages = files.convert(effect.id)
+                event("converted") { put("pages", pages.count); put("truncated", pages.truncated) }
+            }
+            is UploadEffect.Send -> work(effect.id, effect.run, "sendFailed") {
+                send(files.pages(effect.id), seen.units, effect.flags)
+            }
+            is UploadEffect.Save -> launch {
+                val (result, outcome) = store.saveUpload(seen, state)
+                val answer = event(if (outcome == null) "saveFailed" else "saved") {
+                    put("run", effect.run)
+                    put("attempt", effect.attempt)
+                    if (outcome == null) put("message", result.problem)
+                    else put("outcome", Json.encodeToJsonElement(outcome))
+                }
+                enqueue { step(answer) }
+            }
+            is UploadEffect.Unknown -> error("Unknown upload effect")
+        }
+    }
+
+    private fun CoroutineScope.work(id: String, run: Long, failure: String, make: suspend () -> JsonObject) {
+        tasks[id] = launch {
+            val token = coroutineContext.job
+            val answer = try {
+                check(line.labsAgreed())
+                make()
+            } catch (_: Exception) {
+                ensureActive()
+                when (failure) {
+                    "sendFailed" -> labFailure("dropped")
+                    "convertFailed" -> event(failure) { put("reason", "unreadable") }
+                    else -> event(failure)
+                }
+            }
+            enqueue {
+                if (tasks.remove(id, token)) step(buildJsonObject {
+                    answer.forEach { (k, v) -> put(k, v) }
+                    put("run", run)
+                    put(if (failure == "zipFailed") "zip" else "id", id)
+                })
+            }
+        }
+    }
+}
+
+private suspend fun UploadFile.hash(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    stream { buffer, n -> digest.update(buffer, 0, n) }
+    return "sha256-" + digest.digest().toHexString()
+}

@@ -71,6 +71,19 @@ class EraseStoreTest {
     }
 
     @Test
+    fun uploadFromBeforeEraseCannotWrite() = runBlocking {
+        val store = stage.store()
+        val seen = store.opened().seen
+        store.eraser.send(EraseEvent.Asked)
+        assertEquals(Finished(Deleted), store.eraser.rests())
+        val (result, outcome) = store.saveUpload(seen, "{}")
+        assertEquals(com.drstanfield.healthroadmap.health.SharedWords.CHANGED, (result as SaveResult.Refused).words)
+        assertEquals(null, outcome)
+        assertEquals(1, disk.recordsWritten)
+        assertTrue(onFile.isEmpty)
+    }
+
+    @Test
     fun aSaveAskedForBeforeAnEraseGoesWithItAndOneAskedAfterIsRefused() = runBlocking {
         val store = stage.store()
         val seen = store.opened().seen

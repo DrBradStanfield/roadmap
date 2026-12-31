@@ -9,6 +9,11 @@ internal class ChatFiles(private val folder: File, private val sync: (File) -> U
     private val pair = File(folder, "chat-counter")
     private val consent = File(folder, "consent.chat.v2")
 
+    private val labs = File(folder, "consent.labUpload.v1")
+    fun labsAgreed() = labs.isFile && labs.readText() == "yes"
+    fun agreeLabs() = replace(labs, "yes")
+    fun withdrawLabs() = replace(labs, "no")
+
     fun agreed() = consent.isFile && consent.readText() == "yes"
     fun agree() = replace(consent, "yes")
     fun withdraw() = replace(consent, "no")

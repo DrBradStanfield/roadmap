@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { expect, it } from 'vitest';
+import { engine } from '../../ios/engine/bundle';
+import table from '../../packages/health-core/src/__fixtures__/upload-decisions.json';
+
+const host = readFileSync(join(__dirname, '../app/src/main/assets/engine-host.js'), 'utf8');
+const now = '2026-11-02T00:00:00.000Z';
+
+function call(...args: unknown[]) {
+  return new Promise<string>((resolve, reject) => {
+    const kotlin = {
+      natives: () => [], take: () => args,
+      answer(_: number, kind: string, value: string) {
+        if (kind === 'text') resolve(value);
+        else if (kind !== 'promised') reject(new Error(kind));
+      },
+    };
+    runInNewContext(host + '\n__host.call(1)', { HealthEngine: engine, __kotlin: kotlin });
+  });
+}
+
+it('US-83 AC20 returns the phone verdicts through the Android host', async () => {
+  const files = table.fileSizes.rows.map(({ name, bytes }) => ({ name, bytes }));
+  const zipMembers = table.zipMembers.rows.map(r => r.path);
+  const result = JSON.parse(await call('uploadVerdictsJson', JSON.stringify({ files, zipMembers })));
+  expect(result.limits).toMatchObject(table.limits.phone);
+  expect(result.files).toEqual(table.fileSizes.rows.map(r => r.phone === 'fits' ? 'keep' : 'tooLarge'));
+  expect(result.zipMembers.map((v: string) => v === 'keep')).toEqual(table.zipMembers.rows.map(r => r.phone));
+});
+
+it('US-83 AC20 keeps state opaque, waits for consent and saves a reviewed letter once', async () => {
+  let state = await call('uploadStartJson', 'phone');
+  const step = async (event: object) => {
+    const answer = JSON.parse(await call('uploadStepJson', state, JSON.stringify(event), '', 'phone', true, true, 'split'));
+    expect(typeof answer.state).toBe('string');
+    state = answer.state;
+    return answer;
+  };
+  const view = async (door = 'uploadViewJson') => JSON.parse(await call(door, state, '', now, false, 'phone', true, true));
+  const save = () => call('uploadSaveJson', state, '', '', now, 'phone', '{}', null, true, true);
+  await expect(save()).rejects.toThrow('failure');
+  const file = { id: 'f', name: 'a.pdf', kind: 'file', bytes: 1, original: false };
+  expect((await step({ type: 'picked', files: [file], now, needsConsent: true })).effects).toEqual([]);
+  expect((await view()).phase).toBe('consent');
+  const ref = { run: 1, id: file.id };
+  expect((await step({ type: 'consented' })).effects).toEqual([{ type: 'hash', ...ref }]);
+  expect((await step({ type: 'hashed', ...ref, hash: 'h' })).effects[0].type).toBe('convert');
+  expect((await step({ type: 'converted', ...ref, pages: 1, truncated: false })).effects[0].type).toBe('send');
+  const data = {
+    classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [],
+    document: { classification: 'clinic_letter', title: 'Letter', documentDate: '2026-01-01', contentMarkdown: '## Plan', metadata: {} },
+  };
+  const line = JSON.stringify({ status: 200, body: { success: true, data } });
+  expect((await step({ type: 'streamEnded', ...ref, line, now })).answered).toEqual(['f']);
+  expect((await view('uploadSavePlanJson')).documents[0].fields.contentMd).toContain('Plan');
+  const event = { type: 'saveStarted', reviewed: (await view()).reviewed, reviewedFits: [], reviewedLetters: [] };
+  expect((await step(event)).effects).toEqual([{ type: 'save', run: 1, attempt: 1 }]);
+  expect((await step(event)).effects).toEqual([]);
+  const saved = JSON.parse(await save());
+  expect(saved.outcome.documents).toBe(1);
+  expect(JSON.parse(saved.record).documents).toHaveLength(1);
+  await step({ type: 'saved', run: 1, attempt: 1, outcome: saved.outcome });
+  expect((await view()).phase).toBe('done');
+  expect(JSON.parse(await call('uploadUsageJson', state))).toBeDefined();
+});

@@ -69,8 +69,8 @@ for (const name of Object.keys(records)) {
   for (const metric of ['weight', 'blood_pressure', 'hba1c', 'ldl', 'psa']) add(`${name}.${metric}`, 'historyJson', record, metric, NOW, DEVICE, UNITS);
   for (const metric of ['whtr', 'whtr-summary']) add(`${name}.${metric}`, 'historyJson', record, metric, NOW, DEVICE, '{}', 'whtr');
   add(name, 'mergeJson', record, { record: 'urgent-corrected' }, NOW, DEVICE);
-  add(name, 'uploadViewJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true);
-  add(name, 'uploadSavePlanJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true);
+  add(name, 'uploadViewJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true, true);
+  add(name, 'uploadSavePlanJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true, true);
 }
 
 add('all', 'libraryIndexJson');
@@ -92,8 +92,9 @@ const tests = [{ id: 'ldl', key: 'ldl', core: true, label: 'LDL cholesterol', un
 for (const search of ['', 'vitamin d', 'ÅNGSTRÖM', 'Zorblium']) add(search || 'blank', 'bloodTestSearchJson', text({ search, held: tests, offersPsa: !search }));
 for (const systolic of ['1', '12', '120', '30']) add(systolic, 'bpSysAdvance', systolic, '');
 add('pick', 'uploadVerdictsJson', text({ files: [{ name: 'a.pdf', bytes: 10 }, { name: 'b.exe', bytes: 10 }, { name: 'c.png', bytes: 99_999_999 }], zipMembers: ['a/b.pdf', '__MACOSX/x'] }));
+add('idle', 'uploadSaveJson', { answerOf: 'uploadStartJson/phone' }, '', '', NOW, DEVICE, '{}', null, true, true);
 add('phone', 'uploadUsageJson', { answerOf: 'uploadStartJson/phone' });
-add('picked', 'uploadStepJson', { answerOf: 'uploadStartJson/phone' }, text({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 10, kind: 'file' }], needsConsent: true, now: NOW }), '', DEVICE, true);
+add('picked', 'uploadStepJson', { answerOf: 'uploadStartJson/phone' }, text({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 10, kind: 'file' }], needsConsent: true, now: NOW }), '', DEVICE, true, true);
 add('new', 'onboardingPlanJson', text({ profile: { sex: false, birth: true, height: false }, hasWeight: true, weightDay: '2026-10-20', today: '2026-10-21', healthAsked: true, onlyMissing: false, fromHealth: [] }));
 // US-83 AC5
 const day = '2026-10-20';
@@ -179,7 +180,6 @@ const LEFT_OUT: Partial<Record<Case['door'], string>> = {
   inboxStart: 'needs an open cloud', inboxRunJson: 'needs an open cloud',
   removeValueJson: 'an edit', moveTestJson: 'an edit', medicineSheetSaveJson: 'an edit',
   medicationImportJson: 'an edit', medicationReviewSaveJson: 'an edit',
-  uploadSaveJson: 'takes a host callback, which arrives with the upload',
 };
 const called = new Set(cases.map(({ door }) => door));
 const unplaced = (Object.keys(DOORS) as Case['door'][]).filter((door) => called.has(door) === door in LEFT_OUT);

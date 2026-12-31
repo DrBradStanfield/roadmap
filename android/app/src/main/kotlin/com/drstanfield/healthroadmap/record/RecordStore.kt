@@ -5,6 +5,7 @@ import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.bridge.UploadSaveOutcome
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EngineResult
@@ -61,6 +62,26 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     }
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
+
+    internal val uploads get() = engine
+
+    internal suspend fun saveUpload(seen: Seen, state: String): Pair<SaveResult, UploadSaveOutcome?> {
+        var outcome: UploadSaveOutcome? = null
+        val result = save(seen) { record, _ ->
+            if (record.seen.erase != seen.erase || record.seen.epoch != seen.epoch) {
+                Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
+            } else when (val answer = engine.uploadSave(state, record.text, Instant.now())) {
+                is EngineResult.Answer -> {
+                    val saved = answer.value
+                    outcome = saved.outcome
+                    Made(saved.record.takeIf { saved.ok && outcome != null })
+                }
+                is EngineResult.Failure -> Made(null, (answer.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, null) })
+                else -> Made(null)
+            }
+        }
+        return result to outcome.takeIf { result == SaveResult.Saved }
+    }
 
     val questions get() = QuestionEngine(engine)
 
