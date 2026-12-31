@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.bridge.BloodTestFound
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.entry.EntryEffect
 import com.drstanfield.healthroadmap.entry.Verdict
 import com.drstanfield.healthroadmap.entry.carryOut
@@ -16,6 +18,7 @@ import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.record.problem
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 typealias ValueJudge = suspend (sheet: ValueSheet, editing: Boolean) -> Verdict?
@@ -36,14 +39,22 @@ class ValuesModel(private val store: RecordStore, private val judge: ValueJudge 
         if (effect != null) viewModelScope.launch { send(carryOut(effect)) }
     }
 
+    /** Opens the value page of a test the search shows, over the record as it now is. */
+    fun pick(test: BloodTestFound) {
+        val record = store.open ?: return
+        val shown = if (test.row == null) Shown(MyDataRow("", test.name, ""), null, record.seen, named = NamedTest(test.units)) else Shown(record.health.screen.myData.rows.find { it.id == test.row } ?: return, null, record.seen)
+        send(ValuesEvent.Opened(shown, LocalDate.now()))
+    }
+
     private suspend fun carryOut(effect: ValuesEffect): ValuesEvent = when (effect) {
+        is ValuesEffect.Search -> effect.search.run { ValuesEvent.Found(turn.revision, store.open?.let { store.values.search(text, it.health.screen.myData) }) }
         is ValuesEffect.SwitchUnits -> ValuesEvent.Landed(store.switchUnits(effect.shown, effect.to))
         is ValuesEffect.Remove -> ValuesEvent.Landed(store.remove(effect.removal).problem)
         is ValuesEffect.Ask -> effect.sheet.let { sheet ->
             // A refused save ends the typing, so its number is judged whole until the next key.
             val editing = effect.effect == EntryEffect.Judge && sheet.turn.words == null
             val judged = suspend { judge(sheet, editing) }
-            ValuesEvent.Asked(store.carryOut(effect.effect, sheet.turn.revision, sheet.shown.seen, judged) { switched(sheet.shown, it) })
+            ValuesEvent.Asked(store.carryOut(effect.effect, sheet.turn.revision, sheet.shown.seen, judged) { switched(sheet.shown, it) }, sheet.turn.revision)
         }
     }
 

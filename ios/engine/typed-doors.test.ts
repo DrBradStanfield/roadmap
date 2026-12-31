@@ -35,6 +35,13 @@ describe('US-83 AC5 typedEntryJson', () => {
     }
   });
 
+  it('US-83 AC5: a named test goes in the unit typed, trimmed, and waits for one', () => {
+    const named = (name: string, labUnit: string, text = '85') => entry({ kind: 'labAddName', name, labUnit, text });
+    expect(named('Zeta marker', ' zu/L ')).toEqual({ message: null, canSave: true, editJson: JSON.stringify({ kind: 'labAddName', name: 'Zeta marker', value: 85, unit: 'zu/L', day }) });
+    expect(named('Zeta marker', '  ')).toEqual({ message: null, canSave: false, editJson: null });
+    expect(named('Zeta marker', '', '1,234').message).toBe('Did you mean 1234 or 1.234?');
+  });
+
   it('keeps the focused footer and Save in step on a partial value', () => {
     const field = { kind: 'add', metric: 'weight', text: '1' };
     expect(entry({ ...field, editing: true })).toMatchObject({ message: null, canSave: true });

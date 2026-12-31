@@ -78,7 +78,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
     RoadmapApp(
-        state, model.tints, ValueControls(values.state, model.words, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
         ScreeningControls(screenings.state, model.words, screenings::send),
         SupplementControls(supplements.state, model.words, supplements),
         MedicineControls(medicines.state, model.words, medicines), model::open, kept,

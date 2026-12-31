@@ -17,6 +17,19 @@ import kotlinx.serialization.json.JsonElement
 
 
 @Serializable
+data class BloodTestFound(
+    val row: String?,
+    val name: String,
+    val units: kotlin.collections.List<String>
+)
+
+@Serializable
+data class BloodTestSearch(
+    val tests: kotlin.collections.List<BloodTestFound>,
+    val add: String?
+)
+
+@Serializable
 data class MedicineSheetAnswer(
     val key: String,
     val status: String,

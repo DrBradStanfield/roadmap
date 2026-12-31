@@ -67,6 +67,12 @@
       ],
       "returns": "US-73 AC8: the core and catalogue blood tests a typed name finds, best first, as JSON [{name, key, kind (\"core\" or \"catalogue\"), units (the stored unit first)}] (health-core labSearch); [] for blank text. An engine before it has no such door: the app reads that as no search (optionalCall answers nil), never a crash."
     },
+    "bloodTestSearchJson": {
+      "args": [
+        "ask"
+      ],
+      "returns": "US-83 AC5: what Add blood test lists, health-core bloodTestSearch over labSearch, as JSON {tests: [{row, name, units}], add}. A test the record can hold already names its row, and units holds the one it is shown in. Another has row null and the units it is saved in, the stored unit first. add is the typed name, trimmed, when nothing is listed for it, else null. ask is JSON {search (the box as typed), held ([{id, key (the metric or the series key), core, label, unit}], myData's bloodTests, psa and labTests in that order), offersPsa (myData.planRows.offersPsa)}, strict: an ask that does not read is refused as engine-error."
+    },
     "bpSysAdvance": {
       "args": [
         "systolic",
@@ -240,7 +246,7 @@
       "args": [
         "ask"
       ],
-      "returns": "US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For pressure replacement include pairIds, and original when correcting. Text the box must not hold (a space, a sign, too many digits) answers canSave false with no message, so the box puts the old text back."
+      "returns": "US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For labAddName a blank labUnit answers canSave false. For pressure replacement include pairIds, and original when correcting. Text the box must not hold (a space, a sign, too many digits) answers canSave false with no message, so the box puts the old text back."
     },
     "onboardingAnswerJson": {
       "args": [

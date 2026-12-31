@@ -14,9 +14,11 @@ import java.time.LocalDate
  * What a sheet shows, all from one drawing of the record, and frozen until the person changes a unit in the sheet itself.
  * `correcting` is the value to correct, or null to add one. `now` is what it says in this unit.
  */
-class Shown(val row: MyDataRow, val correcting: MetricHistoryRow?, val seen: Seen, val now: String? = correcting?.value) {
+class Shown(val row: MyDataRow, val correcting: MetricHistoryRow?, val seen: Seen, val now: String? = correcting?.value, val named: NamedTest? = null) {
     /** A lab result keeps the unit it was reported in, which can differ from its test's newest. */
-    val unit: String get() = correcting?.unit ?: row.unit
+    val unit: String get() = named?.unit ?: correcting?.unit ?: row.unit
+
+    fun inUnit(unit: String) = Shown(row, correcting, seen, now, named?.let { NamedTest(it.units, unit) })
 }
 
 /** Where the person is. `TOP_TYPED` lasts until they do anything else: only a key moves them on to a blood pressure's bottom number. */
@@ -29,6 +31,9 @@ sealed interface ValueEvent : EntryEvent.Typed {
     data class TextChanged(val text: String, val bottom: Boolean = false) : Unprinted(), ValueEvent
     data class Focused(val bottom: Boolean) : ValueEvent
     data class DayPicked(val day: LocalDate) : Unprinted(), ValueEvent
+
+    /** The unit of a test the record does not hold yet, picked or typed. */
+    data class UnitNamed(val unit: String) : Unprinted(), ValueEvent
 
     /** `to` is an Lp(a) unit, "si" or "conventional". */
     data class UnitTapped(val to: String) : ValueEvent
@@ -52,6 +57,7 @@ private fun ValueSheet.changedBy(event: ValueEvent): Pair<ValueSheet, EntryEffec
     }
     is ValueEvent.Focused -> if (event.bottom == (at == Place.BOTTOM)) this to null else copy(at = if (event.bottom) Place.BOTTOM else Place.TOP, turn = turn.changed(turn.words)) to EntryEffect.Judge
     is ValueEvent.DayPicked -> copy(day = event.day, at = if (at == Place.TOP_TYPED) Place.TOP else at, turn = turn.changed()) to EntryEffect.Judge
+    is ValueEvent.UnitNamed -> if (shown.named == null || event.unit == shown.unit) this to null else copy(shown = shown.inUnit(event.unit), turn = turn.changed()) to EntryEffect.Judge
     is ValueEvent.UnitTapped -> copy(turn = turn.saving()) to EntryEffect.SwitchUnits(event.to)
     is ValueEvent.UnitLanded -> this to null
 }

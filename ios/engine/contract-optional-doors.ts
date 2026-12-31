@@ -7,7 +7,7 @@ import { callback, flag, maybeFlag, text } from './contract-wire';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { UPLOAD_VIEW } from './contract-upload-view';
 import { APPLE_HEALTH_DAYS_ANSWER } from './contract-apple-health-days';
-import { LAB_SEARCH } from './contract-lab-search';
+import { BLOOD_TEST_SEARCH, LAB_SEARCH } from './contract-lab-search';
 import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
 import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
 import { UPLOAD_USAGE } from './contract-upload-usage';
@@ -61,6 +61,10 @@ export const OPTIONAL_DOORS = {
     args: [['text', text]],
     result: LAB_SEARCH,
     returns: "US-73 AC8: the core and catalogue blood tests a typed name finds, best first, as JSON [{name, key, kind (\"core\" or \"catalogue\"), units (the stored unit first)}] (health-core labSearch); [] for blank text. An engine before it has no such door: the app reads that as no search (optionalCall answers nil), never a crash.",
+  },
+  bloodTestSearchJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: BLOOD_TEST_SEARCH,
+    returns: "US-83 AC5: what Add blood test lists, health-core bloodTestSearch over labSearch, as JSON {tests: [{row, name, units}], add}. A test the record can hold already names its row, and units holds the one it is shown in. Another has row null and the units it is saved in, the stored unit first. add is the typed name, trimmed, when nothing is listed for it, else null. ask is JSON {search (the box as typed), held ([{id, key (the metric or the series key), core, label, unit}], myData's bloodTests, psa and labTests in that order), offersPsa (myData.planRows.offersPsa)}, strict: an ask that does not read is refused as engine-error.",
   },
   bpSysAdvance: {
     kind: 'sync',
@@ -227,7 +231,7 @@ export const OPTIONAL_DOORS = {
   },
   typedEntryJson: {
     kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: TYPED_ENTRY,
-    returns: 'US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For pressure replacement include pairIds, and original when correcting. Text the box must not hold (a space, a sign, too many digits) answers canSave false with no message, so the box puts the old text back.',
+    returns: 'US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For labAddName a blank labUnit answers canSave false. For pressure replacement include pairIds, and original when correcting. Text the box must not hold (a space, a sign, too many digits) answers canSave false with no message, so the box puts the old text back.',
   },
   onboardingAnswerJson: {
     kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: ONBOARDING_ANSWER,

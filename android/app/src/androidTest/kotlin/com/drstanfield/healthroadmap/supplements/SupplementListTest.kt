@@ -23,6 +23,8 @@ import com.drstanfield.healthroadmap.ui.HealthList
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.SupplementControls
+import com.drstanfield.healthroadmap.ui.ValueControls
+import com.drstanfield.healthroadmap.values.Values
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
@@ -163,7 +165,7 @@ class SupplementListTest : SupplementPages() {
         val listed = runBlocking { checkNotNull(EngineClient(StoreStage.engine, "test").screen(files.record.readText(), Instant.now(), market = "US").valueOrNull()?.let(::healthOf)) }
         val asks = listed.lines.firstNotNullOf { line -> (line.content as? Content.Supplement)?.takeIf { it.confirm != null } }
         stage.activityRule.scenario.onActivity { activity ->
-            activity.setContent { RoadmapTheme(false) { HealthList(listed, tints, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null) } }
+            activity.setContent { RoadmapTheme(false) { HealthList(listed, tints, ValueControls(Values.Idle(), held.record.words) {}, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null) } }
         }
         toList(tick(asks.row.title))
         stage.onNode(tick(asks.row.title)).performClick()

@@ -10,28 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
@@ -98,12 +87,7 @@ private fun SheetShown(sheet: SupplementPage.Sheet, controls: SupplementControls
 @Composable
 private fun SearchShown(search: SupplementPage.Search, controls: SupplementControls, ask: (EntryEvent) -> Unit) {
     val words = controls.words.supplementWords
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    SheetBar(words.addTitle, { Cancel(search, controls) }) {}
-    WordsBox(search.text, words.search, Modifier.fillMaxWidth().padding(16.dp, 8.dp).focusRequester(focus)) { ask(SupplementEvent.TextChanged(it)) }
-    Problem(search.turn.entry.problem(), Modifier.padding(horizontal = 16.dp))
-    LazyColumn(Modifier.fillMaxSize()) {
+    SearchPage(words.addTitle, words.search, search.text, search.turn, { Cancel(search, controls) }, { ask(SupplementEvent.TextChanged(it)) }) {
         items(search.found) { option ->
             val featured = search.opened.choices.any { it.key == option.key && it.featured }
             Beside(
@@ -113,24 +97,6 @@ private fun SearchShown(search: SupplementPage.Search, controls: SupplementContr
             )
         }
     }
-}
-
-/** Words as they are typed. */
-@Composable
-private fun WordsBox(text: String, placeholder: String, modifier: Modifier, type: (String) -> Unit) {
-    var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    OutlinedTextField(
-        if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length)),
-        {
-            typed = it
-            if (it.text != text) type(it.text)
-        },
-        modifier,
-        textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = { Text(placeholder) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-    )
 }
 
 /** What a supplement asks before it is stopped, and why a change was not saved. */

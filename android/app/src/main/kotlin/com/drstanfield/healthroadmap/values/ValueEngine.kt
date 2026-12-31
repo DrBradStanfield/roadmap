@@ -1,19 +1,41 @@
 package com.drstanfield.healthroadmap.values
 
+import com.drstanfield.healthroadmap.bridge.BloodTestSearch
+import com.drstanfield.healthroadmap.bridge.MyData
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.entry.Verdict
+import com.drstanfield.healthroadmap.health.id
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /** What the engine says of a typed value. */
 class ValueEngine(private val engine: EngineClient) {
+
+    /** What Add blood test lists. The ask is `contract-lab-search.ts`'s. */
+    suspend fun search(text: String, data: MyData): BloodTestSearch? = engine.bloodTestSearch(
+        buildJsonObject {
+            put("search", text)
+            put("offersPsa", data.planRows?.offersPsa == true)
+            putJsonArray("held") {
+                for (row in data.bloodTests + data.psa + data.labTests.orEmpty()) addJsonObject {
+                    put("id", row.id)
+                    put("key", row.metric)
+                    put("core", row.series == null)
+                    put("label", row.label)
+                    put("unit", row.unit)
+                }
+            }
+        }.toString(),
+    )
 
     /** Null when the engine cannot say. While `editing`, a number that more digits could bring inside the limits is let be. */
     suspend fun judge(sheet: ValueSheet, editing: Boolean): Verdict? = withContext(Dispatchers.Default) {
@@ -31,6 +53,12 @@ class ValueEngine(private val engine: EngineClient) {
         context(sheet)
         put("text", sheet.text)
         put("editing", editing)
+        if (shown.named != null) {
+            put("kind", "labAddName")
+            put("name", shown.row.label)
+            put("labUnit", shown.unit)
+            return@buildJsonObject
+        }
         put("kind", if (shown.correcting != null) "correct" else if (lab) "labAdd" else "add")
         shown.correcting?.let { put("id", it.id) }
         put(if (lab && shown.correcting == null) "series" else "metric", shown.row.metric)

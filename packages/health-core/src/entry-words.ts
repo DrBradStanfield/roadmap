@@ -28,6 +28,10 @@ export const SUPPLEMENT_WORDS = {
   addTitle: 'Add a supplement', search: 'Search or type a name', addName: 'Add \u201C{name}\u201D', featured: 'Featured',
 };
 
+export const BLOOD_TEST_WORDS = {
+  addTitle: 'Add blood test', search: 'Type a blood test name', addName: 'Add \u201C{name}\u201D as a new test',
+};
+
 export const MEDICINE_WORDS = {
   status: 'Status', medicine: 'Medicine', dose: 'Dose', other: 'Other', notSure: 'Not sure',
   statuses: { notTaking: 'Not taking', taking: 'Taking', notTolerated: 'Not tolerated' },

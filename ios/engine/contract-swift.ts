@@ -25,7 +25,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineAppleHealthDays.swift': answerFile('appleHealthDays'),
     'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + doorsSwift(LIBRARY_DOORS),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
-    'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements'),
+    'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements') + doorsSwift(SHEET_DOORS),
     'HealthRoadmap/Engine/Generated/EngineUpload.swift': answerFile('upload') + doorsSwift(UPLOAD_DOORS),
     'HealthRoadmap/Engine/Generated/EngineInbox.swift': answerFile('inbox') + doorsSwift(INBOX_DOORS),
   };
@@ -155,8 +155,8 @@ export function typeGroup(schema: Schema) {
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
   const documents = reached(['ShelfDocuments', 'TopicLabel', 'PhonePlanRows', 'HealthLayout'], schema.types);
   const figures = reached(['CardFigure'], schema.types);
-  // US-06 AC36, US-79 AC29a: the supplement and medicine sheets' answers in a file of their own, so the optional answers stay under the size cap.
-  const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave'], schema.types);
+  // US-06 AC36, US-79 AC29a: the supplement, medicine and blood test sheets' answers in a file of their own, so the optional answers stay under the size cap.
+  const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave', 'BloodTestSearch'], schema.types);
   const inbox = reached(['InboxAnswer'], schema.types);
   const upload = reached(['UploadViewFit'], schema.types);
   return (name: string): Group => {
@@ -342,7 +342,8 @@ const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
 // The upload's doors that take `fits`, beside the FIT row's types.
 const UPLOAD_DOORS: readonly string[] = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
 const TYPED_DOORS = ['typedEntryJson', 'onboardingAnswerJson'];
-const APART = [...TYPED_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
+const SHEET_DOORS = ['bloodTestSearchJson'];
+const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
 
 function doorsSwift(names: readonly string[], schema = contractSchema()): string {
   return ['', 'extension HealthEngine {', ...names.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';

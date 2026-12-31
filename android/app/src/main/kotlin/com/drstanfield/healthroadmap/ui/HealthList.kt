@@ -27,10 +27,11 @@ import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.Line
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
+import com.drstanfield.healthroadmap.values.ValuesEvent
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
+fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
@@ -45,7 +46,7 @@ fun HealthList(health: Health, tints: RowTints, supplements: SupplementControls,
             BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
                 Column(Modifier.testTag(line.key)) {
                     Over(line)
-                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, supplements, medicines, open, dismiss)
+                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
                 }
             }
         }
@@ -53,6 +54,7 @@ fun HealthList(health: Health, tints: RowTints, supplements: SupplementControls,
 }
 
 const val HEALTH_LIST = "health.list"
+private const val ADD_BLOOD_TEST = "addBloodTest"
 private const val ADD_SUPPLEMENT = "addSupplement"
 
 /** What stands at the top of a card, or of a part of one. */
@@ -63,7 +65,7 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
+private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
@@ -77,7 +79,11 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Supplement -> SupplementRow(content, supplements)
     is Content.OtherSupplement -> OwnSupplementRow(content, supplements)
     is Content.Stopped -> StoppedRow(content, supplements)
-    is Content.Action -> if (content.line.id == ADD_SUPPLEMENT) AddRow(content.line.label, supplements.ready, supplements::search) else AddRow(content.line.label, act = null)
+    is Content.Action -> when (content.line.id) {
+        ADD_BLOOD_TEST -> AddRow(content.line.label, values.ready) { values.send(ValuesEvent.SearchOpened) }
+        ADD_SUPPLEMENT -> AddRow(content.line.label, supplements.ready, supplements::search)
+        else -> AddRow(content.line.label, act = null)
+    }
     is Content.Note -> Note(content.text)
     Content.Foot -> Spacer(Modifier.height(14.dp))
 }

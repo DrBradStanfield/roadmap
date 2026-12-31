@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.bridge.BloodTestFound
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.StatTile
@@ -47,8 +48,11 @@ import com.drstanfield.healthroadmap.values.unitMenu
 import java.time.LocalDate
 
 /** What a page does to its test's values, and what it is doing now. */
-class ValueControls(val state: Values, val words: QuestionWords, val send: (ValuesEvent) -> Unit) {
+class ValueControls(val state: Values, val words: QuestionWords, val pick: (BloodTestFound) -> Unit = {}, val send: (ValuesEvent) -> Unit) {
     val ready: Boolean get() = state is Values.Idle
+
+    /** What is drawn over the page. */
+    val over: Values? get() = state.takeIf { it is Values.Open || it is Values.Searching }
 
     fun open(read: MeasureRead, correcting: MetricHistoryRow? = null) = send(ValuesEvent.Opened(Shown(read.row, correcting, read.seen), LocalDate.now()))
 }

@@ -62,7 +62,7 @@ export const IPHONE_INPUTS = {
   myHealth: [
     'bulk-row-target.ts', 'lab-series.ts', 'pressure-box-wait.ts', 'pressure-halves.ts', 'printed-range.ts',
     'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts', 'record-remove.ts',
-    'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
+    'alcohol-question-words.ts', 'blood-test-search.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'chart-state.ts', 'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
     'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'health-records-summary.ts', 'medication-digest.ts',
     'medication-offers.ts', 'medication-recognition.ts', 'medication-review.ts',
