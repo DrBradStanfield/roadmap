@@ -12,7 +12,7 @@ import { failureOf } from './failure';
 export function chatContextJson(recordJson: string, nowIso: string, deviceId: string): string {
   checkArgs('chatContextJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
+  const { inputs, unitSystem } = derivePlanInputs(file, rawDose, new Date(nowIso));
   const dated = currentValueRows(file);
   return JSON.stringify(chatContextForServer(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings, file.screeningHistory), dated)));
 }
