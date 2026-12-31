@@ -1,0 +1,769 @@
+{
+ "rows": [
+  {
+   "id": "ldl",
+   "key": "ldl",
+   "core": true,
+   "label": "LDL cholesterol",
+   "unit": "mg/dL"
+  },
+  {
+   "id": "creatinine",
+   "key": "creatinine",
+   "core": true,
+   "label": "Creatinine",
+   "unit": "µmol/L"
+  },
+  {
+   "id": "lpa",
+   "key": "lpa",
+   "core": true,
+   "label": "Lp(a)",
+   "unit": "nmol/L"
+  },
+  {
+   "id": "psa",
+   "key": "psa",
+   "core": true,
+   "label": "PSA",
+   "unit": "ng/mL"
+  },
+  {
+   "id": "lab:creatinine",
+   "key": "creatinine",
+   "core": false,
+   "label": "Creatinine",
+   "unit": "g/L"
+  },
+  {
+   "id": "lab:ferritin",
+   "key": "ferritin",
+   "core": false,
+   "label": "Ferritin",
+   "unit": "ng/mL"
+  },
+  {
+   "id": "lab:zeta marker",
+   "key": "zeta marker",
+   "core": false,
+   "label": "Zeta marker",
+   "unit": "zu/L"
+  },
+  {
+   "id": "lab:ldl",
+   "key": "ldl",
+   "core": false,
+   "label": "Zeta LDL",
+   "unit": "zu/L"
+  },
+  {
+   "id": "lab:psa",
+   "key": "psa",
+   "core": false,
+   "label": "Zeta PSA",
+   "unit": "zu/L"
+  },
+  {
+   "id": "lab:café marker",
+   "key": "café marker",
+   "core": false,
+   "label": "Café marker",
+   "unit": "zu/L"
+  }
+ ],
+ "cases": [
+  {
+   "name": "nothing typed lists the record's own",
+   "typed": "",
+   "offersPsa": false,
+   "found": [],
+   "tests": [
+    {
+     "row": "ldl",
+     "name": "LDL cholesterol",
+     "units": [
+      "mg/dL"
+     ]
+    },
+    {
+     "row": "creatinine",
+     "name": "Creatinine",
+     "units": [
+      "µmol/L"
+     ]
+    },
+    {
+     "row": "lpa",
+     "name": "Lp(a)",
+     "units": [
+      "nmol/L"
+     ]
+    },
+    {
+     "row": "lab:creatinine",
+     "name": "Creatinine",
+     "units": [
+      "g/L"
+     ]
+    },
+    {
+     "row": "lab:ferritin",
+     "name": "Ferritin",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": "lab:zeta marker",
+     "name": "Zeta marker",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:ldl",
+     "name": "Zeta LDL",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:psa",
+     "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "spaces are nothing typed",
+   "typed": "  ",
+   "offersPsa": false,
+   "found": [],
+   "tests": [
+    {
+     "row": "ldl",
+     "name": "LDL cholesterol",
+     "units": [
+      "mg/dL"
+     ]
+    },
+    {
+     "row": "creatinine",
+     "name": "Creatinine",
+     "units": [
+      "µmol/L"
+     ]
+    },
+    {
+     "row": "lpa",
+     "name": "Lp(a)",
+     "units": [
+      "nmol/L"
+     ]
+    },
+    {
+     "row": "lab:creatinine",
+     "name": "Creatinine",
+     "units": [
+      "g/L"
+     ]
+    },
+    {
+     "row": "lab:ferritin",
+     "name": "Ferritin",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": "lab:zeta marker",
+     "name": "Zeta marker",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:ldl",
+     "name": "Zeta LDL",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:psa",
+     "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "nothing typed, and the plan offers PSA",
+   "typed": "",
+   "offersPsa": true,
+   "found": [],
+   "tests": [
+    {
+     "row": "ldl",
+     "name": "LDL cholesterol",
+     "units": [
+      "mg/dL"
+     ]
+    },
+    {
+     "row": "creatinine",
+     "name": "Creatinine",
+     "units": [
+      "µmol/L"
+     ]
+    },
+    {
+     "row": "lpa",
+     "name": "Lp(a)",
+     "units": [
+      "nmol/L"
+     ]
+    },
+    {
+     "row": "psa",
+     "name": "PSA",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": "lab:creatinine",
+     "name": "Creatinine",
+     "units": [
+      "g/L"
+     ]
+    },
+    {
+     "row": "lab:ferritin",
+     "name": "Ferritin",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": "lab:zeta marker",
+     "name": "Zeta marker",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:ldl",
+     "name": "Zeta LDL",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:psa",
+     "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "PSA offered is its own row",
+   "typed": "psa",
+   "offersPsa": true,
+   "found": [
+    {
+     "name": "PSA",
+     "key": "psa",
+     "kind": "core",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "name": "PSA (free)",
+     "key": "psa_free",
+     "kind": "catalogue",
+     "units": [
+      "µg/L",
+      "ng/mL"
+     ]
+    },
+    {
+     "name": "PSA (% free)",
+     "key": "psa_free_percent",
+     "kind": "catalogue",
+     "units": [
+      "%"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": "psa",
+     "name": "PSA",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": null,
+     "name": "PSA (free)",
+     "units": [
+      "µg/L",
+      "ng/mL"
+     ]
+    },
+    {
+     "row": null,
+     "name": "PSA (% free)",
+     "units": [
+      "%"
+     ]
+    },
+    {
+     "row": "lab:psa",
+     "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "PSA not offered is found by name only",
+   "typed": "psa",
+   "offersPsa": false,
+   "found": [
+    {
+     "name": "PSA",
+     "key": "psa",
+     "kind": "core",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "name": "PSA (free)",
+     "key": "psa_free",
+     "kind": "catalogue",
+     "units": [
+      "µg/L",
+      "ng/mL"
+     ]
+    },
+    {
+     "name": "PSA (% free)",
+     "key": "psa_free_percent",
+     "kind": "catalogue",
+     "units": [
+      "%"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": null,
+     "name": "PSA",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": null,
+     "name": "PSA (free)",
+     "units": [
+      "µg/L",
+      "ng/mL"
+     ]
+    },
+    {
+     "row": null,
+     "name": "PSA (% free)",
+     "units": [
+      "%"
+     ]
+    },
+    {
+     "row": "lab:psa",
+     "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "a core test and a lab's own share a name",
+   "typed": "creatinine",
+   "offersPsa": false,
+   "found": [
+    {
+     "name": "Creatinine",
+     "key": "creatinine",
+     "kind": "core",
+     "units": [
+      "µmol/L",
+      "mg/dL"
+     ]
+    },
+    {
+     "name": "Urine creatinine",
+     "key": "urine_creatinine",
+     "kind": "catalogue",
+     "units": [
+      "mmol/L",
+      "mg/dL",
+      "µmol/L"
+     ]
+    },
+    {
+     "name": "eGFR (creatinine-cystatin C)",
+     "key": "egfr_combined",
+     "kind": "catalogue",
+     "units": [
+      "mL/min/1.73m²",
+      "mL/min/1.73 m²",
+      "mL/min/1.73"
+     ]
+    },
+    {
+     "name": "Urine ACR",
+     "key": "urine_acr",
+     "kind": "catalogue",
+     "units": [
+      "mg/mmol",
+      "mg/g",
+      "mg/g creat",
+      "mg/g creatinine"
+     ]
+    },
+    {
+     "name": "Urine PCR",
+     "key": "urine_pcr",
+     "kind": "catalogue",
+     "units": [
+      "mg/mmol",
+      "mg/g",
+      "mg/g creat",
+      "mg/g creatinine",
+      "mg/mg"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": "creatinine",
+     "name": "Creatinine",
+     "units": [
+      "µmol/L"
+     ]
+    },
+    {
+     "row": null,
+     "name": "Urine creatinine",
+     "units": [
+      "mmol/L",
+      "mg/dL",
+      "µmol/L"
+     ]
+    },
+    {
+     "row": null,
+     "name": "eGFR (creatinine-cystatin C)",
+     "units": [
+      "mL/min/1.73m²",
+      "mL/min/1.73 m²",
+      "mL/min/1.73"
+     ]
+    },
+    {
+     "row": null,
+     "name": "Urine ACR",
+     "units": [
+      "mg/mmol",
+      "mg/g",
+      "mg/g creat",
+      "mg/g creatinine"
+     ]
+    },
+    {
+     "row": null,
+     "name": "Urine PCR",
+     "units": [
+      "mg/mmol",
+      "mg/g",
+      "mg/g creat",
+      "mg/g creatinine",
+      "mg/mg"
+     ]
+    },
+    {
+     "row": "lab:creatinine",
+     "name": "Creatinine",
+     "units": [
+      "g/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "an alias finds the held row, whatever its label",
+   "typed": "lipoprotein(a)",
+   "offersPsa": false,
+   "found": [
+    {
+     "name": "Lp(a)",
+     "key": "lpa",
+     "kind": "core",
+     "units": [
+      "nmol/L",
+      "mg/dL",
+      "mg/L"
+     ]
+    },
+    {
+     "name": "ApoA1",
+     "key": "apoa1",
+     "kind": "catalogue",
+     "units": [
+      "g/L",
+      "mg/dL"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": "lpa",
+     "name": "Lp(a)",
+     "units": [
+      "nmol/L"
+     ]
+    },
+    {
+     "row": null,
+     "name": "ApoA1",
+     "units": [
+      "g/L",
+      "mg/dL"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "a catalogue test the record holds is its row",
+   "typed": " ferr ",
+   "offersPsa": false,
+   "found": [
+    {
+     "name": "Ferritin",
+     "key": "ferritin",
+     "kind": "catalogue",
+     "units": [
+      "µg/L",
+      "ng/mL"
+     ]
+    },
+    {
+     "name": "Transferrin",
+     "key": "transferrin",
+     "kind": "catalogue",
+     "units": [
+      "g/L",
+      "mg/dL"
+     ]
+    },
+    {
+     "name": "Transferrin saturation",
+     "key": "transferrin_sat",
+     "kind": "catalogue",
+     "units": [
+      "%"
+     ]
+    },
+    {
+     "name": "Soluble transferrin receptor",
+     "key": "stfr",
+     "kind": "catalogue",
+     "units": [
+      "mg/L"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": "lab:ferritin",
+     "name": "Ferritin",
+     "units": [
+      "ng/mL"
+     ]
+    },
+    {
+     "row": null,
+     "name": "Transferrin",
+     "units": [
+      "g/L",
+      "mg/dL"
+     ]
+    },
+    {
+     "row": null,
+     "name": "Transferrin saturation",
+     "units": [
+      "%"
+     ]
+    },
+    {
+     "row": null,
+     "name": "Soluble transferrin receptor",
+     "units": [
+      "mg/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "a catalogue test the record does not hold keeps its units",
+   "typed": "vitamin d",
+   "offersPsa": false,
+   "found": [
+    {
+     "name": "Vitamin D (25-OH)",
+     "key": "vitamin_d",
+     "kind": "catalogue",
+     "units": [
+      "nmol/L",
+      "ng/mL",
+      "µg/L"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": null,
+     "name": "Vitamin D (25-OH)",
+     "units": [
+      "nmol/L",
+      "ng/mL",
+      "µg/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "a made-up test is found in other case",
+   "typed": "ZETA MARKER",
+   "offersPsa": false,
+   "found": [],
+   "tests": [
+    {
+     "row": "lab:zeta marker",
+     "name": "Zeta marker",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "an accent stored as two characters is found when typed as one",
+   "typed": "café",
+   "offersPsa": false,
+   "found": [],
+   "tests": [
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "the search's matches come before those by label",
+   "typed": "ldl",
+   "offersPsa": false,
+   "found": [
+    {
+     "name": "LDL cholesterol",
+     "key": "ldl",
+     "kind": "core",
+     "units": [
+      "mmol/L",
+      "mg/dL"
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "row": "ldl",
+     "name": "LDL cholesterol",
+     "units": [
+      "mg/dL"
+     ]
+    },
+    {
+     "row": "lab:ldl",
+     "name": "Zeta LDL",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "a name nothing knows is offered, trimmed",
+   "typed": "  Omega marker ",
+   "offersPsa": false,
+   "found": [],
+   "tests": [],
+   "add": "Omega marker"
+  },
+  {
+   "name": "a longer name than one held is another test",
+   "typed": "Zeta marker 2",
+   "offersPsa": false,
+   "found": [],
+   "tests": [],
+   "add": "Zeta marker 2"
+  }
+ ]
+}

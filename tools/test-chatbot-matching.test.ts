@@ -1,5 +1,5 @@
 // Stub fetch so no call leaves the machine. Never pass a real key.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -622,6 +622,9 @@ describe('test-chatbot-matching user_context (US-15, issue #135)', () => {
 
   it('the minor-gate fixture sends its knownMinor context after the posture (US-07 AC6)', async () => {
     const minor = all.find(q => q.category === 'minor-gate')!;
+    // Born January 2010, so a minor only until 2028: this case has its own date.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T12:00:00Z') });
+    onTestFinished(() => { vi.useRealTimers(); });
     expect(JSON.parse(resolveChatContext(minor.user_context).userContextJson).profile.knownMinor).toBe(true);
     const { status, stderr, out, calls } = await run([minor], 'Health by Dr Brad is built for adults. Please talk with your doctor.');
     expect(calls.length, stderr).toBe(1);

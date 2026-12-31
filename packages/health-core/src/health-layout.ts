@@ -1,4 +1,4 @@
-import { PRIORITY_WORDS } from './plan-card-words';
+import { PRIORITY_WORDS, categoryWords } from './plan-card-words';
 import { metricRows } from './plan-topics';
 import { egfrSourceLabels } from './plan-rows';
 import type { PlanCard, TopicId } from './plan-sections';
@@ -7,7 +7,8 @@ import type { MyDataRow } from './record-rows';
 import type { AssembledScreen, RecordScreenOptions } from './record-screen';
 import type { RoadmapFile, ScreeningTestId } from './roadmap-file';
 import { phoneScreeningSummary, screeningRowLine } from './screening-row';
-import type { ShownSupplements } from './supplement-list';
+import { screeningPage, type ScreeningPage } from './screening-page';
+import { tickSave, tickStep, type ShownSupplements, type SupplementSaved } from './supplement-list';
 import { longDate } from './upload-text';
 
 type Line =
@@ -15,15 +16,16 @@ type Line =
   | { kind: 'derived'; id: 'whtr' | 'egfr' | 'nonHdl'; opens: string; label?: string; target?: string }
   | { kind: 'suggestion'; id: string; question?: string }
   | { kind: 'screening'; id: string; title: string; summary: string | null; due?: string; line: string | null;
-      suggestions: string[]; row?: string; add?: string }
+      suggestions: string[]; row?: string; add?: string; page: ScreeningPage }
   | { kind: 'question'; id: string }
   | { kind: 'medicine'; id: string; add?: string }
-  | { kind: 'supplement'; id: string; source: 'list' | 'active'; heading?: string; day?: string; addDose?: string }
+  | { kind: 'supplement'; id: string; source: 'list' | 'active'; heading?: string; day?: string; addDose?: string; tick?: SupplementSaved; asks?: boolean }
   | { kind: 'stopped'; id: string; heading?: string; day: string; action: string; addDose?: string }
   | { kind: 'action'; id: 'addBloodTest' | 'addSupplement'; label: string }
   | { kind: 'slot'; id: 'liveMetrics' | 'providerMedicines' | 'screeningNote' };
 
-type Group = { heading?: string; badge?: string; lines: Line[]; foot?: string };
+/** `category` stands beside `badge`. */
+type Group = { heading?: string; badge?: string; category?: string; lines: Line[]; foot?: string };
 export interface HealthLayout {
   topics: { id: TopicId; groups: Group[] }[];
   shortcuts: TopicId[];
@@ -81,16 +83,18 @@ function screeningGroups({ myData: data, plan }: Screen): Group[] {
       const { id, fields } = group;
       const suggestions = placed?.find(s => s.group === id)?.suggestions ?? [];
       const first = suggestions[0] && screeningRowLine(suggestions[0]);
-      const summary = phoneScreeningSummary(group, data.screeningHistory[id as ScreeningTestId] ?? []);
+      const history = data.screeningHistory[id as ScreeningTestId] ?? [];
+      const summary = phoneScreeningSummary(group, history);
       return { kind: 'screening', id, title: group.title || section.title.slice(0, 1) + section.title.slice(1).toLowerCase(),
         summary, due: data.testDates[id], line: first ? [first.text, first.authority].filter(Boolean).join(' · ') : null,
         suggestions: suggestions.map(s => s.id), add: summary === null && fields.length ? 'Add' : undefined,
-        row: fields.some(f => f.kind === 'measurement' && f.metric === data.psa.metric) ? data.psa.metric : undefined };
+        row: fields.some(f => f.kind === 'measurement' && f.metric === data.psa.metric) ? data.psa.metric : undefined,
+        page: screeningPage(group, history) };
     }),
   }));
 }
 
-function supplements({ active, stopped, layout }: Data['supplements'], list?: ShownSupplements): Group[] {
+function supplements({ active, stopped, choices, layout }: Data['supplements'], list?: ShownSupplements): Group[] {
   const groups: Group[] = [];
   const since = (r: typeof active[number]) => ({
     day: `Since ${longDate(r.startedDay) ?? r.startedDay}`, addDose: r.dose === null ? 'Add dose' : undefined,
@@ -100,6 +104,7 @@ function supplements({ active, stopped, layout }: Data['supplements'], list?: Sh
     if (rows.length) groups.push({ lines: rows.map(r => {
       const dose = r.ticked && r.dose && active.find(a => a.key === r.savedKey);
       return { kind: 'supplement', source: 'list', id: r.key, ...(dose && since(dose)),
+        ...(!r.ticked && { tick: tickSave(r, { stopped, choices }), asks: tickStep(r, true) === 'open' || undefined }),
         heading: r === list.group?.rows[0] ? list.group.title : undefined };
     }) });
   }
@@ -120,7 +125,8 @@ function cardGroups(cards: PlanCard[], links: Map<string, string>): Group[] {
   let previous: PlanCard | undefined;
   for (const card of cards) {
     if (previous?.category !== card.category || previous.priority !== card.priority) {
-      groups.push({ lines: [], badge: card.suggestions.length > 1 ? PRIORITY_WORDS[card.priority] : undefined });
+      const badge = card.suggestions.length > 1 ? PRIORITY_WORDS[card.priority] : undefined;
+      groups.push({ lines: [], badge, category: badge && categoryWords(card.category) });
     }
     for (const { id } of card.suggestions) groups[groups.length - 1].lines.push({ kind: 'suggestion', id, question: links.get(id) });
     previous = card;

@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
@@ -7,6 +8,7 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.bridge.MedicineSheetSave
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
@@ -14,6 +16,8 @@ import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
 import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.SupplementDoseSave
+import com.drstanfield.healthroadmap.bridge.SupplementSearch
 import com.drstanfield.healthroadmap.bridge.TypedEntryResult
 import com.drstanfield.healthroadmap.bridge.UnitConversion
 import com.drstanfield.healthroadmap.record.Seen
@@ -24,6 +28,7 @@ import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
@@ -84,6 +89,16 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     suspend fun otherUnit(metric: String, typed: String, units: String): OtherUnitOffer? =
         optional(EngineDoor.OTHER_UNIT_JSON, listOf(metric, typed, units), OtherUnitOffer.serializer())
 
+    /** The dose a typed one saves, or the engine's words for why it does not. The asks are `contract-supplement-dose.ts`'s, as JSON. */
+    suspend fun supplementDose(ask: String): EngineResult<SupplementDoseSave> = host.call(EngineDoor.SUPPLEMENT_DOSE_SAVE_JSON, listOf(ask)).read(SupplementDoseSave.serializer())
+
+    suspend fun bloodTestSearch(ask: String): BloodTestSearch? = optional(EngineDoor.BLOOD_TEST_SEARCH_JSON, listOf(ask), BloodTestSearch.serializer())
+
+    suspend fun supplementSearch(ask: String): SupplementSearch? = optional(EngineDoor.SUPPLEMENT_SEARCH_JSON, listOf(ask), SupplementSearch.serializer())
+
+    /** What Save does on a medicine's sheet. The ask is `contract-medicine-sheet.ts`'s, as JSON. */
+    suspend fun medicineSave(ask: String): MedicineSheetSave? = optional(EngineDoor.MEDICINE_SHEET_SAVE_JSON, listOf(ask), MedicineSheetSave.serializer())
+
     /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
     suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =
         host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, null, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
@@ -104,6 +119,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     /** What the top number of a blood pressure, as typed, says of moving on to the bottom one. */
     suspend fun advance(systolic: String, diastolic: String): BpAdvance? = text(EngineDoor.BP_SYS_ADVANCE, systolic, diastolic)?.let(::BpAdvance)
+
+    /** A typed number, or null when it does not read as one. */
+    suspend fun number(typed: String): Double? = optional(EngineDoor.NUMBER_JSON, listOf(typed), Double.serializer())
 
     /** `from` and `to` are "si" or "conventional". */
     suspend fun convert(metric: String, value: Double, from: String, to: String): UnitConversion? =

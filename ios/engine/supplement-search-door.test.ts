@@ -24,6 +24,13 @@ describe('supplementSearchJson (US-06 AC36)', () => {
     for (const o of value.options) expect(o.key).toBe(o.kind === 'choice' ? `key-${o.name}` : null);
   });
 
+  it('US-83 AC5: names a suggested row by its own name when the box is empty, and answers no name to an ask with no own', () => {
+    const named = (search: string, own?: string) => JSON.parse(door(JSON.stringify({ search, choices: [], taken: [], own })).value as string) as object;
+    expect(named(' Brand X ', 'Creatine')).toMatchObject({ named: 'Brand X' });
+    expect(named('  ', 'Creatine')).toMatchObject({ named: 'Creatine' });
+    expect(named('Brand X')).not.toHaveProperty('named');
+  });
+
   it('refuses an ask that does not read, never guessing a list', () => {
     for (const bad of ['', '{}', JSON.stringify({ search: 'a', choices: [] }), JSON.stringify({ search: 'a', choices: [{ key: 'k' }], taken: [] }),
       JSON.stringify({ search: 'a', choices: [], taken: [], extra: 1 })]) {

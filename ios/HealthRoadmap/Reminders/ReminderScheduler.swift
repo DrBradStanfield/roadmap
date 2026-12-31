@@ -30,6 +30,7 @@ final class ReminderScheduler {
     // Keep this equal to NOTIFY_HOUR for engines that send no hour.
     static let fallbackHour = 9
 
+    nonisolated static let optInName = "reminders-opt-in", firstSeenName = "reminders-first-seen"
     private let center: NotificationScheduling
     private let optInFile: URL
     private let pauseFile: URL
@@ -47,8 +48,8 @@ final class ReminderScheduler {
         self.compute = compute
         self.erasures = erasures
         seenErasures = erasures()
-        optInFile = folder.appending(path: "reminders-opt-in")
-        firstSeenFile = folder.appending(path: "reminders-first-seen")
+        optInFile = folder.appending(path: Self.optInName)
+        firstSeenFile = folder.appending(path: Self.firstSeenName)
         let saved: ReminderMode = (try? String(contentsOf: optInFile, encoding: .utf8)).flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
         let files = SyncFiles(folder: folder)
         pauseFile = files.remindersPaused

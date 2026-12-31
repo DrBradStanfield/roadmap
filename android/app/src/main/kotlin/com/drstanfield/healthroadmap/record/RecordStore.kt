@@ -11,7 +11,9 @@ import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.RecordReader
 import com.drstanfield.healthroadmap.health.Removal
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.healthOf
+import com.drstanfield.healthroadmap.medicines.MedicineEngine
 import com.drstanfield.healthroadmap.onboarding.QuestionEngine
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
 import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
@@ -21,6 +23,7 @@ import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
 import java.time.ZoneId
@@ -63,13 +66,32 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     val values get() = ValueEngine(engine)
 
+    val supplements get() = SupplementEngine(engine)
+
+    val medicines get() = MedicineEngine(engine)
+
+    suspend fun number(typed: String): Double? = engine.number(typed)
+
     /** `seen` is what the sheet showed as it opened. */
     suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
-        when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
-            is EngineResult.Answer -> Made(made.value.record)
-            is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
-            else -> Made(null)
-        }
+        if (seen.erase == record.seen.erase && record.shows(edit)) Made(record.text) else made(record, edit, seen, epoch)
+    }
+
+    /** A unit the record shows already may only be the default. Saved, it would stop following the record's units. */
+    private fun OpenRecord.shows(edit: EngineEdit) = edit == EngineEdit.Units(seen.units) || edit == EngineEdit.LpaUnit(seen.lpaUnit)
+
+    /** The edit is worked out in its own turn, from the record as it then stands. With none the record holds the change already, and a failure saves nothing. */
+    suspend fun save(seen: Seen, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
+        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch) }, { Made(null, if (it is RecordChanged) SaveResult.Refused(SharedWords.CHANGED, null) else null) })
+    }
+
+    /** For an answer the page found in the record already. */
+    suspend fun confirm(seen: Seen): SaveResult = change { record -> if (seen.erase == record.seen.erase) held(record) else SaveResult.Refused(SharedWords.CHANGED, null) }
+
+    private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long): Made = when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
+        is EngineResult.Answer -> Made(made.value.record)
+        is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
+        else -> Made(null)
     }
 
     /** Marks a value's rows as a mistake. Nothing is deleted, and nothing changes when any of them has changed since the page showed it. */
@@ -103,17 +125,22 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         // The engine compares epochs only. No record is at -1, so it refuses another erase identity in its own words.
         val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1L
         val made = make(record, epoch)
-        val next = made.record
-        if (next == null || next == record.text) return made.refused ?: if (next == null) SaveResult.NotSaved() else SaveResult.Saved
+        val next = made.record ?: return made.refused ?: SaveResult.NotSaved()
+        if (next == record.text) return held(record)
         val drawn = draw(next, if (switching) emptyMap() else record.choices) as? Landed ?: return SaveResult.NotSaved()
         return written(file.replace(next, over = record.text), drawn.record, record).also {
             if (switching && it !is SaveResult.NotSaved) file.keepUnitChoices("{}")
         }
     }
 
+    /** `record` holds the change already. After a write the disk did not confirm it is written over itself, which syncs the file and its folder again. */
+    private suspend fun held(record: OpenRecord): SaveResult =
+        if ((shown.value as? StoreState.Open)?.confirmed == false) written(file.replace(record.text, over = record.text), record, record) else SaveResult.Saved
+
     /** Shows one test in `system`, "si" or "conventional", on this phone only. The record's own is no choice, so the test follows the record again. */
     suspend fun chooseUnits(metric: String, system: String): SaveResult = change { record ->
         val choices = if (system == record.health.screen.myData.unitSystem) record.choices - metric else record.choices + (metric to system)
+        if (choices == record.choices) return@change SaveResult.Saved
         val drawn = draw(record.text, choices)
         if (drawn !is Landed || !file.keepUnitChoices(Json.encodeToString(choices))) return@change SaveResult.NotSaved()
         send(drawn)
@@ -148,7 +175,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
             EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         when {
-            erased.record != null -> send(StoreEvent.Erased(erased.record))
+            erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = erased.answer == EraseEvent.Ended(EraseOutcome.Deleted)))
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
         }
         erased.answer
@@ -225,7 +252,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     }
 
     private suspend fun written(result: RecordResult, next: OpenRecord, before: OpenRecord?): SaveResult {
-        send(if (result is RecordResult.NotSaved) found(result.onDisk, before) else Landed(next))
+        send(if (result is RecordResult.NotSaved) found(result.onDisk, before) else Landed(next, confirmed = result == RecordResult.Saved))
         return when (result) {
             is RecordResult.NotSaved -> SaveResult.NotSaved(result.reason)
             RecordResult.WrittenNotConfirmed -> SaveResult.NotConfirmed
@@ -237,14 +264,19 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         RecordResult.Absent -> FoundNone
         RecordResult.Damaged -> CannotOpen(Closed(Why.Damaged))
         RecordResult.DidNotLoad -> DID_NOT_LOAD
-        is RecordResult.Record -> if (onDisk.text == known?.text) Landed(known) else read(onDisk.text)
+        is RecordResult.Record -> if (onDisk.text == known?.text) Landed(known) else read(onDisk.text, confirmed = if (known == null) null else false)
     }
 
-    private suspend fun read(text: String): StoreEvent {
+    /** One found in place of the record that was open is not confirmed: this store did not see it reach the disk. */
+    private suspend fun read(text: String, confirmed: Boolean?): StoreEvent {
         val choices = file.unitChoices()?.let { runCatching { Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }.orEmpty()
-        val drawn = draw(text, choices)
-        val moved = (drawn as? Landed)?.record?.health?.screen?.movedRecord ?: return drawn
-        return if (file.replace(moved, over = text) is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices))
+        val drawn = when (val made = draw(text, choices)) {
+            is Landed -> made.copy(confirmed = confirmed)
+            else -> return made
+        }
+        val moved = drawn.record.health.screen.movedRecord ?: return drawn
+        val result = file.replace(moved, over = text)
+        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices), confirmed = result == RecordResult.Saved)
     }
 
     private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {
@@ -280,5 +312,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val DID_NOT_LOAD = CannotOpen(Closed(Why.DidNotLoad))
     }
 }
+
+/** What the person was changing is no longer as they saw it. */
+class RecordChanged : Exception()
 
 val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record

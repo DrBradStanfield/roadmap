@@ -6467,6 +6467,46 @@
    "whole:object threw labSearchJson: text is not the contract's type"
   ]
  },
+ "checkArgs.bloodTestSearchJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:null threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:undefined threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:minus threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:half threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:huge threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:nan threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:inf threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:true threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:array threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:object threw bloodTestSearchJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:null threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:string threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:number threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:array threw bloodTestSearchJson: ask is not the contract's type",
+   "whole:object threw bloodTestSearchJson: ask is not the contract's type"
+  ]
+ },
  "checkArgs.bpSysAdvance": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"__proto__\":\"abc\"}]",

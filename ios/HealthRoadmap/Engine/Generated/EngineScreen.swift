@@ -102,12 +102,6 @@ struct FormGroup: Decodable, Equatable, Sendable {
     let fields: [FormField]
 }
 
-struct FormOption: Codable, Hashable, Sendable {
-    let value: String
-    let label: String
-    var disabled: Bool?
-}
-
 struct FormSection: Decodable, Equatable, Sendable {
     let id: String
     let title: String

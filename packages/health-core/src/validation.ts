@@ -157,7 +157,7 @@ export function birthInFuture(year: number, month: number, now: string | Date): 
 }
 
 // The plan treats a missing birth month as January.
-export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'birthMonth'>, now: string | Date = new Date()): boolean {
+export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'birthMonth'>, now: string | Date): boolean {
   const { birthYear, birthMonth } = inputs;
   if (birthYear === undefined || !healthInputSchemaAt(now).shape.birthYear.safeParse(birthYear).success) return false;
   if (birthMonth === undefined) return true;
@@ -202,11 +202,16 @@ export function getValidationErrors(errors: z.$ZodError): Record<string, string>
   return errorMap;
 }
 
-// Keep the source for HealthKit deduplication.
+const storeNames = { apple_health: 'Apple Health', health_connect: 'Health Connect', fitbit: 'Fitbit' };
+export type DeviceSource = keyof typeof storeNames;
+
+export function healthStoreName(source: unknown): string | undefined {
+  return typeof source === 'string' && Object.prototype.hasOwnProperty.call(storeNames, source) ? storeNames[source as DeviceSource] : undefined;
+}
+
 export const MEASUREMENT_SOURCES = [
   'manual',
-  'apple_health',
-  'fitbit',
+  ...Object.keys(storeNames) as DeviceSource[],
   'lab_import',
   'lab_import_edited',  // LLM-extracted, then user-corrected at review
   'manual_correction',

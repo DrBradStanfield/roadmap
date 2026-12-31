@@ -97,4 +97,11 @@ describe('chat-audit-pull golden pins (pre-split)', () => {
     expect(out.html).toContain('<h3 class="msg-h">Heading one</h3>');
     expect(out.html).toMatchSnapshot();
   });
+
+  it('US-15 AC54b: the platform filter offers every platform a conversation on the page has', () => {
+    const drawn = new Set([...out.html.matchAll(/<article [^>]*data-platform="(\w+)"/g)].map((m) => m[1]));
+    const filter = /<select id="platform-filter"[\s\S]*?<\/select>/.exec(out.html)![0];
+    expect([...drawn].sort()).toEqual(['discord', 'shopify', 'widget', 'youtube']);
+    expect([...drawn].filter((platform) => !filter.includes(`<option value="${platform}">`))).toEqual([]);
+  });
 });

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
@@ -43,7 +44,11 @@ import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.deleting
+import com.drstanfield.healthroadmap.medicines.Medicines
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.values.Values
+import com.drstanfield.healthroadmap.values.ValuesEvent
 
 /** `cover` stands over everything but a record that will not open and Delete all my data. What an erase asks or says stands over that too. */
 @Composable
@@ -52,9 +57,13 @@ fun RoadmapApp(
     tints: RowTints,
     values: ValueControls,
     erase: EraseControls,
+    screenings: ScreeningControls,
+    supplements: SupplementControls,
+    medicines: MedicineControls,
     open: (Page) -> Unit,
     kept: SaveableStateRegistry? = null,
     aboutYou: @Composable (Health) -> Unit = {},
+    dismiss: ((AlcoholWords) -> Unit)? = {},
     cover: (@Composable () -> Unit)? = null,
     back: () -> Unit,
 ) {
@@ -72,7 +81,7 @@ fun RoadmapApp(
                     }
                 }
                 cover != null && !state.deleting -> cover()
-                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, open, aboutYou, back) }
+                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, back) }
                 else -> Waiting()
             }
         }
@@ -81,7 +90,7 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -90,26 +99,33 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     BackHandler(state.pages.isNotEmpty(), leave)
     // A sheet that closes goes at once: what is left of it on screen would take taps meant for the page.
     AnimatedContent(
-        values.state as? Values.Open,
+        values.over ?: screenings.test ?: supplements.open ?: medicines.state as? Medicines.Open,
         transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
-        contentKey = { it != null },
+        contentKey = { it?.javaClass },
         label = "sheet",
     ) { over ->
-        if (over != null) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
+        if (over is Values.Searching) return@AnimatedContent TestSearchPage(over.search, values)
+        if (over is Values.Open) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
+        if (over is Screenings.Testing) return@AnimatedContent TestPage(over, screenings)
+        if (over is Supplements.Open) return@AnimatedContent SupplementPageShown(over.page, supplements)
+        if (over is Medicines.Open) return@AnimatedContent MedicinePage(over.sheet, medicines)
         AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
-            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, open, aboutYou, leave) }
+            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, leave) }
         }
     }
-    (values.state as? Values.Removing)?.let { RemoveDialog(it.removal, values.send) }
+    (values.state as? Values.Removing)?.removal?.run { RemoveDialog(words.title, value.body, words.remove, words.keep, { values.send(ValuesEvent.Confirmed) }) { values.send(ValuesEvent.Closed) } }
+    ScreeningOver(screenings)
+    SupplementsOver(supplements)
 }
 
 @Composable
-private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, open)
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
+    null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss)
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
         page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
     }
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
+    is Page.Screening -> PageFrame(page.content.line.title, leave) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
     is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }

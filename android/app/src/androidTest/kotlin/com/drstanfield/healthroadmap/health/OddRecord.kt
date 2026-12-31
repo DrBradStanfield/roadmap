@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The record with a mistake, a waist out of range, a value printed as a limit, a row of no known metric, and a stopped supplement. */
 internal fun odd(record: String): String {
@@ -31,6 +32,22 @@ internal fun odd(record: String): String {
 private fun row(id: String, day: String, value: Int, vararg more: Pair<String, String>): JsonObject {
     val words = mapOf("id" to id, "recordedAt" to day, "createdAt" to "${day}T09:00:00.000Z", "source" to "manual", "status" to "active") + more
     return JsonObject(words.mapValues { JsonPrimitive(it.value) } + ("value" to JsonPrimitive(value)))
+}
+
+internal class Measured(val metric: String, val day: String, val value: Int)
+
+/** The record with more measurements, and without its own blood pressures when `dropPressure`. */
+internal fun measured(record: String, vararg more: Measured, dropPressure: Boolean = false): String {
+    val file = Json.parseToJsonElement(record).jsonObject
+    val kept = file.getValue("measurements").jsonArray.filterNot { dropPressure && it.jsonObject.getValue("metricType").jsonPrimitive.content.endsWith("_bp") }
+    val added = more.mapIndexed { index, it -> row("more$index", it.day, it.value, "metricType" to it.metric) }
+    return JsonObject(file + ("measurements" to JsonArray(kept + added))).toString()
+}
+
+/** The first card of the sample's blood pressure with a badge, which no record of the sample's kind brings. */
+internal fun badged(health: Health): Health {
+    val at = health.lines.indexOfFirst { it.content is Content.Card }
+    return Health(health.screen, health.lines.mapIndexed { index, line -> if (index == at) line.copy(badge = "Next step", category = "Blood Pressure") else line })
 }
 
 /** The record before anything is typed. */

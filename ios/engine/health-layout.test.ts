@@ -25,11 +25,11 @@ function render({ layout, myData: data }: Answer) {
     out.push('', title(topic.id));
     for (const group of topic.groups) {
       const rows = group.lines.map(l => {
-        const { kind, id, ...fields } = l;
-        const detail = Object.entries(fields).map(([k, v]) => v == null || String(v) === '' ? '' : ` ${k}=${v}`).join('');
+        const { kind, id, page: _, ...fields } = { page: undefined, ...l };
+        const detail = Object.entries(fields).map(([k, v]) => v == null || String(v) === '' ? '' : ` ${k}=${typeof v === 'object' && !Array.isArray(v) ? Object.values(v).join('/') : v}`).join('');
         return `${kind} ${id}${detail}`;
       });
-      const card = [group.heading, group.badge, ...rows].filter(Boolean);
+      const card = [group.heading, group.category, group.badge, ...rows].filter(Boolean);
       const line = card.join(' | ');
       out.push(line.length > 120 ? '  • ' + card.join('\n    ') : '  • ' + line);
       if (group.foot) out.push('    ' + group.foot);
@@ -53,6 +53,10 @@ function coverage({ layout, myData: d, plan }: Answer) {
   const offered = [...list?.rows ?? [], ...list?.group?.rows ?? []];
   const supplements = lines.filter(l => l.kind === 'supplement');
   same(supplements.filter(s => s.source === 'list').map(s => s.id), offered.map(r => r.key));
+  for (const row of offered) {
+    const line = supplements.find(s => s.source === 'list' && s.id === row.key);
+    expect([line?.tick?.key, line?.asks], row.key).toEqual(row.ticked ? [undefined, undefined] : [row.key, row.confirmInCard || undefined]);
+  }
   same([...supplements.filter(s => s.source === 'active').map(s => s.id), ...offered.flatMap(r => r.savedKey ? [r.savedKey] : [])],
     d.supplements.active.map(r => r.key));
   same(ids('stopped'), d.supplements.stopped.map(r => r.key));
@@ -116,8 +120,8 @@ it('uses the lab eGFR page, without a second plain lab row', () => {
 
 it('groups adjacent runs on each side of a question and only badges a multi-suggestion first card', () => {
   const groups = splitCards().layout.topics[0].groups;
-  expect(groups.slice(2, 6).map(g => [g.badge, ...g.lines.map(l => l.id)])).toEqual([
-    ['Next step', 'a', 'b', 'c'], [undefined, 'protein'], [undefined, 'd', 'e'], ['Urgent', 'f', 'g'],
+  expect(groups.slice(2, 6).map(g => [g.category, g.badge, ...g.lines.map(l => l.id)])).toEqual([
+    ['Nutrition', 'Next step', 'a', 'b', 'c'], [undefined, undefined, 'protein'], [undefined, undefined, 'd', 'e'], ['Nutrition', 'Urgent', 'f', 'g'],
   ]);
 });
 
@@ -141,7 +145,10 @@ it('leaves legacy screen bytes alone with a fixed clock', () => {
     const requested = JSON.parse(screenJson(...args, true));
     delete requested.layout;
     delete requested.myData.whtr;
-    expect(JSON.stringify(requested)).toBe(legacy);
+    // The alcohol question names where that app keeps the answer (US-83 AC5).
+    const inSettings = 'You can change it in Settings, under About you.';
+    expect(legacy).toContain(inSettings);
+    expect(JSON.stringify(requested)).toBe(legacy.replaceAll(inSettings, 'You can change it in About you.'));
   } finally { clock.mockRestore(); }
 });
 

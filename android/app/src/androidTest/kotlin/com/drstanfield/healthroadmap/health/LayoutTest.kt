@@ -1,9 +1,9 @@
 package com.drstanfield.healthroadmap.health
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,7 +18,6 @@ import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -63,12 +62,13 @@ class LayoutTest {
         }
     }
 
-    /** The page each line of a measure or question opens, in the layout's order. */
+    /** The page each line of a measure, question or screening opens, in the layout's order. */
     private fun pages(health: Health) = checkNotNull(health.screen.layout).topics.flatMap { it.groups }.flatMap { it.lines }.mapNotNull {
         when (it) {
             is HealthLayoutLine.Row -> "measure.${it.id}"
             is HealthLayoutLine.Derived -> "measure.${it.opens}"
             is HealthLayoutLine.Question -> "question.${it.id}"
+            is HealthLayoutLine.Screening -> "screening.${it.id}"
             else -> null
         }
     }
@@ -76,12 +76,13 @@ class LayoutTest {
     @Test
     fun aTapOpensThePageTheLayoutNames() {
         val health = healthOf(sample)
-        val opened = health.lines.indices.filter { health.lines[it].content is Content.Value || health.lines[it].content is Content.Question }.map { index ->
+        val opened = health.lines.indices.filter { health.lines[it].content.run { this is Content.Value || this is Content.Question || this is Content.Screening } }.map { index ->
             val state = stage.show(HealthState.Shown(health))
             stage.onNodeWithTag(HEALTH_LIST).performScrollToIndex(index)
             val words = when (val content = health.lines[index].content) {
                 is Content.Value -> content.reading.label
                 is Content.Question -> content.card.label
+                is Content.Screening -> content.line.title
                 else -> error("no page")
             }
             stage.onAllNodes(hasText(words) and hasClickAction())[0].performClick()
@@ -129,14 +130,12 @@ class LayoutTest {
     }
 
     @Test
-    fun whatWritesIsDrawnOff() {
-        val health = healthOf(odd(sample))
-        stage.show(HealthState.Shown(health))
-        for (words in listOf("Add blood test", "Taking again")) {
-            stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(words))
-            val said = stage.onNodeWithText(words).fetchSemanticsNode().config
-            assertTrue(words, SemanticsProperties.Disabled in said)
-            assertFalse(words, SemanticsActions.OnClick in said)
-        }
+    fun whatThisAppCannotAddYetIsDrawnOff() {
+        val screen = healthOf(sample).screen
+        val later = HealthLayoutLine.Action("addLater", "Add something later")
+        val layout = checkNotNull(screen.layout).run { copy(topics = topics.map { topic -> topic.copy(groups = topic.groups.map { group -> group.copy(lines = group.lines.map { if (it is HealthLayoutLine.Action && it.id == "addBloodTest") later else it }) }) }) }
+        stage.show(HealthState.Shown(checkNotNull(healthOf(screen.copy(layout = layout)))))
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(later.label))
+        stage.onNodeWithText(later.label).assertIsNotEnabled()
     }
 }

@@ -37,6 +37,9 @@ android {
     sourceSets.named("test") {
         resources.directories += repo.resolve("packages/health-core/src/__fixtures__").path
     }
+    sourceSets.named("androidTest") {
+        assets.directories += repo.resolve("packages/health-core/src/__fixtures__").path
+    }
 }
 
 abstract class CopyAsset @Inject constructor(private val files: FileSystemOperations) : DefaultTask() {

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.MyDataRow
@@ -29,12 +30,18 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.OpenRecord
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
+import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import com.drstanfield.healthroadmap.ui.ScreeningControls
+import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
 import java.time.Instant
@@ -66,17 +73,18 @@ internal fun activityOf(rule: ActivityScenarioRule<MainActivity>): MainActivity 
 internal val tints get() = RowTints.read(appText("shared-constants.json"))
 
 /** The app's screens over a state the test chooses, in the app's own window. Answers the state as it is after any taps. */
-internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState {
+internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState = activityRule.scenario.draw(state, dark, fontScale).also { waitForIdle() }
+
+internal fun ActivityScenario<MainActivity>.draw(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState {
     val values = ValueControls(Values.Idle(), QuestionWords.read(appText("shared-constants.json"))) {}
     var shown by mutableStateOf(state)
-    activityRule.scenario.onActivity { activity ->
+    onActivity { activity ->
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
+                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), MedicineControls(Medicines.Idle, values.words, null), { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
             }
         }
     }
-    waitForIdle()
     return { shown }
 }
 

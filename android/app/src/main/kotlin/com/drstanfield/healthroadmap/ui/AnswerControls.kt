@@ -44,6 +44,8 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.health.ValueWords
 import java.time.LocalDate
 
 @Composable
@@ -67,6 +69,15 @@ fun ReplaceDialog(title: String, detail: String, words: QuestionWords.Entry, sen
     dismissButton = { TextButton({ send(EntryEvent.Declined) }) { Text(words.cancel) } },
     title = { Text(title) },
     text = { DialogText(detail) },
+)
+
+/** Words to read, and OK. One that could not be confirmed may be saved, so it has no title that says otherwise. */
+@Composable
+fun MessageDialog(words: String, notSaved: Boolean, read: () -> Unit) = AlertDialog(
+    onDismissRequest = read,
+    confirmButton = { TextButton(read) { Text(ValueWords.OK) } },
+    title = if (notSaved && words != SharedWords.NOT_CONFIRMED) { { Text(ValueWords.NOT_SAVED) } } else null,
+    text = { DialogText(words) },
 )
 
 /** A dialog's window has a registry of its own, which Android would keep outside the app. */
@@ -132,7 +143,7 @@ fun YearPicker(label: String, year: Long?, earliest: Int, ready: Boolean, modifi
 /** Opens with what is picked in the middle, or else `start`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Picker(label: String, picked: Long?, choices: List<Long>, start: Long, name: (Long) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (Long) -> Unit) {
+fun <T> Picker(label: String, picked: T?, choices: List<T>, start: T?, name: (T) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it && ready }, modifier) {
         OutlinedTextField(

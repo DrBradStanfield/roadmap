@@ -41,9 +41,9 @@ fun SourceLink(label: String, url: String) {
 }
 
 @Composable
-fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, open: () -> Unit) {
+fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, ready: Boolean = true, open: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 52.dp).padding(horizontal = inset, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(ready, onClick = open).heightIn(min = 52.dp).padding(horizontal = inset, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

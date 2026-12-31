@@ -81,7 +81,8 @@ export function useRecordApply(args: {
     if (result) {
       // A first-time field carried through a re-read could overwrite another writer's value.
       // An erase from another device must clear this device's drafts.
-      const typing = document.activeElement?.id as keyof HealthInputs | undefined;
+      const box = document.activeElement?.closest<HTMLElement>('[data-field]');
+      const typing = LONGITUDINAL_FIELDS.find(field => field === box?.dataset.field);
       const sameRecord = erase === machine.getSnapshot().shown;
       // A re-read would undo an unsaved unit switch.
       const switched = units.pending();
@@ -89,7 +90,7 @@ export function useRecordApply(args: {
       // A valid value typed during one would be replaced below.
       showRecord(result, prev => {
         if (!sameRecord) return result.inputs;
-        const next: Partial<HealthInputs> = typing && LONGITUDINAL_FIELDS.includes(typing) && prev[typing] !== undefined
+        const next: Partial<HealthInputs> = typing && prev[typing] !== undefined
           ? { ...result.inputs, [typing]: prev[typing] }
           : { ...result.inputs };
         if (switched) next.unitSystem = switched;

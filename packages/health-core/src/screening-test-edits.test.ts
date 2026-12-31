@@ -66,6 +66,18 @@ describe('applyScreeningTestEdit writes (US-77 AC10)', () => {
     expect(out.ok && lines(out.file)).toEqual(['2026-02 fit_annual normal']);
   });
 
+  it.each([['a history row', (f: RoadmapFile) => rowId(f), (f: RoadmapFile) => f], ['the derived entry', () => null, (f: RoadmapFile) => ({ ...f, screeningHistory: [] })]] as const)(
+    'corrects the result of a test older than the months offered, in %s, and keeps its month', (_name, idOf, held) => {
+      const old = held(recordScreeningTest(base(), { screening: 'colorectal', method: 'colonoscopy_10yr', date: '2006-09', result: 'normal' }, NOW));
+      const edit = { kind: 'screeningTestCorrect' as const, id: idOf(old), screening: 'colorectal', method: 'colonoscopy_10yr', result: 'abnormal' };
+      const LATER = '2027-03-01T09:00:00.000Z';
+      const out = applyScreeningTestEdit(old, { ...edit, date: '2006-09' }, LATER);
+      expect(out.ok && lines(out.file)).toEqual(['2006-09 colonoscopy_10yr abnormal']);
+      expect(out.ok && out.file.screeningHistory.filter((r) => r.status === 'active')).toHaveLength(1);
+      expect(applyScreeningTestEdit(old, { ...edit, date: '2006-08' }, LATER)).toEqual(NOT_A_TEST);
+      expect(applyScreeningTestEdit(old, { ...edit, kind: 'screeningTest', date: '2006-09' }, LATER)).toEqual(NOT_A_TEST);
+    });
+
   it('retracts the row the id names', () => {
     const f = withTest();
     const out = applyScreeningTestEdit(f, { kind: 'screeningTestRetract', screening: 'colorectal', id: rowId(f) }, NOW);

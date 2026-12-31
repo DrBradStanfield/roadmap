@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you and a test's page change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 
@@ -34,7 +34,8 @@ With no `HttpSender` given, as in the app today, every request is refused.
 A sheet keeps `OpenRecord.seen` from when it opened and hands it to `save` with its edit; the answer goes to that caller.
 `RecordFile.replace` takes the text the new one was made from and refuses when the file holds another, so any other
 writer can share the file without a save being lost; the cloud session's `phoneWrite` must pass the text its last
-`phoneRead` gave. A record that will not open is `Closed`, and only one that did not load is read again, when the app
+`phoneRead` gave. An open state's `confirmed` is false from a write the disk did not confirm until the next one it does, and until then `held` writes a record that
+holds an answer already over itself before it answers Saved. A record that will not open is `Closed`, and only one that did not load is read again, when the app
 comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
 (`kept`); a draft that must outlive a screen goes in a ViewModel.
 
@@ -57,11 +58,29 @@ A class that holds what was typed extends `Unprinted`, so it never reaches a log
 `values/` holds a test's values. A `ValueSheet` adds or corrects one (`typedEntryJson`) over `Shown`, which is frozen when
 the sheet opens and changes only with a unit chosen in the sheet, never to a later erase. A blood pressure is the same sheet with a
 second number, saved as one edit. `Place` says which box the person is in, and whether a key put them there: only a key moves them on
-(`bpSysAdvance`). `Values` says whether a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
+(`bpSysAdvance`). `Values` says whether Add blood test's search or a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
 The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
+`TestSearch` holds what is typed in the search and what the engine lists for it (`bloodTestSearchJson`). A test the record does not hold yet opens the same sheet with a
+`NamedTest`, its units and the one picked or typed, and is saved by name (`labAddName`). An answer names the sheet's revision, so one from a sheet that an erase closed does nothing to the next.
+
+`screenings/` holds a screening's questions and tests. `Screenings` says what the person is doing on the page: a choice being saved, a month or
+number being asked, a test open, or its removal being asked about. `TestEntry` steps one test (`screening-test-sheet.ts`) and `monthsOffered` gives a month
+question's choices; both are held to health-core's tables. The page, `ScreeningPage`, comes with the layout: health-core says which question stands under which test.
+A question keeps the test it is about (`OpenField.about`), sends it with the answer, and closes when that test leaves the page.
+
+`supplements/` holds what a person does with their supplements. `Supplements` says whether a tick is being saved, a page is open, or stopping is being
+asked about. A `SupplementPage` is one supplement's page or the search, each with its `Turn`. The engine's `supplement` edit writes the name, dose, unit and
+status together, so a `SupplementChange` says only what the person changed, and `editOf` makes the edit inside the save's own turn (`RecordStore.save(seen, edit)`)
+from the entry as it then stands. What a tick saves comes with the layout.
+
+`medicines/` holds a medicine's sheet: its status, medicine and dose, one draft saved together. `Medicines` says whether a sheet is open, and `MedicineSheet`
+what is picked in it. What it opens on, what it asks and when a dose is cleared are ported from `record-medicine-sheet.ts` and held to its table;
+the engine says whether Save is on and what it writes (`medicineSheetSaveJson`). The engine does not know what the sheet showed, so `editOf` compares the row
+in the save's own turn and throws `RecordChanged` when it is another.
 
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
-`on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. The engine plans the steps (`onboardingPlanJson`).
+`on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. `AboutYou` also holds the alcohol suggestion's question, which `AlcoholOver` draws over My health,
+so every pick, the record's units too, takes one path to the record. The engine plans the steps (`onboardingPlanJson`).
 A file named `first-run` beside the record says the questions are under way. It is written before the record and removed
 after the last answer, and at launch the saved answers decide what is left to ask.
 
@@ -72,14 +91,16 @@ sends My health's layout (`health-layout.ts`): its topics, cards, lines and thei
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
 `HealthState.on(event)` is the only place the screen changes. Controls that cannot act yet are drawn grey and off.
 
-Kotlin holds three rules, two checks and some words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the latest month a birth can have,
-which addresses are links, and which rows are blood pressure and Lp(a). `ValueWords` holds the iPhone's words on a test's
-page. `SharedWords` holds four of health-core's, and the iPhone's for a record that will not open, the
-welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
-title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions and those of Delete
-are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
+Kotlin holds some rules, checks and words that health-core or the iPhone owns: the trend's range, the chart's ranges and which of its days and labels show, how a day is said, the digits a number box takes, the medicine sheet's rules, the latest month a birth can have,
+which addresses are links, which rows are blood pressure and Lp(a), and which alcohol answers it can save. `ValueWords` holds the iPhone's words on a test's
+page. `SharedWords` holds five of health-core's, the engine's for a record that changed, and the iPhone's for a record that will not open, the
+welcome and About you. `SharedRulesTest` and `ChartViewTest` hold each to its source. `strings.xml` holds the app's own words: its name, the
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions, those of Delete and
+where the record is kept are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
 
-`HealthSpeedTest` logs its times under `HealthSpeed`.
+`ChartView.on(event)` in `ChartView.kt` is the only place a chart's range, place and marked value change. Where the grid lines stand copies what Swift Charts draws.
+
+`HealthSpeedTest` and `ChartSpeedTest` log their times under `HealthSpeed`.
 
 ## What is generated
 
@@ -101,8 +122,8 @@ default, so an older engine that leaves it out still decodes; an open list of re
 value class, so a reason a later engine adds still decodes.
 
 CI does not compile this Kotlin; its test checks structure only.
-The contract types 39 of 52 door answers (25 of 32 required and 14 of 20 optional).
-The client reads the other 13 as JSON text.
+The contract types 54 of 68 door answers (25 of 32 required and 29 of 36 optional).
+The client reads the other 14 as JSON text.
 
 ## How an Android client shares a rule
 
@@ -117,4 +138,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements, screenings and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screen that adds files.

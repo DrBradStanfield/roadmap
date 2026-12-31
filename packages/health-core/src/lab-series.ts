@@ -156,7 +156,7 @@ export interface LabSeriesRow {
 }
 
 /** `exactOnly` excludes limits before the trend window is taken. */
-export function labSeriesRows(rows: (LabValueRow & { referenceLow?: number | null; referenceHigh?: number | null })[], now = new Date(), exactOnly = false): LabSeriesRow[] {
+export function labSeriesRows(rows: (LabValueRow & { referenceLow?: number | null; referenceHigh?: number | null })[], now: Date, exactOnly = false): LabSeriesRow[] {
   const byId = new Map(rows.map(v => [v.id, v]));
   const recent = trendWindow(now);
   const trendOf = (points: LabSeriesPoint[]) => {

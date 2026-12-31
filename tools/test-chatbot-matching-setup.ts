@@ -126,6 +126,15 @@ export interface TestQuery {
 const LOADED_QUERIES: TestQuery[] = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'test-queries.json'), 'utf-8')
 );
+// expected_classification is tools/test-classifier.ts's.
+const QUERY_KEYS = new Set<string>(['query', 'expected', 'category', 'source', 'notes', 'must_not_route', 'must_mention', 'must_not_mention', 'must_not_claim',
+  'must_match', 'must_not_match', 'max_length_chars', 'max_words', 'answer_handles', 'surface', 'saved_chat', 'youtube_video', 'user_context',
+  'expect_profile_edit', 'history', 'pending', 'expected_classification'] satisfies (keyof TestQuery | 'expected_classification')[]);
+const unreadKeys = LOADED_QUERIES.flatMap(q => Object.keys(q).filter(k => !QUERY_KEYS.has(k)).map(k => `${k} on: ${q.query}`));
+if (unreadKeys.length > 0) {
+  console.error(`test-queries.json has keys no check reads: ${unreadKeys.join(', ')}`);
+  process.exit(1);
+}
 const ALL_QUERIES = includePending ? LOADED_QUERIES : LOADED_QUERIES.filter(q => !q.pending);
 
 export let filtered = fixedHandlesOnly ? [] : ALL_QUERIES.filter(q => Array.isArray(q.expected));

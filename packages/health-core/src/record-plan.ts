@@ -48,7 +48,7 @@ export interface RecordPlan {
 }
 
 /** `derived` must hold this record's inputs at `now`. No usable height means no plan. */
-export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
+export function computeRecordPlan(file: RoadmapFile, now: Date, unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
   derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>> = derivePlanInputs(file, rawDose, now)): RecordPlan | null {
   return recordPlanWithKidney(file, now, unitOverrides, derived)?.plan ?? null;
 }

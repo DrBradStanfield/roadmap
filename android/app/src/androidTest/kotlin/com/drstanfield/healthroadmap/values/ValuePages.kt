@@ -28,12 +28,18 @@ import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.sampleIntent
+import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import com.drstanfield.healthroadmap.ui.ScreeningControls
+import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.ValueControls
 import org.junit.After
 import org.junit.Rule
@@ -60,7 +66,7 @@ abstract class ValuePages(name: String) {
                 val erase by run.store.eraser.state.collectAsState()
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     RoadmapTheme(dark) {
-                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::send), EraseControls(erase, model.words, run.store.eraser::send), model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
+                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::pick, run.model::send), EraseControls(erase, model.words, run.store.eraser::send), ScreeningControls(Screenings.Idle(), model.words) {}, SupplementControls(Supplements.Idle(), model.words, null), MedicineControls(Medicines.Idle, model.words, null), model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
                     }
                 }
             }

@@ -26,23 +26,26 @@ import com.drstanfield.healthroadmap.values.UnitMenu
 
 /** A test's unit. A test with more than one opens a menu of them. */
 @Composable
-fun UnitRow(unit: String, menu: UnitMenu?, ready: Boolean, choose: (String) -> Unit) {
-    if (menu == null) return Beside(ValueWords.UNIT, unit)
+fun UnitRow(unit: String, menu: UnitMenu?, ready: Boolean, choose: (String) -> Unit) =
+    if (menu == null) Beside(ValueWords.UNIT, unit) else MenuRow(ValueWords.UNIT, unit, menu.names, menu.chosen, ready, choose)
+
+/** A name and its answer, which open a menu of `choices`. One already chosen can be chosen again, after a save that was not confirmed. */
+@Composable
+fun <T> MenuRow(name: String, answer: String?, choices: Map<T, String>, chosen: T, ready: Boolean, choose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
-        Beside(ValueWords.UNIT, unit, Modifier.clickable(ready, role = Role.DropdownList) { open = true }, opens = true)
+        Beside(name, answer, Modifier.clickable(ready, role = Role.DropdownList) { open = true }, opens = R.drawable.chevron_down)
         Box(Modifier.align(Alignment.BottomEnd).wrapContentSize()) {
             DropdownMenu(open, { open = false }) {
-                for ((to, name) in menu.names) {
-                    val chosen = to == menu.chosen
+                for ((choice, words) in choices) {
                     DropdownMenuItem(
-                        { Text(name, style = MaterialTheme.typography.bodyLarge) },
+                        { Text(words, style = MaterialTheme.typography.bodyLarge) },
                         {
                             open = false
-                            if (!chosen) choose(to)
+                            choose(choice)
                         },
-                        Modifier.semantics { selected = chosen },
-                        trailingIcon = if (chosen) { { Icon(painterResource(R.drawable.check_circle), null) } } else null,
+                        Modifier.semantics { selected = choice == chosen },
+                        trailingIcon = if (choice == chosen) { { Icon(painterResource(R.drawable.check_circle), null) } } else null,
                     )
                 }
             }

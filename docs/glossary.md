@@ -430,7 +430,7 @@ it is scanned; it does not read comments, identifiers or tests.
     really is called Health, but beside the general word health it reads oddly.
   - "HealthKit" stays the developer framework name, and the name of Apple's documentation in citations.
 - **Code word:** already matches (`HealthKitClient` wraps the framework; `AppleHealthSync`, `AppleHealthSection`).
-- **Stored names:** record sources `apple_health` and `health_records`.
+- **Stored names:** record sources `apple_health`, `health_connect` and `health_records`.
 
 ## G26. Medicines (Agreed)
 - **Use:** medicine in sentences; Medications in form titles; drug only for drug names and classes in clinical text.

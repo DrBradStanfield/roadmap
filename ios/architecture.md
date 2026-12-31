@@ -277,6 +277,11 @@ three forms; a later Android app follows the same three:
   `CloudConnection` differs in one way (US-25 AC11m, 2026-12-31): its reference, health-core's `cloud-connection.ts`,
   is not run by the web, whose connection is rebuilt from storage on each load. `cloud-connection.test.ts` holds the
   reference to the rows of `CloudConnectionTests.swift`. Change a hand-written row in both.
+
+  The pure decisions of the phone's health sync also live in health-core (`health-sync.ts`, US-72 AC23, which lists
+  the rules that are only in Swift). The web does not run them.
+  `HealthSyncTableTests` replays `health-sync-cases.json` against Swift's run, erase gate and owed deletes.
+  Private decisions about reads, writes, settling deletes, access and adopted erases have separate fake-store tests.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
   widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
@@ -2065,7 +2070,8 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   unit-change guard does not refuse it. Wheels saved unchanged write nothing, so a metric
   height is never rounded to the nearest inch.
 - **A pushed page, not a sheet.** Apple Health's pattern: range picker, headline, chart,
-  values. The range logic (`ChartRange`) is presentation, so it is Swift and unit-tested;
+  values. The range logic (`ChartRange`, and what is in view) is hand-ported in Swift and Kotlin, each held
+  to health-core's `chart-days-cases.json` and `chart-view-cases.json`;
   values and pairs come from the engine. Days are midnight UTC and the chart reads them
   in UTC, so no zone moves a point to the next day. No target band: the engine has no
   per-metric target to give, and drawing one is a clinical call.

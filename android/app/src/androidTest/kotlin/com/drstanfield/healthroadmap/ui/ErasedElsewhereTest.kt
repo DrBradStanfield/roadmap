@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.ui
 import androidx.compose.ui.test.hasSetTextAction
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
+import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.pages
 import com.drstanfield.healthroadmap.health.rows
@@ -23,6 +24,9 @@ import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.removesDamaged
+import com.drstanfield.healthroadmap.screenings.OpenTest
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.screenings.ScreeningsEvent
 import com.drstanfield.healthroadmap.values.Shown
 import com.drstanfield.healthroadmap.values.ValueEvent
 import com.drstanfield.healthroadmap.values.Values
@@ -35,20 +39,24 @@ import org.junit.Test
 
 /** US-83 AC8. An erase drops what any other activity holds of the record. */
 class ErasedElsewhereTest : DeletePages() {
-    /** Opens a measure page with a value typed over it, and the height, as another activity may hold them. */
+    /** Opens a measure page with a value typed over it, the height and a screening's test, as another activity may hold them. */
     private fun openEverything() {
         val row = runBlocking { store.opened() }.run { health.screen.myData.rows.first { it.metric == "weight" } to seen }
+        val screening = runBlocking { store.opened() }.health.lines.firstNotNullOf { line -> (line.content as? Content.Screening)?.takeIf { it.line.id == "colorectal" } }
+        val sheet = checkNotNull(screening.line.page)
         onMain {
             held.record.open(Page.Measure(row.first))
             held.values.send(ValuesEvent.Opened(Shown(row.first, null, row.second), LocalDate.now()))
             held.values.send(ValuesEvent.Asked(ValueEvent.TextChanged("81.5")))
             held.aboutYou.openHeight()
+            held.record.open(Page.Screening(screening))
+            held.screenings.send(ScreeningsEvent.TestOpened(OpenTest("colorectal", null, checkNotNull(sheet.tests), emptyList(), sheet.latest, row.second)))
         }
-        waitUntil("the height is open") { held.aboutYou.state is AboutYou.Height }
+        waitUntil("the height is open") { held.aboutYou.state is AboutYou.Height && held.screenings.state is Screenings.Testing }
     }
 
     private fun assertNothingIsLeftOpen() {
-        waitUntil("every page and draft goes") { held.record.state.value.pages.isEmpty() && held.values.state is Values.Idle && held.aboutYou.state is AboutYou.Showing }
+        waitUntil("every page and draft goes") { held.record.state.value.pages.isEmpty() && held.values.state is Values.Idle && held.aboutYou.state is AboutYou.Showing && held.screenings.state == Screenings.Idle() }
         stage.waitForIdle()
         assertEquals("nothing typed is on screen", 0, count(hasSetTextAction()))
     }

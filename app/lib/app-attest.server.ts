@@ -71,32 +71,36 @@ const sha256 = (...parts: Uint8Array[]) => {
 
 export const CHALLENGE_TTL_MS = 5 * 60_000;
 
-function challengeKey(env: NodeJS.ProcessEnv = process.env): Buffer {
-  const secret = env.SHOPIFY_API_SECRET;
-  if (!secret) throw new Error('SHOPIFY_API_SECRET is not configured');
-  return Buffer.from(crypto.hkdfSync('sha256', secret, Buffer.alloc(0), 'app-attest-challenge/v1', 32));
+export function challengeCodec(label: string) {
+  function challengeKey(env: NodeJS.ProcessEnv = process.env): Buffer {
+    const secret = env.SHOPIFY_API_SECRET;
+    if (!secret) throw new Error('SHOPIFY_API_SECRET is not configured');
+    return Buffer.from(crypto.hkdfSync('sha256', secret, Buffer.alloc(0), label, 32));
+  }
+
+  function newChallenge(now = Date.now(), env: NodeJS.ProcessEnv = process.env): string {
+    const head = Buffer.alloc(24);
+    head.writeBigUInt64BE(BigInt(now + CHALLENGE_TTL_MS), 0);
+    crypto.randomBytes(16).copy(head, 8);
+    const mac = crypto.createHmac('sha256', challengeKey(env)).update(head).digest();
+    return Buffer.concat([head, mac]).toString('base64url');
+  }
+
+  function challengeValid(challenge: unknown, now = Date.now(), env: NodeJS.ProcessEnv = process.env): challenge is string {
+    if (typeof challenge !== 'string' || challenge.length > 100) return false;
+    const raw = Buffer.from(challenge, 'base64url');
+    // The decoder skips padding and stray characters. Require one spelling
+    // because the spent set is keyed on the string.
+    if (raw.length !== 56 || raw.toString('base64url') !== challenge) return false;
+    const head = raw.subarray(0, 24);
+    const mac = crypto.createHmac('sha256', challengeKey(env)).update(head).digest();
+    if (!crypto.timingSafeEqual(mac, raw.subarray(24))) return false;
+    return Number(head.readBigUInt64BE(0)) >= now;
+  }
+  return { newChallenge, challengeValid };
 }
 
-export function newChallenge(now = Date.now(), env: NodeJS.ProcessEnv = process.env): string {
-  const head = Buffer.alloc(24);
-  head.writeBigUInt64BE(BigInt(now + CHALLENGE_TTL_MS), 0);
-  crypto.randomBytes(16).copy(head, 8);
-  const mac = crypto.createHmac('sha256', challengeKey(env)).update(head).digest();
-  return Buffer.concat([head, mac]).toString('base64url');
-}
-
-export function challengeValid(challenge: unknown, now = Date.now(), env: NodeJS.ProcessEnv = process.env): challenge is string {
-  if (typeof challenge !== 'string' || challenge.length > 100) return false;
-  const raw = Buffer.from(challenge, 'base64url');
-  // The decoder skips padding and stray characters. Require one spelling
-  // because the spent set is keyed on the string.
-  if (raw.length !== 56 || raw.toString('base64url') !== challenge) return false;
-  const head = raw.subarray(0, 24);
-  const mac = crypto.createHmac('sha256', challengeKey(env)).update(head).digest();
-  if (!crypto.timingSafeEqual(mac, raw.subarray(24))) return false;
-  return Number(head.readBigUInt64BE(0)) >= now;
-}
-
+export const { newChallenge, challengeValid } = challengeCodec('app-attest-challenge/v1');
 
 export function decodeCbor(bytes: Uint8Array): unknown {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);

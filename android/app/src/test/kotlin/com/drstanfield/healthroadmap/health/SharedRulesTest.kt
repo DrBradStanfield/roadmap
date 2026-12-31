@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.MyDataRow
+import com.drstanfield.healthroadmap.onboarding.ALCOHOL_ANSWERS
+import com.drstanfield.healthroadmap.values.SYSTEMS
 import com.drstanfield.healthroadmap.values.hasOwnUnit
 import com.drstanfield.healthroadmap.values.isPressure
 import java.io.File
@@ -53,12 +55,18 @@ class SharedRulesTest {
     }
 
     @Test
+    fun theWordsForARecordThatChangedAreTheEngines() = assertTrue(File("../../ios/engine/blood-pressure.ts").readText().contains("CHANGED = '${SharedWords.CHANGED}'"))
+
+    @Test
     fun theWordsForARecordThatWillNotOpenAreTheIPhones() {
         val phone = File("../../ios/HealthRoadmap/MyData/RecordFile.swift").readText()
         assertTrue(phone.contains("refused ? \"${SharedWords.NOT_OPENED}\" : \"${SharedWords.DID_NOT_LOAD}\""))
         assertTrue(phone.contains("\"${SharedWords.NOT_OPENED_DETAIL} \\(reason)\""))
         assertTrue(phone.replace(" \\(reason)", "").contains("\"${SharedWords.DID_NOT_LOAD_DETAIL}\""))
     }
+
+    @Test
+    fun theWordsForASaveThatWasNotConfirmedAreHealthCores() = assertTrue(source("entry-words.ts").contains("notConfirmed: '${SharedWords.NOT_CONFIRMED}'"))
 
     @Test
     fun theWordsOfTheWelcomeAndAboutYouAreTheIPhones() {
@@ -72,6 +80,10 @@ class SharedRulesTest {
         val details = phone("MyData/MyDataView+Settings.swift")
         for (words in listOf(SharedWords.BIRTH_YEAR, SharedWords.BIRTH_MONTH)) assertTrue(words, details.contains("Picker(\"$words\""))
         assertTrue(details.contains("Text(\"${SharedWords.NOT_SET}\")"))
+        assertTrue(details.contains("Picker(\"${SharedWords.ALCOHOL}\""))
+        val units = QuestionWords.read(fixture("shared-constants.json")).questionWords.units
+        assertTrue(details.contains("LabeledContent(\"$units\")"))
+        for ((system, name) in SYSTEMS) assertTrue(name, details.contains("Text(\"$name\").tag(\"$system\")"))
         assertTrue(source("health-layout.ts").contains("in ${SharedWords.ABOUT_YOU}, and your cards"))
     }
 
@@ -92,6 +104,30 @@ class SharedRulesTest {
         assertFalse("a lab's own test under that name takes one number", row(pressure).copy(series = "lab").isPressure)
         val lpa = source("record-rows.ts").substringAfter("(metric === '").substringBefore("' ? LPA_UNITS")
         assertEquals(listOf(true, false), listOf(lpa, "weight").map { row(it).hasOwnUnit })
+    }
+
+    /** The Swift's own literals, light and dark. */
+    @Test
+    fun theTrendAndChartColoursAreTheIPhones() {
+        val swift = File("../../ios/HealthRoadmap/MyData/MetricChart.swift").readText()
+        fun drawn(key: String) = Regex("Color\\(light: 0x(\\w{6}), dark: 0x(\\w{6})\\)").findAll(swift.lines().first { key in it }).map { it.groupValues.drop(1).map { hex -> "#$hex" } }.toList()
+        val tints = RowTints.read(fixture("shared-constants.json"))
+        fun row(metric: String, series: String? = null) = json.decodeFromString<MyDataRow>("""{"metric":"$metric","label":"","unit":""}""").copy(series = series)
+        fun both(tint: (Boolean) -> String?) = listOf(false, true).map(tint)
+        for (metric in listOf("weight", "waist", "hba1c", "ldl", "apob", "total_cholesterol", "hdl", "triglycerides", "creatinine", "lpa", "psa")) {
+            assertEquals(metric, drawn("\"$metric\": [").single(), both { tints.of(row(metric), it) })
+            assertEquals(metric, drawn("\"$metric\": [").single(), both { tints.line(row(metric), it) })
+        }
+        assertEquals(drawn("MyData.bloodPressure: ["), listOf(both { tints.line(row("blood_pressure"), it) }, both { tints.diastolic(it) }))
+        assertEquals("a lab's own trend", drawn("\"psa\": [").single(), both { tints.of(row("creatinine", "lab"), it) })
+        assertEquals("a lab's own chart is the accent", listOf(null, null), both { tints.line(row("ferritin", "lab"), it) })
+        assertEquals(drawn("static let markerColor").single(), tints.markerTint.run { listOf(light, dark) })
+    }
+
+    @Test
+    fun theAlcoholAnswersAreHealthCores() {
+        val answers = source("profile-codes.ts").substringAfter("ALCOHOL_ANSWERS = [").substringBefore("]")
+        assertEquals(ALCOHOL_ANSWERS, answers.split(", ").map { it.trim('\'') }.toSet())
     }
 
     @Serializable

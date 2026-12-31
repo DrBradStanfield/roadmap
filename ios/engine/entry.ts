@@ -47,7 +47,7 @@ import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
 import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_ASK, SUPPLEMENT_SEARCH_ASK } from './contract-supplement-dose';
-import { withDoseUnit, supplementDoseSave, supplementSearchOptions } from '../../packages/health-core/src/supplement-sheet';
+import { withDoseUnit, supplementDoseSave, supplementSearchOptions, whichOneName } from '../../packages/health-core/src/supplement-sheet';
 import { SUPPLEMENT_DOSE_REFUSED } from '../../packages/health-core/src/supplement-dose';
 
 // Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
@@ -139,8 +139,8 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   return JSON.stringify({ erase: eraseIdentityOf(file), ...buildRecordScreen(file, nowIso, choices, {
     idOf, documentShelf, includeLayout,
     // The alcohol card carries its Dismiss question. It mentions every device only
-    // while a cloud record is open here (US-60 AC7).
-    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
+    // while a cloud record is open here (US-60 AC7). An app drawn from the layout has no Settings (US-83 AC5).
+    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null, includeLayout === true),
     supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
       results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
     }),
@@ -154,7 +154,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
 
 export { applyEditJson } from './phone-edit';
 export { typedEntryJson, onboardingAnswerJson } from './typed-doors';
-export { medicineSheetSaveJson, otherUnitJson, removeValueJson } from './value-doors';
+export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, removeValueJson } from './value-doors';
 /** The captured sheet on the phone's file (US-25 AC11g). */
 export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
   checkArgs('phoneEdit', arguments);
@@ -282,9 +282,9 @@ export function supplementDoseSaveJson(ask: string): string {
  *  choices by key, then the typed name last when it is new. Optional, like labSearchJson. */
 export function supplementSearchJson(ask: string): string {
   checkArgs('supplementSearchJson', arguments);
-  const { search, choices, taken } = SUPPLEMENT_SEARCH_ASK.parse(JSON.parse(ask));
+  const { search, choices, taken, own } = SUPPLEMENT_SEARCH_ASK.parse(JSON.parse(ask));
   const { state, options } = supplementSearchOptions(search, choices, taken);
-  return JSON.stringify({ state, options: options.map((o) => (o.kind === 'choice'
+  return JSON.stringify({ state, named: own === undefined ? undefined : whichOneName(search, own), options: options.map((o) => (o.kind === 'choice'
     ? { kind: 'choice', key: o.choice.key, name: o.choice.name } : { kind: 'custom', key: null, name: o.name })) });
 }
 

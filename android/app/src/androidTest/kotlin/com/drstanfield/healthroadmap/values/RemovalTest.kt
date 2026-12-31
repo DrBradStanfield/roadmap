@@ -135,6 +135,23 @@ class RemovalTest {
         assertEquals(1, run.disk.recordsWritten)
     }
 
+    /** The value is a mistake in the record already, so asked again the engine says the record changed. */
+    @Test
+    fun aRemovalThatIsNotConfirmedSaysSoAndRemovesNothingMore() {
+        run.open()
+        val asked = run.remove("weight", day("weight"))
+        run.send(asked)
+        run.disk.folderSyncFails = true
+        confirm()
+        assertEquals(SharedWords.NOT_CONFIRMED, said)
+        run.disk.folderSyncFails = false
+        val after = run.text
+        run.send(ValuesEvent.WordsRead)
+        run.send(asked)
+        confirm()
+        assertEquals(changedWords to after, said to run.text)
+    }
+
     @Test
     fun aSecondTapRemovesNothingMore() {
         run.open()

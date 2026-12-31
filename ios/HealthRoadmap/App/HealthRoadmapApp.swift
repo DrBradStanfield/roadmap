@@ -271,6 +271,7 @@ private struct LaunchFiles: Sendable {
 
     @concurrent
     static func read() async throws -> LaunchFiles {
+        LaunchSweep.run()
         #if DEBUG
         let record = try DemoRecord.recordFolder()
         try DemoRecord.writeUnreadable(in: record)
