@@ -136,6 +136,28 @@ describe('US-83 AC5 onboarding', () => {
       .toEqual({ canContinue: false, message: 'Did you mean 1234 or 1.234?', editJson: null });
   });
 
+  it('reads a repeat weight and a new one in the unit chosen for weight, not the record units', () => {
+    const box = { text: '160', us: true, feet: '', inches: '' };
+    const field = { ...shown, choices: { weight: 'conventional' }, step: 'weight', box, edited: true, recordWeight: 160.3 };
+    expect(answer(field)).toEqual({ canContinue: true, message: null, editJson: null });
+    expect(JSON.parse(answer({ ...field, recordWeight: 161 }).editJson).value).toBe(160);
+    const metric = { ...box, text: '70', us: false };
+    expect(JSON.parse(answer({ ...field, box: metric, recordWeight: null }).editJson).value).toBeCloseTo(154.32, 1);
+  });
+
+  it('saves a height retyped after a unit tap, and lets an impossible one go on to be refused in words', () => {
+    const typed = { text: '180', us: false, feet: '', inches: '' };
+    const converted = { text: '', us: true, feet: '5', inches: '11' };
+    const field = { ...shown, step: 'height', switched: { typed, converted }, edited: true, recordWeight: null };
+    expect(JSON.parse(answer({ ...field, box: converted }).editJson)).toEqual({ kind: 'profile', height: 180 });
+    expect(JSON.parse(answer({ ...field, box: { ...converted, inches: '9' } }).editJson))
+      .toEqual({ kind: 'profile', heightFeet: 5, heightInches: 9 });
+    const wide = { ...converted, feet: '10', inches: '6' };
+    const tall = answer({ ...field, box: wide, switched: { typed: { ...typed, text: '320' }, converted: wide } });
+    expect(tall.canContinue).toBe(true);
+    expect(save(JSON.stringify(nz()), tall.editJson)).toMatchObject({ ok: false, message: expect.stringMatching(/\w/) });
+  });
+
   it('prepares changed profile answers and waits for a selection', () => {
     expect(answer({ step: 'sex', saved: null, sex: null })).toEqual({ message: null, canContinue: false, editJson: null });
     expect(JSON.parse(answer({ step: 'sex', saved: null, sex: 'male' }).editJson)).toEqual({ kind: 'profile', sex: 'male' });

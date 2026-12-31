@@ -227,7 +227,7 @@ export const OPTIONAL_DOORS = {
   },
   typedEntryJson: {
     kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: TYPED_ENTRY,
-    returns: 'US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For pressure replacement include pairIds, and original when correcting.',
+    returns: 'US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For pressure replacement include pairIds, and original when correcting. Text the box must not hold (a space, a sign, too many digits) answers canSave false with no message, so the box puts the old text back.',
   },
   onboardingAnswerJson: {
     kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: ONBOARDING_ANSWER,

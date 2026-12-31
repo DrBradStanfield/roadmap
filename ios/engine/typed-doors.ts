@@ -93,13 +93,12 @@ export function onboardingAnswerJson(ask: string): string {
     }
     return acceptsTyped(text, 'value') ? parseLocalisedNumber(text) : null;
   };
-  if (read(a.box) == null) return answer(false, undefined, a.step === 'height' && a.box.us ? null : commaQuestion(a.box.text));
-  if (!a.edited) return answer(true);
   const converted = a.switched?.converted;
   const mine = a.switched && converted && converted.us === a.box.us && converted.text === a.box.text &&
     converted.feet === a.box.feet && converted.inches === a.box.inches ? a.switched.typed : a.box;
   const n = read(mine);
-  if (n == null) return answer(false);
+  if (n == null) return answer(false, undefined, a.step === 'height' && a.box.us ? null : commaQuestion(a.box.text));
+  if (!a.edited) return answer(true);
   if (typeof n === 'object') return answer(true, { kind: 'profile', heightFeet: n.feet, heightInches: n.inches });
   const from = mine.us ? 'conventional' : 'si';
   const { file, choices } = display(a);
