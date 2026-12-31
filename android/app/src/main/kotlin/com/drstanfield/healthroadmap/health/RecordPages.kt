@@ -19,6 +19,9 @@ val <T> Load<T>.retained: T?
         Load.Loading, Load.Failed -> null
     }
 
+val Load<MeasureRead>.available: MeasureRead?
+    get() = if (this is Load.Unread) null else retained
+
 fun <T> Load<T>.transition(event: ReadEvent<T>): Load<T> = when (event) {
     is ReadEvent.Ask -> Load.Reading(retained, event.details)
     is ReadEvent.Answer -> when (this) {

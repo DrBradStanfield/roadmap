@@ -106,9 +106,11 @@ const swiftTests = () => readCode(join(__dirname, '../../../ios/HealthRoadmapTes
 const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`));
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
-  it('US-83 AC13–12, AC14: record pages use the words on the iPhone', async () => {
+  it('US-83 AC13, AC14 and AC16: record pages use the words on the iPhone', async () => {
     const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
-    for (const word of Object.values(PAGE_WORDS)) expect(said).toContain('"' + word + '"');
+    const { exportFailed, ...iphone } = PAGE_WORDS;
+    expect(exportFailed).toBe('Your record could not be exported.');
+    for (const word of Object.values(iphone)) expect(said).toContain('"' + word + '"');
     const page = egfrSubject(false, false);
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
     const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS };

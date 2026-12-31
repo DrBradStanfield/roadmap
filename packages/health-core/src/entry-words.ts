@@ -82,6 +82,7 @@ export const ERASE_WORDS = {
 
 export const PAGE_WORDS = {
   exportTitle: 'Export my record',
+  exportFailed: 'Your record could not be exported.',
   fileName: 'health-roadmap.json',
   warning: 'Export shares {file}, the same file the website keeps. Anyone you give it to can read your health record.',
   retry: 'Try again',

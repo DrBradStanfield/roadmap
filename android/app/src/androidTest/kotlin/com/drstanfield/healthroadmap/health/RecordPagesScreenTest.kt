@@ -1,29 +1,43 @@
 package com.drstanfield.healthroadmap.health
 
 import android.content.Intent
+import android.content.IntentFilter
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.calendarChanges
+import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.record.RecordFile
+import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.ui.MEASURE_LIST
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** US-83 AC13–13 */
+/** US-83 AC13 to AC15 */
 class RecordPagesScreenTest {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
@@ -31,6 +45,59 @@ class RecordPagesScreenTest {
     private fun find(text: String) {
         stage.onNodeWithTag(MEASURE_LIST).performScrollToNode(hasText(text))
         stage.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    @Test
+    fun readingAgainKeepsTheControlsAndHoldsCorrections() = runBlocking {
+        openSample().use { sample ->
+            val health = checkNotNull(sample.health())
+            val row = health.screen.myData.vitals.first { it.metric == "weight" }
+            val read = checkNotNull(sample.measure(row))
+            val reading = Load.Reading(read, MeasureDetails(read.seen, read.due, read.tiles, read.guides))
+            val page = Page.Measure(row, reading)
+            stage.show(HealthState.Shown(health, listOf(page)))
+            stage.onNodeWithContentDescription(ValueWords.ADD_DATA).assertIsEnabled()
+            find(ValueWords.UNIT)
+            find("Show All Data")
+            stage.onNodeWithText("Show All Data").performClick()
+            val value = read.history.rows.first()
+            val line = stage.onAllNodesWithText("${value.value} ${value.unit ?: read.history.unit}".trim())[0]
+            val actions = line.assertIsDisplayed().fetchSemanticsNode().config
+            assertTrue(SemanticsActions.OnClick !in actions && SemanticsActions.CustomActions !in actions)
+            Unit
+        }
+    }
+
+    @Test
+    fun theModelKeepsHistoryWhenTheSecondReadFailsAndRetries() = runBlocking {
+        val files = StoreStage("failed-history")
+        files.record.writeText(StoreStage.sample)
+        val failOnce = """
+            ;(() => {
+              const history = HealthEngine.historyJson;
+              let reads = 0;
+              HealthEngine.historyJson = (...args) => ++reads === 2 ? {value: '{}'} : history(...args);
+            })();
+        """.trimIndent()
+        EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + failOnce, EnginePorts()).use { engine ->
+            val store = RecordStore(RecordFile(files.folder)) { engine }
+            val row = store.opened().health.screen.myData.vitals.first { it.metric == "weight" }
+            val app = stage.activity.application
+            val model = stage.runOnIdle { RecordModel(app, store) }
+            fun page() = model.state.value.pages.singleOrNull() as? Page.Measure
+            stage.waitUntil(15000) { model.state.value is HealthState.Shown }
+            stage.runOnIdle { model.open(Page.Measure(row)) }
+            stage.waitUntil(15000) { page()?.read is Load.Shown }
+            val first = checkNotNull(page()?.read?.retained)
+            store.resume()
+            stage.waitUntil(15000) { page()?.read is Load.Unread }
+            assertTrue(page()?.read?.retained === first)
+            stage.runOnIdle { model.open(checkNotNull(page())) }
+            stage.waitUntil(15000) { page()?.read is Load.Shown }
+            assertTrue(page()?.read?.retained !== first)
+        }
+        files.clear()
+        Unit
     }
 
     @Test
@@ -116,6 +183,12 @@ class RecordPagesScreenTest {
         stage.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
         stage.waitUntil(15000) { drawn() != null && drawn() !== before }
         val resumed = drawn()
+        stage.runOnIdle {
+            // Only the system can send ACTION_DATE_CHANGED. Unregistering proves this instance was registered.
+            activity.unregisterReceiver(activity.dayChanged)
+            val filter = IntentFilter().apply { calendarChanges.forEach { addAction(it) } }
+            ContextCompat.registerReceiver(activity, activity.dayChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         stage.runOnIdle { activity.dayChanged.onReceive(activity, Intent(Intent.ACTION_DATE_CHANGED)) }
         stage.waitUntil(15000) { drawn() != null && drawn() !== resumed }
         stage.onNodeWithTag(com.drstanfield.healthroadmap.ui.HEALTH_LIST).assertIsDisplayed()

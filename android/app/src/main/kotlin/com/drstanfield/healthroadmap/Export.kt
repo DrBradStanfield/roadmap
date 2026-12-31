@@ -32,6 +32,7 @@ internal sealed interface ExportEvent {
     data class Start(val file: File) : ExportEvent
     data class Ready(val file: File) : ExportEvent
     data object Error : ExportEvent
+    data object Returned : ExportEvent
     data object End : ExportEvent
 }
 
@@ -39,6 +40,7 @@ internal fun transition(state: Export, event: ExportEvent): Export = when (event
     is ExportEvent.Start -> if (state == Export.Idle || state == Export.Failed) Export.Writing(event.file) else state
     is ExportEvent.Ready -> if (state == Export.Writing(event.file)) Export.Sharing(event.file) else state
     ExportEvent.Error -> if (state is Export.Writing || state is Export.Sharing) Export.Failed else state
+    ExportEvent.Returned -> if (state is Export.Sharing) Export.Idle else state
     ExportEvent.End -> Export.Idle
 }
 
@@ -47,17 +49,35 @@ internal class RecordExport(private val context: Context) {
         private set
 
     fun start(name: String) {
-        val folder = File(context.cacheDir, "exports/${UUID.randomUUID()}")
-        state = transition(state, ExportEvent.Start(File(folder, name)))
+        val folder = File(context.exports, UUID.randomUUID().toString())
+        val next = transition(state, ExportEvent.Start(File(folder, name)))
+        if (next != state) context.exports.deleteRecursively()
+        state = next
     }
 
     fun ready(file: File) {
         state = transition(state, ExportEvent.Ready(file))
     }
 
-    fun finish(event: ExportEvent = ExportEvent.End) {
+    // The chooser can return before the receiving app opens the file.
+    fun returned() {
+        state = transition(state, ExportEvent.Returned)
+    }
+
+    fun cancel() {
+        val writing = state as? Export.Writing ?: return
+        state = transition(writing, ExportEvent.End)
+        writing.file.discard()
+    }
+
+    fun finish() {
+        state = transition(state, ExportEvent.End)
+        context.exports.deleteRecursively()
+    }
+
+    fun fail() {
         val before = state
-        state = transition(before, event)
+        state = transition(before, ExportEvent.Error)
         when (before) {
             is Export.Sharing -> before.file.discard()
             is Export.Writing -> before.file.discard()
@@ -65,6 +85,8 @@ internal class RecordExport(private val context: Context) {
         }
     }
 }
+
+internal val Context.exports get() = File(cacheDir, "exports")
 
 private fun File.discard() {
     delete()
@@ -86,24 +108,29 @@ internal fun shareRecord(context: Context, file: File, text: String): Intent {
 
 @Composable
 internal fun ShareRecord(model: RecordModel) {
-    val export = model.export
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { export.finish() }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { model.export.returned() }
     val context = LocalContext.current
+    ShareRecord(model, { file, text -> withContext(Dispatchers.IO) { shareRecord(context, file, text) } }) { launcher.launch(it) }
+}
+
+@Composable
+internal fun ShareRecord(model: RecordModel, prepare: suspend (File, String) -> Intent, launch: (Intent) -> Unit) {
+    val export = model.export
     val writing = export.state as? Export.Writing ?: return
     LaunchedEffect(writing) {
         val record = model.store.open
-        if (record == null) return@LaunchedEffect export.finish(ExportEvent.Error)
+        if (record == null) return@LaunchedEffect export.fail()
         try {
-            val chooser = withContext(Dispatchers.IO) { shareRecord(context, writing.file, record.text) }
+            val chooser = prepare(writing.file, record.text)
             if (export.state == writing && model.store.open === record && model.state.value.pages.lastOrNull() == Page.AboutYou) {
                 export.ready(writing.file)
-                launcher.launch(chooser)
-            } else if (export.state == writing) export.finish(ExportEvent.Error)
+                launch(chooser)
+            } else if (export.state == writing) export.fail()
         } catch (e: CancellationException) {
-            if (export.state == writing) export.finish()
+            if (export.state == writing) export.cancel()
             throw e
         } catch (_: Exception) {
-            if (export.state == writing || export.state == Export.Sharing(writing.file)) export.finish(ExportEvent.Error)
+            if (export.state == writing || export.state == Export.Sharing(writing.file)) export.fail()
         } finally {
             if (export.state != Export.Sharing(writing.file)) writing.file.discard()
         }

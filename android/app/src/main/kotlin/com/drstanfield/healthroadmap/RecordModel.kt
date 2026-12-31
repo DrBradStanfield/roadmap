@@ -8,12 +8,14 @@ import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
+import com.drstanfield.healthroadmap.health.MeasureDetails
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.ReadEvent
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.on
 import com.drstanfield.healthroadmap.health.pages
+import com.drstanfield.healthroadmap.health.retained
 import com.drstanfield.healthroadmap.health.transition
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseOutcome
@@ -58,7 +60,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         viewModelScope.launch { store.eraser.state.collect { if (it == Erase.Finished(EraseOutcome.Deleted)) send(HealthEvent.Deleted) } }
     }
 
-    override fun onCleared() = export.finish()
+    override fun onCleared() = export.cancel()
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }
 
@@ -89,7 +91,15 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
                     if (state.value.pages.none { it === asking }) return@launch
                     asking.copy(read = asking.read.transition(ReadEvent.Answer(answer)))
                 }
-                is Page.AllData -> page.copy(read = Load.of(reader.measure(page.row)))
+                is Page.AllData -> {
+                    val kept = page.read.retained
+                    if (kept != null) {
+                        val details = MeasureDetails(kept.seen, kept.due, kept.tiles, kept.guides)
+                        val asking = page.copy(read = page.read.transition(ReadEvent.Ask(details)))
+                        send(HealthEvent.PageRead(asking, record.health))
+                    }
+                    page.copy(read = Load.of(reader.measure(page.row)))
+                }
                 is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link, page.view)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))
                 is Page.Screening -> page.copy(seen = record.seen)

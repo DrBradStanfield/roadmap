@@ -40,6 +40,7 @@ import com.drstanfield.healthroadmap.health.Part
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.ValueWords
+import com.drstanfield.healthroadmap.health.available
 import com.drstanfield.healthroadmap.health.egfrReading
 import com.drstanfield.healthroadmap.health.id
 import com.drstanfield.healthroadmap.health.retained
@@ -72,7 +73,7 @@ fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: Val
     val row = page.row
     val data = health.screen.myData
     val words = pageWords()
-    val read = (page.read as? Load.Shown)?.value
+    val read = page.read.available
     val details = when (val load = page.read) {
         is Load.Reading -> load.details
         is Load.Unread -> load.details
@@ -108,7 +109,7 @@ fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: Val
             }
         }
         if (read != null && read.history.rows.isNotEmpty()) {
-            item("all") { BandRow(Part.TOP) { OpensPage(values.words.chartWords.all) { open(Page.AllData(row, Load.Shown(read))) } } }
+            item("all") { BandRow(Part.TOP) { OpensPage(values.words.chartWords.all) { open(Page.AllData(row, page.read)) } } }
             item("unit") {
                 BandRow(Part.BOTTOM) {
                     UnitRow(read.history.unit, unitMenu(read.row, read.seen, values.words.lpaUnits), values.ready) { values.send(ValuesEvent.UnitTapped(Shown(read.row, null, read.seen), it)) }
@@ -131,13 +132,13 @@ fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: Val
 
 /** Every value the record keeps of a measure. */
 @Composable
-fun AllDataPage(row: MyDataRow, read: MeasureRead, values: ValueControls) {
+fun AllDataPage(row: MyDataRow, read: MeasureRead, values: ValueControls, ready: Boolean) {
     val rows = read.history.rows
     LazyColumn(Modifier.fillMaxSize().testTag(HISTORY_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         itemsIndexed(rows, { _, value -> "value.${value.id}" }, { _, _ -> "value" }) { index, value ->
             BandRow(Part.of(index, rows.size)) {
-                val remove = read.removals[value.id]?.takeIf { values.ready }?.let { Remove(it) { values.send(ValuesEvent.RemoveTapped(it)) } }
-                HistoryRow(value, read.history, { values.open(read, value) }.takeIf { values.ready && !value.struck }, remove)
+                val remove = read.removals[value.id]?.takeIf { ready }?.let { Remove(it) { values.send(ValuesEvent.RemoveTapped(it)) } }
+                HistoryRow(value, read.history, { values.open(read, value) }.takeIf { ready && !value.struck }, remove)
             }
         }
         if (rows.isNotEmpty()) item("how") { BandRow(Part.BARE) { Note(ValueWords.HOW_TO_CORRECT + if (read.removals.isEmpty()) "" else ValueWords.HOW_TO_REMOVE) } }

@@ -103,10 +103,10 @@ internal fun ExportRow(export: RecordExport, ready: Boolean) {
     val words = pageWords()
     val enabled = ready && (export.state == Export.Idle || export.state == Export.Failed)
     Column(Modifier.padding(horizontal = 16.dp)) {
+        if (export.state == Export.Failed) Quiet(words.exportFailed)
         TextButton({ export.start(words.fileName) }, enabled = enabled) {
-            Text(words.exportTitle, style = MaterialTheme.typography.bodyLarge)
+            Text(if (export.state == Export.Failed) words.retry else words.exportTitle, style = MaterialTheme.typography.bodyLarge)
         }
         Quiet(words.warning.replace("{file}", words.fileName))
-        if (export.state == Export.Failed) Quiet(words.retry)
     }
 }

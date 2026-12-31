@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 internal class PageWords(
     val exportTitle: String,
+    val exportFailed: String,
     val fileName: String,
     val warning: String,
     val parent: String,

@@ -7,7 +7,7 @@ import com.drstanfield.healthroadmap.record.OpenRecord
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** US-83 AC13–13 */
+/** US-83 AC13 to AC15 */
 class RecordPagesTest {
     @Test
     fun calendarSignalsIncludeMidnightAndClockChanges() {
