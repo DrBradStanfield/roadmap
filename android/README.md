@@ -43,11 +43,14 @@ comes back in front. Android's saved state goes outside the app, so Compose's is
 `entry/` holds the one path a typed answer takes to the record. A `Turn` says where it is (`Entry`), and changes only by
 its `on`. Every change to what is typed is a new `revision`: an engine answer or a Save that names another one does
 nothing. `carryOut` judges the answer once more, saves it in the units its page showed, and says what came of it.
+`TypedNumber` is the box's own first guard, held to health-core's table.
 A class that holds what was typed extends `Unprinted`, so it never reaches a log or an error's text.
 
 `values/` holds a test's values. A `ValueSheet` adds or corrects one (`typedEntryJson`) over `Shown`, which is frozen when
-the sheet opens and changes only with a unit chosen in the sheet, never to a later erase. `Values` says whether a sheet is
-open or a unit is changing, by its own `transition`. The sheet is drawn over the pages, in the app's own window.
+the sheet opens and changes only with a unit chosen in the sheet, never to a later erase. A blood pressure is the same sheet with a
+second number, saved as one edit. `Place` says which box the person is in, and whether a key put them there: only a key moves them on
+(`bpSysAdvance`). `Values` says whether a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
+The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
 
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
 `on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. The engine plans the steps (`onboardingPlanJson`).
@@ -61,7 +64,7 @@ sends My health's layout (`health-layout.ts`): its topics, cards, lines and thei
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
 `HealthState.on(event)` is the only place the screen changes. Controls that cannot act yet are drawn grey and off.
 
-Kotlin holds two rules, two checks and some words that health-core or the iPhone owns: the trend's range, the latest month a birth can have,
+Kotlin holds three rules, two checks and some words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the latest month a birth can have,
 which addresses are links, and which rows are blood pressure and Lp(a). `ValueWords` holds the iPhone's words on a test's
 page. `SharedWords` holds four of health-core's, and the iPhone's for a record that will not open, the
 welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
@@ -106,4 +109,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add blood pressure, medicines, supplements, screenings and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements, screenings and files.

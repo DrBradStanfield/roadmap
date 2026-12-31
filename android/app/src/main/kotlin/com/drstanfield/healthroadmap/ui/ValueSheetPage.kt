@@ -39,16 +39,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
+import com.drstanfield.healthroadmap.entry.TypedNumber
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.values.ValueEvent
 import com.drstanfield.healthroadmap.values.ValueSheet
 import com.drstanfield.healthroadmap.values.ValuesEvent
 import com.drstanfield.healthroadmap.values.hasOwnUnit
+import com.drstanfield.healthroadmap.values.isPressure
 
 /** The iPhone's value sheet, over the whole screen. */
 @Composable
@@ -67,7 +68,7 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SheetCard {
-                Number(sheet, w.placeholder) { ask(ValueEvent.TextChanged(it)) }
+                if (shown.row.isPressure) PressureBoxes(sheet, words, ask) else Number(sheet, w.placeholder) { ask(ValueEvent.TextChanged(it)) }
                 if (shown.row.hasOwnUnit) UnitChoice(words, shown.seen.lpaUnit, !turn.busy) { ask(ValueEvent.UnitTapped(it)) }
             }
             val now = shown.now?.let { w.now.replace("{value}", it).replace("{unit}", shown.unit).trim() }
@@ -81,7 +82,7 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
             if (shown.correcting == null) DayCard(sheet, words, ask)
         }
     }
-    (turn.entry as? Entry.Occupied)?.let { ReplaceDialog(w.occupied, w.kept, w, ask) }
+    (turn.entry as? Entry.Occupied)?.let { ReplaceDialog(if (shown.row.isPressure) w.pressureOccupied else w.occupied, w.kept, w, ask) }
 }
 
 /** The three stand side by side, or the title goes under the buttons in large text. */
@@ -109,7 +110,7 @@ private fun Number(sheet: ValueSheet, zero: String, type: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val box = @Composable { modifier: Modifier ->
-        NumberBox(sheet.text, sheet.shown.row.label, null, sheet.shown.now ?: zero, KeyboardType.Decimal, modifier.focusRequester(focus), type)
+        NumberBox(sheet.text, sheet.shown.row.label, null, sheet.shown.now ?: zero, TypedNumber.VALUE, modifier.focusRequester(focus), type)
     }
     val unit = @Composable { Text(sheet.shown.unit, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (largeText()) {

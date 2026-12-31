@@ -24,7 +24,6 @@ import com.drstanfield.healthroadmap.health.Line
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.RowTints
-import com.drstanfield.healthroadmap.values.takesOneNumber
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,7 +65,7 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
     is Content.Notice -> NoticeCard(content.notice) { open(Page.AboutYou) }
     is Content.Heading -> TopicHeading(content.topic)
-    is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens), adds = content.opens.takesOneNumber) { open(Page.Measure(content.opens)) }
+    is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
     is Content.Card -> SuggestionRow(content.suggestion, content.question) { open(Page.Question(it)) }
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { row -> ValueRow(Reading.of(row), tintOf(tints, row), inset = 0.dp) { open(Page.Measure(row)) } }
