@@ -35,13 +35,27 @@ extension RecordStore {
     /// Stages and moves so moveItem fails if a record already exists,
     /// preventing overwrite or a half-written first record.
     nonisolated static func create(_ json: String, at file: URL) throws {
-        let staged = file.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).json")
+        let staged = file.deletingLastPathComponent().appending(path: stagedName(UUID()))
         try write(json, to: staged)
         do {
             try FileManager.default.moveItem(at: staged, to: file)
         } catch {
             try? FileManager.default.removeItem(at: staged)
             throw error
+        }
+    }
+
+    nonisolated private static func stagedName(_ id: UUID) -> String { ".\(id.uuidString).json" }
+
+    /// Removes what a stopped `create` left behind. Call only before the launch writes here:
+    /// iOS runs one process of the app, so no staged file is in use then.
+    nonisolated static func sweepStaged(in folder: URL) {
+        let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
+        for file in files ?? [] {
+            let name = file.lastPathComponent
+            guard UUID(uuidString: String(name.dropFirst().dropLast(5))).map(stagedName) == name,
+                  (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+            try? FileManager.default.removeItem(at: file)
         }
     }
 }
