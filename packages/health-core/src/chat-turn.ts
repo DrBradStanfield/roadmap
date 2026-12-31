@@ -54,7 +54,7 @@ export interface ChatState {
 }
 
 export type ChatEvent =
-  | { type: 'send'; text: string; online: boolean; othersBusy: boolean; now: string; nonce: string } // now is an ISO timestamp.
+  | { type: 'send'; text: string; online: boolean; othersBusy: boolean; now: string; nonce: string }
   | { type: 'delta'; turn: number; delta: Delta }
   | { type: 'done'; turn: number; result: SendResult; now: string }
   | { type: 'failed'; turn: number; message: string; boxEmpty: boolean }
@@ -108,7 +108,6 @@ export function isLocalSender(s: ChatState): boolean {
 export function showsPending(s: ChatState): Pending | null {
   return s.turn.phase === 'streaming' && s.turn.asked.key === s.shown.key ? s.turn.pending : null;
 }
-// Save marks are for display only.
 export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves']): Array<M & { historySave?: 'held' | 'lost' | 'unknown' }> {
   if (Object.keys(saves).length === 0) return messages;
   return messages.map((m) => (m.role === 'assistant' && saves[m.id] ? { ...m, historySave: saves[m.id] } : m));
@@ -193,7 +192,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   // End the wait before posting or an older tab can count this tab as busy.
   const ended: Effect[] = [{ type: 'own-ended' }, { type: 'post-state' }];
   const restarted = t.convId !== null && r.conversationId !== t.convId;
-  const saved = t.convId === null || restarted; // A new thread on the server.
+  const saved = t.convId === null || restarted;
   const conversations = saved
     ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;

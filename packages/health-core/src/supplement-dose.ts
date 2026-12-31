@@ -10,7 +10,6 @@ export function isSupplementDoseAllowed(dose: number | null): boolean {
   return dose === null || (dose > 0 && dose <= SUPPLEMENT_DOSE_MAX);
 }
 
-/** Whether `written` spells `unit`, singular or plural: "1 capsule", "2 caps". */
 export function isDoseUnit(written: string, unit: string | null | undefined): boolean {
   const key = (u: string) => u.toLowerCase().replace(/\.$/, '').replace(/(.)s$/, '$1').replace(/^cap$/, 'capsule');
   return !!unit && key(written) === key(unit);

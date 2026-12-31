@@ -34,11 +34,8 @@ export const ROADMAP_DOC: DocumentSpec<RoadmapFile> = {
   fileName: ROADMAP_FILE_NAME,
   migrate: migrateRecord,
   merge: (local, base, ctx) => mergeFiles(local, base, ctx),
-  // Merging `given` in must change nothing. Clean `given` as reading cleaned the file, and merge the file first,
-  // or a value reading drops or an unknown field would count as lost. Clean it by the clocks of the file this save wrote:
-  // by any others, a row stamped past them gets another time than in the file and reads as another version.
-  // Then merge the file in again: across two erase counts one merge leaves the file's rows in their own order, and
-  // order alone is no loss.
+  // Clean `given` with the written file's clocks so timestamp adjustments match. Merge the file first to
+  // preserve unknown fields. Merge it again to ignore ordering differences across erase epochs.
   holds: (parsed, given, written, ctx) => {
     const { createdAt, updatedAt } = written.meta;
     const ours = migrateRecord({ ...given, meta: { ...given.meta, createdAt, updatedAt } }, ctx);

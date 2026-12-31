@@ -36,11 +36,8 @@ export interface RecordPlan {
   /** The user's local calendar day at generatedAt. */
   today: string;
   unitSystem: UnitSystem;
-  /** The winning row per metric. */
   currentRows: ApiMeasurement[];
-  /** The latest row per other lab test. */
   labs: PlanLab[];
-  /** Input fields excluded for being out of range. */
   excluded: string[];
   /** The blood pressure is in `excluded` because the pair is the wrong way up. */
   pressureOrder?: boolean;
