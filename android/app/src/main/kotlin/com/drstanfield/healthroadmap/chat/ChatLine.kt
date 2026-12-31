@@ -19,15 +19,16 @@ internal class ChatLine(
     private val table: ChatTable,
     private val context: suspend (String, Instant) -> String?,
     private val now: () -> Instant = { Instant.now() },
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     constructor(phone: Context, engine: EngineClient) : this(
-        ChatFiles(phone.noBackupFilesDir), HardwareKey(), EducationPost,
+        ChatFiles(phone.noBackupFilesDir), HardwareKey(), EducationPost(),
         ChatTable(phone.assets.open("shared-chat.json").bufferedReader().use { it.readText() }),
         engine::chatContext,
     )
 
     suspend fun ask(question: Question, record: String, show: (ChatReply) -> Unit = {}): ChatReply =
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             try {
                 check(files.agreed())
                 val body = table.body(question, context(record, now()))
@@ -57,7 +58,7 @@ internal class ChatLine(
         }
 
     private suspend fun reserve(): Pair<Proof, Long> {
-        val existing = key.read()
+        val existing = key.readForSend()
         val last = existing?.let { files.counter(it.id) }
         val proof = if (existing != null && last != null) existing else register()
         val next = (last ?: 0L) + 1

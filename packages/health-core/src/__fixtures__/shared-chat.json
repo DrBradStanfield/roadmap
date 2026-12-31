@@ -1,4 +1,5 @@
 {
+  "bodyBytes": 2097152,
   "contextBytes": 524288,
   "historyMessages": 20,
   "keys": [
@@ -10,7 +11,7 @@
   "words": {
     "TryAgainLater": "This is not available right now. Please try again later.",
     "LimitReached": "Daily limit reached. Please try again tomorrow.",
-    "NewKeyNextTap": "This request was not signed by the app.",
+    "NewKeyNextTap": "This request was not signed by the app. Please try again.",
     "CannotProvePhone": "This phone could not prove the app is genuine, so chat is unavailable.",
     "BadRequest": "The request did not arrive whole. Please try again.",
     "context": "Your record could not be prepared for the chat.",

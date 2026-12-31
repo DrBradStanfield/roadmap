@@ -38,7 +38,7 @@ internal class ChatTable(text: String) {
             put("stream", true)
             put("edits", 1)
         }.toString().toByteArray().also {
-            if (it.size > 2 * 1024 * 1024) throw Refusal(GateReason.BadRequest.name)
+            if (it.size > table.getValue("bodyBytes").jsonPrimitive.int) throw Refusal(GateReason.BadRequest.name)
         }
     }
 }

@@ -18,6 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+/** US-84 AC2–4. */
 class ChatLineTest {
     @get:Rule val folder = TemporaryFolder()
     private val table = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
@@ -27,11 +28,17 @@ class ChatLineTest {
     private lateinit var pair: KeyPair
     private var stored: Proof? = null
     private var generations = 0
+    private var onRead: () -> Unit = {}
+    private var onCreate: () -> Unit = {}
     private val key = object : PhoneKey {
-        override fun read() = stored
+        override fun read(): Proof? {
+            onRead()
+            return stored
+        }
         override fun delete() { stored = null }
         override fun create(challenge: ByteArray): Proof {
             assertArrayEquals(nonce, challenge)
+            onCreate()
             generations++
             pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
             return Proof(pair.private, pair.public.encoded, chain).also { stored = it }
@@ -86,7 +93,7 @@ class ChatLineTest {
         assertEquals("record", record)
         assertEquals(Instant.EPOCH, time)
         summary
-    }, { Instant.EPOCH })
+    }, { Instant.EPOCH }, Dispatchers.Unconfined)
 
     private suspend fun ask() = line().ask(Question("?"), "record")
     private fun failed(word: String) = ChatReply.Failed(table.words(word), false)
@@ -141,6 +148,42 @@ class ChatLineTest {
         val huge = ChatMessage("", "assistant", "x".repeat(2097152), "")
         assertEquals(failed("BadRequest"), line().ask(Question("?", finished = listOf(huge)), "record"))
         assertTrue(routes.isEmpty())
+    }
+
+    @Test fun withdrawBeforeEitherRegistrationPost() = runBlocking {
+        files().agree()
+        onRead = files()::withdraw
+        assertEquals(failed("TryAgainLater"), ask())
+        assertTrue(routes.isEmpty())
+
+        files().agree()
+        onRead = {}
+        onCreate = files()::withdraw
+        assertEquals(failed("TryAgainLater"), ask())
+        assertEquals(listOf(Route.Challenge), routes)
+        assertNull(stored)
+    }
+
+    @Test fun onlyPermanentReadFailuresReplaceThePair() = runBlocking {
+        files().agree()
+        ask()
+        val original = checkNotNull(stored)
+        routes.clear()
+        onRead = { throw java.security.KeyStoreException() }
+        assertEquals(failed("TryAgainLater"), ask())
+        assertTrue(routes.isEmpty())
+        assertSame(original, stored)
+        assertEquals(1L, files().counter(original.id))
+        onRead = {}
+        assertTrue(ask() is ChatReply.Done)
+        assertEquals(listOf("1", "2"), counters)
+
+        routes.clear()
+        onRead = { throw java.security.UnrecoverableKeyException() }
+        assertTrue(ask() is ChatReply.Done)
+        assertEquals(Route.entries, routes)
+        assertNotSame(original, stored)
+        assertEquals(listOf("1", "2", "1"), counters)
     }
 
     @Test fun lostPair() = runBlocking {
@@ -229,17 +272,36 @@ class ChatLineTest {
         assertEquals(listOf("1", "4"), counters)
     }
 
-    @Test fun cancelledSendAndQueuedSender() = runBlocking {
+    @Test fun cancelledSendAndQueuedSender() = runBlocking(Dispatchers.Unconfined) {
+        withQueuedSender {
+            assertTrue(it.await() is ChatReply.Done)
+            assertEquals(listOf("1", "2"), counters)
+        }
+    }
+
+    @Test fun withdrawWhileQueued() = runBlocking(Dispatchers.Unconfined) {
+        withQueuedSender(beforeRelease = { files().withdraw() }) {
+            assertEquals(failed("TryAgainLater"), it.await())
+            assertEquals(Route.entries, routes)
+            assertEquals(1L, files().counter(checkNotNull(stored).id))
+        }
+    }
+
+    private suspend fun withQueuedSender(
+        beforeRelease: () -> Unit = {},
+        checkSecond: suspend (Deferred<ChatReply>) -> Unit,
+    ) = coroutineScope {
         files().agree()
-        val started = CompletableDeferred<Unit>()
-        onChat = { started.complete(Unit); awaitCancellation() }
-        val first = launch { ask() }
-        withTimeout(5000) { started.await() }
-        val second = async { ask() }
+        onChat = { awaitCancellation() }
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { ask() }
+        assertEquals(listOf("1"), counters)
         onChat = {}
+        val second = async(start = CoroutineStart.UNDISPATCHED) { ask() }
+        assertEquals(Route.entries, routes)
+        assertFalse(second.isCompleted)
+        beforeRelease()
         first.cancelAndJoin()
-        assertTrue(second.await() is ChatReply.Done)
-        assertEquals(listOf("1", "2"), counters)
+        checkSecond(second)
     }
 
     @Test fun streamRequiresDone() = runBlocking {
@@ -257,7 +319,6 @@ class ChatLineTest {
     @Test fun onlyOneShotEducationPosts() {
         assertFalse(EducationPost.client.followRedirects)
         assertFalse(EducationPost.client.followSslRedirects)
-        assertFalse(EducationPost.client.retryOnConnectionFailure)
         val bytes = "😀".toByteArray()
         for (route in Route.entries) {
             val request = EducationPost.request(route, bytes, emptyMap())

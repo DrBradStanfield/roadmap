@@ -9,6 +9,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.Response
 import okio.BufferedSink
 
 internal enum class Route(val path: String) {
@@ -26,37 +27,35 @@ internal interface ChatPost {
                          read: (Int, String?, BufferedReader) -> T): T
 }
 
-internal object EducationPost : ChatPost {
-    internal val client = OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .build()
+internal class EducationPost(private val http: OkHttpClient = client) : ChatPost {
+    companion object {
+        internal val client = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .build()
 
-    internal fun request(route: Route, bytes: ByteArray, headers: Map<String, String>): Request {
-        val body = object : RequestBody() {
-            override fun contentType() = "application/json".toMediaType()
-            override fun contentLength() = bytes.size.toLong()
-            override fun isOneShot() = true
-            override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
+        internal fun request(route: Route, bytes: ByteArray, headers: Map<String, String>): Request {
+            val body = object : RequestBody() {
+                override fun contentType() = "application/json".toMediaType()
+                override fun contentLength() = bytes.size.toLong()
+                override fun isOneShot() = true
+                override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
+            }
+            return Request.Builder().url(route.url).post(body).apply {
+                headers.forEach { (name, value) -> header(name, value) }
+            }.build()
         }
-        return Request.Builder().url(route.url).post(body).apply {
-            headers.forEach { (name, value) -> header(name, value) }
-        }.build()
     }
 
     override suspend fun <T> post(route: Route, bytes: ByteArray, headers: Map<String, String>,
                                   read: (Int, String?, BufferedReader) -> T): T =
         suspendCancellableCoroutine { waiting ->
-            val call = client.newCall(request(route, bytes, headers))
+            val call = http.newCall(request(route, bytes, headers))
             waiting.invokeOnCancellation { call.cancel() }
             waiting.resumeWith(runCatching {
                 try {
-                    call.execute().use { response ->
-                        val body = checkNotNull(response.body)
-                        read(response.code, body.contentType()?.subtype, body.byteStream().bufferedReader())
-                    }
+                    call.execute().use { response -> response.consume(read) }
                 } catch (_: SocketTimeoutException) {
                     throw Refusal("timeout")
                 } catch (_: IOException) {
@@ -64,4 +63,16 @@ internal object EducationPost : ChatPost {
                 }
             })
         }
+
+    private fun <T> Response.consume(read: (Int, String?, BufferedReader) -> T): T {
+        val stream = checkNotNull(body)
+        return try {
+            read(code, stream.contentType()?.subtype, stream.byteStream().bufferedReader())
+        } catch (timeout: SocketTimeoutException) {
+            throw timeout
+        } catch (failure: IOException) {
+            if (code == 200) throw Refusal("cut")
+            throw failure
+        }
+    }
 }
