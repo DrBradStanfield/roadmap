@@ -77,7 +77,7 @@ export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthIn
 function potassiumGate(newest: LabRowLike | undefined): Pick<HealthInputs, 'highPotassium'> {
   if (!newest || newest.comparator?.startsWith('<')) return {};
   // Brad, 2027-01-01. A printed "> 5" can include 5.5.
-  return newest.value >= (newest.comparator === '>' ? 5 : HIGH_POTASSIUM) ? { highPotassium: true } : {};
+  return newest.value >= (newest.comparator?.startsWith('>') ? 5 : HIGH_POTASSIUM) ? { highPotassium: true } : {};
 }
 
 export function labEgfrFrom(value: number, labEgfrDate: string, comparator?: Comparator): LabEgfr {

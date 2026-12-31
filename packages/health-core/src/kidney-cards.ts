@@ -1,17 +1,16 @@
 import type { SuggestionEvidence } from './evidence';
 import { isCalendarDay } from './measurement-history';
 import { bandDecides, egfrAsPrinted, limitOf, withComparator } from './lab-limits';
-import { dayOf, localDay } from './record-time';
+import { dayOf, latestDayOnEarth, localDay } from './record-time';
 import { addMonths } from './reminder-schedule';
 import type { HealthResults, Suggestion, SuggestionInputs } from './types';
 import { EGFR_THRESHOLDS } from './units';
 
-// UK Kidney Association 2023, community. The three-month window is Brad's (2027-01-01).
+// UK Kidney Association, community. The three-month window is Brad's (2027-01-01).
 export function potassiumCards(row: SuggestionInputs['potassium'], now: Date): Suggestion[] {
   if (!row || !Number.isFinite(row.value) || row.value < 6 || row.comparator?.startsWith('<')) return [];
   const day = dayOf(row.recordedAt);
-  const today = localDay(now);
-  if (!isCalendarDay(day) || day > today || addMonths(day, 3) <= today) return [];
+  if (!isCalendarDay(day) || day > latestDayOnEarth(now) || addMonths(day, 3) <= localDay(now)) return [];
   const severe = row.value >= 6.5;
   return [{
     id: 'potassium-alert', category: 'bloodwork', priority: 'urgent',
@@ -40,8 +39,8 @@ export function kidneyCards(inputs: SuggestionInputs, results: Pick<HealthResult
 export const KIDNEY_EVIDENCE: Record<string, SuggestionEvidence> = {
   'potassium-alert': {
     reason: '6.5 or more needs hospital assessment at once; 6.0 to 6.4 needs a repeat within a day.',
-    guidelines: ['UK Kidney Association 2023'],
-    references: [{ label: 'UK Kidney Association 2023 – Hyperkalaemia, Section I: Community', url: 'https://guidelines.ukkidney.org/hyperkalaemia/6-summary-of-clinical-practice-guideline-for-hyperkalaemia/6-1-section-i-community/' }],
+    guidelines: ['UK Kidney Association'],
+    references: [{ label: 'UK Kidney Association – Hyperkalaemia, Section I: Community', url: 'https://guidelines.ukkidney.org/hyperkalaemia/6-summary-of-clinical-practice-guideline-for-hyperkalaemia/6-1-section-i-community/' }],
   },
   'egfr-low': {
     reason: 'Kidney guidelines suggest seeing a kidney specialist when it is below 30.',

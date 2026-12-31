@@ -124,13 +124,22 @@ describe('US-07 AC39 and US-77 AC15: full plan only', () => {
   });
 
   it.each([
-    [potassium(7, '2026-09-02')], [potassium(7, '2026-06-31')],
+    [potassium(7, '2026-09-04')], [potassium(7, '2026-06-31')],
     [potassium(5.5)], [potassium(5.9)], [potassium(7, '2026-06-01')],
     [potassium(7, '2026-07-01'), potassium(4)],
     [potassium(7, undefined, { comparator: '<' })],
     [potassium(7, undefined, { status: 'entered-in-error' })],
     [potassium(7, undefined, { unit: 'mg/L' })],
   ])('US-07 no warning for %s', (...rows) => expect(warnings(fileWith(...rows))).toEqual([]));
+
+  it('US-07 a server still on yesterday warns for a result saved this morning in New Zealand', () => {
+    const cards = computePlan(fileWith(potassium(6.8, '2027-01-01')), new Date('2026-12-31T20:05:00Z')).results.suggestions;
+    expect(cards.map(c => c.id)).toContain('potassium-alert');
+  });
+
+  it('US-07 a printed "≥ 5" hides the advice as "> 5" does', () => {
+    expect(derivePlanInputs(fileWith(potassium(5, undefined, { comparator: '>=' })), rawDose, NOW).inputs.highPotassium).toBe(true);
+  });
 
   it('US-07 the selected row stays available for cards and out of chat and plan inputs', () => {
     const file = fileWith(potassium(7, '2026-07-01'), potassium(6.1));
