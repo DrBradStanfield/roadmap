@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { rawDose, type ApiMedication } from './mappings';
 import { buildChatContextJson, chatContextOf } from './chat-context';
+import { chatContextForServer } from './chat-payload';
 import { computePlan, derivePlanInputs } from './plan';
 import { recordPlanWithKidney } from './record-plan';
 import { projectFormInputs } from './record-draft';
@@ -51,6 +52,7 @@ describe('US-07 AC39: the newest saved potassium', () => {
     ['a 5.9 entered in error', [potassium(4.4, '2026-01-01'), potassium(5.9, undefined, { status: 'entered-in-error' })], true],
     ['"Potassium, serum" 5.8', [potassium(5.8, undefined, { metricName: 'Potassium, serum' })], false],
     ['"Plasma potassium (K+)" 5.8', [potassium(5.8, undefined, { metricName: 'Plasma potassium (K+)' })], false],
+    ['"Potassium Level" 5.8', [potassium(5.8, undefined, { metricName: 'Potassium Level' })], false],
     ['a urine potassium of 60', [potassium(60, undefined, { metricName: 'Urine potassium' })], true],
     ['a sodium of 140', [potassium(140, undefined, { metricName: 'Sodium' })], true],
   ] as const)('%s', (_name, rows, shown) => {
@@ -73,9 +75,10 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
   });
 
   it('the chat plan gives no potassium advice, and the potassium stays on the device', () => {
-    expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined }))).toBe(true);
+    expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined, highPotassium: undefined }))).toBe(true);
     expect(foods(buildChatContextJson(context()))).toBe(false);
-    expect(context()).not.toHaveProperty('highPotassium');
+    expect(foods(buildChatContextJson(chatContextForServer(context())))).toBe(false);
+    expect(chatContextForServer(context())).not.toHaveProperty('highPotassium');
   });
 
   it('a creatinine or a weight stated in the chat does not bring the advice back', () => {
@@ -83,5 +86,15 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
     const run = runRoadmap(context(), { values: [{ field: 'creatinine', value: 70, unit: 'µmol/L' }] }, NOW);
     expect(run.applied).toContain('creatinine');
     expect(foods(run.contextJson)).toBe(false);
+  });
+
+  it('a stated sex that brings a newer creatinine into use does not bring the advice back', () => {
+    const asked = (high: object) => {
+      const { sex: _unset, ...told } = context();
+      return runRoadmap({ ...told, ...high, creatinine: 70, labEgfr: 80, labEgfrDate: '2025-01-01', labEgfrOutdated: true,
+        measurementHistory: { creatinine: [{ date: '2025-06-01', value: 70 }] } }, { sex: 'female' }, NOW).contextJson;
+    };
+    expect(foods(asked({ highPotassium: undefined }))).toBe(true);
+    expect(foods(asked({}))).toBe(false);
   });
 });

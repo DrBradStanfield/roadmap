@@ -55,7 +55,7 @@ export function isLabEgfrRow(l: LabRowLike): boolean {
 }
 
 // No urine potassium. The catalogue does not know the serum and plasma names.
-const POTASSIUM_WORDS = new Set(['potassium', 'k', 'serum', 'plasma', 'blood', 's', 'p']);
+const POTASSIUM_WORDS = new Set(['potassium', 'k', 'serum', 'plasma', 'blood', 'whole', 'level', 's', 'p']);
 function isBloodPotassium(name: string): boolean {
   const words = name.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [];
   return words.every((w) => POTASSIUM_WORDS.has(w)) && words.some((w) => w === 'potassium' || w === 'k');

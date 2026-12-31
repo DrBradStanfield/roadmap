@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react';
+import { chatContextForServer } from '@roadmap/health-core/chat-payload';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { readProposedEdits } from '@roadmap/health-core/chat-edits-apply';
@@ -242,7 +243,7 @@ export async function sendMessage(
           body: JSON.stringify({
             message,
             conversationId: conversationId || undefined,
-            ...(guestInputs ? { guestInputs } : {}),
+            ...(guestInputs ? { guestInputs: chatContextForServer(guestInputs) } : {}),
             ...(LOCAL_FIRST ? { history: history.slice(-MAX_HISTORY_MESSAGES).map(({ role, content }) => ({ role, content })) } : {}),
             ...chatBodyParts(sessionToken),
             ...(articleHandle ? { articleHandle } : {}),
