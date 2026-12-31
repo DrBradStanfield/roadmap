@@ -170,12 +170,12 @@ describe('US-07 AC1j: colorectal only; the other screenings\' follow-ups do not 
     expect(cards).toEqual(['screening-breast-followup Add your breast follow-up date', 'screening-cervical-followup Add your colposcopy date']);
   });
 
-  it('a completed, dated breast follow-up keeps its own words and interval', () => {
+  it('Brad, 2027-01-01: a completed breast follow-up keeps its words and uses the earlier routine month', () => {
     const results: HealthResults = { heightCm: 165, idealBodyWeight: 60, proteinTarget: 80, age: 50, suggestions: [] };
     const [c] = generateSuggestions({ heightCm: 165, sex: 'female' }, results, 'si', {}, {
       breastFrequency: 'annual', breastLastDate: '2026-03', breastResult: 'abnormal', breastFollowupStatus: 'completed', breastFollowupDate: '2026-04',
     }, undefined, NOW).filter((s) => s.id.startsWith('screening-breast'));
-    expect(c.description).toBe('Following your abnormal mammogram, next screening due Apr 2027.');
+    expect(c.description).toBe('Following your abnormal mammogram, next screening due Mar 2027.');
   });
 });
 

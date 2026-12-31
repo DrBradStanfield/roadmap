@@ -3,7 +3,7 @@
 // its lowest listed dose, the chat's own rule); otherwise it reads as no dose, and
 // the row shows the number and unit as saved. Reading never writes the record.
 import { describe, expect, it } from 'vitest';
-import { savedDoseMg } from './chat-edit-dose';
+import { savedDoseMg, sentDose } from './chat-edit-dose';
 import { GLP1_DRUGS, SGLT2I_DRUGS, STATIN_DRUGS } from './types';
 import { createEmptyFile, createMeasurement, type FileMedication, type RoadmapFile } from './roadmap-file';
 import { computePlan } from './plan';
@@ -36,6 +36,51 @@ const planOf = (file: RoadmapFile) => {
 const row = (file: RoadmapFile, key: string) => recordMedicineRows(file.medications).find((r) => r.key === key)!;
 
 describe('US-67 AC9: the mg number every reader takes from a saved dose', () => {
+  // Plan doses on origin/main (3bb402b8e) beside AC9, injection then statin.
+  it.each([
+    // wording                 main → now (injection)   main → now (statin)
+    ['mg',                          1, 1,                  20, 20],
+    ['milligram',                   1, 1,                  20, 20],
+    ['milligrams',                  1, 1,                  20, 20],
+    ['mgs',                         1, 1,                null, 20],
+    ['mg daily',                    1, 1,                  20, 20],
+    ['mg weekly',                   1, 1,                null, null],
+    ['mg once per week',            1, 1,                null, null],
+    ['mg every 7 days',             1, 1,                null, null],
+    ['mg every Monday',             1, 1,                null, null],
+    ['mg weekly injection',         1, 1,                null, null],
+    ['mg injection',                1, 1,                null, null],
+    ['mg sc weekly',                1, 1,                null, null],
+    ['mg subcutaneous',             1, 1,                null, null],
+    ['milligrams per week',         1, 1,                null, null],
+    ['milligram every Friday',      1, 1,                null, null],
+    ['mgs once weekly',             1, 1,                null, null],
+    ['',                            1, 1,                  20, 20],
+    ['daily',                       1, 1,                  20, 20],
+    ['once daily',                  1, 1,                  20, 20],
+    ['weekly',                      1, 1,                null, null],
+    ['mg/mL',                       1, null,             null, null],
+    ['mg/0.5 mL',                   1, null,             null, null],
+    ['mg per mL',                   1, null,             null, null],
+    ['mcg every Monday',            1, null,             null, null],
+    ['IU',                          1, null,               20, null],
+    ['tablets',                     1, null,               20, null],
+    ['units',                       1, null,               20, null],
+    ['private words',               1, null,             null, null],
+    ['mg private words',            1, null,             null, null],
+  ] as const)('%s (injection %s → %s, statin %s → %s)', (unit, _mainInjection, injection, _mainStatin, statin) => {
+    const file = fileWith(med('glp1', 'semaglutide_injection', 1, unit), med('statin', 'atorvastatin', 20, unit));
+    const payload = chatContextOf({}, 'si', file.medications as never, [], []);
+    for (const meds of [planOf(file).medications, JSON.parse(buildRecordChatContextJson(payload)!).medications])
+      expect(meds).toMatchObject({ glp1: { dose: injection }, statin: { dose: statin } });
+  });
+
+  it.each(['mg', 'mcg'])('US-67 AC9: %s stops at 64 characters before trimming', unit => {
+    const read = (length: number) => savedDoseMg(med('glp1', 'semaglutide_injection', 250, unit.padEnd(length)));
+    expect(read(64)).toBe(unit === 'mg' ? 250 : 0.25);
+    expect(read(65)).toBeNull();
+  });
+
   it.each([
     ['glp1', 'semaglutide_injection', 250, 'mcg', 0.25],
     ['glp1', 'semaglutide_injection', 250, ' µg ', 0.25],
@@ -53,8 +98,8 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
     // Once a week, for an injection.
     ...['mcg weekly', 'mcg/week', 'MCG once weekly', '\u00b5g per week', 'mcg/wk'].map((unit) => ['glp1', 'semaglutide_injection', 250, unit, 0.25] as [string, string, number, string, number]),
     ['pcsk9i', 'yes', 140, 'mcg weekly', 140],
-    ['glp1', 'semaglutide_injection', 0.25, `mcg${' '.repeat(64)}weekly`, 0.25], // over 64 characters: not a known wording
-    // Other units keep the number.
+    ['glp1', 'semaglutide_injection', 0.25, `mcg${' '.repeat(64)}weekly`, null], // over 64 characters: not a known wording
+    ['glp1', 'semaglutide_injection', 0.25, 'mg every 2 weeks', 0.25], // US-06 AC42
     ...['mg daily', 'mg weekly'].map((unit) => ['statin', 'atorvastatin', 20, unit, 20] as [string, string, number, string, number]),
     ['ezetimibe', 'ezetimibe', 10000, 'mcg', 10000], // a class with no dose table keeps its dose as saved
     ['pcsk9i', 'pcsk9i', 140, 'mcg', 140],
@@ -63,7 +108,7 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
     ['glp1', 'semaglutide_injection', 0.25, 'mg/week', 0.25],
     ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 0.25],
     ['statin', 'atorvastatin', 20, null, 20], // no unit: read as saved
-    ['statin', 'atorvastatin', 20, 'units', 20], // any other unit: read as saved
+    ['statin', 'atorvastatin', 20, 'units', null],
     ['statin', 'atorvastatin', null, 'mcg', null],
     ['statin', 'atorvastatin', null, null, null],
   ] as Array<[string, string, number | null, string | null, number | null]>)('%s %s %s %s reads as %s', (key, drug, value, unit, mg) => {
@@ -140,6 +185,40 @@ describe('US-67 AC9: through each reader', () => {
     for (const [key, drugs] of Object.entries({ statin: STATIN_DRUGS, glp1: GLP1_DRUGS, sglt2i: SGLT2I_DRUGS })) for (const drug of Object.keys(drugs))
       for (const unit of ['mcg', 'mcg daily', 'mcg weekly', `mcg${' '.repeat(45)}daily`, `mcg${' '.repeat(45)}weekly`]) for (const value of [0.5, 1, 20, 250, 900])
         for (const medications of chatsOf(fileWith(med(key, drug, value, unit)))) expect([null, value / 1000], `${drug} ${value} ${unit}`).toContain(medications[key].dose);
+  });
+
+  it.each(['mcg every Monday', 'mcg every 7 days', 'grams', 'g', 'IU', 'mL', 'private words'])(
+    'US-67 AC9: %s keeps the injection and asks for its dose', unit => {
+      const drug = 'semaglutide_injection';
+      const file = fileWith(med('glp1', drug, 250, unit));
+      const before = JSON.stringify(file);
+      const plan = planOf(file);
+      const payload = chatContextOf({ heightCm: 175, sex: 'male', birthYear: 1970, birthMonth: 1, weightKg: 110 }, 'si', file.medications as never, [], []);
+      const chat = JSON.parse(buildChatContextJson(payload, undefined, { now: new Date(NOW) })!);
+      for (const meds of [plan.medications, chat.medications, JSON.parse(buildRecordChatContextJson(payload)!).medications])
+        expect(meds.glp1).toEqual({ drug, dose: null });
+      for (const ids of [plan.ids, chat.currentSuggestions.map((s: { id: string }) => s.id)])
+        expect(ids.filter((id: string) => id.startsWith('weight-med-glp1'))).toEqual(['weight-med-glp1-dose']);
+      if (unit.startsWith('mcg')) expect(chat.medications.dosesAsSaved.glp1).toBe(`250 ${unit}`);
+      if (unit === 'private words') expect(JSON.stringify(payload)).not.toContain(unit);
+      expect(row(file, 'glp1')).toMatchObject({ status: 'taking', summary: `Semaglutide injection 250 ${unit}` });
+      expect(sheetStart(row(file, 'glp1')).dose).toBeNull();
+      expect(JSON.stringify(file)).toBe(before);
+    });
+
+  it.each(['mg twice daily', 'mcg twice daily'])('US-67 AC9: the form keeps the number for %s while the plan has no dose', unit => {
+    const file = fileWith(med('statin', 'atorvastatin', 20, unit));
+    const box = formsOf(file, NOW).medications.flatMap(s => s.groups).flatMap(g => g.fields).find(f => 'key' in f && f.key === 'statin_dose');
+    expect(box).toMatchObject({ value: '20' });
+    expect(planOf(file).medications.statin).toEqual({ drug: 'atorvastatin', dose: null });
+  });
+
+  it.each(['IU', 'grams', 'g daily'])('US-67 AC9: a statin in %s has no dose step', unit => {
+    const file = fileWith(med('statin', 'atorvastatin', 20, unit), med('ezetimibe', 'yes', null, null));
+    for (const meds of [planOf(file).medications, ...chatsOf(file)]) {
+      expect(meds.statin).toEqual({ drug: 'atorvastatin', dose: null });
+      expect(lipidCascade(meds).suggest).toContain('statin-dose');
+    }
   });
 
   it('semaglutide injection 1 "mcg weekly": the chat gets the weight cards of get_plan', () => {
@@ -286,4 +365,10 @@ describe('US-67 AC9: the record screen\'s draft path reads a saved microgram dos
     expect(box).toMatchObject({ value: '0.25' });
     expect(row).toMatchObject({ dose: 0.25, summary: 'Semaglutide injection 0.25 mg' });
   });
+});
+
+it('sends "weekly" with the number, so the chat never reads it as a daily dose (US-67 AC9, AC11)', () => {
+  const row = { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20 };
+  expect(sentDose({ ...row, doseUnit: 'weekly' })).toEqual({ doseValue: 20, doseUnit: 'weekly' });
+  expect(sentDose({ ...row, doseUnit: 'daily' })).toEqual({ doseValue: 20 });
 });

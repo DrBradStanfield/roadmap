@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
@@ -10,6 +11,7 @@ import com.drstanfield.healthroadmap.bridge.RemovableValue
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreeningView
 import com.drstanfield.healthroadmap.bridge.StatTile
+import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.StoreState
 
@@ -81,7 +83,7 @@ class MeasureRead(
     val removals: Map<String, Removal>,
 )
 
-class GuideRead(val page: LibraryPage, val reading: LibraryReading)
+class GuideRead(val page: LibraryPage, val reading: LibraryReading, val figures: Map<LibraryFigureKey, Figure>)
 
 sealed interface HealthEvent {
     data class Stored(val store: StoreState) : HealthEvent

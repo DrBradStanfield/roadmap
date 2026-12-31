@@ -486,6 +486,26 @@ describe('US-64 AC32 merge-gated.sh', () => {
       });
     });
 
+    describe('US-64 AC55: android-compile only warns, on every PR', () => {
+      const android = (c: string | null, s = 'COMPLETED') => cr('android-compile', c, s, 'Android compile');
+      it.each([['FAILURE', android('FAILURE')], ['IN_PROGRESS', android(null, 'IN_PROGRESS')]])('merges and warns when it is %s', (word, check) => {
+        const r = gate(['123', SHA], { rollup: [...GREEN, check] });
+        expect(r.status).toBe(0);
+        expect(r.merges).toEqual([MERGE_ARGV]);
+        expect(r.stderr).toContain(`advisory check android-compile is ${word}; not blocking`);
+      });
+      it('stays advisory on a PR that needs ios-compile, which still counts', () => {
+        const files = { changedFiles: 1, files: [{ path: 'ios/HealthRoadmap/App/RootView.swift' }] };
+        const env = { GIT_DIFF: 'ios/HealthRoadmap/App/RootView.swift' };
+        const ios = (c: string) => cr('ios-compile', c, 'COMPLETED', 'iOS compile');
+        expect(gate(['123', SHA], { files, rollup: [...GREEN, ios('SUCCESS'), android('FAILURE')] }, env).status).toBe(0);
+        expect(gate(['123', SHA], { files, rollup: [...GREEN, ios('FAILURE'), android('SUCCESS')] }, env).status).toBe(9);
+      });
+      it('a name that only contains it still counts, and alone it is no check', () => {
+        expect(gate(['123', SHA], { rollup: [...GREEN, cr('android-compile-extra', 'FAILURE')] }).status).toBe(9);
+        expect(gate(['123', SHA], { rollup: [android('SUCCESS')] }).status).toBe(7);
+      });
+    });
     describe('US-64 AC43: ios-compile is required when the PR changes what it builds (2026-11-27)', () => {
       const ios = (c: string | null, s = 'COMPLETED') => cr('ios-compile', c, s, 'iOS compile');
       const swift = (path = 'ios/HealthRoadmapTests/FooTests.swift') =>
