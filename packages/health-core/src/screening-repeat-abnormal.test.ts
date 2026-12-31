@@ -152,7 +152,7 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       const added = recordScreeningTest(done, test('2026-12'), at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
       for (const f of [gone, join(gone, added), join(added, gone)]) {
         counts(f);
-        expect(due(f)).toEqual(status === 'scheduled' ? ['2026-04-01'] : id === 'breast' ? [] : ['2027-01-01']);
+        expect(due(f)).toEqual([status === 'completed' ? '2027-01-01' : '2026-04-01']); // 12 or 3 months after January 2026.
       }
       open(recordScreeningTest(gone, test('2026-11'), at(7)), '2026-11');
       const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', status]); // The first test added on the sheet too.
@@ -190,7 +190,7 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     });
     it('after an undo the iPhone reminder and read_record keep the first test\'s own answer too', () => {
       const added = recordScreeningTest(done, test('2026-12'), at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
-      expect(due(gone, recordReminderSchedule)).toEqual(status === 'completed' && id !== 'breast' ? ['2027-01-01'] : []);
+      expect(due(gone, recordReminderSchedule)).toEqual(status === 'completed' ? ['2027-01-01'] : []); // 12 months after January 2026.
       expect(JSON.parse(callTool('read_record', {}, { file: gone, now: NOW.toISOString() }).text!).screenings).toMatchObject({ [`${id}FollowupStatus`]: status });
     });
     it('a later test of another screening, removed, is no undo here', () => {

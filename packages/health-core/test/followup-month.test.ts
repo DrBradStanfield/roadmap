@@ -57,7 +57,6 @@ const mine = (id: Id, f: RoadmapFile, day: string) => own(id, computeRecordPlan(
 const email = (id: Id, f: RoadmapFile, day = '2026-12-20') => computeReminderSchedule(f, new Date(`${day}T12:00:00Z`)).filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt);
 const phoneDue = (id: Id, f: RoadmapFile) => phoneReminders(f, new Date('2026-12-20T12:00:00Z')).upcoming.filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt);
 
-const undatedReminder = (id: Id) => id === 'breast' ? [] : ['2027-06-01'];
 const BREAST = "[attention] Add your breast follow-up date: You've marked your breast follow-up as done. Add the month it was done to see when your next screening is due.";
 const CERVICAL = "[attention] Add your colposcopy date: You've marked your colposcopy as done. Add the month it was done to see when your next screening is due.";
 const LUNG = "[attention] Add your follow-up scan date: You've marked your follow-up scan as done. Add the month it was done to see when your next screening is due.";
@@ -76,12 +75,12 @@ const followed = (id: Id, key: string, method: string, sex: 'female' | 'male', b
 describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 2026, its follow-up "Completed" with no month', (id, key, method, sex, born, card, onMyHealth) => {
   // US-13 AC6a: no cervical letter is taken over an abnormal result, and after a follow-up in May 2025 a two-yearly mammogram is due in May 2027.
   const ways = Object.keys(WAYS).filter((way) => way !== 'an uploaded letter' || ['annual', 'annual_ldct'].includes(method));
-  it.each(ways)('by %s: every reader asks for the month, and only cervical and lung keep the June 2027 reminder', (way) => {
+  it.each(ways)('by %s: every reader asks for the month, and the reminder is June 2027', (way) => {
     const file = WAYS[way](followed(id, key, method, sex, born), id, method), here = onMyHealth ? [card] : [];
     expect(inputs(file)).toMatchObject({ [`${id}Result`]: 'abnormal', [`${id}FollowupStatus`]: 'completed' });
     for (const day of ['2026-12-20', '2027-06-15', '2033-01-05']) {
       const now = `${day}T12:00:00.000Z`, extras = visitExtras(file, new Date(now)), said: string[] = [];
-      expect([full(id, file, day), mine(id, file, day), email(id, file, day)], day).toEqual([[card], here, undatedReminder(id)]);
+      expect([full(id, file, day), mine(id, file, day), email(id, file, day)], day).toEqual([[card], here, ['2027-06-01']]);
       const [plan, record] = (['get_plan', 'read_record'] as const).map((tool) => callTool(tool, {}, { file, now }));
       expect(own(id, JSON.parse(plan.text).suggestions)).toEqual([card]);
       expect(JSON.parse(record.text).screenings[`${id}FollowupDate`] ?? '').toBe('');
@@ -96,7 +95,7 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
       }
       for (const printed of said) expect([printed.includes(card.slice(12).split(':')[0]), /up to date|overdue/i.test(printed)]).toEqual([onMyHealth, false]);
     }
-    expect(phoneDue(id, file)).toEqual(undatedReminder(id));
+    expect(phoneDue(id, file)).toEqual(['2027-06-01']);
   });
 
   it('US-73 AC30 excludes a new abnormal result awaiting its own follow-up', () => {
@@ -114,13 +113,8 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
   it('the month, a later normal result, "Not having it" and an erase each end the card, and the reminder moves', () => {
     const dated = web(asked, 12, [[`${id}_followup_date`, '2026-08']]);
     expect(cards(dated).every((c) => c.startsWith('[info]') && c.endsWith('up to date'))).toBe(true);
-    // 12 months after the follow-up (24 for a two-yearly mammogram), capped at the routine date for cervical only.
-    expect(email(id, dated)).toEqual([{ annual: '2027-08-01', biennial: '2028-08-01', hpv_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-08-01' }[method]]);
-    if (id === 'breast') {
-      const cleared = web(dated, 13, [['breast_followup_date', '']]);
-      expect([full(id, cleared, '2026-12-20'), mine(id, cleared, '2026-12-20'), email(id, cleared), phoneDue(id, cleared)])
-        .toEqual([[BREAST], [BREAST], [], []]);
-    }
+    // 12 months after the follow-up (24 for a two-yearly mammogram), or the routine date when that comes first.
+    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-06-01' }[method]]);
     const normal = web(asked, 12, [[`${id}_last_date`, '2026-11'], [`${id}_result`, 'normal']]);
     expect(cards(normal).join()).not.toMatch(/Add your/);
     expect(email(id, normal)).toEqual([{ annual: '2027-11-01', biennial: '2028-11-01', hpv_every_5yr: '2031-11-01', pap_every_3yr: '2029-11-01', other: '2027-11-01', annual_ldct: '2027-11-01' }[method]]);
@@ -147,13 +141,13 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
 describe.each(CASES)('US-07 AC1j (viii), a time that cannot be trusted: %s on %s %s, "Completed" with no month', (id, key, method, sex, born, card, onMyHealth) => {
   const first = [...FIRST(id, key, method).slice(0, 3)].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born)); // March 2025, abnormal.
   const asks = (file: RoadmapFile) => {
-    expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file)]).toEqual([[card], onMyHealth ? [card] : [], undatedReminder(id)]);
+    expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file)]).toEqual([[card], onMyHealth ? [card] : [], ['2027-06-01']]); // 12 months after June 2026.
     const plan = own(id, JSON.parse(callTool('get_plan', {}, { file, now: '2026-12-20T12:00:00.000Z' }).text!).suggestions);
     const pages = screenCallers('2026-12-20T12:00:00.000Z', 'd').map(({ draw }) => draw(JSON.stringify(file))); // The web page and the iPhone engine.
     const printed = pages.map((page) => buildVisitReport(page, visitExtras(file, new Date('2026-12-20T12:00:00Z'))));
     expect(plan).toEqual([card]);
     for (const text of [...pages, ...printed].map((x) => JSON.stringify(x))) expect([text.includes(card.split('] ')[1].split(':')[0]), /(Mammogram|Breast screening|Cervical screening|Lung screening) (up to date|overdue)/.test(text)]).toEqual([onMyHealth, false]);
-    expect(phoneDue(id, file)).toEqual(undatedReminder(id));
+    expect(phoneDue(id, file)).toEqual(['2027-06-01']);
   };
   it('(a) no times at all, saved by an app from before September 2026: the month card', () => {
     const { fieldStamps: _, ...bare } = web(web(first, 10, second(id)), 11, completed(id)).screenings;
@@ -233,7 +227,7 @@ it.each([['breast', 'breast_frequency', 'annual', 'female', 1970, BREAST], ['lun
 it('US-07 AC1n: a first abnormal result\'s follow-up asks for its month in the same way', () => {
   const first = (id: Id, key: string, method: string, f: RoadmapFile) => FIRST(id, key, method).slice(0, 4).reduce((g, [k, v], i) => saveRecordScreening(g, k, v, at(2 + i)), f);
   const breast = first('breast', 'breast_frequency', 'biennial', person('female', 1970)), junk = { ...breast, screenings: { ...breast.screenings, breastFollowupDate: '2026-13' } };
-  for (const file of [breast, junk]) expect([full('breast', file, '2026-12-20'), mine('breast', file, '2026-12-20'), email('breast', file)]).toEqual([[BREAST], [BREAST], []]);
+  for (const file of [breast, junk]) expect([full('breast', file, '2026-12-20'), mine('breast', file, '2026-12-20'), email('breast', file)]).toEqual([[BREAST], [BREAST], ['2026-03-01']]);
 });
 
 it.each<[string, Id, string, string, 'female' | 'male', number, string, string]>([

@@ -3,7 +3,7 @@
 // Organize (status unset or not_organized): due at the last screening's month,
 // which has passed, so the next daily email carries it. Scheduled: a check-in
 // 3 months after the last screening, even once that has passed. Completed:
-// unchanged (the post-follow-up interval). A completed mammogram follow-up needs a month.
+// unchanged (the post-follow-up interval). Never later than the routine date.
 // Neither date depends on today, so the phone's repeat days never move.
 import { describe, it, expect } from 'vitest';
 import { computeNextDueDates, computeReminderSchedule, followupKinds } from './reminder-schedule';
@@ -75,7 +75,7 @@ describe('US-17 AC15: follow-up reminders follow the follow-up card', () => {
     else expect(due).toBe(routine);
   });
 
-  it.each(CASES)('%s: is never later than the routine date, while follow-up is open', (category, sex, age, s, routine) => {
+  it.each(CASES)('%s: is never later than the routine date, in any follow-up state', (category, sex, age, s, routine) => {
     for (const status of [undefined, 'not_organized', 'scheduled']) {
       const due = dueOf(sex, age, withFollowup(category, s, status), category)!;
       expect(due <= routine).toBe(true);
@@ -91,11 +91,11 @@ describe('US-17 AC15: follow-up reminders follow the follow-up card', () => {
     expect(dueOf('female', 60, scan, 'screening_dexa')).toBe(due);
   });
 
-  it('no reminder for a completed colorectal or breast follow-up until dated (US-07 AC1j, AC1n)', () => {
+  it('a completed follow-up with no date: the routine date, except colorectal, which has none until dated (US-07 AC1j)', () => {
     const s: ScreeningInputs = { colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2026-09', colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed' };
     expect(dueOf('male', 60, s, 'screening_colorectal')).toBeUndefined();
     const breast: ScreeningInputs = { breastFrequency: 'annual', breastLastDate: '2026-09', breastResult: 'abnormal', breastFollowupStatus: 'completed' };
-    expect(dueOf('female', 60, breast, 'screening_breast')).toBeUndefined();
+    expect(dueOf('female', 60, breast, 'screening_breast')).toBe('2027-09-01');
   });
 
   it('lung below 20 pack-years (AC1f) and past 80 (AC1g): organize at the last CT, scheduled at 3 months, completed 12 months after the follow-up', () => {
