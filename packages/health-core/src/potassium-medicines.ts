@@ -1,6 +1,4 @@
-// Must match the classes in the fiber drink's warning (us-product-cards.ts).
-// Read only to leave the fiber drink out of the suggested supplement list.
-// No class, card, suggestion or text a person sees comes from this table.
+// Match the classes in the us-product-cards.ts warning. Use them only to omit the fiber drink.
 import { medicationList } from './health-records-medications';
 import { word } from './medication-recognition';
 import type { RoadmapFile } from './roadmap-file';

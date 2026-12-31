@@ -15,7 +15,6 @@ export interface MoveClash { moving: ClinicalRow; held: ClinicalRow }
 export type MoveKeep = Record<string, 'moving' | 'held'>;
 
 export interface MovePlan {
-  /** `YYYY-MM-DD`. */
   to: string;
   /** All active blood tests on `from`, including PSA. Never a vital. */
   rows: ClinicalRow[];

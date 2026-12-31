@@ -6,7 +6,6 @@ export const CHAT_MEDS_UNREADABLE = 'The chat\'s medication change could not be 
 
 export type ChatEditPart = 'medications' | 'review';
 export interface ChatEditRefusal { part: ChatEditPart; words: string }
-// Invalid entry kinds, or 'list' for an unreadable list.
 type Invalid = ReadonlyArray<string>;
 
 const PART_OF: Record<string, ChatEditPart | undefined> = { medication: 'medications', field: 'review', profile: 'review' };

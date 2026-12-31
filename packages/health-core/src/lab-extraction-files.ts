@@ -79,7 +79,6 @@ function keepEnd(text: string, n: number): string {
 
 const JUNK_PATTERNS = ['__macosx/', '.ds_store', 'thumbs.db'];
 
-/** Excludes macOS/Windows archive junk and dotfiles at any depth. */
 export function isImportableEntryName(name: string, extensions: readonly string[] = IMPORTABLE_EXTENSIONS): boolean {
   const lower = name.toLowerCase();
   if (JUNK_PATTERNS.some((pattern) => lower.includes(pattern))) return false;

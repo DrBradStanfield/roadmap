@@ -58,7 +58,11 @@ const blog = blogs.find((b) => b.handle === 'guides');
 if (!blog) throw new Error('no blog with handle "guides" on this store');
 console.log(`blog "guides" id ${blog.id}`);
 
-const files = readdirSync(guidesDir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
+const guides = readdirSync(guidesDir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
+const named = process.argv.slice(2).filter((a) => a !== '--publish');
+const unknown = named.filter((a) => !guides.includes(a));
+if (unknown.length) throw new Error(`no guide called ${unknown.join(', ')} in docs/guides`);
+const files = named.length ? guides.filter((f) => named.includes(f)) : guides;
 let differing = 0;
 for (const file of files) {
   const mdPath = new URL(file, guidesDir).pathname;

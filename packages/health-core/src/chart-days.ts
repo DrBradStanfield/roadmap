@@ -54,7 +54,6 @@ function dayOfMonth(year: number, month: number, day: number): string {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
 }
 
-/** `last` is the day of the newest value. */
 export function chartRangeStart(range: ChartRangeKey, last: string): string {
   const [y, m, d] = last.split('-').map(Number);
   if (range === 'W') return new Date(Date.UTC(y, m - 1, d - 6)).toISOString().slice(0, 10);

@@ -1,4 +1,4 @@
-// US-64 AC23: a production file over 500 lines never grows (Brad 2026-11-09, CLAUDE.md "File budgets").
+// US-64 AC23: a production file over 500 lines never grows (Brad 2026-11-09).
 // Only growth fails; a file that shrank keeps its entry until someone tightens it by hand (Brad 2026-11-28).
 import { readCode } from '../tests/source-code.mjs';
 import { existsSync, readFileSync } from 'node:fs';

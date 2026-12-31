@@ -30,7 +30,6 @@ export interface HealthInputs {
   labEgfrOutdated?: true;
   // Stored as 1=si, 2=conventional in DB.
   unitSystem?: 'si' | 'conventional';
-  // Absent if unanswered.
   alcohol?: AlcoholAnswer;
   // Fields printed as limits hold the plan's representative when the limit decides, else nothing.
   limits?: InputLimits;
@@ -114,7 +113,7 @@ export type ScreeningFollowupStatus = 'not_organized' | 'scheduled' | 'completed
 // Date fields use YYYY-MM (month precision).
 export interface ScreeningInputs {
   colorectalMethod?: 'fit_annual' | 'colonoscopy_10yr' | 'other' | 'not_yet_started';
-  colorectalLastDate?: string; // YYYY-MM
+  colorectalLastDate?: string;
   colorectalResult?: ScreeningResult;
   colorectalFollowupStatus?: ScreeningFollowupStatus;
   colorectalFollowupDate?: string; // YYYY-MM
@@ -153,10 +152,10 @@ export interface ScreeningInputs {
   endometrialAbnormalBleeding?: 'no' | 'yes_reported' | 'yes_need_to_report';
 
   dexaScreening?: 'dexa_scan' | 'not_yet_started';
-  dexaLastDate?: string; // YYYY-MM
+  dexaLastDate?: string;
   dexaResult?: 'normal' | 'osteopenia' | 'osteoporosis' | 'awaiting';
   dexaFollowupStatus?: ScreeningFollowupStatus;
-  dexaFollowupDate?: string; // YYYY-MM
+  dexaFollowupDate?: string;
 }
 
 export { SCREENING_INTERVALS, getScreeningNextDueDate } from './followup-due';

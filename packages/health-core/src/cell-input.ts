@@ -72,7 +72,6 @@ export function shownValue(at: OfferedValue, edit: number | undefined, unit: Cel
   }
   const metric = at.value.metric;
   const current = edit ?? at.value.valueSI;
-  // Remove only the float noise a unit round trip leaves.
   const number = edit === undefined || editUnit !== unit ? cellNumber(metric, current, unit, comparator) : String(Number(cellFromSI(metric, edit, unit).toPrecision(12)));
   return { text: withComparator(number, comparator), number, unit: cellLabel(metric, unit), current, cell: { metric, unit } };
 }

@@ -197,6 +197,7 @@ struct MyData: Decodable, Equatable, Sendable {
     var alcoholAnswers: Lenient<AlcoholAnswers>?
     var planRows: Lenient<PhonePlanRows>?
     var topicLabels: Lenient<[TopicLabel]>?
+    var whtr: Lenient<MyDataRow>?
 }
 
 struct MyDataProfile: Decodable, Equatable, Sendable {
@@ -220,18 +221,6 @@ struct MyDataRow: Decodable, Hashable, Sendable {
     var target: String?
     var previous: String?
     var series: String?
-}
-
-struct PhonePlanRows: Decodable, Equatable, Sendable {
-    var weightTarget: String?
-    let cholesterol: [String]
-    var nonHdlOpens: String?
-    var egfrOpens: String?
-    var egfrHides: String?
-    var egfrOnPage: Lenient<String>?
-    let tilePages: [String: [String]]
-    var listsPsa: Lenient<Bool>?
-    var offersPsa: Lenient<Bool>?
 }
 
 struct PlacedSuggestions: Decodable, Equatable, Sendable {
@@ -306,6 +295,7 @@ struct ScreenAnswer: Decodable, Equatable, Sendable {
     let plan: ScreenPlan
     var movedRecord: String?
     var erase: String?
+    var layout: Lenient<HealthLayout>?
 }
 
 struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {

@@ -2,7 +2,6 @@ import { supplementNameCut, supplementNameKey } from './input-form';
 import { parseLocalisedNumber } from './parseNumber';
 import { isTypedSupplementDoseAllowed } from './supplement-dose';
 
-// A null dose means no dose.
 export type DoseSave = { kind: 'send'; dose: number | null } | { kind: 'refused' };
 
 // Never check or rewrite an unchanged stored dose. `shown` is the text the box was filled with.
