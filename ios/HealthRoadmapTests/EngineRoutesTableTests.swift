@@ -4,7 +4,7 @@ import XCTest
 
 final class EngineRoutesTableTests: XCTestCase {
     private let checkedCounts = ["routes": 10, "drives": 24]
-    static let tableSHA256 = "2d9792e503ff5be9c4727e5c28ce7525013403b37761dde40a2807427b719796"
+    static let tableSHA256 = "833bcb7c84af26230e706b1847da096311c29f00d809bb9bb92c758577af44a1"
 
     private func table() throws -> [String: Any] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "engine-routes-cases", withExtension: "json"),
