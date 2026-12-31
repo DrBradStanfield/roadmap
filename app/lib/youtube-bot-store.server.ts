@@ -323,7 +323,6 @@ export async function persistYouTubeTurn(p: {
       reduced: outcome.reduced,
       routerResult: outcome.routerResult,
       classification: outcome.classification ?? 'ERROR',
-      routerSkipped: outcome.routerSkipped ?? false,
       isFallback: outcome.isFallback ?? false,
       failureMode: outcome.failureMode,
     }));

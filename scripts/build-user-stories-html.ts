@@ -4,6 +4,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { escapeHtml as esc } from '../tools/escape-html.mjs';
 import { readStories } from '../tools/stories.mjs';
+import { safeHref } from './build-master-html.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Prefix for relative links. HTML-escape once where set.
@@ -18,9 +19,9 @@ function inline(s: string): string {
       // Pages shares an origin with the app, its stored record and keys. Allow only safe schemes.
       // Browsers strip leading control characters before parsing a scheme, so reject any.
       if (/[\x00-\x1f\x7f]/.test(href)) return text;
-      const scheme = href.match(/^([a-z][a-z0-9+.-]*):/i)?.[1].toLowerCase();
-      if (scheme && !['http', 'https', 'mailto'].includes(scheme)) return text;
-      const url = linkBase && !scheme && !/^[#/]/.test(href) ? linkBase + href : href;
+      const relative = !/^([a-z][a-z0-9+.-]*:|[#/\\])/i.test(href);
+      if (!relative && !safeHref(href)) return text;
+      const url = relative ? linkBase + href : href;
       return `<a href="${url}">${text}</a>`; // href and linkBase are both escaped, quotes included
     });
 }

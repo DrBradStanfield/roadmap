@@ -62,7 +62,7 @@ async function list(port: UploadPort, run: number, id: string): Promise<void> {
   held.delete(id);
   const members = entries.map(({ name, entry, bytes }, i) => {
     held.set(`${id}/${i}`, { entry });
-    return { id: `${id}/${i}`, name, bytes: bytes ?? 0 }; // Missing ZIP entry size is checked after inflation in readPages.
+    return { id: `${id}/${i}`, name, bytes: bytes ?? 0 }; // A missing ZIP entry size is checked when the member is opened.
   });
   port.send({ type: 'listed', run, zip: id, members });
 }
@@ -72,15 +72,17 @@ async function hash(port: UploadPort, run: number, id: string): Promise<void> {
   const f = still(port, run, id, 'hashing');
   const h = port.held().files.get(id);
   if (!f || !h) return;
-  let digest: string;
+  let digest = '';
   try {
     // Do not cache inflated blobs here. Waiting entries do not count against conversion slots.
-    digest = await sha256Blob(h.file ?? await h.entry!.async('blob'));
+    const bytes = h.file ?? await h.entry!.async('blob');
+    // Over the size limit there is no hash, and convert gives the reason.
+    if (bytes) digest = await sha256Blob(bytes);
   } catch {
     if (still(port, run, id, 'hashing')) port.send({ type: 'hashFailed', run, id });
     return;
   }
-  if (still(port, run, id, 'hashing')) port.send({ type: 'hashed', run, id, hash: digest, known: knownOnWeb(port.held(), digest) });
+  if (still(port, run, id, 'hashing')) port.send({ type: 'hashed', run, id, hash: digest, known: digest ? knownOnWeb(port.held(), digest) : null });
 }
 
 async function convert(port: UploadPort, run: number, id: string): Promise<void> {
@@ -90,8 +92,13 @@ async function convert(port: UploadPort, run: number, id: string): Promise<void>
   if (!upload || !f || !(h?.file || h?.entry)) return;
   let file: File;
   try {
+    const bytes = h.file ?? await h.entry!.async('blob');
+    if (!bytes) {
+      h.note = { name: fileNameOf(f), reason: 'tooLarge' };
+      throw new Error('Over the size limit');
+    }
     // Keep the File with its result for the archive.
-    file = h.file ??= new File([await h.entry!.async('blob')], shortName(f.name));
+    file = h.file ??= new File([bytes], shortName(f.name));
   } catch {
     if (still(port, run, id, 'converting')) port.send({ type: 'convertFailed', run, id, reason: 'unreadable' });
     return;

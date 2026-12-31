@@ -19,6 +19,7 @@ import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -54,6 +55,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     val questions get() = QuestionEngine(engine)
 
+    val values get() = ValueEngine(engine)
+
     /** `seen` is what the sheet showed as it opened. */
     suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = change { record ->
         val first = put(edit, seen, record)
@@ -83,9 +86,9 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         }
     }
 
-    /** Shows one test in `system` on this phone only. Null goes back to the record's units. */
-    suspend fun chooseUnits(metric: String, system: String?): SaveResult = change { record ->
-        val choices = if (system == null) record.choices - metric else record.choices + (metric to system)
+    /** Shows one test in `system`, "si" or "conventional", on this phone only. The record's own is no choice, so the test follows the record again. */
+    suspend fun chooseUnits(metric: String, system: String): SaveResult = change { record ->
+        val choices = if (system == record.health.screen.myData.unitSystem) record.choices - metric else record.choices + (metric to system)
         val drawn = draw(record.text, choices)
         if (drawn !is Landed || !file.keepUnitChoices(Json.encodeToString(choices))) return@change SaveResult.NotSaved()
         send(drawn)
@@ -237,3 +240,5 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val DID_NOT_LOAD = CannotOpen(Closed(Why.DidNotLoad))
     }
 }
+
+val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record
