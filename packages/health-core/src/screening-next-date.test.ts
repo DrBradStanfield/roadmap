@@ -89,3 +89,21 @@ it.each([
   expect(box).toMatchObject({ ticked: true, date: '2026-12-10', result: 'normal' });
   if (box && 'key' in box) expect(writeScreeningDates(file, [box], stamp).written).toBe(1);
 });
+
+it.each([
+  ['2025-09', '2026-09', '2026-09-05', false],
+  ['2025-06', '2026-10', '2026-07-05', false],
+  ['2025-09', '2026-09', '2026-10-05', true],
+] as const)('US-13 AC6a: mammogram %s, follow-up %s: a letter from %s updates the screening: %s', (last, done, day, offered) => {
+  const stamp = now.toISOString();
+  const empty = createEmptyFile({ deviceId: 'synthetic', now: stamp });
+  const file: RoadmapFile = {
+    ...empty, profile: { ...empty.profile, sex: 'female', birthYear: 1964, birthMonth: 1, heightCm: 170 },
+    screenings: { ...empty.screenings, ...choices.breast, breastLastDate: last, breastResult: 'abnormal', breastFollowupStatus: 'completed', breastFollowupDate: done },
+  };
+  for (const result of ['normal', 'abnormal'] as const) {
+    const box = screeningBox({ screeningType: 'breast', scanType: 'mammogram' }, { title: 'Scan', day, month: null }, undefined, undefined, { age: 62, sex: 'female' }, file, stamp, result);
+    if (offered) expect(box).toMatchObject({ date: day });
+    else expect(box).toHaveProperty('line');
+  }
+});

@@ -95,7 +95,8 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
   const s = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), at);
   const after = followupCardDue(r.id, method, result, status, screeningDate(done), s)
     ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
-  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
+  // The follow-up's own report is not the next screening, even when that is already due.
+  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7) && date.slice(0, 7) > (screeningDate(done) ?? '').slice(0, 7);
 }
 
 // While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing.
