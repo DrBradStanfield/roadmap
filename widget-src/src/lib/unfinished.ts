@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY } from './browser-keys';
+import { OWN_SCREEN } from './host-page';
 import { safeGetItem } from './storage';
 
 const places = new Set<() => boolean>();
@@ -8,7 +9,7 @@ const places = new Set<() => boolean>();
 export function hasUnfinished(): boolean {
   return [...places].some((holds) => holds())
     || (safeGetItem(BT_TIMELINE_DRAFT_KEY) ?? safeGetItem(VITALS_DRAFT_KEY)) !== null // the tables' own, another tab's too
-    || document.querySelector('[aria-invalid="true"]') !== null; // text a box could not take
+    || [...document.querySelectorAll('[aria-invalid="true"]')].some((box) => box.closest(OWN_SCREEN)); // text a box of ours could not take
 }
 
 /** Each place that holds input before the record does joins with its own answer. */

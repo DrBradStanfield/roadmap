@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 /** US-09 AC89a: log off is offered wherever a cloud is chosen, and asks about input the record does not hold. */
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { AddLabTest } from '../src/components/AddLabTest';
@@ -9,13 +11,15 @@ import { useListSaves } from '../src/hooks/useListSaves';
 import { useProfileSave } from '../src/hooks/useProfileSave';
 import { useUploadFlow } from '../src/hooks/useUploadFlow';
 import { BACKEND_KEY, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY } from '../src/lib/browser-keys';
+import { HOST_ROOT, OWN_SCREEN } from '../src/lib/host-page';
 import { noteCloudPage } from '../src/lib/storage';
 import { hasUnfinished } from '../src/lib/unfinished';
 import { useMatrixDraft } from '../src/lib/useMatrixDraft';
 import { useValuePage } from '../src/lib/useValuePage';
 import type { Backend } from './connect';
-import { openAboutYou } from '../src/testing/health-tool-harness';
+import { openAboutYou, showTables } from '../src/testing/health-tool-harness';
 import { openSettings } from '../src/testing/settings';
+import { readCode } from '../../tests/source-code.mjs';
 import { button, click, CLOUDS, freshBrowser, inCloud, NAME, backendOf, openPage, putAway, record, reload, says, server, settle } from './log-off.test-helpers';
 
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn(), captureMessage: vi.fn() }, initSentry: vi.fn() }));
@@ -58,7 +62,8 @@ describe('US-09 AC89a: each place that holds input before the record does', () =
     ...(['weightKg', 'psa'] as const).map((field): [string, () => void] => [`${field} on the form`, () => { const inputs = { [field]: 3 }; renderHook(() => useProfileSave({ inputs, inputsRef: { current: inputs }, setInputs: noop, loaded: false, onSettled: noop, writeRefused: noop, units: { pending: () => undefined, saved: noop } })); }]),
     ['a chat question being answered', () => { server.mode = 'silent'; const { result } = renderHook(() => useChatState({ isLoggedIn: true })); act(() => result.current.actions.handleInputChange('why?')); act(() => void result.current.actions.handleSend()); expect(result.current.state).toMatchObject({ inputText: '', isLocalSender: true }); }],
     ['a question in the chat box', () => { const { result } = renderHook(() => useChatState({ isLoggedIn: true })); act(() => result.current.actions.handleInputChange('why?')); }],
-    ['text a box refused', () => { render(<input aria-invalid />); }],
+    ['text a box on the page refused', () => { render(<div id={HOST_ROOT.tool}><input aria-invalid /></div>); }],
+    ['text a box in a dialog of ours refused', () => { render(<dialog data-clarity-mask="true"><input aria-invalid /></dialog>); }],
   ])('%s', (_name, hold) => {
     expect(hasUnfinished()).toBe(false);
     hold();
@@ -131,6 +136,75 @@ it.each(CLOUDS)('US-09 AC89a: on %s, a form filled in and saved logs off with no
   expect(says()).toEqual([]);
   expect(reload).toHaveBeenCalledTimes(1);
   expect([heights(), inCloud()]).toEqual([171, '91']);
+});
+
+describe('US-09 AC89a: a box in error counts only on our own screens', () => {
+  const ROOT = join(__dirname, '..');
+  const sources = ['src', 'standalone'].flatMap((dir) => readdirSync(join(ROOT, dir), { recursive: true }).map((file) => `${dir}/${file}`))
+    .filter((file) => file.endsWith('.tsx') && !/\.test|\/testing\//.test(file)).map((file) => ({ file, code: readCode(join(ROOT, file)) }));
+  const files = (pattern: RegExp) => sources.filter(({ code }) => pattern.test(code)).map(({ file }) => file).sort();
+
+  it('every place that can put a box in error is known', () => {
+    expect(files(/aria-invalid'?\s*[=:]/)).toEqual([
+      // Drawn in place, inside the tool's root. The sheets' native dialogs too.
+      ...['AddLabTest', 'BpInputCell', 'HeightField', 'NumericInputCell', 'PlanPdf', 'RecordSheets', 'SupplementsSection'].map((name) => `src/components/${name}.tsx`),
+      'src/components/UploadListRow.tsx', // the upload window's portal
+      'src/components/ValuePage.tsx', 'src/components/form-kit.tsx',
+      'src/widgets/BloodPressure.tsx', 'src/widgets/WaistToHeight.tsx', // their theme blocks write the mask
+    ]);
+  });
+
+  it('every portal to the body carries the mark, or holds no such box', () => {
+    const portals = sources.filter(({ code }) => /createPortal\(/.test(code) && /document\.body/.test(code));
+    expect(portals.length).toBeGreaterThan(6);
+    expect(portals.filter(({ code }) => !code.includes('data-clarity-mask="true"')).map(({ file }) => file).sort()).toEqual([
+      'src/components/FloatingChat.tsx', // its ChatSection carries the mark
+      'src/components/FloatingUploadIndicator.tsx', 'standalone/backend-picker.tsx', // no box here is ever put in error
+    ]);
+  });
+
+  it.each([['a computer', true], ['a phone', false]])('every box the whole page puts in error is on our own screen, on %s, with no root id', async (_name, wide) => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('min-width') === wide, media: q, addEventListener() {}, removeEventListener() {} }));
+    server.put('health-roadmap.json', JSON.stringify(record()));
+    await openPage('dropbox', wholePage);
+    await settle();
+    const refused = new Set<string>();
+    const sweep = () => {
+      for (const box of document.querySelectorAll<HTMLInputElement>('input:not([type]), input[type="text"]')) {
+        fireEvent.change(box, { target: { value: '99999' } });
+        fireEvent.blur(box);
+        for (const bad of document.querySelectorAll('[aria-invalid="true"]')) {
+          refused.add(bad.id || bad.className);
+          expect(bad.closest(OWN_SCREEN), bad.outerHTML).not.toBeNull();
+        }
+      }
+    };
+    expect(document.getElementById(HOST_ROOT.tool)).toBeNull();
+    sweep();
+    openAboutYou();
+    showTables();
+    sweep();
+    expect([...refused]).toEqual(expect.arrayContaining(['heightCm', 'weightKg']));
+    expect((await import('../src/lib/unfinished')).hasUnfinished()).toBe(true);
+  });
+
+  it.each([
+    ['on the page', '<form class="newsletter"><input type="email" aria-invalid="true"></form>'],
+    ['in a dialog', '<dialog open><form class="newsletter"><input type="email" aria-invalid="true"></form></dialog>'],
+  ])("the shop theme's newsletter box in error %s brings no question", async (_name, html) => {
+    const theme = document.createElement('div');
+    theme.innerHTML = html;
+    document.body.append(theme);
+    try {
+      const page = await openPage('dropbox', wholePage);
+      await settle();
+      await page.logOff();
+      await settle();
+      expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+      expect(says()).toEqual([]);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally { theme.remove(); }
+  });
 });
 
 describe('US-09 AC89a: the panel of a cloud this page cannot use has its own log off', () => {
