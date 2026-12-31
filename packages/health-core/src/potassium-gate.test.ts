@@ -53,6 +53,7 @@ describe('US-07 AC39: the newest saved potassium', () => {
     ['"Potassium, serum" 5.8', [potassium(5.8, undefined, { metricName: 'Potassium, serum' })], false],
     ['"Plasma potassium (K+)" 5.8', [potassium(5.8, undefined, { metricName: 'Plasma potassium (K+)' })], false],
     ['"Potassium Level" 5.8', [potassium(5.8, undefined, { metricName: 'Potassium Level' })], false],
+    ['"Whole blood potassium" 5.8', [potassium(5.8, undefined, { metricName: 'Whole blood potassium' })], false],
     ['a urine potassium of 60', [potassium(60, undefined, { metricName: 'Urine potassium' })], true],
     ['a sodium of 140', [potassium(140, undefined, { metricName: 'Sodium' })], true],
   ] as const)('%s', (_name, rows, shown) => {
