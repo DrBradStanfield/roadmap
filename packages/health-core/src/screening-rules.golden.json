@@ -2192,9 +2192,9 @@
   "C047": "screening-breast-date [attention] Add the date of your last mammogram :: You've chosen how you screen, but not when you last did it. Add the month of your last mammogram to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
   "C048": "screening-breast-followup [urgent] Organize diagnostic imaging/biopsy :: Your screening showed a abnormal mammogram. Please organize a diagnostic imaging/biopsy with your doctor.",
   "C049": "screening-breast-followup [attention] Add your breast follow-up date :: You've marked your breast follow-up as done. Add the month it was done to see when your next screening is due.",
-  "C050": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Jul 2027.",
+  "C050": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Apr 2027.",
   "C051": "screening-breast-upcoming [info] Mammogram up to date :: Next mammogram due Apr 2028.",
-  "C052": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Jul 2028.",
+  "C052": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Apr 2028.",
   "C053": "screening-cervical-date [attention] Add the date of your last HPV test :: You've chosen how you screen, but not when you last did it. Add the month of your last HPV test to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
   "C054": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a HPV positive result. Please organize a colposcopy with your doctor.",
   "C055": "screening-cervical-followup [info] Cervical follow-up scheduled :: Your colposcopy is scheduled. Keep your appointment.",
@@ -16329,7 +16329,7 @@
     "C020"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F061"
   },
@@ -16405,7 +16405,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01"
    ],
    "followups": [
@@ -16620,7 +16620,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F077"
   },
@@ -16714,7 +16714,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -16871,7 +16871,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -16936,7 +16936,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -17106,7 +17106,7 @@
     "C020"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F061"
   },
@@ -17182,7 +17182,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01"
    ],
    "followups": [
@@ -17397,7 +17397,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F077"
   },
@@ -17491,7 +17491,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -17648,7 +17648,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -17713,7 +17713,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -17883,7 +17883,7 @@
     "C020"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F061"
   },
@@ -17959,7 +17959,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01"
    ],
    "followups": [
@@ -18174,7 +18174,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F105"
   },
@@ -18268,7 +18268,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -18425,7 +18425,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -18490,7 +18490,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -18674,7 +18674,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F118"
   },
@@ -18757,7 +18757,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -18973,7 +18973,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F105"
   },
@@ -19067,7 +19067,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -19224,7 +19224,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -19289,7 +19289,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -19473,7 +19473,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F118"
   },
@@ -19556,7 +19556,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -19772,7 +19772,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F105"
   },
@@ -19866,7 +19866,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -20023,7 +20023,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -20088,7 +20088,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -20272,7 +20272,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F118"
   },
@@ -20355,7 +20355,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -20557,7 +20557,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F137"
   },
@@ -20644,7 +20644,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -20801,7 +20801,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -20866,7 +20866,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -21050,7 +21050,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F118"
   },
@@ -21133,7 +21133,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -21335,7 +21335,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F137"
   },
@@ -21422,7 +21422,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -21579,7 +21579,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -21644,7 +21644,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -21828,7 +21828,7 @@
     "C033"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F150"
   },
@@ -21907,7 +21907,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -22109,7 +22109,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F137"
   },
@@ -22196,7 +22196,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -22353,7 +22353,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -22418,7 +22418,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -22602,7 +22602,7 @@
     "C033"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F150"
   },
@@ -22680,7 +22680,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -22881,7 +22881,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F137"
   },
@@ -22968,7 +22968,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -23125,7 +23125,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -23190,7 +23190,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -23374,7 +23374,7 @@
     "C033"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F150"
   },
@@ -23452,7 +23452,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -23653,7 +23653,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F137"
   },
@@ -23740,7 +23740,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -23897,7 +23897,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F090"
   },
@@ -23962,7 +23962,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -24133,7 +24133,7 @@
     "C033"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F163"
   },
@@ -24204,7 +24204,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -24392,7 +24392,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F182"
   },
@@ -24472,7 +24472,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -24607,7 +24607,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F195"
   },
@@ -24660,7 +24660,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -24831,7 +24831,7 @@
     "C033"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F163"
   },
@@ -24902,7 +24902,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -25090,7 +25090,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F182"
   },
@@ -25170,7 +25170,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -25305,7 +25305,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F195"
   },
@@ -25358,7 +25358,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -25515,7 +25515,7 @@
     "C033"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F204"
   },
@@ -25580,7 +25580,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -25767,7 +25767,7 @@
     "C032"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F182"
   },
@@ -25847,7 +25847,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -25982,7 +25982,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F195"
   },
@@ -26035,7 +26035,7 @@
     "C024"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "followups": [
     "screening_breast checkin diagnostic imaging/biopsy"
@@ -31644,7 +31644,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F365"
   },
@@ -31812,7 +31812,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F377"
   },
@@ -32304,7 +32304,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F413"
   },
@@ -32472,7 +32472,7 @@
     "C025"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01"
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01"
    ],
    "form": "F118"
   },
@@ -44106,7 +44106,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01"
    ],
    "followups": [
@@ -44125,7 +44125,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01"
    ],
    "followups": [
@@ -44144,7 +44144,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01"
    ],
    "followups": [
@@ -44215,7 +44215,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44236,7 +44236,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44257,7 +44257,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44278,7 +44278,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44299,7 +44299,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44320,7 +44320,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44341,7 +44341,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44362,7 +44362,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44383,7 +44383,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44404,7 +44404,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44425,7 +44425,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44446,7 +44446,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2025-11-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44464,7 +44464,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44481,7 +44481,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44498,7 +44498,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44517,7 +44517,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44536,7 +44536,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44555,7 +44555,7 @@
    ],
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_prostate (screening) PSA test 2026-08-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
@@ -44616,7 +44616,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -44631,7 +44631,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -44646,7 +44646,7 @@
     "C028"
    ],
    "due": [
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45035,7 +45035,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45058,7 +45058,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45081,7 +45081,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45159,7 +45159,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45180,7 +45180,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45201,7 +45201,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45224,7 +45224,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45247,7 +45247,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45270,7 +45270,7 @@
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
     "screening_cervical (screening) Cervical screening 2028-06-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45291,7 +45291,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45312,7 +45312,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45333,7 +45333,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45354,7 +45354,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45375,7 +45375,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45396,7 +45396,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45415,7 +45415,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45434,7 +45434,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45453,7 +45453,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45474,7 +45474,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45495,7 +45495,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45516,7 +45516,7 @@
    "due": [
     "screening_colorectal (screening) Colorectal screening 2026-09-01",
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45592,7 +45592,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45611,7 +45611,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [
@@ -45630,7 +45630,7 @@
    ],
    "due": [
     "screening_breast (screening) Mammogram 2026-07-01",
-    "screening_lung (screening) Lung screening (low-dose CT) 2027-04-01",
+    "screening_lung (screening) Lung screening (low-dose CT) 2027-07-01",
     "screening_dexa (screening) DEXA bone density scan 2026-04-01"
    ],
    "followups": [

@@ -20,13 +20,16 @@ import com.drstanfield.healthroadmap.health.SharedWords
 
 /** Never cut the description: a cut line could drop its qualification. */
 @Composable
-fun SuggestionDetails(suggestion: Suggestion) {
+fun SuggestionDetails(suggestion: Suggestion, loop: FigureLoop? = suggestion.loop()) {
     if (suggestion.description.isNotEmpty()) Text(suggestion.description, style = MaterialTheme.typography.bodyMedium)
-    suggestion.figure?.let { NumberedSteps(it.steps, MaterialTheme.typography.bodyMedium) }
+    suggestion.figure?.let { CardFigureView(it, loop) }
     suggestion.ingredients?.let { Bullets(it, MaterialTheme.typography.bodyMedium) }
     suggestion.link?.let { url -> Uri.parse(url).host?.let { SourceLink(it, url) } }
     Evidence(suggestion.guidelines.orEmpty(), suggestion.reason, suggestion.references.orEmpty())
 }
+
+@Composable
+fun Suggestion.loop(): FigureLoop? = loopOf(figure?.let { figureOf(it.figure) })
 
 @Composable
 private fun Evidence(guidelines: List<String>, reason: String?, references: List<PlanReference>) {
