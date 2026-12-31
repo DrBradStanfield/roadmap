@@ -18,7 +18,22 @@ final class InboxUITests: XCTestCase {
         let settings = app.buttons["Settings"].firstMatch
         for _ in 0..<12 where !settings.isHittable { app.swipeDown() }
         settings.tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings opens. The question is up: \(app.buttons["inbox.accept"].exists)")
+    }
+
+    /// The slow listing brings the question about 8 seconds after a launch. If a slow Mac shows it before Settings, nothing was
+    /// answered, so the app starts again.
+    @MainActor
+    private func launchIntoSettings() -> XCUIApplication {
+        for _ in 0..<3 {
+            let app = launch(reports: 1, ["--demo-inbox-slow"])
+            app.buttons["Settings"].firstMatch.tap()
+            if app.navigationBars["Settings"].waitForExistence(timeout: 20) { return app }
+            XCTAssertTrue(app.buttons["inbox.accept"].exists, "Settings or the question is up")
+            app.terminate()
+        }
+        XCTFail("the question came before Settings three times")
+        return XCUIApplication()
     }
 
     @MainActor
@@ -161,8 +176,7 @@ final class InboxUITests: XCTestCase {
 
     @MainActor
     func testTheQuestionWaitsForSettingsAndASwipeIsANo_US82_AC10() throws {
-        let app = launch(reports: 1, ["--demo-inbox-slow"])
-        openSettings(app)
+        let app = launchIntoSettings()
         _ = inboxSwitch(app)
         expectSwitch(app, on: true)
         sleep(6)

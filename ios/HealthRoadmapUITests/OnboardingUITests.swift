@@ -191,6 +191,7 @@ final class OnboardingUITests: XCTestCase {
         try answerUpToWeight(app)
         answerWeight(app)
 
+        XCTAssertTrue(app.buttons["onboarding.continue"].waitForNonExistence(timeout: 20), "the questions close once the weight is saved")
         XCTAssertFalse(app.buttons["onboarding.continue"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.tabBars.buttons["My health"].isSelected)
         XCTAssertFalse(app.staticTexts[Self.tourLines[0]].waitForExistence(timeout: 2), "--ui-testing hides the tour (US-57 AC10)")
