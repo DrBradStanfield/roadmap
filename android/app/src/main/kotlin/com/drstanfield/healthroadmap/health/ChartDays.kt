@@ -29,7 +29,7 @@ enum class ChartRange(val letters: String) {
 fun chartLength(window: Long): Double = window + max(1.0, window / 30.0)
 
 fun chartDayAt(at: Double, days: List<Long>, start: Double, length: Double): Long? =
-    days.filter { it >= start && it <= start + length }.minByOrNull { abs(it - at) }
+    days.filter { it >= start && it <= start + length }.minByOrNull { abs(it + 0.5 - at) }
 
 fun chartLabels(day: Double, start: Double, length: Double): Boolean = (length * 0.06).let { edge -> day >= start + edge && day <= start + length - edge }
 

@@ -157,6 +157,14 @@ class ChartViewTest {
     }
 
     @Test
+    fun aRemovedOldValueLeavesNoEmptyChart() {
+        val moved = ChartWindow(chart("2026-10-20", "2026-01-05", "2024-02-29"), ChartView()).then(ChartEvent.Moved(9_999.0))
+        assertEquals(day("2026-01-05").toDouble(), ChartWindow(chart("2026-10-20", "2026-01-05"), moved.view.copy(picked = ChartRange.WEEK)).start, 0.0)
+        val short = ChartWindow(chart("2026-10-20", "2026-10-14"), moved.view)
+        assertEquals(ChartRange.WEEK to day("2026-10-14").toDouble(), short.range to short.start)
+    }
+
+    @Test
     fun aFingerHoldsOnlyWhatIsInViewAndLetsGo() {
         val shown = ChartWindow(chart("2026-10-20", "2026-10-14", "2026-10-13"), ChartView()).then(ChartEvent.Picked(ChartRange.WEEK))
         assertEquals("on the edge", day("2026-10-14"), shown.then(ChartEvent.Held(shown.start)).held)
@@ -195,6 +203,7 @@ class ChartViewTest {
         assertEquals(0 to listOf(75.0, 100.0, 125.0, 150.0), marks(TrendRange(79.0, 131.0)))
         assertEquals(1 to listOf(7.5, 10.0, 12.5, 15.0), marks(TrendRange(7.9, 13.1)))
         assertEquals(2, marks(TrendRange(0.79, 0.86)).first)
+        assertEquals("a very large value", 0, marks(TrendRange(250e9, 262e9)).first)
         assertEquals("on its own marks", listOf(0.0, 1.0, 2.0, 3.0), marks(TrendRange(0.0, 3.0)).second)
     }
 

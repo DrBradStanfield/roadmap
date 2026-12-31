@@ -16,9 +16,11 @@ const WINDOWS = [6, 28, 30, 31, 181, 184, 365, 366];
 /** Newest first, as the phones hold them: a week's edges, both sides of a year's turn, and two on one day. */
 const DAYS = [20820, 20819, 20814, 20813, 20810, 20810, 20454, 20453];
 const HELD: { at: number; start: number; window: number }[] = [
-  { at: 20816.4, start: 20814, window: 6 }, { at: 20816.5, start: 20814, window: 6 }, // half way: the newer day
+  { at: 20816.4, start: 20814, window: 6 }, { at: 20817, start: 20814, window: 6 }, // half way between two points: the newer day
+  { at: 20819.9, start: 20814, window: 6 }, { at: 20820.1, start: 20814, window: 6 }, // either side of a midnight
   { at: 20813, start: 20814, window: 6 }, { at: 20830, start: 20814, window: 6 }, // past either side
   { at: 20814, start: 20814.01, window: 6 }, { at: 20821, start: 20812.99, window: 6 }, // one just outside the edge
+  { at: 20821, start: 20813, window: 6 }, // one on the far edge
   { at: 20813, start: 20813, window: 6 }, { at: 20811.5, start: 20790, window: 30 },
   { at: 20453.5, start: 20450, window: 6 }, { at: 20454.1, start: 20450, window: 6 },
   { at: 20600, start: 20600, window: 6 }, // a week with none
@@ -31,7 +33,7 @@ const generate = () => ({
   days: DAYS,
   lengths: WINDOWS.map(window => ({ window, length: chartLength(window) })),
   held: HELD.map(({ at, start, window }) => ({ at, start, window, day: chartDayAt(at, DAYS, start, window) })),
-  labels: [6, 365].flatMap(window => [-1, 0, 0.05, 0.07, 0.5, 0.93, 0.95, 1].map(part => {
+  labels: [6, 365].flatMap(window => [-1, 0, 0.059, 0.061, 0.5, 0.939, 0.941, 1].map(part => {
     const [start, length] = [20450, chartLength(window)];
     return { day: start + part * length, start, length, shown: chartLabels(start + part * length, start, length) };
   })),
@@ -46,7 +48,7 @@ describe('US-83 AC4: what part of a chart is shown', () => {
   });
 
   it('picks only a day in view, and labels none at the edge', () => {
-    expect(generate().held.map(h => h.day)).toEqual([20814, 20819, 20814, 20820, 20819, 20819, 20813, 20813, 20454, 20454, null, 20810]);
+    expect(generate().held.map(h => h.day)).toEqual([20814, 20819, 20819, 20820, 20814, 20820, 20819, 20819, 20820, 20813, 20810, 20453, 20454, null, 20810]);
     expect(generate().labels.map(l => l.shown)).toEqual(Array(2).fill([false, false, false, true, true, true, false, false]).flat());
   });
 

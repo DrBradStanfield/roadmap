@@ -9,10 +9,10 @@ const margin = (window: number): number => Math.max(1, window / 30);
 /** The days in view, for a range `window` days long. */
 export const chartLength = (window: number): number => window + margin(window);
 
-/** The day under a finger at `at`: the nearest in view with a value, the first of two as near. Null for none in view. */
+/** The day under a finger at `at`: the nearest in view with a value, whose point stands at midday. The first of two as near. Null for none in view. */
 export function chartDayAt(at: number, days: readonly number[], start: number, window: number): number | null {
   const inView = days.filter(day => day >= start && day <= start + chartLength(window));
-  return inView.reduce<number | null>((best, day) => best === null || Math.abs(day - at) < Math.abs(best - at) ? day : best, null);
+  return inView.reduce<number | null>((best, day) => best === null || Math.abs(day + 0.5 - at) < Math.abs(best + 0.5 - at) ? day : best, null);
 }
 
 /** False near either edge, where a day's label would be cut. Its grid line still shows. */

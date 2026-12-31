@@ -5,7 +5,7 @@ import XCTest
 /// US-83 AC4: the chart's window, finger, labels and room are health-core's. The table counts days; the app counts seconds.
 final class ChartViewTableTests: XCTestCase {
     /// chart-view-cases.test.ts checks this hash in CI.
-    static let tableSHA256 = "319744b1317ae07124bbf2a54f7bacfa9a33efdbcb02505472a7f1c6e3669ed2"
+    static let tableSHA256 = "e7becb69a79562e75b2be9cadb3ac5426ba9135a1f9722cbaa9737056c6869b9"
 
     private struct Table: Decodable {
         let days: [Double]
@@ -31,8 +31,7 @@ final class ChartViewTableTests: XCTestCase {
 
         for row in table.lengths { XCTAssertEqual(MetricChart.visibleLength(window: row.window * 86_400), row.length * 86_400, accuracy: 0.001, "\(row.window)") }
         for row in table.held {
-            let inView = MetricChart.inView(table.days.map(day), scrolledTo: day(row.start), window: row.window * 86_400)
-            XCTAssertEqual(ChartRange.nearest(to: day(row.at), in: inView, by: \.self), row.day.map(day), "\(row)")
+            XCTAssertEqual(MetricChart.day(under: day(row.at), in: table.days.map(day), scrolledTo: day(row.start), window: row.window * 86_400), row.day.map(day), "\(row)")
         }
         for row in table.labels { XCTAssertEqual(ChartRange.labels(day(row.day), from: day(row.start), length: row.length * 86_400), row.shown, "\(row)") }
         for row in table.room {

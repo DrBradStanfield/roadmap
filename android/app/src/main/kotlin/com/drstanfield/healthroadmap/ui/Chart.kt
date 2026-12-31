@@ -53,6 +53,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.round
 import kotlin.math.roundToInt
 
 /**
@@ -198,6 +199,6 @@ internal fun marks(range: TrendRange): Pair<Int, List<Double>> {
     val power = 10.0.pow(floor(log10((range.high - range.low) / 3)))
     fun gaps(step: Double) = floor(range.low / step + 1e-9).toLong()..ceil(range.high / step - 1e-9).toLong()
     val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0, 20.0).map { it * power }.first { step -> gaps(step).let { it.last - it.first } <= 3 }
-    val places = generateSequence(0) { it + 1 }.first { (step * 10.0.pow(it)).let { whole -> abs(whole - whole.roundToInt()) < 1e-6 } }
+    val places = generateSequence(0) { it + 1 }.first { (step * 10.0.pow(it)).let { whole -> abs(whole - round(whole)) < 1e-6 } }
     return places to gaps(step).map { it * step }
 }

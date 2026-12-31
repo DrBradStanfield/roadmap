@@ -27,11 +27,12 @@ sealed interface ChartEvent {
 
 /** The part of a chart in view, in days. A newer value than the one it was moved from brings it back to the end. */
 class ChartWindow(val chart: ChartData, kept: ChartView) {
-    val view = if (kept.newest == chart.newest) kept else ChartView(chart.newest, kept.picked)
-    val range = view.picked ?: chart.opening
+    val range = kept.picked ?: chart.opening
     private val opens = range.start(chart.newest)
     val length = chartLength(chart.newest - opens)
     val furthest = max(0L, opens - chart.first).toDouble()
+    /** A value removed can leave less to move over. */
+    val view = if (kept.newest == chart.newest) kept.copy(back = kept.back.coerceAtMost(furthest)) else ChartView(chart.newest, kept.picked)
     val start = opens - view.back
 
     /** The middle of a day: 0 at the left of the chart, 1 at its right. */
