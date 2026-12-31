@@ -28,7 +28,7 @@ from the main `.env` and there is no webhook (a webhook can wear any name). `pos
 mentions switched off, so it can never ping @everyone, a role or a person, and never follows a
 redirect. It refuses empty text, text over 2000 characters, and more than 10 posts in a rolling
 hour (a lockfile keeps the count right when runs overlap; a post time more than a minute in the
-future counts as now, so a clock jump neither holds the cap shut nor reopens it). A refusal names the key or shape,
+future counts as now, so a clock jump neither holds the cap shut nor reopens it). A refusal names the key, the file or the shape,
 never the value, and sends nothing.
 
 `history` pages backwards through the same channel: the newest N messages, or the N before
@@ -104,7 +104,7 @@ Each channel keeps its own read cursor: `cursor` for the agent channel, `cursors
 It is a backstop, not a guarantee. It refuses a post holding:
 
 - any 8+ character value from the main checkout's root `.env*` files (`.env.example`,
-  commented-out lines and multi-line quoted values included), `~/.fly/config.yml`, and the
+  commented-out lines, multi-line quoted values, JSON, `key: value` and bare lines included), `~/.fly/config.yml`, and the
   `.env*` files at the root of `~/Documents/claude_business.nosync` and its
   `claude-integration/`. A source that is absent is skipped; one that exists but cannot be read
   stops the run, naming the path and the error. A value of letters only and under 16
