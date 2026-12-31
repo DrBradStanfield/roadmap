@@ -144,6 +144,9 @@ export const webChatTurns = {
   machine: createQuotaCounter<PlainKey>(envCap('WEB_CHAT_DAILY_CAP', process.env.WEB_CHAT_DAILY_CAP, 10_000), DAY_MS, 30 * 60_000, { name: 'web chat turns per machine' }),
 };
 
+export const webChatTurnLeft = (ipBucket: IpKey): boolean =>
+  webChatTurns.ip.remaining(ipBucket) >= 1 && webChatTurns.machine.remaining('machine') >= 1;
+
 // Keep these checks synchronous. A refused turn must cost neither quota.
 // A refund would restore the count but still start the IP's 24 hours.
 export function takeWebChatTurn(ipBucket: IpKey): boolean {

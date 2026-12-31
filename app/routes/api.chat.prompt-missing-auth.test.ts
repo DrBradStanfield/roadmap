@@ -2,7 +2,7 @@
  * US-15 AC65 (review round 2): with the chat system prompt missing, a chat POST
  * is refused before authentication, so it creates no guest auth user, profile
  * or session and takes no dedup claim. DELETE still authenticates and still
- * enforces ownership. The real getAuthOrGuest, getOrCreateGuestSession and
+ * enforces ownership. The real getSignedIn, getGuest, getOrCreateGuestSession and
  * claimChatTurn run; only the Supabase clients underneath are fakes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -218,5 +218,100 @@ describe('US-15 AC6c: a guest session read that fails', () => {
     expect(await res.json()).toEqual({ success: false, error: method === 'GET' ? 'Internal error' : 'Failed to process message' });
     expect(h.createUser).not.toHaveBeenCalled();
     expect(writes()).toEqual([]);
+  });
+});
+
+describe('US-15 AC45b: a guest session is made for a turn the server answers', () => {
+  const prompt = () => 'synthetic prompt';
+  const ip = () => `203.0.113.${ipSeq}`;
+  const quota = async () => {
+    const { webChatTurns } = await import('../lib/rate-limiter');
+    const { ipBucket } = await import('../lib/ip-key.server');
+    return { ip: webChatTurns.ip.remaining(ipBucket(ip())), machine: webChatTurns.machine.remaining('machine') };
+  };
+  const guests = () => h.createUser.mock.calls.length;
+
+  it.each([
+    ['an empty message', '', 'message required'],
+    ['a message that is not text', 42, 'message required'],
+    ['a message that is too long', 'x'.repeat(8001), 'Message too long (max 8000 chars)'],
+  ])('%s: 400, no guest session, no turn counted', async (_case, message, error) => {
+    for (const localFirst of [true, false]) {
+      const res = await send(prompt, 'POST', { message, localFirst });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ success: false, error });
+    }
+    expect(h.queries).toEqual([]);
+    expect(guests()).toBe(0);
+    expect(await quota()).toEqual({ ip: 200, machine: 10_000 });
+  });
+
+  it.each([['the address', 'ip', 200], ['the machine', 'machine', 10_000]] as const)('no turns left for %s: 429 and no guest session', async (_case, which, n) => {
+    const { webChatTurns } = await import('../lib/rate-limiter');
+    const { ipBucket } = await import('../lib/ip-key.server');
+    if (which === 'ip') webChatTurns.ip.take(ipBucket(ip()), n);
+    else webChatTurns.machine.take('machine', n);
+    const before = await quota();
+    const res = await send(prompt, 'POST', { message: 'hi', localFirst: true });
+    expect(res.status).toBe(429);
+    expect(guests()).toBe(0);
+    expect(await quota()).toEqual(before);
+  });
+
+  it('a turn that gets no guest session counts no turn', async () => {
+    for (let i = 0; i < 10; i++) await send(prompt, 'POST', { message: 'hi', localFirst: true });
+    expect(guests()).toBe(10);
+    expect(await quota()).toEqual({ ip: 190, machine: 9_990 });
+    expect((await send(prompt, 'POST', { message: 'hi', localFirst: true })).status).toBe(429);
+    expect(guests()).toBe(10);
+    expect(await quota()).toEqual({ ip: 190, machine: 9_990 });
+  });
+
+  it.each([[true], [false]])('the signature is checked first (localFirst: %s): no turn counted, no guest session', async (localFirst) => {
+    const refusal = new Response(null, { status: 400 });
+    h.appProxy.mockRejectedValueOnce(refusal);
+    h.getAuthenticatedUser.mockRejectedValueOnce(refusal);
+    await expect(send(prompt, 'POST', { message: '', localFirst })).rejects.toBe(refusal);
+    expect(guests()).toBe(0);
+    expect(await quota()).toEqual({ ip: 200, machine: 10_000 });
+    h.appProxy.mockReset().mockResolvedValue({});
+    h.getAuthenticatedUser.mockReset().mockResolvedValue(null);
+  });
+
+  it('a turn the server answers makes one guest session and counts one turn', async () => {
+    await send(prompt, 'POST', { message: 'hi', localFirst: true });
+    expect(guests()).toBe(1);
+    expect(await quota()).toEqual({ ip: 199, machine: 9_999 });
+  });
+});
+
+describe('US-15 AC9a: a history read with no session token', () => {
+  async function read(query: string, customer = '7001') {
+    const { signedQuery, proxyPairs } = await import('../lib/app-proxy.test-helpers');
+    const { loader } = await import('./api.chat');
+    const request = new Request(`https://drstanfield.com/api/chat${signedQuery([...proxyPairs(customer), ...new URLSearchParams(query)] as [string, string][], 'test-secret-plain')}`);
+    return loader({ request, params: {} } as unknown as Parameters<typeof loader>[0]);
+  }
+
+  it('a signed-in visitor on the tool page gets the empty list and no guest session', async () => {
+    const res = await read('localFirst=1');
+    expect(await res.json()).toEqual({ success: true, conversations: [], isGuest: true });
+    expect((await read(`localFirst=1&conversationId=${GUEST}`)).status).toBe(404);
+    expect(h.appProxy).toHaveBeenCalledTimes(2);
+    expect(h.createUser).not.toHaveBeenCalled();
+    expect(h.queries).toEqual([]);
+  });
+
+  it('a signed-in customer on the site chat gets their own chats', async () => {
+    const { createUserClient } = await import('../lib/supabase-client.server');
+    h.getAuthenticatedUser.mockResolvedValueOnce({ userId: FOREIGN, customerId: '7001', client: createUserClient(FOREIGN), admin: null } as never);
+    const body = await (await read('')).json();
+    expect(body.conversations.map((c: { id: string }) => c.id)).toEqual([FOREIGN]);
+    expect(h.createUser).not.toHaveBeenCalled();
+  });
+
+  it('a session token still opens its chats on the tool page', async () => {
+    const body = await (await read('localFirst=1&sessionToken=tok-old')).json();
+    expect(body.conversations.map((c: { id: string }) => c.id)).toEqual([GUEST]);
   });
 });
