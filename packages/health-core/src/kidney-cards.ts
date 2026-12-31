@@ -8,7 +8,7 @@ import { EGFR_THRESHOLDS } from './units';
 
 // UK Kidney Association, community. The three-month window is Brad's (2027-01-01).
 export function potassiumCards(row: SuggestionInputs['potassium'], now: Date): Suggestion[] {
-  if (!row || !Number.isFinite(row.value) || row.value < 6 || row.value > 20 || row.comparator?.startsWith('<')) return [];
+  if (!row || !Number.isFinite(row.value) || row.value < 6 || row.value > 20 || (row.value === 20 && row.comparator === '>') || row.comparator?.startsWith('<')) return [];
   const day = dayOf(row.recordedAt);
   if (!isCalendarDay(day) || day > latestDayOnEarth(now) || addMonths(day, 3) <= localDay(now)) return [];
   const severe = row.value >= 6.5;

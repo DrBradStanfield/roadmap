@@ -82,6 +82,15 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
     expect(chatContextForServer(context())).not.toHaveProperty('highPotassium');
   });
 
+  it('a high potassium does not hide a low kidney result on the person\'s own key (AC7)', () => {
+    const { inputs, unitSystem } = derivePlanInputs(file, rawDose, NOW);
+    const own = (labEgfr: number) => buildChatContextJson(chatContextOf({ ...inputs, labEgfr, labEgfrDate: '2026-01-01' }, unitSystem, [], [], rows))!;
+    expect(inputs.highPotassium).toBe(true);
+    expect(own(20)).toContain('Your kidney result is low');
+    expect(own(80)).not.toContain('Your kidney result is low');
+    expect(foods(own(80))).toBe(false);
+  });
+
   it('a creatinine or a weight stated in the chat does not bring the advice back', () => {
     expect(foods(runRoadmap(context(), { values: [{ field: 'weightKg', value: 75, unit: 'kg' }] }, NOW).contextJson)).toBe(false);
     const run = runRoadmap(context(), { values: [{ field: 'creatinine', value: 70, unit: 'µmol/L' }] }, NOW);
@@ -223,8 +232,8 @@ it('US-77 AC12 question and both guides', async () => {
 });
 
 describe('US-07 AC7/AC39: kidney and potassium exclusions', () => {
-  it('an impossible newest value still hides advice and never revives an older warning', () => {
-    const file = fileWith(potassium(7, '2026-07-01'), potassium(20.1));
+  it.each([['20.1', potassium(20.1)], ['> 20', potassium(20, undefined, { comparator: '>' })]])('a newest value of %s still hides advice and never revives an older warning', (_name, newest) => {
+    const file = fileWith(potassium(7, '2026-07-01'), newest);
     expect(advice(file)).toEqual(all(false));
     expect(computePlan(file, NOW).results.suggestions.some(c => c.id === 'potassium-alert')).toBe(false);
   });
