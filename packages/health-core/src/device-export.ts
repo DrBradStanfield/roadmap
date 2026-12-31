@@ -1,4 +1,5 @@
 import { dayOf } from './merge';
+import { isImported } from './merge-rows';
 import { measurementValueFault } from './record-edits';
 import type { FileMeasurement, RoadmapFile } from './roadmap-file';
 import { pressureInverted, type MeasurementSource } from './validation';
@@ -14,6 +15,7 @@ export interface DeviceWrite {
   values: Record<string, number>;
 }
 
+const MAX_CHAIN = 1000;
 const SINGLE_METRICS = new Set(['weight', 'waist']);
 
 export function deviceWrites(file: RoadmapFile, source: MeasurementSource): DeviceWrite[] {
@@ -21,7 +23,7 @@ export function deviceWrites(file: RoadmapFile, source: MeasurementSource): Devi
   const chainOf = (row: FileMeasurement): { root: FileMeasurement; length: number } => {
     let root = row;
     let length = 1;
-    for (; root.correctsId && length < 1000; length++) {
+    for (; root.correctsId && length < MAX_CHAIN; length++) {
       const previous = byId.get(root.correctsId);
       if (!previous) break;
       root = previous;
@@ -29,6 +31,7 @@ export function deviceWrites(file: RoadmapFile, source: MeasurementSource): Devi
     return { root, length };
   };
 
+  const fromStore = (row: FileMeasurement) => isImported(row) || row.source === source;
   type Half = { row: FileMeasurement; length: number };
   const writes: DeviceWrite[] = [];
   const pressure = new Map<string, { systolic?: Half & { root: string }; diastolic?: Half }>();
@@ -42,7 +45,7 @@ export function deviceWrites(file: RoadmapFile, source: MeasurementSource): Devi
     const day = dayOf(row.recordedAt);
     // Never write back store readings or their corrections. They would re-import as duplicates.
     // HealthKit needs exact numbers. Any comparator key, valid or not, rules out the reading.
-    if (root.source === source || row.source === source || 'comparator' in row) {
+    if (fromStore(root) || fromStore(row) || (length === MAX_CHAIN && root.correctsId) || 'comparator' in row) {
       if (isPressure) storeDays.add(day);
       continue;
     }

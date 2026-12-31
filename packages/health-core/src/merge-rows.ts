@@ -1,5 +1,5 @@
 import { stableStringify, type FileMeasurement, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
-import type { MeasurementStatus } from './validation';
+import { healthStoreName, type MeasurementStatus } from './validation';
 import { v2FormOf } from './core-rows';
 import { baseIdOf } from './merge-fields';
 import { cmpStr, dayOf, latestStamp } from './record-time';
@@ -22,14 +22,14 @@ export const isActive = (row: { status?: string }) => row.status === undefined |
 // A phone or watch wrote these with no person choosing the number. Lab rows have no `metricType`.
 export function isImported(row: object): boolean {
   const { metricType, source } = row as { metricType?: unknown; source?: unknown };
-  return metricType !== undefined && (source === 'apple_health' || source === 'fitbit');
+  return metricType !== undefined && healthStoreName(source) !== undefined;
 }
 
 // Both halves of an imported pair in the crisis range. One import gives them one stamp and one time.
 // Not one that a person corrected: told by the link, and for another phone's copy by the store's id.
 function crisisHalves(rows: readonly FileMeasurement[]): Set<string> {
   const byPerson = new Set(rows.filter((row) => !isImported(row)).map((row) => row.correctsId));
-  const reading = (row: FileMeasurement) => row.externalId ?? row.id;
+  const reading = (row: FileMeasurement) => JSON.stringify([row.source, row.externalId ?? row.id]);
   const corrected = new Set(rows.filter((row) => byPerson.has(row.id)).map(reading));
   const halves = rows.filter((row) => isActive(row) && isImported(row) && !corrected.has(reading(row)));
   const pairOf = (row: FileMeasurement) => [row.source, row.createdAt, row.recordedAt].join();

@@ -202,11 +202,16 @@ export function getValidationErrors(errors: z.$ZodError): Record<string, string>
   return errorMap;
 }
 
-// Keep the source for HealthKit deduplication.
+const storeNames = { apple_health: 'Apple Health', health_connect: 'Health Connect', fitbit: 'Fitbit' };
+export type DeviceSource = keyof typeof storeNames;
+
+export function healthStoreName(source: unknown): string | undefined {
+  return typeof source === 'string' && Object.prototype.hasOwnProperty.call(storeNames, source) ? storeNames[source as DeviceSource] : undefined;
+}
+
 export const MEASUREMENT_SOURCES = [
   'manual',
-  'apple_health',
-  'fitbit',
+  ...Object.keys(storeNames) as DeviceSource[],
   'lab_import',
   'lab_import_edited',  // LLM-extracted, then user-corrected at review
   'manual_correction',
