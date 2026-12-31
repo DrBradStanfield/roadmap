@@ -7,6 +7,7 @@ import type { MyDataRow } from './record-rows';
 import type { AssembledScreen, RecordScreenOptions } from './record-screen';
 import type { RoadmapFile, ScreeningTestId } from './roadmap-file';
 import { phoneScreeningSummary, screeningRowLine } from './screening-row';
+import { screeningPage, type ScreeningPage } from './screening-page';
 import type { ShownSupplements } from './supplement-list';
 import { longDate } from './upload-text';
 
@@ -15,7 +16,7 @@ type Line =
   | { kind: 'derived'; id: 'whtr' | 'egfr' | 'nonHdl'; opens: string; label?: string; target?: string }
   | { kind: 'suggestion'; id: string; question?: string }
   | { kind: 'screening'; id: string; title: string; summary: string | null; due?: string; line: string | null;
-      suggestions: string[]; row?: string; add?: string }
+      suggestions: string[]; row?: string; add?: string; page: ScreeningPage }
   | { kind: 'question'; id: string }
   | { kind: 'medicine'; id: string; add?: string }
   | { kind: 'supplement'; id: string; source: 'list' | 'active'; heading?: string; day?: string; addDose?: string }
@@ -81,11 +82,13 @@ function screeningGroups({ myData: data, plan }: Screen): Group[] {
       const { id, fields } = group;
       const suggestions = placed?.find(s => s.group === id)?.suggestions ?? [];
       const first = suggestions[0] && screeningRowLine(suggestions[0]);
-      const summary = phoneScreeningSummary(group, data.screeningHistory[id as ScreeningTestId] ?? []);
+      const history = data.screeningHistory[id as ScreeningTestId] ?? [];
+      const summary = phoneScreeningSummary(group, history);
       return { kind: 'screening', id, title: group.title || section.title.slice(0, 1) + section.title.slice(1).toLowerCase(),
         summary, due: data.testDates[id], line: first ? [first.text, first.authority].filter(Boolean).join(' · ') : null,
         suggestions: suggestions.map(s => s.id), add: summary === null && fields.length ? 'Add' : undefined,
-        row: fields.some(f => f.kind === 'measurement' && f.metric === data.psa.metric) ? data.psa.metric : undefined };
+        row: fields.some(f => f.kind === 'measurement' && f.metric === data.psa.metric) ? data.psa.metric : undefined,
+        page: screeningPage(group, history) };
     }),
   }));
 }

@@ -1,10 +1,13 @@
 package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.LibraryLink
+import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.bridge.LibraryReadingPiece
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.bridge.ScreeningView
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.record.OpenRecord
@@ -58,11 +61,18 @@ class RecordReader(private val engine: EngineClient, private val record: OpenRec
 
     suspend fun guideFor(card: QuestionCard): LibraryLink? = off { engine.guideLink("question", card.id) }
 
-    suspend fun guide(link: LibraryLink): GuideRead? = off {
+    /** `view` replaces the page's own, which is not written for one person's age or sex. */
+    suspend fun guide(link: LibraryLink, view: ScreeningView? = null): GuideRead? = off {
         val page = engine.libraryPage(link.id)
         val reading = engine.libraryReading(link.id)
-        if (page == null || reading == null) null else GuideRead(page, reading)
+        if (page == null || reading == null) null else GuideRead(page, view?.let(reading::with) ?: reading)
     }
 
     private suspend fun <T> off(read: suspend () -> T): T = withContext(Dispatchers.Default) { read() }
 }
+
+private fun LibraryReading.with(view: ScreeningView) = copy(
+    sections = sections.map { section ->
+        section.copy(pieces = section.pieces.map { if (it is LibraryReadingPiece.View) LibraryReadingPiece.View(view.label, view.paragraphs) else it })
+    },
+)

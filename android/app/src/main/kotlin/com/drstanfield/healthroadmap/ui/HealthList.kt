@@ -23,12 +23,11 @@ import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.Line
 import com.drstanfield.healthroadmap.health.Page
-import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.RowTints
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) {
+fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
@@ -60,7 +59,7 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) = when (content) {
+private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
@@ -69,7 +68,7 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
-    is Content.Screening -> ScreeningRow(content) { row -> ValueRow(Reading.of(row), tintOf(tints, row), inset = 0.dp) { open(Page.Measure(row)) } }
+    is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
     is Content.Medicine -> Beside(content.row.label, content.row.summary ?: content.add)
     is Content.Supplement -> SupplementRow(content)
     is Content.OtherSupplement -> Beside(content.entry.name, content.entry.dosed() ?: content.addDose, under = content.day)

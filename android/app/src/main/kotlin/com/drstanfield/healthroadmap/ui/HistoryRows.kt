@@ -33,7 +33,6 @@ import com.drstanfield.healthroadmap.health.Removal
 import com.drstanfield.healthroadmap.health.ValueWords
 import com.drstanfield.healthroadmap.health.counts
 import com.drstanfield.healthroadmap.health.struck
-import com.drstanfield.healthroadmap.values.ValuesEvent
 import kotlinx.coroutines.launch
 
 /** What swiping a row left, or TalkBack's own action for it, asks for. */
@@ -110,11 +109,12 @@ private fun Swiped(remove: Remove?, row: @Composable () -> Unit) {
     ) { Box(Modifier.background(MaterialTheme.colorScheme.surface)) { row() } }
 }
 
+/** Asks before anything goes. */
 @Composable
-fun RemoveDialog(removal: Removal, send: (ValuesEvent) -> Unit) = AlertDialog(
-    onDismissRequest = { send(ValuesEvent.Closed) },
-    confirmButton = { TextButton({ send(ValuesEvent.Confirmed) }) { Text(removal.words.remove, color = MaterialTheme.colorScheme.error) } },
-    dismissButton = { TextButton({ send(ValuesEvent.Closed) }) { Text(removal.words.keep) } },
-    title = { Text(removal.words.title) },
-    text = { DialogText(removal.value.body) },
+fun RemoveDialog(title: String, detail: String?, remove: String, keep: String, confirm: () -> Unit, close: () -> Unit) = AlertDialog(
+    onDismissRequest = close,
+    confirmButton = { TextButton(confirm) { Text(remove, color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextButton(close) { Text(keep) } },
+    title = { Text(title) },
+    text = detail?.let { { DialogText(it) } },
 )

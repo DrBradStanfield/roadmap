@@ -259,12 +259,6 @@ struct LibraryIndex: Decodable, Equatable, Sendable {
     let groups: [LibraryGroup]
 }
 
-struct LibraryLink: Decodable, Hashable, Sendable {
-    let id: String
-    let title: String
-    var label: String?
-}
-
 struct LibraryPage: Decodable, Equatable, Sendable {
     let id: String
     let title: String

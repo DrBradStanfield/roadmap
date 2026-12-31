@@ -122,13 +122,6 @@ data class FormGroup(
 )
 
 @Serializable
-data class FormOption(
-    val value: String,
-    val label: String,
-    val disabled: Boolean? = null
-)
-
-@Serializable
 data class FormSection(
     val id: String,
     val title: String,

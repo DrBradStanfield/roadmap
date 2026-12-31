@@ -29,6 +29,13 @@ data class DocumentFile(
 )
 
 @Serializable
+data class FormOption(
+    val value: String,
+    val label: String,
+    val disabled: Boolean? = null
+)
+
+@Serializable
 data class HealthLayout(
     val topics: kotlin.collections.List<HealthLayoutTopic>,
     val shortcuts: kotlin.collections.List<String>,
@@ -81,7 +88,8 @@ sealed interface HealthLayoutLine {
         val line: String? = null,
         val suggestions: kotlin.collections.List<String>,
         val row: String? = null,
-        val add: String? = null
+        val add: String? = null,
+        val page: ScreeningPage? = null
     ) : HealthLayoutLine
 
     @Serializable
@@ -167,6 +175,13 @@ data class HealthLayoutTopic(
 )
 
 @Serializable
+data class LibraryLink(
+    val id: String,
+    val title: String,
+    val label: String? = null
+)
+
+@Serializable
 data class PhonePlanRows(
     val weightTarget: String? = null,
     val cholesterol: kotlin.collections.List<String>,
@@ -177,6 +192,35 @@ data class PhonePlanRows(
     val tilePages: kotlin.collections.Map<String, kotlin.collections.List<String>>,
     val listsPsa: Boolean? = null,
     val offersPsa: Boolean? = null
+)
+
+@Serializable
+data class ScreeningPage(
+    val latest: SheetTest? = null,
+    val shown: kotlin.collections.List<String>,
+    val followup: kotlin.collections.List<String>,
+    val asked: kotlin.collections.List<String>,
+    val past: kotlin.collections.List<SheetTest>,
+    val methodQuestion: String? = null,
+    val tests: SheetChoices? = null,
+    val seen: ScreeningSeen? = null,
+    val guide: LibraryLink? = null
+)
+
+@Serializable
+data class SheetChoices(
+    val methods: kotlin.collections.List<FormOption>,
+    val results: kotlin.collections.List<FormOption>,
+    val resultQuestion: String
+)
+
+@Serializable
+data class SheetTest(
+    val id: String? = null,
+    val method: String,
+    val date: String,
+    val result: String? = null,
+    val line: String? = null
 )
 
 @Serializable(with = ShelfBlockSerializer::class)

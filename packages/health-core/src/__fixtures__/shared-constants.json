@@ -198,6 +198,20 @@
     "notRead": "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.",
     "notSaved": "Your health record was not deleted: the erase could not be saved. Try again."
   },
+  "screeningWords": {
+    "add": "Add",
+    "addTest": "Add a test",
+    "edit": "Edit",
+    "editTest": "Edit test",
+    "past": "Past tests",
+    "latest": "Latest test",
+    "next": "Next",
+    "when": "When was the test?",
+    "clearDate": "Clear this date",
+    "removeTest": "Remove this test",
+    "removeTitle": "Remove this test?",
+    "remove": "Remove"
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
   "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {

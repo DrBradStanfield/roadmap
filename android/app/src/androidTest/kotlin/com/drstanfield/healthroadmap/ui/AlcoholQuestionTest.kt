@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.drstanfield.healthroadmap.bridge.AlcoholChoice
+import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.shell
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.onboarding.AboutYou
@@ -160,6 +162,25 @@ class AlcoholQuestionTest : DeletePages() {
         }
         rests()
         assertEquals("drinks" to 1, saved to files.disk.recordsWritten)
+    }
+
+    /** The model takes no second change then, so the tap would do nothing and say nothing. */
+    @Test
+    fun dismissIsOffWhileAnEarlierChangeIsSaved() {
+        show()
+        openCard()
+        val dismiss = stage.onNode(hasText("Dismiss") and hasClickAction())
+        val go = CountDownLatch(1)
+        files.disk.otherWriter = { go.await() }
+        try {
+            onMain { held.aboutYou.send(AboutYouEvent.Picked(EngineEdit.Profile(sex = "female"))) }
+            stage.waitForIdle()
+            dismiss.assertIsNotEnabled()
+        } finally {
+            go.countDown()
+        }
+        rests()
+        dismiss.assertIsEnabled()
     }
 
     @Test

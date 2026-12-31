@@ -142,7 +142,7 @@ fun YearPicker(label: String, year: Long?, earliest: Int, ready: Boolean, modifi
 /** Opens with what is picked in the middle, or else `start`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Picker(label: String, picked: Long?, choices: List<Long>, start: Long, name: (Long) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (Long) -> Unit) {
+fun <T> Picker(label: String, picked: T?, choices: List<T>, start: T?, name: (T) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it && ready }, modifier) {
         OutlinedTextField(
