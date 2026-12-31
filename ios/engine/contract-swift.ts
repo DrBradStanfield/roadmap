@@ -27,6 +27,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
     'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements') + doorsSwift(SHEET_DOORS),
     'HealthRoadmap/Engine/Generated/EngineUpload.swift': answerFile('upload') + doorsSwift(UPLOAD_DOORS),
+    'HealthRoadmap/Engine/Generated/EngineCloudStep.swift': answerFile('cloudStep') + doorsSwift(CLOUD_STEP_DOORS),
     'HealthRoadmap/Engine/Generated/EngineInbox.swift': answerFile('inbox') + doorsSwift(INBOX_DOORS),
   };
 }
@@ -141,7 +142,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements' | 'inbox' | 'upload';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements' | 'inbox' | 'upload' | 'cloudStep';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -159,9 +160,10 @@ export function typeGroup(schema: Schema) {
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave', 'BloodTestSearch'], schema.types);
   const inbox = reached(['InboxAnswer'], schema.types);
   const upload = reached(['UploadViewFit'], schema.types);
+  const cloudStep = reached(['CloudStep'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : inbox.has(name) ? 'inbox' : upload.has(name) ? 'upload' : 'optional';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : inbox.has(name) ? 'inbox' : upload.has(name) ? 'upload' : cloudStep.has(name) ? 'cloudStep' : 'optional';
     if (screen.has(name)) return documents.has(name) ? 'documents' : figures.has(name) ? 'libraryReading' : 'screen';
     return 'answers';
   };
@@ -341,9 +343,10 @@ const LIBRARY_DOORS: readonly string[] = ['libraryReadingJson', 'libraryFigureJs
 const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
 // The upload's doors that take `fits`, beside the FIT row's types.
 const UPLOAD_DOORS: readonly string[] = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
+const CLOUD_STEP_DOORS = ['cloudStepJson', 'placeName'];
 const TYPED_DOORS = ['typedEntryJson', 'onboardingAnswerJson'];
 const SHEET_DOORS = ['bloodTestSearchJson'];
-const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
+const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS, ...CLOUD_STEP_DOORS];
 
 function doorsSwift(names: readonly string[], schema = contractSchema()): string {
   return ['', 'extension HealthEngine {', ...names.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';

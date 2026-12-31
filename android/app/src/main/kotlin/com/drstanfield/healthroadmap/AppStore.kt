@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
@@ -21,11 +22,16 @@ internal class AppStores {
         if (stores.isEmpty()) app.exports.deleteRecursively()
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
-            val file = if (sample && debug) sampleFile(app) else RecordFile(app)
-            RecordStore(file, if (sample && debug) null else Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets) }
+            if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
+            else RecordStore(dropbox(app), Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
         }
     }
 }
+
+private var dropbox: Dropbox? = null
+
+/** The person's own Dropbox, one for the app. The made-up record has none. */
+internal fun dropbox(app: Application): Dropbox = synchronized(stores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
 
 private fun sampleFile(app: Application): RecordFile {
     val folder = File(app.noBackupFilesDir, "Sample").apply { deleteRecursively() }

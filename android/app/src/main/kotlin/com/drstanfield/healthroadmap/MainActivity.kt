@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
         model.resume()
     }
 
+    override fun onStop() {
+        model.store.hidden()
+        super.onStop()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         model.kept = kept.performSave()

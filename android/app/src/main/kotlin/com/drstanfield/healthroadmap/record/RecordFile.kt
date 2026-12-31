@@ -11,8 +11,10 @@ import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
 import java.io.File
+import java.io.FileNotFoundException
 import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
+import java.nio.file.Files
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,6 +43,25 @@ sealed interface RecordResult {
 
     /** Full: the phone has no room left for this app. */
     enum class Reason { Full, Other }
+}
+
+/** The small files beside the record that say which cloud it syncs with, and hold its sign-in. They hold no health values. */
+internal enum class SyncFile(val fileName: String) {
+    PROVIDER("sync-provider"),
+    ACCOUNT("sync-account"),
+    HISTORY("sync-history"),
+
+    /** The provider's id until its first open lands. */
+    FIRST_CONNECT("sync-first-connect"),
+
+    /** There while the phone holds changes the cloud lacks. */
+    PENDING("sync-pending"),
+
+    /** Sealed. */
+    TOKENS("sync-tokens"),
+
+    /** Sealed. The one sign-in whose browser has not come back. */
+    ATTEMPT("sync-attempt"),
 }
 
 private val saving = Any()
@@ -150,6 +171,21 @@ class RecordFile internal constructor(private val folder: File, private val disk
     /** The same for a file that may not be text. */
     fun replace(text: String, over: ByteArray): RecordResult = save(text, over)
 
+    fun remove(): Boolean = drop(record)
+
+    internal fun read(small: SyncFile): OnDisk = read(small.file)
+
+    /** A sign-in can come before the first record, so the folder may not be there. */
+    internal fun keep(small: SyncFile, text: String): Boolean = holding { runCatching(::makeFolder).isSuccess && keep(small.file, text) }
+
+    /** True once it is gone, or when it was never there. */
+    internal fun drop(small: SyncFile): Boolean = drop(small.file)
+
+    private val SyncFile.file get() = File(folder, fileName)
+
+    /** No other thread touches the folder during `work`, which must wait on nothing but the disk. */
+    internal fun <T> holding(work: () -> T): T = synchronized(saving, work)
+
     /** The record's own bytes, text or not. Null when there are none or they cannot be read. */
     fun bytes(): ByteArray? = runCatching { disk.read(record) }.getOrNull()
 
@@ -205,9 +241,16 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun beginFirstRun(): Boolean = keep(firstRun, "")
 
     /** True once the folder is synced without the mark, which confirms every save before it too. */
-    fun endFirstRun(): Boolean = synchronized(saving) {
+    fun endFirstRun(): Boolean = drop(firstRun)
+
+    private fun drop(file: File): Boolean = synchronized(saving) {
         runCatching {
-            disk.lock(lockFile()).use { if (firstRunUnderWay()) disk.remove(firstRun) }
+            val lock = try {
+                disk.lock(lockFile())
+            } catch (_: FileNotFoundException) {
+                return@runCatching Files.notExists(folder.toPath())
+            }
+            lock.use { if (read(file) != Absent) disk.remove(file) }
             synced() || synced()
         }.getOrDefault(false)
     }
@@ -220,7 +263,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun, reminders, chat, pending).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { (listOf(record, device, choices, firstRun, reminders, chat, pending) + SyncFile.entries.map { it.file }).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
+    <!-- The tests' made-up servers answer without TLS on this phone's own address. -->
+    <application android:networkSecurityConfig="@xml/local_servers">
         <service
             android:name=".record.StoppedSaveService"
             android:exported="false"
