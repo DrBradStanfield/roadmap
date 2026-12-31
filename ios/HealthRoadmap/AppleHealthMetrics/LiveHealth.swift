@@ -197,11 +197,13 @@ final class LiveHealth {
         }
     }
 
+    nonisolated static let keptName = "last-readings.json"
+
     /// The kept readings' file: its own folder in Application Support, made the record's way
     /// and left out of iCloud and computer backups, but apart from the record, so no sync,
     /// export or chat summary can reach it (AC2).
     nonisolated static func keptFile(in base: URL = .applicationSupportDirectory) throws -> URL {
-        try RecordStore.appFolder(in: base, named: "Apple Health").appending(path: "last-readings.json")
+        try RecordStore.appFolder(in: base, named: "Apple Health").appending(path: keptName)
     }
 
     /// The kept file: the cards as drawn, and a version, nothing else.
