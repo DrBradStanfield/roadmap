@@ -169,6 +169,7 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['ask'], envelope: true, call: [JSON.stringify({ row: { key: 'ezetimibe', topic: 'cholesterol', label: 'Ezetimibe', status: 'taking', drug: 'ezetimibe', dose: 10, choices: [{ value: 'ezetimibe', label: 'Ezetimibe', doses: [10] }], typedDose: false }, held: { status: 'notTaking' } })],
       shape: { kind: 'string', answer: { key: 'string', status: 'string', drug: 'string?', dose: 'number?' } },
     },
+    bloodTestSearchJson: { args: ['ask'], call: [JSON.stringify({ search: 'vitamin d', held: [{ id: 'ldl', key: 'ldl', core: true, label: 'LDL cholesterol', unit: 'mmol/L' }], offersPsa: false })], shape: { tests: [{ row: 'string?', name: 'string', units: ['string'] }], add: 'string?' }, envelope: true }, // US-83 AC5
     supplementSearchJson: { args: ['ask'], call: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })], shape: { state: 'string', options: [{ kind: 'string', key: 'string?', name: 'string' }] }, envelope: true }, // US-06 AC36
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read

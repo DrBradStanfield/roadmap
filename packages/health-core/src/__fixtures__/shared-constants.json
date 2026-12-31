@@ -235,6 +235,11 @@
       "notTolerated": "Not tolerated"
     }
   },
+  "bloodTestWords": {
+    "addTitle": "Add blood test",
+    "search": "Type a blood test name",
+    "addName": "Add “{name}” as a new test"
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
   "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {

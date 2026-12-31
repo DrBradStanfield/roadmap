@@ -17,6 +17,7 @@ const original = z.strictObject({
 export const TYPED_ENTRY_ASK = z.discriminatedUnion('kind', [
   z.strictObject({ ...value, kind: z.literal('add'), metric: id }),
   z.strictObject({ ...value, kind: z.literal('labAdd'), series: id, labUnit: z.string() }),
+  z.strictObject({ ...value, kind: z.literal('labAddName'), name: id, labUnit: z.string() }),
   z.strictObject({ ...value, kind: z.literal('correct'), id, metric: id, labUnit: z.optional(z.string()) }),
   z.strictObject({
     ...shown, day, kind: z.literal('bloodPressure'), systolic: z.string(), diastolic: z.string(),
