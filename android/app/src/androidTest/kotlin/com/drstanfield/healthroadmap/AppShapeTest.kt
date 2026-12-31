@@ -4,6 +4,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import androidx.test.platform.app.InstrumentationRegistry
+import com.drstanfield.healthroadmap.cloud.SignInReturnActivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,9 +17,9 @@ class AppShapeTest {
     )
 
     @Test
-    fun onlyTheLauncherIsExported() {
+    fun onlyTheLauncherAndTheSignInsReturnAreExported() {
         val parts = listOf<Array<out ComponentInfo>?>(app.activities, app.services, app.receivers, app.providers).flatMap { it.orEmpty().toList() }
-        assertEquals(listOf(MainActivity::class.java.name), parts.filter { it.exported }.map { it.name })
+        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name), parts.filter { it.exported }.map { it.name }.toSet())
     }
 
     @Test

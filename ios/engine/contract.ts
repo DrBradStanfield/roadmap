@@ -1,5 +1,6 @@
 // The first 16 SHA-256 hex digits of bridge-contract.json are the bridge id.
 // Additions in bridge-optional.json keep the id.
+import { JOIN_RULES } from '../../packages/health-core/src/record-transfer';
 import * as z from '../../packages/health-core/src/zod';
 import { CHAT_EDITS, HEIGHT, HISTORY, REMINDERS, SCREEN, screeningSeen } from './contract-required-answers';
 import { REMINDER_REFUSAL } from './contract-reminder-refusal';
@@ -277,8 +278,8 @@ export const DOORS = {
     args: [['provider', provider], ['deviceId', text], ['firstConnect', flag], ['mergePhone', flag]],
     returns: "Promise of JSON",
     optionalAt: 4,
-    optionalArgs: [['sameRecordOnly', maybeFlag]],
-    optionalReturns: "sameRecordOnly (US-25 AC87), read only with firstConnect: true makes a lift that fails stop the open, and refuses with reason different-record, its message for the person, when the phone and the account hold records that share no row; an app before it sends none and the records merge, and an engine before it ignores it. eraseEpoch (lead H200, US-25 AC16j): the record's own meta.eraseEpoch (0 when unset), beside record, erase and session in the view. The same view is the 'changed' news's payload and cloudErase's view, so both carry it too. The app holds a new session's first record undrawn when its eraseEpoch differs from the one the record shown was drawn at, even when it cannot draw it, so the pre-erase copy is never shown over another device's erase. An engine before it sends none, and the app holds only on its other evidence, as before; an app before it ignores the key.",
+    optionalArgs: [['sameRecordOnly', maybeFlag], ['joinRule', z.optional(z.enum(JOIN_RULES))]],
+    optionalReturns: "joinRule (US-83 AC6) overrides sameRecordOnly on first connect. merge joins freely. same-record requires a shared row and never-erased requires neither record to have been erased, unless either is blank. Older engines ignore joinRule. sameRecordOnly (US-25 AC87), read only with firstConnect: true makes a lift that fails stop the open, and refuses with reason different-record, its message for the person, when the phone and the account hold records that share no row; an app before it sends none and the records merge, and an engine before it ignores it. eraseEpoch (lead H200, US-25 AC16j): the record's own meta.eraseEpoch (0 when unset), beside record, erase and session in the view. The same view is the 'changed' news's payload and cloudErase's view, so both carry it too. The app holds a new session's first record undrawn when its eraseEpoch differs from the one the record shown was drawn at, even when it cannot draw it, so the pre-erase copy is never shown over another device's erase. An engine before it sends none, and the app holds only on its other evidence, as before; an app before it ignores the key.",
   },
   cloudRefresh: {
     kind: 'promise',

@@ -16,6 +16,14 @@ async function setUp(phoneRecord?: RoadmapFile) {
 }
 
 describe('a reconnected cloud must hold the same record (US-25 AC87)', () => {
+  it('uses the explicit rule ahead of the old flag on first connect', async () => {
+    const { engine, dropbox } = await setUp();
+    const open: typeof import('./cloud').cloudOpen = engine.cloudOpen;
+    expect(JSON.parse(await open('dropbox', '', true, false, false, 'same-record'))).toMatchObject({ reason: 'different-record' });
+    expect(JSON.parse(await open('dropbox', '', true, false, true, 'never-erased'))).toHaveProperty('record');
+    expect(days(dropbox.record)).toEqual([ACCOUNT, PHONE]);
+  });
+
   it.each(['dropbox', 'google-drive'])('refuses a different record on %s: no session, both records as they were', async (provider) => {
     const server = provider === 'dropbox' ? new FakeDropbox() : new FakeDrive();
     server.put(await recordWith([ACCOUNT], 'web'));

@@ -155,7 +155,7 @@ it.each([true, false])('US-82 AC14 carries inbox=%s through connect and an unrel
   expect(mergeFiles(record([]), old, ctx).profile).toMatchObject({ inbox, sex: 'female' });
 });
 
-describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
+describe('liftDeviceCopy with a join rule (US-25 AC87)', () => {
   const NOW_ISO = new Date(NOW).toISOString();
   const ctx = { deviceId: 'd', now: NOW_ISO };
   const text = (a: MemoryAdapter) => a.cloud.files.get(ROADMAP_FILE_NAME)?.json;
@@ -169,13 +169,50 @@ describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
   async function expectRefused(phone: RoadmapFile, account: RoadmapFile) {
     const { cloud, device, host: h, pending } = pair(phone, account);
     const before = [text(device), text(cloud)];
-    const refusal = await liftDeviceCopy(h, { sameRecordOnly: true }).catch((error: unknown) => error);
+    const refusal = await liftDeviceCopy(h, 'same-record').catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(DifferentRecordError);
     expect((refusal as Error).message).toBe('This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.');
     expect([text(device), text(cloud)]).toEqual(before);
     expect(cloud.cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
     expect(pending.value).toBe(false);
   }
+
+  const blank = record([]);
+  const one = record(['p']);
+  const other = record(['a']);
+  const erased = erase(one);
+  const pairs = [
+    // phone, account, same-record, never-erased
+    [blank, blank, true, true],
+    [blank, one, true, true],
+    [one, blank, true, true],
+    [blank, erased, true, true],
+    [erased, blank, true, true],
+    [one, one, true, true],
+    [one, other, false, true],
+    [one, erased, true, false],
+    [erased, one, true, false],
+    [other, erased, false, false],
+    [erased, other, false, false],
+    [erased, erased, true, false],
+    [erased, erase(other), false, false],
+  ] as const;
+
+  it.each(['merge', 'same-record', 'never-erased'] as const)('US-83 AC6: %s checks every pair', async (rule) => {
+    for (const [phone, account, same, never] of pairs) {
+      const { cloud, device, host: h, pending } = pair(phone, account);
+      const before = [text(device), text(cloud)];
+      const lift = liftDeviceCopy(h, rule);
+      if ({ merge: true, 'same-record': same, 'never-erased': never }[rule]) {
+        expect(await lift).toBe('lifted');
+        if (phone === one && account === other) expect(ids(get(cloud))).toEqual(['a', 'p']);
+      } else {
+        await expect(lift).rejects.toBeInstanceOf(DifferentRecordError);
+        expect([text(device), text(cloud)]).toEqual(before);
+        expect(pending.value).toBe(false);
+      }
+    }
+  });
 
   it('refuses two different records with rows, and writes neither', () => expectRefused(record(['p']), record(['a'])));
 
@@ -197,33 +234,33 @@ describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
 
   it('joins on one shared row, a corrected or moved one included', async () => {
     const { cloud, host: h } = pair(record(['s', 'p']), record(['s#mv-0123abcd', 'a']));
-    expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+    expect(await liftDeviceCopy(h, 'same-record')).toBe('lifted');
     expect(ids(get(cloud))).toEqual(expect.arrayContaining(['a', 'p']));
   });
 
   it("delivers an erase made on the phone, known by the phone's erase list", async () => {
     const { cloud, host: h } = pair(erase(record(['s'])), record(['s']));
-    await liftDeviceCopy(h, { sameRecordOnly: true });
+    await liftDeviceCopy(h, 'same-record');
     expect(get(cloud).meta.eraseEpoch).toBe(1);
     expect(ids(get(cloud))).toEqual([]);
   });
 
   it("takes an erase made elsewhere, known by the account's erase list", async () => {
     const { cloud, host: h } = pair(record(['s', 'p']), erase(record(['s'])));
-    await liftDeviceCopy(h, { sameRecordOnly: true });
+    await liftDeviceCopy(h, 'same-record');
     expect(ids(get(cloud))).toEqual(['p']);
   });
 
   it('knows a moved row an older app listed under its moved id alone', async () => {
     const list = { ...record([], 1), erasedRows: { fromEpoch: 1, ids: ['s#mv-0000000a'] } };
     const { cloud, host: h } = pair(record(['s', 'p']), list);
-    expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+    expect(await liftDeviceCopy(h, 'same-record')).toBe('lifted');
     expect(get(cloud).measurements.map((row) => row.id)).toEqual(['p']);
   });
 
   it('counts a listed row as an erase, whatever the count says', async () => {
     const { host: h } = pair({ ...record([]), erasedRows: { fromEpoch: 1, ids: ['gone'] } }, record(['a']));
-    await expect(liftDeviceCopy(h, { sameRecordOnly: true })).rejects.toThrow(DifferentRecordError);
+    await expect(liftDeviceCopy(h, 'same-record')).rejects.toThrow(DifferentRecordError);
   });
 
   it('refuses an erase with an empty list, on either side', async () => {
@@ -252,27 +289,28 @@ describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
   it.each<[string, RoadmapFile | null]>([['no file', null], ['an empty record', record([])], ['a record holding only its units', units()]])(
     'copies the phone up into an account with %s', async (_, account) => {
       const { cloud, host: h } = pair(record(['p']), account);
-      expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+      expect(await liftDeviceCopy(h, 'same-record')).toBe('lifted');
       expect(ids(get(cloud))).toEqual(['p']);
     });
 
   it.each<[string, RoadmapFile]>([['an empty record', record([])], ['a record holding only its units', units()]])(
     'opens any account for a phone with %s', async (_, phone) => {
       const { cloud, host: h } = pair(phone, record(['a']));
-      expect(await liftDeviceCopy(h, { sameRecordOnly: true })).toBe('lifted');
+      expect(await liftDeviceCopy(h, 'same-record')).toBe('lifted');
       expect(ids(get(cloud))).toEqual(['a']);
     });
 
-  it('checks again on the read after a conflict', async () => {
+  it.each(['same-record', 'never-erased'] as const)('%s checks again on the read after a conflict', async (rule) => {
+    const incoming = rule === 'same-record' ? other : erased;
     class Raced extends MemoryAdapter {
       async write(...args: Parameters<MemoryAdapter['write']>) {
-        if (this.cloud.files.size === 0) put(this, record(['a']));
+        if (this.cloud.files.size === 0) put(this, incoming);
         return super.write(...args);
       }
     }
     const { cloud, host: h } = pair(record(['p']), null, new Raced(new MemoryCloud()));
-    await expect(liftDeviceCopy(h, { sameRecordOnly: true })).rejects.toBeInstanceOf(DifferentRecordError);
-    expect(ids(get(cloud))).toEqual(['a']);
+    await expect(liftDeviceCopy(h, rule)).rejects.toBeInstanceOf(DifferentRecordError);
+    expect(get(cloud)).toEqual(incoming);
   });
 
   it('after a write that may have landed, a refusal is reported as that write, not as nothing changed', async () => {
@@ -284,7 +322,7 @@ describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
       }
     }
     const { host: h, pending } = pair(record(['p']), null, new Overwritten(new MemoryCloud()));
-    const failure = await liftDeviceCopy(h, { sameRecordOnly: true }).catch((error: unknown) => error);
+    const failure = await liftDeviceCopy(h, 'same-record').catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(StorageError);
     expect(failure).not.toBeInstanceOf(DifferentRecordError);
     expect((failure as StorageError).outcome).toBe('may-have-landed');
@@ -297,9 +335,9 @@ describe('liftDeviceCopy with sameRecordOnly (US-25 AC87)', () => {
       return host(new MemoryAdapter(new MemoryCloud()), new Failing()).host;
     };
     const native = new StorageError('no', undefined, undefined, undefined, undefined, 'refused');
-    await expect(liftDeviceCopy(failing(native), { sameRecordOnly: true })).rejects.toBe(native);
+    await expect(liftDeviceCopy(failing(native), 'same-record')).rejects.toBe(native);
     expect(await liftDeviceCopy(failing(native))).toBe('unreadable');
-    expect(await liftDeviceCopy(failing(new StorageError('no', undefined, new SyntaxError('x'), undefined, undefined, 'no-answer')), { sameRecordOnly: true })).toBe('unreadable');
+    expect(await liftDeviceCopy(failing(new StorageError('no', undefined, new SyntaxError('x'), undefined, undefined, 'no-answer')), 'same-record')).toBe('unreadable');
   });
 
   it('joins different records without the option, as before', async () => {

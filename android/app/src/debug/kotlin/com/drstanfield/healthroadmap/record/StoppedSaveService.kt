@@ -9,24 +9,80 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.DropboxSignIn
+import com.drstanfield.healthroadmap.cloud.DropboxTokens
+import com.drstanfield.healthroadmap.cloud.DropboxWeb
+import com.drstanfield.healthroadmap.cloud.SealedFiles
+import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.HttpReply
+import com.drstanfield.healthroadmap.engine.HttpSender
 import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
-/** Saves an invented record, or erases the one that is there, in its own process, and kills that process before step `what` or once the work is over. */
+/** Saves an invented record, erases the one that is there, or takes a step of the cloud's port, in its own process, and kills that process before step `what` or once the work is over. */
 class StoppedSaveService : Service() {
     override fun onBind(intent: Intent): IBinder = Messenger(Handler(Looper.getMainLooper(), ::save)).binder
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.OFFLINE) offline(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
+        if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
+        if (message.arg1 == StoppedSave.PORT) port(place, StoppingDisk(message.what))
+        if (message.arg1 == StoppedSave.SIGN_IN) signIn(place, StoppingDisk(message.what))
         val file = RecordFile(place.folder, StoppingDisk(message.what))
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
+    private fun connect(place: StoppedSave, disk: StoppingDisk): Nothing {
+        val file = RecordFile(place.folder, disk)
+        val kept = CloudFiles(file).connect("dropbox", "dbid:made-up", firstConnect = true) { true }
+        if (kept == Kept.YES) place.finished.writeText("connected")
+        die()
+    }
+
+    /** What the engine asks for one edit: mark it, read, write. */
+    private fun port(place: StoppedSave, disk: StoppingDisk): Nothing {
+        val port = CloudFiles(RecordFile(place.folder, disk))
+        port.pending("set")
+        port.read()
+        if (port.write(StoppedSave.record("new", large = false)) == null) place.finished.writeText("written")
+        die()
+    }
+
+    /** A whole sign-in, with a made-up Dropbox that notes whether the attempt was still on file when its code was used. */
+    private fun signIn(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val file = RecordFile(place.folder, disk)
+        val http = HttpSender {
+            if (File(place.folder, SyncFile.ATTEMPT.fileName).exists()) place.usedTwice.writeText("yes")
+            HttpReply.Answered(200, "", emptyMap(), """{"access_token":"test-token-good","refresh_token":"test-refresh-good","expires_in":14400,"account_id":"dbid:made-up"}""".encodeToByteArray())
+        }
+        val sealed = SealedFiles(file, "StoppedSave")
+        val signIn = DropboxSignIn(sealed, CloudFiles(file), DropboxTokens(sealed, http), http)
+        val state = signIn.begin()!!.substringAfter("&state=").substringBefore("&")
+        signIn.returned("${DropboxWeb.REDIRECT}?code=made-up&state=$state")
+        val done = signIn.state.first { it is SignInState.Done } as SignInState.Done
+        if (signIn.keep(done.signedIn, firstConnect = true) == Kept.YES) place.finished.writeText("signed in")
+        die()
+    }
+
+    private fun offline(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave")
+        val store = RecordStore(box) { EngineHost.open(assets, it) }
+        store.syncStatus.first { it.status == "problem" }
+        val seen = checkNotNull(store.open).seen
+        val next = if (seen.units == "si") "conventional" else "si"
+        disk.counting = true
+        if (store.save(EngineEdit.Units(next), seen) == SaveResult.Saved) place.finished.writeText("saved")
         die()
     }
 
@@ -47,6 +103,7 @@ internal class StoppedSave(context: Context) {
     private val root = File(context.noBackupFilesDir, "StoppedSave")
     val folder = File(root, "Record")
     val finished = File(root, "finished")
+    val usedTwice = File(root, "used-twice")
 
     fun reset() {
         root.deleteRecursively()
@@ -55,6 +112,10 @@ internal class StoppedSave(context: Context) {
 
     companion object {
         const val ERASE = 2
+        const val CONNECT = 3
+        const val PORT = 4
+        const val SIGN_IN = 5
+        const val OFFLINE = 6
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

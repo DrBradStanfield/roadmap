@@ -2,6 +2,9 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
+import com.drstanfield.healthroadmap.bridge.CloudRecordView
+import com.drstanfield.healthroadmap.bridge.CloudStep
+import com.drstanfield.healthroadmap.bridge.CloudStepEffect
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
@@ -54,6 +57,33 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
             ),
         ).read(EditOutcome.serializer())
 
+    internal suspend fun cloudOpen(provider: String, open: CloudStepEffect.Open) =
+        host.call(
+            EngineDoor.CLOUD_OPEN,
+            listOf(provider, deviceId, open.firstConnect, open.mergePhone, true, "never-erased"),
+        ).read(CloudRecordView.serializer())
+
+    // A refresh can queue its drawing while the store is still preparing a later edit.
+    internal val entryOrder get() = host.entryOrder
+    internal var lastEditOrder = 0L
+        private set
+
+    internal suspend fun cloudEdit(edit: EngineEdit, seen: Seen): EngineResult<EditOutcome> {
+        val args = listOf(Json.encodeToString(EngineEdit.serializer(), edit), seen.erase, seen.units, Instant.now().wire(), Json.encodeToString(seen.choices), seen.lpaUnit)
+        val answer = host.call(EngineDoor.CLOUD_EDIT, args)
+        val made = answer.read(EditOutcome.serializer())
+        if (made.valueOrNull()?.record != null) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        return made
+    }
+
+    internal suspend fun cloudClose() = host.call(EngineDoor.CLOUD_CLOSE, listOf(false))
+
+    internal suspend fun cloudVisible() = host.call(EngineDoor.CLOUD_VISIBLE, emptyList())
+
+    internal suspend fun cloudHidden() = host.call(EngineDoor.CLOUD_HIDDEN, emptyList())
+
+    internal suspend fun cloudFlush() = host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
         text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
 
@@ -102,6 +132,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     /** What Save does on a medicine's sheet. The ask is `contract-medicine-sheet.ts`'s, as JSON. */
     suspend fun medicineSave(ask: String): MedicineSheetSave? = optional(EngineDoor.MEDICINE_SHEET_SAVE_JSON, listOf(ask), MedicineSheetSave.serializer())
 
+    /** One step of the cloud connection, or of leaving it. The ask is `contract-cloud-step.ts`'s, as JSON. */
+    suspend fun cloudStep(ask: String): CloudStep? = optional(EngineDoor.CLOUD_STEP_JSON, listOf(ask), CloudStep.serializer())
+
     /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
     suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =
         host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, null, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
@@ -117,7 +150,10 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
             put("now", Instant.now().wire())
             ask()
         }
-        return optional(EngineDoor.REMOVE_VALUE_JSON, listOf("$request"), RemoveValueAnswer.serializer())
+        val answer = host.call(EngineDoor.REMOVE_VALUE_JSON, listOf("$request"))
+        val made = answer.read(RemoveValueAnswer.serializer().nullable).valueOrNull()
+        if (made is RemoveValueAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        return made
     }
 
     /** What the top number of a blood pressure, as typed, says of moving on to the bottom one. */
