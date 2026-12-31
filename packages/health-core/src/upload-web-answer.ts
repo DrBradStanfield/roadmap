@@ -7,12 +7,12 @@ import { ADDITIONAL, count, REFUSED, UPLOAD_EXTRACTION, VALUE } from './upload-s
 const confidence = z.catch(VALUE.shape.confidence, 'low');
 const bound = z.catch(ADDITIONAL.shape.referenceLow, null);
 // The website never reads displaySystem.
-const CORE_ROW = z.object({ ...VALUE.shape, confidence, displaySystem: z.catch(VALUE.shape.displaySystem, 'si'), unitGuessed: z.catch(VALUE.shape.unitGuessed, undefined) });
+const CORE_ROW = z.object({ ...VALUE.shape, confidence, displaySystem: z.catch(VALUE.shape.displaySystem, 'si'), unitGuessed: z.catch(VALUE.shape.unitGuessed, true) });
 const LAB_ROW = z.object({ ...ADDITIONAL.shape, confidence: z.optional(confidence), referenceLow: bound, referenceHigh: bound });
 
 // Null means missing, except a value's own day: without it the value would be saved on the report's day.
 const filled = (blank: object, x: unknown): Record<string, unknown> | null =>
-  (typeof x === 'object' && x && !Array.isArray(x) ? { ...blank, ...Object.fromEntries(Object.entries(x).filter(([key, v]) => v !== null || key === 'recordedAt')) } : null);
+  (typeof x === 'object' && x && !Array.isArray(x) ? { ...blank, ...Object.fromEntries(Object.entries(x).filter(([key, v]) => (v !== null && v !== false) || key === 'recordedAt')) } : null);
 
 /** The website's check. An older answer's missing fields are filled, and a row that cannot be read counts as dropped. Null refuses the file. */
 export function webExtraction(raw: unknown): UnifiedExtractionResult | null {

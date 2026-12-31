@@ -84,6 +84,7 @@ describe('US-12 AC41: one odd row among good ones never costs the file', () => {
   it.each<[string, object, string]>([
     ['a confidence word this build does not know asks for a check', core({ confidence: 'very_low' }), 'HDL cholesterol 1.4 check'],
     ['the same on another test', lab({ confidence: 'very_low' }), 'Ferritin 80 check'],
+    ['a new word for a guessed unit asks for a check', core({ unitGuessed: 'blank' }), 'HDL cholesterol 1.4 check'],
     ['a new unit system word', core({ displaySystem: 'other' }), 'HDL cholesterol 1.4 saves'],
     ['nulls for what is missing', core({ displayUnit: null, comparator: null, question: null, printedName: null, printedMonth: null, unitGuessed: false }), 'HDL cholesterol 1.4 saves'],
     ['a range that is no number', lab({ referenceLow: '30' }), 'Ferritin 80 saves'],
