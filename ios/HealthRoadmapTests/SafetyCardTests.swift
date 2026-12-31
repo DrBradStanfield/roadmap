@@ -68,7 +68,7 @@ final class SafetyCardTests: XCTestCase {
             person.removeValue(forKey: "heightCm")
             $0["profile"] = person
         })
-        guard case .failed = shown.plan else { return XCTFail("no height makes no plan") }
+        guard case .needsDetails = shown.plan else { return XCTFail("no height makes no plan") }
         XCTAssertEqual(shown.alerts.map(\.id), ["bp-crisis"])
     }
 
