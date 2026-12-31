@@ -48,6 +48,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
+    private val tour = File(folder, "tour")
     private val firstRun = File(folder, "first-run")
 
     fun read(): OnDisk = read(record)
@@ -91,15 +92,27 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     fun keepUnitChoices(json: String): Boolean = keep(choices, json)
 
+    internal fun tourMark(): String = when (val found = read(tour)) {
+        is Record -> found.text
+        Absent -> ""
+        else -> "done"
+    }
+
+    internal fun keepTour(mark: String) = keep(tour, mark)
+
     /** A mark beside the record says its first questions are not all answered. One that cannot be read counts as there. */
     fun firstRunUnderWay(): Boolean = read(firstRun) != Absent
 
     fun beginFirstRun(): Boolean = keep(firstRun, "")
 
     /** True once the folder is synced without the mark, which confirms every save before it too. */
-    fun endFirstRun(): Boolean = synchronized(saving) {
+    fun endFirstRun(): Boolean = removeMark(firstRun)
+
+    internal fun clearTour(): Boolean = removeMark(tour)
+
+    private fun removeMark(file: File): Boolean = synchronized(saving) {
         runCatching {
-            disk.lock(lockFile()).use { if (firstRunUnderWay()) disk.remove(firstRun) }
+            disk.lock(lockFile()).use { if (read(file) != Absent) disk.remove(file) }
             synced() || synced()
         }.getOrDefault(false)
     }
@@ -112,7 +125,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun, tour).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }

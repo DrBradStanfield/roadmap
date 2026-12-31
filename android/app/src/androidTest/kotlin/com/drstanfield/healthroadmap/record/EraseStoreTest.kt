@@ -4,6 +4,7 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.record.Erase.Finished
 import com.drstanfield.healthroadmap.record.EraseOutcome.Deleted
 import com.drstanfield.healthroadmap.record.EraseOutcome.NotConfirmed
@@ -39,6 +40,22 @@ class EraseStoreTest {
     }
 
     private fun weight(value: Double) = EngineEdit.Add("weight", value, "2026-10-20")
+
+    @Test
+    fun deletingClearsTheTourOnDiskAndInTheOpenStore() = runBlocking {
+        val store = stage.store()
+        store.opened()
+        assertEquals(Tour.New, store.tour.value)
+        assertTrue(store.beginFirstRun())
+        assertTrue(store.endFirstRun())
+        assertTrue(store.tour.value is Tour.Waiting)
+        val again = stage.store()
+        again.opened()
+        assertEquals(store.tour.value, again.tour.value)
+        assertEquals(Finished(Deleted), again.erases())
+        assertEquals(Tour.New, again.tour.value)
+        assertEquals("", RecordFile(stage.folder).tourMark())
+    }
 
     @Test
     fun anEraseLeavesAnEmptyRecordThatNamesEveryRowAndKeepsTheUnits() = runBlocking {

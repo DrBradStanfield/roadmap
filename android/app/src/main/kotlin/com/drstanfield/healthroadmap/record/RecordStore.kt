@@ -15,6 +15,10 @@ import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.healthOf
 import com.drstanfield.healthroadmap.medicines.MedicineEngine
 import com.drstanfield.healthroadmap.onboarding.QuestionEngine
+import com.drstanfield.healthroadmap.onboarding.Tour
+import com.drstanfield.healthroadmap.onboarding.TourEvent
+import com.drstanfield.healthroadmap.onboarding.mark
+import com.drstanfield.healthroadmap.onboarding.transition as tourTransition
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
 import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.FoundNone
@@ -51,10 +55,13 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
 
+    private val guide = MutableStateFlow<Tour>(Tour.New)
+    val tour = guide.asStateFlow()
     val eraser = Eraser(::erase)
 
     init {
         CoroutineScope(Dispatchers.IO).launch {
+            guide.value = tourTransition(guide.value, TourEvent.Read(file.tourMark()))
             open()
             for (turn in turns) turn()
         }
@@ -129,6 +136,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         if (next == record.text) return held(record)
         val drawn = draw(next, if (switching) emptyMap() else record.choices) as? Landed ?: return SaveResult.NotSaved()
         return written(file.replace(next, over = record.text), drawn.record, record).also {
+            if (!switching && it !is SaveResult.NotSaved && guide.value is Tour.Active && !file.firstRunUnderWay()) advance(TourEvent.Saved)
             if (switching && it !is SaveResult.NotSaved) file.keepUnitChoices("{}")
         }
     }
@@ -174,6 +182,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val erased = attempt {
             EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
+        if (erased.record != null) guide.value = tourTransition(guide.value, TourEvent.Erased)
         when {
             erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = erased.answer == EraseEvent.Ended(EraseOutcome.Deleted)))
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
@@ -186,7 +195,22 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     suspend fun beginFirstRun(): Boolean = turn(file::beginFirstRun)
 
-    suspend fun endFirstRun(): Boolean = turn(file::endFirstRun)
+    suspend fun endFirstRun(): Boolean = turn {
+        if (file.firstRunUnderWay()) advance(TourEvent.Started)
+        file.endFirstRun()
+    }
+
+    fun tip(event: TourEvent.AtList) {
+        turns.trySend { advance(event) }
+    }
+
+    private fun advance(event: TourEvent) {
+        val before = guide.value
+        val next = tourTransition(before, event)
+        // If the phone is full, losing the remaining tips is better than repeating one.
+        if (before.mark != next.mark && !file.keepTour(next.mark)) file.clearTour()
+        guide.value = next
+    }
 
     /** The app is back in front: the day may have changed, and a record that did not load may load now. */
     suspend fun resume() {

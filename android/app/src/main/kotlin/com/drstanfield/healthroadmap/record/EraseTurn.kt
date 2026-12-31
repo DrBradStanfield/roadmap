@@ -55,11 +55,13 @@ internal class EraseTurn(
     private fun replace(next: OpenRecord, over: ByteArray): Erased {
         val marked = file.firstRunUnderWay()
         val choices = file.unitChoices()
-        val ready = (marked || file.beginFirstRun()) && file.keepUnitChoices("{}")
+        val tour = file.tourMark()
+        val ready = (marked || file.beginFirstRun()) && file.keepUnitChoices("{}") && (tour.isEmpty() || file.clearTour())
         val result = if (ready) written(next.text, over) else null
         if (result == RecordResult.Saved) return Erased(Deleted, next)
         if (result == RecordResult.WrittenNotConfirmed) return Erased(NotConfirmed, next)
         if (!marked) file.endFirstRun()
+        if (tour.isNotEmpty()) file.keepTour(tour)
         choices?.let(file::keepUnitChoices)
         return Erased(NotSaved, onDisk = (result as? RecordResult.NotSaved)?.onDisk)
     }
