@@ -1,7 +1,7 @@
 // Normal, Elevated, Stage 1 and Stage 2 are the 2017 ACC/AHA categories.
 // The roadmap uses ≥180 or ≥120 for crisis with NHLBI's advice. The guideline uses strictly above.
-import { BP_CRISIS_TITLE, isBpCrisis } from './bp-crisis';
-import { BP_THRESHOLDS, bpTargetFor } from './units';
+import { BP_CRISIS_TITLE } from './bp-crisis';
+import { BP_THRESHOLDS, bpTargetFor, isBpCrisis } from './units';
 
 export type BpTier = 'crisis' | 'stage2' | 'stage1' | 'elevated' | 'normal';
 

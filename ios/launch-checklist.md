@@ -162,8 +162,8 @@ then. App Attest needs the paid team, so chat and upload wait for enrolment.
 
 - Reminders opt-in is per phone (D7); the lock screen says only "A check-up is due".
 - Signing in again as a different Dropbox account is refused; disconnect first (D5).
-- Replacing a blood pressure corrects only the half that changed; history replays every
-  save (D11).
+- Replacing one number of a blood pressure saves both again with one time stamp (US-03 AC13);
+  history replays every save (D11).
 - One cloud connection serves both upload and sync (D8).
 - App Store privacy label over-declares: health and user content linked, App Attest key
   and counts not linked.
