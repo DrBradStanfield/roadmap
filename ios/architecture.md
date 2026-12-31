@@ -785,8 +785,10 @@ medicine edits through `saveRecordMedication`.
   ("Disconnecting…"), which closes S22. A same-cloud sign-in during its open restarts the open
   under the new tokens, since the old one may already have asked with the revoked grant. The
   state equals what a relaunch reads: a connect keeps the tokens first and writes the provider
-  file last, and a failed keep removes what it kept; Disconnect copies down, then removes the
-  provider file first, the decision, then the rest as cleanup, which a launch with no provider
+  file last, and a failed keep removes what it kept; `sync-first-connect`, written just before
+  the provider file and removed once the first open lands, keeps a first connect first across a
+  relaunch (US-25 AC85), rather than a pending marker, which would merge without the lift; Disconnect copies
+  down, then removes the provider file first, the decision, then the rest as cleanup, which a launch with no provider
   file finishes. A provider file that will not go leaves the connection exactly as it was and
   says "Couldn't disconnect from <cloud>. Try again." A late `opened` is only dropped, not
   closed: the engine has already closed its session, since any newer open or close supersedes

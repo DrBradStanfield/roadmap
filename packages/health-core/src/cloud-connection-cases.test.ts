@@ -36,8 +36,9 @@ const STATES: Record<string, CloudConnection> = {
   phone0: { kind: 'phone', attempt: 0, copiedFrom: null },
   phone4: { kind: 'phone', attempt: 4, copiedFrom: null },
   phoneCopied: { kind: 'phone', attempt: 4, copiedFrom: 'dropbox' },
-  closed: { kind: 'closed', ...at4, problem: null },
-  closedProblem: { kind: 'closed', ...at4, problem: tooNew },
+  closed: { kind: 'closed', ...at4, firstConnect: false, problem: null },
+  closedProblem: { kind: 'closed', ...at4, firstConnect: false, problem: tooNew },
+  closedFirst: { kind: 'closed', ...at4, firstConnect: true, problem: unreachable },
   opening: opening(),
   openingFirst: opening({ firstConnect: true }),
   openingEditedTry1: opening({ firstConnect: true, editsSince: 1 }),
@@ -48,7 +49,8 @@ const STATES: Record<string, CloudConnection> = {
   openCleanDrive: open({ kind: 'clean', at: T0 }, 'google-drive'),
   openSaving: open({ kind: 'saving' }),
   openFailed: open({ kind: 'failed', problem: full }),
-  closing: { kind: 'closing', provider: 'dropbox', attempt: 4 },
+  closing: { kind: 'closing', provider: 'dropbox', attempt: 4, firstConnect: false },
+  closingFirst: { kind: 'closing', provider: 'dropbox', attempt: 4, firstConnect: true },
 };
 
 const NEWS: Record<string, CloudNews> = {
@@ -71,9 +73,11 @@ const each = <T>(values: Record<string, T>, make: (name: string, value: T) => Re
   Object.assign({}, ...Object.entries(values).map(([name, value]) => make(name, value))) as Record<string, CloudEvent>;
 
 const EVENTS: Record<string, CloudEvent> = {
-  launchedNone: { type: 'launched', provider: null },
+  launchedNone: { type: 'launched', provider: null, firstConnect: false },
+  launchedNoneFirst: { type: 'launched', provider: null, firstConnect: true },
   ...each(PROVIDERS, (name, provider) => ({
-    [`launched${name}`]: { type: 'launched', provider },
+    [`launched${name}`]: { type: 'launched', provider, firstConnect: false },
+    [`launched${name}First`]: { type: 'launched', provider, firstConnect: true },
     [`signInStarted${name}`]: { type: 'signInStarted', provider },
     ...Object.fromEntries([0, 1, 2, 3, 4].map((key) => [`signInReturned${name}Key${key}`, { type: 'signInReturned', key, provider, otherAccount: false }])),
     ...Object.fromEntries([1, 2, 4].map((key) => [`signInReturned${name}Key${key}Other`, { type: 'signInReturned', key, provider, otherAccount: true }])),
