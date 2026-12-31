@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
@@ -99,5 +100,5 @@ fun Opening(
 private fun SourcesMark() = Text(SharedWords.SOURCES, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-fun Quiet(text: String, modifier: Modifier = Modifier, side: TextAlign? = null) =
-    Text(text, modifier, textAlign = side, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Quiet(text: String, modifier: Modifier = Modifier, side: TextAlign? = null, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+    Text(text, modifier, textAlign = side, style = MaterialTheme.typography.bodyMedium, color = color)

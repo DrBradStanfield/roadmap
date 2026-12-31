@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.health.Content
@@ -27,7 +30,7 @@ import com.drstanfield.healthroadmap.health.RowTints
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, supplements: SupplementControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
+fun HealthList(health: Health, tints: RowTints, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
@@ -42,7 +45,7 @@ fun HealthList(health: Health, tints: RowTints, supplements: SupplementControls,
             BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
                 Column(Modifier.testTag(line.key)) {
                     Over(line)
-                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, supplements, open, dismiss)
+                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, supplements, medicines, open, dismiss)
                 }
             }
         }
@@ -60,7 +63,7 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, supplements: SupplementControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
+private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
@@ -70,7 +73,7 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
-    is Content.Medicine -> Beside(content.row.label, content.row.summary ?: content.add)
+    is Content.Medicine -> Beside(content.row.label, content.row.summary, Modifier.clickable(role = Role.Button) { medicines.open(content.row.key) }, opens = R.drawable.chevron_right, add = content.add)
     is Content.Supplement -> SupplementRow(content, supplements)
     is Content.OtherSupplement -> OwnSupplementRow(content, supplements)
     is Content.Stopped -> StoppedRow(content, supplements)
