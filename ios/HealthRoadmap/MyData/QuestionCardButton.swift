@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Each guide is its own white card.
 struct QuestionCardButton: View {
     let cards: [QuestionCard]
     let show: (QuestionCard) -> Void

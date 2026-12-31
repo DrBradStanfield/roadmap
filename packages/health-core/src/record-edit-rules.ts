@@ -33,9 +33,7 @@ export interface EditRejection {
   ok: false;
   reason: EditRejectionReason;
   message: string;
-  /** The active row holding the slot, on `slot-occupied`. */
   existing?: FileMeasurement | FileLabValue;
-  /** Which end of the plausible range a lab value exceeded. */
   bound?: 'above' | 'below';
 }
 

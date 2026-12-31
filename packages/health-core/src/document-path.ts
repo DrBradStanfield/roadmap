@@ -25,7 +25,6 @@ export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   other: 'Document',
 };
 
-/** Sort a copy so the record keeps its order. */
 export function byNewestDocument(
   a: { documentDate?: string | null; createdAt?: string | null },
   b: { documentDate?: string | null; createdAt?: string | null },
@@ -66,13 +65,14 @@ export function splitDocumentRef(ref: string): { folder: string | null; name: st
   return i === -1 ? { folder: null, name: ref } : { folder: ref.slice(0, i), name: ref.slice(i + 1) };
 }
 
-/** Use today’s local date for invalid dates so "../../x" cannot leave the folder.
- *  Include every existing ref to avoid overwriting an upload. The hash mark keeps
- *  different files apart on copies of the record that have not synced. */
+/**
+ * Use today's local date for invalid dates to prevent path traversal. Check all refs for collisions and
+ * include the hash for copies that have yet to sync.
+ */
 export function buildDocumentRef(opts: {
   type: DocumentType;
   title: string;
-  date: string | null | undefined; // Document date, YYYY-MM-DD
+  date: string | null | undefined;
   sourceFileName?: string | null;
   contentHash: string; // 'sha256-<hex>'
   existingRefs: Iterable<string>;

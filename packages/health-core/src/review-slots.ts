@@ -15,13 +15,12 @@ export function readingRank(recordedAt: string | undefined, undated: string): 0 
 }
 
 export interface SlotReading {
-  // The (test, day) slot as the write keys it.
   slot: string;
   rank: 0 | 1 | 2;
   quantity: Quantity;
   /** Edited by the person: never "already saved", and never the same as another reading. */
   edited?: boolean;
-  /** Save sends it (ticked, not cleared). An unsent reading never takes a slot. */
+  /** Unsent readings never take a slot. */
   sent: boolean;
 }
 
@@ -50,5 +49,4 @@ export function placeReadings(readings: readonly SlotReading[], held: (slot: str
   return places;
 }
 
-// winner is the input index of the reading that took the slot.
 export interface SlotPlacement { place: SlotPlace; winner?: number }

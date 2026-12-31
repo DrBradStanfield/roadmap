@@ -1,0 +1,79 @@
+Blood tests / Screening / Supplements
+
+Weight & blood sugar
+  • derived whtr opens=waist | row weight target=BMI 22.4 | row hba1c
+  • question weight-sugar
+  • suggestion protein-target question=protein | suggestion fiber | suggestion reduce-alcohol
+  • Medications | medicine glp1 add=Add | medicine sglt2i add=Add
+
+Sleep
+  • slot liveMetrics
+  • suggestion sleep-schedule | suggestion sleep-cool-room | suggestion sleep-dark-room | suggestion sleep-light-evening
+
+Fitness
+  • slot liveMetrics
+  • suggestion exercise-cardio | suggestion exercise-strength | suggestion exercise-movement
+
+Blood pressure
+  • row blood_pressure
+  • row creatinine | derived egfr opens=creatinine label=eGFR target=Calculated
+  • suggestion low-salt | suggestion high-potassium
+  • question blood-pressure
+
+Cholesterol
+  • row apob
+    row ldl
+    row total_cholesterol
+    row hdl
+    derived nonHdl opens=total_cholesterol
+    row triglycerides
+    row lpa
+  • suggestion lipid-diet
+  • Medications | medicine statin | medicine ezetimibe add=Add | medicine pcsk9i add=Add | medicine bempedoic_acid add=Add
+  • slot providerMedicines
+  • question apob
+
+Screening
+  • screening colorectal title=Colorectal summary=FIT test (annual) · May 2026 · Abnormal · colonoscopy completed line=Next screening due Jun 2029. · American Cancer Society suggestions=screening-colorectal-upcoming
+    screening lung title=Lung add=Add
+    screening prostate title=Prostate summary=Yes, and I will screen due=PSA test · Oct 2028 row=psa
+    Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.
+  • screening dexa title=Bone density add=Add
+    DEXA scans measure bone mineral density to detect osteoporosis. Discuss screening with your doctor.
+
+Skin
+  • suggestion skin-moisturizer | suggestion skin-sunscreen | suggestion skin-retinoid | suggestion skin-advanced
+
+Blood tests
+  • row hba1c
+    row creatinine
+    derived egfr opens=creatinine label=eGFR target=Calculated
+    row apob
+    row ldl
+    row total_cholesterol
+    row hdl
+    row triglycerides
+    row lpa
+    row lab:ferritin
+    action addBloodTest label=Add blood test
+
+Supplements
+  • supplement microvitamin source=list
+    supplement vitamin_d3_k2 source=list
+    supplement creatine source=list
+    supplement collagen source=list
+    supplement hyaluronic_acid source=list
+    supplement lutein_zeaxanthin source=list
+    supplement lycopene source=list
+    supplement tmg source=list
+    supplement taurine source=list
+    supplement omega3 source=list
+    supplement melatonin source=list
+    supplement glycine source=list
+    supplement magnesium source=list
+  • supplement other source=active day=Since 18 Oct 2026 addDose=Add dose
+    action addSupplement label=Add another supplement
+    stopped omega3 heading=Stopped day=Stopped 21 Oct 2026 action=Taking again addDose=Add dose
+    Kept in your record with the day you stopped.
+
+**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.

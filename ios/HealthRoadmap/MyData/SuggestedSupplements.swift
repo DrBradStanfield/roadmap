@@ -4,7 +4,6 @@ struct SuggestedSupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
     let list: SupplementList
-    /// The add control's words.
     let add: String
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     let show: (MyDataView.Up) -> Void
