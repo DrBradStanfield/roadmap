@@ -45,8 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -117,13 +117,24 @@ jobs:
       # credential, so one mis-staged file is an immediate breach. Uses the
       # pinned BINARY, not gitleaks-action (that action requires a paid license
       # for org accounts and adds a supply-chain surface for no gain).
+      # It reads the files, then each commit since the base.
       - name: Secret scan (gitleaks)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           VER=8.28.0
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/gitleaks_${VER}_linux_x64.tar.gz" \
             | tar -xz -C /tmp gitleaks
           /tmp/gitleaks dir . --redact --no-banner --config .gitleaks.toml --exit-code 1
+          case "${BASE}" in
+            *[!0]*) ;; # a real commit
+            *) echo "No base commit (manual or nightly run, or new branch); files only."; exit 0;;
+          esac
+          git rev-parse --verify --quiet "${BASE}^{commit}"
+          # gitleaks exits 0 when git cannot read a commit; git log stops the step.
+          git log -p "${BASE}..HEAD" > /dev/null
+          /tmp/gitleaks git . --log-opts="${BASE}..HEAD" --redact --no-banner --config .gitleaks.toml --exit-code 1
       # Typecheck gates (Brad-authorized 2026-08-14). vite/esbuild strips
       # types WITHOUT checking them, which is how standalone/connect.ts shipped
       # with a type-broken, silently no-oping guest-data lift (US-09 AC3
@@ -166,8 +177,8 @@ jobs:
       # Every run's zone list holds UTC, so each still runs once per CI run. Unset (a local run) means run.
       ZONE_FREE_TESTS: ${{ matrix.tz == 'UTC' && 'run' || 'skip' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -212,8 +223,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
       - name: Record jobs that passed only on a rerun

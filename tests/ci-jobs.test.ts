@@ -202,17 +202,22 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     }
   });
 
-  it('the checks job has one gitleaks step, and its scan exits 1 on any finding', () => {
+  it('the checks job has one gitleaks step, which scans the files and the commits since the base, and each scan exits 1 on any finding', () => {
     const step = gateStep('checks', /gitleaks/);
     expect(step.run).toMatch(/^set -euo pipefail$/m);
     // The scan is the line that runs the binary; where it is installed and which mode it scans in may change.
     const scans = step.run!.split('\n').map((l) => l.trim()).filter((l) => /(^|\/)gitleaks$/.test(l.split(/\s+/)[0]));
-    expect(scans).toHaveLength(1);
-    const args = scans[0].split(/\s+/);
-    expect(args.filter((a) => a.startsWith('--exit-code'))).toEqual(['--exit-code']);
-    expect(args[args.indexOf('--exit-code') + 1]).toBe('1');
-    // Nothing after the scan on its line can turn a finding into a pass.
-    expect(scans[0]).not.toMatch(/[|;&#]/);
+    expect(scans.map((l) => l.split(/\s+/)[1])).toEqual(['dir', 'git']);
+    expect(scans[1]).toContain('--log-opts="${BASE}..HEAD"');
+    // The commits are read by git first, so one that cannot be read stops the step.
+    expect(step.run).toMatch(/^git log -p "\$\{BASE\}\.\.HEAD" > \/dev\/null\n.*gitleaks git /m);
+    for (const scan of scans) {
+      const args = scan.split(/\s+/);
+      expect(args.filter((a) => a.startsWith('--exit-code'))).toEqual(['--exit-code']);
+      expect(args[args.indexOf('--exit-code') + 1]).toBe('1');
+      // Nothing after the scan on its line can turn a finding into a pass.
+      expect(scan).not.toMatch(/[|;&#]/);
+    }
   });
 });
 
