@@ -3,6 +3,7 @@ import { generateTitle } from './chat.server';
 import type { RouterResult } from './chat-router.server';
 import { matchEventRow, matchEventText, answerRow } from './chat-persist.server';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 import { DISCORD_BOT_PROFILE_ID, PLATFORM_DISCORD } from './discord-bot-config.server';
 
 interface PersistParams {
@@ -50,7 +51,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
     if (convErr || !conv) {
       Sentry.captureException(new Error('Discord: failed to create conversation'), {
         tags: { platform: PLATFORM_DISCORD },
-        extra: { dbError: convErr?.message },
+        extra: { dbError: safeErrorFields(convErr) },
       });
       return;
     }
@@ -70,7 +71,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   if (userErr) {
     Sentry.captureException(new Error('Discord: failed to save user message'), {
       tags: { platform: PLATFORM_DISCORD },
-      extra: { dbError: userErr.message, conversationId },
+      extra: { dbError: safeErrorFields(userErr), conversationId },
     });
   }
 
@@ -90,7 +91,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   if (asstErr) {
     Sentry.captureException(new Error('Discord: failed to save assistant message'), {
       tags: { platform: PLATFORM_DISCORD },
-      extra: { dbError: asstErr.message, conversationId },
+      extra: { dbError: safeErrorFields(asstErr), conversationId },
     });
     return;
   }
@@ -118,7 +119,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   if (evtErr) {
     Sentry.captureException(new Error('Discord: match-event insert failed'), {
       tags: { platform: PLATFORM_DISCORD },
-      extra: { dbError: evtErr.message, messageId: assistantMessageId },
+      extra: { dbError: safeErrorFields(evtErr), messageId: assistantMessageId },
     });
   }
 

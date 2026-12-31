@@ -240,7 +240,7 @@ export async function recordFeedbackSubmission(
     customer_id: customerId,
   });
   if (error) {
-    console.error('Failed to record feedback submission:', error.message);
+    console.error('Failed to record feedback submission:', safeErrorFields(error));
     return false;
   }
   return true;

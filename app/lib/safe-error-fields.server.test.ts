@@ -65,3 +65,26 @@ describe('US-15 AC7e (issue #928): server logs name an error by safeErrorFields 
     expect(raw).toEqual([]);
   });
 });
+
+// These also keep an error's text out of thrown words, Sentry extras and the browser console.
+const CODE_ONLY = [
+  'app/lib/product-events.server.ts',
+  'app/lib/youtube-bot-store.server.ts',
+  'app/lib/discord-bot-persist.server.ts',
+  'app/lib/discord-bot-history.server.ts',
+  'app/lib/reminder-v2.server.ts',
+  'app/lib/reminder-v2-day-stamp.server.ts',
+  'app/lib/supabase-ab.server.ts',
+  'app/lib/route-helpers.server.ts',
+  'app/routes/app._index.tsx',
+  'app/routes/app.ab-testing.tsx',
+  'widget-src/src/lib/storage.ts',
+];
+
+describe('US-15 AC7e: these files name an error by its code or name', () => {
+  it.each(CODE_ONLY)('%s writes no error text', (file) => {
+    // An error variable as a later console argument, its message, or the error inside a string.
+    const raw = readCode(file).match(/console\.\w+\([^;]*?(?:,|JSON\.stringify\()\s*(?:[\w.]*(?:err|error)s?|e)\s*[,)]|(?:err|error|\be)\??\.message\b|(?:\$\{|\bString\()(?:[\w.]*(?:err|error)|e)[})]/gi) ?? [];
+    expect(raw).toEqual([]);
+  });
+});

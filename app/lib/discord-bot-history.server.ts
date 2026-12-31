@@ -1,4 +1,5 @@
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 import { HISTORY_MSG_LIMIT, RECENT_CONVERSATION_WINDOW_MS, PLATFORM_DISCORD } from './discord-bot-config.server';
 import type { GuildMessage } from './discord-bot-messages.server';
 import { askerTurns } from './chat-router-stage.server';
@@ -25,7 +26,7 @@ async function loadConversationHistory(conversationId: string): Promise<ChatHist
     .limit(HISTORY_MSG_LIMIT);
 
   if (error || !data) {
-    console.warn('Discord: failed to load conversation history:', error?.message);
+    console.warn('Discord: failed to load conversation history:', safeErrorFields(error));
     return [];
   }
 
@@ -59,7 +60,7 @@ export async function loadConversationForReply(
     .maybeSingle();
 
   if (refErr) {
-    console.warn('Discord: failed to look up reply-parent message:', refErr.message);
+    console.warn('Discord: failed to look up reply-parent message:', safeErrorFields(refErr));
     return { conversationId: null, history: [] };
   }
   if (!refMsg?.conversation_id) return { conversationId: null, history: [] };
@@ -100,7 +101,7 @@ export async function loadRecentConversation(authorDiscordId: string): Promise<C
     .maybeSingle();
 
   if (convErr) {
-    console.warn('Discord: recent-conversation lookup failed:', convErr.message);
+    console.warn('Discord: recent-conversation lookup failed:', safeErrorFields(convErr));
     return { conversationId: null, history: [] };
   }
   if (!conv) return { conversationId: null, history: [] };

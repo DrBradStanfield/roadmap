@@ -1,4 +1,5 @@
 import { requireAdmin } from './reminder-v2.server';
+import { safeErrorFields } from './safe-error-fields.server';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 async function readRow(id: string): Promise<{ stamp: string | null; off: boolean }> {
@@ -7,7 +8,7 @@ async function readRow(id: string): Promise<{ stamp: string | null; off: boolean
     .select('attempting_on, schedule')
     .eq('id', id)
     .maybeSingle();
-  if (error) throw new Error(`reminder_optin_v2 day-stamp read failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 day-stamp read failed: ${safeErrorFields(error).code}`);
   if (!data) throw new Error('reminder_optin_v2 day-stamp: row gone');
   return { stamp: (data.attempting_on as string | null) ?? null, off: (data.schedule as unknown[]).length === 0 };
 }
@@ -28,7 +29,7 @@ export async function stampReminderDay(id: string, today: string): Promise<'stam
     .update({ attempting_on: today })
     .eq('id', id)
     .or(`attempting_on.is.null,attempting_on.lt.${today}`);
-  if (error) throw new Error(`reminder_optin_v2 day-stamp write failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 day-stamp write failed: ${safeErrorFields(error).code}`);
 
   const after = await readRow(id);
   if (after.off) return 'switched-off';

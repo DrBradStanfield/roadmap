@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 import { matchEventRow, answerRow } from './chat-persist.server';
 import { generateTitle } from './chat.server';
 import { COMMENT_MAX_AGE_DAYS, PLATFORM_YOUTUBE, BOT_PROFILE_ID } from './youtube-bot-config.server';
@@ -265,7 +266,7 @@ export async function persistYouTubeTurn(p: {
       if (convErr || !conv) {
         Sentry.captureException(new Error('YouTube: failed to create conversation'), {
           tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-          extra: { dbError: convErr?.message, commentId: thread.topLevelCommentId },
+          extra: { dbError: safeErrorFields(convErr), commentId: thread.topLevelCommentId },
         });
         return;
       }
@@ -281,7 +282,7 @@ export async function persistYouTubeTurn(p: {
     if (userErr) {
       Sentry.captureException(new Error('YouTube: failed to save user message'), {
         tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-        extra: { dbError: userErr.message, conversationId },
+        extra: { dbError: safeErrorFields(userErr), conversationId },
       });
     }
 
@@ -299,7 +300,7 @@ export async function persistYouTubeTurn(p: {
       if (asstErr) {
         Sentry.captureException(new Error('YouTube: failed to save assistant message'), {
           tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-          extra: { dbError: asstErr.message, conversationId },
+          extra: { dbError: safeErrorFields(asstErr), conversationId },
         });
         assistantMessageId = null; // Never link the match event to a failed insert.
       }
@@ -329,7 +330,7 @@ export async function persistYouTubeTurn(p: {
     if (evtErr) {
       Sentry.captureException(new Error('YouTube: match-event insert failed'), {
         tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-        extra: { dbError: evtErr.message, conversationId },
+        extra: { dbError: safeErrorFields(evtErr), conversationId },
       });
     }
   } catch (err) {

@@ -1,5 +1,6 @@
 import { unconfirmed, writeAnswer } from './write-answer.server';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 
 export type ABTestStatus = 'draft' | 'active' | 'paused' | 'completed';
 export type ABTestTarget = 'heading' | 'subheading' | 'email-guest-helper';
@@ -55,7 +56,7 @@ export async function createABTest(name: string, target: ABTestTarget, variants:
       throw error;
     });
   if (error) {
-    console.error('Failed to create AB test:', error.message);
+    console.error('Failed to create AB test:', safeErrorFields(error));
     return null;
   }
   return data;
@@ -113,7 +114,7 @@ export async function getABTestResults(test: ABTest): Promise<ABTestResults | nu
   const { data: rows, error } = await supabaseAdmin
     .rpc('get_ab_test_counts', { p_test_id: test.id });
   if (error) {
-    console.error('Failed to fetch AB event counts:', error.message);
+    console.error('Failed to fetch AB event counts:', safeErrorFields(error));
     return null;
   }
 

@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 // Seed each lock name in supabase/rls-policies.sql too. A missing row stops the cron.
@@ -84,7 +85,7 @@ export async function tryAcquireCronLock(
     .or(takeableFilter(machineId, today, clock.stuckCutoff.toISOString()));
 
   if (updateRes.error) {
-    console.error(`Error acquiring cron lock (${lockName}):`, updateRes.error);
+    console.error(`Error acquiring cron lock (${lockName}):`, safeErrorFields(updateRes.error));
     throw new Error(
       `cron lock acquire failed (${lockName}): ${updateRes.error.message}`,
       { cause: updateRes.error },
@@ -98,7 +99,7 @@ export async function tryAcquireCronLock(
     .maybeSingle();
 
   if (verifyErr) {
-    console.error(`Could not verify cron lock state (${lockName}):`, verifyErr);
+    console.error(`Could not verify cron lock state (${lockName}):`, safeErrorFields(verifyErr));
     throw new Error(
       `cron lock verify failed (${lockName}): ${verifyErr.message}`,
       { cause: verifyErr },
@@ -156,7 +157,7 @@ export async function endCronLock(
     .eq('locked_at', lockedAt.toISOString());
   const { error } = await (machineId === null ? write.is('locked_by', null) : write.eq('locked_by', machineId));
   if (error) {
-    console.error(`Could not mark cron lock ${outcome} (${lockName}):`, error.message);
+    console.error(`Could not mark cron lock ${outcome} (${lockName}):`, safeErrorFields(error));
     Sentry.captureException(error, { tags: { feature: 'cron_lock' } });
   }
 }

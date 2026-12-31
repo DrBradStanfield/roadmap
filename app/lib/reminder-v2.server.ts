@@ -2,6 +2,7 @@ import { writeAnswer } from './write-answer.server';
 import { randomBytes } from 'node:crypto';
 import { APP_BASE_URL } from './email.server';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 
 // Only upsertVerifiedOptin may write google-drive. It means a signed Google ID token proved the inbox.
 // Drive without that proof enrols as typed. Never send the Drive access token here.
@@ -69,7 +70,7 @@ export async function enrolByEmail(
     .select('id')
     .eq('email', normalized)
     .maybeSingle();
-  if (error) throw new Error(`reminder_optin_v2 lookup failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 lookup failed: ${safeErrorFields(error).code}`);
 
   if (data) {
     // Anyone knowing the address can refill a non-Google tombstone.
@@ -79,7 +80,7 @@ export async function enrolByEmail(
       .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
       .eq('email', normalized)
       .neq('provider', 'google-drive');
-    if (updateError) throw new Error(`reminder_optin_v2 refresh failed: ${updateError.message}`);
+    if (updateError) throw new Error(`reminder_optin_v2 refresh failed: ${safeErrorFields(updateError).code}`);
     return { isNew: false };
   }
   const token = await writeOptinRow(normalized, provider, schedule);
@@ -102,19 +103,19 @@ export async function upsertVerifiedOptin(
       .update({ provider: 'google-drive', token: mintCapabilityToken(), updated_at: new Date().toISOString() })
       .eq('email', normalized)
       .neq('provider', 'google-drive');
-    if (rotateError) throw new Error(`reminder_optin_v2 rotate failed: ${rotateError.message}`);
+    if (rotateError) throw new Error(`reminder_optin_v2 rotate failed: ${safeErrorFields(rotateError).code}`);
     const { error: refreshError } = await requireAdmin()
       .from('reminder_optin_v2')
       .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
       .eq('email', normalized)
       .eq('provider', 'google-drive');
-    if (refreshError) throw new Error(`reminder_optin_v2 refresh failed: ${refreshError.message}`);
+    if (refreshError) throw new Error(`reminder_optin_v2 refresh failed: ${safeErrorFields(refreshError).code}`);
     const { data, error } = await requireAdmin()
       .from('reminder_optin_v2')
       .select('token, provider')
       .eq('email', normalized)
       .maybeSingle();
-    if (error) throw new Error(`reminder_optin_v2 lookup failed: ${error.message}`);
+    if (error) throw new Error(`reminder_optin_v2 lookup failed: ${safeErrorFields(error).code}`);
     if (data?.provider === 'google-drive') return { isNew: false, token: data.token as string };
   }
   throw new Error('reminder_optin_v2 verified opt-in did not settle');
@@ -137,7 +138,7 @@ async function writeOptinRow(
   });
   if (error) {
     if (error.code === '23505') return null;
-    throw new Error(`reminder_optin_v2 write failed: ${error.message}`);
+    throw new Error(`reminder_optin_v2 write failed: ${safeErrorFields(error).code}`);
   }
   return token;
 }
@@ -152,14 +153,14 @@ export async function updateScheduleByToken(
     .select('schedule')
     .eq('token', token)
     .maybeSingle();
-  if (error) throw new Error(`reminder_optin_v2 token lookup failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 token lookup failed: ${safeErrorFields(error).code}`);
   if (!data || (data.schedule as StoredScheduleItem[]).length === 0) return false;
   const { error: updateError } = await requireAdmin()
     .from('reminder_optin_v2')
     .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
     .eq('token', token)
     .neq('schedule', '[]'); // Guard against a concurrent unsubscribe.
-  if (updateError) throw new Error(`reminder_optin_v2 update failed: ${updateError.message}`);
+  if (updateError) throw new Error(`reminder_optin_v2 update failed: ${safeErrorFields(updateError).code}`);
   return true;
 }
 
@@ -177,14 +178,14 @@ export async function unsubscribeByToken(token: string): Promise<ReminderV2Provi
     .select('provider, schedule')
     .eq('token', token)
     .maybeSingle(), 'Reminder unsubscribe lookup failed');
-  if (error) throw new Error(`reminder_optin_v2 unsubscribe lookup failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 unsubscribe lookup failed: ${safeErrorFields(error).code}`);
   if (!data || (data.schedule as StoredScheduleItem[]).length === 0) return null;
   const { error: updateError } = await writeAnswer(requireAdmin()
     .from('reminder_optin_v2')
     .update({ schedule: [], updated_at: new Date().toISOString() })
     .eq('token', token)
     .neq('schedule', '[]'));
-  if (updateError) throw new Error(`reminder_optin_v2 tombstone failed: ${updateError.message}`);
+  if (updateError) throw new Error(`reminder_optin_v2 tombstone failed: ${safeErrorFields(updateError).code}`);
   return data.provider as ReminderV2Provider;
 }
 
@@ -197,7 +198,7 @@ export async function cancelByToken(token: string, verifiedEmail: string | null)
       .delete()
       .eq('token', token)
       .eq('email', verifiedEmail.toLowerCase());
-    if (error) throw new Error(`reminder_optin_v2 delete failed: ${error.message}`);
+    if (error) throw new Error(`reminder_optin_v2 delete failed: ${safeErrorFields(error).code}`);
   }
   await unsubscribeByToken(token);
 }
@@ -208,7 +209,7 @@ export async function deleteByEmail(email: string): Promise<boolean> {
     .delete()
     .eq('email', email)
     .select('id');
-  if (error) throw new Error(`reminder_optin_v2 delete-by-email failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 delete-by-email failed: ${safeErrorFields(error).code}`);
   return (data?.length ?? 0) > 0;
 }
 
@@ -223,7 +224,7 @@ export async function getOptinsBatch(
   const { data, error } = await (afterId === null ? query : query.gt('id', afterId))
     .order('id', { ascending: true })
     .limit(limit);
-  if (error) throw new Error(`reminder_optin_v2 select failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 select failed: ${safeErrorFields(error).code}`);
   return (data ?? []) as ReminderV2Optin[];
 }
 
@@ -242,7 +243,7 @@ export async function purgeTombstones(nowMs: number): Promise<number> {
     .select('id, schedule')
     .lt('updated_at', cutoff)
     .eq('schedule', '[]');
-  if (error) throw new Error(`reminder_optin_v2 tombstone select failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 tombstone select failed: ${safeErrorFields(error).code}`);
 
   const ids = (data ?? [])
     .filter((row) => Array.isArray(row.schedule) && row.schedule.length === 0)
@@ -255,7 +256,7 @@ export async function purgeTombstones(nowMs: number): Promise<number> {
       .from('reminder_optin_v2')
       .delete()
       .in('id', ids.slice(i, i + TOMBSTONE_DELETE_BATCH));
-    if (delError) throw new Error(`reminder_optin_v2 tombstone delete failed: ${delError.message}`);
+    if (delError) throw new Error(`reminder_optin_v2 tombstone delete failed: ${safeErrorFields(delError).code}`);
   }
   return ids.length;
 }
@@ -268,5 +269,5 @@ export async function recordSent(
     .from('reminder_optin_v2')
     .update({ last_sent: lastSent, updated_at: new Date().toISOString() })
     .eq('id', id);
-  if (error) throw new Error(`reminder_optin_v2 recordSent failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 recordSent failed: ${safeErrorFields(error).code}`);
 }
