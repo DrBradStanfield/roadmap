@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /** The words both phones ask in, from health-core's `shared-constants.json`, which the app packs. */
 @Serializable
-class QuestionWords(val questionWords: Questions, val entryWords: Entry, val eraseWords: Erase, val screeningWords: Screening, val supplementWords: Supplement, val medicineWords: Medicine, val bloodTestWords: BloodTest, val birthYearMin: Int, val lpaUnits: List<String>, val advancePauseMs: Long) {
+class QuestionWords(val questionWords: Questions, val entryWords: Entry, val eraseWords: Erase, val screeningWords: Screening, val supplementWords: Supplement, val medicineWords: Medicine, val bloodTestWords: BloodTest, val chartWords: Chart, val phoneWords: Phone, val birthYearMin: Int, val lpaUnits: List<String>, val advancePauseMs: Long) {
     @Serializable
     class Questions(
         val `continue`: String,
@@ -104,6 +104,19 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
     @Serializable
     class BloodTest(val addTitle: String, val search: String, val addName: String)
 
+    /** `ranges` are said, by the letters on the picker. */
+    @Serializable
+    class Chart(
+        val previous: String,
+        val today: String,
+        val yesterday: String,
+        val latest: String,
+        val none: String,
+        val empty: String,
+        val changes: String,
+        val ranges: Map<String, String>,
+    )
+
     /** `statuses` are the engine's own, in the order they are asked. */
     @Serializable
     class Medicine(
@@ -112,8 +125,14 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
         val dose: String,
         val other: String,
         val notSure: String,
+        val record: String,
+        val change: String,
         val statuses: Map<String, String>,
     )
+
+    /** Where the record is kept, while Android has no cloud. */
+    @Serializable
+    class Phone(val place: String, val placeDetail: String)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

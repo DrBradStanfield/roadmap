@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.MyDataProfile
@@ -67,6 +68,10 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, del
         }
         Problem((state as? AboutYou.Showing)?.words)
         DeleteRow(words, ready, delete)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
+            Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
+            Quiet(words.phoneWords.placeDetail)
+        }
     }
     if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
 }

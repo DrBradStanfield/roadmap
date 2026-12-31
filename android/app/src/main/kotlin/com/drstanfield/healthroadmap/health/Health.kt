@@ -25,7 +25,7 @@ class Health(val screen: ScreenAnswer, val lines: List<Line>) {
     fun screening(id: String): Int = lines.indexOfFirst { (it.content as? Content.Screening)?.line?.id == id }
 }
 
-data class Line(val content: Content, val topic: TopicLabel?, val part: Part, val label: String? = null, val badge: String? = null) {
+data class Line(val content: Content, val topic: TopicLabel?, val part: Part, val label: String? = null, val badge: String? = null, val category: String? = null) {
     val key: String get() = "${topic?.topic.orEmpty()}.${content.key}"
 }
 
@@ -84,8 +84,8 @@ sealed interface Content {
         override val key get() = "heading"
     }
 
-    /** `opens` is the row whose page a tap shows, which for a worked-out number is not its own. */
-    data class Value(val id: String, val reading: Reading, val opens: MyDataRow) : Content {
+    /** `opens` is the row whose page a tap shows, which for a worked-out number is not its own. The trend has the colour of `tinted`. */
+    data class Value(val id: String, val reading: Reading, val opens: MyDataRow, val tinted: MyDataRow = opens) : Content {
         override val key get() = "value.$id"
     }
 

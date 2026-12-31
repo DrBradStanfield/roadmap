@@ -96,6 +96,23 @@ class RecordUnitsTest : DeletePages() {
         assertEquals("si", units(files.record.readText()))
     }
 
+    @Test
+    fun aSwitchThatIsNotConfirmedSaysSoUntilItIs() {
+        show()
+        openAboutYou()
+        files.disk.folderSyncFails = true
+        repeat(2) {
+            choose("US")
+            waitFor(MAYBE_SAVED)
+        }
+        files.disk.folderSyncFails = false
+        choose("US")
+        assertEquals(AboutYou.Showing() to "conventional", held.aboutYou.state to units(files.record.readText()))
+        val before = files.disk.recordsWritten
+        choose("US")
+        assertEquals("saved units chosen again write nothing", AboutYou.Showing() to before, held.aboutYou.state to files.disk.recordsWritten)
+    }
+
     /** One activity holds a page, a sheet and the height while another switches the units. */
     @Test
     fun whatIsOpenElsewhereKeepsItsTextAndAPageIsReadAgain() {
