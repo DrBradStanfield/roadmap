@@ -1,3 +1,4 @@
+import { CHART_RANGES } from './chart-days';
 import { eraseOutcomeWords } from './erase-outcome';
 
 export const ENTRY_WORDS = {
@@ -37,6 +38,13 @@ export const MEDICINE_WORDS = {
   // An order, not the iPhone's "Records": TalkBack says "Double tap to" first.
   record: 'Record this medicine', change: 'Change this medicine',
   statuses: { notTaking: 'Not taking', taking: 'Taking', notTolerated: 'Not tolerated' },
+};
+
+/** A value's card on My health and its chart. `ranges` are said, by the letters on the picker. */
+export const CHART_WORDS = {
+  previous: 'previous {value}', today: 'Today', yesterday: 'Yesterday',
+  latest: 'Latest', none: 'None', empty: 'No values to draw yet.', changes: 'Recorded medication changes',
+  ranges: Object.fromEntries(CHART_RANGES.map(({ range, spoken }) => [range, spoken])),
 };
 
 export const SCREENING_WORDS = {

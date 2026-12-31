@@ -30,11 +30,12 @@ class HealthLinesTest {
 
     @Test
     fun oneGroupIsOneCardInTheLayoutsOrder() {
-        val lines = drawn("""{"id":"weight","groups":[{"heading":"Example","badge":"Next step","lines":[${row("waist")},${row("weight")}],"foot":"Under"},{"lines":[${row("weight2")}]}]}""")
+        val lines = drawn("""{"id":"weight","groups":[{"heading":"Example","badge":"Next step","category":"Nutrition","lines":[${row("waist")},${row("weight")}],"foot":"Under"},{"lines":[${row("weight2")}]}]}""")
         assertEquals(listOf("weight.heading", "weight.value.waist", "weight.value.weight", "weight.note.under.0", "weight.value.weight2", "weight.foot"), lines.map { it.key })
         assertEquals(listOf(Part.BARE, Part.TOP, Part.BOTTOM, Part.BARE, Part.WHOLE, Part.BARE), lines.map { it.part })
         assertEquals(listOf(null, "Example", null, null, null, null), lines.map { it.label })
         assertEquals(listOf(null, "Next step", null, null, null, null), lines.map { it.badge })
+        assertEquals(listOf(null, "Nutrition", null, null, null, null), lines.map { it.category })
     }
 
     @Test

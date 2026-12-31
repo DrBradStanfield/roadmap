@@ -82,6 +82,25 @@
     "diastolic_bp": "#D37A70"
   },
   "labTint": "#6680A6",
+  "metricTintDark": {
+    "weight": "#BE88DA",
+    "waist": "#8684CF",
+    "blood_pressure": "#E6817B",
+    "hba1c": "#E6B261",
+    "ldl": "#61A3E6",
+    "apob": "#92CDE6",
+    "total_cholesterol": "#73BDCA",
+    "hdl": "#65BC7B",
+    "triglycerides": "#E6CF61",
+    "creatinine": "#9B8B76",
+    "lpa": "#A0708C",
+    "diastolic_bp": "#DAA39C"
+  },
+  "labTintDark": "#738195",
+  "markerTint": {
+    "light": "#6366F1",
+    "dark": "#818CF8"
+  },
   "lpaUnits": [
     "nmol/L",
     "mg/dL",
@@ -241,6 +260,21 @@
     "addTitle": "Add blood test",
     "search": "Type a blood test name",
     "addName": "Add “{name}” as a new test"
+  },
+  "chartWords": {
+    "previous": "previous {value}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "latest": "Latest",
+    "none": "None",
+    "empty": "No values to draw yet.",
+    "changes": "Recorded medication changes",
+    "ranges": {
+      "W": "Week",
+      "M": "Month",
+      "6M": "Six months",
+      "Y": "Year"
+    }
   },
   "phoneWords": {
     "place": "On this phone only",
