@@ -8,6 +8,7 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RemovableValue
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.bridge.ScreeningView
 import com.drstanfield.healthroadmap.bridge.StatTile
 import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.StoreState
@@ -46,6 +47,11 @@ sealed interface Page {
         override val key get() = "question.${card.id}"
     }
 
+    /** `seen` is null until the record it is from is read. */
+    data class Screening(val content: Content.Screening, val seen: Seen? = null) : Page {
+        override val key get() = "screening.${content.line.id}"
+    }
+
     data object AboutYou : Page {
         override val key = "aboutYou"
     }
@@ -54,7 +60,8 @@ sealed interface Page {
         override val key = "delete"
     }
 
-    data class Guide(val link: LibraryLink, val read: Load<GuideRead> = Load.Loading) : Page {
+    /** `view` stands where a screening's guide gives Dr Brad's view. */
+    data class Guide(val link: LibraryLink, val view: ScreeningView? = null, val read: Load<GuideRead> = Load.Loading) : Page {
         override val key get() = "guide.${link.id}"
     }
 }
@@ -127,9 +134,10 @@ private fun HealthState.pages(change: (List<Page>) -> List<Page>): HealthState =
     HealthState.Loading, HealthState.Start -> this
 }
 
-/** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question. */
+/** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question or screening. */
 private fun Page.on(health: Health): Page? = when (this) {
     is Page.Measure -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
+    is Page.Screening -> health.lines.firstNotNullOfOrNull { line -> (line.content as? Content.Screening)?.takeIf { it.key == content.key } }?.let { copy(content = it) }
     is Page.Guide, Page.AboutYou, Page.Delete -> this
 }

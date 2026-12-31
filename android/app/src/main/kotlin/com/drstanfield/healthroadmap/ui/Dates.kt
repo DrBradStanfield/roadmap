@@ -15,7 +15,12 @@ class Dates(private val locale: Locale) {
 
     fun day(iso: String): String = written(iso, day)
     fun month(iso: String): String = written(iso, month)
+    /** A screening's month (YYYY-MM), or the whole day an upload gave. */
+    fun screening(text: String): String = "$text-01".let { first -> month(first).takeIf { it != first } } ?: day(text)
     fun month(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(month)
+
+    /** A month (YYYY-MM) without its year. Anything else shows whole. */
+    fun monthAlone(text: String): String = text.drop(5).toIntOrNull()?.takeIf { text.length == 7 && it in 1..12 }?.let(::monthName) ?: screening(text)
 
     /** `number` is 1 for January. */
     fun monthName(number: Int): String = Month.of(number).getDisplayName(TextStyle.FULL_STANDALONE, locale)

@@ -9,11 +9,11 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RecordMedicineRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
-import com.drstanfield.healthroadmap.bridge.ScreeningHistoryEntry
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.SupplementListRow
 import com.drstanfield.healthroadmap.bridge.TopicLabel
+import java.math.BigDecimal
 
 /** My health as drawn, top to bottom. */
 class Health(val screen: ScreenAnswer, val lines: List<Line>) {
@@ -99,7 +99,6 @@ sealed interface Content {
     data class Screening(
         val line: HealthLayoutLine.Screening,
         val group: FormGroup,
-        val tests: List<ScreeningHistoryEntry>,
         val suggestions: List<Suggestion>,
         val measure: MyDataRow?,
     ) : Content {
@@ -140,3 +139,6 @@ sealed interface Content {
 val MyDataRow.id: String get() = series?.let { "$it:$metric" } ?: metric
 
 val LibraryLink.words: String get() = label ?: title
+
+/** As the iPhone's `doseText` writes a number: "30", never "30.0". */
+fun Double.plain(): String = BigDecimal.valueOf(this).stripTrailingZeros().toPlainString()

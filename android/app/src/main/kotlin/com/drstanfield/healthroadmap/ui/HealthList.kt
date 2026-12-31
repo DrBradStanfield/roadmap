@@ -23,7 +23,6 @@ import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.Line
 import com.drstanfield.healthroadmap.health.Page
-import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.RowTints
 import kotlinx.coroutines.launch
 
@@ -69,7 +68,7 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
-    is Content.Screening -> ScreeningRow(content) { row -> ValueRow(Reading.of(row), tintOf(tints, row), inset = 0.dp) { open(Page.Measure(row)) } }
+    is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
     is Content.Medicine -> Beside(content.row.label, content.row.summary ?: content.add)
     is Content.Supplement -> SupplementRow(content)
     is Content.OtherSupplement -> Beside(content.entry.name, content.entry.dosed() ?: content.addDose, under = content.day)

@@ -2,13 +2,16 @@ package com.drstanfield.healthroadmap.health
 
 import android.os.Bundle
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -17,6 +20,8 @@ import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.record.changed
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.screenings.ScreeningsEvent
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -88,6 +93,44 @@ class SavedStateTest {
         stage.onNodeWithText("Alcohol").performClick()
         waitFor("I drink")
         assertEquals(emptyList<String>(), saved().let { text -> words.filter { it in text } })
+    }
+
+    /** Android turns the phone the same way. */
+    @Test
+    fun aScreeningsPageQuestionAndDraftAreKeptInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        val names = listOf("olorectal", "creening", "FIT", "fit_annual", "olonoscopy", "2025-09", "Sep 2025", "Aug 2023", "Abnormal", "abnormal", "PSA", "psa", "ung cancer")
+        fun assertNamesNothing() = assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+        fun openRow(screening: String) {
+            stage.waitUntil(20_000) { stage.onAllNodesWithTag(HEALTH_LIST).fetchSemanticsNodes().isNotEmpty() }
+            val content = (stage.activity.model.state.value as HealthState.Shown).health.lines.firstNotNullOf { line -> (line.content as? Content.Screening)?.takeIf { it.line.id == screening } }
+            stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(content.line.title) and hasClickAction())
+            stage.onNode(hasText(content.line.title) and hasClickAction()).performClick()
+        }
+        openRow("colorectal")
+        waitFor("Past tests")
+        assertNamesNothing()
+        stage.onNodeWithText("Edit").performScrollTo().performClick()
+        waitFor("Edit test")
+        stage.onNodeWithText("Abnormal").performScrollTo().performClick()
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Edit test")
+        val entry = (stage.activity.screenings.state as Screenings.Testing).entry
+        assertEquals(listOf("2025-09", "abnormal"), listOf(entry.draft.month, entry.draft.result))
+        stage.onNodeWithText("Remove this test").performScrollTo().performClick()
+        waitFor("Remove this test?")
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Remove this test?")
+        stage.activityRule.scenario.onActivity { it.screenings.send(ScreeningsEvent.Closed) }
+        stage.activityRule.scenario.onActivity { it.screenings.send(ScreeningsEvent.Closed) }
+        stage.waitForIdle()
+
+        stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        openRow("prostate")
+        waitFor("PSA")
+        assertNamesNothing()
     }
 
     @Test

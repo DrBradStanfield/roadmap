@@ -87,7 +87,7 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
 
 /** The three stand side by side, or the title goes under the buttons in large text. */
 @Composable
-private fun SheetBar(title: String, cancel: @Composable () -> Unit, save: @Composable () -> Unit) {
+fun SheetBar(title: String, cancel: @Composable () -> Unit, save: @Composable () -> Unit) {
     val name = @Composable { modifier: Modifier ->
         Text(title, modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
     }
@@ -102,7 +102,7 @@ private fun SheetBar(title: String, cancel: @Composable () -> Unit, save: @Compo
 }
 
 @Composable
-private fun SheetCard(content: @Composable ColumnScope.() -> Unit) =
+fun SheetCard(content: @Composable ColumnScope.() -> Unit) =
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
 
 @Composable

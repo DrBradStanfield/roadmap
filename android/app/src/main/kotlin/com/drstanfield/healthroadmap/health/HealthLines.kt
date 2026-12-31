@@ -74,7 +74,6 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         is HealthLayoutLine.Screening -> Content.Screening(
             line,
             screenings.getValue(line.id),
-            data.screeningHistory?.get(line.id).orEmpty(),
             line.suggestions.map(suggestions::getValue),
             line.row?.let(rows::getValue),
         )

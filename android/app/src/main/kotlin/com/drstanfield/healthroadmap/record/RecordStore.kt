@@ -63,6 +63,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     val values get() = ValueEngine(engine)
 
+    suspend fun number(typed: String): Double? = engine.number(typed)
+
     /** `seen` is what the sheet showed as it opened. */
     suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
         when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {

@@ -60,6 +60,11 @@ second number, saved as one edit. `Place` says which box the person is in, and w
 (`bpSysAdvance`). `Values` says whether a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
 The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
 
+`screenings/` holds a screening's questions and tests. `Screenings` says what the person is doing on the page: a choice being saved, a month or
+number being asked, a test open, or its removal being asked about. `TestEntry` steps one test (`screening-test-sheet.ts`) and `monthsOffered` gives a month
+question's choices; both are held to health-core's tables. The page, `ScreeningPage`, comes with the layout: health-core says which question stands under which test.
+A question keeps the test it is about (`OpenField.about`), sends it with the answer, and closes when that test leaves the page.
+
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
 `on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. `AboutYou` also holds the alcohol suggestion's question, which `AlcoholOver` draws over My health,
 so every pick, the record's units too, takes one path to the record. The engine plans the steps (`onboardingPlanJson`).
@@ -118,4 +123,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements, screenings and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements and files.
