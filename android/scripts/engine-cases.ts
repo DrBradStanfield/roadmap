@@ -6,7 +6,7 @@ import { parityFixtures } from '../../ios/engine/fixtures.mjs';
 import { sentScenes } from '../../ios/engine/library';
 import { RECORDS, UNITS } from '../../ios/engine/screen-golden.test-helpers';
 import { provider, versionFive } from '../../packages/health-core/src/medication-record.fixtures';
-import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { LIBRARY_PAGES } from '../../packages/health-core/src/library/index';
 import { ABOUT_PAGE_FOR_METRIC } from '../../packages/health-core/src/library/links';
 
@@ -93,6 +93,35 @@ add('pick', 'uploadVerdictsJson', text({ files: [{ name: 'a.pdf', bytes: 10 }, {
 add('phone', 'uploadUsageJson', { answerOf: 'uploadStartJson/phone' });
 add('picked', 'uploadStepJson', { answerOf: 'uploadStartJson/phone' }, text({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 10, kind: 'file' }], needsConsent: true, now: NOW }), '', DEVICE, true);
 add('new', 'onboardingPlanJson', text({ profile: { sex: false, birth: true, height: false }, hasWeight: true, weightDay: '2026-10-20', today: '2026-10-21', healthAsked: true, onlyMissing: false, fromHealth: [] }));
+// US-83 AC5
+const day = '2026-10-20';
+const shown = { units: 'si', lpaUnit: 'nmol/L', choices: { weight: 'conventional' }, epoch: 1, day };
+const box = { us: true, text: '160', feet: '', inches: '' };
+add('resume', 'onboardingPlanJson', text({ profile: { sex: true, birth: { year: 1990, month: null, today: NOW }, height: false },
+  hasWeight: false, weightDay: null, today: day, healthAsked: false, onlyMissing: false, fromHealth: [], healthPage: false }));
+for (const recordWeight of [null, 160]) add(recordWeight ? 'repeat' : 'weight', 'onboardingAnswerJson',
+  text({ ...shown, step: 'weight', box, edited: true, recordWeight }));
+const weight = { kind: 'add', metric: 'weight', day };
+for (const typed of ['160', '1,234', '999']) add(typed, 'typedEntryJson', text({ ...shown, ...weight, text: typed, editing: false }));
+add('lab', 'typedEntryJson', text({ ...shown, kind: 'labAdd', series: 'ferritin', labUnit: 'µg/L', text: '85', editing: false }));
+const original = { systolic: '128', diastolic: '82', systolicValue: 128.4, diastolicValue: 82 };
+const pairIds = ['sys', 'dia'];
+add('correct', 'typedEntryJson', text({ ...shown, kind: 'bloodPressure', systolic: '128', diastolic: '80', editing: null, replace: { pairIds, original } }));
+const held = versionFive();
+held.meta.eraseEpoch = shown.epoch;
+held.measurements = pairIds.map((id, i) => createMeasurement({ id, metricType: i ? 'diastolic_bp' : 'systolic_bp',
+  value: i ? original.diastolicValue : original.systolicValue, recordedAt: day, createdAt: NOW }));
+const save = (id: string, edit: object, epoch = shown.epoch, units = shown.units) =>
+  add(id, 'phoneEdit', JSON.stringify(held, null, 2), text(edit), epoch, units, shown.lpaUnit, NOW, DEVICE, text(shown.choices));
+save('stale', { ...weight, value: 160 }, 0);
+save('unchanged', { kind: 'units', unitSystem: 'si' });
+save('units', { ...weight, value: 160 }, 1, 'conventional');
+save('shown', { ...weight, value: 160 });
+save('refused', { ...weight, value: 999 });
+const pair = { kind: 'bloodPressure', systolic: original.systolicValue, diastolic: 80, day };
+save('occupied', pair);
+save('replace', { ...pair, replace: true, seenIds: pairIds });
+save('moved', { ...pair, replace: true, seenIds: ['sys', 'old'] });
 add('half', 'supplementDoseSaveJson', text({ text: '2,5', stored: null, shown: '' }));
 add('fish', 'supplementSearchJson', text({ search: 'Ómega', choices: [{ key: 'omega3', name: 'Omega-3' }, { key: 'zinc', name: 'Zinc' }], taken: ['Zinc'] }));
 for (const [locale, zone] of [['en-US', 'America/New_York'], ['en-US', 'Pacific/Auckland'], ['en-NZ', 'Pacific/Auckland'], ['de-DE', 'Europe/Berlin'], ['ar-EG', 'Africa/Cairo']]) {
@@ -145,7 +174,7 @@ const LEFT_OUT: Partial<Record<Case['door'], string>> = {
   cloudHidden: 'needs an open cloud', cloudOnline: 'needs an open cloud', cloudRefresh: 'needs an open cloud', cloudVisible: 'needs an open cloud',
   cloudOpen: 'EngineCloudTest', documentOriginal: 'EngineCloudTest', appleHealthDaysJson: 'needs an open cloud',
   inboxStart: 'needs an open cloud', inboxRunJson: 'needs an open cloud',
-  phoneEdit: 'an edit', removeValueJson: 'an edit', moveTestJson: 'an edit', medicineSheetSaveJson: 'an edit',
+  removeValueJson: 'an edit', moveTestJson: 'an edit', medicineSheetSaveJson: 'an edit',
   medicationImportJson: 'an edit', medicationReviewSaveJson: 'an edit',
   uploadSaveJson: 'takes a host callback, which arrives with the upload',
 };

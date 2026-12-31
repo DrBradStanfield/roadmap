@@ -1,0 +1,67 @@
+Blood tests / Screening / Supplements
+
+Weight & blood sugar
+  • row waist | row weight target=BMI 25.2 | row hba1c
+  • question weight-sugar
+  • suggestion protein-target question=protein | suggestion fiber | suggestion reduce-alcohol
+  • Medications | medicine glp1 add=Add | medicine sglt2i add=Add
+
+Sleep
+  • slot liveMetrics
+  • suggestion sleep-schedule | suggestion sleep-cool-room | suggestion sleep-dark-room | suggestion sleep-light-evening
+
+Fitness
+  • slot liveMetrics
+  • suggestion exercise-cardio | suggestion exercise-strength | suggestion exercise-movement
+
+Blood pressure
+  • row blood_pressure
+  • row creatinine
+  • suggestion low-salt
+  • question blood-pressure
+
+Cholesterol
+  • row apob | row ldl | row total_cholesterol | row hdl | row triglycerides | row lpa
+  • suggestion lipid-diet
+  • Medications | medicine statin | medicine ezetimibe add=Add | medicine pcsk9i add=Add | medicine bempedoic_acid add=Add
+  • slot providerMedicines
+  • question apob
+
+Screening
+  • screening colorectal title=Colorectal add=Add
+    screening breast title=Breast line=Start breast cancer screening · American Cancer Society suggestions=screening-breast add=Add
+    screening cervical title=Cervical line=Start cervical cancer screening · American Cancer Society suggestions=screening-cervical add=Add
+    Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.
+
+Skin
+  • suggestion skin-moisturizer | suggestion skin-sunscreen | suggestion skin-retinoid | suggestion skin-advanced
+
+Blood tests
+  • row hba1c
+    row creatinine
+    row apob
+    row ldl
+    row total_cholesterol
+    row hdl
+    row triglycerides
+    row lpa
+    row lab:ferritin
+    action addBloodTest label=Add blood test
+
+Supplements
+  • supplement microvitamin source=list
+    supplement vitamin_d3_k2 source=list
+    supplement creatine source=list
+    supplement collagen source=list
+    supplement hyaluronic_acid source=list
+    supplement lutein_zeaxanthin source=list
+    supplement lycopene source=list
+    supplement tmg source=list
+    supplement taurine source=list
+    supplement omega3 source=list
+    supplement melatonin source=list
+    supplement glycine source=list
+    supplement magnesium source=list
+  • action addSupplement label=Add a supplement
+
+**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.

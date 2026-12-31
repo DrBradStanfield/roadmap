@@ -8,13 +8,11 @@ import { screeningNote } from './screening-note';
 
 const RECORD_SCREENING_INTRO = 'Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.';
 
-// Colorectal notes picked by age below the authority's start (Dr Brad's earlier start).
-// Omitted here because his view is a fixed note for every user.
+// Omit Dr Brad's earlier colorectal start here because every user sees it in a fixed note.
 const AGE_PICKED_VIEW = new Set(ruleOf('colorectal').notes.flatMap((n) => ('below' in n && n.below !== undefined ? [n.text] : [])));
 
 export interface RecordScreeningForms {
   screenings: FormSection[];
-  // Cancer screening's note when none of its questions applies. Otherwise null.
   screeningNote: string | null;
 }
 
@@ -27,7 +25,7 @@ export function recordScreeningForms(file: RoadmapFile, now: Date, derived: Plan
     ...(section.id === 'cancer-screening' ? { intro: RECORD_SCREENING_INTRO } : {}),
     groups: section.groups.map((g) => ({
       ...g,
-      // US-77 AC48: keep the stop note from 80, omit the age-based view at 70 to 79.
+      // Keep the stop note from 80 and omit the age-based view at 70 to 79.
       notes: g.id === 'prostate' && age !== undefined && age >= 70 && age < 80 ? [] : g.notes.filter((n) => !AGE_PICKED_VIEW.has(n)),
       fields: g.fields.map((f) => (f.kind === 'measurement' ? { ...f, hint: undefined } : f)),
     })),

@@ -41,7 +41,6 @@ const STATIN_DOSE_TITLE = 'Consider discussing your statin dose with your doctor
 
 const capitalised = (drug: string) => drug.charAt(0).toUpperCase() + drug.slice(1);
 
-// Pass the pregnancy sentences through unchanged.
 export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop: boolean, notDaily: boolean,
   pregnancy: { onStatin: string; unstudied: string }): [title: string, text: string] {
   const { onStatin, unstudied } = pregnancy;
@@ -73,7 +72,6 @@ const weightBand = (bmi: number, reasons: string[]): WeightBand =>
   reasons.includes(HBA1C_DIABETES_REASON) ? 'diabetes'
     : bmi >= BMI_THRESHOLDS.obese ? 'from30' : bmi >= BMI_LICENSED_WITH_CONDITION ? 'from27' : 'from25';
 
-/** `who` reads "a BMI of {bmi}{ and {reasons}}". */
 export function glp1CardText(bmi: number, reasons: string[], who: string): string {
   switch (weightBand(bmi, reasons)) {
     case 'diabetes': return `With ${who}: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.`;

@@ -82,13 +82,11 @@ export interface LabSeriesPoint {
 }
 
 export interface LabSeries {
-  /** Stable `labSlotKey` used by merge. */
   seriesKey: string;
   label: string;
   /** Most recent point's display unit; check `mixedUnits` before assuming all points share it. */
   unit: string;
   mixedUnits: boolean;
-  /** Ascending by `compareReadings` (oldest first). */
   points: LabSeriesPoint[];
 }
 
@@ -150,7 +148,6 @@ export interface LabSeriesRow {
   latest: { id: string; value: string; day: string };
   /** Prior value as reported, or null if single-point or `mixedUnits`. */
   previous: string | null;
-  /** Newest report’s printed reference range, or null. */
   target: string | null;
   /** Recent values oldest first; empty when `mixedUnits`. */
   trend: number[];

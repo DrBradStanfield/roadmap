@@ -9,7 +9,6 @@ export type UploadPlatform = 'web' | 'phone';
 export const UPLOAD_READERS = ['server', 'ownKey'] as const;
 export type UploadReader = (typeof UPLOAD_READERS)[number];
 
-// `listsInFlight` limits how many ZIPs open at once.
 const IN_FLIGHT = { sendsInFlight: 5, convertsInFlight: 3, listsInFlight: 2 } as const;
 
 const SHARED = {

@@ -19,7 +19,6 @@ export function headerDay(date: string): [string, string] {
 
 export const shortDay = (day: string) => headerDay(day).join(' ');
 
-// A core blood test is a flagged lab row. Null means an extra lab row.
 export const coreOf = (row: Row): MetricType | null => ('metricName' in row && isCoreRow(row) ? row.metricName as MetricType : null);
 
 const nameOf = (row: Row) => {

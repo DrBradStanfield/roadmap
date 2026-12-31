@@ -17,7 +17,6 @@ export interface DocumentPayload<F> extends DocumentFields {
   contentHash?: string;
 }
 
-// `rows` lists the lab rows written from this report.
 export function labArchivePayload<F>(
   sourceFileName: string | null, reportDate: string | null, file: F | undefined,
   { rows, contentHash }: { rows?: readonly string[]; contentHash?: string } = {},
@@ -81,7 +80,6 @@ export interface DocumentSaveIO<F> {
   onWriteError?(error: unknown): void;
   /** Called when `ref` finishes (stored, failed, or stopped) so retry state can be released. */
   settled?(ref: string): void;
-  // ISO instant for addedAt.
   now?(): string;
   // Fresh on every call. The id may also name the original.
   newId?(): string;
@@ -115,7 +113,6 @@ export async function saveDocuments<F>(
   const metadataOnly = hashed.filter((d) => !d.fileRef).map(documentView);
   const labRowsOf = (hash: string) => hashed.filter((d) => d.contentHash === hash && isLabArchiveDocument(documentView(d)));
 
-  // `failed` is the held row behind a failed write.
   const writes: Array<{ doc: FileDocument; ref: string; file: F; lab: boolean; held?: DocumentView; failed?: DocumentView }> = [];
   const filed: Array<{ doc: FileDocument; lab: boolean; replaces: string[] }> = [];
   const seen = new Set<string>();
