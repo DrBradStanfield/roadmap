@@ -158,6 +158,46 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
     for (const over of [{ range: 10, flag: 'H' }, { range: '<10', flag: ['H'] }, { range: '<10', flag: [['H']] }]) expect(await shown([{ ...FIT, result: '50', unit: 'ug/g', ...over }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
   });
 
+  const ODD = ['yes', 'false', 'true', 1, {}, []].map((previous) => ({ previous }));
+  const bothOrders = async (a: object, b: object, age?: number) => {
+    const fits = await shown([a, b], age);
+    expect(await shown([b, a], age)).toEqual(fits);
+    return fits;
+  };
+  it.each(ODD)('%j on a positive: unclear beside a negative, never normal', async (mark) => {
+    expect(await bothOrders({ ...FIT, ...mark }, NEGATIVE, 60)).toEqual(UNCLEAR);
+    expect(await bothOrders({ ...FIT, result: '50', unit: 'ug/g', range: '<10', flag: 'H', ...mark }, NEGATIVE, 60)).toEqual(UNCLEAR);
+    expect(await bothOrders({ ...FIT, ...mark }, NEGATIVE, 34)).toBeUndefined();
+  });
+
+  it.each(ODD)('%j on another row: the current positive keeps its line at every age', async (mark) => {
+    for (const other of [{ ...NEGATIVE, ...mark }, { ...FIT, result: 5, ...mark }, { ...FIT, ...mark }]) {
+      for (const age of [34, 76, undefined]) expect(await bothOrders(other, FIT, age)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+      expect(await bothOrders(other, FIT, 60)).toEqual([expect.objectContaining({ printed: 'Positive', ready: true })]);
+    }
+  });
+
+  it.each(ODD)('%j on a row that is not positive stays previous beside a negative, and is unclear alone', async (mark) => {
+    for (const other of [{ ...NEGATIVE, ...mark }, { ...FIT, result: 5, ...mark }]) {
+      expect(await bothOrders(other, NEGATIVE, 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
+      expect(await shown([other], 60)).toEqual(UNCLEAR);
+    }
+  });
+
+  it('a positive whose previous is missing, empty or 0 keeps its line', async () => {
+    for (const previous of [undefined, '', 0]) expect(await shown([{ ...FIT, previous }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+  });
+
+  it('previous: true still means previous beside a row that does not fit', async () => {
+    expect(await shown([{ ...FIT, previous: true, unit: 5 }, NEGATIVE], 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
+  });
+
+  it('text is trimmed as the schema trims it', async () => {
+    const spaced = { name: ' FIT ', result: ' 50 ', unit: ' ug/g ', flag: [' H ', ' '], range: ' <10 ', day: ` ${DAY} ` };
+    expect(await shown([{ ...FIT, ...spaced }], 60)).toEqual([expect.objectContaining({ printed: '50 ug/g H', day: DAY, ready: true })]);
+    expect(await shown([{ ...FIT, result: ' Positive ', range: 10 }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+  });
+
   it('a bad previous row does not hide the positive one', async () => {
     for (const over of [{ range: 10 }, { result: 5 }, { previous: 'yes' }]) expect(await shown([FIT, { ...NEGATIVE, previous: true, ...over }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
   });
