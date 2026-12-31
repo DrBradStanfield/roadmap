@@ -85,7 +85,7 @@ class RecordStoreTest {
         assertEquals(Saved, store.chooseUnits("weight", "conventional"))
         val pounds = store.opened().seen
         assertEquals(Saved, store.save(weight(80.0), metric))
-        assertEquals(Saved, store.chooseUnits("weight", null))
+        assertEquals(Saved, store.chooseUnits("weight", "si"))
         assertEquals(Saved, store.save(weight(176.0, NEXT_DAY), pounds))
         val text = stage.record.readText()
         assertEquals(80.0, valueOn(text, "weight", DAY)!!, 1e-9)

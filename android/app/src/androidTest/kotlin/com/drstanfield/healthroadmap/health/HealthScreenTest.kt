@@ -67,7 +67,7 @@ class HealthScreenTest {
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
         stage.waitUntil(WAIT) { stage.onAllNodesWithText("Loading").fetchSemanticsNodes().isEmpty() && stage.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).fetchSemanticsNodes().size == 1 }
-        val items = read.history.rows.size + read.tiles.size + read.guides.size + 1 + if (read.due == null) 0 else 1
+        val items = read.history.rows.size + read.tiles.size + read.guides.size + 3 + if (read.due == null) 0 else 1
         val seen = stage.scrollThrough(HISTORY_LIST, items)
         val values = read.history.rows.map { "${it.value} ${read.history.unit}" }
         assertEquals(values, seen.filter { it in values })
@@ -90,7 +90,7 @@ class HealthScreenTest {
         val row = health.screen.myData.bloodTests.first { it.metric == "creatinine" }
         val read = checkNotNull(runBlocking { reader.measure(row) })
         stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))), fontScale = 2f)
-        stage.scrollThrough(HISTORY_LIST, read.history.rows.size, stage::assertNothingIsCut)
+        stage.scrollThrough(HISTORY_LIST, read.history.rows.size + read.tiles.size + read.guides.size + 3, stage::assertNothingIsCut)
         stage.show(HealthState.Shown(health, listOf(Page.Question(checkNotNull(health.screen.plan.questions).cards.first()))), fontScale = 2f)
         stage.assertNothingIsCut()
     }

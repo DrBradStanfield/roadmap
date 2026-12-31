@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.StatTile
+import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.StoreState
 
 sealed interface HealthState {
@@ -51,8 +52,10 @@ sealed interface Page {
     }
 }
 
-/** A measure's page. `due` and `tiles` are the screen's own, for this row. */
+/** A measure's page. `due` and `tiles` are the screen's own, for this row. A sheet opened over it shows this same `row` and `seen`. */
 class MeasureRead(
+    val row: MyDataRow,
+    val seen: Seen,
     val history: MetricHistory,
     val chart: ChartData?,
     val due: String?,

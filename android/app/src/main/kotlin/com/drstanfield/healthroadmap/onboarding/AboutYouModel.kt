@@ -7,10 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.latestBirthMonth
 import com.drstanfield.healthroadmap.record.RecordStore
-import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.problem
+import com.drstanfield.healthroadmap.record.open
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -45,12 +47,12 @@ class AboutYouModel(private val store: RecordStore, private val judge: Judge = {
         when (effect) {
             is AboutYouEffect.Ask -> {
                 val came = store.carryOut(effect.effect, question ?: return, judge)
-                send(if (came is QuestionEvent.Saved) AboutYouEvent.Saved else AboutYouEvent.Asked(came))
+                send(if (came is EntryEvent.Saved) AboutYouEvent.Saved else AboutYouEvent.Asked(came))
             }
             is AboutYouEffect.Save -> {
                 val record = store.open ?: return send(AboutYouEvent.NotSaved(SharedWords.NOT_SAVED))
-                val result = store.save(effect.edit, record.seen)
-                send(if (result == SaveResult.Saved) AboutYouEvent.Saved else AboutYouEvent.NotSaved((result as? SaveResult.Refused)?.words ?: SharedWords.NOT_SAVED))
+                val problem = store.save(effect.edit, record.seen).problem
+                send(if (problem == null) AboutYouEvent.Saved else AboutYouEvent.NotSaved(problem))
             }
         }
     }

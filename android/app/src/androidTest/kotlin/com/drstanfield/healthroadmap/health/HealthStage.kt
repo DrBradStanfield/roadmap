@@ -33,6 +33,8 @@ import com.drstanfield.healthroadmap.record.OpenRecord
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import com.drstanfield.healthroadmap.ui.ValueControls
+import com.drstanfield.healthroadmap.values.Values
 import java.time.Instant
 import org.junit.Assert.assertTrue
 
@@ -63,11 +65,12 @@ internal val tints get() = RowTints.read(appText("shared-constants.json"))
 
 /** The app's screens over a state the test chooses, in the app's own window. Answers the state as it is after any taps. */
 internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState {
+    val values = ValueControls(Values.Idle(), QuestionWords.read(appText("shared-constants.json"))) {}
     var shown by mutableStateOf(state)
     activityRule.scenario.onActivity { activity ->
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                RoadmapTheme(dark) { RoadmapApp(shown, tints, { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
+                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
             }
         }
     }
@@ -137,4 +140,11 @@ internal fun bytesOf(bundle: Bundle): String {
     } finally {
         parcel.recycle()
     }
+}
+
+/** What Compose hands Android to keep, for every window. */
+@Suppress("DEPRECATION")
+fun composeKeeps(bundle: Bundle): List<String> = bundle.keySet().flatMap { key ->
+    val inside = bundle.get(key) as? Bundle ?: return@flatMap emptyList()
+    if (key.startsWith("SaveableStateRegistry")) inside.keySet().map { "$key $it ${inside.get(it)}" } else composeKeeps(inside)
 }

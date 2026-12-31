@@ -1,6 +1,10 @@
 package com.drstanfield.healthroadmap.onboarding
 
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.WEIGHT
+import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.entry.EntryEffect
+import com.drstanfield.healthroadmap.entry.EntryEvent
+import com.drstanfield.healthroadmap.entry.Turn
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.record.FakeDisk
 import com.drstanfield.healthroadmap.record.RecordFile
@@ -25,11 +29,11 @@ class WithoutEngineTest {
 
     @Test
     fun anEditThatCannotBeReadIsNotSaved() = runBlocking {
-        val question = Question(WEIGHT, old, blank, entry = Entry.Saving)
+        val question = Question(WEIGHT, old, blank, Turn(entry = Entry.Saving))
         for (json in listOf("{", """{"kind":"later"}""")) {
-            val came = store.carryOut(QuestionEffect.SaveAnswer, question) { good.copy(editJson = json) }
-            assertEquals(json, QuestionEvent.Failed(SharedWords.NOT_SAVED, old), came)
+            val came = store.carryOut(EntryEffect.SaveAnswer, question) { good.copy(editJson = json) }
+            assertEquals(json, EntryEvent.Failed(SharedWords.NOT_SAVED, null), came)
         }
-        assertEquals("no edit at all", QuestionEvent.Saved(old), store.carryOut(QuestionEffect.SaveAnswer, question) { good.copy(editJson = null) })
+        assertEquals("no edit at all", EntryEvent.Saved(null), store.carryOut(EntryEffect.SaveAnswer, question) { good.copy(editJson = null) })
     }
 }
