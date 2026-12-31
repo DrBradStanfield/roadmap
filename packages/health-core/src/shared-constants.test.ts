@@ -247,7 +247,9 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     });
 
     it('US-83 AC5: the medicine words are the iPhone\'s', () => {
-      const { statuses, ...words } = table.medicineWords;
+      const { statuses, record, change, ...words } = table.medicineWords;
+      const hints = [record, change].map((order) => order.replace(' ', 's '));
+      expect(match('MyData/MedicationsSection.swift', /accessibilityHint\(row\.summary == nil \? "(.*)" : "(.*)"\)/).slice(1)).toEqual(hints);
       const sheet = swiftSource('MedicationsSection.swift');
       for (const word of Object.values(words)) expect(sheet.includes(`"${word}"`), word).toBe(true);
       const said = [...swiftSource('MyData.swift').matchAll(/case \.(notTaking|taking|notTolerated): "(.*)"/g)].map(([, status, label]) => [status, label]);

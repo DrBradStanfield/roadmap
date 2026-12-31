@@ -112,8 +112,8 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
         val dose: String,
         val other: String,
         val notSure: String,
-        val records: String,
-        val changes: String,
+        val record: String,
+        val change: String,
         val statuses: Map<String, String>,
     )
 

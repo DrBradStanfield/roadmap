@@ -292,7 +292,7 @@ class MedicineSheetTest : MedicinePages() {
     @Test
     fun aRowSaysWhatATapDoes() {
         show(taking(rosuvastatin))
-        for ((key, does) in listOf("statin" to "Changes this medicine", "ezetimibe" to "Records this medicine")) {
+        for ((key, does) in listOf("statin" to "Change this medicine", "ezetimibe" to "Record this medicine")) {
             val row = line(medicine(key))
             toList(row)
             assertEquals(key, does, stage.onNode(row).fetchSemanticsNode().config[SemanticsActions.OnClick].label)

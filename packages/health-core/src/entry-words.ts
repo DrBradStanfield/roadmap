@@ -34,7 +34,8 @@ export const BLOOD_TEST_WORDS = {
 
 export const MEDICINE_WORDS = {
   status: 'Status', medicine: 'Medicine', dose: 'Dose', other: 'Other', notSure: 'Not sure',
-  records: 'Records this medicine', changes: 'Changes this medicine',
+  // An order, not the iPhone's "Records": TalkBack says "Double tap to" first.
+  record: 'Record this medicine', change: 'Change this medicine',
   statuses: { notTaking: 'Not taking', taking: 'Taking', notTolerated: 'Not tolerated' },
 };
 
@@ -48,7 +49,7 @@ export const SCREENING_WORDS = {
 export const PHONE_WORDS = {
   place: 'On this phone only',
   placeDetail: 'Saved only on this phone and left out of its backups.',
-  notConfirmed: 'This phone could not confirm that was saved. Try again.',
+  notConfirmed: 'This phone could not confirm that this was saved. Try again.',
 };
 
 /** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */

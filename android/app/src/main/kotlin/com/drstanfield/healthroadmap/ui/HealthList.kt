@@ -76,7 +76,7 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
     is Content.Medicine -> {
-        val does = medicines.words.medicineWords.run { if (content.row.summary == null) records else changes }
+        val does = medicines.words.medicineWords.run { if (content.row.summary == null) record else change }
         Beside(content.row.label, content.row.summary, Modifier.clickable(onClickLabel = does, role = Role.Button) { medicines.open(content.row.key) }, opens = R.drawable.chevron_right, add = content.add)
     }
     is Content.Supplement -> SupplementRow(content, supplements)

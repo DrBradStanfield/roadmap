@@ -14,7 +14,7 @@ object SharedWords {
     const val EDUCATION = "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines."
     const val START = "Get started"
     const val NOT_SAVED = "That could not be saved."
-    const val NOT_CONFIRMED = "This phone could not confirm that was saved. Try again."
+    const val NOT_CONFIRMED = "This phone could not confirm that this was saved. Try again."
     const val CHANGED = "Your record changed while this was open, so this was not saved. Close this and enter the value again."
     const val ABOUT_YOU = "About you"
     const val BIRTH_YEAR = "Birth year"
