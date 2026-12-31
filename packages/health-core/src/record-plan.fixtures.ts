@@ -22,6 +22,18 @@ export function baseRecord(profile: Partial<RoadmapFile['profile']> = {}): Roadm
   return file;
 }
 
+/** A record with a blood pressure pair in place of the base one. */
+export function withBp(file: RoadmapFile, sys: number, dia: number): RoadmapFile {
+  return {
+    ...file,
+    measurements: [
+      ...file.measurements.filter((m) => m.metricType !== 'systolic_bp' && m.metricType !== 'diastolic_bp'),
+      createMeasurement({ id: `s${sys}`, metricType: 'systolic_bp', value: sys, recordedAt: '2026-09-01', createdAt: '2026-09-01T08:00:00Z' }),
+      createMeasurement({ id: `d${dia}`, metricType: 'diastolic_bp', value: dia, recordedAt: '2026-09-01', createdAt: '2026-09-01T08:00:00Z' }),
+    ],
+  };
+}
+
 /** The record with a lab-printed eGFR, exact or as a limit. */
 export function addLabEgfr(file: RoadmapFile, value: number, comparator?: Comparator): RoadmapFile {
   return { ...file, labValues: [...file.labValues, createLabValue({ id: `egfr-${comparator ?? ''}${value}`, metricName: 'egfr', value, unit: EGFR_UNIT, recordedAt: '2026-07-01', createdAt: '2026-07-01T08:00:00Z', ...(comparator ? { comparator } : {}) })] };

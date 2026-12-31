@@ -8,11 +8,15 @@ import { waistToHeightRatio } from './units';
 // getProteinRate uses 1.2, or 1.0 below an eGFR of 45.
 export type PlanMeasures = Pick<HealthResults, 'idealBodyWeight' | 'proteinTarget' | 'bmi' | 'waistToHeightRatio' | 'age' | 'knownMinor' | 'eGFR' | 'eGFRFromLab'>;
 
+export function planAge(inputs: Pick<SuggestionInputs, 'birthYear' | 'birthMonth'>, now: Date, ageDay?: string): number | undefined {
+  return !inputs.birthYear ? undefined : ageDay ? ageOnDay(inputs.birthYear, inputs.birthMonth, ageDay)
+    : calculateAge(inputs.birthYear, inputs.birthMonth ?? 1, now);
+}
+
 export function planMeasures(inputs: SuggestionInputs, now: Date, ageDay?: string): PlanMeasures {
   // Never default sex for ideal body weight or the protein target.
   const ibw = inputs.sex ? calculateIBW(inputs.heightCm, inputs.sex) : undefined;
-  const age = !inputs.birthYear ? undefined : ageDay ? ageOnDay(inputs.birthYear, inputs.birthMonth, ageDay)
-    : calculateAge(inputs.birthYear, inputs.birthMonth ?? 1, now);
+  const age = planAge(inputs, now, ageDay);
   // When ageDay is supplied, caller must already have checked birth fields against now.
   const minor = ageDay ? isKnownMinor(inputs.birthYear, inputs.birthMonth, now) : knownMinorOf(inputs, now);
   const egfr = egfrResult(inputs, age, now);

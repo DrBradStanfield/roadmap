@@ -1,8 +1,8 @@
 import type { HealthResults, MedicationInputs, ScreeningInputs, Suggestion, SuggestionInputs } from './types';
 import type { SuggestionEvidence } from './evidence';
-import { formatValue, type Comparator, type LimitField } from './lab-limits';
+import { formatValue, limitOf, limitSIText, type Comparator, type LimitField } from './lab-limits';
 import type { UnitSystem, MetricType } from './units';
-import { getDisplayLabel } from './units-display';
+import { formatGradedReading, getDisplayLabel } from './units-display';
 import type { LipidMarker } from './suggestions-lipids';
 import type { WeightMedicationTrigger } from './suggestions-metabolic';
 
@@ -39,6 +39,11 @@ export function joinWithAnd(items: string[]): string {
 export function fmtMetric(metricType: MetricType, value: number, us: UnitSystem, comparator?: Comparator): string {
   return `${formatValue(metricType, value, us, comparator)} ${getDisplayLabel(metricType, us)}`;
 }
+
+export const bareReading = (inputs: Parameters<typeof limitOf>[0]): SuggestionContext['bare'] => (field, value) => {
+  const limit = limitOf(inputs, field);
+  return limit ? limitSIText(field, limit) : field === 'lpa' ? formatGradedReading('lpa', value, 'si') : String(Math.round(value));
+};
 
 /** At BMI 25–29.9, a waist-to-height ratio under 0.5 counts as Normal. Missing waist data counts as Overweight. */
 export function isBmiElevated(category: string | undefined): boolean {

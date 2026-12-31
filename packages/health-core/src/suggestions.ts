@@ -1,12 +1,12 @@
 import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs } from './types';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { adultsOnlyCard, attachEvidence, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
+import { adultsOnlyCard, attachEvidence, bareReading, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
 import { buildMetabolicSuggestions, weightMedicationTrigger } from './suggestions-metabolic';
 import { buildLipidSuggestions, lipidMarkerFor } from './suggestions-lipids';
 import { buildScreeningSuggestions } from './suggestions-screening';
 import { buildSupplementSuggestions } from './suggestions-supplements';
-import { LIMIT_NOT_GRADED, limitOf, limitSIText, type LimitField } from './lab-limits';
+import { LIMIT_NOT_GRADED, limitOf, type LimitField } from './lab-limits';
 import { type UnitSystem, type MetricType, EGFR_THRESHOLDS } from './units';
 import { formatGradedReading, getDisplayLabel } from './units-display';
 
@@ -44,10 +44,7 @@ export function generateSuggestions(
     const limit = limitOf(inputs, field);
     return limit ? [`\u2753 ${label}: ${shown(field, metric, limit.bound)} \u2014 ${LIMIT_NOT_GRADED}`] : [];
   };
-  const bare = (field: LimitField, value: number): string => {
-    const limit = limitOf(inputs, field);
-    return limit ? limitSIText(field, limit) : field === 'lpa' ? formatGradedReading('lpa', value, 'si') : String(Math.round(value));
-  };
+  const bare = bareReading(inputs);
 
   // Potassium advice and salt substitutes need a current eGFR of 45 or more.
   // Damaged kidneys may not clear the extra potassium.

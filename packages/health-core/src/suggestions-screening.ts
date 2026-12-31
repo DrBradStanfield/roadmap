@@ -1,6 +1,6 @@
 import type { Suggestion } from './types';
 import { getScreeningNextDueDate } from './types';
-import { endometrialBleedingCard } from './screening-bleeding';
+import { endometrialBleedingCards } from './screening-bleeding';
 import { SCREENING_REFS, addDateCards, followupRuns, opensFollowup, ruleOf, ruleTakes, screeningAge, type CardText, type ScreeningRule } from './screening-rules';
 import { monthLabel, onColonoscopySchedule } from './colonoscopy-schedule';
 import { screeningFollowupCard } from './screening-followups';
@@ -99,8 +99,8 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
       if (holds) suggestions.push(...raisedPsaCards(screenings, now));
     }
 
+    suggestions.push(...endometrialBleedingCards(screenings, age, sex));
     if (ruleTakes(ENDOMETRIAL, ENDOMETRIAL.cardAges, age, sex)) {
-      if (screenings.endometrialAbnormalBleeding === 'yes_need_to_report') suggestions.push(endometrialBleedingCard());
       if (notStarted(ENDOMETRIAL, screenings.endometrialDiscussion)) pushStart(ENDOMETRIAL, 'info');
     }
 

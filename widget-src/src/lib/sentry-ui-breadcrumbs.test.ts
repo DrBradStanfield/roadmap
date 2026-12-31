@@ -167,3 +167,11 @@ it('US-79 AC22: drops library interactions even when the target is deep inside a
   expect(scrubBreadcrumb({ category: 'ui.click' }, { event: { target } })).toBeNull();
   expect(scrubBreadcrumb({ category: 'ui.click', message: 'div.hr-library > button' })).toBeNull();
 });
+
+it('US-73 AC31: drops a click on a safety card, whose presence tells a reading or an answer', () => {
+  const root = document.createElement('div');
+  root.className = 'mh-safety-cards';
+  const target = root.appendChild(document.createElement('section')).appendChild(document.createElement('button'));
+  expect(scrubBreadcrumb({ category: 'ui.click' }, { event: { target } })).toBeNull();
+  expect(scrubBreadcrumb({ category: 'ui.click', message: 'section.suggestion-card--calm.mh-safety > button.suggestion-head' })).toBeNull();
+});

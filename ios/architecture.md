@@ -2793,8 +2793,10 @@ app" (Brad 2026-11-23). Pinned by
 - **Version 0.5 (build 18, 2026-12-12; US-77 AC7, AC8, AC15 to AC17):** the rows show a person's own values and the
   range their lab printed. A core row carries no target or cut-off line (`row-target.ts` and `reference-hints.ts`
   are excluded from the engine; Weight keeps its BMI as a plain number, and Waist-to-height the waist from the same day, US-77 AC56). The record plan shows no card raised by a
-  value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay on the web), so no card is
-  urgent and My health has no "Needs attention" banner. A result that opens a follow-up withholds the routine due
+  value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay in the full plan), so no plan card is
+  urgent and My health has no "Needs attention" banner. Since 2026-12-31 (Brad, US-73 AC31) the crisis and bleeding cards
+  show above every topic, on both clients: the screen answer's optional `alerts` (`record-alerts.ts`), apart from the
+  plan, so they show with no height too. An app older than the field ignores it. A result that opens a follow-up withholds the routine due
   card while the follow-up is open. Reminders keep the routine ones only (D7). The retinoid card, its reason and its sources name no prescription medicine. The bridge id
   did not change: `target` stays a nullable row field, and `firstSeen` an optional answer field.
 

@@ -264,3 +264,17 @@ it('US-17 AC20 shows only matching Settings reminders on value pages', async () 
   expect(testDates.creatinine).toBeUndefined();
   expect(testDates.psa).toBeUndefined();
 });
+
+it('US-73 AC31: a typed blood pressure neither raises nor clears a safety card; a typed bleeding answer raises its own', async () => {
+  const store = await open();
+  expect(store.recordScreen(now, {}, { inputs: { systolicBp: 186, diastolicBp: 122 } }).alerts).toBeUndefined();
+  const day = '2026-10-21';
+  store.bulkSaveMeasurements([
+    { metricType: 'systolic_bp', value: 186, recordedAt: day, source: 'manual' }, { metricType: 'diastolic_bp', value: 122, recordedAt: day, source: 'manual' },
+  ], store.shownErase);
+  const crisis = store.recordScreen(now, {}).alerts;
+  expect(crisis?.map((card) => card.id)).toEqual(['bp-crisis']);
+  expect(store.recordScreen(now, {}, { inputs: { systolicBp: 120, diastolicBp: 80 } }).alerts).toEqual(crisis);
+  const typed = store.recordScreen(now, {}, { inputs: { sex: 'female', birthYear: 1970 }, screenings: [{ screeningKey: 'endometrial_abnormal_bleeding', value: 'yes_need_to_report' }] });
+  expect(typed.alerts?.map((card) => card.id)).toEqual(['bp-crisis', 'screening-endometrial-bleeding']);
+});

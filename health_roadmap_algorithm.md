@@ -1621,7 +1621,10 @@ the library pages, not from this document. The library pages are published (Brad
 
 ### 14.5 Left out of the record plan (2026-12-12)
 
-The full plan's cards that a reading, a result or a symptom answer raises stay on the web; the record plan shows none:
+The full plan's cards that a reading, a result or a symptom answer raises stay in the full plan; the record plan shows
+none. My health, on the web and the iPhone, draws two of them above its first topic, with the full plan's words and
+conditions, and with no height on record too: the crisis card and the abnormal-uterine-bleeding card
+(`record-alerts.ts`; Brad, 2026-12-31). The cards left out of the record plan:
 
 - The blood pressure crisis card (`bp-crisis`, section 4).
 - The screening follow-up cards (`screening-<id>-followup`, section 8).

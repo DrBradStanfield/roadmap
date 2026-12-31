@@ -353,7 +353,8 @@ data class ScreenAnswer(
     val plan: ScreenPlan,
     val movedRecord: String? = null,
     val erase: String? = null,
-    val layout: HealthLayout? = null
+    val layout: HealthLayout? = null,
+    val alerts: kotlin.collections.List<Suggestion>? = null
 )
 
 @Serializable

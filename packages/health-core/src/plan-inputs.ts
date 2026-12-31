@@ -114,18 +114,23 @@ export function derivePlanLabs(file: RoadmapFile): PlanLab[] {
     .sort((a, b) => cmpStr(a.label, b.label));
 }
 
-// `pressureOrder` means the pair was left out as swapped. The prompt asks to check the reading.
 export function planInputsFrom(inputs: Partial<HealthInputs>, validation: ReturnType<typeof validateHealthInputs>): SuggestionInputs | null {
+  if (excludedFields(validation).includes('heightCm')) return null;
+  return usableInputs(inputs, validation) as SuggestionInputs;
+}
+
+// The inputs without their refused fields, which can leave no height.
+// `pressureOrder` means the pair was left out as swapped. The prompt asks to check the reading.
+export function usableInputs(inputs: Partial<HealthInputs>, validation: ReturnType<typeof validateHealthInputs>): Partial<SuggestionInputs> {
   const issues = validation.errors?.issues ?? [];
   const invalid = new Set(issues.map((i) => String(i.path[0])));
-  if (invalid.has('heightCm')) return null;
   const stripped: Record<string, unknown> = { ...inputs };
   let limits = inputs.limits;
   // A field left out goes with its limit, including inverted pressure.
   for (const field of invalid) { stripped[field] = undefined; limits = withoutLimit(limits, field).limits; }
   if (limits) stripped.limits = limits; else delete stripped.limits;
   if (issues.some((i) => i.message === PRESSURE_ORDER)) stripped.pressureOrder = true;
-  return stripped as unknown as SuggestionInputs;
+  return stripped;
 }
 
 export function excludedFields(validation: ReturnType<typeof validateHealthInputs>): string[] {

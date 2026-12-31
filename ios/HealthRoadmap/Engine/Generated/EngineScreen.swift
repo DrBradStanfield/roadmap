@@ -296,6 +296,7 @@ struct ScreenAnswer: Decodable, Equatable, Sendable {
     var movedRecord: String?
     var erase: String?
     var layout: Lenient<HealthLayout>?
+    var alerts: Lenient<[Lenient<Suggestion>]>?
 }
 
 struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {

@@ -13,6 +13,7 @@ import { context, move, preview, reportDraw } from './move-test.test-helpers';
 import * as entry from './entry';
 import { settledJson } from './app-doors';
 import { eventPayloads, readerAnswers } from './contract-reader-answers';
+import { withBp } from '../../packages/health-core/src/record-plan.fixtures';
 import { DOORS } from './contract';
 import type { Named, WireType } from './contract-json';
 import { contractSchema, engineDoorsSwift, generatedFiles } from './contract-swift';
@@ -204,6 +205,8 @@ async function sentFields(): Promise<Set<string>> {
     const value = JSON.parse(entry.screenJson(JSON.stringify(record), now, deviceId, '{}', true, 'USA', true));
     walk(schema.doors.screenJson.result!, DOORS.screenJson.result.parse(value));
   }
+  // A crisis reading draws `alerts` (US-73 AC31).
+  walk(schema.doors.screenJson.result!, DOORS.screenJson.result.parse(JSON.parse(entry.screenJson(JSON.stringify(withBp(full, 186, 122)), now, deviceId))));
   const check = (name: keyof typeof readerAnswers, json: string) => {
     const value = JSON.parse(json);
     const parsed = readerAnswers[name].parse(value);

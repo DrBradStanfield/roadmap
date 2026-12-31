@@ -33,6 +33,7 @@ import { SettingsSheet } from './SettingsSheet';
 import { GuestContext } from '../lib/storage-notice';
 import { getChatHistory, hasChatHistoryLayer } from '../lib/chat-history-access';
 import { CHAT_HELD_START, offersDelete, transition as chatHeldTransition } from '../lib/chat-held-machine';
+import { SafetyCards } from './SafetyCards';
 import { SectionNav } from './SectionNav';
 import type { DerivedSeries } from '../storage/roadmap-store';
 
@@ -322,6 +323,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         {!inTab && (personButton || storageBar) && <div className="mh-header-actions">{storageBar}{personButton}</div>}
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
+      <SafetyCards cards={screen?.alerts}/>
       {form.fullForm && data?.firstDue && <button type="button" className="md-back"
         onClick={() => revealAndFocus(dueRow.current, 'center')}>
         {data.firstDue.text} <span aria-hidden="true">›</span>

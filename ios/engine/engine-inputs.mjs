@@ -4,7 +4,7 @@
 // longer reads must leave it too), the text check and a control. All three lists build on the record plan's own
 // (health-core record-plan-inputs.mjs, which record-plan-bundle.test.ts checks): its files first, then what the
 // iPhone's other doors need, grouped by why.
-import { EXCLUDED_TEXT as RECORD_EXCLUDED_TEXT, RECORD_PLAN_EXCLUDED, RECORD_PLAN_INPUTS, RECORD_SCREEN_INPUTS } from '../../packages/health-core/src/record-plan-inputs.mjs';
+import { EXCLUDED_TEXT as RECORD_EXCLUDED_TEXT, RECORD_PLAN_EXCLUDED, RECORD_PLAN_INPUTS, RECORD_SCREEN_INPUTS, SCREEN_ALERT_INPUTS, SCREEN_ALERT_TEXT } from '../../packages/health-core/src/record-plan-inputs.mjs';
 
 const HEALTH_CORE = 'packages/health-core/src/';
 
@@ -79,8 +79,9 @@ export const IPHONE_INPUTS = {
 /** Every health-core file the iPhone bundle may read. */
 export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_INPUTS).flat()].sort();
 
-/** The record plan's excluded parts the iPhone reads through its other doors: reminders, uploads. */
-export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
+/** The record plan's excluded parts the iPhone reads through its other doors: reminders, uploads, and
+ *  the screen's two safety cards. */
+export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = [...RECORD_PLAN_EXCLUDED.filter((path) => SCREEN_ALERT_INPUTS.includes(path)), 'psa-schedule.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
 
 /** The full plan's parts, a second line behind ALLOWED_INPUTS: the record plan's, less what the iPhone allows, plus
  *  files the record plan never reaches (reference-hints.ts: the core rows' cut-offs, US-77 AC7). screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
@@ -94,7 +95,7 @@ export const EXCLUDED_INPUTS = [
 /** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus
  *  phrases kept as guards against reintroducing guided medicine hints. */
 export const EXCLUDED_TEXT = [
-  ...RECORD_EXCLUDED_TEXT,
+  ...RECORD_EXCLUDED_TEXT.filter((text) => !SCREEN_ALERT_TEXT.includes(text)),
   'Are you currently taking any', 'may be more effective', 'A higher dose may', 'what to discuss with your doctor next',
 ];
 

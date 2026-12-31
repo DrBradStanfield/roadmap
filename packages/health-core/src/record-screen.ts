@@ -1,3 +1,4 @@
+import { recordAlerts } from './record-alerts';
 import { healthLayout, type HealthLayout } from './health-layout';
 import { rawDose } from './mappings';
 import { recordPlanWithKidney, type RecordPlan } from './record-plan';
@@ -161,7 +162,11 @@ export function assembleRecordScreen<Documents>(
   }
   const moved = movedRecord?.();
   const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
-  return { myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) };
+  const alerts = derived ? recordAlerts(derived, prepared[state].now) : [];
+  return {
+    myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null),
+    ...(alerts.length > 0 && { alerts }),
+  };
 }
 
 export function buildRecordScreen<Documents>(

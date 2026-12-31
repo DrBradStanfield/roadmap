@@ -1,0 +1,33 @@
+/* The two safety cards above My health's topics (US-73 AC31): a topic card's shape and type, edged and tinted red. */
+.mh-safety-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.mh-safety {
+  padding: 14px 16px 2px;
+  border: 1px solid var(--color-grade-bad-text);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-error) 6%, #fff);
+}
+.mh-safety-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-grade-bad-text);
+}
+.health-tool .mh-safety-title {
+  margin: 6px 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+.mh-safety .suggestion-desc { font-weight: 400; }
+.mh-safety .suggestion-head { font-size: 15px; font-weight: 600; color: var(--color-text); }
+.mh-safety .suggestion-open { padding-bottom: 12px; }
