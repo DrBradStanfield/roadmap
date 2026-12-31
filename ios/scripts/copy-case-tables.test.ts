@@ -38,6 +38,7 @@ describe('copyCaseTables (US-71 AC14)', () => {
       'chat-turn-cases.json',
       'chat-undo-cases.json',
       'cloud-connection-cases.json',
+      'cloud-leave-cases.json',
       'document-blocks-cases.json',
       'document-key-cases.json',
       'document-original-cases.json',

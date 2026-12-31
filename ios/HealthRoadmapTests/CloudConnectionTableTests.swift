@@ -10,7 +10,8 @@ final class CloudConnectionTableTests: XCTestCase {
     /// Check the port against each changed case before updating this pin.
     static let tableSHA256 = "6135ef340d3a4000f5fb40295239e5e409685b397377a6c54fd69104ef9eb361"
 
-    private enum Unknown: Error { case name(String), fields(String) }
+    private typealias Fields = TableFields
+    private typealias Unknown = TableFields.Unknown
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "cloud-connection-cases", withExtension: "json"),
@@ -19,35 +20,6 @@ final class CloudConnectionTableTests: XCTestCase {
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         XCTAssertEqual(hash, Self.tableSHA256, "the table changed: check the port against each changed case, then update tableSHA256")
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Row)
-    }
-
-    /// One object of the table. A field no reader asked for fails, so a field the port lacks cannot pass unseen.
-    private final class Fields {
-        private let row: Row
-        private var unread: Set<String>
-
-        init(_ value: Any?) throws {
-            row = try XCTUnwrap(value as? Row, "an object")
-            unread = Set(row.keys)
-        }
-
-        func get<T>(_ name: String, as type: T.Type = T.self) throws -> T {
-            unread.remove(name)
-            guard let value = row[name] as? T else { throw Unknown.fields("\(name) in \(row)") }
-            return value
-        }
-
-        func orNull<T>(_ name: String, _ read: (Any) throws -> T) throws -> T? {
-            let value: Any = try get(name)
-            return value is NSNull ? nil : try read(value)
-        }
-
-        func date(_ name: String) throws -> Date { Date(timeIntervalSince1970: Double(try get(name, as: Int.self)) / 1_000) }
-
-        func done<T>(_ made: T) throws -> T {
-            guard unread.isEmpty else { throw Unknown.fields("\(unread.sorted()) in \(row)") }
-            return made
-        }
     }
 
     private func provider(_ value: Any) throws -> CloudProvider {
