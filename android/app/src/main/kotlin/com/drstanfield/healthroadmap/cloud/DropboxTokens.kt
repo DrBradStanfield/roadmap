@@ -23,19 +23,25 @@ internal class DropboxTokens(private val sealed: SealedFiles, private val http: 
     @Synchronized
     fun keep(tokens: SavedTokens): Boolean = sealed.keep(SyncFile.TOKENS, Json.encodeToString(tokens))
 
-    private fun saved(): SavedTokens? = sealed.read(SyncFile.TOKENS)?.let { runCatching { Json.decodeFromString<SavedTokens>(it) }.getOrNull() }
+    private inline fun withSaved(use: (SavedTokens) -> TokenAnswer): TokenAnswer {
+        val text = when (val found = sealed.read(SyncFile.TOKENS)) {
+            Opened.Lost -> return SIGN_IN
+            Opened.Unavailable -> return TokenAnswer.Failed(TokenCause.OTHER)
+            is Opened.Text -> found.value
+        }
+        val saved = runCatching { Json.decodeFromString<SavedTokens>(text) }.getOrNull() ?: return SIGN_IN
+        return use(saved)
+    }
 
     /** `force` after Dropbox refused the last one. */
     suspend fun accessToken(force: Boolean): TokenAnswer = withContext(Dispatchers.IO) {
-        val seen = saved() ?: return@withContext SIGN_IN
-        if (!force && seen.isFresh()) return@withContext TokenAnswer.Token(seen.access)
-        refreshing.withLock {
-            val now = saved()
-            when {
-                now == null -> SIGN_IN
-                // Another caller refreshed it while this one waited.
-                now.access != seen.access && now.isFresh() -> TokenAnswer.Token(now.access)
-                else -> refresh(now)
+        withSaved { seen ->
+            if (!force && seen.isFresh()) return@withContext TokenAnswer.Token(seen.access)
+            refreshing.withLock {
+                withSaved { now ->
+                    // Another caller refreshed it while this one waited.
+                    if (now.access != seen.access && now.isFresh()) TokenAnswer.Token(now.access) else refresh(now)
+                }
             }
         }
     }
@@ -56,10 +62,12 @@ internal class DropboxTokens(private val sealed: SealedFiles, private val http: 
 
     /** Another sign-in, or a disconnect, while Dropbox answered: saving would undo it. */
     @Synchronized
-    private fun replace(old: SavedTokens, next: SavedTokens): TokenAnswer = when {
-        saved()?.refresh != old.refresh -> SIGN_IN
-        keep(next) -> TokenAnswer.Token(next.access)
-        else -> TokenAnswer.Failed(TokenCause.OTHER)
+    private fun replace(old: SavedTokens, next: SavedTokens): TokenAnswer = withSaved { current ->
+        when {
+            current.refresh != old.refresh -> SIGN_IN
+            keep(next) -> TokenAnswer.Token(next.access)
+            else -> TokenAnswer.Failed(TokenCause.OTHER)
+        }
     }
 
     private companion object {

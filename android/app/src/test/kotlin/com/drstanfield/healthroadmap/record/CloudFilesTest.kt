@@ -115,6 +115,16 @@ class CloudFilesTest {
     }
 
     @Test
+    fun aFailedClearStillAnswersTheGeneration() {
+        port.pending("set")
+        port.pending("set")
+        disk.failing["remove sync-pending"] = 1
+        assertEquals(2, port.pending("clear-if:2"))
+        assertEquals(2, port.pending("get"))
+        assertEquals(0, port.pending("clear-if:2"))
+    }
+
+    @Test
     fun aMarkerThatCannotBeReadSaysAChangeWaits() {
         for (text in listOf("", "3 and more", "[]")) {
             put("sync-pending", text)
@@ -125,11 +135,31 @@ class CloudFilesTest {
     }
 
     @Test
+    fun onlyASuccessfulMarkLiftsARefusal() {
+        val old = Record(OLD)
+        val next = Record(NEW)
+        val states = listOf(CloudWrite.Allowed(old), CloudWrite.Blocked(old))
+        val used = RecordResult.DidNotLoad
+        val rows = listOf(
+            WriteEvent.Read(next) to listOf(CloudWrite.Allowed(next), CloudWrite.Blocked(next)),
+            WriteEvent.Used to listOf(CloudWrite.Allowed(used), CloudWrite.Blocked(used)),
+            WriteEvent.MarkFailed to listOf(CloudWrite.Blocked(old), CloudWrite.Blocked(old)),
+            WriteEvent.Marked to listOf(CloudWrite.Allowed(old), CloudWrite.Allowed(old)),
+        )
+        for ((event, expected) in rows) {
+            val actual = states.map { transition(it, event) }
+            assertEquals(expected.map { it::class to it.over }, actual.map { it::class to it.over })
+        }
+    }
+
+    @Test
     fun aChangeThatCannotBeMarkedIsNotWritten() {
         put(RECORD, OLD)
+        port.read()
         disk.failing["create .sync-pending.tmp"] = 1
         port.pending("set")
-        port.read()
+        assertEquals(Reason.Other, port.write(NEW))
+        assertEquals(OLD, port.read())
         assertEquals(Reason.Other, port.write(NEW))
         assertEquals(OLD, held(RECORD))
         port.pending("set")

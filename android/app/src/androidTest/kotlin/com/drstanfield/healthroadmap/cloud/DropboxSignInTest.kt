@@ -10,6 +10,7 @@ import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.record.CountingDisk
 import com.drstanfield.healthroadmap.record.Kept
 import com.drstanfield.healthroadmap.record.Link
+import com.drstanfield.healthroadmap.record.SyncFile
 import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.CompletableDeferred
@@ -91,6 +92,35 @@ class DropboxSignInTest {
         }
         stage.now = began + LASTS_MILLIS
         assertTrue(signIn.returned(right))
+    }
+
+    @Test
+    fun leavingBeforeTheFirstSignInNeedsNoFolder() {
+        assertFalse(stage.folder.exists())
+        assertTrue(stage.sealed.drop(SyncFile.ATTEMPT))
+        assertFalse(stage.folder.exists())
+    }
+
+    @Test
+    fun onlyTheCurrentAnswerCanBeKept() = runBlocking {
+        signIn.returned(stage.begun())
+        val old = (stage.rests() as Done).signedIn
+        fun untouched() {
+            assertEquals(Link.None, stage.files.link())
+            assertFalse(stage.tokensFile.exists())
+            assertFalse(stage.folder.resolve("sync-account").exists())
+        }
+        signIn.leave()
+        assertEquals(Kept.NO, signIn.keep(old, firstConnect = true))
+        untouched()
+        val next = stage.begun()
+        assertEquals(Kept.NO, signIn.keep(old, firstConnect = true))
+        untouched()
+        assertTrue(signIn.returned(next))
+        val current = (stage.rests() as Done).signedIn
+        assertEquals(Kept.NO, signIn.keep(old, firstConnect = true))
+        untouched()
+        assertEquals(Kept.YES, signIn.keep(current, firstConnect = true))
     }
 
     @Test

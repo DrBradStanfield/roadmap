@@ -7,8 +7,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,8 +42,11 @@ class CloudStepTest {
             assertEquals(at, row["next"], Json.parseToJsonElement(step.state))
             assertEquals(at, onThisPhone(row.getValue("effects")), Json.parseToJsonElement(Json.encodeToString(step.effects)))
             assertEquals(at, row.word("signInKey"), "${step.signInKey}")
-            val status = engine.cloudStep("""{"ask":"status","state":${JsonPrimitive(step.state)},"pending":true}""") as CloudStep.Status
-            assertEquals(at, row.getValue("statusPending").jsonObject.word("kind"), status.status)
+            for ((pending, key) in listOf(false to "status", true to "statusPending")) {
+                val expected = row.getValue(key).jsonObject
+                val status = engine.cloudStep("""{"ask":"status","state":${JsonPrimitive(step.state)},"pending":$pending}""")
+                assertEquals("$at $key", CloudStep.Status(expected.word("kind")!!, expected["at"]?.jsonPrimitive?.double, expected["problem"]), status)
+            }
         }
     }
 
@@ -59,6 +64,31 @@ class CloudStepTest {
                 put("event", row.getValue("event"))
             }}") as CloudStep.Leave
             assertEquals(row["next"], Json.parseToJsonElement(step.state))
+            assertEquals(row.getValue("next").jsonObject.word("kind"), step.step)
+        }
+        for (row in table.getValue("presses").jsonArray.map { it.jsonObject }) {
+            val step = engine.cloudStep("${buildJsonObject {
+                put("ask", "press")
+                put("state", "${states.getValue(row.word("state")!!)}")
+                put("connected", row.getValue("connected"))
+                put("purpose", row.getValue("purpose"))
+            }}")
+            val press = row.getValue("press").jsonObject
+            assertEquals("$row", CloudStep.Press(press.word("kind")!!, press["acknowledging"]?.jsonPrimitive?.boolean ?: false), step)
+        }
+        for (row in table.getValue("leaves").jsonArray.map { it.jsonObject }) {
+            val back = engine.cloudStep("${buildJsonObject {
+                put("ask", "heldBack")
+                put("held", row.getValue("held"))
+                put("acknowledging", row.getValue("acknowledging"))
+            }}") as CloudStep.Outcome
+            val left = if (back.outcome != null) back else engine.cloudStep("${buildJsonObject {
+                put("ask", "afterClose")
+                put("close", row.getValue("close"))
+                put("forSwitch", row.getValue("forSwitch"))
+            }}")
+            val outcome = row.getValue("outcome").jsonObject
+            assertEquals("$row", CloudStep.Outcome(outcome.word("kind"), outcome["copied"]?.jsonPrimitive?.boolean ?: false), left)
         }
     }
 

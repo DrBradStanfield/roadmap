@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.cloud
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties.BLOCK_MODE_GCM
 import android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE
 import android.security.keystore.KeyProperties.KEY_ALGORITHM_AES
@@ -11,6 +12,7 @@ import com.drstanfield.healthroadmap.record.RecordResult
 import com.drstanfield.healthroadmap.record.SyncFile
 import java.security.KeyStore
 import java.util.Base64
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -20,19 +22,57 @@ private const val STORE = "AndroidKeyStore"
 private const val IV_BYTES = 12
 private const val TAG_BITS = 128
 
-/** Small files sealed with a key that never leaves this phone's Keystore. One whose key is lost reads as not there. */
-internal class SealedFiles(private val file: RecordFile, private val alias: String = "cloud") {
+internal sealed interface Opened {
+    class Text(val value: String) : Opened
+    data object Lost : Opened
+    data object Unavailable : Opened
+}
 
-    fun read(small: SyncFile): String? = (file.read(small) as? RecordResult.Record)?.let { sealed ->
-        runCatching {
-            val bytes = Base64.getDecoder().decode(sealed.text)
-            val cipher = cipher(small) { init(Cipher.DECRYPT_MODE, checkNotNull(key()), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES)) }
-            cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
-        }.getOrNull()
+internal interface SealingKeys {
+    fun current(): SecretKey?
+    fun generate(): SecretKey
+}
+
+/** The attempt and tokens share one key. Only a lost key can be replaced. */
+internal class SealedFiles(private val file: RecordFile, private val keys: SealingKeys) {
+    constructor(file: RecordFile, alias: String = "cloud") : this(file, PhoneKeys(alias))
+
+    fun read(small: SyncFile): Opened = when (val found = file.read(small)) {
+        RecordResult.Absent, RecordResult.Damaged -> Opened.Lost
+        RecordResult.DidNotLoad -> Opened.Unavailable
+        is RecordResult.Record -> open(small, found.text)
     }
 
+    private fun open(small: SyncFile, text: String): Opened {
+        val bytes = try {
+            Base64.getDecoder().decode(text)
+        } catch (_: IllegalArgumentException) {
+            return Opened.Lost
+        }
+        if (bytes.size < IV_BYTES + TAG_BITS / 8) return Opened.Lost
+        return try {
+            val key = keys.current() ?: return Opened.Lost
+            val cipher = cipher(small) { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES)) }
+            Opened.Text(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString())
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            Opened.Lost
+        } catch (_: BadPaddingException) {
+            Opened.Lost
+        } catch (_: Exception) {
+            Opened.Unavailable
+        }
+    }
+
+    @Synchronized
     fun keep(small: SyncFile, text: String): Boolean {
-        val sealed = runCatching { seal(small, text, key() ?: newKey()) }.recoverCatching { seal(small, text, newKey()) }.getOrNull()
+        val sealed = runCatching {
+            val existing = try {
+                keys.current()?.let { seal(small, text, it) }
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                null
+            }
+            existing ?: seal(small, text, keys.generate())
+        }.getOrNull()
         return sealed != null && file.keep(small, sealed)
     }
 
@@ -46,10 +86,12 @@ internal class SealedFiles(private val file: RecordFile, private val alias: Stri
     /** Each file is bound to its own name, so one cannot be read as the other. */
     private fun cipher(small: SyncFile, begin: Cipher.() -> Unit): Cipher =
         Cipher.getInstance("AES/GCM/NoPadding").apply { begin(); updateAAD(small.fileName.encodeToByteArray()) }
+}
 
-    private fun key(): SecretKey? = KeyStore.getInstance(STORE).apply { load(null) }.getKey(alias, null) as SecretKey?
+private class PhoneKeys(private val alias: String) : SealingKeys {
+    override fun current(): SecretKey? = KeyStore.getInstance(STORE).apply { load(null) }.getKey(alias, null) as SecretKey?
 
-    private fun newKey(): SecretKey = KeyGenerator.getInstance(KEY_ALGORITHM_AES, STORE).run {
+    override fun generate(): SecretKey = KeyGenerator.getInstance(KEY_ALGORITHM_AES, STORE).run {
         init(
             KeyGenParameterSpec.Builder(alias, PURPOSE_ENCRYPT or PURPOSE_DECRYPT)
                 .setBlockModes(BLOCK_MODE_GCM).setEncryptionPaddings(ENCRYPTION_PADDING_NONE).setKeySize(256).build(),

@@ -1,10 +1,15 @@
 package com.drstanfield.healthroadmap.cloud
 
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.record.CountingDisk
+import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.SyncFile
+import java.security.KeyStoreException
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -14,7 +19,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -99,10 +103,62 @@ class DropboxTokensTest {
         go.complete(Unit)
         assertEquals("sign-in", refresh.await())
         assertEquals("test-token-other", ask())
+        stage.asked.clear()
+        val finish = CompletableDeferred<Unit>()
+        stage.reply = { finish.await(); grant("test-token-late") }
         val again = async { ask(force = true) }
-        stage.sealed.drop(SyncFile.TOKENS)
+        stage.awaitAsk()
+        assertTrue(stage.sealed.drop(SyncFile.TOKENS))
+        finish.complete(Unit)
         assertEquals("sign-in", again.await())
         assertFalse(stage.tokensFile.exists())
+    }
+
+    @Test
+    fun onlyAMissingOrPermanentlyInvalidKeyIsReplaced() = runBlocking {
+        val keys = FakeKeys()
+        val sealed = SealedFiles(RecordFile(stage.folder), keys)
+        val tokens = DropboxTokens(sealed, stage) { stage.now }
+        val old = SavedTokens("test-token-old", "test-refresh-old", stage.now + HOUR)
+        assertTrue(tokens.keep(old))
+        assertTrue(sealed.keep(SyncFile.ATTEMPT, "attempt"))
+        keys.fault = KeyStoreException()
+        assertEquals(TokenAnswer.Failed(TokenCause.OTHER), tokens.accessToken(false))
+        assertFalse(tokens.keep(old))
+        assertEquals(1, keys.made)
+        keys.fault = null
+        assertEquals("attempt", (sealed.read(SyncFile.ATTEMPT) as Opened.Text).value)
+        assertEquals("test-token-old", (tokens.accessToken(false) as TokenAnswer.Token).value)
+        assertTrue(stage.asked.isEmpty())
+
+        stage.reply = { keys.fault = KeyStoreException(); grant("test-token-late") }
+        assertEquals(TokenAnswer.Failed(TokenCause.OTHER), tokens.accessToken(true))
+        keys.fault = null
+        assertEquals("test-token-old", (tokens.accessToken(false) as TokenAnswer.Token).value)
+
+        keys.fault = KeyPermanentlyInvalidatedException()
+        assertEquals(TokenAnswer.Failed(TokenCause.SIGN_IN), tokens.accessToken(false))
+        assertTrue(tokens.keep(old))
+        assertEquals(2, keys.made)
+        assertEquals("test-token-old", (tokens.accessToken(false) as TokenAnswer.Token).value)
+        assertEquals(1, stage.asked.size)
+    }
+
+    private class FakeKeys : SealingKeys {
+        private var key: SecretKey? = null
+        var made = 0
+        var fault: Exception? = null
+
+        override fun current(): SecretKey? {
+            fault?.let { throw it }
+            return key
+        }
+
+        override fun generate(): SecretKey {
+            made++
+            fault = null
+            return KeyGenerator.getInstance("AES").generateKey().also { key = it }
+        }
     }
 
     @Test
@@ -119,7 +175,7 @@ class DropboxTokensTest {
     fun aSealedFileReadsOnlyUnderItsOwnNameAndUnchanged() = runBlocking {
         val sealed = stage.tokensFile.readText()
         stage.attemptFile.writeText(sealed)
-        assertNull(stage.sealed.read(SyncFile.ATTEMPT))
+        assertEquals(Opened.Lost, stage.sealed.read(SyncFile.ATTEMPT))
         for (text in listOf("", "AAAA", sealed.dropLast(8), sealed.replaceFirstChar { if (it == 'A') 'B' else 'A' })) {
             stage.tokensFile.writeText(text)
             assertEquals("sign-in", ask())

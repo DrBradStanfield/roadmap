@@ -11,7 +11,9 @@ import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
 import java.io.File
+import java.io.FileNotFoundException
 import java.nio.charset.CharacterCodingException
+import java.nio.file.Files
 import java.util.UUID
 
 /** Never a data class: its text would print the record. */
@@ -134,7 +136,12 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     private fun drop(file: File): Boolean = synchronized(saving) {
         runCatching {
-            disk.lock(lockFile()).use { if (read(file) != Absent) disk.remove(file) }
+            val lock = try {
+                disk.lock(lockFile())
+            } catch (_: FileNotFoundException) {
+                return@runCatching Files.notExists(folder.toPath())
+            }
+            lock.use { if (read(file) != Absent) disk.remove(file) }
             synced() || synced()
         }.getOrDefault(false)
     }

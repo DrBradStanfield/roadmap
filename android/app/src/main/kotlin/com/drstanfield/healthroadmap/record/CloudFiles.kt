@@ -22,19 +22,42 @@ sealed interface Link {
 
 enum class Kept { YES, OTHER_ACCOUNT, NO }
 
+internal sealed interface CloudWrite {
+    val over: OnDisk
+
+    class Allowed(override val over: OnDisk) : CloudWrite
+    class Blocked(override val over: OnDisk) : CloudWrite
+}
+
+internal sealed interface WriteEvent {
+    class Read(val found: OnDisk) : WriteEvent
+    data object Used : WriteEvent
+    data object Marked : WriteEvent
+    data object MarkFailed : WriteEvent
+}
+
+internal fun transition(state: CloudWrite, event: WriteEvent): CloudWrite = when (event) {
+    is WriteEvent.Read -> when (state) {
+        is CloudWrite.Allowed -> CloudWrite.Allowed(event.found)
+        is CloudWrite.Blocked -> CloudWrite.Blocked(event.found)
+    }
+    WriteEvent.Used -> transition(state, WriteEvent.Read(DidNotLoad))
+    WriteEvent.Marked -> CloudWrite.Allowed(state.over)
+    WriteEvent.MarkFailed -> CloudWrite.Blocked(state.over)
+}
+
 /**
  * The phone's files for an engine with a cloud open. Each call takes RecordFile's one lock and gives it back,
  * so a save of the store's own can land between any two. One instance for each folder: it remembers the last read.
  */
 class CloudFiles(private val file: RecordFile) : PhoneFiles {
     // Touched only while holding the file.
-    private var lastRead: OnDisk? = null
+    private var writeState: CloudWrite = CloudWrite.Allowed(DidNotLoad)
     private var highest = 0
-    private var unmarked = false
 
     override fun read(): String? = file.holding {
         val found = file.read()
-        lastRead = found
+        writeState = transition(writeState, WriteEvent.Read(found))
         when (found) {
             is Record -> found.text
             Absent -> null
@@ -44,12 +67,11 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
 
     /** Lands only over what the last read found, once for each read. A write the disk did not confirm has landed. */
     override fun write(text: String): Reason? = file.holding {
-        val over = lastRead
-        val marked = !unmarked
-        lastRead = null
-        unmarked = false
+        val before = writeState
+        val over = before.over
+        writeState = transition(before, WriteEvent.Used)
         val result = when {
-            !marked -> NotSaved(DidNotLoad)
+            before is CloudWrite.Blocked -> NotSaved(DidNotLoad)
             over is Record -> file.replace(text, over = over.text)
             over == Absent -> file.create(text)
             else -> NotSaved(DidNotLoad)
@@ -68,9 +90,11 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
             "set" -> {
                 highest = maxOf(highest, found.generation) + 1
                 // The engine marks a change and then writes it. Unmarked it would never be sent, so that write is refused.
-                found.copy(generation = highest).also { unmarked = !keep(it) }
+                found.copy(generation = highest).also {
+                    writeState = transition(writeState, if (keep(it)) WriteEvent.Marked else WriteEvent.MarkFailed)
+                }
             }
-            "clear-if:${found.generation}" -> Marker().also { if (found != it) file.drop(SyncFile.PENDING) }
+            "clear-if:${found.generation}" -> if (found == Marker() || file.drop(SyncFile.PENDING)) Marker() else found
             else -> found
         }.generation
     }

@@ -106,7 +106,8 @@ internal class DropboxSignIn(
     /** True when `address` ends the attempt on file. Any other changes nothing, whoever sent it. */
     suspend fun returned(address: String): Boolean = locked {
         val answer = answerIn(address) ?: return@locked false
-        val attempt = sealed.read(SyncFile.ATTEMPT)?.let { runCatching { Json.decodeFromString<Attempt>(it) }.getOrNull() } ?: return@locked false
+        val saved = sealed.read(SyncFile.ATTEMPT) as? Opened.Text ?: return@locked false
+        val attempt = runCatching { Json.decodeFromString<Attempt>(saved.value) }.getOrNull() ?: return@locked false
         if (now() - attempt.startedAt !in 0..LASTS_MILLIS) return@locked false
         if (!MessageDigest.isEqual(answer["state"].orEmpty().encodeToByteArray(), attempt.pkce.state.encodeToByteArray())) return@locked false
         val id = ++attempts
@@ -145,7 +146,8 @@ internal class DropboxSignIn(
     }
 
     /** The connection's `keep`. Tokens of another account than the one on file are never saved. */
-    suspend fun keep(signedIn: SignedIn, firstConnect: Boolean): Kept = withContext(Dispatchers.IO) {
+    suspend fun keep(signedIn: SignedIn, firstConnect: Boolean): Kept = locked {
+        if ((shown.value as? SignInState.Done)?.signedIn !== signedIn) return@locked Kept.NO
         files.connect(DropboxWeb.ID, signedIn.account, firstConnect) { tokens.keep(signedIn.tokens) }
     }
 
