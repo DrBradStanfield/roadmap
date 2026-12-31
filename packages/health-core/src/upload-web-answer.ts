@@ -18,12 +18,12 @@ const filled = (blank: object, x: unknown): Record<string, unknown> | null =>
 
 const isPositive = (read: StoolReading) => read.kind === 'clear' && read.result === 'abnormal';
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-/** A stool row the schema refuses. A positive stays positive. `previous: null` reads as unclear: for a result that is no text, and for a normal one unless each cell it rests on is text. A mark for `previous` that is not a boolean means previous, but never hides a positive: only `true` does, or another row that is `shown` as positive. */
+/** A stool row the schema refuses. A positive stays positive. `previous: null` reads as unclear: for a result that is no text, and for a normal one unless each cell it rests on is text. A mark for `previous` that is not a boolean means previous on a negative. A positive, or a row that cannot be read, is hidden only by `true` or by another row that is `shown` as positive. */
 function stoolRow(raw: unknown, alone: boolean, shown: boolean): StoolTest {
   const r = Object(raw) as Record<string, unknown>;
-  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat(Infinity).map(text).filter(Boolean).join(), range: String(r.range ?? '').trim(), day: text(r.day), symptoms: r.symptoms ? 'yes' : '' };
+  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat(Infinity).map(text).filter(Boolean).join(), range: String(r.range ?? '').trim(), day: text(r.day), symptoms: typeof r.symptoms === 'string' ? text(r.symptoms) : r.symptoms ? 'yes' : '' };
   const read = readStoolTest([{ ...row, previous: false }]);
-  if (r.previous) return { ...row, previous: r.previous === true || (isPositive(read) ? shown : !alone) || null };
+  if (r.previous) return { ...row, previous: r.previous === true || (read.kind === 'clear' && read.result === 'normal' ? !alone : shown) || null };
   const sure = r.previous === false && [r.name, r.unit, r.flag].every((v) => typeof v === 'string') && (typeof r.range === 'string' || !/\d/.test(row.result));
   return { ...row, previous: typeof r.result === 'string' && r.previous !== null && (isPositive(read) || (read.kind === 'clear' && sure)) ? false : null };
 }

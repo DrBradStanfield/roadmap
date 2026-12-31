@@ -177,10 +177,17 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
     }
   });
 
-  it.each(ODD)('%j on a row that is not positive stays previous beside a negative, and is unclear alone', async (mark) => {
-    for (const other of [{ ...NEGATIVE, ...mark }, { ...FIT, result: 5, ...mark }]) {
-      expect(await bothOrders(other, NEGATIVE, 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
-      expect(await shown([other], 60)).toEqual(UNCLEAR);
+  it.each(ODD)('%j on a negative stays previous beside a negative, and is unclear alone', async (mark) => {
+    expect(await bothOrders({ ...NEGATIVE, ...mark }, NEGATIVE, 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
+    expect(await shown([{ ...NEGATIVE, ...mark }], 60)).toEqual(UNCLEAR);
+  });
+
+  it.each(ODD)('%j on a row that cannot be read: unclear beside a negative, and a clear positive keeps its line', async (mark) => {
+    for (const over of [{ result: 5 }, { result: null }, { result: 'borderline' }, { name: 5 }, { name: 'FIT sample 2' }, { flag: 'L' }, { flag: 'N' }]) {
+      const unread = { ...FIT, ...over, ...mark };
+      expect(await bothOrders(unread, NEGATIVE, 60)).toEqual(UNCLEAR);
+      for (const age of [34, 76, undefined]) expect(await bothOrders(unread, FIT, age)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+      expect(await bothOrders(unread, FIT, 60)).toEqual([expect.objectContaining({ printed: 'Positive', ready: true })]);
     }
   });
 
@@ -189,7 +196,7 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
   });
 
   it('previous: true still means previous beside a row that does not fit', async () => {
-    expect(await shown([{ ...FIT, previous: true, unit: 5 }, NEGATIVE], 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
+    for (const over of [{ unit: 5 }, { result: 5 }]) expect(await bothOrders({ ...FIT, previous: true, ...over }, NEGATIVE, 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
   });
 
   it('text is trimmed as the schema trims it', async () => {
@@ -210,6 +217,13 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
 
   it('a negative word beside a bad range is read as today', async () => {
     expect(await shown([{ ...NEGATIVE, range: 10 }], 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
+  });
+
+  it('a symptoms cell that is text is read as in a good row', async () => {
+    for (const symptoms of [' ', 'If you have ongoing symptoms, see your doctor.', 'Bleeding']) {
+      const [good] = (await shown([{ ...FIT, symptoms }], 60))!;
+      expect(await shown([{ ...FIT, symptoms, range: 10 }], 60)).toEqual([good]);
+    }
   });
 
   it('a day that is no text is asked for', async () => {
