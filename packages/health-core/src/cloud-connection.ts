@@ -30,10 +30,13 @@ interface Connected {
   connectedAt: number;
 }
 
+/** True until the first open lands. That open merges the phone's record into the cloud's first (US-25 AC85). */
+interface First { firstConnect: boolean }
+
 /** A cloud is connected but no session is open. */
-type Closed = Connected & { kind: 'closed'; problem: CloudProblem | null };
-/** `firstConnect` merges the phone's record into the cloud's first. An edit during an open requires another try. */
-type Opening = Connected & { kind: 'opening'; firstConnect: boolean; tries: number; editsSince: number; held: Held };
+type Closed = Connected & First & { kind: 'closed'; problem: CloudProblem | null };
+/** An edit during an open requires another try. */
+type Opening = Connected & First & { kind: 'opening'; tries: number; editsSince: number; held: Held };
 type Open = Connected & { kind: 'open'; session: number; save: CloudSave };
 
 export type CloudConnection =
@@ -42,7 +45,7 @@ export type CloudConnection =
   | Opening
   | Open
   /** Disconnect is copying the record down and removing the cloud's files. */
-  | { kind: 'closing'; provider: CloudProvider; attempt: number };
+  | (First & { kind: 'closing'; provider: CloudProvider; attempt: number });
 
 /** `waiting` means the save has not landed yet. */
 export type CloudOutcome = { kind: 'done' } | { kind: 'waiting' } | { kind: 'failed'; problem: CloudProblem };
@@ -53,7 +56,8 @@ export type CloudNews =
   | { kind: 'changed'; view: CloudView };
 
 export type CloudEvent =
-  | { type: 'launched'; provider: CloudProvider | null }
+  /** `firstConnect` is the phone's stored fact, written before the provider file. Missing, or for another cloud, is false. */
+  | { type: 'launched'; provider: CloudProvider | null; firstConnect: boolean }
   | { type: 'signInStarted'; provider: CloudProvider }
   /** `key` is `signInKey` when sign-in began. `otherAccount` means the account on file differs from the one signed in. */
   | { type: 'signInReturned'; key: number; provider: CloudProvider; otherAccount: boolean }
@@ -86,8 +90,11 @@ export type CloudEffect =
   | { type: 'showCloud'; view: CloudView }
   /** The record was synced with this cloud. */
   | { type: 'remember'; provider: CloudProvider }
-  /** Open only if still at this attempt. A later step may have moved on. */
-  | { type: 'open'; attempt: number }
+  /**
+   * Open only if still at this attempt. A later step may have moved on. `mergePhone` merges the phone's record in
+   * whatever its pending marker says.
+   */
+  | { type: 'open'; attempt: number; firstConnect: boolean; mergePhone: boolean }
   /** Close without a copy down, only if still at this attempt. */
   | { type: 'closeSession'; attempt: number };
 
@@ -127,7 +134,7 @@ export function transition(state: CloudConnection, event: CloudEvent): CloudStep
   switch (event.type) {
     case 'launched':
       if (state.kind !== 'phone' || state.attempt !== 0 || !event.provider) return stay;
-      return step({ kind: 'closed', provider: event.provider, attempt: 0, connectedAt: 0, problem: null });
+      return step({ kind: 'closed', provider: event.provider, attempt: 0, connectedAt: 0, firstConnect: event.firstConnect, problem: null });
 
     case 'signInStarted':
       if (state.kind === 'phone') return stay;
@@ -140,10 +147,10 @@ export function transition(state: CloudConnection, event: CloudEvent): CloudStep
     case 'keepFailed':
       if ((state.kind !== 'opening' && state.kind !== 'open') || state.attempt !== event.attempt) return stay;
       if (!event.onFile) return step({ kind: 'phone', attempt: state.attempt, copiedFrom: null }, { type: 'unkeep' });
-      return step(closed(state, event.problem), { type: 'closeSession', attempt: state.attempt }, { type: 'showPhone' });
+      return step(closed({ ...state, firstConnect: isFirst(state) }, event.problem), { type: 'closeSession', attempt: state.attempt }, { type: 'showPhone' });
 
     case 'openStarted':
-      return state.kind === 'closed' ? reopen(state, false) : stay;
+      return state.kind === 'closed' ? reopen(state) : stay;
 
     case 'edited':
       if (state.kind === 'opening') return step({ ...state, editsSince: state.editsSince + 1 });
@@ -175,7 +182,7 @@ export function transition(state: CloudConnection, event: CloudEvent): CloudStep
     case 'disconnectStarted':
       if (state.kind === 'phone') return stay;
       if (state.kind === 'closing') return step(state, { type: 'cancel' });
-      return step({ kind: 'closing', provider: state.provider, attempt: state.attempt + 1 });
+      return step({ kind: 'closing', provider: state.provider, attempt: state.attempt + 1, firstConnect: isFirst(state) });
 
     case 'disconnectEnded':
       if (state.kind !== 'closing' || state.attempt !== event.attempt) return stay;
@@ -185,7 +192,7 @@ export function transition(state: CloudConnection, event: CloudEvent): CloudStep
       if (state.kind !== 'closing' || state.attempt !== event.attempt) return stay;
       // Even if Disconnect fails, drop sign-ins begun before it.
       return step(
-        { kind: 'closed', provider: state.provider, attempt: state.attempt, connectedAt: state.attempt, problem: null },
+        closed({ ...state, connectedAt: state.attempt }, null),
         { type: 'showPhone' },
       );
   }
@@ -195,18 +202,23 @@ function step(next: CloudConnection, ...effects: CloudEffect[]): CloudStep {
   return { next, effects };
 }
 
-function closed({ provider, attempt, connectedAt }: Connected, problem: CloudProblem): Closed {
-  return { kind: 'closed', provider, attempt, connectedAt, problem };
+function isFirst(state: CloudConnection): boolean {
+  return 'firstConnect' in state && state.firstConnect;
 }
 
-function firstTry(connected: Connected, firstConnect: boolean): Opening {
-  return { kind: 'opening', ...connected, firstConnect, tries: 1, editsSince: 0, held: { news: {}, failures: {} } };
+function closed({ provider, attempt, connectedAt, firstConnect }: Connected & First, problem: CloudProblem | null): Closed {
+  return { kind: 'closed', provider, attempt, connectedAt, firstConnect, problem };
 }
 
-function reopen(state: Closed | Opening | Open, firstConnect: boolean, ...before: CloudEffect[]): CloudStep {
+function firstTry(connected: Connected & First, ...before: CloudEffect[]): CloudStep {
+  const { attempt, firstConnect } = connected;
+  return step({ kind: 'opening', ...connected, tries: 1, editsSince: 0, held: { news: {}, failures: {} } },
+    ...before, { type: 'open', attempt, firstConnect, mergePhone: false });
+}
+
+function reopen(state: Closed | Opening | Open, ...before: CloudEffect[]): CloudStep {
   const { provider, connectedAt } = state;
-  const attempt = state.attempt + 1;
-  return step(firstTry({ provider, attempt, connectedAt }, firstConnect), ...before, { type: 'open', attempt });
+  return firstTry({ provider, attempt: state.attempt + 1, connectedAt, firstConnect: isFirst(state) }, ...before);
 }
 
 function saved(state: Open, save: CloudSave): CloudStep {
@@ -226,7 +238,7 @@ function signInReturned(state: CloudConnection, event: Extract<CloudEvent, { typ
   if (state.kind === 'phone') {
     if (event.key !== state.attempt) return step(state, { type: 'cancel' });
     const attempt = state.attempt + 1;
-    return step(firstTry({ provider: event.provider, attempt, connectedAt: attempt }, true), { type: 'keep' }, { type: 'open', attempt });
+    return firstTry({ provider: event.provider, attempt, connectedAt: attempt, firstConnect: true }, { type: 'keep' });
   }
   const key = signInKey(state);
   if (event.provider !== state.provider) {
@@ -242,9 +254,9 @@ function signInReturned(state: CloudConnection, event: Extract<CloudEvent, { typ
       message: `That is a different ${LABELS[event.provider]} account from the one this iPhone syncs with. To use it, disconnect first, then connect it.`,
     });
   }
-  if (state.kind === 'open') return reopen(state, false, { type: 'keep' }, { type: 'showPhone' });
+  if (state.kind === 'open') return reopen(state, { type: 'keep' }, { type: 'showPhone' });
   // The open in flight may have used the old grant. Restart under the new tokens.
-  return reopen(state, state.kind === 'opening' && state.firstConnect, { type: 'keep' });
+  return reopen(state, { type: 'keep' });
 }
 
 function refuseAnother(state: Closed | Opening | Open, provider: CloudProvider): CloudStep {
@@ -263,10 +275,10 @@ function opened(state: Opening, session: number, at: Instant): CloudStep {
     );
   }
   // Close the last session so nothing polls behind the phone's record.
-  if (state.tries >= MAX_TRIES) return step(closed(state, { kind: 'busy' }), { type: 'closeSession', attempt });
+  if (state.tries >= MAX_TRIES) return step(closed({ ...state, firstConnect: false }, { kind: 'busy' }), { type: 'closeSession', attempt });
   return step(
     { ...state, attempt: attempt + 1, tries: state.tries + 1, editsSince: 0, firstConnect: false },
-    { type: 'open', attempt: attempt + 1 },
+    { type: 'open', attempt: attempt + 1, firstConnect: false, mergePhone: true },
   );
 }
 

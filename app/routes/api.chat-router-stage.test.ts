@@ -117,7 +117,7 @@ async function youtube(message: string, videoPost = 'tm-video'): Promise<Seen> {
   const thread = { topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'Viewer', authorChannelId: 'viewer', text: message, publishedAt: '2026-11-26T00:00:00Z' };
   const out = await runPipeline(thread, entryOf(videoPost), 'The video body.');
   youtubeLoaded = mocks.ytContext.mock.calls.at(-1)?.[3];
-  youtubeSkipped = out.routerSkipped;
+  youtubeSkipped = out.routerResult === null;
   return after(out.replaced ?? []);
 }
 

@@ -34,6 +34,15 @@ function checkLibrary(entry: Rollup.OutputChunk, reader: Rollup.OutputChunk) {
   }
 }
 
+/** What reads and checks a lab report is in the upload chunk; the entry keeps the zod settings health-core sets as it loads (US-12 AC34). */
+function checkReport(entry: Rollup.OutputChunk, upload: Rollup.OutputChunk) {
+  for (const name of ['import-review', 'lab-extraction-contract', 'review-slots']) {
+    expect(has(entry, `health-core/src/${name}.ts`), `${name}.ts is in the first download: the page takes upload wording from upload-text.ts, and the rest loads with the upload window`).toBe(false);
+    expect(has(upload, `health-core/src/${name}.ts`), name).toBe(true);
+  }
+  expect(entry.code).toContain('jitless:!0,memoizer:');
+}
+
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 /** The source a map gives for a (0-based) line and column of the built code: a plain base64-VLQ reading. */
 function sourceAt(map: { sources: string[]; mappings: string }, line: number, column: number): string | null {
@@ -97,6 +106,7 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
         expect(has(upload, path), path).toBe(true);
         expect(has(entry, path), path).toBe(false);
       }
+      checkReport(entry, upload);
     });
 
     it('JSZip is a chunk of its own, asked for by name with no preload list and under ?retry=n; it imports only the entry, by its plain name (US-12 AC36)', () => {
@@ -153,6 +163,7 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
       expect(upload.code).toContain(`"${base(jszip.fileName)}"`);
       for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|LibraryReader|UploadModal|pdf-extract|jszip)\.js"/);
       expect(upload.imports).toEqual([entry.fileName]);
+      checkReport(entry, upload);
       expect(pdf.imports).toEqual([]);
       expect(jszip.imports).toEqual([entry.fileName]);
     });

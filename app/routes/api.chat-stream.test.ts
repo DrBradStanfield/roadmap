@@ -426,7 +426,7 @@ describe('US-15 AC37a — the web turn rows, column for column', () => {
         input_tokens: 1, output_tokens: 1, model: 'test', is_fallback: false, failure_mode: null, error_detail: null } },
       { table: 'chat_match_events', row: { message_id: asstId, conversation_id: id, user_id: id, message: 'hello',
         router_context: { platform: 'shopify', first: null, recent: [] }, ...router,
-        classification: 'SKIP', router_skipped: true, is_fallback: false, failure_mode: null } },
+        classification: 'SKIP', router_skipped: router === notRun, is_fallback: false, failure_mode: null } },
     ];
   };
 
@@ -445,7 +445,7 @@ describe('US-15 AC37a — the web turn rows, column for column', () => {
     expect(inserts).toEqual([{ table: 'chat_match_events', row: {
       // localFirst forces the guest path, so the row carries the guest session id.
       message_id: null, conversation_id: expect.any(String), user_id: '87654321-4321-4321-8321-cba987654321', message: 'hello',
-      router_context: { platform: 'widget' }, ...ran, classification: 'SKIP', router_skipped: true, is_fallback: false, failure_mode: null,
+      router_context: { platform: 'widget' }, ...ran, classification: 'SKIP', router_skipped: false, is_fallback: false, failure_mode: null,
     } }]);
   });
 });

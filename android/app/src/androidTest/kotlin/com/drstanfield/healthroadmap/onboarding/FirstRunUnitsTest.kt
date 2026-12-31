@@ -5,6 +5,8 @@ import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.HEIGHT
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.SEX
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.WEIGHT
 import com.drstanfield.healthroadmap.engine.Place
+import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.units
 import com.drstanfield.healthroadmap.record.valueOn
@@ -78,7 +80,7 @@ class FirstRunUnitsTest {
         run.stage.disk.folderSyncFails = false
         run.model.goOn()
         assertTrue(run.model.question.entry is Entry.Occupied)
-        run.model.ask(QuestionEvent.Replaced)
+        run.model.ask(EntryEvent.Replaced)
         assertEquals(FirstRun.Done, run.model.state)
         assertEquals(81.5, checkNotNull(valueOn(text, "weight", today)), 0.001)
     }

@@ -31,6 +31,7 @@ import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.SEX
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.WEIGHT
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut

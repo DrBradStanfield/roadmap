@@ -1,12 +1,14 @@
 package com.drstanfield.healthroadmap.onboarding
 
 import com.drstanfield.healthroadmap.bridge.EngineEdit
-import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.BIRTH
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.HEIGHT
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.SEX
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.WEIGHT
 import com.drstanfield.healthroadmap.engine.Place
+import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.entry.EntryEvent
+import com.drstanfield.healthroadmap.entry.Verdict
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.opened
@@ -105,18 +107,18 @@ class FirstRunModelTest {
         run.model.answer(SEX)
         run.model.ask(QuestionEvent.BirthPicked(Birth(1985, 3)))
         val revision = run.model.question.revision
-        onMain { repeat(2) { run.model.send(FirstRunEvent.Asked(QuestionEvent.Continued(revision))) } }
+        onMain { repeat(2) { run.model.send(FirstRunEvent.Asked(EntryEvent.Continued(revision))) } }
         run.model.rests()
-        run.model.ask(QuestionEvent.Continued(revision))
+        run.model.ask(EntryEvent.Continued(revision))
         assertEquals(HEIGHT, run.model.question.step)
         assertEquals(3, run.stage.disk.recordsWritten)
     }
 
     @Test
     fun aLateAnswerNeverSavesTheNumberThatWasThereBefore() {
-        val asked = mutableListOf<Pair<Question, CompletableDeferred<OnboardingAnswerResult?>>>()
+        val asked = mutableListOf<Pair<Question, CompletableDeferred<Verdict?>>>()
         var holding = false
-        begin { question -> if (holding) CompletableDeferred<OnboardingAnswerResult?>().also { asked += question to it }.await() else run.store.questions.judge(question) }
+        begin { question -> if (holding) CompletableDeferred<Verdict?>().also { asked += question to it }.await() else run.store.questions.judge(question) }
         run.answerThrough(HEIGHT)
         run.model.ask(QuestionEvent.UnitsTapped(WEIGHT, false))
         holding = true
@@ -127,9 +129,9 @@ class FirstRunModelTest {
         val before = text
         for ((question, answer) in asked) {
             val judged = runBlocking { run.store.questions.judge(question) }
-            assertEquals(question.typed.box.text == "81.5", judged?.canContinue)
+            assertEquals(question.typed.box.text == "81.5", judged?.canSave)
             onMain { answer.complete(judged) }
-            onMain { run.model.send(FirstRunEvent.Asked(QuestionEvent.Continued(question.revision))) }
+            onMain { run.model.send(FirstRunEvent.Asked(EntryEvent.Continued(question.revision))) }
         }
         run.model.rests()
         assertFalse(run.model.question.canContinue)
@@ -228,11 +230,11 @@ class FirstRunModelTest {
         other.goOn()
         assertTrue(other.question.entry is Entry.Occupied)
         assertEquals(listOf(81.5), listOf(valueOn(text, "weight", today)))
-        other.ask(QuestionEvent.Declined)
+        other.ask(EntryEvent.Declined)
         assertEquals("90", other.question.typed.box.text)
         assertEquals(1, rows(text, "weight").size)
         other.goOn()
-        other.ask(QuestionEvent.Replaced)
+        other.ask(EntryEvent.Replaced)
         assertEquals(FirstRun.Done, other.state)
         assertEquals(90.0, valueOn(text, "weight", today))
         assertEquals("the old one is kept as a mistake", 2, rows(text, "weight").size)
