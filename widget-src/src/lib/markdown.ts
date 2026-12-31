@@ -99,6 +99,8 @@ function renderBlock(block: DocumentBlock): string {
 // Escape HTML before applying inline formatting.
 function inlineFormat(text: string): string {
   return text
+    // A star between two digits is a lab unit (10*3/uL), never emphasis.
+    .replace(/(\d)\*(?=\d)/g, '$1&#42;')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
