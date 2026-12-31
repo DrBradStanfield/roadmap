@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { answeredText } from './bundle.test-helpers';
 import { add, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
-import { HOLD_MS } from './cloud';
+import { HOLD_MS } from '../../packages/health-core/src/cloud-leave';
 import { contractSchema, generatedFiles } from './contract-swift';
 import { kotlinFiles } from './contract-kotlin';
 import { wireType, type Named } from './contract-json';

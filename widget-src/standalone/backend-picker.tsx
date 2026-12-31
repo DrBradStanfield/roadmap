@@ -16,7 +16,7 @@
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
 import { NEWSLETTER_SHOWN_KEY } from '../src/lib/browser-keys';
 import { tabStorage } from '../src/lib/storage';
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitHubAdapter, WebDavAdapter } from '../src/storage';
 import { adapterFor, finishFormConnect, forgetBackend, logOff, prepareSwitch, type Backend } from './connect';
@@ -133,10 +133,12 @@ export function LogOffConfirm({ current, busy, disabled, crashed = false, onBack
   const { check, press, confirm } = useLogOffCheck(crashed, onLogOff);
   const questionId = useId();
   const cloud = yours(current);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []); // the button that opened this step is gone, or behind the dialog
   return (
     <>
       <button className="hr-modal-back" onClick={onBack}>← Back</button>
-      <h2>Log off this device?</h2>
+      <h2 ref={title} tabIndex={-1} data-initial-focus>Log off this device?</h2>
       <p className="hr-modal-sub">
         This disconnects {PROVIDERS[current].label} and clears your health data from this browser.
         {/* Pages only, while a key is saved: log-off removes it (US-09 AC68). */}
@@ -154,6 +156,7 @@ export function LogOffConfirm({ current, busy, disabled, crashed = false, onBack
           <div id={questionId}>
             {check.erase && <p className="hr-modal-sub">We couldn't confirm that your erase reached {cloud}. If you log off now, your old record may still be there.</p>}
             {check.changes && <p className="hr-modal-sub">We couldn't confirm that {cloud} has all your changes. If you log off now, any changes held only in this browser will be removed.</p>}
+            {check.unfinished && <p className="hr-modal-sub">Something you typed or uploaded hasn't been saved. If you log off now, it may be lost.</p>}
           </div>
           <div className="hr-sync-form">
             <button className="hr-sync-btn" autoFocus aria-describedby={questionId} onClick={onStay}>Stay</button>
@@ -170,14 +173,15 @@ export function LogOffConfirm({ current, busy, disabled, crashed = false, onBack
 /** A connect box is named by the words its placeholder shows, so a filled box still says what it holds (US-09 AC1b). */
 const named = (text: string) => ({ placeholder: text, 'aria-label': text });
 
-export function BackendPickerModal({ opener = null, current, unreachable = false, onClose }: {
+export function BackendPickerModal({ opener = null, current, unreachable = false, logOffFirst = false, onClose }: {
   /** The control that opened it, given the focus back on close; null when none (US-14 AC15). */
   opener?: HTMLElement | null;
   current: Backend;
   /** `current` could not be read this session (US-09 AC13): it is still the
-   *  record's home, but never shown as connected, and this device cannot log off
-   *  it, because its unsynced edits live only in this browser. */
+   *  record's home, but never shown as connected. */
   unreachable?: boolean;
+  /** Opened by the panel's own "Log off this device" (US-09 AC89a): at that step, and its Back closes. A running move's step wins. */
+  logOffFirst?: boolean;
   onClose: () => void;
 }) {
   // One move at a time, for the page's life (US-09 AC45): a picker reopened
@@ -189,8 +193,9 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
   // nothing, and this picker is the store's only subscriber.
   const [step, setStep] = useState<MoveStep>(() => {
     dispatch({ type: 'reopened' });
-    return stepOf(getSwitchFlow()) ?? 'list';
+    return stepOf(getSwitchFlow()) ?? (logOffFirst ? 'log-off' : 'list');
   });
+  const [first] = useState(step);
   const flow = useSwitchFlow();
   const busy = flow.kind !== 'idle';
   const error = flow.kind === 'idle' ? flow.error : null;
@@ -290,7 +295,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
                 </button>
               </React.Fragment>
             ))}
-            {current !== 'local' && !unreachable && (
+            {current !== 'local' && (
               <div className="hr-modal-logoff">
                 <button type="button" className="hr-sync-link" disabled={busy} onClick={() => { dispatch({ type: 'clearError' }); setStep('log-off'); }}>
                   Log off this device
@@ -301,7 +306,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
         )}
 
         {step === 'log-off' && current !== 'local' && (
-          <LogOffConfirm current={current} busy={busy} disabled={busy} onBack={() => setStep('list')} onStay={onClose} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(current))} />
+          <LogOffConfirm current={current} busy={busy} disabled={busy} onBack={logOffFirst && first === 'log-off' ? onClose : () => setStep('list')} onStay={onClose} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(current))} />
         )}
 
         {step === 'github' && (

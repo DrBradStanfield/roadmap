@@ -13,7 +13,8 @@ import { registerPageDeparture } from './page-departure';
 import { createRoot } from 'react-dom/client';
 import { HealthTool } from '../src/components/HealthTool';
 import { GuestContext } from '../src/lib/storage-notice';
-import { CrashBoundary } from './crash-screen';
+import { CrashBoundary, LoadFailureLogOff } from './crash-screen';
+import { showLoadFailure } from './load-failure';
 import { initRoadmapStore, setPreEraseHook } from '../src/lib/roadmap-data';
 import { setAssistantName, setSkipEmailGate } from '../src/lib/assistant-config';
 import { setMarketCountry, setPageSurface } from '../src/lib/market-country';
@@ -31,7 +32,8 @@ import { CloudIdentityObserver } from './cloud-identity-observe';
 async function main() {
   // Nothing may run before boot(): its first line notes another tab's log-off
   // (US-09 AC2h), and logout-latch-during-load.test.ts runs only boot().
-  const { backend, adapter, refused, fromEmail } = await boot(resolveBackend, initRoadmapStore);
+  const { backend, adapter, refused, fromEmail } = await boot(resolveBackend, initRoadmapStore,
+    (error, connectFailed) => showLoadFailure(error, connectFailed, <LoadFailureLogOff />));
   const state = storageState(backend);
   const emailLanding = await emailLandingApplies(fromEmail, state);
   // "Delete all my data" must also delete the reminder row on Brad's server.

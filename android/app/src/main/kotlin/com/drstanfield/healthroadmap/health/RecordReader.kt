@@ -1,25 +1,20 @@
 package com.drstanfield.healthroadmap.health
 
-import android.content.res.AssetManager
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
-import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.engine.EngineClient
-import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.record.OpenRecord
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** One record and the engine that reads it. Every answer is null when the engine cannot give it. */
-class RecordReader private constructor(private val host: EngineHost, private val record: String) : AutoCloseable by host {
-    private val engine = EngineClient(host, "android")
-
-    suspend fun health(): Health? = off { engine.screen(record, Instant.now()).valueOrNull()?.let(::healthOf) }
-
-    suspend fun measure(row: MyDataRow, screen: ScreenAnswer): MeasureRead? = off {
-        engine.history(record, row.metric, row.series, Instant.now()).valueOrNull()?.let { history ->
+/** The pages of one record. Every answer is null when the engine cannot give it. */
+class RecordReader(private val engine: EngineClient, private val record: OpenRecord) {
+    suspend fun measure(row: MyDataRow): MeasureRead? = off {
+        engine.history(record.text, row.metric, row.series, Instant.now(), record.choices).valueOrNull()?.let { history ->
+            val screen = record.health.screen
             val pages = screen.myData.planRows?.tilePages?.get(row.id).orEmpty()
             MeasureRead(
                 history = history,
@@ -40,8 +35,4 @@ class RecordReader private constructor(private val host: EngineHost, private val
     }
 
     private suspend fun <T> off(read: suspend () -> T): T = withContext(Dispatchers.Default) { read() }
-
-    companion object {
-        suspend fun open(assets: AssetManager, record: String): RecordReader = RecordReader(EngineHost.open(assets), record)
-    }
 }

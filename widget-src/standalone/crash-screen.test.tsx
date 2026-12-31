@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { enableDialogs } from '../src/testing/record-sheet';
+import { disableDialogs, enableDialogs } from '../src/testing/record-sheet';
 import { answerErase } from '../src/testing/erase-dialog';
 
 // The answer's shape is deleteUserData's (`chat`, PR 2148); `chatErased` until that lands.
@@ -30,7 +30,11 @@ vi.mock('../src/lib/roadmap-data', () => ({
 }));
 vi.mock('./connect', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./connect')>();
-  return { ...actual, storageState: vi.fn(actual.storageState), logOff: vi.fn(async () => {}) };
+  return { ...actual, logOff: vi.fn(async () => {}) };
+});
+vi.mock('./sync-control', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./sync-control')>();
+  return { ...actual, useSignIn: vi.fn(actual.useSignIn) };
 });
 vi.mock('../src/lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -38,7 +42,8 @@ vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 import { CrashBoundary, transition, type CrashEvent, type CrashState } from './crash-screen';
 import { clearOffFileAfterErase, deleteUserData } from '../src/lib/roadmap-data';
 import { ERASE_CONFIRM } from '../src/lib/erase-copy';
-import { logOff, storageState, type Backend } from './connect';
+import { logOff, type Backend } from './connect';
+import { useSignIn } from './sync-control';
 import { resetSwitchFlow, runMove } from './switch-flow';
 import { bootSignIn, resetSignIn, signInEnded } from '../src/storage/sign-in-state';
 
@@ -62,7 +67,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name }) a
 let reload: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   // A page signed in to Dropbox, as boot leaves it: the picker's rule offers the log-off (real sign-in state).
-  vi.mocked(storageState).mockImplementation((await vi.importActual<typeof import('./connect')>('./connect')).storageState);
+  vi.mocked(useSignIn).mockImplementation((await vi.importActual<typeof import('./sync-control')>('./sync-control')).useSignIn);
   resetSignIn();
   localStorage.setItem('health_roadmap_backend', 'dropbox');
   bootSignIn({ kind: 'signedIn', provider: 'dropbox' });
@@ -202,24 +207,13 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     expect(button('Delete all my data').disabled).toBe(false);
   });
 
-  it('a sign-in that ends while the confirm is open takes the log-off away: nothing is logged off, and Delete stays', () => {
+  it('a sign-in that ends while the confirm is open keeps the log-off (US-09 AC89a)', async () => {
     crashed('dropbox');
     fireEvent.click(button('Log off this device'));
     act(() => signInEnded('dropbox', null));
-    expect(screen.queryByRole('button', { name: /log off/i })).toBeNull();
-    expect(screen.getByText('Something went wrong. Reload the page to try again. You can still delete your data.')).toBeTruthy();
-    expect(button('Delete all my data').disabled).toBe(false);
-    expect(logOff).not.toHaveBeenCalled();
-  });
-
-  it('the press itself reads the sign-in again: ended under it, the press logs off nothing', async () => {
-    crashed('dropbox');
-    fireEvent.click(button('Log off this device'));
-    vi.mocked(storageState).mockReturnValue('reconnect'); // the press's own read sees the ended sign-in
     fireEvent.click(button('Log off'));
     await waitFor(() => fireEvent.click(button('Log off anyway')));
-    await act(async () => {});
-    expect(logOff).not.toHaveBeenCalled();
+    await waitFor(() => expect(logOff).toHaveBeenCalledWith('dropbox'));
   });
 
   it('"Logging off…" is this screen\'s own: with another move running, the button says Log off, and pressing it runs nothing', async () => {
@@ -233,19 +227,16 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     expect(logOff).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['a guest', 'local' as Backend, 'guest'],
-    ['a cloud whose sign-in ended', 'dropbox' as Backend, 'reconnect'],
-  ])('for %s, no log-off is offered, as the picker offers none, and the sentence says delete only', (_name, backend, state) => {
-    vi.mocked(storageState).mockReturnValue(state as ReturnType<typeof storageState>);
-    crashed(backend);
+  it('for a guest no log-off is offered, as the picker offers none, and the sentence says delete only', () => {
+    resetSignIn();
+    crashed('local');
     expect(screen.getByText('Something went wrong. Reload the page to try again. You can still delete your data.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /log off/i })).toBeNull();
     expect(button('Delete all my data')).toBeTruthy();
   });
 
   it('a throw inside the crash screen shows the static message, never a blank page', () => {
-    vi.mocked(storageState).mockImplementation(() => { throw new Error('store failed (test)'); });
+    vi.mocked(useSignIn).mockImplementation(() => { throw new Error('store failed (test)'); });
     crashed('dropbox');
     expect(screen.getByText('Something went wrong')).toBeTruthy();
     expect(screen.getByText('The health tool encountered an error. Please refresh the page to try again.')).toBeTruthy();
@@ -254,6 +245,7 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
 
 describe('US-11 AC14 and US-16 AC2a: the erase dialog', () => {
   beforeEach(enableDialogs);
+  afterEach(disableDialogs);
 
   it('shows Deleting... only after Delete, and a double press erases once', async () => {
     const erase = held<Record<string, unknown>>();

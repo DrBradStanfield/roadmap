@@ -37,7 +37,7 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertNil(BloodPressureSheet.pair(systolic: new.systolic, diastolic: new.diastolic), "Save waits for both numbers")
     }
 
-    func testChangingOneNumberCorrectsOnlyThatHalf_US03_AC14() async throws {
+    func testChangingOneNumberSavesBothAgain_US03_AC14() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 128, diastolic: 82, day: "2026-10-20", replace: false)))
         let before = try pressureRows(store)
@@ -48,11 +48,11 @@ final class InputFeedbackTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: pair.systolic, diastolic: pair.diastolic, day: row.day, replace: true, seenIds: row.pairIds ?? [])))
 
         let after = try pressureRows(store)
-        XCTAssertEqual(after.count, before.count + 1, "one correction row, for the changed half alone")
+        XCTAssertEqual(after.count, before.count + 2, "one new row for each number (US-03 AC13)")
+        XCTAssertEqual(Set(after.filter { $0["status"] as? String == "active" }.compactMap { $0["createdAt"] as? String }).count, 1, "with one time stamp")
         let diastolic = after.filter { $0["metricType"] as? String == "diastolic_bp" }
-        XCTAssertEqual(diastolic.count, 1)
-        XCTAssertEqual(diastolic.first?["value"] as? Double, 82)
-        XCTAssertEqual(diastolic.first?["status"] as? String, "active")
+        XCTAssertEqual(diastolic.compactMap { $0["value"] as? Double }, [82, 82])
+        XCTAssertEqual(diastolic.compactMap { $0["status"] as? String }, ["entered-in-error", "active"])
         let systolic = after.filter { $0["metricType"] as? String == "systolic_bp" }
         XCTAssertEqual(systolic.filter { $0["status"] as? String == "active" }.compactMap { $0["value"] as? Double }, [135])
         XCTAssertEqual(systolic.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128])
@@ -70,9 +70,8 @@ final class InputFeedbackTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: pair.systolic, diastolic: pair.diastolic, day: row.day, replace: true, seenIds: row.pairIds ?? [])))
 
         let systolic = try pressureRows(store).filter { $0["metricType"] as? String == "systolic_bp" }
-        XCTAssertEqual(systolic.count, 1, "no correction row for the systolic")
-        XCTAssertEqual(systolic.first?["value"] as? Double, 128.4)
-        XCTAssertEqual(systolic.first?["status"] as? String, "active")
+        XCTAssertEqual(systolic.compactMap { $0["value"] as? Double }, [128.4, 128.4], "saved again as stored, never rounded")
+        XCTAssertEqual(systolic.compactMap { $0["status"] as? String }, ["entered-in-error", "active"])
         let diastolic = try pressureRows(store).filter { $0["metricType"] as? String == "diastolic_bp" && $0["status"] as? String == "active" }
         XCTAssertEqual(diastolic.compactMap { $0["value"] as? Double }, [85])
 
@@ -83,7 +82,7 @@ final class InputFeedbackTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: typed.systolic, diastolic: typed.diastolic, day: next.day, replace: true, seenIds: next.pairIds ?? [])))
         let corrected = try pressureRows(store).filter { $0["metricType"] as? String == "systolic_bp" }
         XCTAssertEqual(corrected.filter { $0["status"] as? String == "active" }.compactMap { $0["value"] as? Double }, [129])
-        XCTAssertEqual(corrected.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128.4])
+        XCTAssertEqual(corrected.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128.4, 128.4])
     }
 
     func testAnUntouchedCorrectionWritesNoRow_US03_AC14() async throws {

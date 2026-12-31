@@ -28,7 +28,6 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
 
   suggestions.push(fiberCard());
 
-  // Both potassium advice and the salt substitute require eGFR ≥ 45 with no newer creatinine.
   if (potassiumSafe) {
     suggestions.push({
       id: 'high-potassium',

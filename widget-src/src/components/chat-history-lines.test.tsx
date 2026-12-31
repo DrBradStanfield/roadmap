@@ -67,6 +67,19 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(historyText()).not.toContain('No conversations yet');
   });
 
+  it('a slow list that lands after the first answer keeps the new chat in History (US-15 AC64b)', async () => {
+    let landList: (r: unknown) => void = () => {};
+    vi.mocked(listConversations).mockReturnValueOnce(new Promise((r) => { landList = r; }) as never);
+    render(<ChatEmbed isLoggedIn />);
+    await ask('A question');
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' });
+    expect(historyText()).toContain('A question');
+    await act(async () => { landList({ conversations }); });
+    const rows = [...history().querySelectorAll('.chat-thread-title')].map((r) => r.textContent);
+    expect(rows).toEqual(['A question', 'Thread A']);
+    expect(listConversations).toHaveBeenCalledTimes(1);
+  });
+
   it('a screen reader is told of it: the line is a status', async () => {
     vi.mocked(listConversations).mockResolvedValueOnce(null as never);
     render(<ChatEmbed isLoggedIn />);
@@ -120,6 +133,20 @@ describe('US-15 AC84: History after a failed list read', () => {
     await settle();
     expect(historyText()).toContain('Thread A');
     expect(listConversations).toHaveBeenCalledTimes(3);
+  });
+
+  it('while the list is being read it says neither line; the answer decides (US-15 AC84a)', async () => {
+    const lands: Array<(r: unknown) => void> = [];
+    vi.mocked(listConversations).mockImplementation(() => new Promise((r) => { lands.push(r); }) as never);
+    render(<ChatEmbed isLoggedIn />);
+    await settle();
+    expect(historyText()).toBe('Delete conversation+ New Chat');
+    await act(async () => { lands[0](null); });
+    expect(historyText()).toContain(HISTORY_UNAVAILABLE);
+    await reenter();
+    expect(historyText()).toBe('Delete conversation+ New Chat');
+    await act(async () => { lands[1]({ conversations: [] }); });
+    expect(historyText()).toContain('No conversations yet');
   });
 
   it('control: a list read and truly empty still says "No conversations yet"', async () => {

@@ -10,7 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
@@ -32,7 +33,7 @@ import org.junit.Test
 /** US-83 AC4. What is expected comes from the engine's answer, never from the screen's own lines. */
 class HealthScreenTest {
     @get:Rule
-    val stage = createAndroidComposeRule<MainActivity>()
+    val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
 
     private val reader = runBlocking { openSample() }
     private val health = checkNotNull(runBlocking { reader.health() })
@@ -61,7 +62,7 @@ class HealthScreenTest {
     @Test
     fun aMeasurePageHoldsEveryValueTheEngineSends() {
         val row = health.screen.myData.vitals.first { it.metric == "weight" }
-        val read = checkNotNull(runBlocking { reader.measure(row, health.screen) })
+        val read = checkNotNull(runBlocking { reader.measure(row) })
         val weight = hasContentDescription("Weight,", substring = true)
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
@@ -87,7 +88,7 @@ class HealthScreenTest {
         stage.show(HealthState.Shown(health), fontScale = 2f)
         stage.scrollThrough(HEALTH_LIST, health.lines.size, stage::assertNothingIsCut)
         val row = health.screen.myData.bloodTests.first { it.metric == "creatinine" }
-        val read = checkNotNull(runBlocking { reader.measure(row, health.screen) })
+        val read = checkNotNull(runBlocking { reader.measure(row) })
         stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))), fontScale = 2f)
         stage.scrollThrough(HISTORY_LIST, read.history.rows.size, stage::assertNothingIsCut)
         stage.show(HealthState.Shown(health, listOf(Page.Question(checkNotNull(health.screen.plan.questions).cards.first()))), fontScale = 2f)

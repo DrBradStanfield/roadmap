@@ -30,16 +30,27 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
     expect(outcome).toMatchObject({ ok: false, reason: 'slot-occupied', existingId: half.measurements[0].id });
   });
 
-  it('replacing corrects only the half that changed, so merge never re-asserts the other (review, 2026-10-22)', () => {
+  it('replacing one number saves both again with one stamp, so no other reading can take half of it (US-03 AC14)', () => {
     const file = edited(nz(), NOW, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-10-20' });
     const [sys, dia] = file.measurements;
     const fixed = edited(file, LATER, { kind: 'bloodPressure', systolic: 130, diastolic: 80, day: '2026-10-20', replace: true, seenIds: seen(file) });
-    expect(fixed.measurements).toHaveLength(3);
-    expect(fixed.measurements[0]).toMatchObject({ id: sys.id, status: 'entered-in-error', value: 120 });
-    expect(fixed.measurements[1]).toEqual(dia);
-    expect(fixed.measurements[2]).toMatchObject({ metricType: 'systolic_bp', value: 130, correctsId: sys.id, status: 'active', recordedAt: '2026-10-20' });
+    expect(fixed.measurements.slice(0, 2)).toEqual([sys, dia].map((row) => ({ ...row, status: 'entered-in-error' })));
+    expect(fixed.measurements.slice(2)).toEqual([
+      expect.objectContaining({ metricType: 'systolic_bp', value: 130, correctsId: sys.id, status: 'active', recordedAt: '2026-10-20' }),
+      expect.objectContaining({ metricType: 'diastolic_bp', value: 80, correctsId: dia.id, status: 'active', recordedAt: '2026-10-20' }),
+    ]);
+    expect(new Set(fixed.measurements.slice(2).map((row) => row.createdAt)).size).toBe(1);
     expect(history(fixed)).toEqual([['2026-10-20', '130/80', 'active'], ['2026-10-20', '120/80', 'entered-in-error']]);
     expect(applyEdit(fixed, { kind: 'bloodPressure', systolic: 130, diastolic: 80, day: '2026-10-20', replace: true, seenIds: seen(fixed) }, LATER)).toEqual({ ok: true, file: fixed });
+  });
+
+  it.each([['raised', 150, 95], ['lowered', 100, 60], ['lowered below the old bottom number', 75, 50], ['raised above the old top number', 180, 125]])('both numbers %s in one save: the second correction follows its row, one line in the history', (_name, systolic, diastolic) => {
+    const file = edited(nz(), NOW, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-10-20' });
+    const fixed = edited(file, LATER, { kind: 'bloodPressure', systolic, diastolic, day: '2026-10-20', replace: true, seenIds: seen(file) });
+    const on = fixed.measurements.filter((row) => row.status === 'active');
+    expect(on.map((row) => row.value).sort((x, y) => y - x)).toEqual([systolic, diastolic]);
+    expect(new Set(on.map((row) => row.createdAt)).size).toBe(1);
+    expect(history(fixed)).toEqual([['2026-10-20', `${systolic}/${diastolic}`, 'active'], ['2026-10-20', '120/80', 'entered-in-error']]);
   });
 
   it('replacing a day that holds one half corrects it and adds the other', () => {
@@ -149,7 +160,7 @@ describe('US-07 AC30: a duplicate day, page and replace agree with the plan', ()
   const replaced = (file: RoadmapFile) => {
     const [now] = metricHistory(file, 'blood_pressure', LATER).rows;
     const out = edited(file, LATER, { kind: 'bloodPressure', systolic: 140, diastolic: 90, day: '2026-10-02', replace: true, seenIds: now.pairIds });
-    return { pairIds: [...now.pairIds!].sort(), corrected: out.measurements.filter((m) => m.correctsId).map((m) => m.correctsId).sort() };
+    return { pairIds: [...now.pairIds!].sort(), corrected: file.measurements.filter((m) => out.measurements.some((r) => r.correctsId === m.id)).map((m) => m.id).sort() };
   };
 
   it('118/76 first in the file, 150/95 written later: the replace corrects 150/95', () => {

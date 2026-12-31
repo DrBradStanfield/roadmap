@@ -15,6 +15,7 @@ import { getShownErase } from '../lib/roadmap-data';
 import { useChatBusy } from './useChatBusy';
 import type { Undeleted } from '../components/ChatThreadList';
 import { useOffline } from './useOffline';
+import { useUnfinished } from '../lib/unfinished';
 import { createChatStore, joinChats } from './chatStore';
 import { LOAD_TIMEOUT_MS, readThread } from './chatReads';
 import { cutText } from '@roadmap/health-core/chat-history';
@@ -115,6 +116,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     (effect) => run(effect),
   ));
   const chat = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  useUnfinished(() => inputText.trim() !== '' || chat.turn.phase !== 'idle');
   const messages: ChatMessage[] = useMemo(() => withSaves(chat.messages, chat.saves), [chat.messages, chat.saves]);
   useLayoutEffect(() => joinChats(store), [store]);
   useEffect(() => () => { reads.forEach((stop) => stop()); cancelAnimationFrame(streamRef.current.frame); }, [reads]);

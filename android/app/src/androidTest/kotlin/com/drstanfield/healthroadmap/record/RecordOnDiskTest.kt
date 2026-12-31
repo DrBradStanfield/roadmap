@@ -5,6 +5,7 @@ import android.system.Os
 import android.system.OsConstants
 import androidx.test.platform.app.InstrumentationRegistry
 import com.drstanfield.healthroadmap.record.RecordResult.Absent
+import com.drstanfield.healthroadmap.record.RecordResult.Damaged
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
 import com.drstanfield.healthroadmap.record.RecordResult.NotSaved
 import com.drstanfield.healthroadmap.record.RecordResult.Record
@@ -43,7 +44,7 @@ class RecordOnDiskTest {
     fun aRecordIsMadeReadAndReplaced() {
         assertEquals(Absent, file.read())
         assertEquals(Saved, file.create("""{"é":1}"""))
-        assertEquals(Saved, file.replace("""{"心":2}"""))
+        assertEquals(Saved, file.replace("""{"心":2}""", over = """{"é":1}"""))
         assertEquals("""{"心":2}""", (RecordFile(folder).read() as Record).text)
         assertEquals(setOf(".lock", record.name), folder.list()!!.toSet())
     }
@@ -52,7 +53,7 @@ class RecordOnDiskTest {
     fun aLongerFileLeftByAStoppedSaveAddsNothingToTheNext() {
         assertEquals(Saved, file.create("{}"))
         File(folder, ".health-roadmap.json.tmp").writeText("x".repeat(10_000))
-        assertEquals(Saved, file.replace("""{"short":1}"""))
+        assertEquals(Saved, file.replace("""{"short":1}""", over = "{}"))
         assertEquals("""{"short":1}""", record.readText())
     }
 
@@ -89,11 +90,11 @@ class RecordOnDiskTest {
     }
 
     @Test
-    fun badUtf8KeepsItsBytes() = keepsItsBytes(byteArrayOf(0x7b, 0xc3.toByte(), 0x28))
+    fun badUtf8KeepsItsBytes() = keepsItsBytes(byteArrayOf(0x7b, 0xc3.toByte(), 0x28), Damaged)
 
     // Cut inside the two bytes of é.
     @Test
-    fun aFileCutInsideACharacterKeepsItsBytes() = keepsItsBytes("""{"é""".encodeToByteArray().copyOf(3))
+    fun aFileCutInsideACharacterKeepsItsBytes() = keepsItsBytes("""{"é""".encodeToByteArray().copyOf(3), Damaged)
 
     // Whole UTF-8, so it reads. That it is not a record is the engine's to say.
     @Test
@@ -106,7 +107,7 @@ class RecordOnDiskTest {
     }
 
     @Test
-    fun anUnreadableFileKeepsItsBytes() = keepsItsBytes("""{"rows":[]}""".encodeToByteArray(), mode = 0)
+    fun anUnreadableFileKeepsItsBytes() = keepsItsBytes("""{"rows":[]}""".encodeToByteArray(), DidNotLoad, mode = 0)
 
     @Test
     fun aFolderInTheFilesPlaceIsKept() {
@@ -119,22 +120,22 @@ class RecordOnDiskTest {
         assertTrue(record.isDirectory)
     }
 
-    private fun keepsItsBytes(bytes: ByteArray, mode: Int = 384) {
+    private fun keepsItsBytes(bytes: ByteArray, found: RecordResult.OnDisk, mode: Int = 384) {
         folder.mkdir()
         record.writeBytes(bytes)
         Os.chmod(record.path, mode)
         val before = Os.stat(record.path)
-        refusesToSave()
+        refusesToSave(found)
         val after = Os.stat(record.path)
         assertEquals(before.st_ino to before.st_mtime, after.st_ino to after.st_mtime)
         Os.chmod(record.path, 384)
         assertArrayEquals(bytes, record.readBytes())
     }
 
-    private fun refusesToSave() {
-        assertEquals(DidNotLoad, file.read())
-        assertEquals(DidNotLoad, (file.create("{}") as NotSaved).onDisk)
-        assertEquals(DidNotLoad, (file.replace("{}") as NotSaved).onDisk)
+    private fun refusesToSave(found: RecordResult.OnDisk = DidNotLoad) {
+        assertEquals(found, file.read())
+        assertEquals(found, (file.create("{}") as NotSaved).onDisk)
+        assertEquals(found, (file.replace("{}", over = "{}") as NotSaved).onDisk)
         file.cleanUp()
     }
 }

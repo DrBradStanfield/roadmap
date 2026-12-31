@@ -235,7 +235,7 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         let app = launch()
         // The provider list belongs between cholesterol medications and Screening.
         XCTAssertTrue(scrollTo(app.buttons["Ezetimibe, 10 mg"].firstMatch, in: app))
-        let screening = app.buttons.containing(NSPredicate(format: "label BEGINSWITH[c] %@", "Colorectal")).firstMatch
+        let screening = colorectalRow(app)
         for _ in 0..<10 where !(screening.exists && screening.isHittable) {
             XCTAssertFalse(card(app).exists)
             XCTAssertFalse(app.staticTexts["From Health Records"].exists)
