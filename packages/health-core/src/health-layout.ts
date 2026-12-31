@@ -1,4 +1,4 @@
-import { PRIORITY_WORDS } from './plan-card-words';
+import { PRIORITY_WORDS, categoryWords } from './plan-card-words';
 import { metricRows } from './plan-topics';
 import { egfrSourceLabels } from './plan-rows';
 import type { PlanCard, TopicId } from './plan-sections';
@@ -24,7 +24,8 @@ type Line =
   | { kind: 'action'; id: 'addBloodTest' | 'addSupplement'; label: string }
   | { kind: 'slot'; id: 'liveMetrics' | 'providerMedicines' | 'screeningNote' };
 
-type Group = { heading?: string; badge?: string; lines: Line[]; foot?: string };
+/** `category` stands beside `badge`. */
+type Group = { heading?: string; badge?: string; category?: string; lines: Line[]; foot?: string };
 export interface HealthLayout {
   topics: { id: TopicId; groups: Group[] }[];
   shortcuts: TopicId[];
@@ -124,7 +125,8 @@ function cardGroups(cards: PlanCard[], links: Map<string, string>): Group[] {
   let previous: PlanCard | undefined;
   for (const card of cards) {
     if (previous?.category !== card.category || previous.priority !== card.priority) {
-      groups.push({ lines: [], badge: card.suggestions.length > 1 ? PRIORITY_WORDS[card.priority] : undefined });
+      const badge = card.suggestions.length > 1 ? PRIORITY_WORDS[card.priority] : undefined;
+      groups.push({ lines: [], badge, category: badge && categoryWords(card.category) });
     }
     for (const { id } of card.suggestions) groups[groups.length - 1].lines.push({ kind: 'suggestion', id, question: links.get(id) });
     previous = card;

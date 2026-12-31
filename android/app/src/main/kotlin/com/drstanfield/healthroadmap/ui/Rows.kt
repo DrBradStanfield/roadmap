@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,19 +120,24 @@ fun CardLabel(text: String) = Text(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
+/** What a card is about, and how much it matters: under it when both do not fit on a line. */
 @Composable
-fun Badge(words: String, priority: String?) {
+fun Badge(category: String?, words: String, priority: String?) {
     val tone = tone(priority)
-    Text(
-        words,
-        Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-            .background(tone.copy(alpha = 0.12f), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-            .semantics { heading() },
-        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = tone,
-    )
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        category?.let { Text(it, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium) }
+        Text(
+            words,
+            Modifier.background(tone.copy(alpha = 0.12f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = tone,
+        )
+    }
 }
 
 /** health-core marks bold as `**words**`. */

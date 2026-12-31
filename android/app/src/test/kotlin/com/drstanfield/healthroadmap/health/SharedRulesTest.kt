@@ -66,6 +66,9 @@ class SharedRulesTest {
     }
 
     @Test
+    fun theWordsForASaveThatWasNotConfirmedAreHealthCores() = assertTrue(source("entry-words.ts").contains("notConfirmed: '${SharedWords.NOT_CONFIRMED}'"))
+
+    @Test
     fun theWordsOfTheWelcomeAndAboutYouAreTheIPhones() {
         fun phone(name: String) = File("../../ios/HealthRoadmap/$name").readText()
         val welcome = phone("App/WelcomeView.swift")
@@ -101,6 +104,24 @@ class SharedRulesTest {
         assertFalse("a lab's own test under that name takes one number", row(pressure).copy(series = "lab").isPressure)
         val lpa = source("record-rows.ts").substringAfter("(metric === '").substringBefore("' ? LPA_UNITS")
         assertEquals(listOf(true, false), listOf(lpa, "weight").map { row(it).hasOwnUnit })
+    }
+
+    /** The Swift's own literals, light and dark. */
+    @Test
+    fun theTrendAndChartColoursAreTheIPhones() {
+        val swift = File("../../ios/HealthRoadmap/MyData/MetricChart.swift").readText()
+        fun drawn(key: String) = Regex("Color\\(light: 0x(\\w{6}), dark: 0x(\\w{6})\\)").findAll(swift.lines().first { key in it }).map { it.groupValues.drop(1).map { hex -> "#$hex" } }.toList()
+        val tints = RowTints.read(fixture("shared-constants.json"))
+        fun row(metric: String, series: String? = null) = json.decodeFromString<MyDataRow>("""{"metric":"$metric","label":"","unit":""}""").copy(series = series)
+        fun both(tint: (Boolean) -> String?) = listOf(false, true).map(tint)
+        for (metric in listOf("weight", "waist", "hba1c", "ldl", "apob", "total_cholesterol", "hdl", "triglycerides", "creatinine", "lpa", "psa")) {
+            assertEquals(metric, drawn("\"$metric\": [").single(), both { tints.of(row(metric), it) })
+            assertEquals(metric, drawn("\"$metric\": [").single(), both { tints.line(row(metric), it) })
+        }
+        assertEquals(drawn("MyData.bloodPressure: ["), listOf(both { tints.line(row("blood_pressure"), it) }, both { tints.diastolic(it) }))
+        assertEquals("a lab's own trend", drawn("\"psa\": [").single(), both { tints.of(row("creatinine", "lab"), it) })
+        assertEquals("a lab's own chart is the accent", listOf(null, null), both { tints.line(row("ferritin", "lab"), it) })
+        assertEquals(drawn("static let markerColor").single(), tints.markerTint.run { listOf(light, dark) })
     }
 
     @Test

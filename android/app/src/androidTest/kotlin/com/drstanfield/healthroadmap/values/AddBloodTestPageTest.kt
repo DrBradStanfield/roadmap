@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.values
 
 import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -41,7 +43,8 @@ class AddBloodTestPageTest : ValuePages("add-blood-test-page") {
         waitFor(hasTestTag(HEALTH_LIST))
         stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(add)
         stage.onNode(add).performClick()
-        waitFor(hasText(search))
+        waitFor(box and hasContentDescription(search))
+        assertNamedOnce(search)
         run.rests()
     }
 
@@ -49,6 +52,12 @@ class AddBloodTestPageTest : ValuePages("add-blood-test-page") {
         stage.onNode(box).performTextReplacement(text)
         run.rests()
         stage.waitForIdle()
+    }
+
+    /** TalkBack reads the box's own name and nothing drawn inside it. */
+    private fun assertNamedOnce(name: String) {
+        val said = stage.onNode(box and hasContentDescription(name)).fetchSemanticsNode().config
+        assertEquals(listOf(name) to null, said[SemanticsProperties.ContentDescription] to said.getOrNull(SemanticsProperties.Text))
     }
 
     private fun walk(fontScale: Float, dark: Boolean) {
@@ -63,7 +72,8 @@ class AddBloodTestPageTest : ValuePages("add-blood-test-page") {
         assertEquals("nothing else is listed", 1, stage.onAllNodes(hasClickAction() and hasText("Zeta", substring = true) and !hasSetTextAction()).fetchSemanticsNodes().size)
         assertSheetIsWhole()
         tap(offer)
-        waitFor(hasText("Unit, as the lab printed it"))
+        waitFor(unit)
+        assertNamedOnce("Unit, as the lab printed it")
         stage.onNode(number).performTextInput("7.5")
         stage.waitUntil(20_000) { run.shown.turn.entry is Entry.Judged }
         stage.onNodeWithText("Save").assertIsNotEnabled()

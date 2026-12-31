@@ -10,6 +10,7 @@ import com.drstanfield.healthroadmap.bridge.FormField
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.entry.Verdict
 import com.drstanfield.healthroadmap.entry.carryOut
+import com.drstanfield.healthroadmap.entry.saveOrConfirm
 import com.drstanfield.healthroadmap.health.plain
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
@@ -35,7 +36,7 @@ class ScreeningsModel(private val store: RecordStore) : ViewModel() {
     }
 
     private suspend fun carryOut(effect: ScreeningsEffect): ScreeningsEvent = when (effect) {
-        is ScreeningsEffect.Save -> ScreeningsEvent.PickLanded(effect.pick, store.save(effect.pick.edit, effect.pick.seen).problem)
+        is ScreeningsEffect.Save -> ScreeningsEvent.PickLanded(effect.pick, store.saveOrConfirm(effect.pick.edit, effect.pick.seen).problem)
         is ScreeningsEffect.Ask -> effect.question.run {
             ScreeningsEvent.Answered(open, store.carryOut(effect.effect, turn.revision, open.seen, { judge(this) }) { EntryEvent.Declined })
         }
