@@ -136,6 +136,14 @@ struct SuggestionTitle: View {
     }
 }
 
+struct SourcesMark: View {
+    var body: some View {
+        Text("Sources").font(.caption).foregroundStyle(.secondary).fixedSize()
+            .accessibilityLabel("Has sources")
+            .accessibilityIdentifier("plan.sourcesMark")
+    }
+}
+
 struct SuggestionRow: View {
     var font = Font.headline
     var detailOverlay: AnyView?
@@ -177,11 +185,7 @@ struct SuggestionRow: View {
     /// Mark sourced cards for App Review 1.4.1.
     @ViewBuilder
     private var sourcesMark: some View {
-        if details?.hasSources == true {
-            Text("Sources").font(.caption).foregroundStyle(.secondary).fixedSize()
-                .accessibilityLabel("Has sources")
-                .accessibilityIdentifier("plan.sourcesMark")
-        }
+        if details?.hasSources == true { SourcesMark() }
     }
 
     var body: some View {

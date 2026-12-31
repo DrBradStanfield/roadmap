@@ -20,6 +20,7 @@ extension MyDataView {
             .padding(.top, 8)
             .bandRow(.bare, padding: 4)
             .id(TourTarget.top.id)
+            ForEach(store.alerts) { SafetyCard(card: $0) }
             if let due = store.myData?.firstDue {
                 Button {
                     pendingScreening = due.id

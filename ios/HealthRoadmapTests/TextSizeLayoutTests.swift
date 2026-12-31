@@ -390,14 +390,14 @@ final class TextSizeLayoutTests: XCTestCase {
                                                                         ("iPad", CGSize(width: 820, height: 1180), true)]
     private let styles: [UIUserInterfaceStyle] = [.light, .dark]
 
-    private func urgentStore() throws -> (RecordStore, HealthEngine) {
+    private func urgentStore(pressure: (Int, Int) = (185, 125)) throws -> (RecordStore, HealthEngine) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "My Health Banner \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         let sample = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: sample)) as? [String: Any])
         let day = String(Date.now.ISO8601Format().prefix(10))
-        record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [("systolic_bp", 185), ("diastolic_bp", 125)].map {
+        record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [("systolic_bp", pressure.0), ("diastolic_bp", pressure.1)].map {
             ["source": "manual", "status": "active", "correctsId": NSNull(), "externalId": NSNull(), "id": "banner-\($0.0)",
              "metricType": $0.0, "value": $0.1, "recordedAt": day, "createdAt": "\(day)T08:00:00Z"]
         }
@@ -444,7 +444,8 @@ final class TextSizeLayoutTests: XCTestCase {
     }
 
     func testUploadLabsIsDrawnWhole_US73() throws {
-        let (store, engine) = try urgentStore()
+        // Under the crisis range, whose red card stands above the pills (US-73 AC31).
+        let (store, engine) = try urgentStore(pressure: (162, 101))
         let cases = looks.flatMap { look in [UIContentSizeCategory.large, largest].map { (look, $0) } }
         let windows = try settled(cases.map { look, category in
             (MyHealthHost.view(store: store, engine: engine), CGSize(width: look.size.width, height: 1400), look.regular, UIUserInterfaceStyle.light, category)

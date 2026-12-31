@@ -8,8 +8,11 @@ import { describe, expect, it } from 'vitest';
 import { GOLDEN_NOW } from './blood-table.fixtures';
 import { migrateFile } from './migrate';
 import { computePlan } from './plan';
+import { derivePlanInputs } from './plan-inputs';
+import { rawDose } from './mappings';
+import { recordAlerts } from './record-alerts';
 import { computeRecordPlan } from './record-plan';
-import { baseRecord, recordGoldenRecords, recordGrid } from './record-plan.fixtures';
+import { baseRecord, recordGoldenRecords, recordGrid, withBp } from './record-plan.fixtures';
 import { createMeasurement, type RoadmapFile } from './roadmap-file';
 import type { Suggestion } from './types';
 
@@ -17,18 +20,6 @@ const RESTORED = /^(bp-crisis|screening-(colorectal|breast|cervical|lung|dexa)-f
 const pick = (ss: Suggestion[] | undefined) => (ss ?? []).filter((s) => RESTORED.test(s.id));
 const full = (file: RoadmapFile) => { try { return pick(computePlan(file, GOLDEN_NOW).results.suggestions); } catch { return []; } };
 const record = (file: RoadmapFile) => pick(computeRecordPlan(file, GOLDEN_NOW)?.suggestions);
-
-/** A record with a blood pressure pair in place of the base one. */
-export function withBp(file: RoadmapFile, sys: number, dia: number): RoadmapFile {
-  return {
-    ...file,
-    measurements: [
-      ...file.measurements.filter((m) => m.metricType !== 'systolic_bp' && m.metricType !== 'diastolic_bp'),
-      createMeasurement({ id: `s${sys}`, metricType: 'systolic_bp', value: sys, recordedAt: '2026-09-01', createdAt: '2026-09-01T08:00:00Z' }),
-      createMeasurement({ id: `d${dia}`, metricType: 'diastolic_bp', value: dia, recordedAt: '2026-09-01', createdAt: '2026-09-01T08:00:00Z' }),
-    ],
-  };
-}
 
 const withScreenings = (file: RoadmapFile, s: Record<string, unknown>): RoadmapFile => ({ ...file, screenings: { ...file.screenings, ...s } as RoadmapFile['screenings'] });
 const withPsa = (file: RoadmapFile, value: number, day: string, comparator?: '<' | '>'): RoadmapFile => ({
@@ -136,5 +127,24 @@ describe('US-77 AC15, AC16: the record shows none of the full plan\'s raised car
     const ids = computeRecordPlan(withPsa(baseRecord(), 9, '2026-09-10'), GOLDEN_NOW)!.suggestions.map((s) => s.id);
     expect(ids).toContain('screening-prostate');
     expect(ids).not.toContain('screening-prostate-elevated');
+  });
+});
+
+describe('US-73 AC31: My health\'s safety cards are the full plan\'s two, word for word and under its conditions', () => {
+  const SAFETY = ['bp-crisis', 'screening-endometrial-bleeding'];
+  const planned = (file: RoadmapFile) => { try { return computePlan(file, GOLDEN_NOW).results.suggestions; } catch { return undefined; } };
+  const alerts = (file: RoadmapFile) => recordAlerts(derivePlanInputs(file, rawDose, GOLDEN_NOW), GOLDEN_NOW);
+
+  it('across every record with a height', () => {
+    const seen = new Set<string>();
+    for (const [name, file] of CASES) {
+      const plan = planned(file);
+      if (!plan) continue;
+      const shown = alerts(file);
+      expect(shown, name).toEqual(plan.filter((s) => SAFETY.includes(s.id)).map((s) =>
+        s.id === 'bp-crisis' ? { ...s, readingDate: expect.stringMatching(/^Reading from /) } : s));
+      shown.forEach((s) => seen.add(s.id));
+    }
+    expect([...seen].sort()).toEqual(SAFETY);
   });
 });

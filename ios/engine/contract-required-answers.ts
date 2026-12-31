@@ -34,7 +34,7 @@ const mark = z.object({
 const cardFigure = z.object({ figure, legendLabel: text, legend: z.array(mark), steps: strings }).check(z.meta({ id: 'CardFigure' }));
 const suggestion = z.object({
   id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
-  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word, plain: maybe(flag), figure: maybe(cardFigure),
+  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word, plain: maybe(flag), figure: maybe(cardFigure), readingDate: word,
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
@@ -170,7 +170,7 @@ const notice = z.object({ title: text, text, action: word }).check(z.meta({ id: 
 const layout = z.object({
   topics: z.array(healthTopic), shortcuts: strings, notice: maybe(notice), disclaimer: text, fdaLine: word,
 }).check(z.meta({ id: 'HealthLayout' }));
-export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word, layout: maybe(layout) }).check(z.meta({ id: 'ScreenAnswer' }));
+export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word, layout: maybe(layout), alerts: maybe(suggestions) }).check(z.meta({ id: 'ScreenAnswer' }));
 
 const historyRow = z.object({
   id: text, value: text, day: text, status: text, current: flag, correction: flag,

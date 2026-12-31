@@ -117,6 +117,18 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertTrue(drawn.isEmpty)
     }
 
+    func testAlertsReadLenientlyAndMayBeAbsent_US73_AC31() throws {
+        let read = { (alerts: Any?) throws -> [String]? in
+            var answer: [String: Any] = ["myData": Self.myData, "plan": ["sections": [], "tiles": []]]
+            answer["alerts"] = alerts
+            let screen = try JSONDecoder().decode(ScreenAnswer.self, from: JSONSerialization.data(withJSONObject: answer))
+            return screen.alerts?.value?.compactMap(\.value?.id)
+        }
+        XCTAssertNil(try read(nil), "an older engine leaves it out")
+        XCTAssertNil(try read(3))
+        XCTAssertEqual(try read([["id": "bad"], Self.suggestion]), ["reduce-alcohol"])
+    }
+
     func testGroupedCardsHideTheirHeading() throws {
         let card: [String: Any] = ["category": "general", "priority": "info", "suggestions": [Self.suggestion], "hidesHeading": true]
         let read = try JSONDecoder().decode(PlanCard.self, from: JSONSerialization.data(withJSONObject: card))

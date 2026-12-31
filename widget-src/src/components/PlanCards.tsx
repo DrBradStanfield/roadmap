@@ -14,7 +14,7 @@ import type { PlanView } from './ResultsPanel';
 /** Open reasons keyed by suggestion or tile. */
 export interface OpenEvidence { opened: ReadonlySet<string>; toggle: (key: string) => void }
 export const OpenEvidenceContext = createContext<OpenEvidence | null>(null);
-function useOpenEvidence(key: string): [boolean, () => void] {
+export function useOpenEvidence(key: string): [boolean, () => void] {
   const shared = useContext(OpenEvidenceContext);
   const [own, setOwn] = useState(false);
   return shared ? [shared.opened.has(key), () => shared.toggle(key)] : [own, () => setOwn(o => !o)];
@@ -72,6 +72,21 @@ function StatCard({ openKey, label, value, status, evidence }: {
   );
 }
 
+export function CardEvidence({ suggestion: { reason, guidelines = [], references = [] }, heading }: { suggestion: Suggestion; heading?: string }) {
+  return <>
+    {guidelines.length > 0 && <div className="suggestion-evidence-row">
+      {guidelines.map(g => <span key={g} className="guideline-tag"><span>{g}</span></span>)}
+    </div>}
+    {(reason || references.length > 0) && <div className="evidence-content">
+      {heading && <p className="evidence-label">{heading}</p>}
+      {reason && <p className="evidence-reason">{reason}</p>}
+      {references.length > 0 && <div className="evidence-refs">
+        {references.map(ref => <a key={ref.url} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.label}</a>)}
+      </div>}
+    </div>}
+  </>;
+}
+
 /** `shown` forces the card open without a control or event.
  * Use `openKey` when one card shows in two places. */
 export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onToggle, level = 4, children }: {
@@ -90,7 +105,6 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
   };
   const dismiss = alcoholDismiss(suggestion, alcoholQuestion);
   const references = suggestion.references ?? [];
-  const guidelines = suggestion.guidelines ?? [];
   return (
     <div className="suggestion-subsection">
       {/* The button holds only text, never a link. */}
@@ -113,16 +127,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
             {suggestion.ingredients.map(ing => <li key={ing}>{ing}</li>)}
           </ul>
         )}
-        {guidelines.length > 0 && <div className="suggestion-evidence-row">
-          {guidelines.map(g => <span key={g} className="guideline-tag"><span>{g}</span></span>)}
-        </div>}
-        {(suggestion.reason || references.length > 0) && <div className="evidence-content">
-          <p className="evidence-label">{evidenceHeading(suggestion.reason)}</p>
-          {suggestion.reason && <p className="evidence-reason">{suggestion.reason}</p>}
-          {references.length > 0 && <div className="evidence-refs">
-            {references.map(ref => <a key={ref.url} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.label}</a>)}
-          </div>}
-        </div>}
+        <CardEvidence suggestion={suggestion} heading={evidenceHeading(suggestion.reason)}/>
         {dismiss}
         {children}
       </div>}

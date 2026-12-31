@@ -102,7 +102,8 @@ actor HealthEngine {
         let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units,
                                      isUS: storefront == AppStoreCountry.us, market: storefront)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
-                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions, erase: answer.erase)
+                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions, erase: answer.erase,
+                     alerts: (answer.alerts?.value ?? []).compactMap(\.value))
     }
 
     struct Drawn: Sendable {
@@ -118,6 +119,8 @@ actor HealthEngine {
         var questions: QuestionCards?
         // The record's erase identity. Older engines leave it out.
         var erase: String?
+        // The safety cards for the top of My health, sent without a plan too.
+        var alerts: [Suggestion] = []
     }
 
     func plan(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> String {

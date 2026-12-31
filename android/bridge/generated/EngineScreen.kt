@@ -346,7 +346,8 @@ data class ScreenAnswer(
     val plan: ScreenPlan,
     val movedRecord: String? = null,
     val erase: String? = null,
-    val layout: HealthLayout? = null
+    val layout: HealthLayout? = null,
+    val alerts: kotlin.collections.List<Suggestion>? = null
 )
 
 @Serializable
@@ -413,7 +414,8 @@ data class Suggestion(
     val alcoholQuestion: AlcoholWords? = null,
     val authority: String? = null,
     val plain: Boolean? = null,
-    val figure: CardFigure? = null
+    val figure: CardFigure? = null,
+    val readingDate: String? = null
 )
 
 @Serializable

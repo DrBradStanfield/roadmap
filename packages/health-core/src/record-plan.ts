@@ -62,7 +62,7 @@ export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides
   const us = (metric: MetricType): UnitSystem => unitOverrides?.[metric] ?? derived.unitSystem;
   const measures = planMeasures(inputs, now);
   const { nonHdl } = lipidReadings(inputs, lipidHistory(currentValueRows(file)));
-  // The full plan's crisis, follow-up, raised-PSA and bleeding cards stay on the web.
+  // The full plan's follow-up and raised-PSA cards stay out. The crisis and bleeding cards are the screen's alerts (record-alerts.ts).
   const cards: Suggestion[] = measures.knownMinor ? [adultsOnlyCard()] : [
     ...recordMeasurementPrompts({ inputs, results: measures }),
     ...recordProteinCards({ inputs, results: measures, us }),

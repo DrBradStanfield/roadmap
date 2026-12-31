@@ -9,7 +9,8 @@
  *  validation.ts re-exports upsert-schemas.ts. Their result-driven strings stay in the bundle, so no text check can
  *  see them: the output tests hold that no card is driven by a result value and no medicine card, and no id outside
  *  the record screening set, ever shows (record-plan.test.ts, record-screening.test.ts). The full plan's crisis,
- *  follow-up, raised-PSA and bleeding cards stay out (US-77 AC15, AC16): their files are excluded below. */
+ *  follow-up, raised-PSA and bleeding cards stay out (US-77 AC15, AC16): their files are excluded below. The screen,
+ *  not the record plan, shows the crisis and bleeding cards (record-alerts.ts, SCREEN_ALERT_INPUTS). */
 export const RECORD_PLAN_INPUTS = [
   'blood-tests.ts',
   'calc-basic.ts',
@@ -91,10 +92,15 @@ export const EXCLUDED_TEXT = [
  *  words is also in screening-rules.ts, which stays. */
 export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dulaglutide'];
 
+/** The two safety cards My health shows above its topics (Brad, 2026-12-31), and their ids in the bundle's text. */
+export const SCREEN_ALERT_INPUTS = ['bp-crisis.ts', 'month-label.ts', 'record-alerts.ts', 'screening-bleeding.ts'];
+export const SCREEN_ALERT_TEXT = ['"bp-crisis"', '"screening-endometrial-bleeding"'];
+
 /** Shared screen reads used by the iPhone in addition to the record plan itself. */
 export const RECORD_SCREEN_INPUTS = [
   'health-layout.ts', 'plan-card-words.ts', 'screening-row.ts',
   'record-derived-rows.ts', 'record-display-units.ts', 'record-documents.ts',
   'potassium-medicines.ts', 'record-forms.ts', 'record-plan-rows.ts', 'record-pressure-history.ts',
   'record-rows.ts', 'record-screen.ts', 'record-screening-history.ts', 'record-tiles.ts',
+  ...SCREEN_ALERT_INPUTS,
 ];

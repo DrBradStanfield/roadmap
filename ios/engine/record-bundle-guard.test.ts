@@ -30,8 +30,9 @@ describe('US-77 AC2: the iPhone engine bundles the record plan, not the full pla
     expect(healthCoreInputs(metafile)).toEqual(ALLOWED_INPUTS);
     expect(unlistedInputs(metafile)).toEqual([]);
     expect(excludedReached(metafile)).toEqual([]);
-    // US-77 AC7, AC15, AC16: no core-row cut-off and no card a value or a symptom answer raises.
-    const gone = ['row-target.ts', 'reference-hints.ts', 'bp-crisis.ts', 'screening-followups.ts', 'screening-bleeding.ts'];
+    // US-77 AC7, AC15, AC16: no core-row cut-off and no card a value or a symptom answer raises, but the two
+    // safety cards (US-73 AC31).
+    const gone = ['row-target.ts', 'reference-hints.ts', 'screening-followups.ts'];
     expect(gone.filter((path) => !EXCLUDED_INPUTS.includes(path))).toEqual([]);
     expect(healthCoreInputs(metafile).filter((path) => gone.includes(path))).toEqual([]);
     // Beyond health-core, only the engine's own files and zod.

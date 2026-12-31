@@ -220,6 +220,8 @@ const native: Record<string, string> = {
   'Vo2MaxBand.band': 'Vo2MaxBand.Key', 'ShelfDocument.blocks': 'SentBlocks',
   'MetricHistory.singleReadingLine': 'Lenient<String>',
   'MetricHistory.markers': 'Lenient<[Lenient<HistoryMarker>]>',
+  // A safety card that does not read drops only itself.
+  'ScreenAnswer.alerts': 'Lenient<[Lenient<Suggestion>]>',
   'Suggestion.link': 'URL', 'USProduct.url': 'URL', 'PlanReference.url': 'URL',
   // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.
   'HealthRecordCounts.held': 'Lenient<Bool>', 'HealthRecordCounts.lines': 'Lenient<[String]>',
