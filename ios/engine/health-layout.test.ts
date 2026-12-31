@@ -141,7 +141,10 @@ it('leaves legacy screen bytes alone with a fixed clock', () => {
     const requested = JSON.parse(screenJson(...args, true));
     delete requested.layout;
     delete requested.myData.whtr;
-    expect(JSON.stringify(requested)).toBe(legacy);
+    // The alcohol question names where that app keeps the answer (US-83 AC5).
+    const inSettings = 'You can change it in Settings, under About you.';
+    expect(legacy).toContain(inSettings);
+    expect(JSON.stringify(requested)).toBe(legacy.replaceAll(inSettings, 'You can change it in About you.'));
   } finally { clock.mockRestore(); }
 });
 

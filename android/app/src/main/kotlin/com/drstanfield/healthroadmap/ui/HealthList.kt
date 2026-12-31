@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Health
@@ -27,7 +28,7 @@ import com.drstanfield.healthroadmap.health.RowTints
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit) {
+fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
@@ -42,7 +43,7 @@ fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit) {
             BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
                 Column(Modifier.testTag(line.key)) {
                     Over(line)
-                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, open)
+                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, open, dismiss)
                 }
             }
         }
@@ -59,14 +60,14 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit) = when (content) {
+private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
     is Content.Notice -> NoticeCard(content.notice) { open(Page.AboutYou) }
     is Content.Heading -> TopicHeading(content.topic)
     is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
-    is Content.Card -> SuggestionRow(content.suggestion, content.question) { open(Page.Question(it)) }
+    is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { row -> ValueRow(Reading.of(row), tintOf(tints, row), inset = 0.dp) { open(Page.Measure(row)) } }
     is Content.Medicine -> Beside(content.row.label, content.row.summary ?: content.add)

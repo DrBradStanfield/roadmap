@@ -18,6 +18,7 @@ object SharedWords {
     const val BIRTH_YEAR = "Birth year"
     const val BIRTH_MONTH = "Birth month"
     const val NOT_SET = "Not set"
+    const val ALCOHOL = "Alcohol"
 }
 
 /** health-core's `isSourceLink`, held to `library-source-link-cases.json`. */

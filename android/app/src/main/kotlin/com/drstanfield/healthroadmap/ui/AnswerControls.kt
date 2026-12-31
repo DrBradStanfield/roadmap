@@ -44,6 +44,7 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.health.ValueWords
 import java.time.LocalDate
 
 @Composable
@@ -67,6 +68,15 @@ fun ReplaceDialog(title: String, detail: String, words: QuestionWords.Entry, sen
     dismissButton = { TextButton({ send(EntryEvent.Declined) }) { Text(words.cancel) } },
     title = { Text(title) },
     text = { DialogText(detail) },
+)
+
+/** Words to read, and OK. */
+@Composable
+fun MessageDialog(words: String, notSaved: Boolean, read: () -> Unit) = AlertDialog(
+    onDismissRequest = read,
+    confirmButton = { TextButton(read) { Text(ValueWords.OK) } },
+    title = if (notSaved) { { Text(ValueWords.NOT_SAVED) } } else null,
+    text = { DialogText(words) },
 )
 
 /** A dialog's window has a registry of its own, which Android would keep outside the app. */

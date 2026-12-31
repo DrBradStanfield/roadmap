@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.MyDataRow
+import com.drstanfield.healthroadmap.onboarding.ALCOHOL_ANSWERS
+import com.drstanfield.healthroadmap.values.SYSTEMS
 import com.drstanfield.healthroadmap.values.hasOwnUnit
 import com.drstanfield.healthroadmap.values.isPressure
 import java.io.File
@@ -72,6 +74,10 @@ class SharedRulesTest {
         val details = phone("MyData/MyDataView+Settings.swift")
         for (words in listOf(SharedWords.BIRTH_YEAR, SharedWords.BIRTH_MONTH)) assertTrue(words, details.contains("Picker(\"$words\""))
         assertTrue(details.contains("Text(\"${SharedWords.NOT_SET}\")"))
+        assertTrue(details.contains("Picker(\"${SharedWords.ALCOHOL}\""))
+        val units = QuestionWords.read(fixture("shared-constants.json")).questionWords.units
+        assertTrue(details.contains("LabeledContent(\"$units\")"))
+        for ((system, name) in SYSTEMS) assertTrue(name, details.contains("Text(\"$name\").tag(\"$system\")"))
         assertTrue(source("health-layout.ts").contains("in ${SharedWords.ABOUT_YOU}, and your cards"))
     }
 
@@ -92,6 +98,12 @@ class SharedRulesTest {
         assertFalse("a lab's own test under that name takes one number", row(pressure).copy(series = "lab").isPressure)
         val lpa = source("record-rows.ts").substringAfter("(metric === '").substringBefore("' ? LPA_UNITS")
         assertEquals(listOf(true, false), listOf(lpa, "weight").map { row(it).hasOwnUnit })
+    }
+
+    @Test
+    fun theAlcoholAnswersAreHealthCores() {
+        val answers = source("profile-codes.ts").substringAfter("ALCOHOL_ANSWERS = [").substringBefore("]")
+        assertEquals(ALCOHOL_ANSWERS, answers.split(", ").map { it.trim('\'') }.toSet())
     }
 
     @Serializable

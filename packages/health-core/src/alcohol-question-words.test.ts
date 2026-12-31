@@ -41,6 +41,12 @@ describe('US-60 AC3, AC4: the alcohol question\'s words', () => {
     expect(appAlcoholQuestion('drinks', false)).toEqual(appAlcoholQuestion('drinks', true));
   });
 
+  it('US-83 AC5: an app whose My health opens About you names only About you', () => {
+    expect(appAlcoholQuestion(undefined, false, true)).toEqual({ ...appAlcoholQuestion(undefined, false), message: 'Your answer is kept in your record. You can change it in About you.' });
+    expect(appAlcoholQuestion(undefined, true, true).message).toBe(`${KEPT} You can change it in About you.`);
+    expect(appAlcoholQuestion('drinks', false, true)).toEqual(appAlcoholQuestion('drinks', false));
+  });
+
   it('US-60 AC7: the iPhone app keeps no copy of the words (lead M10b)', () => {
     // Code only: a doc comment may name the question.
     const swift = readCode(new URL('../../../ios/HealthRoadmap/Plan/PlanCardView.swift', import.meta.url));
