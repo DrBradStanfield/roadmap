@@ -12,12 +12,13 @@ interface PersistParams {
   userDiscordMessageId: string;
   assistantContent: string;
   /** Only the match event is stored for SPAM, so it never enters history or continuity. */
-  silent: boolean;
+  silent?: boolean;
   assistantDiscordMessageIds: string[];
   usage: { inputTokens: number; outputTokens: number; cacheCreationTokens: number; cacheReadTokens: number };
   isFallback: boolean;
   failureMode?: string;
   errorDetail?: string;
+  model?: string;
   /** Null on SKIP when the router never ran. */
   routerResult: RouterResult | null;
   /** Router picks replaced by their masters, and masters loaded reduced. */

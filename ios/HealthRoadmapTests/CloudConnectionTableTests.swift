@@ -6,9 +6,9 @@ import XCTest
 final class CloudConnectionTableTests: XCTestCase {
     private typealias C = CloudConnection
     private typealias Row = [String: Any]
-    private let portedCases = 1008
+    private let portedCases = 1188
     /// Check the port against each changed case before updating this pin.
-    static let tableSHA256 = "6135ef340d3a4000f5fb40295239e5e409685b397377a6c54fd69104ef9eb361"
+    static let tableSHA256 = "bf8d2db4a3e230bae2f2d9e033361067f8bdd733cbf73ccfc89d223417dc7712"
 
     private typealias Fields = TableFields
     private typealias Unknown = TableFields.Unknown
@@ -70,11 +70,12 @@ final class CloudConnectionTableTests: XCTestCase {
         let kind = try row.get("kind", as: String.self), attempt = try row.get("attempt", as: Int.self)
         if kind == "phone" { return try row.done(.phone(attempt: attempt, copiedFrom: row.orNull("copiedFrom", provider))) }
         let cloud = try provider(row.get("provider"))
-        if kind == "closing" { return try row.done(.closing(.init(provider: cloud, attempt: attempt))) }
+        if kind == "closing" { return try row.done(.closing(.init(provider: cloud, attempt: attempt, firstConnect: row.get("firstConnect")))) }
         let connectedAt = try row.get("connectedAt", as: Int.self)
         switch kind {
         case "closed":
-            return try row.done(.closed(.init(provider: cloud, attempt: attempt, connectedAt: connectedAt, problem: row.orNull("problem", problem))))
+            return try row.done(.closed(.init(provider: cloud, attempt: attempt, connectedAt: connectedAt, firstConnect: row.get("firstConnect"),
+                                              problem: row.orNull("problem", problem))))
         case "opening":
             return try row.done(.opening(.init(provider: cloud, attempt: attempt, connectedAt: connectedAt, firstConnect: row.get("firstConnect"),
                                                tries: row.get("tries"), editsSince: row.get("editsSince"), held: held(row.get("held")))))
@@ -118,7 +119,7 @@ final class CloudConnectionTableTests: XCTestCase {
         let row = try Fields(value)
         let attempt = { try row.get("attempt", as: Int.self) }, session = { try row.get("session", as: Int.self) }
         switch try row.get("type", as: String.self) {
-        case "launched": return try row.done(.launched(row.orNull("provider", provider)))
+        case "launched": return try row.done(.launched(row.orNull("provider", provider), firstConnect: row.get("firstConnect")))
         case "signInStarted": return try row.done(.signInStarted(provider(row.get("provider"))))
         case "signInReturned":
             return try row.done(.signInReturned(key: row.get("key"), provider: provider(row.get("provider")), otherAccount: row.get("otherAccount")))
@@ -148,7 +149,7 @@ final class CloudConnectionTableTests: XCTestCase {
         case "showPhone": return try row.done(.showPhone)
         case "showCloud": return try row.done(.showCloud(view(row.get("view"))))
         case "remember": return try row.done(.remember(provider(row.get("provider"))))
-        case "open": return try row.done(.open(attempt: row.get("attempt")))
+        case "open": return try row.done(.open(attempt: row.get("attempt"), firstConnect: row.get("firstConnect"), mergePhone: row.get("mergePhone")))
         case "closeSession": return try row.done(.closeSession(attempt: row.get("attempt")))
         case let type: throw Unknown.name("effect \(type)")
         }
