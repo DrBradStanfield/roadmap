@@ -346,6 +346,12 @@
         "name": "existingId",
         "type": "string",
         "optional": true
+      },
+      {
+        "case": "cloud",
+        "name": "switchMessage",
+        "type": "string",
+        "optional": true
       }
     ],
     "HealthRecordCounts": [

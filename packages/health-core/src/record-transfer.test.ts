@@ -171,7 +171,8 @@ describe('liftDeviceCopy with a join rule (US-25 AC87)', () => {
     const before = [text(device), text(cloud)];
     const refusal = await liftDeviceCopy(h, 'same-record').catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(DifferentRecordError);
-    expect((refusal as Error).message).toBe('This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.');
+    expect((refusal as Error).message).toBe('This account already has a different record. Nothing was changed. To use that record, export this one first if you want to keep it, then delete this app and install it again.');
+    expect((refusal as DifferentRecordError).switchMessage).toBe('This account already has a different record. To use that record, export this one first if you want to keep it, then delete this app and install it again.');
     expect([text(device), text(cloud)]).toEqual(before);
     expect(cloud.cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
     expect(pending.value).toBe(false);

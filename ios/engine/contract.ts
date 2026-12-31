@@ -146,13 +146,13 @@ export const REFUSAL_REASON = z.enum([
   'value-changed', 'invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error', 'invalid-originals',
   'not-saving', 'not-ready',
 ]).check(z.meta({ id: 'RefusalReason', open: true }));
-// The app says cloud errors in its own words.
+// The app says cloud errors in its own words, but `different-record` in the engine's: `message`, or `switchMessage` after a switch.
 export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original', 'different-record']).check(z.meta({ id: 'CloudReason', open: true }));
 // A fault's `message` is for code, never shown.
 export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).check(z.meta({ id: 'FailedReason', open: true }));
 export const FAILURE = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('refused'), ok: z.literal(false), reason: REFUSAL_REASON, message: z.string(), existingId: z.optional(z.string()) }),
-  z.object({ kind: z.literal('cloud'), ok: z.literal(false), reason: CLOUD_REASON, message: z.string() }),
+  z.object({ kind: z.literal('cloud'), ok: z.literal(false), reason: CLOUD_REASON, message: z.string(), switchMessage: z.optional(z.string()) }),
   z.object({ kind: z.literal('failed'), ok: z.literal(false), reason: FAILED_REASON, message: z.string() }),
 ]).check(z.meta({ id: 'EngineFailure' }));
 export const answerOf = <T extends z.ZodMiniType>(value: T) => z.union([z.object({ ok: z.literal(true), value }), FAILURE]);

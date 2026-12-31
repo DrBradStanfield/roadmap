@@ -12,9 +12,14 @@ import { SyncManager, type DocumentSpec } from './sync-manager';
 
 type CloudHost = Extract<RecordHost, { tier: 'cloud' }>;
 
+const DIFFERENT = 'This account already has a different record.';
+const USE_THAT = 'To use that record, export this one first if you want to keep it, then delete this app and install it again.';
+
 export class DifferentRecordError extends Error {
+  /** Shown when a switch to another cloud is refused. */
+  readonly switchMessage = [DIFFERENT, USE_THAT].join(' ');
   constructor() {
-    super('This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.');
+    super([DIFFERENT, 'Nothing was changed.', USE_THAT].join(' '));
   }
 }
 
