@@ -94,6 +94,15 @@ describe("US-42 AC2/AC11 report schema and CLI", () => {
     const bad = validateReport({ ...exampleReport("x"), changed_tokens: [{ body_line: 12, raw_quote: "q" }] });
     expect(bad).toContain("changed_tokens[0].body_line: body_line must be the body line's text, not a number");
   });
+  it.each([
+    ["an object", {}, "current_view_basis: array expected"],
+    ["a word", "abc", "current_view_basis: array expected"],
+    ["an empty entry", [null], "current_view_basis[0].sentence: string expected"],
+    ["a number for a sentence", [{ sentence: 1, quote: "q" }], "current_view_basis[0].sentence: string expected"],
+    ["no quote", [{ sentence: "s" }], "current_view_basis[0].quote: string expected"],
+  ])("US-42 AC13: names a current_view_basis that is %s", (_, basis, message) => {
+    expect(validateReport({ ...exampleReport("x"), current_view_basis: basis })).toContain(message);
+  });
   it("takes entries as body_line + raw_quote and ignores a legacy token field; the example has none", () => {
     expect(exampleReport("x").changed_tokens[0]).not.toHaveProperty("token");
     expect(validateReport({ ...exampleReport("x"), changed_tokens: [{ body_line: "a", raw_quote: "b", notes: "n", token: "junk" }] })).toEqual([]);
@@ -1977,18 +1986,25 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
       expect(r.AC2.evidence.join()).not.toContain('"15"');
       expect(fails(r.MASTER)).toEqual([]);
     });
+    it.each([{}, [null]])("US-42 AC13: a current_view_basis of %j fails its own report, and the batch goes on", (basis) => {
+      master(GOOD);
+      reps.alpha.current_view_basis = basis as never;
+      const r = mrun();
+      expect(fails(r.AC2).join()).toContain("alpha: report invalid: current_view_basis");
+      expect(fails(r.AC2).join()).not.toContain("beta: report invalid");
+    });
     it("does not run in the default mode", () => {
       expect(run().MASTER).toBeUndefined();
     });
   });
 
   describe("--masters reads only the batch's own committed exceptions file", () => {
-    const cli = (ex?: string) => {
+    const cli = (ex?: string, ...more: string[]) => {
       put("handles.txt", "alpha\n");
       vi.spyOn(process, "cwd").mockReturnValue(root);
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
       vi.spyOn(console, "log").mockImplementation(() => {});
-      const code = main(["--batch", "t", "--handles", join(root, "handles.txt"), "--base", "HEAD", "--reports", reports, "--masters", ...(ex ? ["--exceptions", ex] : [])]);
+      const code = main(["--batch", "t", "--handles", join(root, "handles.txt"), "--base", "HEAD", "--reports", reports, "--masters", ...(ex ? ["--exceptions", ex] : []), ...more]);
       const msg = err.mock.calls.map((c) => String(c[0])).join("\n");
       vi.restoreAllMocks();
       return { code, msg };
@@ -2006,6 +2022,18 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
       put("docs/knowledge-refresh/exceptions-t.json", "[]");
       sh(["add", "docs/knowledge-refresh/exceptions-t.json"]); sh(["commit", "-q", "-m", "x", "--", "docs/knowledge-refresh/exceptions-t.json"]);
       expect(cli(join(root, "docs/knowledge-refresh/exceptions-t.json")).code).not.toBe(2);
+    });
+    it.each([
+      ["a misspelt flag", ["--key-safety-point"], "Unknown option '--key-safety-point'"],
+      ["a word after a flag that takes none", ["--check-ids", "yes"], "Unexpected argument 'yes'"],
+      ["a flag left without its value", ["--out"], "'--out <value>' argument missing"],
+    ])("US-42 AC13: refuses %s before any check", (_, more, message) => {
+      put("docs/knowledge-refresh/exceptions-t.json", "[]");
+      sh(["add", "docs/knowledge-refresh/exceptions-t.json"]); sh(["commit", "-q", "-m", "x", "--", "docs/knowledge-refresh/exceptions-t.json"]);
+      const r = cli(join(root, "docs/knowledge-refresh/exceptions-t.json"), ...more);
+      expect(r.msg).toContain(message);
+      expect(r.msg).toContain("usage: knowledge-batch-check.ts");
+      expect(r.code).toBe(2);
     });
   });
   it("the CLI accepts --masters", () => {

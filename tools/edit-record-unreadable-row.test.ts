@@ -15,6 +15,7 @@ function fixture(): RoadmapFile {
   const file = createEmptyFile({ deviceId: 'us65_cli', now: '2026-09-01T09:00:00Z' });
   const at = { recordedAt: '2026-07-14', createdAt: '2026-07-14T08:00:00Z', source: 'manual', status: 'active' };
   file.measurements.push({ id: 'w1', metricType: 'weight', value: HIDDEN_WEIGHT as never, ...at } as never);
+  file.measurements.push({ id: 'm1', metricType: 'synthetic_future_metric', value: 5, ...at } as never);
   file.labValues.push({ id: 'f1', metricName: 'ferritin', value: HIDDEN_FERRITIN as never, unit: 'µg/L', ...at } as never);
   file.labValues.push({ id: 'l1', metricName: 'ldl', value: HIDDEN_LDL as never, unit: 'mmol/L', core: true, ...at } as never);
   file.labValues.push({ id: 'n1', metricName: 42, value: 5, unit: 'x', ...at } as never);
@@ -82,7 +83,7 @@ describe('US-65 AC3a: edit-record and a row this build cannot read', () => {
     expect(r.stderr).toContain('That day holds a value this app cannot read (row w1, 2026-07-14)');
     expect(r.stderr).toContain('correct');
     expect(r.stderr).not.toContain(HIDDEN_WEIGHT);
-    expect(r.after.measurements).toHaveLength(1);
+    expect(r.after.measurements).toHaveLength(2);
   });
 
   it('AC3a, US-31 AC10: correcting a hidden lab value prints no control character', async () => {
@@ -117,5 +118,15 @@ describe('US-65 AC3a: edit-record and a row this build cannot read', () => {
     expect(r.code).toBe(0);
     expect(r.stdout).toMatch(/^Corrected ferritin a value this app cannot read → a value this app cannot read µg\/L /);
     expect(r.after.labValues.find((l) => l.correctsId === 'r1')).toMatchObject({ value: 120, referenceLow: 'low' });
+  });
+
+  it('AC3d: correcting a metric this version does not know is refused, and the file stays as it was', async () => {
+    const r = await onFixture((path) => ['correct', path, '--id', 'm1', '--value', '6']);
+
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('Unknown core metric');
+    expect(r.stderr).toContain('Nothing was written.');
+    expect(r.stderr).not.toMatch(/This is a bug/);
+    expect(r.after).toEqual(JSON.parse(JSON.stringify(fixture())));
   });
 });

@@ -30,7 +30,8 @@ export const NOT_DAILY_ASK = 'Not saved: this is not an every-day dose, and this
   'If they do not, ask nothing more, do not propose it and do not work out a daily dose: tell them this record keeps only a daily dose of it. Do not say how often they should take it.';
 
 // Known words for every day pass. Any other wording may mean less often, so the chat asks.
-const UNIT = '(?:mg|milli ?gram(?:me)?s?|mcgs?|[uµμ]g|micro ?gram(?:me)?s?|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?';
+const MICROGRAM = '(?:mcgs?|[uµμ]g|micro ?gram(?:me)?s?)';
+const UNIT = `(?:mg|milli ?gram(?:me)?s?|${MICROGRAM}|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?`;
 const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|every-?day|d|(?:(?:per|an?|each|every|at|in the) )?(?:day|night|morning|evening|bedtime|24 ?h(?:ou)?rs?)|7 days (?:a|per) week|mon(?:day)?(?: to | ?- ?)sun(?:day)?)';
 const PLAIN_UNIT = new RegExp(`^${UNIT}[\\s/,-]*$`, 'i');
 const ONCE_A_DAY = new RegExp(`^(${UNIT})[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
@@ -106,11 +107,23 @@ export function chatDose(medicationKey: string, drugName: string, doseValue: num
   return mg === null ? null : { doseValue: mg, doseUnit: 'mg' };
 }
 
+const STARTS_MICROGRAM = new RegExp(`^${MICROGRAM}`, 'i');
+/** "mcg weekly" gives "mg weekly". Null for any other unit or wording. */
+function microgramsAsMg(unit: string): string | null {
+  if (doseUnitOf(unit) === 'mcg') return 'mg';
+  if (unit.length > 64) return null; // as in doseFrequency
+  const clean = cleanUnit(unit);
+  if (clean.startsWith('\u039c')) return null; // not a micro sign, though the i flag folds it to one
+  const mg = clean.replace(STARTS_MICROGRAM, 'mg');
+  return mg !== clean && (EVERY_DAY.test(clean) || ONCE_A_WEEK.test(mg) || doseUnitOf(mg) !== null) ? mg : null;
+}
+
 // Without a dose table (ezetimibe, PCSK9), doseValue is a taken flag.
 // Reading must leave the saved number and unit unchanged.
 export function savedDoseMg(row: { medicationKey: string; drugName: string; doseValue: number | null; doseUnit?: string | null }): number | null {
   const { doseValue, doseUnit } = row;
-  if (typeof doseValue !== 'number' || typeof doseUnit !== 'string' || doseUnitOf(doseUnit) !== 'mcg') return doseValue;
+  if (typeof doseValue !== 'number' || typeof doseUnit !== 'string' || microgramsAsMg(doseUnit) === null) return doseValue;
+  if (doseUnitOf(doseUnit) !== 'mcg' && keptPerDay(row.medicationKey, row.drugName) && doseFrequency(doseUnit) !== 'daily') return doseValue; // its dose is not known (US-06 AC42), and the chat gets its saved words
   if (!Object.prototype.hasOwnProperty.call(LISTED_DOSES, row.medicationKey)) return doseValue; // not Object.hasOwn: older WebKit
   return plausibleMg(row.medicationKey, row.drugName, doseValue);
 }
@@ -137,6 +150,16 @@ export function savedUnitWords({ drugName, doseValue, doseUnit }: DoseRow): stri
   if (frequency === 'daily') return null;
   const words = unit.replace(/\./g, '').replace(/\d+/g, ' $& ').split(/[\s,()/&+×–-]+/);
   return words.every(isDoseWord) ? unit : fallback;
+}
+
+/** The words name the unit of the number sent. A weekly injection goes in mg; any other microgram dose with words goes as saved, and the server reads it with `savedDoseMg`. */
+export function sentDose(row: Parameters<typeof savedDoseMg>[0]): { doseValue: number | null; doseUnit?: string } {
+  const doseValue = savedDoseMg(row);
+  const words = savedUnitWords(row);
+  if (!words || doseValue === row.doseValue) return { doseValue, ...(words && { doseUnit: words }) };
+  const unit = row.doseUnit!; // converted, so it holds known words only
+  const mg = doseValue !== null && doseFrequency(unit) !== 'daily' && microgramsAsMg(unit);
+  return mg ? { doseValue, doseUnit: mg.replace(/\s+/g, ' ') } : { doseValue: row.doseValue, doseUnit: unit };
 }
 
 /** The dose with those words ("80 mg weekly"), else null. */

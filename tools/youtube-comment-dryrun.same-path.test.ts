@@ -181,7 +181,7 @@ describe('US-27 AC9: the dry run and the bot are one path', () => {
 });
 
 describe('US-27 AC9: nothing but the model call leaves the dry run', () => {
-  it.each([[['--post']], [['--limt', '3']], [['--dry-run=false']], [['--execute', '--force']], [['--limit', 'x']]])('with %j', async (options) => {
+  it.each([[['--post']], [['--limt', '3']], [['--dry-run=false']], [['--execute', '--force']], [['--limit', '3']]])('with %j', async (options) => {
     await runTool(...options);
     expect(posted).toEqual([]);
     expect(h.loaded).toEqual([]);
