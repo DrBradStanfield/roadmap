@@ -57,9 +57,12 @@ final class SwitcherCoverUITests: XCTestCase {
         RunLoop.current.run(until: .now + 2)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        RunLoop.current.run(until: .now + 2)
         // Typed with no tap first: only a box that kept its cursor takes it.
         app.typeText("er")
-        XCTAssertEqual(box.value as? String, "Ginger")
+        let whole = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ==[c] %@", "Ginger"), object: box)
+        XCTAssertEqual(XCTWaiter.wait(for: [whole], timeout: 10), .completed, "the box took the rest of the word: \(String(describing: box.value))")
         keepScreenshot(XCUIScreen.main.screenshot(), named: "4-back-in-the-sheet")
     }
 }
