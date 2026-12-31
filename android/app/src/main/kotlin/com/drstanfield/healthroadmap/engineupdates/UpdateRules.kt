@@ -27,9 +27,12 @@ internal sealed interface Trial {
 }
 
 internal sealed interface Event {
-    data object Foreground : Event
-    data object Background : Event
-    data object Confirm : Event
+    sealed interface Launch : Event
+    data object Foreground : Launch
+    data object Background : Launch
+    data class Confirm(val version: Long) : Event
+    data class Refused(val version: Long, val launch: Launch) : Event
+    data class Unreadable(val version: Long) : Event
     data class Checked(val at: Long) : Event
     data class Stage(val manifest: EngineManifest, val at: Long) : Event
 }
@@ -44,9 +47,11 @@ internal data class Ledger(
     val trial: Trial = Trial.None,
 ) {
     fun transition(event: Event, bundled: Long): Decision = when (event) {
-        Event.Foreground -> launch(bundled, bad + listOfNotNull((trial as? Trial.Trying)?.version), event)
-        Event.Background -> launch(bundled, bad, event)
-        Event.Confirm -> Decision(confirm())
+        Event.Foreground -> launch(bundled, bad + listOfNotNull((trial as? Trial.Trying)?.version), Event.Foreground)
+        Event.Background -> launch(bundled, bad, Event.Background)
+        is Event.Confirm -> Decision(confirm(event.version))
+        is Event.Refused -> copy(trial = Trial.None).launch(bundled, bad + event.version, event.launch)
+        is Event.Unreadable -> Decision(if (trial == Trial.Trying(event.version)) copy(trial = Trial.None) else this)
         is Event.Checked -> Decision(copy(check = Check.Checked(event.at)))
         is Event.Stage -> with(event.manifest) {
             require(marks.mayStage(version, bundled))
@@ -54,7 +59,7 @@ internal data class Ledger(
         }
     }
 
-    private fun launch(bundled: Long, failed: Set<Long>, event: Event): Decision {
+    private fun launch(bundled: Long, failed: Set<Long>, event: Event.Launch): Decision {
         val kept = staged.filterTo(mutableSetOf()) { it > bundled && it >= marks.floor && it !in failed }
         val chosen = (if (event == Event.Background) kept.intersect(proven) else kept).maxOrNull()
         val next = when {
@@ -65,8 +70,8 @@ internal data class Ledger(
         return Decision(copy(staged = kept, bad = failed, proven = proven.filterTo(mutableSetOf()) { it > bundled }, trial = next), chosen)
     }
 
-    private fun confirm(): Ledger {
-        if (trial !is Trial.Trying) return this
+    private fun confirm(version: Long): Ledger {
+        if (trial !is Trial.Trying || trial.version != version) return this
         val fallback = staged.filter { it < trial.version && it in proven && it !in bad }.maxOrNull()
         val kept = if (fallback == null) staged else staged.filterTo(mutableSetOf()) { it >= fallback }
         return copy(trial = Trial.None, proven = proven + trial.version, staged = kept)

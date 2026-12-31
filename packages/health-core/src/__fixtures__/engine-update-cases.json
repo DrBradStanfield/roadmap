@@ -64,8 +64,8 @@
       "accepted": false
     },
     {
-      "bytes": "{\"appId\":\"com.drstanfield.healthroadmap\",\"bridge\":\"7f19eeb6cad4bb11\",\"channel\":\"production\",\"format\":1,\"issuedAt\":\"2027-01-01T00:00:00Z\",\"keyId\":\"test\",\"minAppBuild\":22,\"minVersion\":202612312359,\"notAfter\":\"2027-01-31T00:00:00Z\",\"schemaVersion\":5,\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"size\":4,\"version\":202701030000}",
-      "signature": "r2UDbb23LuNiXcxKSj9RH6UU0CCI6046xfp5m7R4Trurt0NHcTFzib97THUmnHDe3FAZa70XummV5VbuAcLbDQ==",
+      "bytes": "{\"appId\":\"com.drstanfield.healthroadmap\",\"bridge\":\"7f19eeb6cad4bb11\",\"channel\":\"production\",\"format\":1,\"issuedAt\":\"2027-01-01T00:00:00Z\",\"keyId\":\"test\",\"minAppBuild\":22,\"minVersion\":202701010000,\"notAfter\":\"2027-01-31T00:00:00Z\",\"schemaVersion\":5,\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"size\":4,\"version\":202701030000}",
+      "signature": "1ikwKHRYJwBoIz6hD29ECyjhvez3mMlbtbXxqgcj70VbYnifEClGeLZOHOGTCC2todDa5o8874l6cmu9RREcAQ==",
       "accepted": true
     },
     {
@@ -154,6 +154,7 @@
   "launches": [
     {
       "event": "foreground",
+      "running": 0,
       "staged": [
         4,
         3,
@@ -178,6 +179,7 @@
     },
     {
       "event": "foreground",
+      "running": 4,
       "staged": [
         4,
         3,
@@ -207,6 +209,7 @@
     },
     {
       "event": "background",
+      "running": 4,
       "staged": [
         4,
         3,
@@ -235,6 +238,7 @@
     },
     {
       "event": "background",
+      "running": 0,
       "staged": [
         4,
         3,
@@ -259,6 +263,7 @@
     },
     {
       "event": "foreground",
+      "running": 0,
       "staged": [
         4,
         3,
@@ -286,6 +291,7 @@
     },
     {
       "event": "foreground",
+      "running": 0,
       "staged": [
         4,
         3,
@@ -313,7 +319,178 @@
       ]
     },
     {
+      "event": "foreground",
+      "running": 0,
+      "staged": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "proven": [
+        0,
+        2
+      ],
+      "trying": 0,
+      "bad": [],
+      "floor": 4,
+      "kept": [
+        4
+      ],
+      "chosen": 4,
+      "next": 4,
+      "failed": [],
+      "passed": [
+        2
+      ]
+    },
+    {
+      "event": "background",
+      "running": 0,
+      "staged": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "proven": [
+        0,
+        2
+      ],
+      "trying": 0,
+      "bad": [],
+      "floor": 0,
+      "kept": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "chosen": 2,
+      "next": 0,
+      "failed": [],
+      "passed": [
+        2
+      ]
+    },
+    {
+      "event": "refused",
+      "running": 0,
+      "staged": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "proven": [],
+      "trying": 0,
+      "bad": [],
+      "floor": 0,
+      "kept": [
+        3,
+        2,
+        1
+      ],
+      "chosen": 3,
+      "next": 3,
+      "failed": [
+        4
+      ],
+      "passed": []
+    },
+    {
+      "event": "refused",
+      "running": 0,
+      "staged": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "proven": [
+        3,
+        4
+      ],
+      "trying": 0,
+      "bad": [],
+      "floor": 0,
+      "kept": [
+        3,
+        2,
+        1
+      ],
+      "chosen": 3,
+      "next": 0,
+      "failed": [
+        4
+      ],
+      "passed": [
+        3,
+        4
+      ]
+    },
+    {
+      "event": "unreadable",
+      "running": 0,
+      "staged": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "proven": [
+        2
+      ],
+      "trying": 0,
+      "bad": [],
+      "floor": 0,
+      "kept": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "chosen": 0,
+      "next": 0,
+      "failed": [],
+      "passed": [
+        2
+      ]
+    },
+    {
       "event": "confirm",
+      "running": 3,
+      "staged": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "proven": [],
+      "trying": 4,
+      "bad": [],
+      "floor": 0,
+      "kept": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "chosen": 0,
+      "next": 4,
+      "failed": [],
+      "passed": []
+    },
+    {
+      "event": "confirm",
+      "running": 3,
       "staged": [
         4,
         3,
@@ -344,6 +521,7 @@
     },
     {
       "event": "confirm",
+      "running": 2,
       "staged": [
         4,
         3,
@@ -371,6 +549,7 @@
     },
     {
       "event": "confirm",
+      "running": 4,
       "staged": [
         4,
         3,

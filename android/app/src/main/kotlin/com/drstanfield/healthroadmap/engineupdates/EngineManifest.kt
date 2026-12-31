@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-// US-83 AC1's 252 parity cases and SupplementListTest cover the build 22 list in ios/engine-floor.json.
+// Level 22 draws the supplement list. Android shows no product by design and must disconnect any future health store on erase.
 internal const val nativeCompatBuild = 22
 internal const val smallLimit = 16 * 1024
 internal const val bundleLimit = 8 * 1024 * 1024
@@ -39,22 +39,32 @@ internal data class EngineManifest(
     val issuedAt: String, val keyId: String, val minAppBuild: Int, val minVersion: Long,
     val notAfter: String, val schemaVersion: Int, val sha256: String, val size: Int, val version: Long,
 ) {
+    fun versionDate(): Instant {
+        require(version.toString().length == 12)
+        return LocalDateTime.parse(version.toString(), minute).toInstant(ZoneOffset.UTC)
+    }
+
     fun checkBundle(bytes: ByteArray) {
         require(bytes.size == size && digest(bytes) == sha256)
     }
 
     fun checkInstall(now: Instant) {
+        require(minAppBuild <= nativeCompatBuild)
         val latest = now.plusSeconds(2 * 86400L)
         require(Instant.parse(issuedAt) <= latest && now < Instant.parse(notAfter))
-        require(version.toString().length == 12)
-        require(LocalDateTime.parse(version.toString(), minute).toInstant(ZoneOffset.UTC) <= latest)
+        require(versionDate() <= latest)
     }
 }
 
-internal class Verifier(private val bundled: Bundled, pins: Map<String, String>) {
+internal class Verifier(private val expectedBridge: String, private val expectedSchema: Int, pins: Map<String, String>) {
+    constructor(bundled: Bundled, pins: Map<String, String>) : this(bundled.bridge, bundled.schemaVersion, pins)
+
     private val keys = pins.mapValues { Ed25519Verify(Base64.getDecoder().decode(it.value)) }
 
-    fun verify(bytes: ByteArray, file: ByteArray, now: Instant): EngineManifest {
+    fun verify(bytes: ByteArray, file: ByteArray, now: Instant): EngineManifest =
+        signed(bytes, file).also { it.checkInstall(now) }
+
+    fun signed(bytes: ByteArray, file: ByteArray): EngineManifest {
         require(bytes.size <= smallLimit && file.size <= smallLimit)
         val signature = Base64.getDecoder().decode(file.decodeToString().trim())
         val signed = domain + bytes
@@ -71,10 +81,10 @@ internal class Verifier(private val bundled: Bundled, pins: Map<String, String>)
         require(Json.encodeToString(manifest).encodeToByteArray().contentEquals(bytes))
         with(manifest) {
             require(keyId in signers && format == 1 && appId == "com.drstanfield.healthroadmap")
-            require(channel == "production" && bridge == bundled.bridge && schemaVersion == bundled.schemaVersion)
-            require(minAppBuild <= nativeCompatBuild && minVersion <= version)
+            require(channel == "production" && bridge == expectedBridge && schemaVersion == expectedSchema && schemaVersion > 0)
+            require(minVersion <= version)
+            versionDate()
             require(size in 1..bundleLimit && sha256.matches(Regex("[0-9a-f]{64}")))
-            checkInstall(now)
         }
         return manifest
     }

@@ -39,9 +39,9 @@ requires. `HealthLines` reads that list and `SupplementListTest` exercises it. R
 Tink 1.7.0 (Apache 2.0, 1.73 MiB jar, already in the Gradle build tools) supplies Ed25519 on
 API 28 through 32 as well as later versions. OkHttp 4.12.0 (Apache 2.0, about 772 KiB jar)
 gives the release client its own cookie and redirect settings and a whole-call timeout.
-These are library sizes before dependencies and packaging. The check holds the file lock through
-the requests. Run it off the main thread. Only versions in the ledger count as staged, so a
-download stopped before that is fetched again.
+These are library sizes before dependencies and packaging. Run the check off the main thread.
+It fetches and verifies outside the lock, then reads the ledger again under the lock before staging.
+Only versions in the ledger count as staged, so a download stopped before that is fetched again.
 
 ## The record
 

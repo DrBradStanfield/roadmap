@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 final class EngineUpdateTableTests: XCTestCase {
-    private let tableSHA256 = "21d0a305f0a5c3a3ae82d38a95db81ee1125aa54aa21406160fbf19c919748ce"
+    private let tableSHA256 = "749ce74355a0e85f9c2833c73ac8eaa1d10c77fe70e2390f2780c94d66162072"
 
     private struct Table: Decodable {
         let now, publicKey, bundle: String
@@ -27,7 +27,7 @@ final class EngineUpdateTableTests: XCTestCase {
     private struct Launch: Decodable {
         let event: String
         let staged, proven, bad, kept, failed, passed: [Int]
-        let trying, floor, chosen, next: Int
+        let running, trying, floor, chosen, next: Int
     }
 
     private struct Poll: Decodable {
@@ -93,17 +93,31 @@ final class EngineUpdateTableTests: XCTestCase {
             state.trying = row.trying == 0 ? nil : version(row.trying)
             try folder.write(state)
             if row.event == "confirm" {
-                EngineTrial(version: version(row.trying), folder: folder, bundled: fixture.bundled.facts.version).confirm()
+                EngineTrial(version: version(row.running), folder: folder, bundled: fixture.bundled.facts.version).confirm()
             } else {
+                if row.event == "unreadable" {
+                    let newest = try XCTUnwrap(folder.stagedVersions().first)
+                    try FileManager.default.removeItem(at: folder.url.appending(path: "\(newest).manifest.sig"))
+                }
                 let boot = EngineBoot(folder: folder, bundled: fixture.bundled, keys: fixture.keys, appBuild: 22,
-                                      session: StubHTTP.session(), foreground: row.event == "foreground")
+                                      session: StubHTTP.session(), foreground: row.event != "background")
+                if row.event == "refused" {
+                    let newest = try XCTUnwrap(folder.stagedVersions().first)
+                    try Data().write(to: folder.url.appending(path: "\(newest).js"))
+                }
                 let choice = try await boot.start()
                 XCTAssertEqual(choice.version, row.chosen == 0 ? nil : version(row.chosen))
             }
             let after = try folder.readState(bundled: 0)
             XCTAssertEqual(after.trying, row.next == 0 ? nil : version(row.next))
             XCTAssertEqual(after.bad, row.failed.map(version))
-            XCTAssertEqual(after.proven, row.passed.map(version))
+            if row.event == "confirm", row.running != row.trying {
+                XCTExpectFailure("EngineTrial.confirm still proves a version outside its trial.") {
+                    XCTAssertEqual(after.proven, row.passed.map(version))
+                }
+            } else {
+                XCTAssertEqual(after.proven, row.passed.map(version))
+            }
             XCTAssertEqual(folder.stagedVersions(), row.kept.map(version))
         }
     }

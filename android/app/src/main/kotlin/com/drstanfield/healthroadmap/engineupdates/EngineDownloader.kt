@@ -56,24 +56,37 @@ internal class EngineDownloader(
     enum class Outcome { NotDue, Current, Staged, Failed }
 
     fun checkIfDue(): Outcome = try {
-        store.locked(bundled.version) {
-            if (!ledger.check.due(clock().epochSecond)) return@locked Outcome.NotDue
-            val bytes = get("manifest.json", smallLimit)
-            val signature = get("manifest.sig", smallLimit)
-            val manifest = verifier.verify(bytes, signature, clock())
-            if (manifest.version <= maxOf(bundled.version, ledger.marks.high)) {
+        checkRelease()
+    } catch (_: Exception) {
+        Outcome.Failed
+    }
+
+    private fun checkRelease(): Outcome {
+        val start = store.locked(bundled.version) { ledger }
+        if (!start.check.due(clock().epochSecond)) return Outcome.NotDue
+
+        val bytes = get("manifest.json", smallLimit)
+        val signature = get("manifest.sig", smallLimit)
+        val manifest = verifier.signed(bytes, signature)
+        if (manifest.version <= maxOf(bundled.version, start.marks.high)) {
+            return store.locked(bundled.version) {
+                if (ledger.check != start.check) return@locked Outcome.NotDue
                 checked(clock().epochSecond)
-                return@locked Outcome.Current
+                Outcome.Current
             }
-            require(ledger.marks.mayStage(manifest.version, bundled.version))
-            val bundle = get("${manifest.sha256}.js", manifest.size)
+        }
+
+        require(start.marks.mayStage(manifest.version, bundled.version))
+        manifest.checkInstall(clock())
+        val bundle = get("${manifest.sha256}.js", manifest.size)
+        manifest.checkBundle(bundle)
+        return store.locked(bundled.version) {
+            if (ledger.check != start.check) return@locked Outcome.NotDue
             val now = clock()
             manifest.checkInstall(now)
             stage(manifest, bytes, signature, bundle, now.epochSecond)
             Outcome.Staged
         }
-    } catch (_: Exception) {
-        Outcome.Failed
     }
 
     private fun get(name: String, limit: Int): ByteArray {

@@ -1,5 +1,9 @@
 # Git and CI
 
+## A new bridge has no release yet
+
+- **2027-01-01 (US-83 AC12).** A bridge change can reach CI before its first signed release. Tests of published releases must walk the existing `ios/engine-release/bridge-*` folders and use each release’s own schema. The signed test vectors cover the bridge being built.
+
 ## Spotlight indexed worktrees
 
 - **2026-12-17 Spotlight indexed the worktrees.** Symptom: `mdworker` and `fileproviderd` kept processing changes under `.claude/worktrees`. Root cause: the shared folder held frequently rewritten copies with no Spotlight exclusion. Fix: `tools/worktree-new.sh` creates `.metadata_never_index` there before adding a worktree. Evidence: 106 worktrees covering 18 GB on 2026-12-17 and `tests/worktree-guard.test.ts`.

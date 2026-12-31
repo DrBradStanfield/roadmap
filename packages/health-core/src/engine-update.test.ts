@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { expect, it } from 'vitest';
 
 const repo = join(__dirname, '../../..');
@@ -33,7 +34,7 @@ const vectors = [
   vector({ channel: 'other' }), vector({ keyId: 'daily' }), vector({ minAppBuild: 23 }),
   vector({ schemaVersion: 6 }), vector({ minVersion: version + 1 }), vector({ notAfter: now }),
   vector({ issuedAt: '2027-01-03T00:00:01Z' }), vector({ version: 202701030001 }),
-  vector({ version: 202701030000 }, true), vector({ version: 202701012400 }),
+  vector({ version: 202701030000, minVersion: version }, true), vector({ version: 202701012400 }),
   vector({ size: 0 }), vector({ size: 8388609 }), vector({ size: 8388608 }, true),
   vector({ sha256: manifest.sha256.toUpperCase() }), vector({}, false, s => s + ' '),
   vector({}, false, s => s.replace('{', '{"format":1,')), vector({}, false, s => s.replace('{', '{"extra":1,')),
@@ -48,30 +49,37 @@ const stages = [
 });
 
 // Launch versions are offsets in days from the bundled engine.
-function launch(event: string, proven: number[], trying = 0, bad: number[] = [], floor = 0) {
+function launch(event: string, proven: number[], trying = 0, bad: number[] = [], floor = 0, running = trying) {
   const staged = [4, 3, 2, 1, 0];
   let kept = staged, chosen = 0, next = trying, failed = bad, passed = proven;
-  if (event === 'confirm') {
+  if (event === 'confirm' && running === trying && trying) {
     next = 0;
     passed = [...proven, trying];
     const fallback = staged.find(v => v < trying && proven.includes(v) && !bad.includes(v));
     if (fallback) kept = staged.filter(v => v >= fallback);
-  } else {
-    if (event === 'foreground' && trying) {
+  } else if (event !== 'confirm') {
+    passed = proven.filter(v => v > 0);
+    if (event !== 'background' && trying) {
       failed = [...bad, trying];
       next = 0;
     }
     kept = staged.filter(v => v > 0 && v >= floor && !failed.includes(v));
-    chosen = kept.find(v => event === 'foreground' || proven.includes(v)) ?? 0;
+    if (event === 'refused') {
+      failed = [...failed, kept[0]];
+      kept = kept.slice(1);
+    }
+    if (event !== 'unreadable') chosen = kept.find(v => event !== 'background' || passed.includes(v)) ?? 0;
     if (chosen && !proven.includes(chosen)) next = chosen;
   }
-  return { event, staged, proven, trying, bad, floor, kept, chosen, next, failed, passed };
+  return { event, running, staged, proven, trying, bad, floor, kept, chosen, next, failed, passed };
 }
 
 const launches = [
   launch('foreground', []), launch('foreground', [3], 4), launch('background', [2], 4),
   launch('background', []), launch('foreground', [3], 0, [4], 4), launch('foreground', [4]),
-  launch('confirm', [1, 2], 3), launch('confirm', [], 2), launch('confirm', [1, 2, 3], 4, [3]),
+  launch('foreground', [0, 2], 0, [], 4), launch('background', [0, 2]),
+  launch('refused', []), launch('refused', [3, 4]), launch('unreadable', [2]),
+  launch('confirm', [], 4, [], 0, 3), launch('confirm', [1, 2], 3), launch('confirm', [], 2), launch('confirm', [1, 2, 3], 4, [3]),
 ];
 const checks = [-1, 0, 21599, 21600].map(elapsed => ({ elapsed, failed: false, due: elapsed < 0 || elapsed >= 21600 }));
 checks.push({ elapsed: 1, failed: true, due: true });
@@ -81,10 +89,18 @@ it('US-83 AC12 shares signed decisions with both phones', async () => {
   await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/engine-update-cases.json');
 });
 
-it('the current bridge release verifies with its repository pin', () => {
-  const file = (name: string) => readFileSync(join(repo, 'ios/engine-release/bridge-' + bridge, name));
+const releases = join(repo, 'ios/engine-release');
+const folders = readdirSync(releases).filter(name => /^bridge-[0-9a-f]{16}$/.test(name));
+
+it('has a signed release to check', () => expect(folders.length).toBeGreaterThan(0));
+
+it.each(folders)('%s verifies with its repository pin', folder => {
+  const file = (name: string) => readFileSync(join(releases, folder, name));
   const bytes = file('manifest.json');
   const release = JSON.parse(bytes.toString());
+  expect(release.bridge).toBe(folder.slice('bridge-'.length));
+  expect(Number.isSafeInteger(release.schemaVersion)).toBe(true);
+  expect(release.schemaVersion).toBeGreaterThan(0);
   const pins = JSON.parse(readFileSync(join(repo, 'ios/engine/signing-keys.json'), 'utf8'));
   const pin = createPublicKey({
     type: 'spki', format: 'der',
@@ -94,6 +110,9 @@ it('the current bridge release verifies with its repository pin', () => {
   const source = file(release.sha256 + '.js');
   expect(source.length).toBe(release.size);
   expect(hash(source)).toBe(release.sha256);
+  const context = vm.createContext({});
+  vm.runInContext(source.toString(), context);
+  expect(context.HealthEngine.schemaVersion).toBe(release.schemaVersion);
 });
 
 it('both ports pin the committed table', () => {

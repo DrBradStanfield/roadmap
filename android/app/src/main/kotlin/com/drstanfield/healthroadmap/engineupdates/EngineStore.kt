@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.engineupdates
 
 import android.content.Context
+import com.drstanfield.healthroadmap.record.PhoneDisk
+import com.drstanfield.healthroadmap.record.syncFolder
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
@@ -12,7 +14,7 @@ private val lock = Any()
 private val download = Regex("[0-9]+\\.(js|manifest\\.(json|sig))")
 private val diskJson = Json { encodeDefaults = true }
 
-internal class EngineStore(private val folder: File) {
+internal class EngineStore(private val folder: File, private val syncFolder: (File) -> Unit = PhoneDisk::syncFolder) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "Engine"))
 
     fun <T> locked(bundled: Long, work: Session.() -> T): T = synchronized(lock) {
@@ -35,7 +37,6 @@ internal class EngineStore(private val folder: File) {
 
         fun stage(manifest: EngineManifest, bytes: ByteArray, signature: ByteArray, bundle: ByteArray, at: Long) {
             val next = ledger.transition(Event.Stage(manifest, at), bundled).ledger
-            manifest.checkBundle(bundle)
             val version = manifest.version
             put("$version.manifest.json", bytes)
             put("$version.manifest.sig", signature)
@@ -49,7 +50,8 @@ internal class EngineStore(private val folder: File) {
             val marks = (mirror ?: Marks()).merge(saved?.marks ?: Marks(bundled))
             val state = saved?.copy(marks = marks) ?: Ledger(marks)
             for (file in checkNotNull(folder.listFiles())) {
-                if (download.matches(file.name) && file.name.substringBefore('.').toLongOrNull() !in state.staged) {
+                val orphan = download.matches(file.name) && file.name.substringBefore('.').toLongOrNull() !in state.staged
+                if (orphan || (file.name.endsWith(".tmp") && file.isFile)) {
                     Files.delete(file.toPath())
                 }
             }
@@ -90,5 +92,6 @@ internal class EngineStore(private val folder: File) {
             it.fd.sync()
         }
         Files.move(temp.toPath(), folder.resolve(name).toPath(), ATOMIC_MOVE)
+        syncFolder(folder)
     }
 }
