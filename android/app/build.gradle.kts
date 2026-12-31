@@ -17,6 +17,7 @@ android {
         applicationId = "com.drstanfield.healthroadmap"
         minSdk = 28
         targetSdk = 37
+        buildConfigField("boolean", "HEALTH_CONNECT", "false")
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -28,6 +29,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

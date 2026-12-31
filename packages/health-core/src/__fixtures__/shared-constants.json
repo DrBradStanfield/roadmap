@@ -1,5 +1,308 @@
 {
   "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts",
+  "liveDisplay": {
+    "measures": [
+      {
+        "key": "sleep",
+        "topic": "sleep",
+        "title": "Sleep",
+        "tint": "#0E8A86",
+        "unit": "min",
+        "phoneUnit": "",
+        "spokenUnit": "",
+        "decimals": 0,
+        "grouped": false
+      },
+      {
+        "key": "vo2Max",
+        "topic": "fitness",
+        "title": "VO2 max",
+        "tint": "#B35C00",
+        "unit": "mL/kg/min",
+        "spokenUnit": "millilitres per kilogram per minute",
+        "decimals": 1,
+        "grouped": false
+      },
+      {
+        "key": "restingHeartRate",
+        "topic": "fitness",
+        "title": "Resting Heart Rate",
+        "tint": "#A8323E",
+        "unit": "bpm",
+        "spokenUnit": "beats per minute",
+        "decimals": 0,
+        "grouped": false
+      },
+      {
+        "key": "steps",
+        "topic": "fitness",
+        "title": "Steps",
+        "tint": "#D9480F",
+        "unit": "steps",
+        "spokenUnit": "steps",
+        "decimals": 0,
+        "grouped": true
+      }
+    ],
+    "hour": "hr",
+    "minute": "min",
+    "ranges": [
+      {
+        "range": "D",
+        "spoken": "Day"
+      },
+      {
+        "range": "W",
+        "spoken": "Week"
+      },
+      {
+        "range": "M",
+        "spoken": "Month"
+      }
+    ],
+    "nightHour": 18,
+    "trendDays": 30,
+    "trendMinimum": 2,
+    "trendFallback": 7,
+    "summaries": {
+      "total": {
+        "operation": "sum",
+        "include": "present"
+      },
+      "average": {
+        "operation": "mean",
+        "include": "present"
+      },
+      "asleep": {
+        "operation": "mean",
+        "include": "positive"
+      }
+    },
+    "stages": {
+      "light": "asleep",
+      "deep": "asleep",
+      "rem": "asleep",
+      "sleeping": "asleep",
+      "awake": "awake",
+      "awakeInBed": "awake"
+    },
+    "words": {
+      "connect": "Connect Health Connect",
+      "sleep": "See your nightly sleep here, from Health Connect.",
+      "fitness": "See your resting heart rate, VO2 max and steps here, from Health Connect.",
+      "permission": "Choose which readings this app can see.",
+      "disclosure": "From Health Connect. Shown on this phone only. We don’t save these readings or send them anywhere.",
+      "install": "Install Health Connect",
+      "update": "Update Health Connect",
+      "unavailable": "Health Connect isn’t available on this phone.",
+      "reading": "Reading Health Connect…",
+      "empty": "No readings found in Health Connect.",
+      "emptyRange": "No {metric} data in Health Connect for this time.",
+      "denied": "Access is off. You can change it in Health Connect.",
+      "failure": "Couldn’t read Health Connect. Try again.",
+      "history": "This app can read back to 30 days before you first gave it access.",
+      "erase": "Deleting your record won’t delete readings in Health Connect.",
+      "light": "Light",
+      "session": "Sleep session",
+      "unknown": "Unknown",
+      "awake": "Awake",
+      "rem": "REM",
+      "deep": "Deep",
+      "asleep": "Asleep",
+      "total": "Total",
+      "average": "Average",
+      "timeAsleep": "Time Asleep",
+      "averageAsleep": "Avg. Time Asleep",
+      "before": "Night before",
+      "after": "Night after",
+      "stages": "Sleep stages"
+    }
+  },
+  "liveCases": {
+    "nights": [
+      {
+        "instant": "2026-03-08T21:59:59Z",
+        "zone": "America/New_York",
+        "expected": "2026-03-08",
+        "result": "2026-03-08"
+      },
+      {
+        "instant": "2026-03-08T22:00:00Z",
+        "zone": "America/New_York",
+        "expected": "2026-03-09",
+        "result": "2026-03-09"
+      },
+      {
+        "instant": "2026-03-08T22:00:00Z",
+        "zone": "America/Los_Angeles",
+        "expected": "2026-03-08",
+        "result": "2026-03-08"
+      },
+      {
+        "instant": "2026-11-01T23:00:00Z",
+        "zone": "America/New_York",
+        "expected": "2026-11-02",
+        "result": "2026-11-02"
+      },
+      {
+        "instant": "2026-12-31T18:00:00Z",
+        "zone": "UTC",
+        "expected": "2027-01-01",
+        "result": "2027-01-01"
+      },
+      {
+        "instant": "2027-01-01T00:00:00Z",
+        "zone": "UTC",
+        "expected": "2027-01-01",
+        "result": "2027-01-01"
+      }
+    ],
+    "overlaps": [
+      {
+        "intervals": [],
+        "seconds": 0
+      },
+      {
+        "intervals": [
+          [
+            4,
+            7
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            7,
+            8
+          ],
+          [
+            9,
+            10
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            6,
+            2
+          ]
+        ],
+        "seconds": 8
+      },
+      {
+        "intervals": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            3
+          ]
+        ],
+        "seconds": 2
+      }
+    ],
+    "summaries": [
+      {
+        "values": [],
+        "total": null,
+        "average": null,
+        "asleep": null
+      },
+      {
+        "values": [
+          null
+        ],
+        "total": null,
+        "average": null,
+        "asleep": null
+      },
+      {
+        "values": [
+          0
+        ],
+        "total": 0,
+        "average": 0,
+        "asleep": null
+      },
+      {
+        "values": [
+          0,
+          null,
+          2,
+          4
+        ],
+        "total": 6,
+        "average": 2,
+        "asleep": 3
+      },
+      {
+        "values": [
+          1,
+          null,
+          2
+        ],
+        "total": 3,
+        "average": 1.5,
+        "asleep": 1.5
+      }
+    ],
+    "trends": [
+      {
+        "days": [],
+        "selected": []
+      },
+      {
+        "days": [
+          0
+        ],
+        "selected": [
+          0
+        ]
+      },
+      {
+        "days": [
+          31,
+          30,
+          29,
+          0
+        ],
+        "selected": [
+          29,
+          0
+        ]
+      },
+      {
+        "days": [
+          50,
+          49,
+          48,
+          47,
+          46,
+          45,
+          44,
+          30,
+          0
+        ],
+        "selected": [
+          48,
+          47,
+          46,
+          45,
+          44,
+          30,
+          0
+        ]
+      }
+    ]
+  },
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
