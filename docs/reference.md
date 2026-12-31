@@ -66,7 +66,7 @@ Stored values are **never mutated**. The file's `measurements`/`labValues` array
   - `lab_import`: LLM-extracted, not edited
   - `lab_import_edited`: LLM-extracted then user-corrected at review time
   - `manual_correction`: appended by a client-side correction
-  - `apple_health`, `fitbit`: future HealthKit-style imports
+  - `apple_health`, `health_connect`, `fitbit` identify Apple Health, Health Connect and Fitbit measurements. Each store has its own external ids.
   - `health_records`: a lab result a clinic sent to Apple Health Records (US-72, `health-records-import.ts`); `externalId` is `source|Observation|fhirId#version`, a version marker's `source|Observation|fhirId#version|m`
 
 **Correction flow (the only path that flips a row's status):**

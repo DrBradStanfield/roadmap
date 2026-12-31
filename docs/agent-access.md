@@ -70,8 +70,8 @@ document has `fileRef: ""`.
      the plan does not read. Records written before US-66 held core tests in `measurements`;
      the app moves them on load, and moves any you write there too.
    - Within a slot, at most one row has `status: "active"`. That is the slot's value.
-     If several are active, a `measurements` row whose `source` is neither `apple_health` nor
-     `fitbit` wins over one whose is, except an imported blood pressure with systolic 180 or more or
+     If several are active, a `measurements` row from outside `apple_health`, `health_connect` (Health Connect)
+     and `fitbit` wins over a reading from those stores, except an imported blood pressure with systolic 180 or more or
      diastolic 120 or more that no such row corrects. It counts only as a pair: both halves with the
      same `source`, the same `createdAt` and the same `recordedAt`. Otherwise the newest `createdAt`
      wins (larger `id` breaks a tie). A
@@ -165,7 +165,7 @@ someone's medical history, or lose their data at the next device sync.
    reminder preference) means setting that row's `updatedAt` to now and leaving its
    `lamport` exactly as you found it, or absent.
    An `externalId` (on a measurement, or on a lab value from Apple Health Records,
-   `source: "health_records"`, US-72) is the app's dedup key: leave it as you found it,
+   `source: "health_records"`, US-72) identifies a reading within its source: leave it as you found it,
    and never write one on a row you add.
 8. **Units.** `measurements[].value` is the SI canonical unit, kg, cm, mmHg. A core blood
    test's lab row carries its SI canonical `value` and `unit` string: `mmol/mol` for HbA1c,
