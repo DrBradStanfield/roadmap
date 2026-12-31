@@ -1,7 +1,7 @@
 import Foundation
 
 /// Never parse the engine's state in Swift so no number is rewritten.
-/// `fits: true` tells the engine that this app draws the FIT row. An older engine ignores it.
+/// `fits: true` tells the engine that this app draws the FIT row, and `letters: true` a letter's. An older engine ignores both.
 enum UploadDoors {
     struct Refusal: Sendable, Equatable, Error {
         let reason: RefusalReason?
@@ -33,7 +33,7 @@ extension HealthEngine {
 
     func uploadStep(state: String, event: String, record: String, deviceId: String) throws -> UploadDoors.Answer<UploadStep>? {
         let text: String
-        switch try UploadDoors.answer({ try doorUploadStepJson(stateJson: state, eventJson: event, recordJson: record, deviceId: deviceId, fits: true) }) {
+        switch try UploadDoors.answer({ try doorUploadStepJson(stateJson: state, eventJson: event, recordJson: record, deviceId: deviceId, fits: true, letters: true) }) {
         case .answered(let answered)?: text = answered
         case .refused(let refusal)?: return .refused(refusal)
         case nil: return nil
@@ -45,7 +45,7 @@ extension HealthEngine {
 
     func uploadView(state: String, record: String, now: Date, cloudConnected: Bool, deviceId: String) throws -> UploadDoors.Answer<String>? {
         try UploadDoors.answer { try doorUploadViewJson(stateJson: state, recordJson: record, nowIso: now.formatted(HealthEngine.iso),
-                                                        cloudConnected: cloudConnected, deviceId: deviceId, fits: true) }
+                                                        cloudConnected: cloudConnected, deviceId: deviceId, fits: true, letters: true) }
     }
 }
 

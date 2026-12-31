@@ -11,11 +11,11 @@ const KEEP_ALIVE_MS = 15_000;
 export async function appLabRead(request: Request, store?: KeyStore, places?: ReadPlaces): Promise<Response> {
   // A refusal for a full server comes before the stream, so the phone sees a 503 and offers Try again.
   const gate = await labGate(request, 'lab-read', store, places);
-  return gate instanceof Response ? gate : stream(gate);
+  return gate instanceof Response ? gate : streamLabRead(gate);
 }
 
 // The final NDJSON line carries the /lab-import status and body. Blank lines are keep-alives.
-function stream(gate: AcceptedLab): Response {
+export function streamLabRead(gate: AcceptedLab): Response {
   let keepAlive: ReturnType<typeof setInterval> | undefined;
   const body = new ReadableStream<Uint8Array>({
     start(controller) {

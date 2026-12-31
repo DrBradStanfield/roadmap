@@ -176,6 +176,7 @@ const LEFT_OUT: Partial<Record<Case['door'], string>> = {
   cloudClose: 'needs an open cloud', cloudErase: 'needs an open cloud', cloudEraseHeld: 'needs an open cloud', cloudFlush: 'needs an open cloud',
   cloudHidden: 'needs an open cloud', cloudOnline: 'needs an open cloud', cloudRefresh: 'needs an open cloud', cloudVisible: 'needs an open cloud',
   cloudOpen: 'EngineCloudTest', documentOriginal: 'EngineCloudTest', appleHealthDaysJson: 'needs an open cloud',
+  cloudStepJson: 'CloudStepTest', placeName: 'the host calls it as it opens',
   inboxStart: 'needs an open cloud', inboxRunJson: 'needs an open cloud',
   removeValueJson: 'an edit', moveTestJson: 'an edit', medicineSheetSaveJson: 'an edit',
   medicationImportJson: 'an edit', medicationReviewSaveJson: 'an edit',

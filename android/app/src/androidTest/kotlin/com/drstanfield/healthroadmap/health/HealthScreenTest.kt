@@ -71,7 +71,7 @@ class HealthScreenTest {
         val weight = hasContentDescription("Weight,", substring = true)
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
-        stage.waitUntil(WAIT) { stage.onAllNodesWithText("Loading").fetchSemanticsNodes().isEmpty() && stage.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).fetchSemanticsNodes().size == 1 }
+        stage.waitUntil(WAIT) { (stage.activity.model.state.value.pages.lastOrNull() as? Page.Measure)?.read is Load.Shown && stage.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).fetchSemanticsNodes().size == 1 }
         val items = read.tiles.size + read.guides.size + 3 + if (read.due == null) 0 else 1
         val page = stage.scrollThrough(MEASURE_LIST, items)
         for (words in read.tiles.map { it.label } + read.guides.map { it.words } + "Unit") assertTrue(words, words in page)

@@ -816,7 +816,8 @@ medicine edits through `saveRecordMedication`.
   the copy it read. With the flag a lift that fails stops the open, since the session's own open
   would merge a pending phone copy unchecked. A refusal is a cloud reason (`different-record`), not a
   new state: `CloudSync.open` removes the provider file, then sends `keepFailed`, whose row ends at
-  phone. `run` hands the refusal back so `connect` throws it into the alerts already there.
+  phone. `run` hands the refusal back so `connect` throws it into the alerts already there. Its words
+  come from the engine: `message`, and `switchMessage` for a refused switch (2027-01-01).
   PR 2 (2026-11-12, US-25 AC16e): "an erase is running" has one source, `DataEraser.phase`.
   CloudSync's own `erasing` flag is gone; it was set only during the cloud erase's engine call,
   so a phone-only erase left Connect live (a first connect could lift a half-erased record) and a
@@ -2728,7 +2729,9 @@ app" (Brad 2026-11-23). Pinned by
   it can draw it, or an installed app would save a tick its person never saw. The four upload doors take `fits`, listed as
   `optionalArgs` in `bridge-optional.json`. Left out, a state or event holding a FIT choice is refused as before. The
   usage door and the Inbox read a finished review leniently, or the Inbox would offer a saved file again. An older engine
-  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. No new door, bridge id
+  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. A letter's screening row
+  (AC33, 2027-01-01) has its own argument, `letters`, because installed apps already send `fits` and draw no such row;
+  Save writes only `reviewedLetters`, and the row reuses the FIT row's type and views. No new door, bridge id
   unchanged. The four methods and the row's types are generated into `EngineUpload.swift`.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
@@ -2827,6 +2830,9 @@ app" (Brad 2026-11-23). Pinned by
   The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
+- **Android's two doors (2027-01-01, US-83 AC6), both optional, so the bridge id stays.** `cloudStepJson` steps health-core's `cloud-connection.ts` and
+  `cloud-leave.ts` for Kotlin, which keeps the state as text. The iPhone keeps its hand ports, because a tap must claim there in the same turn.
+  `placeName` says what the engine's own sentences call the device (`place.ts`); the iPhone never calls it, so its words are unchanged.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. JavaScript keeps the step's state as text. The generated readers treat effects as an open union (AC76). Swift skips an unknown tag. A malformed known effect fails the step.
   US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
@@ -2866,8 +2872,8 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   engine's. `SuggestedSupplementsTests` replays health-core's `supplement-list-cases.json` through the bundled engine,
   so the rule is checked, never copied. Swift holds only the controls' own words (VoiceOver's "Ticked", the hints).
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
-  edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
-  it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
+  edit: a product with its name and no dose; a general row with the add list's dose for its key; a stopped entry as
+  it was, the one the engine's `stoppedKey` names, which may be one added by typing its name (US-80 AC31); an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
   One tick at a time through `SheetSave.State`, the one mode the section has; a rename holds no tick back. Both go through
   `RecordStore.apply(inTurn:)`, which works the edit out at its turn in the store's queue, a rename's search included, so
   the last change wins (US-80 AC28). Source links in an opened row leave room for the floating Close through the
@@ -2915,6 +2921,18 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   the screen, `FloatingClose` draws a Close just above the tab bar. `OpenProducts` holds which cards are open and
   where each one's title and foot are (`SupplementPieces.swift`); MyDataView gives it the list's visible bounds.
   Chosen over a pinned section header because the list's rows share one section.
+
+### D22 · The app switcher shows a plain cover (Brad, 2027-01-01, US-25 AC88)
+
+`SwitcherCover` lays a plain window over the app while its scene is inactive or in the background. Three choices:
+
+- **A window, not a SwiftUI overlay.** An overlay on the root lies under sheets. The window is above alerts and is never
+  the key window, so the box being typed in keeps its text and its cursor.
+- **UIScene's notifications, not `scenePhase`.** They arrive before iOS takes its picture, and the window is up as they return.
+- **iOS's own pop-ups.** One the app asks for makes the scene inactive with the app still behind it. The code that asks
+  wraps the request in `expectingPrompt` (notifications, the cloud sign-in) or sends `promptAsked` (the camera's first use),
+  and the app stays in view until it goes to the background. A new request of this kind needs the same wrap, or the cover
+  shows behind its pop-up. Sheets that iOS draws inside the app, such as the file picker, leave the scene active.
 
 ## Phases
 

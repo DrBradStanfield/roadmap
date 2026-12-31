@@ -887,7 +887,7 @@ REVOKE EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, b
 GRANT EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, boolean) TO service_role;
 NOTIFY pgrst, 'reload schema';
 
--- ===== Android chat keys (US-84) =====
+-- ===== Android signing keys (US-84) =====
 CREATE TABLE IF NOT EXISTS android_attest_keys (
   key_id text PRIMARY KEY,
   public_key text NOT NULL,
@@ -896,11 +896,13 @@ CREATE TABLE IF NOT EXISTS android_attest_keys (
 );
 ALTER TABLE android_attest_keys ADD COLUMN IF NOT EXISTS use_day date;
 ALTER TABLE android_attest_keys ADD COLUMN IF NOT EXISTS chat_uses integer NOT NULL DEFAULT 0;
+ALTER TABLE android_attest_keys ADD COLUMN IF NOT EXISTS lab_uses integer NOT NULL DEFAULT 0;
 ALTER TABLE android_attest_keys ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON android_attest_keys FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON android_attest_keys TO service_role;
 
-CREATE OR REPLACE FUNCTION android_attest_use(p_key_id text, p_count bigint, p_cap integer)
+DROP FUNCTION IF EXISTS android_attest_use(text, bigint, integer);
+CREATE OR REPLACE FUNCTION android_attest_use(p_key_id text, p_count bigint, p_cap integer, p_kind text DEFAULT 'chat')
 RETURNS text
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
@@ -916,15 +918,21 @@ BEGIN
     RETURN 'stale';
   END IF;
   today := (clock_timestamp() AT TIME ZONE 'utc')::date;
-  used := CASE WHEN r.use_day = today THEN r.chat_uses ELSE 0 END;
+  IF p_kind IS NULL OR p_kind NOT IN ('chat', 'lab') THEN RETURN 'unknown'; END IF;
+  IF r.use_day IS DISTINCT FROM today THEN
+    r.chat_uses := 0;
+    r.lab_uses := 0;
+  END IF;
+  used := CASE WHEN p_kind = 'chat' THEN r.chat_uses ELSE r.lab_uses END;
   UPDATE android_attest_keys SET sign_count = p_count, use_day = today,
-    chat_uses = used + CASE WHEN used < p_cap THEN 1 ELSE 0 END
+    chat_uses = r.chat_uses + CASE WHEN p_kind = 'chat' AND used < p_cap THEN 1 ELSE 0 END,
+    lab_uses = r.lab_uses + CASE WHEN p_kind = 'lab' AND used < p_cap THEN 1 ELSE 0 END
     WHERE key_id = p_key_id;
   RETURN CASE WHEN used < p_cap THEN 'ok' ELSE 'limit' END;
 END;
 $$;
-REVOKE ALL ON FUNCTION android_attest_use(text, bigint, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION android_attest_use(text, bigint, integer) TO service_role;
+REVOKE ALL ON FUNCTION android_attest_use(text, bigint, integer, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION android_attest_use(text, bigint, integer, text) TO service_role;
 NOTIFY pgrst, 'reload schema';
 
 -- ===== Lock down SECURITY DEFINER functions (2026-10-21) =====

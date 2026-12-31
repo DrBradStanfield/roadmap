@@ -15,7 +15,7 @@ import type { UploadEffect, UploadEvent, UploadState } from './upload-flow';
 
 const text = z.string();
 export const maybeText = z.nullable(z.string());
-const count = z.number().check(z.int(), z.nonnegative());
+export const count = z.number().check(z.int(), z.nonnegative());
 export const platform = z.enum(['web', 'phone']);
 const reader = z.optional(z.enum(UPLOAD_READERS));
 const comparator = z.optional(z.enum(COMPARATORS));
@@ -23,15 +23,15 @@ const day = { recordedAt: z.optional(text), printedMonth: z.optional(text) };
 const confidence = z.enum(['high', 'medium', 'low']);
 
 // The server may add fields. Keep them, but validate every field the review, plan or save reads.
-const VALUE = z.object({
+export const VALUE = z.object({
   metric: text, valueSI: z.number(), displayValue: z.number(), displayUnit: text, displaySystem: z.enum(UNIT_SYSTEMS),
   confidence, question: z.optional(text), printedName: z.optional(text), ...day, unitGuessed: z.optional(z.literal(true)), comparator,
 });
-const ADDITIONAL = z.object({
+export const ADDITIONAL = z.object({
   name: text, value: z.number(), unit: text, referenceLow: z.optional(z.nullable(z.number())), referenceHigh: z.optional(z.nullable(z.number())),
   printedName: z.optional(text), ...day, comparator, confidence: z.optional(confidence), question: z.optional(text),
 });
-const REFUSED = z.object({ metric: text, value: z.number(), unit: text, reason: text, ...day });
+export const REFUSED = z.object({ metric: text, value: z.number(), unit: text, reason: text, ...day });
 const DOCUMENT = z.object({
   classification: text, title: text, documentDate: maybeText, contentMarkdown: text, summary: z.optional(text), metadata: z.record(z.string(), z.unknown()),
 });
@@ -92,7 +92,7 @@ const file = strict({
 const pick = { inbox: z.optional(strict({ account: text, erase: text })), platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
 const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boolean() })));
-const reviewedFits = z.optional(z.array(text));
+const reviewedFits = z.optional(z.array(text)), reviewedLetters = reviewedFits;
 export const REFUSED_CODE_KEYS: ReadonlySet<string> = new Set<string>([...LAB_CATALOG.map((e) => e.key), ...METRIC_TYPES]);
 const outcome = strict({
   values: count, documents: count, archived: count, unstored: z.optional(count), unconfirmed: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count), labScreenings: z.optional(count),
@@ -108,7 +108,7 @@ export const UPLOAD_STATE = z.discriminatedUnion('phase', [
   strict({ phase: z.literal('choosing'), platform, reader, run: count }),
   strict({ phase: z.literal('consent'), ...pick }),
   strict({ phase: z.literal('open'), ...pick }),
-  strict({ phase: z.literal('saving'), ...pick, attempt: count, reviewed, reviewedFits, erase: z.optional(text) }),
+  strict({ phase: z.literal('saving'), ...pick, attempt: count, reviewed, reviewedFits, reviewedLetters, erase: z.optional(text) }),
   strict({ phase: z.literal('saveFailed'), ...pick, attempt: count, message: text }),
   strict({ phase: z.literal('done'), ...pick, outcome }),
   strict({ phase: z.literal('failed'), ...pick, refused: z.nullable(runRefusal) }),
@@ -142,7 +142,7 @@ export const UPLOAD_EVENTS = {
   stop: strict({ type: z.literal('stop') }),
   chose: strict({ type: z.literal('chose'), id: text, change, now: text }),
   replacesLost: strict({ type: z.literal('replacesLost'), lost: z.array(strict({ id: text, ref: text })) }),
-  saveStarted: strict({ type: z.literal('saveStarted'), reviewed, reviewedFits, erase: z.optional(text) }),
+  saveStarted: strict({ type: z.literal('saveStarted'), reviewed, reviewedFits, reviewedLetters, erase: z.optional(text) }),
   saved: strict({ type: z.literal('saved'), run: count, attempt: count, outcome }),
   saveFailed: strict({ type: z.literal('saveFailed'), run: count, attempt: count, message: text }),
   close: strict({ type: z.literal('close') }),

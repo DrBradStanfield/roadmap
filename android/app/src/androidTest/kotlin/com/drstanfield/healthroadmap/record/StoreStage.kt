@@ -54,6 +54,10 @@ internal class CountingDisk : Disk by PhoneDisk {
     var choicesFail = false
     var markFails = false
     var chatFails = false
+    var tokensFail = false
+
+    /** Neither kept nor removed. */
+    var attemptFails = false
 
     /** RecordFile answers for its own failures, so this makes one escape it, once a record is in place. */
     var throwsAfterRecord = false
@@ -70,7 +74,10 @@ internal class CountingDisk : Disk by PhoneDisk {
 
     override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC)
         else if (markFails && file.name == ".first-run.tmp") throw ErrnoException("open", OsConstants.EIO)
+        else if (tokensFail && file.name == ".sync-tokens.tmp" || attemptFails && file.name == ".sync-attempt.tmp") throw ErrnoException("open", OsConstants.EIO)
         else if (choicesFail && file.name == ".unit-choices.json.tmp") throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.create(file)
+
+    override fun remove(file: File) = if (attemptFails && file.name == "sync-attempt") throw ErrnoException("remove", OsConstants.EIO) else PhoneDisk.remove(file)
 
     override fun lock(file: File): Closeable {
         otherWriter()

@@ -44,6 +44,8 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         }
     }
 
+    suspend fun welcomeUnits() = store.questions.welcomeUnits()
+
     fun send(event: FirstRunEvent) {
         val (next, effect) = transition(state, event)
         state = next

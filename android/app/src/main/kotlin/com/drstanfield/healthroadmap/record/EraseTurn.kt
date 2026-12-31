@@ -23,6 +23,7 @@ internal class EraseTurn(
     private val file: RecordFile,
     private val engine: EngineClient,
     private val draw: suspend (String) -> OpenRecord?,
+    private val clearReminders: () -> Boolean,
     private val newRecord: suspend () -> String?,
 ) {
     /** `units` are the ones the person has now, which outlive the erase. */
@@ -59,7 +60,7 @@ internal class EraseTurn(
         val marked = file.firstRunUnderWay()
         val choices = file.unitChoices()
         val ready = (marked || file.beginFirstRun()) && file.keepUnitChoices("{}")
-        val result = if (ready) written(next.text, over, history) else null
+        val result = if (ready && clearReminders()) written(next.text, over, history) else null
         val cleared = file.finishChatErase()
         if (result == RecordResult.Saved) return Erased(if (cleared) Deleted else EraseOutcome.ChatPending, next)
         if (result == RecordResult.WrittenNotConfirmed) return Erased(if (cleared) NotConfirmed else EraseOutcome.BothPending, next)

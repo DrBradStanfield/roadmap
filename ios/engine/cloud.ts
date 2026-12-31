@@ -6,7 +6,7 @@ import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
 import type { RefreshReason } from '../../packages/health-core/src/refresh-pause';
 import { ERASE_UNREACHABLE, RecordSession, saveRecordInto } from '../../packages/health-core/src/record-session';
-import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/record-transfer';
+import { copyCloudDown, type JoinRule, liftDeviceCopy } from '../../packages/health-core/src/record-transfer';
 import type { FileReminderOptIn, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { toCancel } from '../../packages/health-core/src/reminder-rows';
 import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
@@ -16,6 +16,7 @@ import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-ed
 import { eraseResult, type CloudChatStep } from './erase-result';
 import { certainlyRefused, eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
+import { ThisPhone } from './place';
 import { checkArgs } from './contract';
 import { inboxChanged, closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
 
@@ -127,7 +128,7 @@ function keepPhoneCopy(at: Open): void {
   void saveRecordInto(at.phone, at.session.file, { deviceId: at.host.deviceId(), now: new Date().toISOString() }).catch(() => {});
 }
 
-export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean, sameRecordOnly?: boolean): Promise<string> {
+export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean, sameRecordOnly?: boolean, joinRule?: JoinRule): Promise<string> {
   checkArgs('cloudOpen', arguments);
   // Take the id before any await so the latest call wins.
   const id = ++latest;
@@ -153,11 +154,12 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
     return failure;
   };
   if (firstConnect) {
+    const rule = joinRule ?? (sameRecordOnly ? 'same-record' : 'merge');
     try {
-      await liftDeviceCopy(host, { sameRecordOnly });
+      await liftDeviceCopy(host, rule);
     } catch (error) {
       // The session below merges a pending phone copy without checking whose record it is.
-      if (sameRecordOnly) throw openFailure(error);
+      if (rule !== 'merge') throw openFailure(error);
     }
     if (superseded()) {
       end(host.store);
@@ -200,7 +202,7 @@ export function commit(at: Open, next: RoadmapFile, erase: string, nowIso: strin
   try {
     at.phone.mergeNow(next, { deviceId: at.host.deviceId(), now: nowIso });
   } catch (error) {
-    return refuse('phone-write', `This iPhone could not save it, so nothing changed. ${(error as Error).message}`);
+    return refuse('phone-write', `${ThisPhone()} could not save it, so nothing changed. ${(error as Error).message}`);
   }
   at.session.edit(() => next, erase);
   at.unflushed += 1;

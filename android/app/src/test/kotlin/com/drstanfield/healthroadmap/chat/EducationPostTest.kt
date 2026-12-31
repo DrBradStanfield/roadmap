@@ -50,6 +50,10 @@ class EducationPostTest {
         exchange(timeoutMillis = 500) { call, _ ->
             assertEquals(failed("timeout"), call.await())
         }
+        exchange(timeoutMillis = 500) { call, _ ->
+            sendPart()
+            assertEquals(failed("timeout"), call.await())
+        }
         exchange { call, _ ->
             close()
             assertEquals(failed("network"), call.await())

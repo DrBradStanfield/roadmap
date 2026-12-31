@@ -319,6 +319,7 @@ class ChatLineTest {
     @Test fun onlyOneShotEducationPosts() {
         assertFalse(EducationPost.client.followRedirects)
         assertFalse(EducationPost.client.followSslRedirects)
+        assertTrue("another address may be tried before anything is sent", EducationPost.client.retryOnConnectionFailure)
         val bytes = "😀".toByteArray()
         for (route in Route.entries) {
             val request = EducationPost.request(route, bytes, emptyMap())
