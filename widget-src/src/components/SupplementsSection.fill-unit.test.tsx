@@ -34,7 +34,7 @@ function type(text: string, paste = false) {
 const ENDS = { leave: () => { act(() => box().blur()); wait(); }, Enter: () => { fireEvent.keyDown(box(), { key: 'Enter' }); wait(); } };
 
 it.each<[string, number, string]>([
-  ['400 mg', 400, 'mg'], ['400mg', 400, 'mg'], ['400 MG.', 400, 'mg'], ['2,5 mcg', 2.5, 'mcg'], ['5 g', 5, 'g'], ['1000 iu', 1000, 'IU'], ['1 capsule', 1, 'capsules'], ['2 caps', 2, 'capsules'], ['2 scoops', 2, 'scoop'], ['7 mg', 7, 'mg'], ['2 tablets', 2, 'tablets'], ['3 ml', 3, 'mL'], ['5 billion CFU', 5, 'billion CFU'],
+  ['400 mg', 400, 'mg'], ['400mg', 400, 'mg'], ['400 MG.', 400, 'mg'], ['2,5 mcg', 2.5, 'mcg'], ['400 \u00b5g', 400, 'mcg'], ['400 \u03bcg', 400, 'mcg'], ['400ug', 400, 'mcg'], ['5 g', 5, 'g'], ['1000 iu', 1000, 'IU'], ['1 capsule', 1, 'capsules'], ['2 caps', 2, 'capsules'], ['2 scoops', 2, 'scoop'], ['7 mg', 7, 'mg'], ['2 tablets', 2, 'tablets'], ['3 ml', 3, 'mL'], ['5 billion CFU', 5, 'billion CFU'],
 ])('"%s" saves %s and picks %s on leaving the box or Enter, not before', (text, dose, unit) => {
   for (const end of Object.values(ENDS)) for (const paste of [false, true]) {
     type(text, paste);
@@ -44,7 +44,7 @@ it.each<[string, number, string]>([
   }
 });
 
-it.each(['5 gummies', '1 pill', '5 s', '5 kg', '300 milligrams', '1,000 mg', '1.000 mg', '1 000 mg', '400 mg/day', '400 mg a day', '2 x 400 mg', '400-500 mg', '400 mg 2 capsules', '<400 mg', '0 mg', '100000 mg', '1.234 mg', 'mg'])(
+it.each(['5 gummies', '400 \u039cg', '400 \u00b5g/day', '1 pill', '5 s', '5 kg', '300 milligrams', '1,000 mg', '1.000 mg', '1 000 mg', '400 mg/day', '400 mg a day', '2 x 400 mg', '400-500 mg', '400 mg 2 capsules', '<400 mg', '0 mg', '100000 mg', '1.234 mg', 'mg'])(
   '"%s" is refused and picks no unit', (text) => {
     for (const end of Object.values(ENDS)) for (const paste of [false, true]) {
       type(text, paste);

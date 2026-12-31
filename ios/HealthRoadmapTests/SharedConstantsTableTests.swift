@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "6c1064134840c86a7777a4bad68d15cdaf22e640f7d0d521257cb7a99d46ad32"
+    static let tableSHA256 = "46faf4d1528d3de070f4136e8fb30030301be585d6f01fb6e9cb6cd18d5303bd"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -103,8 +103,20 @@ final class SharedConstantsTableTests: XCTestCase {
         XCTAssertTrue(EraseText.notWritten("Reason.", chatErased: true).hasSuffix(line))
     }
 
+    func testEntryQuestions_US83_AC5() throws {
+        let words = try XCTUnwrap(try table()["questionWords"] as? [String: String])
+        for step in OnboardingStep.questions {
+            XCTAssertEqual(step.name, words[String(describing: step)])
+        }
+        for sex in ["female", "male"] { XCTAssertEqual(MyData.sexLabel(sex), words[sex]) }
+    }
+
     func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {
         XCTAssertEqual(BloodPressureSheet.pressureOrder, try XCTUnwrap(try table()["pressureOrder"] as? String), "PRESSURE_ORDER")
+    }
+
+    func testTheTypedValueLineIsHealthCores_US25_AC13j() throws {
+        XCTAssertEqual(AppleHealthSection.typedKept, try XCTUnwrap(try table()["typedValueKept"] as? String), "TYPED_VALUE_KEPT")
     }
 
     func testTheChatLimitsAreHealthCores_US52_AC28() throws {

@@ -94,7 +94,7 @@ describe('US-03 AC13: a saved day picked in the Add form brings its reading', ()
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('the half left as it was is not rewritten: the save routes one correction, for the half that changed', async () => {
+  it('the half left as it was is not sent: the save routes one correction, and the record saves the other half beside it (US-03 AC13)', async () => {
     const { view, onSave, date, sys } = bpPage();
     fireEvent.change(date, { target: { value: DAY } });
     fireEvent.change(sys, { target: { value: '128' } });

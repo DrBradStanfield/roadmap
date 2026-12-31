@@ -14,7 +14,6 @@ export interface BlockRules {
   lineBreaks: 'any' | 'lf';
   /** Trimming spaces and tabs lets indented bullets count and leaves bare markers as text. */
   trimLines: boolean;
-  /** Join consecutive plain lines with "\n". */
   joinParagraphs: boolean;
   /** On iPhone a lone "|" is text and "||" is a separator. Both are one-cell rows on the web.
    *  Separators allow any whitespace on the web, only ordinary spaces on iPhone. */

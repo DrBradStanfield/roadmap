@@ -1,32 +1,5 @@
-/**
- * Google Drive v3, as `fetch` calls and nothing else — plus the adapter the
- * hosted MCP server drives (US-32 Phase 2, design §7 "Drive").
- *
- * Two callers must agree byte for byte about WHICH file the record is: the
- * browser adapter (`widget-src/src/storage/drive.ts`) and this server. Drive
- * has no app folder, so "the record" is a name inside a folder we created, and
- * a server that discovered it differently would happily write a second record
- * beside the user's. So folder and file discovery live here, once, and both
- * adapters call it.
- *
- * SCOPE: `drive.file` only — the app sees the files it created and nothing else
- * of the user's Drive.
- *
- * CONCURRENCY — the whole reason this file has an adapter and `dropbox-rest.ts`
- * does not. Drive v3 removed `etag`, so there is no conditional write. Design
- * §7 specifies the substitute and `DriveAdapter.write` implements it:
- *   1. read with `fields=version`,
- *   2. re-fetch `version` immediately before the upload, and raise
- *      `ConflictError` if it moved,
- *   3. after writing, re-read and assert every row id survived — that step is
- *      `SyncManager.verifyAfterWrite`, which every backend already runs,
- *   4. bounded retry — `SyncManager.save`'s existing loop.
- *
- * Residual, disclosed: step 2 is a check, not a precondition. A writer that
- * lands between the check and the upload is caught only by step 3, so on Drive
- * concurrent writers are durable-by-retry rather than serialised. The browser
- * adapter (`widget-src/src/storage/drive.ts`) runs the same steps 1 and 2.
- */
+/** Share discovery across browser and server to avoid creating a second record. Restrict access to drive.file (US-32).
+ * Drive v3 lacks conditional writes. Compare versions before upload and verify afterward because a writer can race the check. */
 import {
   APPLE_HEALTH_FILE_NAME,
   ConflictError,
@@ -66,8 +39,6 @@ import {
 } from './drive-rest-files';
 import { discoverCopies, readDriveRecord, writeDriveRecord } from './drive-rest-record';
 
-// The file calls and the record live in drive-rest-files.ts and
-// drive-rest-record.ts (file budget); every public name stays importable here.
 export {
   DRIVE_API,
   DRIVE_FOLDER_MIME,
@@ -90,17 +61,8 @@ export {
 } from './drive-rest-files';
 export { readDriveRecord, writeDriveRecord } from './drive-rest-record';
 
-/**
- * One connection's Drive folder, for the life of one request. The access token
- * is minted from the sealed refresh token and dies with the call; the id caches
- * live on the instance, so they die with it too — there is no per-user
- * anything to cache in, by design (§1).
- *
- * Documents (the uploaded PDFs) are deliberately unreachable: the hosted write
- * surface is append-only clinical values and nothing else. Only a caller that
- * passes `{ documents: 'write' }` (the iPhone app's own save) can read or
- * write one; the hosted server never does.
- */
+/** Scope token and id caches to one request to avoid retaining user state.
+ * Only the phone may enable document writes. Hosted calls must never read or write originals. */
 export class DriveAdapter implements StorageAdapter {
   readonly id = 'google-drive' as const;
   readonly label = PROVIDER;
@@ -120,17 +82,7 @@ export class DriveAdapter implements StorageAdapter {
     private readonly recordIds = new Set<string>(),
   ) {}
 
-  /**
-   * Step 1: read the version FIRST, then the bytes it belongs to.
-   *
-   * The order is the whole point. A writer landing DURING the download would,
-   * with the version read afterwards, hand back their new version number
-   * attached to our old bytes — and the pre-upload check in `write` would then
-   * find nothing moved, pass, and drop their row with `attempts: 0` and no
-   * error anywhere. Reading the version first makes the pair pessimistic
-   * instead: worst case the version is stale, the check conflicts, and the
-   * save retries. A wasted round trip beats a silent lost update.
-   */
+  /** Read the version before downloading. Otherwise a concurrent write can pair new version metadata with stale bytes and bypass the conflict check. */
   async read(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     if (fileName === ROADMAP_FILE_NAME) return readDriveRecord(this.accessToken, this.recordIds, signal);
     const fileId = await this.findFile(fileName, signal);
@@ -228,7 +180,7 @@ export class DriveAdapter implements StorageAdapter {
   private docTarget(ref: string, verb: 'read' | 'write', signal?: AbortSignal): { name: string; parentId: () => Promise<string> } {
     if (this.options.documents !== 'write') throw new StorageError(`The hosted server does not ${verb} uploaded documents.`, undefined, undefined, undefined, undefined, 'refused');
     const { folder, name } = splitDocumentRef(ref);
-    return { name, parentId: () => untilAborted(PROVIDER, this.documentFolder(folder), signal) }; // ends the wait, not the shared lookup: lead A1-6b
+    return { name, parentId: () => untilAborted(PROVIDER, this.documentFolder(folder), signal) }; // ends the wait, not the shared lookup
   }
 
   /** Find-or-create a document's folder ('Lab results') inside the app
@@ -250,15 +202,8 @@ export class DriveAdapter implements StorageAdapter {
     return pending;
   }
 
-  /**
-   * The folder that holds the record: the browser persists its folder id and
-   * moves the record into it, so originals filed here land beside the
-   * website's, whatever the folder is called now (a renamed folder keeps its
-   * id; Codex, 2026-10-23). A record with no such parent (none yet, one left at
-   * the Drive root, a trashed parent, or a folder this app may not see) falls back
-   * to the folder found by name. Any other failure throws, so the save retries
-   * rather than filing into a fallback folder the website does not read (review R1).
-   */
+  /** Follow the record’s parent id across renames so the browser can find originals.
+   * Fall back by name only without a usable parent. Retry other failures to avoid filing in the wrong folder. */
   private async recordFolder(): Promise<string> {
     const fileId = await this.findFile(ROADMAP_FILE_NAME);
     const parents = fileId ? (await this.metadata<{ parents?: string[] }>(fileId, 'parents'))?.parents ?? [] : [];

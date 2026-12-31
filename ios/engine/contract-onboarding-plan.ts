@@ -6,7 +6,8 @@ import * as z from '../../packages/health-core/src/zod';
 const day = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
 
 export const ONBOARDING_PLAN_ASK = z.strictObject({
-  profile: z.strictObject({ sex: z.boolean(), birth: z.boolean(), height: z.boolean() }),
+  healthPage: z.optional(z.boolean()),
+  profile: z.strictObject({ sex: z.boolean(), birth: z.union([z.boolean(), z.strictObject({ year: z.int(), month: z.nullable(z.int()), today: z.string() })]), height: z.boolean() }),
   hasWeight: z.boolean(), weightDay: z.nullable(day), today: day,
   healthAsked: z.boolean(), onlyMissing: z.boolean(), fromHealth: z.array(z.enum(QUESTIONS)),
 });
@@ -14,6 +15,7 @@ export const ONBOARDING_PLAN_ASK = z.strictObject({
 const step = z.enum(PHONE_STEPS).check(z.meta({ id: 'OnboardingPlanPage' }));
 
 export const ONBOARDING_PLAN = z.object({
+  needsFlow: z.optional(z.boolean()),
   supplied: z.array(step),
   first: step,
   steps: z.array(z.object({ step, next: z.nullable(step), previous: z.nullable(step) }).check(z.meta({ id: 'OnboardingPlanStep' }))),

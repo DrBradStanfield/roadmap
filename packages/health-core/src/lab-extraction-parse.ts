@@ -160,9 +160,8 @@ const PROMOTABLE = new Set<string>(VALID_METRICS.filter(m => m !== 'creatinine')
 
 export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, mode: DocumentPromptMode): UnifiedExtractionResult {
   const isLab = parsed.classification === 'lab_report';
-  // The plan never sees a core test saved as a lab row.
-  // Promote only into a free slot with a valid unit. Never drop a row for lack of a slot.
-  // Never move a previous result with an unusable date onto the report date.
+  // The plan ignores core tests stored as lab rows. Keep the row if promotion is unsafe, and never
+  // substitute the report date for an invalid previous date.
   const reportDay = parsed.reportDate === null ? null : toDay(parsed.reportDate);
   // Drop an invalid printed month without dropping the undated value.
   const realMonth = (m?: string | null): m is string => !!m && /^\d{4}-\d{2}$/.test(m) && isCalendarDay(`${m}-01`);
