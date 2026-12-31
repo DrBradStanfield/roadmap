@@ -16,6 +16,7 @@ import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.UploadVerdict
 import com.drstanfield.healthroadmap.engine.DoorAnswer
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import java.io.File
 import java.util.zip.ZipEntry
@@ -42,7 +43,7 @@ class UploadFilesTest {
     }
     private val answer = verdicts(emptyList())
     private val rules = FileRules(answer)
-    private val files = UploadFiles(context, rules)
+    private val files = UploadCache(context, rules)
 
     @After fun clean() = files.close()
 
@@ -156,6 +157,35 @@ class UploadFilesTest {
                 }
             }
         }
+
+    @Test fun adapterListsBeforeReadingAndReleasesTheBody() = runBlocking<Unit> {
+        EngineHost.open(context.assets).use { host ->
+            val archive = zip(".hidden", "a.pdf", "other.zip")
+            val photo = files.hold("photo.jpg", "image/jpeg", false) { it.writeText("page") }
+            val held = PhoneUploads(files, EngineClient(host, ""), listOf(archive, photo))
+            val ids = held.picks.keys.toList()
+            val listing = held.list(ids.first())
+            assertEquals(listOf(".hidden", "a.pdf", "other.zip"), listing.values.map { it.name })
+            assertEquals(2, checkNotNull(files.root.list()).size)
+            val member = listing.keys.elementAt(1)
+            val source = held.file(member)
+            assertEquals(10L, source.length)
+            held.forget(member)
+            assertFalse(source.file.exists())
+            val id = ids.last()
+            assertEquals(1, held.convert(id).count)
+            val body = held.pages(id)
+            val page = JSONArray(body.file.readText()).getJSONObject(0)
+            assertEquals("image", page.getString("type"))
+            assertEquals("image/jpeg", page.getString("mimeType"))
+            assertEquals("cGFnZQ==", page.getString("content"))
+            held.dropPages(id)
+            assertFalse(body.file.exists())
+            assertFalse(photo.file.exists())
+            held.close()
+            assertFalse(files.root.exists())
+        }
+    }
 
     @Test fun requestedIndexOnlyAndDeclaredLimits() {
         val archive = Archive(zip(".a", "folder/b.pdf", "c.zip"), rules)

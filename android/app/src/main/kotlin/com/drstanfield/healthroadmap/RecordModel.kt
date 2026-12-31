@@ -32,6 +32,8 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
     private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
+    internal val uploads = if (BuildConfig.UPLOADS_ENABLED && store.reminders != null)
+        com.drstanfield.healthroadmap.upload.UploadEntry(application, store, viewModelScope, shared) else null
     val tints: RowTints = RowTints.read(shared)
     val words: QuestionWords = QuestionWords.read(shared)
 

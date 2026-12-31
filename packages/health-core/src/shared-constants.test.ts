@@ -42,6 +42,7 @@ import { LAB_TINT, LAB_TINT_DARK, MARKER_TINT, METRIC_TINT, METRIC_TINT_DARK } f
 import { categoryWords } from './plan-card-words';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
+import { UPLOAD_LABS_LABEL } from './upload-text';
 import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
@@ -402,6 +403,11 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   const { uploadConsent } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
   const swift = swiftSource('Chat/AIConsent.swift');
   const lab = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
+  const sheet = swiftSource('LabUpload/LabUploadSheet.swift');
+  expect(uploadConsent.label).toBe(UPLOAD_LABS_LABEL);
+  for (const key of ['label', 'close', 'withdraw', 'sources', 'files', 'photos', 'scan', 'failure', 'again']) {
+    expect(sheet).toContain(`"${uploadConsent[key]}"`);
+  }
   expect(uploadConsent.paragraphs).toHaveLength(5);
   expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
   expect(swift).toContain(` : "${uploadConsent.title}"`);

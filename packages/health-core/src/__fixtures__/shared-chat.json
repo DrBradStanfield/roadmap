@@ -1,5 +1,14 @@
 {
   "uploadConsent": {
+    "label": "Upload labs",
+    "close": "Close",
+    "withdraw": "Stop sharing",
+    "sources": "Where are your medical records?",
+    "files": "Files",
+    "photos": "Photos",
+    "scan": "Scan",
+    "failure": "Something went wrong, so this report was not read. Please try again.",
+    "again": "Choose another file",
     "title": "Before you upload",
     "paragraphs": [
       "When you upload a lab report, or put one in your Inbox folder, the app sends the report's text, or a picture of each page that has no text, to read the values on it.",

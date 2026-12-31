@@ -19,7 +19,10 @@ internal class AppStores {
     private val stores = mutableMapOf<Boolean, RecordStore>()
 
     fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
-        if (stores.isEmpty()) app.exports.deleteRecursively()
+        if (stores.isEmpty()) {
+            app.exports.deleteRecursively()
+            com.drstanfield.healthroadmap.upload.sweepUploads(app)
+        }
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }

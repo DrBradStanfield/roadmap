@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.upload
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -17,7 +18,7 @@ internal object UploadPicks {
     fun types(rules: FileRules) = (rules.types.values + "application/zip").distinct().toTypedArray()
 }
 
-internal fun UploadFiles.document(uri: Uri): HeldFile = reading("bytesUnreadable") {
+internal fun UploadCache.document(uri: Uri): HeldFile = reading("bytesUnreadable") {
     check(uri.scheme == "content")
     val resolver = context.contentResolver
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
@@ -38,11 +39,11 @@ internal fun UploadFiles.document(uri: Uri): HeldFile = reading("bytesUnreadable
     }
 }
 
-private fun UploadFiles.uri(file: File) =
-    FileProvider.getUriForFile(context, context.packageName + ".capture", file)
+private fun Context.uri(file: File) =
+    FileProvider.getUriForFile(this, packageName + ".capture", file)
 
-internal fun UploadFiles.release(file: File) {
-    runCatching { context.revokeUriPermission(uri(file), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+internal fun Context.releaseShot(file: File) {
+    runCatching { revokeUriPermission(uri(file), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
     file.delete()
 }
 
@@ -59,7 +60,7 @@ internal sealed interface Shot {
     }
 }
 
-internal class Capture(private val files: UploadFiles) : AutoCloseable {
+internal class Capture(private val files: UploadCache) : AutoCloseable {
     private val file = reading { File.createTempFile("shot", ".jpg", files.camera) }
 
     private var shot: Shot = Shot.Ready
@@ -69,7 +70,7 @@ internal class Capture(private val files: UploadFiles) : AutoCloseable {
         check(shot == Shot.Ready && file.exists())
         shot = shot.transition(Shot.Event.Launch)
         try {
-            launcher.launch(files.uri(file))
+            launcher.launch(files.context.uri(file))
         } catch (error: Exception) {
             close()
             throw error
@@ -78,12 +79,12 @@ internal class Capture(private val files: UploadFiles) : AutoCloseable {
 
     @Synchronized
     fun result(taken: Boolean): HeldFile? = use {
-        if (taken && shot == Shot.Waiting && file.exists()) reading { files.photo(files.uri(file)) } else null
+        if (taken && shot == Shot.Waiting && file.exists()) reading { files.photo(files.context.uri(file)) } else null
     }
 
     @Synchronized
     override fun close() {
         shot = shot.transition(Shot.Event.Finish)
-        files.release(file)
+        files.context.releaseShot(file)
     }
 }

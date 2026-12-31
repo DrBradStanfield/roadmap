@@ -51,7 +51,7 @@ internal class Archive(private val source: HeldFile, private val rules: FileRule
         val name get() = entry.name
         val length get() = entry.size
 
-        fun read(files: UploadFiles): HeldFile = reading("zipUnreadable") {
+        fun read(files: UploadCache): HeldFile = reading("zipUnreadable") {
             check(type != "application/zip")
             files.hold(source.name + "/" + name, type, true) { target ->
                 reading("zipUnreadable") {

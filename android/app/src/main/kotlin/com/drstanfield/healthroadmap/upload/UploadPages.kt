@@ -13,7 +13,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal class Pages(val files: List<UploadFile>, val truncated: Boolean) : Unprinted()
+internal class Pages(val files: List<HeldFile>, val truncated: Boolean) : Unprinted()
 
 internal fun dimensions(width: Int, height: Int, side: Int, scale: Double): Pair<Int, Int> {
     require(width > 0 && height > 0 && side > 0 && scale > 0)
@@ -57,7 +57,7 @@ private fun redraw(source: ImageDecoder.Source, target: File, rules: FileRules) 
     }
 }
 
-internal fun UploadFiles.photo(uri: Uri): HeldFile = synchronized(raster) {
+internal fun UploadCache.photo(uri: Uri): HeldFile = synchronized(raster) {
     hold("Photo.jpg", "image/jpeg", false) { file ->
         check(uri.scheme == "content")
         redraw(ImageDecoder.createSource(context.contentResolver, uri), file, rules)

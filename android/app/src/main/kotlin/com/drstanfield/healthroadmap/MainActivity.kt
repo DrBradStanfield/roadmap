@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import com.drstanfield.healthroadmap.upload.LocalUploads
+import com.drstanfield.healthroadmap.upload.UploadSheet
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -121,19 +125,22 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
     ShareRecord(model)
-    RoadmapApp(
-        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-        ScreeningControls(screenings.state, model.words, screenings::send),
-        SupplementControls(supplements.state, model.words, supplements),
-        MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-        aboutYou = { health ->
-            AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-            }
-        },
-        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
-    ) { model.send(HealthEvent.Back) }
+    CompositionLocalProvider(LocalUploads provides model.uploads, LocalSaveableStateRegistry provides kept) {
+        RoadmapApp(
+            state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+            ScreeningControls(screenings.state, model.words, screenings::send),
+            SupplementControls(supplements.state, model.words, supplements),
+            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
+            aboutYou = { health ->
+                AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
+                    model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
+                }
+            },
+            dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
+            cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
+        ) { model.send(HealthEvent.Back) }
+        model.uploads?.let { UploadSheet(it) }
+    }
     AlcoholOver(aboutYou.state, model.words, aboutYou::send)
 }
 

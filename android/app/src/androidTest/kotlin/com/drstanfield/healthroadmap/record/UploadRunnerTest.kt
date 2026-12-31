@@ -77,10 +77,14 @@ class UploadRunnerTest {
             }
             runner.pick()
             opened.await()
+            val seen = checkNotNull(store.open).seen
+            val at = store.eraser.generation.value
             store.erases()
             stopped.await()
             files.closed.await()
             assertSame(Upload.Closed, runner.state.value)
+            assertFalse(store.uploadConsent(seen, at) { line.agreeLabs() })
+            assertFalse(line.labsAgreed())
         }
     }
 }

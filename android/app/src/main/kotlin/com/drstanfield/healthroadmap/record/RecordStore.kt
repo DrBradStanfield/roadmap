@@ -101,10 +101,18 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     internal val uploads get() = engine
 
-    internal suspend fun saveUpload(seen: Seen, state: String): Pair<SaveResult, UploadSaveOutcome?> {
+    internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
+        it.session == null && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
+    }
+
+    internal suspend fun uploadConsent(seen: Seen, at: Long, write: () -> Unit) = turn {
+        uploadRecord(seen, at) != null && runCatching(write).isSuccess
+    }
+
+    internal suspend fun saveUpload(seen: Seen, state: String, at: Long = eraser.generation.value): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = save(seen) { record, _ ->
-            if (record.seen.erase != seen.erase || record.seen.epoch != seen.epoch) {
+            if (!eraser.accepts(at) || record.session != null || record.seen.erase != seen.erase || record.seen.epoch != seen.epoch) {
                 Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
             } else when (val answer = engine.uploadSave(state, record.text, Instant.now())) {
                 is EngineResult.Answer -> {
@@ -249,7 +257,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val before = open
         send(SaveBegan)
         val erased = attempt {
-            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearPreferences, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         when {
             erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = (erased.answer as? EraseEvent.Ended)?.outcome in setOf(EraseOutcome.Deleted, EraseOutcome.ChatPending)))
@@ -258,7 +266,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         erased.answer
     }
 
-    private fun clearReminders(): Boolean {
+    private fun clearPreferences(): Boolean {
+        file.clearUploadConsent()
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)

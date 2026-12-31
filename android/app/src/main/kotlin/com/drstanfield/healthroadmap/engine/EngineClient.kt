@@ -45,6 +45,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
+    internal suspend fun uploadRules() = text(EngineDoor.UPLOAD_VERDICTS_JSON, "{}")
+
     internal suspend fun uploadVerdicts(request: String) =
         optional(EngineDoor.UPLOAD_VERDICTS_JSON, listOf(request), UploadVerdicts.serializer())
 

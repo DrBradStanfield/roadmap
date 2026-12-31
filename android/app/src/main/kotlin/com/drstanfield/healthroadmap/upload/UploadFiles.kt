@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.upload
 
 import android.content.Context
+import com.drstanfield.healthroadmap.chat.UploadFile
 import com.drstanfield.healthroadmap.bridge.UploadVerdicts
 import com.drstanfield.healthroadmap.entry.Unprinted
 import java.io.File
@@ -12,14 +13,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-
-internal interface UploadFile {
-    val name: String
-    val type: String
-    val length: Long
-    fun stream(): InputStream
-    fun digest(): String
-}
 
 internal class ReadFailure(val reason: String) : Exception()
 
@@ -57,6 +50,7 @@ internal fun InputStream.copyLimited(out: OutputStream, limit: Long): Long {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     var total = 0L
     while (true) {
+        check(!Thread.currentThread().isInterrupted)
         val count = read(buffer)
         if (count < 0) return total
         total += count
@@ -72,8 +66,9 @@ internal class HeldFile(
     val original: Boolean
 ) : UploadFile, Unprinted() {
     override val length = file.length()
-    override fun stream() = reading("bytesUnreadable") { file.inputStream() }
-    override fun digest() = reading("bytesUnreadable") {
+    override fun bytes() = stream()
+    fun stream() = reading("bytesUnreadable") { file.inputStream() }
+    fun digest() = reading("bytesUnreadable") {
         val hash = MessageDigest.getInstance("SHA-256")
         stream().use { input ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -94,12 +89,16 @@ internal fun File.child() = File(this, UUID.randomUUID().toString()).also { chec
 
 internal fun sweepUploads(context: Context) {
     for (name in listOf("uploads", "upload-camera")) {
-        File(context.cacheDir, name).deleteRecursively()
+        val root = File(context.cacheDir, name)
+        if (name == "upload-camera") root.listFiles()?.forEach { folder ->
+            folder.listFiles()?.forEach { context.releaseShot(it) }
+        }
+        root.deleteRecursively()
     }
 }
 
-internal class UploadFiles(internal val context: Context, internal val rules: FileRules) : AutoCloseable {
-    private val root = File(context.cacheDir, "uploads").apply { mkdir() }.child()
+internal class UploadCache(internal val context: Context, internal val rules: FileRules) : AutoCloseable {
+    internal val root = File(context.cacheDir, "uploads").apply { mkdir() }.child()
     internal val camera = File(context.cacheDir, "upload-camera").apply { mkdir() }.child()
 
     internal fun hold(name: String, type: String, original: Boolean, write: (File) -> Unit): HeldFile = reading {
@@ -116,7 +115,7 @@ internal class UploadFiles(internal val context: Context, internal val rules: Fi
     }
 
     override fun close() {
-        camera.listFiles()?.forEach { release(it) }
+        camera.listFiles()?.forEach { context.releaseShot(it) }
         camera.deleteRecursively()
         root.deleteRecursively()
     }
