@@ -70,14 +70,14 @@ class OddRecordTest {
     }
 
     @Test
-    fun aValueThePlanDoesNotUseIsQuietAndOffTheChart() {
+    fun aValueThePlanDoesNotUseIsQuietAndOnTheChart() {
         val read = openPage("waist")
         assertTrue(read.history.excluded)
         assertEquals(quiet, styleOf("900").color)
         assertEquals(quiet, styleOf("900 cm").color)
         assertEquals(FontWeight.Normal, styleOf("900 cm").fontWeight)
         assertEquals(FontWeight.SemiBold, styleOf("92 cm").fontWeight)
-        assertEquals(listOf(95.0, 92.0), charted(read).map { it.value })
+        assertEquals(listOf(95.0, 92.0, 900.0), charted(read).map { it.value })
     }
 
     @Test

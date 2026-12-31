@@ -7,7 +7,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -74,6 +77,20 @@ class HealthScreenTest {
 
         stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Android recreates the activity for a turned phone or a new theme. */
+    @Test
+    fun aChartKeepsItsRangeWhenTheAppIsRecreated() {
+        val weight = hasContentDescription("Weight,", substring = true)
+        val month = hasContentDescription("Month") and hasClickAction()
+        stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNode(weight).performClick()
+        stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNode(month).assertIsNotSelected().performClick()
+        stage.activityRule.scenario.recreate()
+        stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNode(month).assertIsSelected()
     }
 
     @Test

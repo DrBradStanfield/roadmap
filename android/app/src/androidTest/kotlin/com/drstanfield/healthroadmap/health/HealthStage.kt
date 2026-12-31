@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.MyDataRow
@@ -72,17 +73,18 @@ internal fun activityOf(rule: ActivityScenarioRule<MainActivity>): MainActivity 
 internal val tints get() = RowTints.read(appText("shared-constants.json"))
 
 /** The app's screens over a state the test chooses, in the app's own window. Answers the state as it is after any taps. */
-internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState {
+internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState = activityRule.scenario.draw(state, dark, fontScale).also { waitForIdle() }
+
+internal fun ActivityScenario<MainActivity>.draw(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState {
     val values = ValueControls(Values.Idle(), QuestionWords.read(appText("shared-constants.json"))) {}
     var shown by mutableStateOf(state)
-    activityRule.scenario.onActivity { activity ->
+    onActivity { activity ->
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), MedicineControls(Medicines.Idle, values.words, null), { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
             }
         }
     }
-    waitForIdle()
     return { shown }
 }
 
