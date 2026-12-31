@@ -1,0 +1,203 @@
+package com.drstanfield.healthroadmap.upload
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
+import androidx.activity.result.ActivityResultLauncher
+import androidx.core.app.ActivityOptionsCompat
+import androidx.test.platform.app.InstrumentationRegistry
+import com.drstanfield.healthroadmap.bridge.EngineDoor
+import com.drstanfield.healthroadmap.bridge.UploadVerdict
+import com.drstanfield.healthroadmap.engine.DoorAnswer
+import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.valueOrNull
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UploadFilesTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun verdicts(paths: List<String>) = runBlocking {
+        EngineHost.open(context.assets).use { host ->
+            val request = JSONObject().put("zipMembers", JSONArray(paths))
+            val result = host.call(EngineDoor.UPLOAD_VERDICTS_JSON, listOf(request.toString()))
+            (result.valueOrNull() as DoorAnswer.Text).text
+        }
+    }
+    private val answer = verdicts(emptyList())
+    private val rules = FileRules(answer)
+    private val files = UploadFiles(context, rules)
+
+    @After fun clean() = files.close()
+
+    private class Camera(val take: (Uri) -> Unit) : ActivityResultLauncher<Uri>() {
+        override val contract = UploadPicks.camera
+        override fun unregister() = Unit
+        override fun launch(input: Uri, options: ActivityOptionsCompat?) = take(input)
+    }
+
+    @Test fun privateCameraAndPickers() {
+        val picker = UploadPicks.documents.createIntent(context, UploadPicks.types(rules))
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.action)
+        assertTrue(picker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
+        assertTrue(UploadPicks.photos.parseResult(0, null).isEmpty())
+        val capture = Capture(files)
+        capture.launch(Camera { uri ->
+            val provider = context.packageManager.resolveContentProvider(checkNotNull(uri.authority), 0)
+            assertFalse(checkNotNull(provider).exported)
+            assertTrue(provider.grantUriPermissions)
+            checkNotNull(context.contentResolver.openOutputStream(uri)).use {
+                val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it))
+                bitmap.recycle()
+            }
+            ExifInterface(checkNotNull(files.camera.listFiles()).single().path).apply {
+                setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_TRANSPOSE.toString())
+                setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, "discard")
+                saveAttributes()
+            }
+            val document = files.document(uri)
+            assertTrue(document.original)
+            assertEquals("image/jpeg", document.type)
+            document.forget()
+        })
+        val photo = checkNotNull(capture.result(true))
+        assertFalse(photo.original)
+        assertTrue(checkNotNull(files.camera.list()).isEmpty())
+        val bitmap = photo.stream().use { checkNotNull(BitmapFactory.decodeStream(it)) }
+        assertEquals(40, bitmap.width)
+        assertEquals(80, bitmap.height)
+        bitmap.recycle()
+        assertNull(ExifInterface(photo.file.path).getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION))
+        assertNull(capture.result(true))
+    }
+
+    @Test fun cancellationAndUnavailableCamera() {
+        val capture = Capture(files)
+        capture.launch(Camera {})
+        assertNull(capture.result(false))
+        assertThrows(ReadFailure::class.java) {
+            Capture(files).launch(Camera { throw ActivityNotFoundException() })
+        }
+        assertTrue(checkNotNull(files.camera.list()).isEmpty())
+        assertThrows(ReadFailure::class.java) { files.document(Uri.parse("content://invalid/missing")) }
+    }
+
+    @Test fun mixedPagesAndLifetime() {
+        val pdf = files.hold("test.pdf", "application/pdf", true) { file ->
+            val doc = PdfDocument()
+            try {
+                repeat(3) { index ->
+                    val page = doc.startPage(PdfDocument.PageInfo.Builder(700, 200, index + 1).create())
+                    page.canvas.drawText("a".repeat(50 + index), 10f, 50f, Paint().apply { textSize = 12f })
+                    doc.finishPage(page)
+                }
+                file.outputStream().use { doc.writeTo(it) }
+            } finally {
+                doc.close()
+            }
+        }
+        val small = JSONObject(answer).apply { getJSONObject("limits").put("pdfPages", 2).put("textPageChars", 30) }
+        val pages = pdf.convert(FileRules(small.toString()))
+        assertTrue(pages.truncated)
+        assertEquals(2, pages.files.size)
+        assertEquals("image/jpeg", pages.files.first().type)
+        val next = pages.files.last()
+        if (Build.VERSION.SDK_INT >= 35) {
+            assertEquals("text/plain", next.type)
+            val text = next.stream().bufferedReader().use { it.readText() }
+            assertTrue(text.startsWith("[Page 2/3]\n"))
+            assertEquals(30, text.length)
+        } else assertEquals("image/jpeg", next.type)
+        pdf.answer()
+        assertThrows(ReadFailure::class.java) { next.stream() }
+        assertTrue(pdf.digest().matches(Regex("sha256-[0-9a-f]{64}")))
+        pdf.forget()
+        assertThrows(ReadFailure::class.java) { pdf.digest() }
+    }
+
+    @Test fun brokenPdfAndInterruptedRead() {
+        val bad = files.hold("test.pdf", "application/pdf", true) { it.writeText("broken") }
+        val failure = assertThrows(ReadFailure::class.java) { bad.convert(rules) }
+        assertEquals("unreadable", failure.reason)
+        assertNull(failure.message)
+        assertNull(failure.cause)
+        assertThrows(ReadFailure::class.java) { files.hold("test", "", true) { throw OutOfMemoryError() } }
+        Capture(files)
+        files.close()
+        assertFalse(files.camera.exists())
+        assertFalse(bad.file.exists())
+        assertThrows(ReadFailure::class.java) { files.hold("test", "", true) { it.writeText("late") } }
+    }
+
+    private fun zip(vararg paths: String, size: Int = 10) =
+        files.hold("test.zip", "application/zip", false) { target ->
+            ZipOutputStream(target.outputStream()).use { zip ->
+                for (path in paths) {
+                    zip.putNextEntry(ZipEntry(path))
+                    zip.write(ByteArray(size))
+                    zip.closeEntry()
+                }
+            }
+        }
+
+    @Test fun requestedIndexOnlyAndDeclaredLimits() {
+        val archive = Archive(zip(".a", "folder/b.pdf", "c.zip"), rules)
+        val member = archive.checked(FileRules(verdicts(archive.names)).members).single()
+        assertEquals(1, member.index)
+        assertEquals(10L, member.read(files).length)
+        assertThrows(ReadFailure::class.java) { Archive(zip("../a.pdf"), rules) }
+        val bomb = zip("a.pdf", size = rules.limits.fileBytes.toInt() + 1)
+        val failure = assertThrows(ReadFailure::class.java) { Archive(bomb, rules).checked(listOf(UploadVerdict.KEEP)) }
+        assertEquals("tooLarge", failure.reason)
+    }
+
+    @Test fun memberCountAndAggregateBeforeInflation() {
+        val source = zip("a.pdf", "b.pdf")
+        val limits = JSONObject(answer)
+        val both = List(2) { UploadVerdict.KEEP }
+        limits.getJSONObject("limits").put("folderBytes", 19)
+        assertThrows(ReadFailure::class.java) { Archive(source, FileRules(limits.toString())).checked(both) }
+        limits.getJSONObject("limits").put("zipMembers", 1)
+        assertEquals(1, Archive(source, FileRules(limits.toString())).checked(both).size)
+    }
+
+    @Test fun corruptCrcOrUnderstatedExpansion() {
+        for (offset in listOf(16, 24)) {
+            val held = zip("a.pdf")
+            val bytes = held.file.readBytes()
+            val directory = (0..bytes.size - 4).first {
+                bytes[it] == 80.toByte() && bytes[it + 1] == 75.toByte() && bytes[it + 2] == 1.toByte()
+            }
+            bytes[directory + offset] = (bytes[directory + offset] - 1).toByte()
+            held.file.writeBytes(bytes)
+            assertThrows(ReadFailure::class.java) {
+                Archive(held, rules).checked(listOf(UploadVerdict.KEEP)).single().read(files)
+            }
+        }
+    }
+
+    @Test fun nextStartSweepsBothFolders() {
+        val held = zip("a.pdf")
+        Capture(files)
+        sweepUploads(context)
+        assertFalse(files.camera.exists())
+        assertFalse(held.file.exists())
+    }
+}
