@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page, a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 
@@ -57,8 +57,10 @@ A class that holds what was typed extends `Unprinted`, so it never reaches a log
 `values/` holds a test's values. A `ValueSheet` adds or corrects one (`typedEntryJson`) over `Shown`, which is frozen when
 the sheet opens and changes only with a unit chosen in the sheet, never to a later erase. A blood pressure is the same sheet with a
 second number, saved as one edit. `Place` says which box the person is in, and whether a key put them there: only a key moves them on
-(`bpSysAdvance`). `Values` says whether a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
+(`bpSysAdvance`). `Values` says whether Add blood test's search or a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
 The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
+`TestSearch` holds what is typed in the search and what the engine lists for it (`bloodTestSearchJson`). A test the record does not hold yet opens the same sheet with a
+`NamedTest`, its units and the one picked or typed, and is saved by name (`labAddName`). An answer names the sheet's revision, so one from a sheet that an erase closed does nothing to the next.
 
 `screenings/` holds a screening's questions and tests. `Screenings` says what the person is doing on the page: a choice being saved, a month or
 number being asked, a test open, or its removal being asked about. `TestEntry` steps one test (`screening-test-sheet.ts`) and `monthsOffered` gives a month
@@ -117,8 +119,8 @@ default, so an older engine that leaves it out still decodes; an open list of re
 value class, so a reason a later engine adds still decodes.
 
 CI does not compile this Kotlin; its test checks structure only.
-The contract types 39 of 52 door answers (25 of 32 required and 14 of 20 optional).
-The client reads the other 13 as JSON text.
+The contract types 54 of 68 door answers (25 of 32 required and 29 of 36 optional).
+The client reads the other 14 as JSON text.
 
 ## How an Android client shares a rule
 

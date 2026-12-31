@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.values
 
+import com.drstanfield.healthroadmap.bridge.BloodTestFound
+import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.entry.Entry
@@ -61,6 +63,22 @@ internal class ValuesStage(name: String) {
     /** A sheet over what a page showed, also before the record was erased. */
     fun sheet(shown: Shown) = send(ValuesEvent.Opened(shown, LocalDate.now()))
 
+    /** What Add blood test lists for `text`, by the row each opens. */
+    fun search(text: String): BloodTestSearch {
+        if (onMain { model.state } is Values.Idle) send(ValuesEvent.SearchOpened)
+        send(ValuesEvent.SearchTyped(text))
+        return (onMain { model.state } as Values.Searching).search.found
+    }
+
+    fun pick(test: BloodTestFound) {
+        onMain { model.pick(test) }
+        rests()
+    }
+
+    /** The one the search shows by this name. */
+    fun find(name: String, text: String = name) = pick(search(text).tests.first { it.name == name })
+    fun addNew(name: String) = pick(BloodTestFound(null, checkNotNull(search(name).add), emptyList()))
+
     fun send(event: ValuesEvent) {
         onMain { model.send(event) }
         rests()
@@ -77,6 +95,7 @@ internal class ValuesStage(name: String) {
             is Values.Idle -> true
             is Values.Removing -> true
             is Values.Changing -> false
+            is Values.Searching -> now.search.turn.entry is Entry.Judged
             is Values.Open -> now.sheet.turn.entry !is Entry.Waiting && !now.sheet.turn.busy
         }
     }

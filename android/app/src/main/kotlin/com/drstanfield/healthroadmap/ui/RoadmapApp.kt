@@ -99,11 +99,12 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     BackHandler(state.pages.isNotEmpty(), leave)
     // A sheet that closes goes at once: what is left of it on screen would take taps meant for the page.
     AnimatedContent(
-        values.state as? Values.Open ?: screenings.test ?: supplements.open ?: medicines.state as? Medicines.Open,
+        values.over ?: screenings.test ?: supplements.open ?: medicines.state as? Medicines.Open,
         transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
         contentKey = { it?.javaClass },
         label = "sheet",
     ) { over ->
+        if (over is Values.Searching) return@AnimatedContent TestSearchPage(over.search, values)
         if (over is Values.Open) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
         if (over is Screenings.Testing) return@AnimatedContent TestPage(over, screenings)
         if (over is Supplements.Open) return@AnimatedContent SupplementPageShown(over.page, supplements)
@@ -119,7 +120,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
 
 @Composable
 private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, supplements, medicines, open, dismiss)
+    null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss)
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
         page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
     }

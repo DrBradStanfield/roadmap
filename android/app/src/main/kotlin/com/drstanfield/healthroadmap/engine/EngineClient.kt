@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
@@ -90,6 +91,8 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     /** The dose a typed one saves, or the engine's words for why it does not. The asks are `contract-supplement-dose.ts`'s, as JSON. */
     suspend fun supplementDose(ask: String): EngineResult<SupplementDoseSave> = host.call(EngineDoor.SUPPLEMENT_DOSE_SAVE_JSON, listOf(ask)).read(SupplementDoseSave.serializer())
+
+    suspend fun bloodTestSearch(ask: String): BloodTestSearch? = optional(EngineDoor.BLOOD_TEST_SEARCH_JSON, listOf(ask), BloodTestSearch.serializer())
 
     suspend fun supplementSearch(ask: String): SupplementSearch? = optional(EngineDoor.SUPPLEMENT_SEARCH_JSON, listOf(ask), SupplementSearch.serializer())
 

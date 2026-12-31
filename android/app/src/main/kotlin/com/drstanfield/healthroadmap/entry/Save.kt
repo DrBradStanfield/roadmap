@@ -36,6 +36,7 @@ private suspend fun RecordStore.put(edit: EngineEdit?, seen: Seen): EntryEvent =
 private suspend fun RecordStore.replacing(edit: EngineEdit?, id: String): EngineEdit? = when (edit) {
     is EngineEdit.Add -> EngineEdit.Correct(id, edit.value)
     is EngineEdit.LabAdd -> EngineEdit.Correct(id, edit.value)
+    is EngineEdit.LabAddName -> EngineEdit.Correct(id, edit.value)
     is EngineEdit.BloodPressure -> open?.let { reader(it).pressureWith(id) }?.let { edit.copy(replace = true, seenIds = it) }
     else -> null
 }

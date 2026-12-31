@@ -131,9 +131,11 @@ class LayoutTest {
 
     @Test
     fun whatThisAppCannotAddYetIsDrawnOff() {
-        val health = healthOf(odd(sample))
-        stage.show(HealthState.Shown(health))
-        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Add blood test"))
-        stage.onNodeWithText("Add blood test").assertIsNotEnabled()
+        val screen = healthOf(sample).screen
+        val later = HealthLayoutLine.Action("addLater", "Add something later")
+        val layout = checkNotNull(screen.layout).run { copy(topics = topics.map { topic -> topic.copy(groups = topic.groups.map { group -> group.copy(lines = group.lines.map { if (it is HealthLayoutLine.Action && it.id == "addBloodTest") later else it }) }) }) }
+        stage.show(HealthState.Shown(checkNotNull(healthOf(screen.copy(layout = layout)))))
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(later.label))
+        stage.onNodeWithText(later.label).assertIsNotEnabled()
     }
 }
