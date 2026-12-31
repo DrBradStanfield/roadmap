@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.record
 
+import android.system.ErrnoException
 import android.system.Os
+import android.system.OsConstants
 import androidx.test.platform.app.InstrumentationRegistry
 import com.drstanfield.healthroadmap.record.RecordResult.Absent
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
@@ -8,11 +10,13 @@ import com.drstanfield.healthroadmap.record.RecordResult.NotSaved
 import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -42,6 +46,24 @@ class RecordOnDiskTest {
         assertEquals(Saved, file.replace("""{"心":2}"""))
         assertEquals("""{"心":2}""", (RecordFile(folder).read() as Record).text)
         assertEquals(setOf(".lock", record.name), folder.list()!!.toSet())
+    }
+
+    @Test
+    fun aLongerFileLeftByAStoppedSaveAddsNothingToTheNext() {
+        assertEquals(Saved, file.create("{}"))
+        File(folder, ".health-roadmap.json.tmp").writeText("x".repeat(10_000))
+        assertEquals(Saved, file.replace("""{"short":1}"""))
+        assertEquals("""{"short":1}""", record.readText())
+    }
+
+    @Test
+    fun aFullPhoneIsKnownByItsErrorNumber() {
+        for (full in listOf(OsConstants.ENOSPC, OsConstants.EDQUOT)) {
+            assertTrue(PhoneDisk.isFull(ErrnoException("write", full)))
+            assertTrue(PhoneDisk.isFull(IOException("open", ErrnoException("open", full))))
+        }
+        assertFalse(PhoneDisk.isFull(ErrnoException("write", OsConstants.EIO)))
+        assertFalse(PhoneDisk.isFull(IOException("write")))
     }
 
     @Test

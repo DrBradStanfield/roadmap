@@ -5,6 +5,7 @@ import com.drstanfield.healthroadmap.record.RecordResult.Absent
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
 import com.drstanfield.healthroadmap.record.RecordResult.NotSaved
 import com.drstanfield.healthroadmap.record.RecordResult.OnDisk
+import com.drstanfield.healthroadmap.record.RecordResult.Reason
 import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
@@ -26,7 +27,10 @@ sealed interface RecordResult {
     /** The new record is in place, but a power cut may still bring back what was there before. */
     data object WrittenNotConfirmed : RecordResult
 
-    class NotSaved(val onDisk: OnDisk) : RecordResult
+    class NotSaved(val onDisk: OnDisk, val reason: Reason = Reason.Other) : RecordResult
+
+    /** Full: the phone has no room left for this app. */
+    enum class Reason { Full, Other }
 }
 
 private val saving = Any()
@@ -42,16 +46,32 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun read(): OnDisk = read(record)
 
     /** Saves only when no record is there. */
-    fun create(text: String): RecordResult = save(record, text, first = true)
+    fun create(text: String): RecordResult = save(text, first = true)
 
     /** Saves only over a record that can be read. */
-    fun replace(text: String): RecordResult = save(record, text, first = false)
+    fun replace(text: String): RecordResult = save(text, first = false)
 
-    /** Null when it cannot be read or made. A confirmed save of the record confirms the id too: they share a folder. */
-    fun deviceId(): String? {
-        if (read(device) == Absent) save(device, "android-${UUID.randomUUID()}", first = true)
-        return (read(device) as? Record)?.text?.takeIf(deviceIdShape::matches)
+    /**
+     * Null when it cannot be read or made. A damaged id is replaced.
+     * A confirmed save of the record confirms the id too: they share a folder.
+     */
+    fun deviceId(): String? = synchronized(saving) {
+        try {
+            storedId() ?: run {
+                makeFolder()
+                disk.lock(lockFile()).use {
+                    storedId() ?: run {
+                        put(device, "android-${UUID.randomUUID()}")
+                        storedId()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
+
+    private fun storedId(): String? = disk.read(device)?.decodeToString()?.takeIf(deviceIdShape::matches)
 
     /** Removes what a stopped save left behind. */
     fun cleanUp() {
@@ -68,15 +88,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
         DidNotLoad
     }
 
-    private fun save(file: File, text: String, first: Boolean): RecordResult = synchronized(saving) {
+    private fun save(text: String, first: Boolean): RecordResult = synchronized(saving) {
         try {
             if (first) makeFolder()
             disk.lock(lockFile()).use {
-                val there = read(file)
-                if (if (first) there == Absent else there is Record) put(file, text) else NotSaved(there)
+                val there = read(record)
+                if (if (first) there == Absent else there is Record) put(record, text) else NotSaved(there)
             }
-        } catch (_: Exception) {
-            NotSaved(read(file))
+        } catch (error: Exception) {
+            NotSaved(read(record), reason(error))
         }
     }
 
@@ -93,10 +113,10 @@ class RecordFile internal constructor(private val folder: File, private val disk
         try {
             write(temporary, text.encodeToByteArray(throwOnInvalidSequence = true))
             disk.rename(temporary, file)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             runCatching { disk.remove(temporary) }
             val there = read(file)
-            if ((there as? Record)?.text != text) return NotSaved(there)
+            if ((there as? Record)?.text != text) return NotSaved(there, reason(error))
         }
         return if (synced() || synced()) Saved else WrittenNotConfirmed
     }
@@ -126,6 +146,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
             disk.close(open)
         }
     }
+
+    private fun reason(error: Exception) = if (disk.isFull(error)) Reason.Full else Reason.Other
 
     private fun lockFile() = File(folder, ".lock")
 

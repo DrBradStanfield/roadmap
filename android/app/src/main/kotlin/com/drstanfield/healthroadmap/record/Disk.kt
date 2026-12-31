@@ -2,8 +2,10 @@ package com.drstanfield.healthroadmap.record
 
 import android.system.ErrnoException
 import android.system.Os
+import android.system.OsConstants.EDQUOT
 import android.system.OsConstants.EEXIST
 import android.system.OsConstants.ENOENT
+import android.system.OsConstants.ENOSPC
 import android.system.OsConstants.O_CREAT
 import android.system.OsConstants.O_RDONLY
 import android.system.OsConstants.O_TRUNC
@@ -33,6 +35,9 @@ internal interface Disk {
     fun close(open: FileDescriptor)
     fun rename(from: File, to: File)
     fun remove(file: File)
+
+    /** Whether a step threw this because the phone, or the app's share of it, is full. */
+    fun isFull(error: Exception): Boolean
 }
 
 internal object PhoneDisk : Disk {
@@ -81,4 +86,8 @@ internal object PhoneDisk : Disk {
     override fun rename(from: File, to: File) = Os.rename(from.path, to.path)
 
     override fun remove(file: File) = Os.remove(file.path)
+
+    // RandomAccessFile hands the system's error on as the cause of its own.
+    override fun isFull(error: Exception): Boolean =
+        (error as? ErrnoException ?: error.cause as? ErrnoException)?.errno.let { it == ENOSPC || it == EDQUOT }
 }

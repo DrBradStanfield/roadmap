@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.record
 import com.drstanfield.healthroadmap.record.RecordResult.Absent
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
 import com.drstanfield.healthroadmap.record.RecordResult.NotSaved
+import com.drstanfield.healthroadmap.record.RecordResult.Reason
 import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
@@ -72,7 +73,7 @@ class RecordFileTest {
                     WrittenNotConfirmed -> assertTrue(at, renamed && lasting)
                     is NotSaved -> {
                         assertFalse(at, renamed)
-                        val seen = if (lasting || result.onDisk == DidNotLoad) DidNotLoad.toString() else old ?: Absent.toString()
+                        val seen = if (lasting || disk.failed == "read $RECORD") DidNotLoad.toString() else old ?: Absent.toString()
                         assertEquals(at, seen, words(result.onDisk))
                         if (!lasting) assertNull(at, disk.files[TEMPORARY])
                     }
@@ -80,6 +81,23 @@ class RecordFileTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun aWriteThatTakesNoBytesIsNotSaved() {
+        val disk = disk(OLD).apply { mostAtOnce = 0 }
+        assertEquals("not saved: $OLD", words(disk.file().replace(NEW)))
+        assertEquals(setOf(RECORD), disk.files.keys)
+    }
+
+    @Test
+    fun aSaveSaysWhenThePhoneIsFull() {
+        for (step in listOf("mkdir Record", "lock", "create $TEMPORARY", "write", "sync $TEMPORARY")) for (full in listOf(true, false)) {
+            val disk = disk().apply { failing[step] = 1; this.full = full }
+            assertEquals(step, if (full) Reason.Full else Reason.Other, (disk.file().create(NEW) as NotSaved).reason)
+        }
+        val there = disk(OLD).apply { full = true }
+        assertEquals(Reason.Other, (there.file().create(NEW) as NotSaved).reason)
     }
 
     @Test
@@ -144,10 +162,19 @@ class RecordFileTest {
     }
 
     @Test
-    fun aDeviceIdThatCannotBeReadIsNotReplaced() {
-        val disk = disk().apply { files["device-id"] = "damaged".encodeToByteArray() }
-        assertNull(disk.file().deviceId())
-        disk.failing["read device-id"] = 9
+    fun aDamagedDeviceIdIsReplacedOnce() {
+        for (bytes in listOf(ByteArray(0), "damaged".encodeToByteArray(), byteArrayOf(0xff.toByte()))) {
+            val disk = disk().apply { files["device-id"] = bytes }
+            val id = disk.file().deviceId()
+            assertTrue("$id", id!!.matches(Regex("android-[0-9a-f-]{36}")))
+            assertEquals(id, disk.files["device-id"]!!.decodeToString())
+            assertEquals(id, disk.file().deviceId())
+        }
+    }
+
+    @Test
+    fun aDeviceIdThatCannotBeReadIsKept() {
+        val disk = disk().apply { files["device-id"] = "damaged".encodeToByteArray(); failing["read device-id"] = 1 }
         assertNull(disk.file().deviceId())
         assertEquals("damaged", disk.files["device-id"]!!.decodeToString())
     }
@@ -180,6 +207,9 @@ private class FakeDisk : Disk {
     val log = mutableListOf<String>()
     var fails: (Int) -> Boolean = { false }
     val failing = mutableMapOf<String, Int>()
+    var failed: String? = null
+    var full = false
+    var mostAtOnce = 7
     var renameThrowsAfter = false
     var slowRename = false
     private var steps = 0
@@ -191,7 +221,10 @@ private class FakeDisk : Disk {
     private fun step(name: String) {
         val left = failing[name] ?: 0
         if (left > 0) failing[name] = left - 1
-        if (fails(steps++) || left > 0) throw IOException(name)
+        if (fails(steps++) || left > 0) {
+            failed = name
+            throw IOException(name)
+        }
         log += name
     }
 
@@ -204,7 +237,7 @@ private class FakeDisk : Disk {
     override fun openFolder(folder: File): FileDescriptor = step("open ${folder.name}").let { open(folder) }
     override fun write(open: FileDescriptor, bytes: ByteArray, from: Int, count: Int): Int {
         step("write")
-        val some = minOf(count, 7)
+        val some = minOf(count, mostAtOnce)
         files[names.getValue(open)] = files.getValue(names.getValue(open)) + bytes.copyOfRange(from, from + some)
         return some
     }
@@ -220,4 +253,5 @@ private class FakeDisk : Disk {
         step("remove ${file.name}")
         files.remove(file.name)
     }
+    override fun isFull(error: Exception) = full
 }

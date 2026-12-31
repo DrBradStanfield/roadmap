@@ -63,6 +63,7 @@ private class StoppingDisk(private val stopBefore: Int) : Disk {
     override fun close(open: FileDescriptor) = step { close(open) }
     override fun rename(from: File, to: File) = step { rename(from, to) }
     override fun remove(file: File) = step { remove(file) }
+    override fun isFull(error: Exception) = PhoneDisk.isFull(error)
 }
 
 private fun die(): Nothing {
