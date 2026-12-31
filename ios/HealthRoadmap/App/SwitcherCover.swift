@@ -39,7 +39,12 @@ final class SwitcherCover {
         let events: [(Notification.Name, SwitcherCoverState.Event)] = [
             (UIScene.willDeactivateNotification, .inactive), (UIScene.didEnterBackgroundNotification, .background), (UIScene.didActivateNotification, .active),
         ]
-        observers = events.map { name, event in
+        // Apple Health can start the app in the background, where none of the three may come.
+        let started = center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: nil) { [weak self] note in
+            nonisolated(unsafe) let scene = note.object as? UIWindowScene
+            MainActor.assumeIsolated { if UIApplication.shared.applicationState == .background { self?.send(.background, in: scene) } }
+        }
+        observers = [started] + events.map { name, event in
             center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
                 nonisolated(unsafe) let scene = note.object as? UIWindowScene
                 // UIKit posts these on the main thread.
