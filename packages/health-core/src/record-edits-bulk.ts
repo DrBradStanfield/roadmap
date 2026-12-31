@@ -7,7 +7,7 @@ import { slotKeeps } from './merge-rows';
 import { comparatorOf, type Comparator } from './lab-limits';
 import { canWriteDay, isClinicalDay } from './measurement-history';
 import { dayOf } from './merge';
-import { OTHER_HALF, pressureDayFaults } from './pressure-halves';
+import { OTHER_HALF, pressureDayFaults, saveOtherHalfAgain } from './pressure-halves';
 import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 import { coreUnitRefusal, measurementValueFault, newId, reject, slotKey, slotOfRow, stampUpdatedAt, type EditRejection } from './record-edit-rules';
 import { UNIT_DEFS, type MetricType } from './units';
@@ -46,7 +46,8 @@ export function toStoredLab(
 // A missing status means active. A slot holding two must keep the same row as merge.
 export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | FileLabValue> {
   const index = new Map<string, FileMeasurement | FileLabValue>();
-  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), slotKeeps(index.get(slotOfRow(row)), row));
+  const keeps = slotKeeps(file.measurements);
+  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), keeps(index.get(slotOfRow(row)), row));
   return index;
 }
 
@@ -180,6 +181,7 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
     saved.push(row);
   }
   if (rows.length) settle();
-  const next = saved.length ? stampUpdatedAt({ ...file, measurements, labValues }, now) : file;
+  const whole = saved.reduce((all, row) => ('metricType' in row && row.correctsId ? saveOtherHalfAgain(all, row) : all), measurements);
+  const next = saved.length ? stampUpdatedAt({ ...file, measurements: whole, labValues }, now) : file;
   return { file: next, saved, skippedDuplicates, refused, measurementRefusals, futureRows, outcomes };
 }

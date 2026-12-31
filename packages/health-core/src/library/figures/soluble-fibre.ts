@@ -5,7 +5,7 @@ import { route, travel, type Leg } from './routes';
 
 const ends = [0.2, 0.42, 0.76, 1];
 
-// The gut's centre line: in from the left, round a bend, out at the left. `s` is the distance along it from x = 0.
+// `s` measures distance along the gut from x = 0.
 const upper = 0.615, lower = 0.86, bendX = 0.93, bend = (lower - upper) / 2, bendLength = Math.PI * bend;
 const lumen = 0.078;
 const wall = 0.108;
@@ -18,7 +18,7 @@ function gut(s: number, off = 0): Point {
 const lowerAt = (x: number) => 2 * bendX + bendLength - x;
 const gutFrom = -0.14, gutTo = lowerAt(-0.14);
 
-// A tube with a scalloped edge: folds point into the tube, bulges out of it. The inside of the bend is too tight to bulge.
+// The inside of the bend is too tight to bulge.
 function tube(half: number, count: number, bulge: number) {
   const s = (i: number) => gutFrom + (gutTo - gutFrom) * i / count;
   const side = (sign: number): Segment[] => Array.from({ length: count }, (_, k) => {
@@ -48,7 +48,6 @@ const gallbladder = path([0.385, 0.28], [
   { kind: 'cubic', first: [0.44, 0.385], second: [0.44, 0.32], to: [0.425, 0.27] },
 ]);
 const vessel = { top: 0.08, bottom: 0.22, from: 0.62, to: 1.3 };
-// The vessel narrows as it meets the liver.
 const vesselSide = (y: number, tip: number): Segment[] => [
   ...lines([[0.9, y]]), { kind: 'cubic', first: [0.8, y], second: [0.76, tip], to: [vessel.from, tip] }];
 const vesselTop = path([vessel.to, vessel.top], vesselSide(vessel.top, 0.12), false);
@@ -67,7 +66,6 @@ export const beads = [
   { home: [0.38, 0.115], rest: 0.79, passes: true },
 ] as { home: Point; rest: number; caught?: { blob: number; off: Point }; passes?: true }[];
 
-// The gel: rounds that swell and merge, each a set distance behind the first.
 const blobs = [{ s: 0, r: 0.05 }, { s: 0.055, r: 0.06 }, { s: 0.115, r: 0.066 }, { s: 0.175, r: 0.062 }, { s: 0.23, r: 0.05 }];
 const flakes = [{ s: 0.005, y: 0.02, turn: -24 }, { s: 0.112, y: -0.02, turn: 16 }, { s: 0.22, y: 0.016, turn: -10 }];
 const enters = { from: 0.42, to: 0.53 }, swells = { from: 0.52, to: 0.61 }, carries = { from: 0.62, to: 0.97 };

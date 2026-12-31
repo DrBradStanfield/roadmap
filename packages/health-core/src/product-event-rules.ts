@@ -1,4 +1,4 @@
-/** US-62 AC1, lead S-9: the metadata keys and closed words each product event may carry, held once
+/** US-62 AC1: the metadata keys and closed words each product event may carry, held once
  *  for both server parsers (app/lib/product-events.server.ts). Never an id, free text or a health value. */
 import {
   DRIVE_RECONNECT_OUTCOMES, EVENT_REASONS, GUIDE_PLACEMENTS, ONBOARDING_STEPS, SIGNIN_PLACEMENTS,

@@ -1,0 +1,102 @@
+package com.drstanfield.healthroadmap.health
+
+import android.os.Bundle
+import android.os.Parcel
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.LibraryLink
+import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.record.changed
+import com.drstanfield.healthroadmap.ui.HEALTH_LIST
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** US-83 AC5. What Android keeps of a screen names no test, question or guide. */
+class SavedStateTest {
+    @get:Rule
+    val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
+
+    private fun saved(more: Bundle.() -> Unit = {}): String {
+        val bundle = Bundle().apply(more)
+        stage.waitForIdle()
+        stage.activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, bundle) }
+        // Saving by hand leaves the activity stopped, and Compose draws nothing until it resumes.
+        stage.activityRule.scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
+        val parcel = Parcel.obtain()
+        try {
+            bundle.writeToParcel(parcel, 0)
+            return parcel.marshall().run { decodeToString() + String(this, Charsets.UTF_16LE) }
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    /** Through the app itself. Android recreates the activity in the same way for a new theme, text size or density. */
+    @Test
+    fun aRecreatedActivityKeepsItsPlaceAndOpenCardsInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("My health")
+        val health = (stage.activity.model.state.value as HealthState.Shown).health
+        val card = health.lines.mapNotNull { it.content as? Content.Card }.last().suggestion
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.title))
+        stage.onNodeWithText(card.title).performClick()
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.title))
+        waitFor(card.description)
+        val names = health.lines.map { it.key } + card.id
+        assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+
+        val before = stage.activity
+        stage.activityRule.scenario.recreate()
+        waitFor(card.title)
+        assertNotSame(before, stage.activity)
+        stage.onNodeWithText(card.title).assertIsDisplayed()
+        waitFor(card.description)
+    }
+
+    @Test
+    fun theSavedBundleNamesNothingThatWasOpened() {
+        val invented = mapOf(
+            "id" to "zorblium-row", "metricName" to "zorblium", "unit" to "units", "recordedAt" to "2026-09-30",
+            "createdAt" to "2026-09-30T08:00:00.000Z", "source" to "manual", "status" to "active",
+        )
+        val record = changed(appText("sample-record.json"), "labValues") { rows ->
+            JsonArray(rows.jsonArray + JsonObject(invented.mapValues { JsonPrimitive(it.value) } + ("value" to JsonPrimitive(7))))
+        }
+        val health = runBlocking { openSample(record).use { checkNotNull(it.health()) } }
+        val lab = health.screen.myData.rows.first { it.metric == "zorblium" }
+        val question = checkNotNull(health.screen.plan.questions).cards.first()
+        val card = health.lines.mapNotNull { it.content as? Content.Card }.first()
+        val guide = LibraryLink("invented-guide", "Invented guide")
+        val pages = listOf(Page.Measure(lab), Page.Question(question), Page.Guide(guide))
+        val names = listOf("zorblium", "Zorblium", "invented-guide", "Invented guide", card.suggestion.id) + health.lines.map { it.key } + pages.map { it.key }
+
+        assertTrue("the search finds nothing it should", "zorblium" in saved { putString("planted", "zorblium") })
+        for (open in listOf(emptyList<Page>()) + pages.map { listOf(it) }) {
+            stage.show(HealthState.Shown(health, open))
+            if (open.isEmpty()) {
+                stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.suggestion.title))
+                stage.onNodeWithText(card.suggestion.title).performClick()
+            }
+            val text = saved()
+            assertEquals(emptyList<String>(), names.filter { it in text })
+        }
+    }
+}

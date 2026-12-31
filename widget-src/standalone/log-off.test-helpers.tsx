@@ -114,8 +114,8 @@ export async function openPage(cloud: Cloud, app?: () => Promise<(backend: Backe
   render(<><button>opener</button>{shown}</>);
   return { data, access, notice,
     type: async (value: number) => { await data.addMeasurement('weight', value, `2026-11-${value - 70}`, data.getShownErase()); },
-    /** The picker's log-off step, then its button. */
-    logOff: async () => { act(() => { opener().focus(); notice.openBackendPicker({ currentTarget: opener() } as never); }); await click('Log off this device'); await click('Log off'); } };
+    /** The log-off step, from the panel's own button when it has one, else through the picker; then "Log off". */
+    logOff: async () => { if (!button('Log off this device')) act(() => { opener().focus(); notice.openBackendPicker({ currentTarget: opener() } as never); }); await click('Log off this device'); await click('Log off'); } };
 }
 const opener = () => button('opener')!;
 export const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === name);

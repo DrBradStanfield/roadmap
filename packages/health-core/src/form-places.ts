@@ -7,10 +7,8 @@ export interface FormPlaces { weight: WeightPlace; year: YearPlace }
 export interface FormRender {
   aboutYouLow: boolean;
   fullForm: boolean;
-  // The birth question is visible.
   birthShown: boolean;
   weightGiven: boolean;
-  /** True if birth month or year is in the form values. */
   birthGiven: boolean;
 }
 

@@ -110,13 +110,13 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
     expect(preview(pair.file, [field('systolicBp', 122, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).review!.lines).toEqual([{ text: 'Blood pressure 122/80 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
   });
 
-  it('US-02 AC21: a stored 120.5/80 with 120.5/85 said corrects only the diastolic', () => {
+  it('US-02 AC21: a stored 120.5/80 with 120.5/85 said corrects the diastolic and saves 120.5 again as stored', () => {
     const pair = appendPressurePair(metric(), { systolic: 120.5, diastolic: 80, recordedAt: DAY, now: NOW, source: 'apple_health' });
     if (!pair.ok) throw new Error(pair.message);
     const edits = [field('systolicBp', 120.5, 'mmHg'), field('diastolicBp', 85, 'mmHg')];
     expect(preview(pair.file, edits).review!.lines).toEqual([{ text: 'Blood pressure 121/85 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
     const file = saved(pair.file, 'review', edits);
-    expect(file.measurements.filter((r) => r.metricType === 'systolic_bp').map((r) => [r.value, r.status])).toEqual([[120.5, 'active']]);
+    expect(file.measurements.filter((r) => r.metricType === 'systolic_bp').map((r) => [r.value, r.status])).toEqual([[120.5, 'entered-in-error'], [120.5, 'active']]);
     expect(file.measurements.filter((r) => r.metricType === 'diastolic_bp').map((r) => [r.value, r.status]).sort()).toEqual([[80, 'entered-in-error'], [85, 'active']]);
   });
 
@@ -498,6 +498,14 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     expect(out.file.measurements.find((r) => r.id === 'dia')!.status).toBe('entered-in-error');
     expect(active(out.file, 'diastolic_bp')).toEqual([expect.objectContaining({ value: 82, correctsId: 'dia' })]);
     expect(active(out.file, 'systolic_bp').map((r) => r.value)).toEqual([128]);
+  });
+
+  it.each([['one number', 128, 82], ['both numbers', 128, 78]])('US-03 AC14: the chat corrects %s of a saved pressure, and both are saved with one stamp', (_name, systolic, diastolic) => {
+    const row = (id: string, metricType: string, value: number) => ({ id, metricType, value, recordedAt: DAY, createdAt: '2026-01-01T00:00:00.000Z', status: 'active', source: 'manual' });
+    const file = { ...metric(), measurements: [row('sys', 'systolic_bp', 120), row('dia', 'diastolic_bp', 82)] } as unknown as RoadmapFile;
+    const after = saved(file, 'review', [field('systolicBp', systolic, 'mmHg'), field('diastolicBp', diastolic, 'mmHg')]);
+    const on = [...active(after, 'systolic_bp'), ...active(after, 'diastolic_bp')];
+    expect(on.map((r) => [r.value, r.createdAt])).toEqual([[systolic, NOW], [diastolic, NOW]]);
   });
 
   it('Codex R2: a medication proposal that cannot be read shows a refusal, and its Edit refuses with the same words', () => {

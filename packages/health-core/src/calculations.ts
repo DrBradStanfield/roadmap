@@ -32,7 +32,6 @@ export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: Un
     suggestions: [],
   };
 
-  // Waist-to-height ratio can reclassify a BMI of 25 to 29.9.
   if (results.bmi !== undefined) {
     results.bmiCategory = getBMICategory(results.bmi, results.waistToHeightRatio);
   }

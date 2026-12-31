@@ -253,6 +253,8 @@ actor HealthEngine {
         try await settle(callValue(name, arguments), read: read)
     }
 
+    var undefinedArgument: JSValue { JSValue(undefinedIn: context) }
+
     func arrayBuffer(_ data: Data) -> JSValue {
         EngineNatives.arrayBuffer(data, in: context)
     }

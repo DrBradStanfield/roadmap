@@ -25,12 +25,9 @@ export interface SupplementRow {
 export interface SupplementsView {
   intro: string;
   active: SupplementRow[];
-  // Newest change first.
   stopped: SupplementRow[];
-  // Catalogue entries not already taken, featured first.
   choices: Array<{ key: string; name: string; featured: boolean; dose: number | null; unit: string | null }>;
   units: string[];
-  // Names a typed add would leave unchanged.
   takenNames: string[];
   layout: SupplementLayout;
 }
@@ -40,7 +37,6 @@ export interface FormsView {
   medicines: MedicineRow[];
   egfr: EgfrRow | null;
   screenings: FormSection[];
-  // Why there are no screening questions. Null when there are questions.
   screeningNote: string | null;
   supplements: SupplementsView;
   // Allowed screening months, YYYY-MM, oldest first.

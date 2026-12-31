@@ -10,11 +10,8 @@ export type LibraryFigure = 'waistMeasuring' | 'waistHeight' | 'bloodPressureCuf
 export type FigurePlace = 'leads' | 'after';
 
 interface PagePresentation {
-  /** The section read first, straight after the summary. */
   readonly lead?: string;
-  /** Each drawing, by the heading of its section. */
   readonly figures?: Readonly<Record<string, { readonly figure: LibraryFigure; readonly place: FigurePlace }>>;
-  // Headings of sections to act on at once.
   readonly urgent?: readonly string[];
 }
 
