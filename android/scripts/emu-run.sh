@@ -98,6 +98,9 @@ case "${1:-}" in
     lock
     echo "pid $$ since $(date +%H:%M): $*" >"$HOME_DIR/holder"
     boot
+    # A system "isn't responding" pop-up, left by a busy Mac, takes the focus from every test after it.
+    adb -s "$SERIAL" shell settings put global hide_error_dialogs 1
+    adb -s "$SERIAL" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
     export ANDROID_SERIAL="$SERIAL"
     limited "${@//\{serial\}/$SERIAL}" 9>&-
     code=$?
