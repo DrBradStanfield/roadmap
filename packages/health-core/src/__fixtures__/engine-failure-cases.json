@@ -348,7 +348,8 @@
       "kind": "cloud",
       "ok": false,
       "reason": "different-record",
-      "message": "This account already has a different record. Nothing was changed. To use that record, delete this app and install it again."
+      "message": "This account already has a different record. Nothing was changed. To use that record, export this one first if you want to keep it, then delete this app and install it again.",
+      "switchMessage": "This account already has a different record. To use that record, export this one first if you want to keep it, then delete this app and install it again."
     }
   ],
   "decoderOnly": [

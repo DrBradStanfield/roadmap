@@ -7,6 +7,7 @@
  * the CI step and that its project covers every engine file.
  */
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,5 +41,18 @@ describe('CI type-checks the iPhone engine', () => {
     const engine = readdirSync(join(ROOT, 'ios/engine')).filter((f) => f.endsWith('.ts'));
     expect(engine).toContain('entry.ts');
     for (const f of engine) expect(covered.has(join(ROOT, 'ios/engine', f)), f).toBe(true);
+  });
+});
+
+describe('US-64 AC56: CI type-checks the tools, the scripts and the build settings', () => {
+  it('tsconfig.tools.json covers each of their .ts files, tests aside', () => {
+    const file = join(ROOT, 'tsconfig.tools.json');
+    const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(file, ts.sys.readFile).config, ts.sys, ROOT, undefined, file);
+    expect(parsed.errors).toEqual([]);
+    const covered = new Set(parsed.fileNames.map((f) => resolve(f)));
+    const wanted = execFileSync('git', ['ls-files', 'tools/*.ts', 'scripts/*.ts', '*.config.ts', '*vite.config.*.ts', 'widget-src/vite.shared.ts'], { cwd: ROOT, encoding: 'utf8' })
+      .split('\n').filter((f) => f && !f.endsWith('.test.ts') && !f.startsWith('demo-video/'));
+    for (const f of ['tools/edit-record.ts', 'scripts/rebuild-blog-index.ts', 'vite.config.ts', 'vitest.config.ts', 'widget-src/vite.config.widgets.ts']) expect(wanted).toContain(f);
+    expect(wanted.filter((f) => !covered.has(join(ROOT, f)))).toEqual([]);
   });
 });

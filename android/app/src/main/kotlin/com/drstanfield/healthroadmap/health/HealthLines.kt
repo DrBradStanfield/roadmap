@@ -6,6 +6,7 @@ import com.drstanfield.healthroadmap.bridge.HealthLayoutLine
 import com.drstanfield.healthroadmap.bridge.MyData
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.TopicLabel
 
@@ -36,10 +37,13 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         bare(Content.Shortcuts(layout.shortcuts.map(labels::getValue))),
         data.unreadableNote?.let { Line(Content.Note("unreadable", it), null, Part.WHOLE) },
         layout.notice?.let { Line(Content.Notice(it), null, Part.WHOLE) },
-    ) + layout.topics.flatMap { topic(labels.getValue(it.id), it.groups) } + listOfNotNull(
+    ) + layout.topics.flatMap { topic(labels.getValue(it.id), it.groups) } + shelf(true, data.documents?.scans) + shelf(false, data.documents?.others) + listOfNotNull(
         bare(Content.Note("disclaimer", layout.disclaimer)),
         layout.fdaLine?.let { bare(Content.Note("fda", it)) },
     )
+
+    private fun shelf(scans: Boolean, documents: List<ShelfDocument>?): List<Line> = if (documents.isNullOrEmpty()) emptyList() else
+        listOf(bare(Content.Shelf(scans))) + documents.mapIndexed { place, it -> Line(Content.Document(it, scans, place), null, Part.of(place, documents.size)) }
 
     private fun bare(content: Content, topic: TopicLabel? = null) = Line(content, topic, Part.BARE)
 

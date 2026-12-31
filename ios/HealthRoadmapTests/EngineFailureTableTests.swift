@@ -3,7 +3,7 @@ import XCTest
 @testable import HealthRoadmap
 
 final class EngineFailureTableTests: XCTestCase {
-    static let tableSHA256 = "06e556a283d97a27cbe8546d705793fe5bd3725d8870a7b0e25d43f4ba24f4f8"
+    static let tableSHA256 = "1eb1e119f38d9e8db5e41dfdc6951d76a03e5a6eb5386565ec77e4f7858d2234"
 
     private struct Table: Decodable {
         struct Reasons: Decodable {
@@ -71,7 +71,8 @@ final class EngineFailureTableTests: XCTestCase {
             case .failed(.invalidRecord, _):
                 XCTAssertEqual(error.localizedDescription, "Something went wrong inside the app.", producer)
                 XCTAssertTrue(RecordProblem.refuses(error), producer)
-            case .cloud(.differentRecord, let message):
+            case .cloud(.differentRecord, let message, let onSwitch):
+                XCTAssertNotNil(onSwitch, producer)
                 XCTAssertEqual(error.localizedDescription, message, producer)
                 XCTAssertFalse(RecordProblem.refuses(error), producer)
             case .cloud, .failed:
@@ -91,7 +92,7 @@ final class EngineFailureTableTests: XCTestCase {
             let message = try XCTUnwrap(row["message"] as? String)
             switch failure {
             case .refused(let read, let words, _): XCTAssertEqual(read, .unknown(reason)); XCTAssertEqual(words, message)
-            case .cloud(let read, let words): XCTAssertEqual(read, .unknown(reason)); XCTAssertEqual(words, message)
+            case .cloud(let read, let words, _): XCTAssertEqual(read, .unknown(reason)); XCTAssertEqual(words, message)
             case .failed(let read, let words): XCTAssertEqual(read, .unknown(reason)); XCTAssertEqual(words, message)
             }
             let written = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(failure)) as? [String: Any])

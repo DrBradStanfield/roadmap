@@ -58,7 +58,7 @@ final class Heard {
         XCTAssertTrue(done(), "timed out")
     }
 
-    private func all<V: UIView>(_ kind: V.Type) -> [V] {
+    func all<V: UIView>(_ kind: V.Type) -> [V] {
         func under(_ view: UIView) -> [V] { (view as? V).map { [$0] } ?? view.subviews.flatMap(under) }
         return sheet.map { under($0.view) } ?? []
     }

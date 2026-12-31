@@ -29,6 +29,7 @@
     "cut": "The answer was cut off. Please try again.",
     "timeout": "The chat took too long to answer. Please try again.",
     "network": "The chat could not be reached. Check your connection, then try again.",
+    "chatPending": "Your chat history could not be deleted, so it is still on this phone. Try again to delete it.",
     "failed": "The answer could not be finished."
   }
 }

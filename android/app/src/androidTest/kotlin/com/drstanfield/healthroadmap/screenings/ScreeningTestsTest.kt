@@ -292,7 +292,7 @@ class ScreeningTestsTest : ScreeningPages() {
             }
             assertEquals(Erase.Finished(EraseOutcome.Deleted), runBlocking { store.erases() })
             waitUntil("the test goes") { held.screenings.state == Screenings.Idle() }
-            waitFor("Your health record is deleted.")
+            waitFor("Your health record and reminders are deleted.")
             val after = files.record.readText()
             assertEquals(0, count(hasText("Edit test")) + count(hasText("Remove this test?")))
             send(ScreeningsEvent.Tested(test, TestEvent.Save))
@@ -330,7 +330,7 @@ class ScreeningTestsTest : ScreeningPages() {
             stage.assertNothingIsCut()
             tap("Remove this test")
             waitFor("Remove this test?")
-            assertEquals(1, count(isDialog()))
+            assertEquals("the sheet, and the question over it", 2, count(isDialog()))
             stage.assertNothingIsCut()
         } finally {
             shell("settings put system font_scale 1.0")

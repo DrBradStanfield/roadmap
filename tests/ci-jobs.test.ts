@@ -232,7 +232,7 @@ describe('one typecheck list (CI tidy, 2026-11-26)', () => {
     .filter((l) => !l.trim().startsWith('#'))
     .join('\n');
 
-  it('typecheck:all runs the four projects CI and Deploy each listed before', () => {
+  it('typecheck:all runs the four projects CI and Deploy each listed before, and the tools (US-64 AC56)', () => {
     expect(pkg.scripts['typecheck:all']).toBe('node scripts/typecheck-all.mjs');
     expect(pkg.scripts['typecheck:server']).toBe('tsc --noEmit -p tsconfig.server.json');
     expect(Object.values(checks).map(([bin, ...args]) => [basename(bin), ...args].join(' '))).toEqual([
@@ -240,6 +240,7 @@ describe('one typecheck list (CI tidy, 2026-11-26)', () => {
       'tsc --noEmit -p packages/health-core/tsconfig.json',
       'tsc --noEmit -p tsconfig.server.json',
       'tsc --noEmit -p tsconfig.engine.json',
+      'tsc --noEmit -p tsconfig.tools.json',
     ]);
   });
 

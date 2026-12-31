@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.bridge.ReminderRefusal
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -38,7 +39,8 @@ class EngineParityTest(private val placeName: String, private val doorName: Stri
         val node = testText("answers/$file")
         if (file.endsWith(".failure")) {
             val failure = lenient.decodeFromString<EngineFailure>(node)
-            return if (answer == EngineResult.Failure(failure)) null else "node: $node, phone: $answer"
+            val header = lenient.decodeFromString<ReminderRefusal>(node).reminderHeader
+            return if (answer == EngineResult.Failure(failure, header?.eraseEpoch)) null else "node: $node, phone: $answer"
         }
         val phone = ((answer as? EngineResult.Answer)?.value as? DoorAnswer.Text)?.text ?: return "phone: $answer"
         if (phone == node) return null
