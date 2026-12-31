@@ -71,6 +71,31 @@ function feetAndInches() {
 }
 
 
+// US-83 AC5. Keep the fictional examples in Swift and its generated fixture only.
+function welcomeWords() {
+  const view = swiftSource('App/WelcomeView.swift');
+  const story = swiftSource('App/WelcomeStory.swift');
+  const headings = [...story.matchAll(/Heading\(title: "([^"]+)"/g)].map(m => m[1]);
+  const examples = [...story.matchAll(/Row\(symbol: .*?label: "([^"]+)", value: (.*?), unit: (.*?)\)/g)];
+  const rows = (us: boolean) => {
+    const pick = (text: string) => {
+      const [, first, second] = /^(?:us \? )?"([^"]+)"(?: : "([^"]+)")?$/.exec(text)!;
+      return us || !second ? first : second;
+    };
+    return examples.map(([, label, value, unit]) => ({ label, value: pick(value), unit: pick(unit) }));
+  };
+  return {
+    title: /Text\("([^"]+)"\)\s*\.font\(\.largeTitle/.exec(view)![1],
+    start: /Button\("([^"]+)"\) \{ apply\(\.getStarted/.exec(view)![1],
+    education: /static let text = "([^"]+)"/.exec(swiftSource('App/EducationNote.swift'))![1],
+    numbers: headings[0], record: headings[1], privacy: headings[2],
+    recorded: /Text\("([^"]+)"\)\.font\(\.caption\)/.exec(story)![1],
+    never: /Label\("([^"]+)", systemImage: locked/.exec(story)![1],
+    steps: [.../private let steps: (.*)/.exec(story)![1].matchAll(/, "([^"]+)"\)/g)].map(m => m[1]),
+    si: rows(false), conventional: rows(true),
+  };
+}
+
 function generate() {
   return {
     reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
@@ -91,6 +116,7 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
+    welcomeWords: welcomeWords(),
     entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, documentWords: DOCUMENT_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
@@ -226,6 +252,14 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('Chat/ChatLimits.swift', /^\s*static let maxHistoryMessages = (\d+)$/m)[1]).toBe(String(table.chat.historyMessages));
       expect(match('Chat/ChatLimits.swift', /^\s*static let cutNotice = "(.*)"$/m)[1]).toBe(table.chat.cutNotice);
       expect(table.chat.cuts.map((c) => c.kept)).toEqual(['abc', 'abc', 'ab', 'ab', 'ab\u{1F600}', '', 'e', '']);
+    });
+
+    it('US-83 AC5 pins both sets of welcome examples and all three ticks to Swift', () => {
+      const { si, conventional, steps, numbers, record, privacy } = table.welcomeWords;
+      expect([numbers, record, privacy].every(Boolean)).toBe(true);
+      for (const rows of [si, conventional, steps]) expect(rows).toHaveLength(3);
+      expect(si.map(row => row.label)).toEqual(conventional.map(row => row.label));
+      expect(steps).toEqual([si[1].label, 'Cholesterol', si[0].label]);
     });
 
     it('US-83 AC5 pins the entry sheets and questions to the Swift literals', () => {

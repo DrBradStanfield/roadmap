@@ -10,6 +10,8 @@ import com.drstanfield.healthroadmap.entry.edit
 import com.drstanfield.healthroadmap.record.OpenRecord
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -23,6 +25,8 @@ import kotlinx.serialization.json.putJsonObject
 
 /** What the engine says about the first questions and what is typed in them. Every answer is null when it cannot give one. */
 class QuestionEngine(private val engine: EngineClient) {
+
+    suspend fun welcomeUnits() = engine.phoneUnitSystem(Locale.getDefault(), ZoneId.systemDefault().id)
 
     /** Asked without the Apple Health page, which this app has no like of. */
     suspend fun plan(record: OpenRecord): OnboardingPlanAnswer? = off {

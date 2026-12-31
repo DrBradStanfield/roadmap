@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "1547e05b559373a1df0a7c9096f9a25b2fdcd05f75806f95178b1a2aaffcef4e"
+    static let tableSHA256 = "c0671c3d71a8e41b378ba74f9d6d38f6554380d0c7630d6170a0d5bbcd460022"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
