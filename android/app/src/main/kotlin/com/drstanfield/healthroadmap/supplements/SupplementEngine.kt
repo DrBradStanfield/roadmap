@@ -35,8 +35,9 @@ class SupplementEngine(private val engine: EngineClient) {
         return Read(SupplementChange.Amend(taken.entry.key, name, dosed))
     }
 
-    /** Null when the engine cannot say. */
-    suspend fun search(page: SupplementPage.Search): List<SupplementSearchOption>? = ask(page.text, null, page.opened)?.options
+    /** Null when the engine cannot say. A kind this app does not know is not offered. */
+    suspend fun search(page: SupplementPage.Search): List<SupplementSearchOption>? =
+        ask(page.text, null, page.opened)?.options?.filter { it.kind == if (it.key == null) "custom" else "choice" }
 
     private suspend fun ask(text: String, own: String?, among: Opened.Search? = null): SupplementSearch? = engine.supplementSearch(
         buildJsonObject {

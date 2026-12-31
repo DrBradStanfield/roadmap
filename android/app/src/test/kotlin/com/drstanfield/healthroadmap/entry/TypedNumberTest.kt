@@ -23,15 +23,14 @@ class TypedNumberTest {
         for (case in cases) for ((name, kind) in shared) {
             val text = case.getValue("text").jsonPrimitive.content
             val taken = case.getValue("accepts").jsonObject.getValue(name).jsonPrimitive.boolean
-            if (text in OVER_THE_DOSE_LIMIT && kind == TypedNumber.DOSE) assertEquals(text, false to true, taken to kind.accepts(text))
-            else assertEquals("$name: \"$text\"", taken, kind.accepts(text))
+            assertEquals("$name: \"$text\"", taken, kind.accepts(text))
         }
     }
 
     @Test
     fun theWidthsAreHealthCoresAndTheIPhones() {
         for ((name, kind) in shared) table.getValue("fields").jsonObject.getValue(name).jsonObject.let { field ->
-            assertEquals(name, listOf("whole", "decimals").map { field.getValue(it).jsonPrimitive.int }, listOf(kind.whole, kind.decimals))
+            assertEquals(name, listOf("whole", "decimals", "limit").map { field[it]?.jsonPrimitive?.int }, listOf(kind.whole, kind.decimals, kind.limit))
         }
         val firstRun = File("../../ios/HealthRoadmap/Onboarding/OnboardingView.swift").readText()
         for ((name, kind) in listOf("wholeFeet" to TypedNumber.FEET, "wholeInches" to TypedNumber.INCHES)) {
@@ -45,10 +44,5 @@ class TypedNumberTest {
         assertEquals(null, TypedNumber.PRESSURE.revert("12", "128"))
         assertEquals(null, TypedNumber.PRESSURE.revert("128", ""))
         assertEquals("a stored number the box would not take", null, TypedNumber.PRESSURE.revert("128.45", "128.4"))
-    }
-
-    private companion object {
-        /** The box counts digits only. The engine refuses these as they are typed. */
-        val OVER_THE_DOSE_LIMIT = setOf("99999.99")
     }
 }
