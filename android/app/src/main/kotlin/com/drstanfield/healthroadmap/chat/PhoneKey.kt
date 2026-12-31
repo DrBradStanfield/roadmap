@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.chat
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -10,6 +11,7 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
+import java.security.UnrecoverableKeyException
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
@@ -34,6 +36,14 @@ internal interface PhoneKey {
     fun delete()
     fun read(): Proof?
     fun create(challenge: ByteArray): Proof
+}
+
+internal fun PhoneKey.readForSend(): Proof? = try {
+    read()
+} catch (failure: Exception) {
+    val causes = generateSequence<Throwable>(failure) { it.cause }
+    if (causes.none { it is UnrecoverableKeyException || it is KeyPermanentlyInvalidatedException }) throw failure
+    null
 }
 
 internal class HardwareKey(private val alias: String = "chat-signing") : PhoneKey {

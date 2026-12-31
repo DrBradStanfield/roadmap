@@ -7,7 +7,15 @@ import java.security.interfaces.ECPublicKey
 import org.junit.Assert.*
 import org.junit.Test
 
+/** US-84 AC2. */
 class HardwareKeyTest {
+    @Test fun invalidatedEntryNeedsRegistration() {
+        val key = object : PhoneKey by HardwareKey() {
+            override fun read(): Proof? = throw android.security.keystore.KeyPermanentlyInvalidatedException()
+        }
+        assertNull(key.readForSend())
+    }
+
     @Test fun attestedChainWithoutRegistration() {
         val alias = "chat-chain-test"
         val key = HardwareKey(alias)
