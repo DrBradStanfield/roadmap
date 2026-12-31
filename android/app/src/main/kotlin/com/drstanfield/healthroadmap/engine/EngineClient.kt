@@ -7,7 +7,10 @@ import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
 import com.drstanfield.healthroadmap.bridge.MetricHistory
+import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
+import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.UnitConversion
 import com.drstanfield.healthroadmap.record.Seen
 import java.time.Instant
 import java.time.ZoneOffset
@@ -60,7 +63,17 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     suspend fun libraryReading(id: String): LibraryReading? = optional(EngineDoor.LIBRARY_READING_JSON, listOf(id), LibraryReading.serializer())
 
-    private suspend fun <T : Any> optional(door: EngineDoor, args: List<String>, type: KSerializer<T>): T? =
+    /** Both asks are `contract-onboarding-plan.ts`'s and `contract-typed.ts`'s, as JSON. */
+    suspend fun onboardingPlan(ask: String): OnboardingPlanAnswer? = optional(EngineDoor.ONBOARDING_PLAN_JSON, listOf(ask), OnboardingPlanAnswer.serializer())
+
+    suspend fun onboardingAnswer(ask: String): OnboardingAnswerResult? =
+        optional(EngineDoor.ONBOARDING_ANSWER_JSON, listOf(ask), OnboardingAnswerResult.serializer())
+
+    /** `from` and `to` are "si" or "conventional". */
+    suspend fun convert(metric: String, value: Double, from: String, to: String): UnitConversion? =
+        optional(EngineDoor.CONVERT_JSON, listOf(metric, value, from, to), UnitConversion.serializer())
+
+    private suspend fun <T : Any> optional(door: EngineDoor, args: List<Any>, type: KSerializer<T>): T? =
         host.call(door, args).read(type.nullable).valueOrNull()
 
     companion object {

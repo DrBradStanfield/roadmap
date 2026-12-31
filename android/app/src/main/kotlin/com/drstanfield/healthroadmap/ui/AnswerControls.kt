@@ -1,0 +1,136 @@
+package com.drstanfield.healthroadmap.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.health.QuestionWords
+import java.time.LocalDate
+
+@Composable
+fun MainButton(words: String, ready: Boolean, tap: () -> Unit) {
+    Button(tap, Modifier.fillMaxWidth().heightIn(min = 52.dp), ready) { Text(words, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium) }
+}
+
+/** TalkBack says it as it appears. */
+@Composable
+fun Problem(words: String?) {
+    Text(
+        words.orEmpty(),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.error,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+/** Side by side, or one above the other in large text. */
+@Composable
+fun SideBySide(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (largeText()) {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            first(Modifier.fillMaxWidth())
+            second(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            first(Modifier.weight(1f))
+            second(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+fun SexChoice(sex: String?, words: QuestionWords.Questions, ready: Boolean, choose: (String) -> Unit) {
+    val choice = @Composable { label: String, value: String, modifier: Modifier ->
+        val chosen = sex == value
+        Surface(
+            modifier.selectable(chosen, ready, Role.Button) { choose(value) },
+            RoundedCornerShape(18.dp),
+            if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        ) { Text(label, Modifier.heightIn(min = 64.dp).padding(16.dp, 20.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge) }
+    }
+    SideBySide({ choice(words.female, "female", it) }, { choice(words.male, "male", it) })
+}
+
+@Composable
+fun MonthPicker(label: String, month: Long?, latest: Int, ready: Boolean, modifier: Modifier, notSet: String = "", pick: (Long) -> Unit) {
+    val dates = LocalDates.current
+    // A synced record can hold a month still to come, or no month at all, which shows as it is.
+    val name = { number: Long -> if (number in 1..12) dates.monthName(number.toInt()) else "$number" }
+    Picker(label, month, (1L..latest).toList(), 1, name, notSet, ready, modifier, pick)
+}
+
+@Composable
+fun YearPicker(label: String, year: Long?, earliest: Int, ready: Boolean, modifier: Modifier, notSet: String = "", pick: (Long) -> Unit) {
+    val now = LocalDate.now().year.toLong()
+    // With none picked the list opens where the iPhone's wheel does, so most people scroll only a little.
+    Picker(label, year, (earliest..now).reversed().toList(), now - 40, Long::toString, notSet, ready, modifier, pick)
+}
+
+/** Opens with what is picked in the middle, or else `start`. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Picker(label: String, picked: Long?, choices: List<Long>, start: Long, name: (Long) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (Long) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it && ready }, modifier) {
+        OutlinedTextField(
+            picked?.let(name) ?: notSet,
+            onValueChange = {},
+            Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            ready,
+            readOnly = true,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+        )
+        val scroll = rememberScrollState()
+        ExposedDropdownMenu(open, { open = false }, scrollState = scroll) {
+            LaunchedEffect(scroll.maxValue) {
+                val whole = scroll.maxValue + scroll.viewportSize
+                if (scroll.maxValue in 1..<Int.MAX_VALUE) scroll.scrollTo(whole * choices.indexOf(picked ?: start) / choices.size - scroll.viewportSize / 2)
+            }
+            for (choice in choices) {
+                DropdownMenuItem(
+                    { Text(name(choice), style = MaterialTheme.typography.bodyLarge) },
+                    {
+                        open = false
+                        pick(choice)
+                    },
+                    contentPadding = PaddingValues(16.dp, 8.dp),
+                )
+            }
+        }
+    }
+}
