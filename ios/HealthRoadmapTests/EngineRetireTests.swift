@@ -61,27 +61,67 @@ final class EngineRetireTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)), "nothing was written")
     }
 
-    func testAnOldTimerLeavesThePhonesBytes_US25_AC89() async throws {
+    /// Counts calls of `late()` in this engine's JavaScript, which a retired engine must never run.
+    private func countingLateCalls(_ engine: HealthEngine) async throws -> Counter {
+        let late = Counter()
+        try await engine.perform { engine in
+            let call: @convention(block) () -> Void = { late.add() }
+            try engine.evaluate("(() => 0)").context.setObject(call, forKeyedSubscript: "late" as NSString)
+        }
+        _ = try await engine.settleScript("late(); ''")
+        XCTAssertEqual(late.count, 1, "a call shows")
+        return late
+    }
+
+    func testAnOldTimerNeverRuns_US25_AC89() async throws {
         let engine = try await attached()
+        let late = try await countingLateCalls(engine)
         try RecordStore.write("before", to: record)
-        _ = try await engine.settleScript("__native.setTimer(150, () => __native.phoneWrite('from the old engine')); ''")
+        _ = try await engine.settleScript("__native.setTimer(150, () => { late(); __native.phoneWrite('from the old engine') }); ''")
         await retire(engine)
         try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(late.count, 1)
         XCTAssertEqual(try String(contentsOf: record, encoding: .utf8), "before")
     }
 
-    func testAnOldRequestsAnswerLeavesThePhonesBytes_US25_AC89() async throws {
+    func testAnOldTokenNeverReachesJavaScript_US25_AC89() async throws {
         let engine = try HealthEngine(session: StubHTTP.session())
-        let (phone, port) = (PhoneFiles(record: record, pending: nil), HeldTokens())
-        try await engine.perform { $0.attach(port, phone: phone) }
-        try RecordStore.write("before", to: record)
-        _ = try await engine.settleScript("__native.accessToken('dropbox', false, () => __native.phoneWrite('from the old engine')); ''")
-        await port.hold.waitForPause()
+        let port = HeldTokens()
+        try await engine.perform { $0.attach(port, phone: PhoneFiles(record: nil, pending: nil)) }
+        let late = try await countingLateCalls(engine)
+        _ = try await engine.settleScript("__native.accessToken('dropbox', false, () => late()); ''")
+        await port.hold?.waitForPause()
         await retire(engine)
-        port.hold.release()
+        port.hold?.release()
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(try String(contentsOf: record, encoding: .utf8), "before")
-        try await port.answered()
+        XCTAssertTrue(port.answered, "the token did come back")
+        XCTAssertEqual(late.count, 1)
+    }
+
+    // The answer lands behind the retirement on the engine's queue, too late for a cancel.
+    func testAnOldHTTPAnswerNeverReachesJavaScript_US25_AC89() async throws {
+        let (answer, asked) = (StubHTTP.Gate(), Counter())
+        StubHTTP.handler = { _ in asked.add(); return .init(body: Data("ok".utf8), gate: answer) }
+        let engine = try HealthEngine(session: StubHTTP.session())
+        let port = HeldTokens(held: false)
+        try await engine.perform { $0.attach(port, phone: PhoneFiles(record: nil, pending: nil)) }
+        let late = try await countingLateCalls(engine)
+        _ = try await engine.settleScript("""
+            __native.http('POST', 'https://content.dropboxapi.com/2/files/download', '{"Authorization":"Bearer native-token:dropbox"}', null, () => late()); ''
+            """)
+        await until { asked.count == 1 }
+        let held = DispatchSemaphore(value: 0)
+        engine.enqueue { _ in held.wait() }
+        engine.gate.freeze()
+        let retiring = Task { await engine.retire() }
+        try await Task.sleep(for: .milliseconds(100))
+        answer.open()
+        try await Task.sleep(for: .milliseconds(200))
+        held.signal()
+        let retired = await retiring.value
+        XCTAssertTrue(retired)
+        _ = await engine.onMainThread()
+        XCTAssertEqual(late.count, 1)
     }
 
     func testWhoeverWaitsOnADoorGetsAnErrorAtRetirement_US25_AC89() async throws {
@@ -171,20 +211,27 @@ final class EngineRetireTests: XCTestCase, CloudFixtures {
     }
 }
 
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    var count: Int { lock.withLock { calls } }
+    func add() { lock.withLock { calls += 1 } }
+}
+
 @MainActor
 private final class HeldTokens: CloudPort {
-    let hold = ClinicalHold()
-    private var done = false
+    let hold: ClinicalHold?
+    private(set) var answered = false
+
+    init(held: Bool = true) { hold = held ? ClinicalHold() : nil }
 
     func accessToken(provider: String, force: Bool) async -> TokenAnswer {
-        await hold.pause()
-        done = true
+        await hold?.pause()
+        answered = true
         return .token("late")
     }
 
     func notify(_ news: HealthEngine.CloudNews, session: Int) {}
-
-    func answered() async throws { XCTAssertTrue(done, "the token did come back") }
 }
 
 private extension HealthEngine {
