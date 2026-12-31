@@ -51,7 +51,7 @@ class ScreeningControls(val state: Screenings, val words: QuestionWords, val sen
     val test: Screenings.Testing? get() = (state as? Screenings.Removing)?.run { Screenings.Testing(test, entry) } ?: state as? Screenings.Testing
 }
 
-/** The iPhone's screening sheet, as a page. `sheet` says where each question stands. */
+/** What the screening's sheet opens with. `sheet` says where each question stands. */
 @Composable
 fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, tints: RowTints, controls: ScreeningControls, open: (Page) -> Unit) {
     val words = controls.words.screeningWords

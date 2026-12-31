@@ -32,6 +32,7 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.StatTile
 import com.drstanfield.healthroadmap.health.ChartView
 import com.drstanfield.healthroadmap.health.ChartWindow
+import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.MeasureRead
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.Part
@@ -64,14 +65,14 @@ fun AddValue(read: MeasureRead?, values: ValueControls) = IconButton({ read?.let
 
 @Composable
 fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: ValueControls, open: (Page) -> Unit) {
-    val rows = read.history.rows
     var chart by rememberSaveable(row.id) { mutableStateOf(ChartView()) }
-    LazyColumn(Modifier.fillMaxSize().testTag(HISTORY_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    LazyColumn(Modifier.fillMaxSize().testTag(MEASURE_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         read.due?.let { item("due") { BandRow(Part.WHOLE) { Quiet(it, Modifier.padding(16.dp)) } } }
-        if (rows.isEmpty()) {
+        if (read.history.rows.isEmpty()) {
             item("none") { BandRow(Part.WHOLE) { NoValues(values.ready) { values.open(read) } } }
         } else {
-            item("chart") { BandRow(Part.TOP) { ChartCard(read, chart, tints, values.words) { event -> read.chart?.let { chart = ChartWindow(it, chart).on(event) } } } }
+            item("chart") { BandRow(Part.WHOLE) { ChartCard(read, chart, tints, values.words) { event -> read.chart?.let { chart = ChartWindow(it, chart).on(event) } } } }
+            item("all") { BandRow(Part.TOP) { OpensPage(values.words.chartWords.all) { open(Page.AllData(row, Load.Shown(read))) } } }
             item("unit") {
                 BandRow(Part.BOTTOM) {
                     UnitRow(read.history.unit, unitMenu(read.row, read.seen, values.words.lpaUnits), values.ready) { values.send(ValuesEvent.UnitTapped(Shown(read.row, null, read.seen), it)) }
@@ -80,6 +81,15 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: Valu
         }
         items(read.tiles, { "tile.${it.key}" }) { BandRow(Part.WHOLE) { TileCard(it) } }
         items(read.guides, { "guide.${it.id}" }) { BandRow(Part.WHOLE) { OpensPage(it.words) { open(Page.Guide(it)) } } }
+    }
+    NotSaved(row, values)
+}
+
+/** Every value the record keeps of a measure. */
+@Composable
+fun AllDataPage(row: MyDataRow, read: MeasureRead, values: ValueControls) {
+    val rows = read.history.rows
+    LazyColumn(Modifier.fillMaxSize().testTag(HISTORY_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         itemsIndexed(rows, { _, value -> "value.${value.id}" }, { _, _ -> "value" }) { index, value ->
             BandRow(Part.of(index, rows.size)) {
                 val remove = read.removals[value.id]?.takeIf { values.ready }?.let { Remove(it) { values.send(ValuesEvent.RemoveTapped(it)) } }
@@ -88,6 +98,11 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: Valu
         }
         if (rows.isNotEmpty()) item("how") { BandRow(Part.BARE) { Note(ValueWords.HOW_TO_CORRECT + if (read.removals.isEmpty()) "" else ValueWords.HOW_TO_REMOVE) } }
     }
+    NotSaved(row, values)
+}
+
+@Composable
+private fun NotSaved(row: MyDataRow, values: ValueControls) {
     (values.state as? Values.Idle)?.takeIf { it.row == row.id }?.words?.let { MessageDialog(it, notSaved = true) { values.send(ValuesEvent.WordsRead) } }
 }
 
@@ -100,6 +115,7 @@ private fun NoValues(ready: Boolean, add: () -> Unit) = Column(Modifier.padding(
     }
 }
 
+const val MEASURE_LIST = "measure.list"
 const val HISTORY_LIST = "history.list"
 
 @Composable

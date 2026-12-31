@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +18,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.Screens
+import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.pages
@@ -90,7 +93,8 @@ abstract class DeletePages {
     protected fun count(what: SemanticsMatcher) = stage.onAllNodes(what).fetchSemanticsNodes().size
     protected fun waitFor(words: String) = stage.waitUntil(20_000) { count(hasText(words)) > 0 }
     protected fun tap(words: String) = stage.onNode(hasText(words) and hasClickAction()).performScrollTo().performClick()
-    protected fun tapInDialog(words: String) = stage.onNode(hasText(words) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+    /** In the window in front. */
+    protected fun tapInDialog(words: String) = stage.onAllNodes(hasText(words) and hasClickAction() and hasAnyAncestor(isDialog())).onLast().performClick()
 
     /** From the menu that is open. The row that opened it can hold the same words, and comes first. */
     protected fun pick(words: String) {
@@ -100,7 +104,7 @@ abstract class DeletePages {
         stage.waitForIdle()
     }
 
-    protected fun goBack() = stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    protected fun goBack() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 
     protected fun openDelete() {
         waitFor("My health")

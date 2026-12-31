@@ -1,6 +1,10 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.bridge.FormGroup
+import com.drstanfield.healthroadmap.bridge.HealthLayoutLine
 import com.drstanfield.healthroadmap.bridge.LibraryLink
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
+import com.drstanfield.healthroadmap.bridge.ShelfDocuments
 import com.drstanfield.healthroadmap.health.HealthEvent.Back
 import com.drstanfield.healthroadmap.health.HealthEvent.Deleted
 import com.drstanfield.healthroadmap.health.HealthEvent.Opened
@@ -24,6 +28,8 @@ class HealthStateTest {
     private val weight = Page.Measure(old.screen.myData.vitals.single())
     private val unread = weight.copy(read = Load.Failed)
     private val guide = Page.Guide(LibraryLink("weight-waist", "Weight and waist"))
+    private val all = Page.AllData(old.screen.myData.vitals.single())
+    private val screening = Page.Screening(Content.Screening(HealthLayoutLine.Screening(id = "lung", title = "Lung", suggestions = emptyList()), FormGroup(id = "lung", title = "Lung", fields = emptyList(), notes = emptyList()), emptyList(), null))
     private val closed = StoreState.Closed(StoreState.Why.Damaged)
 
     private fun ready(health: Health) = Stored(StoreState.Ready(record(health)))
@@ -46,6 +52,10 @@ class HealthStateTest {
             Triple(home, Opened(weight), Shown(old, listOf(weight))),
             Triple(home, Back, home),
             Triple(home, PageRead(unread, old), home),
+            Triple(Shown(old, listOf(weight)), Opened(all), Shown(old, listOf(weight, all))),
+            Triple(Shown(old, listOf(weight, all)), PageRead(unread, old), Shown(old, listOf(unread, all))),
+            Triple(Shown(old, listOf(screening)), Opened(guide), Shown(old, listOf(screening, guide))),
+            Triple(Shown(old, listOf(screening, guide)), Opened(weight), Shown(old, listOf(weight))),
             Triple(Shown(old, listOf(weight)), Opened(weight), Shown(old, listOf(weight))),
             Triple(Shown(old, listOf(weight)), Opened(guide), Shown(old, listOf(weight, guide))),
             Triple(Shown(old, listOf(weight, guide)), PageRead(unread, old), Shown(old, listOf(unread, guide))),
@@ -67,6 +77,20 @@ class HealthStateTest {
             Triple(Closed(closed, listOf(Page.Delete)), Deleted, Closed(closed)),
         )
         for ((state, event, next) in table) assertEquals("$state on $event", next, state.on(event))
+    }
+
+    private fun document(id: String, title: String) = ShelfDocument(id = id, title = title, typeLabel = "Clinic Letter", content = "")
+    private fun shelf(vararg documents: ShelfDocument) = old.screen.run { Health(copy(myData = myData.copy(documents = ShelfDocuments(emptyList(), documents.toList()))), emptyList()) }
+
+    /** One read again shows its new words. One that is gone takes its page with it. */
+    @Test
+    fun aDocumentsPageFollowsTheRecord() {
+        val (letter, scan) = document("a", "Letter") to document("b", "Scan")
+        val open = Shown(shelf(letter, scan)).on(Opened(Page.Document(letter)))
+        assertEquals(listOf(Page.Document(letter)), (open as Shown).pages)
+        assertEquals(listOf(Page.Document(letter.copy(title = "Named"))), (open.on(ready(shelf(scan, letter.copy(title = "Named")))) as Shown).pages)
+        assertEquals(emptyList<Page>(), (open.on(ready(shelf(scan))) as Shown).pages)
+        assertEquals(emptyList<Page>(), (open.on(ready(old)) as Shown).pages)
     }
 
     @Test
