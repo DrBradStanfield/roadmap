@@ -60,7 +60,7 @@ beforeEach(async () => {
     DISCORD_SERVER_ID: 'guild', DISCORD_BOT_PROFILE_ID: 'synthetic',
     DISCORD_DEDICATED_AI_CHANNEL_ID: 'ai', DISCORD_EXCLUDED_CHANNEL_IDS: 'agents, blocked' })) vi.stubEnv(key, value);
   edge.complete.mockResolvedValue({ content: 'Synthetic answer', usage: {}, isFallback: false, turn: { current: '', recent: [] }, routerResult: null,
-    classifier: { classification: 'SKIP', routerSkipped: true } });
+    classifier: { classification: 'SKIP' } });
   stop = (await import('./discord-bot.server')).stopDiscordBot;
 });
 afterEach(() => { stop(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllEnvs(); });

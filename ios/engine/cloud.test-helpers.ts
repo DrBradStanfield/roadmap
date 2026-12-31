@@ -111,7 +111,7 @@ export interface Engine {
   newRecordJson(now: string, device: string, locale: string, zone: string): string;
   applyEditJson(record: string, edit: string, now: string, device: string): string;
   historyJson(record: string, metric: string, now: string, device: string, unitsJson?: string): string;
-  cloudOpen(provider: string, device: string, first: boolean, mergePhone: boolean): Promise<string>;
+  cloudOpen(provider: string, device: string, first: boolean, mergePhone: boolean, sameRecordOnly?: boolean): Promise<string>;
   cloudEdit(edit: string, erase: string, units: string, now: string, unitsJson?: string, shownLpaUnit?: string): string;
   chatEditsJson(record: string, edits: string, now: string, device: string, today: string, unitsJson?: string): string;
   cloudVisible(): string;
@@ -161,6 +161,8 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
     tokenCause: undefined as string | undefined,
     /** Phone writes that fail before one works (lead S54); `phoneRemoveFails`: removes that leave the file. */
     phoneWriteFailures: 0, phoneRemoveFails: 0,
+    /** Phone reads that fail natively before one works. */
+    phoneReadFailures: 0,
     /** True: the marker native ignores the erase argument, as apps before US-25 AC16i's persisted erase. */
     eraseIgnored: false };
   const encode = (text: string) => new Uint8Array(Buffer.from(text, 'utf8')).buffer;
@@ -192,7 +194,7 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
       setImmediate(() => (state.signedOut || (force && state.refreshRefused) ? done(null, 'Dropbox refused the sign-in.', true)
         : state.tokenError !== null ? done(null, state.tokenError, false, ...cause) : done(state.token, null, false)));
     },
-    phoneRead: () => JSON.stringify({ text: state.phoneText }),
+    phoneRead: () => JSON.stringify(state.phoneReadFailures > 0 && state.phoneReadFailures-- ? { error: 'The file could not be opened.' } : { text: state.phoneText }),
     phoneWrite: (text: string) => {
       if (state.phoneWriteError) return state.phoneWriteError;
       if (state.phoneWriteFailures > 0 && state.phoneWriteFailures--) return 'The disk is full.';

@@ -1,5 +1,4 @@
 import { IMPORT_LIMITS } from './import-hints';
-import { IMPORT_REVIEW_TEXT, KIND_WORDS, plural } from './import-review';
 import { METRIC_LABELS } from './mappings';
 import { SHORT_MONTHS } from './record-time';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
@@ -8,6 +7,30 @@ import { INBOX_LIMIT_TEXT, type FailDetail } from './upload-failure';
 import type { FailReason, RunRefusal } from './upload-flow';
 import type { UploadPlatform, UploadReader } from './upload-rules';
 import { PRESSURE_ORDER, type DocumentType } from './validation';
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export const KIND_WORDS: Record<DocumentType, [string, string]> = {
+  scan_result: ['scan result', 'scan results'],
+  clinic_letter: ['clinic letter', 'clinic letters'],
+  discharge_summary: ['discharge summary', 'discharge summaries'],
+  pathology_report: ['pathology report', 'pathology reports'],
+  vaccination_record: ['vaccination record', 'vaccination records'],
+  other: ['other document', 'other documents'],
+};
+
+export const IMPORT_REVIEW_TEXT = {
+  checkTitle: (k: number) => (k === 1 ? 'Check this value' : `Check these ${plural(k, 'value')}`),
+  checkFooter: 'We were not sure about these. Check each against the report.',
+  conflictKept: 'Your record already has a different value for this day. It stays as it is.',
+  willSave: (n: number) => `${plural(n, 'value')} will be saved`,
+  showAll: (n: number) => `Show all ${n}`,
+  hide: 'Hide',
+  alreadySaved: (n: number) => `${n} already in your record`,
+  save: (n: number) => `Save ${plural(n, 'value')}`,
+  notSavedTitle: (n: number) => `${plural(n, 'value')} not saved`,
+  notSavedFooter: 'To add one, use + Add a blood test after saving.',
+} as const;
 
 export const UPLOAD_LABS_LABEL = 'Upload labs';
 

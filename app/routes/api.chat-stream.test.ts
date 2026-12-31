@@ -43,7 +43,7 @@ vi.mock('../lib/chat-router.server', async (original) => ({
   routeQuery: vi.fn(async () => ({ handles: ['apob'], latencyMs: 0, cacheHit: false, usage: { inputTokens: 0, cacheReadTokens: 0 } })),
   reportRouterFailure: vi.fn(),
 }));
-vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => { await mocks.classifierGate; return { routerSkipped: true, classification: 'SKIP', latencyMs: 0 }; }, shouldFireRouter: () => mocks.fireRouter }));
+vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => { await mocks.classifierGate; return { classification: 'SKIP', latencyMs: 0 }; }, shouldFireRouter: () => mocks.fireRouter }));
 
 import { action } from './api.chat';
 import { routeQuery, ROUTER_VERSION } from '../lib/chat-router.server';

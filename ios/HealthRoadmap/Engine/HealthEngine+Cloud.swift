@@ -41,9 +41,11 @@ extension HealthEngine {
 
     /// `firstConnect` merges the phone's record up first.
     /// `mergePhone` merges the phone's file regardless of its marker, for edits made during an earlier open.
-    func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
+    /// `sameRecordOnly` refuses a first connect to an account that holds a different record (US-25 AC87).
+    func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false, sameRecordOnly: Bool? = nil) async throws -> CloudView {
         natives.inboxCursors.forget()
-        let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
+        let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone,
+                                                  sameRecordOnly: sameRecordOnly, read: stamped)
         var view = try Self.readCloudOpen(json)
         view.order = order
         return view

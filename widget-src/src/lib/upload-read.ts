@@ -9,10 +9,10 @@ import { readResult, shortName, type FileNotice, type FileNoticeReason, type Fil
 
 export const MAX_FILES = UPLOAD_LIMITS.web.filesPerPick; // Also the server's per-IP daily limit.
 
-// entry is a ZIP member inflated when read. note explains why a file gave no pages.
+// entry is a ZIP member inflated when read, null when it is over the size limit. note explains why a file gave no pages.
 export interface HeldFile {
   file?: File;
-  entry?: { async(type: 'blob'): Promise<Blob> };
+  entry?: { async(type: 'blob'): Promise<Blob | null> };
   pages?: PageContent[];
   note?: FileNotice;
 }

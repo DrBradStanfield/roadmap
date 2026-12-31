@@ -46,9 +46,9 @@ vi.mock('../lib/chat-router.server', async (original) => ({
 vi.mock('@sentry/react-router', async (original) => ({ ...await original<object>(), captureMessage: mocks.sentry }));
 vi.mock('../lib/chat-classifier.server', () => ({
   classifyMessage: async (text: string) => (text.startsWith('Thanks')
-    ? { routerSkipped: true, classification: 'SKIP', latencyMs: 0 }
-    : { routerSkipped: false, classification: 'ROUTE', latencyMs: 0 }),
-  shouldFireRouter: (r: { routerSkipped: boolean }) => !r.routerSkipped,
+    ? { classification: 'SKIP', latencyMs: 0 }
+    : { classification: 'ROUTE', latencyMs: 0 }),
+  shouldFireRouter: (r: { classification: string }) => r.classification === 'ROUTE',
 }));
 
 import { action } from './api.chat';

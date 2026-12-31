@@ -1,5 +1,5 @@
 import { cappedBody } from './capped-body.server';
-import { takeWebChatTurn } from './rate-limiter';
+import { webChatTurnLeft } from './rate-limiter';
 import { clientKey } from './ip-key.server';
 import { MAX_MESSAGE_LENGTH } from './chat.server';
 import { validConversationId } from './chat-turn-io.server';
@@ -27,6 +27,8 @@ export async function readChatBody(request: Request, app: boolean): Promise<Resp
   return { body };
 }
 
+export const turnLimitReached = () => Response.json({ success: false, error: 'rate_limited' }, { status: 429 });
+
 export function refuseTurn(message: unknown, request: Request, app: boolean): Response | null {
   if (!message || typeof message !== 'string') {
     return Response.json({ success: false, error: 'message required' }, { status: 400 });
@@ -36,8 +38,5 @@ export function refuseTurn(message: unknown, request: Request, app: boolean): Re
   }
   // A web turn counts against its IP's day and the machine's, whatever session it carries.
   // The app's turn was counted by its gate.
-  if (!app && !takeWebChatTurn(clientKey(request, 'shopify'))) {
-    return Response.json({ success: false, error: 'rate_limited' }, { status: 429 });
-  }
-  return null;
+  return app || webChatTurnLeft(clientKey(request, 'shopify')) ? null : turnLimitReached();
 }

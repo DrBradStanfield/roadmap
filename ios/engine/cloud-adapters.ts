@@ -4,6 +4,7 @@ import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { eraseHeldWords, heldErase } from '../../packages/health-core/src/erase-held';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
+import { DifferentRecordError } from '../../packages/health-core/src/record-transfer';
 import { describeStorageFailure } from '../../packages/health-core/src/sync-manager';
 import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
@@ -321,6 +322,7 @@ function failureKind(error: unknown): FailureKind {
   }
   if (dropboxFull(error)) return 'storage-full';
   if (error instanceof SchemaTooNewError) return 'too-new';
+  if (error instanceof DifferentRecordError) return 'different-record';
   return 'unreachable';
 }
 
@@ -368,7 +370,8 @@ function dropboxFull(error: unknown): boolean {
 /** A cloud failure as a door throws it: its kind, and health-core's words for it. */
 export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
   const held = heldErase(error);
-  return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message, held ? eraseHeldWords(held, LABELS[provider]) : undefined);
+  const { message } = error instanceof DifferentRecordError ? error : describeStorageFailure(error, `The record in ${LABELS[provider]}`);
+  return new CloudFailure(failureKind(error), message, held ? eraseHeldWords(held, LABELS[provider]) : undefined);
 }
 
 export function failed(failure: CloudFailure, record: unknown, phase?: 'open'): string {
