@@ -460,7 +460,7 @@ describe.each<[string, Array<[string, unknown, Word]>]>([
     ['GitHub: the repo not found (404)', new StorageError('GitHub repo not found', undefined, undefined, 404, undefined, 'refused'), 'definite'],
     ['GitHub: 422', status('GitHub', 422), 'definite'],
     ['GitHub: not connected', new StorageError('GitHub is not connected.', undefined, undefined, undefined, undefined, 'refused'), 'unknown'],
-    ['GitHub: a file over 1 MB', new StorageError('GitHub read failed: the file is larger than the 1 MB the Contents API returns inline.', undefined, undefined, undefined, undefined, 'no-answer'), 'unknown'],
+    ['GitHub: an answer without the file', new StorageError('GitHub read failed: the answer did not hold the file.', undefined, undefined, undefined, undefined, 'no-answer'), 'unknown'],
   ]],
   ['Self-host (WebDAV)', [
     ...transport('Self-host'),

@@ -29,6 +29,16 @@ function build(markdown: string): { html: string; stderr: string; ok: boolean } 
   }
 }
 
+// For the whole file: two describes read `built`.
+beforeAll(() => {
+  expect(SHIPPED.length).toBeGreaterThan(0);
+  for (const guide of SHIPPED) {
+    const run = spawnSync('node', [SCRIPT, join(GUIDES, guide)], { encoding: 'utf8' });
+    expect(run.status, `${guide}: ${run.stderr}`).toBe(0);
+    built.set(guide, run.stdout);
+  }
+});
+
 const FRONT_MATTER = '---\ntitle: "Scratch guide"\nslug: scratch\n---\n\n';
 
 describe('build-guide-html.mjs — markdown it must render', () => {
@@ -305,16 +315,8 @@ describe('build-guide-html.mjs — the link to the markdown master', () => {
 });
 
 describe('build-guide-html.mjs — the guides actually shipped', () => {
-  beforeAll(() => {
-    expect(SHIPPED.length).toBeGreaterThan(0);
-    for (const guide of SHIPPED) {
-      const run = spawnSync('node', [SCRIPT, join(GUIDES, guide)], { encoding: 'utf8' });
-      expect(run.status, `${guide}: ${run.stderr}`).toBe(0);
-      built.set(guide, run.stdout);
-    }
-  });
-
   it('builds every guide in docs/guides, prompt box and all', () => {
+    expect([...built.keys()]).toEqual(SHIPPED);
     for (const [guide, html] of built) {
       expect(html, guide).toContain('<div class="rmguide">');
       expect(html, guide).not.toContain('@@');

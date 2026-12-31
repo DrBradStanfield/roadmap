@@ -35,7 +35,12 @@ extension LibrarySource {
     // Check for HTTPS where the app opens the link, even with health-core's check.
     // Show anything else as plain text.
     var link: URL? {
-        guard let url = URL(string: url), url.scheme?.lowercased() == "https" else { return nil }
+        guard let url = URL(string: url), url.isSourceLink else { return nil }
         return url
     }
+}
+
+extension URL {
+    // health-core's rule (`library/source-link.ts`), held to `library-source-link-cases.json`.
+    var isSourceLink: Bool { scheme?.lowercased() == "https" }
 }

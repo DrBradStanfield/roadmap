@@ -135,7 +135,8 @@ describe('success: the bytes each client is sent for one file', () => {
 /** The website route and the iPhone app's call, for one file. */
 const CALLERS = {
   website: async (flags: object) => action({ request: post({ pages: PAGES, ...flags }) } as never),
-  iphone: async () => extractOneFile({ pages: PAGES, ...IPHONE_FLAGS } as never, undefined, APP_OPTS),
+  // A copy: the real extraction empties the array it is given.
+  iphone: async () => extractOneFile({ pages: [...PAGES], ...IPHONE_FLAGS } as never, undefined, APP_OPTS),
 };
 
 describe('each refusal: a 422 and one warning, the same for every client', () => {
