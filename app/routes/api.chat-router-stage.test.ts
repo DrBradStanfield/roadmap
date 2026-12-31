@@ -64,7 +64,7 @@ let inserts: Array<{ table: string; row: Record<string, unknown> }>;
 const routerSays = (handles: string[], error: string | null = null) =>
   mocks.route.mockResolvedValue({ handles, rawJson: null, usage, latencyMs: 1, cacheHit: false, error });
 const classifierSays = (classification: string) =>
-  mocks.classify.mockResolvedValue({ classification, routerSkipped: classification !== 'ROUTE' && classification !== 'ERROR', latencyMs: 0, cacheHit: false, raw: classification, usage, error: null });
+  mocks.classify.mockResolvedValue({ classification, latencyMs: 0, cacheHit: false, raw: classification, usage, error: null });
 
 beforeEach(() => {
   inserts = [];

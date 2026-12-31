@@ -38,7 +38,7 @@ const entry = { title: 'A video', handle: 'a-video', url: 'u', tags: [], publish
 const thread = (text: string) => ({ topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'Viewer', authorChannelId: 'viewer', text, publishedAt: '2026-11-26T00:00:00Z' });
 
 beforeEach(() => {
-  mocks.classify.mockReset().mockResolvedValue({ classification: 'ROUTE', routerSkipped: false, latencyMs: 0, cacheHit: false, raw: 'ROUTE', usage, error: null });
+  mocks.classify.mockReset().mockResolvedValue({ classification: 'ROUTE', latencyMs: 0, cacheHit: false, raw: 'ROUTE', usage, error: null });
   mocks.route.mockReset().mockResolvedValue({ handles: [], rawJson: '{"handles":[]}', usage, latencyMs: 1, cacheHit: false, error: null });
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: '12345678-1234-4234-8234-123456789abc', customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation(() => {

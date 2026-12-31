@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The model calls are mocked; synthetic addresses only (TEST-NET ranges).
 
 const mocks = vi.hoisted(() => ({
-  classify: vi.fn(async (..._args: unknown[]) => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 })),
+  classify: vi.fn(async (..._args: unknown[]) => ({ classification: 'SKIP', latencyMs: 0 })),
   completion: vi.fn(async () => ({
     content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
     isFallback: false, stopReason: 'end_turn',

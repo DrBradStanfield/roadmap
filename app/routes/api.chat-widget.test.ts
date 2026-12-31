@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   auth: vi.fn(),
   buildConversationMessages: vi.fn(() => []),
-  classify: vi.fn(async (..._args: unknown[]) => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 })),
+  classify: vi.fn(async (..._args: unknown[]) => ({ classification: 'SKIP', latencyMs: 0 })),
   completion: {
     content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
     isFallback: false as boolean, failureMode: undefined as string | undefined,

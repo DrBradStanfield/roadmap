@@ -10,7 +10,7 @@ vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessa
 vi.mock('./supabase-client.server', () => ({ supabaseAdmin: null }));
 vi.mock('./chat-classifier.server', async (orig) => ({
   ...(await orig<typeof import('./chat-classifier.server')>()),
-  classifyMessage: vi.fn(async () => ({ classification: 'GREETING', routerSkipped: true, latencyMs: 1, cacheHit: true, raw: 'GREETING', usage, error: null })),
+  classifyMessage: vi.fn(async () => ({ classification: 'GREETING', latencyMs: 1, cacheHit: true, raw: 'GREETING', usage, error: null })),
 }));
 vi.mock('./chat.server', async (orig) => ({
   ...(await orig<typeof import('./chat.server')>()),

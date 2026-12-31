@@ -13,7 +13,7 @@ vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null, createUse
 vi.mock('../lib/chat-turn-io.server', async (o) => ({ ...await o<object>(), reportChatError: mocks.reportChatError }));
 vi.mock('../lib/chat.server', async (original) => (await import('../lib/chat-server.test-helpers')).chatServerStub(await original<typeof import('../lib/chat.server')>()));
 vi.mock('../lib/chat-router.server', async (o) => ({ ...await o<object>(), routeQuery: vi.fn(), reportRouterFailure: vi.fn() }));
-vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
+vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
 
 import { action } from './api.chat';
 
