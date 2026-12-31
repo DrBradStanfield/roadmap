@@ -648,7 +648,7 @@ medicine edits through `saveRecordMedication`.
   so a phone restored from a backup gets a new id and never writes a shared cloud record as
   the old phone (it was in UserDefaults, which is backed up; moved 2026-10-21). If the mark cannot be set, the app does not start (it
   fails closed); Brad may prefer a read-only record instead. The first record is staged beside the file and moved into
-  place, which fails if a file is already there. A record the app cannot open or read,
+  place, which fails if a file is already there; the next launch clears a staged file left behind (US-25 AC69a). A record the app cannot open or read,
   including JSON that fails health-core's record shape check, is kept as it is and never written over.
   Dates are always Gregorian and numbers are read by health-core's
   `parseLocalisedNumber`, whatever the phone's calendar and number format. Gotcha (2026-10-21): `URL.path()`

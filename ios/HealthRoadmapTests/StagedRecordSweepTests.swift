@@ -36,13 +36,17 @@ final class StagedRecordSweepTests: XCTestCase {
     }
 
     func testAFileThatCannotBeRemovedStopsNothing_US25_AC69a() throws {
-        try put([".\(UUID().uuidString).json"], in: folder)
-        let path = folder.path(percentEncoded: false)
+        let locked = folder.appending(path: "locked"), open = folder.appending(path: "open"), staged = ".\(UUID().uuidString).json"
+        for each in [locked, open] {
+            try FileManager.default.createDirectory(at: each, withIntermediateDirectories: false)
+            try put([staged], in: each)
+        }
+        let path = locked.path(percentEncoded: false)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
-        RecordStore.sweepStaged(in: folder)
-        XCTAssertEqual(try names(in: folder).count, 1)
-        RecordStore.sweepStaged(in: folder.appending(path: "missing"))
+        for each in [locked, folder.appending(path: "missing"), open] { RecordStore.sweepStaged(in: each) }
+        XCTAssertEqual(try names(in: locked), [staged])
+        XCTAssertEqual(try names(in: open), [])
     }
 
     func testALaunchSweepsTheRecordsFolder_US25_AC69a() async throws {
