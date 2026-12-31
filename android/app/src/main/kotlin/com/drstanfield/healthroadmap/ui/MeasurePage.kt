@@ -11,17 +11,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -47,6 +53,7 @@ import com.drstanfield.healthroadmap.health.retained
 import com.drstanfield.healthroadmap.health.rows
 import com.drstanfield.healthroadmap.health.struck
 import com.drstanfield.healthroadmap.health.words
+import com.drstanfield.healthroadmap.values.MoveSource
 import com.drstanfield.healthroadmap.values.Shown
 import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.values.ValuesEvent
@@ -55,10 +62,10 @@ import java.time.LocalDate
 
 /** What a page does to its test's values, and what it is doing now. */
 class ValueControls(val state: Values, val words: QuestionWords, val pick: (BloodTestFound) -> Unit = {}, val send: (ValuesEvent) -> Unit) {
-    val ready: Boolean get() = state is Values.Idle
+    val ready: Boolean get() = state is Values.Idle || state is Values.Moved
 
     /** What is drawn over the page. */
-    val over: Values? get() = state.takeIf { it is Values.Open || it is Values.Searching }
+    val over: Values? get() = state.takeIf { it is Values.Moving || it is Values.Open || it is Values.Searching }
 
     fun open(read: MeasureRead, correcting: MetricHistoryRow? = null) = send(ValuesEvent.Opened(Shown(read.row, correcting, read.seen), LocalDate.now()))
 }
@@ -134,14 +141,39 @@ fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: Val
 @Composable
 fun AllDataPage(row: MyDataRow, read: MeasureRead, values: ValueControls, ready: Boolean) {
     val rows = read.history.rows
-    LazyColumn(Modifier.fillMaxSize().testTag(HISTORY_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    val words = pageWords()
+    val ids = remember(read) { read.movable?.rowIds.orEmpty().toSet() }
+    val hint = if (rows.any { !it.struck && it.id in ids }) words.moveHint else ""
+    val list = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+    val moved = (values.state as? Values.Moved)?.takeIf { it.row == row.id }
+    val target = rows.indexOfFirst { !it.struck && it.day == moved?.day }
+    val view = LocalView.current
+    LaunchedEffect(moved, ready, target) {
+        if (moved != null && ready && target >= 0) {
+            list.scrollToItem(target)
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().testTag(HISTORY_LIST), state = list, contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         itemsIndexed(rows, { _, value -> "value.${value.id}" }, { _, _ -> "value" }) { index, value ->
             BandRow(Part.of(index, rows.size)) {
                 val remove = read.removals[value.id]?.takeIf { ready }?.let { Remove(it) { values.send(ValuesEvent.RemoveTapped(it)) } }
-                HistoryRow(value, read.history, { values.open(read, value) }.takeIf { ready && !value.struck }, remove)
+                val move = read.movable?.takeIf { ready && !value.struck && value.id in ids }?.let {
+                    MoveDate(it.title) {
+                        values.send(ValuesEvent.MoveTapped(MoveSource(row.id, value.day, it.title, read.seen, words.moveChanged)))
+                    }
+                }
+                val here = ready && index == target
+                HistoryRow(value, read.history, { values.open(read, value) }.takeIf { ready && !value.struck }, remove, move,
+                    if (here) Modifier.focusRequester(focus) else Modifier)
+                if (here) LaunchedEffect(moved) {
+                    focus.requestFocus()
+                    moved?.let { view.announceForAccessibility(it.words) }
+                    values.send(ValuesEvent.WordsRead)
+                }
             }
         }
-        if (rows.isNotEmpty()) item("how") { BandRow(Part.BARE) { Note(ValueWords.HOW_TO_CORRECT + if (read.removals.isEmpty()) "" else ValueWords.HOW_TO_REMOVE) } }
+        if (rows.isNotEmpty()) item("how") { BandRow(Part.BARE) { Note(ValueWords.HOW_TO_CORRECT + (if (read.removals.isEmpty()) "" else ValueWords.HOW_TO_REMOVE) + hint) } }
     }
     NotSaved(row, values)
 }
