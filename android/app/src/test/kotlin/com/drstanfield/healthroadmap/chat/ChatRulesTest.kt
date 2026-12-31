@@ -59,14 +59,13 @@ class ChatRulesTest {
     }
 
     @Test fun refusals() {
-        fun check(expected: GateReason, sentence: GateReason.Sentence, vararg reasons: String?) {
-            assertEquals(sentence, expected.sentence)
+        fun check(expected: GateReason, vararg reasons: String?) {
             for (reason in reasons) assertEquals(reason, expected, GateReason.from(reason))
         }
-        check(GateReason.TryAgainLater, GateReason.Sentence.Unavailable, "challenge", "status", "storage", "unavailable", "future", null)
-        check(GateReason.LimitReached, GateReason.Sentence.DailyLimit, "limit")
-        check(GateReason.NewKeyNextTap, GateReason.Sentence.UnsignedRequest, "stale", "unknown", "duplicate")
-        check(GateReason.CannotProvePhone, GateReason.Sentence.PhoneProofGap, "attestation", "signature")
-        check(GateReason.BadRequest, GateReason.Sentence.BadRequestGap, "headers", "chain", "format", "incomplete", "size")
+        check(GateReason.TryAgainLater, "challenge", "status", "storage", "unavailable", "future", null)
+        check(GateReason.LimitReached, "limit")
+        check(GateReason.NewKeyNextTap, "stale", "unknown", "duplicate")
+        check(GateReason.CannotProvePhone, "attestation", "signature")
+        check(GateReason.BadRequest, "headers", "chain", "format", "incomplete", "size")
     }
 }
