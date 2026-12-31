@@ -157,7 +157,7 @@ export function birthInFuture(year: number, month: number, now: string | Date): 
 }
 
 // The plan treats a missing birth month as January.
-export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'birthMonth'>, now: string | Date = new Date()): boolean {
+export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'birthMonth'>, now: string | Date): boolean {
   const { birthYear, birthMonth } = inputs;
   if (birthYear === undefined || !healthInputSchemaAt(now).shape.birthYear.safeParse(birthYear).success) return false;
   if (birthMonth === undefined) return true;

@@ -16,7 +16,7 @@ export function trendWindow(now: Date): <T>(oldestFirst: T[], dayOf: (reading: T
 }
 
 /** `readings` must be newest first; returns oldest first. */
-export function recentTrend<T extends { day: string }>(readings: T[], now = new Date()): T[] {
+export function recentTrend<T extends { day: string }>(readings: T[], now: Date): T[] {
   return trendWindow(now)([...readings].reverse(), r => r.day);
 }
 
