@@ -198,6 +198,55 @@
     "notRead": "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.",
     "notSaved": "Your health record was not deleted: the erase could not be saved. Try again."
   },
+  "screeningWords": {
+    "add": "Add",
+    "addTest": "Add a test",
+    "edit": "Edit",
+    "editTest": "Edit test",
+    "past": "Past tests",
+    "latest": "Latest test",
+    "next": "Next",
+    "when": "When was the test?",
+    "clearDate": "Clear this date",
+    "removeTest": "Remove this test",
+    "removeTitle": "Remove this test?",
+    "remove": "Remove"
+  },
+  "supplementWords": {
+    "dose": "Dose",
+    "stop": "Stop taking {name}",
+    "stopDetail": "It stays in your record as stopped, and you can take it again.",
+    "stopTitle": "Stop taking {name}?",
+    "stopNow": "Stop taking",
+    "addTitle": "Add a supplement",
+    "search": "Search or type a name",
+    "addName": "Add “{name}”",
+    "featured": "Featured"
+  },
+  "medicineWords": {
+    "status": "Status",
+    "medicine": "Medicine",
+    "dose": "Dose",
+    "other": "Other",
+    "notSure": "Not sure",
+    "record": "Record this medicine",
+    "change": "Change this medicine",
+    "statuses": {
+      "notTaking": "Not taking",
+      "taking": "Taking",
+      "notTolerated": "Not tolerated"
+    }
+  },
+  "bloodTestWords": {
+    "addTitle": "Add blood test",
+    "search": "Type a blood test name",
+    "addName": "Add “{name}” as a new test"
+  },
+  "phoneWords": {
+    "place": "On this phone only",
+    "placeDetail": "Saved only on this phone and left out of its backups.",
+    "notConfirmed": "This phone could not confirm that this was saved. Check it before you try again."
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
   "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {

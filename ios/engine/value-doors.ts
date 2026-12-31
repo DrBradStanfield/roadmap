@@ -1,15 +1,18 @@
 // For phone writes, the store must supply the current file in request.record.
 // Cloud writes use the open session regardless of request.record.
 import * as z from '../../packages/health-core/src/zod';
+import { bloodTestSearch, heldBloodTests } from '../../packages/health-core/src/blood-test-search';
 import { otherUnitOffer } from '../../packages/health-core/src/cell-input';
 import { isCellMetric, unitFits, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
+import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { KEEP_VALUE, REMOVE_ACTION, REMOVE_BODY, REMOVE_TITLE, REMOVE_VALUE } from '../../packages/health-core/src/move-test-view';
 import type { MedicineRow } from '../../packages/health-core/src/record-medicine-rows';
 import { medicineSheetSave } from '../../packages/health-core/src/record-medicine-sheet';
 import { removeValues } from '../../packages/health-core/src/record-remove';
 import { cloudTarget } from './cloud';
 import { checkArgs } from './contract';
+import { BLOOD_TEST_SEARCH_ASK } from './contract-lab-search';
 import { MEDICINE_SHEET_ASK } from './contract-medicine-sheet';
 import type { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
 import { commitEdit } from './guarded-edit';
@@ -77,4 +80,11 @@ export function medicineSheetSaveJson(ask: string): string {
   const { row, held: { status, drug = null, dose = null } } = MEDICINE_SHEET_ASK.parse(JSON.parse(ask));
   const opened = { ...row, status: row.status ?? null, drug: row.drug ?? null, dose: row.dose ?? null, doseUnit: row.doseUnit ?? undefined };
   return JSON.stringify(medicineSheetSave(opened as MedicineRow, { status, drug, dose }));
+}
+
+/** What Add blood test lists, as JSON (health-core bloodTestSearch, US-83 AC5). Optional, like labSearchJson. */
+export function bloodTestSearchJson(ask: string): string {
+  checkArgs('bloodTestSearchJson', arguments);
+  const { search, held, offersPsa } = BLOOD_TEST_SEARCH_ASK.parse(JSON.parse(ask));
+  return JSON.stringify(bloodTestSearch(search, heldBloodTests(held, offersPsa), labSearch(search)));
 }

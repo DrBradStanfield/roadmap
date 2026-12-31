@@ -20,6 +20,7 @@ import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.pages
 import com.drstanfield.healthroadmap.health.sampleIntent
+import com.drstanfield.healthroadmap.medicines.MedicinesModel
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.onboarding.onMain
@@ -29,12 +30,15 @@ import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.settled
+import com.drstanfield.healthroadmap.screenings.ScreeningsModel
+import com.drstanfield.healthroadmap.supplements.SupplementsModel
 import com.drstanfield.healthroadmap.values.ValuesModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 
+internal const val MAYBE_SAVED = "This phone could not confirm that this was saved. Check it before you try again."
 internal const val DELETED = "Your health record is deleted."
 internal const val NOT_CONFIRMED = "Your record looks empty, but the app could not confirm the deletion. Try again."
 internal const val NOT_SAVED = "Your health record was not deleted: the erase could not be saved. Try again."
@@ -54,6 +58,9 @@ abstract class DeletePages {
         val values = ValuesModel(store)
         val firstRun = FirstRunModel(store)
         val aboutYou = AboutYouModel(store)
+        val screenings = ScreeningsModel(store)
+        val supplements = SupplementsModel(store)
+        val medicines = MedicinesModel(store)
     }
 
     internal lateinit var held: Held
@@ -74,7 +81,7 @@ abstract class DeletePages {
     protected fun draw(dark: Boolean = false) {
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
-                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, SaveableStateRegistry(emptyMap()) { true }) } }
+                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, screenings, supplements, medicines, SaveableStateRegistry(emptyMap()) { true }) } }
             }
         }
         stage.waitForIdle()

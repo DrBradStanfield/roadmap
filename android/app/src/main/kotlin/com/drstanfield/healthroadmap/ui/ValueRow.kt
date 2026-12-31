@@ -22,16 +22,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.ValueWords
 
 private fun Reading.under(dates: Dates): String? = listOfNotNull(target, day?.let(dates::month)).joinToString(" · ").ifEmpty { null }
-
-/** Everything but the trend and the previous value, on one line. */
-fun Reading.short(dates: Dates): String = listOfNotNull("$label ${value.orEmpty()} $unit".trim(), under(dates)).joinToString(" · ")
 
 /** The row as one sentence for TalkBack. */
 private fun Reading.spoken(dates: Dates): String = listOfNotNull(
@@ -43,14 +39,14 @@ private fun Reading.spoken(dates: Dates): String = listOfNotNull(
 
 /** A row with no value offers to add one on its page. */
 @Composable
-fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, open: () -> Unit) {
+fun ValueRow(reading: Reading, tint: Color, open: () -> Unit) {
     val spoken = reading.spoken(LocalDates.current)
     val row = Modifier
         .fillMaxWidth()
         .clickable(onClick = open)
         .semantics(mergeDescendants = true) { contentDescription = spoken }
         .heightIn(min = 60.dp)
-        .padding(horizontal = inset, vertical = 11.dp)
+        .padding(horizontal = 16.dp, vertical = 11.dp)
     if (largeText()) {
         Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Name(reading, Modifier)

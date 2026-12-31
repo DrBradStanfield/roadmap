@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,19 +17,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.Line
 import com.drstanfield.healthroadmap.health.Page
-import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.RowTints
+import com.drstanfield.healthroadmap.values.ValuesEvent
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) {
+fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
@@ -43,7 +46,7 @@ fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: (
             BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
                 Column(Modifier.testTag(line.key)) {
                     Over(line)
-                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, open, dismiss)
+                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
                 }
             }
         }
@@ -51,6 +54,8 @@ fun HealthList(health: Health, tints: RowTints, open: (Page) -> Unit, dismiss: (
 }
 
 const val HEALTH_LIST = "health.list"
+private const val ADD_BLOOD_TEST = "addBloodTest"
+private const val ADD_SUPPLEMENT = "addSupplement"
 
 /** What stands at the top of a card, or of a part of one. */
 @Composable
@@ -60,7 +65,7 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, open: (Page) -> Unit, dismiss: (AlcoholWords) -> Unit) = when (content) {
+private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
@@ -69,24 +74,22 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
-    is Content.Screening -> ScreeningRow(content) { row -> ValueRow(Reading.of(row), tintOf(tints, row), inset = 0.dp) { open(Page.Measure(row)) } }
-    is Content.Medicine -> Beside(content.row.label, content.row.summary ?: content.add)
-    is Content.Supplement -> SupplementRow(content)
-    is Content.OtherSupplement -> Beside(content.entry.name, content.entry.dosed() ?: content.addDose, under = content.day)
-    is Content.Stopped -> StoppedRow(content.entry, content.line)
-    is Content.Action -> Later(content.line.label, Modifier.padding(horizontal = 16.dp), adds = true)
+    is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
+    is Content.Medicine -> {
+        val does = medicines.words.medicineWords.run { if (content.row.summary == null) record else change }
+        Beside(content.row.label, content.row.summary, Modifier.clickable(onClickLabel = does, role = Role.Button) { medicines.open(content.row.key) }, opens = R.drawable.chevron_right, add = content.add)
+    }
+    is Content.Supplement -> SupplementRow(content, supplements)
+    is Content.OtherSupplement -> OwnSupplementRow(content, supplements)
+    is Content.Stopped -> StoppedRow(content, supplements)
+    is Content.Action -> when (content.line.id) {
+        ADD_BLOOD_TEST -> AddRow(content.line.label, values.ready) { values.send(ValuesEvent.SearchOpened) }
+        ADD_SUPPLEMENT -> AddRow(content.line.label, supplements.ready, supplements::search)
+        else -> AddRow(content.line.label, act = null)
+    }
     is Content.Note -> Note(content.text)
     Content.Foot -> Spacer(Modifier.height(14.dp))
 }
-
-@Composable
-private fun SupplementRow(content: Content.Supplement) = Opening(
-    content.row.title,
-    marked = !content.row.card?.references.isNullOrEmpty(),
-    ticked = content.row.ticked,
-    closed = content.row.line,
-    under = { content.day?.let { Quiet(listOfNotNull(it, content.taken?.dosed() ?: content.addDose).joinToString(" · ")) } },
-) { content.row.card?.let { SuggestionDetails(it) } }
 
 @Composable
 fun tintOf(tints: RowTints, row: MyDataRow) = colourOf(tints.of(row)) ?: MaterialTheme.colorScheme.primary

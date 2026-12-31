@@ -74,14 +74,13 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         is HealthLayoutLine.Screening -> Content.Screening(
             line,
             screenings.getValue(line.id),
-            data.screeningHistory?.get(line.id).orEmpty(),
             line.suggestions.map(suggestions::getValue),
             line.row?.let(rows::getValue),
         )
         is HealthLayoutLine.Medicine -> Content.Medicine(medicines.getValue(line.id), line.add)
         is HealthLayoutLine.Supplement -> if (line.source == LIST) {
             val row = listed.getValue(line.id)
-            Content.Supplement(row, line.day, line.day?.let { active.getValue(row.savedKey ?: row.key) }, line.addDose)
+            Content.Supplement(row, line.day, row.savedKey?.let(active::getValue), line.addDose, line.tick, if (line.asks == true) data.supplements.list?.words?.confirm ?: missing(line.id) else null)
         } else {
             Content.OtherSupplement(active.getValue(line.id), line.day, line.addDose)
         }

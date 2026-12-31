@@ -3,6 +3,17 @@
 
 import Foundation
 
+struct BloodTestFound: Codable, Equatable, Hashable, Sendable {
+    let row: String?
+    let name: String
+    let units: [String]
+}
+
+struct BloodTestSearch: Codable, Equatable, Hashable, Sendable {
+    let tests: [BloodTestFound]
+    let add: String?
+}
+
 struct MedicineSheetAnswer: Codable, Equatable, Hashable, Sendable {
     let key: String
     let status: String
@@ -22,10 +33,24 @@ struct SupplementDoseSave: Codable, Equatable, Hashable, Sendable {
 struct SupplementSearch: Codable, Equatable, Hashable, Sendable {
     let state: String
     let options: [SupplementSearchOption]
+    let named: String?
 }
 
 struct SupplementSearchOption: Codable, Equatable, Hashable, Sendable {
     let kind: String
     let key: String?
     let name: String
+}
+
+extension HealthEngine {
+
+    /// `bloodTestSearchJson`: answers at once; nil from an engine without it.
+    func doorBloodTestSearchJson(ask: String) throws -> String? {
+        try optionalCall("bloodTestSearchJson", [ask])
+    }
+
+    /// `bloodTestSearchJson`'s answer read as BloodTestSearch: a field this build does not know is ignored, an optional one left out is nil.
+    static func readBloodTestSearchJson(_ text: String) throws -> BloodTestSearch {
+        try JSONDecoder().decode(BloodTestSearch.self, from: Data(text.utf8))
+    }
 }

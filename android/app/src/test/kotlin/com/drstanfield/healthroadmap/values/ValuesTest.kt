@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.values
 
+import com.drstanfield.healthroadmap.bridge.BloodTestFound
+import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
 import com.drstanfield.healthroadmap.bridge.MyDataRow
@@ -41,15 +43,17 @@ class ValuesTest {
 
     private val removal = Removal("weight", RemovableValue("row", listOf("row"), "Weight 80.25 kg"), RemoveValueAnswer.Offer(emptyList(), "", "", "", "", ""), seen)
 
+    private val listed = BloodTestSearch(listOf(BloodTestFound("weight", "Eight", listOf("kg"))), null)
+
     private fun sheet(entry: Entry = Entry.Waiting(), revision: Int = 5, text: String = "80.25", day: LocalDate = today, over: Shown = shown) = ValueSheet(over, day, text, turn = Turn(revision, entry))
 
     /** US-83 AC8. */
     @Test
     fun anEraseClosesWhateverIsOpenAndNoLateAnswerOpensItAgain() {
         val closed = Values.Idle(revision = 5)
-        val open = listOf(Values.Idle("No.", "weight", 5), Values.Removing(removal, 5), Values.Changing("weight", 5), Values.Open(sheet()), Values.Open(sheet(Entry.Saving)), Values.Open(sheet(Entry.Occupied(correct))))
+        val open = listOf(Values.Idle("No.", "weight", 5), Values.Removing(removal, 5), Values.Changing("weight", 5), Values.Searching(TestSearch(turn = Turn(5))), Values.Open(sheet()), Values.Open(sheet(Entry.Saving)), Values.Open(sheet(Entry.Occupied(correct))))
         for (state in open) assertEquals("$state", closed to null, transition(state, ValuesEvent.Erased))
-        for (late in listOf(ValuesEvent.Asked(Answered(5, good)), ValuesEvent.Asked(Failed("No.", null, correct)), ValuesEvent.Asked(UnitLanded(shown, null)), ValuesEvent.Landed("No."))) {
+        for (late in listOf(ValuesEvent.Asked(Answered(5, good)), ValuesEvent.Asked(Failed("No.", null, correct)), ValuesEvent.Asked(UnitLanded(shown, null)), ValuesEvent.Landed("No."), ValuesEvent.Found(5, null), ValuesEvent.SearchTyped("a"))) {
             assertEquals("$late", closed to null, transition(closed, late))
         }
     }
@@ -100,8 +104,9 @@ class ValuesTest {
         val events = listOf(
             ValuesEvent.Opened(shown, today), ValuesEvent.Closed, ValuesEvent.UnitTapped(shown, "conventional"), ValuesEvent.Landed("No."),
             ValuesEvent.WordsRead, ValuesEvent.Asked(Saved(null)), ValuesEvent.Asked(Answered(5, good)), ValuesEvent.Asked(Failed("No.", null)),
-            ValuesEvent.RemoveTapped(removal), ValuesEvent.Confirmed,
+            ValuesEvent.RemoveTapped(removal), ValuesEvent.Confirmed, ValuesEvent.SearchOpened, ValuesEvent.SearchTyped("a"), ValuesEvent.Found(5, listed),
         )
+        val search = TestSearch(turn = Turn(5))
         val fresh = sheet(revision = 6, text = "")
         val idle = Values.Idle("Last.", "waist", 5)
         val changing = Values.Changing("weight", 5)
@@ -114,7 +119,17 @@ class ValuesTest {
             idle to listOf(
                 Values.Open(fresh) to ValuesEffect.Ask(EntryEffect.Judge, fresh), idle to null, changing to ValuesEffect.SwitchUnits(shown, "conventional"),
                 idle to null, closed to null, idle to null, idle to null, idle to null, removing to null, idle to null,
+                TestSearch(turn = Turn(6)).let { Values.Searching(it) to ValuesEffect.Search(it) }, idle to null, idle to null,
             ),
+            Values.Searching(search) to events.map {
+                when (it) {
+                    is ValuesEvent.Opened -> Values.Open(fresh) to ValuesEffect.Ask(EntryEffect.Judge, fresh)
+                    ValuesEvent.Closed -> closed to null
+                    is ValuesEvent.SearchTyped -> TestSearch("a", turn = Turn(6)).let { Values.Searching(it) to ValuesEffect.Search(it) }
+                    is ValuesEvent.Found -> Values.Searching(TestSearch("", listed, Turn(5, Entry.Judged(Verdict(null, true, null))))) to null
+                    else -> Values.Searching(search) to null
+                }
+            },
             removing to events.map {
                 when (it) {
                     ValuesEvent.Confirmed -> changing to ValuesEffect.Remove(removal)
@@ -156,6 +171,16 @@ class ValuesTest {
         assertFalse((state as Values.Open).sheet.turn.canSave)
     }
 
+    /** One erase can close a sheet mid-save and another open before that save answers. */
+    @Test
+    fun whatASaveSaysIsOnlyForItsOwnSheet() {
+        val saving = Values.Open(sheet(Entry.Saving))
+        for (late in listOf(Saved(null), Failed("No.", null), Failed("No.", null, correct), UnitLanded(inPounds, null))) {
+            assertEquals("$late", saving to null, transition(saving, ValuesEvent.Asked(late, of = 4)))
+        }
+        assertEquals(Values.Idle(revision = 5) to null, transition(saving, ValuesEvent.Asked(Saved(null), of = 5)))
+    }
+
     @Test
     fun aNewUnitKeepsTheEraseTheSheetOpenedOver() {
         val now = seen.inUnitsOf(Seen("another", 9, "conventional", "mg/L", emptyMap()))
@@ -187,6 +212,7 @@ class ValuesTest {
             open, ValuesEvent.Asked(TextChanged("80.25")), ValuesEvent.Asked(DayPicked(today)), ValuesEvent.Opened(shown, today),
             ValuesEffect.Ask(EntryEffect.Replace(correct), open.sheet), ValuesEvent.UnitTapped(shown, "si"), ValuesEffect.SwitchUnits(shown, "si"),
             Values.Changing("weight", 5), Values.Idle("No.", "weight", 5),
+            Values.Searching(TestSearch("eight", listed, Turn(5))), ValuesEvent.SearchTyped("eight"), ValuesEvent.Found(5, listed), ValuesEffect.Search(TestSearch("eight", listed, Turn(5))), ValueEvent.UnitNamed("eight"),
             Values.Removing(removal, 5), ValuesEvent.RemoveTapped(removal), ValuesEffect.Remove(removal), removal,
         )
         for (thing in things) for (part in listOf("80", "2026", "eight")) assertFalse("$thing", part in thing.toString())

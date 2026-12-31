@@ -2,21 +2,35 @@ package com.drstanfield.healthroadmap.health
 
 import android.os.Bundle
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.medicines.Dose
+import com.drstanfield.healthroadmap.medicines.MedicineDraft
+import com.drstanfield.healthroadmap.medicines.Medicines
+import com.drstanfield.healthroadmap.medicines.MedicinesEvent
 import com.drstanfield.healthroadmap.record.changed
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.screenings.ScreeningsEvent
+import com.drstanfield.healthroadmap.supplements.SupplementPage
+import com.drstanfield.healthroadmap.supplements.Supplements
+import com.drstanfield.healthroadmap.supplements.SupplementsEvent
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -88,6 +102,108 @@ class SavedStateTest {
         stage.onNodeWithText("Alcohol").performClick()
         waitFor("I drink")
         assertEquals(emptyList<String>(), saved().let { text -> words.filter { it in text } })
+    }
+
+    /** Android turns the phone the same way. */
+    @Test
+    fun aScreeningsPageQuestionAndDraftAreKeptInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        val names = listOf("olorectal", "creening", "FIT", "fit_annual", "olonoscopy", "2025-09", "Sep 2025", "Aug 2023", "Abnormal", "abnormal", "PSA", "psa", "ung cancer")
+        fun assertNamesNothing() = assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+        fun openRow(screening: String) {
+            stage.waitUntil(20_000) { stage.onAllNodesWithTag(HEALTH_LIST).fetchSemanticsNodes().isNotEmpty() }
+            val content = (stage.activity.model.state.value as HealthState.Shown).health.lines.firstNotNullOf { line -> (line.content as? Content.Screening)?.takeIf { it.line.id == screening } }
+            stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(content.line.title) and hasClickAction())
+            stage.onNode(hasText(content.line.title) and hasClickAction()).performClick()
+        }
+        openRow("colorectal")
+        waitFor("Past tests")
+        assertNamesNothing()
+        stage.onNodeWithText("Edit").performScrollTo().performClick()
+        waitFor("Edit test")
+        stage.onNodeWithText("Abnormal").performScrollTo().performClick()
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Edit test")
+        val entry = (stage.activity.screenings.state as Screenings.Testing).entry
+        assertEquals(listOf("2025-09", "abnormal"), listOf(entry.draft.month, entry.draft.result))
+        stage.onNodeWithText("Remove this test").performScrollTo().performClick()
+        waitFor("Remove this test?")
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Remove this test?")
+        stage.activityRule.scenario.onActivity { it.screenings.send(ScreeningsEvent.Closed) }
+        stage.activityRule.scenario.onActivity { it.screenings.send(ScreeningsEvent.Closed) }
+        stage.waitForIdle()
+
+        stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        openRow("prostate")
+        waitFor("PSA")
+        assertNamesNothing()
+    }
+
+    /** The page, what is typed, the question over it and the search. */
+    @Test
+    fun aSupplementsPageAndDraftAreKeptInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        val names = listOf("itamin", "upplement", "Zorblium", "Stop taking", "Which one", "4321")
+        fun assertNamesNothing() = assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+        fun state() = stage.activity.supplements.state
+        waitFor("My health")
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Vitamin D3") and hasClickAction())
+        assertNamesNothing()
+        stage.onNode(hasText("Vitamin D3") and hasClickAction()).performClick()
+        waitFor("Dose")
+        stage.onNode(hasSetTextAction()).performTextReplacement("4321")
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Dose")
+        assertEquals("4321", ((state() as Supplements.Open).page as SupplementPage.Sheet).draft.dose)
+        stage.onNodeWithText("Stop taking Vitamin D3").performScrollTo().performClick()
+        waitFor("Stop taking Vitamin D3?")
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Stop taking Vitamin D3?")
+        repeat(2) { stage.activityRule.scenario.onActivity { it.supplements.send(SupplementsEvent.Closed) } }
+        stage.waitForIdle()
+
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Add another supplement"))
+        stage.onNodeWithText("Add another supplement").performClick()
+        waitFor("Add a supplement")
+        stage.onNode(hasSetTextAction()).performTextReplacement("Zorblium")
+        waitFor("Add “Zorblium”")
+        assertNamesNothing()
+        stage.activityRule.scenario.recreate()
+        waitFor("Add “Zorblium”")
+        stage.activityRule.scenario.onActivity { it.supplements.send(SupplementsEvent.Closed) }
+        stage.waitForIdle()
+    }
+
+    /** The sheet, what is picked and what is typed. */
+    @Test
+    fun aMedicinesSheetAndDraftAreKeptInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        val names = listOf("tatin", "zetimibe", "taking", "Taking", "tolerated", "Medicine", "4321", "Not sure")
+        fun assertNamesNothing() = assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+        fun sheet() = (stage.activity.medicines.state as Medicines.Open).sheet
+        waitFor("My health")
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Statin") and hasClickAction())
+        assertNamesNothing()
+        stage.onNode(hasText("Statin") and hasClickAction()).performClick()
+        waitFor("Status")
+        stage.onNode(hasText("Rosuvastatin") and hasClickAction()).performScrollTo().performClick()
+        stage.onNode(hasText("Other") and hasClickAction()).performScrollTo().performClick()
+        waitFor("Dose")
+        stage.onNode(hasSetTextAction()).performTextReplacement("4321")
+        assertNamesNothing()
+        val before = stage.activity
+        stage.activityRule.scenario.recreate()
+        waitFor("Status")
+        assertNotSame(before, stage.activity)
+        assertEquals(MedicineDraft("taking", "rosuvastatin", Dose.Typed("4321")), sheet().draft)
+        assertNamesNothing()
+        stage.activityRule.scenario.onActivity { it.medicines.send(MedicinesEvent.Closed) }
+        stage.waitForIdle()
     }
 
     @Test

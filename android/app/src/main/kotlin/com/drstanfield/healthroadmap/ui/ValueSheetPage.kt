@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -39,8 +40,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.entry.TypedNumber
@@ -69,7 +72,13 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SheetCard {
                 if (shown.row.isPressure) PressureBoxes(sheet, words, ask) else Number(sheet, w.placeholder) { ask(ValueEvent.TextChanged(it)) }
+                if (shown.named?.typesUnit == true) WordsBox(shown.unit, w.printedUnit, Modifier.fillMaxWidth(), AS_PRINTED) { ask(ValueEvent.UnitNamed(it)) }
                 if (shown.row.hasOwnUnit) UnitChoice(words, shown.seen.lpaUnit, !turn.busy) { ask(ValueEvent.UnitTapped(it)) }
+            }
+            shown.named?.units?.takeIf { it.size > 1 }?.let { units ->
+                Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
+                    MenuRow(w.unit, shown.unit, units.associateWith { it }, shown.unit, turn.open) { ask(ValueEvent.UnitNamed(it)) }
+                }
             }
             val now = shown.now?.let { w.now.replace("{value}", it).replace("{unit}", shown.unit).trim() }
             Problem(turn.entry.problem(), Modifier.padding(horizontal = 16.dp), TextAlign.Start, otherwise = now)
@@ -85,9 +94,12 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
     (turn.entry as? Entry.Occupied)?.let { ReplaceDialog(if (shown.row.isPressure) w.pressureOccupied else w.occupied, w.kept, w, ask) }
 }
 
+/** A lab's unit, in the letters it was printed in. */
+private val AS_PRINTED = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false)
+
 /** The three stand side by side, or the title goes under the buttons in large text. */
 @Composable
-private fun SheetBar(title: String, cancel: @Composable () -> Unit, save: @Composable () -> Unit) {
+fun SheetBar(title: String, cancel: @Composable () -> Unit, save: @Composable () -> Unit) {
     val name = @Composable { modifier: Modifier ->
         Text(title, modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
     }
@@ -102,7 +114,7 @@ private fun SheetBar(title: String, cancel: @Composable () -> Unit, save: @Compo
 }
 
 @Composable
-private fun SheetCard(content: @Composable ColumnScope.() -> Unit) =
+fun SheetCard(content: @Composable ColumnScope.() -> Unit) =
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
 
 @Composable
@@ -112,7 +124,7 @@ private fun Number(sheet: ValueSheet, zero: String, type: (String) -> Unit) {
     val box = @Composable { modifier: Modifier ->
         NumberBox(sheet.text, sheet.shown.row.label, null, sheet.shown.now ?: zero, TypedNumber.VALUE, modifier.focusRequester(focus), type)
     }
-    val unit = @Composable { Text(sheet.shown.unit, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val unit = @Composable { if (sheet.shown.named?.typesUnit != true) Text(sheet.shown.unit, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (largeText()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             box(Modifier.fillMaxWidth())
@@ -146,7 +158,7 @@ private fun UnitChoice(words: QuestionWords, chosen: String, ready: Boolean, cho
 private fun DayCard(sheet: ValueSheet, words: QuestionWords, ask: (EntryEvent) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
-        Beside(words.entryWords.day, LocalDates.current.day(sheet.day.toString()), Modifier.clickable(!sheet.turn.busy, role = Role.Button) { picking = true }, opens = true)
+        Beside(words.entryWords.day, LocalDates.current.day(sheet.day.toString()), Modifier.clickable(!sheet.turn.busy, role = Role.Button) { picking = true }, opens = R.drawable.chevron_down)
     }
     if (picking) {
         DayDialog(sheet.day, words.entryWords.cancel, { picking = false }) {

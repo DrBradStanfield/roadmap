@@ -127,6 +127,16 @@ export function savedKeyFor(row: Pick<SupplementMenuRow, 'key' | 'name' | 'title
   return null;
 }
 
+export interface SupplementSaved { key: string; name: string; dose: number | null; unit: string | null }
+
+/** What a tick saves. A stopped row comes back as it was, and a new one takes the usual dose where its row offers one. */
+export function tickSave(row: Pick<SupplementMenuRow, 'key' | 'name' | 'dose'>, { stopped, choices }: { stopped: readonly SupplementSaved[]; choices: readonly SupplementSaved[] }): SupplementSaved {
+  const same = (s: SupplementSaved) => s.key === row.key;
+  const before = stopped.find(same);
+  const { dose = null, unit = null } = before ?? (row.dose ? choices.find(same) : undefined) ?? {};
+  return { key: row.key, name: before?.name ?? row.name, dose, unit };
+}
+
 /** Use the potassium gate's eGFR.
  *  potassiumMedicine includes current medicines and active supplements named in the warning. */
 export interface DrinkWarningRecord { eGFR: number | undefined; potassiumMedicine: boolean; highPotassium?: boolean }

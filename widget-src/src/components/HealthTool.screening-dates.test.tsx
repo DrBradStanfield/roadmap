@@ -57,7 +57,8 @@ describe('US-06: a scheduled follow-up picks a date from this month on', () => {
     ['completed', (ys: number[]) => expect(Math.max(...ys)).toBe(thisYear)],
   ])('the DEXA treatment review, %s', async (status, check) => {
     const view = await pageWith([
-      ['dexa_screening', 'dexa_scan'], ['dexa_last_date', '2025-01'],
+      // This year's, so the next scan is not due and has no card of its own.
+      ['dexa_screening', 'dexa_scan'], ['dexa_last_date', `${thisYear}-01`],
       ['dexa_result', 'osteoporosis'], ['dexa_followup_status', status],
     ], 'select#dexa_followup_date');
     const ys = years(view.container, 'dexa_followup_date');

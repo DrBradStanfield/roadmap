@@ -88,6 +88,8 @@ for (const [metric, value] of [['height', 178], ['weight', 80.25], ['ldl', 3.4],
 }
 add('names', 'fileNamesJson', text([{ name: 'Résumé.pdf' }, { zip: 'Labs.zip', path: 'a/b/été.pdf' }, { name: `${'x'.repeat(300)}.pdf` }]));
 for (const typed of ['creat', 'ldl', 'ApoB', 'vitamin d', 'ü', '']) add(typed || 'blank', 'labSearchJson', typed);
+const tests = [{ id: 'ldl', key: 'ldl', core: true, label: 'LDL cholesterol', unit: 'mmol/L' }, { id: 'psa', key: 'psa', core: true, label: 'PSA', unit: 'ng/mL' }, { id: 'lab:ångström marker', key: 'ångström marker', core: false, label: 'Ångström marker', unit: 'µg/L' }];
+for (const search of ['', 'vitamin d', 'ÅNGSTRÖM', 'Zorblium']) add(search || 'blank', 'bloodTestSearchJson', text({ search, held: tests, offersPsa: !search }));
 for (const systolic of ['1', '12', '120', '30']) add(systolic, 'bpSysAdvance', systolic, '');
 add('pick', 'uploadVerdictsJson', text({ files: [{ name: 'a.pdf', bytes: 10 }, { name: 'b.exe', bytes: 10 }, { name: 'c.png', bytes: 99_999_999 }], zipMembers: ['a/b.pdf', '__MACOSX/x'] }));
 add('phone', 'uploadUsageJson', { answerOf: 'uploadStartJson/phone' });
@@ -104,6 +106,7 @@ for (const recordWeight of [null, 160]) add(recordWeight ? 'repeat' : 'weight', 
 const weight = { kind: 'add', metric: 'weight', day };
 for (const typed of ['160', '1,234', '999']) add(typed, 'typedEntryJson', text({ ...shown, ...weight, text: typed, editing: false }));
 add('lab', 'typedEntryJson', text({ ...shown, kind: 'labAdd', series: 'ferritin', labUnit: 'µg/L', text: '85', editing: false }));
+for (const labUnit of [' zu/L ', ' ']) add(`name.${labUnit.trim()}`, 'typedEntryJson', text({ ...shown, kind: 'labAddName', name: 'Zeta marker', labUnit, text: '85', editing: false }));
 const original = { systolic: '128', diastolic: '82', systolicValue: 128.4, diastolicValue: 82 };
 const pairIds = ['sys', 'dia'];
 add('correct', 'typedEntryJson', text({ ...shown, kind: 'bloodPressure', systolic: '128', diastolic: '80', editing: null, replace: { pairIds, original } }));

@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /** The words both phones ask in, from health-core's `shared-constants.json`, which the app packs. */
 @Serializable
-class QuestionWords(val questionWords: Questions, val entryWords: Entry, val eraseWords: Erase, val birthYearMin: Int, val lpaUnits: List<String>, val advancePauseMs: Long) {
+class QuestionWords(val questionWords: Questions, val entryWords: Entry, val eraseWords: Erase, val screeningWords: Screening, val supplementWords: Supplement, val medicineWords: Medicine, val bloodTestWords: BloodTest, val phoneWords: Phone, val birthYearMin: Int, val lpaUnits: List<String>, val advancePauseMs: Long) {
     @Serializable
     class Questions(
         val `continue`: String,
@@ -55,6 +55,7 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
         val pressureOccupied: String,
         val replace: String,
         val kept: String,
+        val printedUnit: String,
     )
 
     @Serializable
@@ -70,6 +71,55 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
         val notRead: String,
         val notSaved: String,
     )
+
+    @Serializable
+    class Screening(
+        val add: String,
+        val addTest: String,
+        val edit: String,
+        val editTest: String,
+        val past: String,
+        val latest: String,
+        val next: String,
+        val `when`: String,
+        val clearDate: String,
+        val removeTest: String,
+        val removeTitle: String,
+        val remove: String,
+    )
+
+    @Serializable
+    class Supplement(
+        val dose: String,
+        val stop: String,
+        val stopDetail: String,
+        val stopTitle: String,
+        val stopNow: String,
+        val addTitle: String,
+        val search: String,
+        val addName: String,
+        val featured: String,
+    )
+
+    @Serializable
+    class BloodTest(val addTitle: String, val search: String, val addName: String)
+
+    /** `statuses` are the engine's own, in the order they are asked. */
+    @Serializable
+    class Medicine(
+        val status: String,
+        val medicine: String,
+        val dose: String,
+        val other: String,
+        val notSure: String,
+        val record: String,
+        val change: String,
+        val statuses: Map<String, String>,
+    )
+
+    /** Where the record is kept, while Android has no cloud. */
+    @Serializable
+    class Phone(val place: String, val placeDetail: String)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
