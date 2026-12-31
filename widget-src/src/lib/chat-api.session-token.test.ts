@@ -8,8 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn(), captureException: vi.fn() }));
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
-vi.mock('./chat-history-access', () => ({ getChatHistory: () => Promise.resolve(null), askChatHistory: () => Promise.resolve({ store: null }) }));
-vi.mock('./build-flags', () => ({ LOCAL_FIRST: false }));
+vi.mock('./chat-history-access', () => ({ hasChatHistoryLayer: () => false, getChatHistory: () => Promise.resolve(null), askChatHistory: () => Promise.resolve({ store: null }) }));
+const flags = vi.hoisted(() => ({ LOCAL_FIRST: false }));
+vi.mock('./build-flags', () => flags);
 
 import { listConversations, loadConversation, sendMessage } from './chat-api';
 
@@ -200,9 +201,22 @@ describe('US-15 AC7f: a history read carries the session token in its body', () 
       const list = listConversations();
       await vi.runAllTimersAsync();
       expect(await list).toMatchObject({ conversations: [] });
-      expect(asked(1)).toEqual(asked(0));
+      expect(asked(1)).toEqual({ url: '/apps/health-tool-1/api/chat', method: 'POST', body: { read: true, sessionToken: 'old-tok' } });
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('a local-first page with no history layer names localFirst, with a session and without', async () => {
+    flags.LOCAL_FIRST = true;
+    try {
+      await listConversations();
+      stored.clear();
+      await listConversations();
+      expect(asked(0)).toEqual({ url: '/apps/health-tool-1/api/chat', method: 'POST', body: { read: true, sessionToken: 'old-tok', localFirst: true } });
+      expect(asked(1)).toEqual({ url: '/apps/health-tool-1/api/chat?localFirst=1', method: 'GET', body: undefined });
+    } finally {
+      flags.LOCAL_FIRST = false;
     }
   });
 });
