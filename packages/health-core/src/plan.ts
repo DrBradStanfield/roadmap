@@ -66,10 +66,11 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
 
 /** The basis stays out of the Plan JSON the bridge reads. */
 export function planAndBasis(file: RoadmapFile, now: Date, unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
-  const derived = { ...derivePlanInputs(file, savedDoseMg, now), medications: planMedications(file.medications, savedDoseMg) };
+  const { potassium, ...derived } = { ...derivePlanInputs(file, savedDoseMg, now), medications: planMedications(file.medications, savedDoseMg) };
   // Prostate cards read the newest usable saved PSA. Keep the record’s answers in `screenings`.
   const plan = planFromInputs({
     inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
+    potassium,
     psaRows: currentValueRows(file) as ApiMeasurement[], unitOverrides, now,
   });
   const { validation } = plan;

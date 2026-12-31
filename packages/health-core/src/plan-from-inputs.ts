@@ -16,6 +16,7 @@ export interface PlanFromInputs {
   medications: MedicationInputs;
   screenings: ScreeningInputs;
   // All active measurements for dated lipids and the newest usable saved PSA.
+  potassium?: SuggestionInputs['potassium'];
   psaRows: readonly ApiMeasurement[];
   unitOverrides?: Partial<Record<MetricType, UnitSystem>>;
   // One instant for validation, cards and screening questions.
@@ -28,11 +29,11 @@ export type InputsPlan = { validation: ReturnType<typeof validateHealthInputs> }
   | { kept: SuggestionInputs; results: HealthResults; basis: HealthResults & PlanBasis }
 );
 
-export function planFromInputs({ inputs, unitSystem, medications, screenings, psaRows, unitOverrides, now }: PlanFromInputs): InputsPlan {
+export function planFromInputs({ inputs, unitSystem, medications, screenings, potassium, psaRows, unitOverrides, now }: PlanFromInputs): InputsPlan {
   const validation = validateHealthInputs(inputs, now);
   const kept = planInputsFrom(inputs, validation);
   if (!kept) return { validation, kept, results: null, basis: null };
-  const results = calculateHealthResults(kept, unitSystem, medications,
+  const results = calculateHealthResults({ ...kept, potassium }, unitSystem, medications,
     withPsaMeasurement(screenings, planPsa(psaRows, now, screenings, kept), kept, now), unitOverrides, now, { lipidHistory: lipidHistory(psaRows) });
   return { validation, kept, results, basis: planBasisOf(kept, results, now) };
 }

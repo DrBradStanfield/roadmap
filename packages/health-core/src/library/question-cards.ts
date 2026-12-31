@@ -293,7 +293,7 @@ export const QUESTION_CARDS: readonly QuestionCard[] = [
         blocks: [
           { kind: 'bullets', items: [
             "Sodium below 1,500 mg a day. Most excess sodium comes from processed food.",
-            "Potassium-rich food, 3,500 to 5,000 mg a day, but only with an eGFR of 45 or more.",
+            "Potassium-rich food, 3,500 to 5,000 mg a day, but only with an eGFR of 45 or more and a potassium below 5.5 mmol/L.",
             fiber,
             "Reduce alcohol, and ideally stop it completely.",
           ] },

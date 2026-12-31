@@ -1,4 +1,5 @@
 import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs } from './types';
+import { kidneyCards, potassiumCards } from './kidney-cards';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { adultsOnlyCard, attachEvidence, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
@@ -63,13 +64,18 @@ export function generateSuggestions(
     ...buildLifestyleSuggestions(ctx),
     ...metabolic.weightAndHba1c,
     ...lipids.labs,
+    ...potassiumCards(inputs.potassium, now),
+    ...kidneyCards(inputs, results),
     ...metabolic.bloodPressure,
     ...lipids.medicines,
     ...buildScreeningSuggestions(ctx),
     ...buildSupplementSuggestions(ctx),
   ];
 
-  return withEvidence(applyUnknownAgeMedicineGate(suggestions, results));
+  const cards = withEvidence(applyUnknownAgeMedicineGate(suggestions, results));
+  const stage1 = inputs.highPotassium && cards.find(card => card.id === 'bp-stage1');
+  if (stage1 && stage1.reason) stage1.reason = stage1.reason.replace(', increase potassium-rich foods', '');
+  return cards;
 }
 
 // Medicine cards need a known age of 18 or over.

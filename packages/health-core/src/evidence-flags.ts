@@ -1,5 +1,6 @@
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import { GUIDELINES_BP, REFS_BP_LIFESTYLE, REFS_BP_TRIALS, REFS_SODIUM } from './evidence-general';
+import { KIDNEY_EVIDENCE } from './kidney-cards';
 import { BP_CRISIS_EVIDENCE } from './bp-crisis';
 
 export const REF_ESC_EAS_2019: SuggestionReference = { label: 'Mach 2020 – ESC/EAS Dyslipidaemia Guidelines (Eur Heart J)', url: 'https://doi.org/10.1093/eurheartj/ehz455' };
@@ -35,6 +36,7 @@ export const REFS_LPA: SuggestionReference[] = [
 export const GUIDELINES_LIPIDS = ['ACC/AHA 2026', 'ESC/EAS 2019'];
 
 export const BLOOD_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
+  ...KIDNEY_EVIDENCE,
 
   'hba1c-diabetic': {
     reason: 'An HbA1c in the range the ADA calls diabetes (≥6.5% / ≥47.5 mmol/mol) indicates sustained high blood sugar levels over the past 2–3 months. Guidelines advise medical management at this level to prevent complications including cardiovascular disease, kidney damage, nerve damage, and vision loss.',

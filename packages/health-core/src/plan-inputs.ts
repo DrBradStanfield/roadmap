@@ -20,15 +20,18 @@ export interface PlanInputs {
   screenings: ScreeningInputs;
   // The report shows even rows the schema rejects. The plan excludes those fields.
   currentRows: ApiMeasurement[];
+  potassium?: SuggestionInputs['potassium'];
 }
 
 export function derivePlanInputs(file: RoadmapFile, readDose: DoseReader, now = new Date()): PlanInputs {
+  const potassium = newestPotassium(file.labValues);
   const active = currentValueRows(file) as ApiMeasurement[];
   const currentRows = planCurrentRows(active);
   const creatinine = currentRows.find((r) => r.metricType === 'creatinine');
   return {
+    ...(potassium && { potassium }),
     inputs: withLabEgfr(
-      { ...measurementsToInputs(currentRows, fileProfileToApi(file.profile)), ...highPotassiumOf(file.labValues) },
+      { ...measurementsToInputs(currentRows, fileProfileToApi(file.profile)), ...potassiumGate(potassium) },
       creatinine ? dayOf(creatinine.recordedAt) : null, labEgfrOf(file.labValues), localDay(now),
     ),
     unitSystem: unitSystemOf(file.profile),
@@ -61,12 +64,20 @@ function isBloodPotassium(name: string): boolean {
   return words.every((w) => POTASSIUM_WORDS.has(w)) && words.some((w) => w === 'potassium' || w === 'k');
 }
 
-// "> 5.5" is high and "< 5.5" is not.
-export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
+function newestPotassium(labValues: readonly LabRowLike[]): LabRowLike | undefined {
   const entry = resolveLabCatalogEntry('potassium')!;
   const rows = labValues.filter((l) => isBloodPotassium(l.metricName) && displayLabUnit(l.unit, entry) === entry.unit);
-  const newest = latestActivePerMetric(rows.map((l) => ({ ...l, metricType: 'potassium' })))[0];
-  return newest && newest.value >= HIGH_POTASSIUM && !newest.comparator?.startsWith('<') ? { highPotassium: true } : {};
+  return latestActivePerMetric(rows.map((l) => ({ ...l, metricType: 'potassium' })))[0];
+}
+
+export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
+  return potassiumGate(newestPotassium(labValues));
+}
+
+function potassiumGate(newest: LabRowLike | undefined): Pick<HealthInputs, 'highPotassium'> {
+  if (!newest || newest.comparator?.startsWith('<')) return {};
+  // Brad, 2027-01-01. A printed "> 5" can include 5.5.
+  return newest.value >= (newest.comparator === '>' ? 5 : HIGH_POTASSIUM) ? { highPotassium: true } : {};
 }
 
 export function labEgfrFrom(value: number, labEgfrDate: string, comparator?: Comparator): LabEgfr {

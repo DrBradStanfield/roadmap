@@ -39,7 +39,7 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
     { heading: 'What helps', blocks: [
       bullets(
         'Less salt. The ACC/AHA guideline gives an ideal sodium intake below 1,500 milligrams a day for most adults. Most excess sodium comes from processed food.',
-        'Potassium-rich food. The International Society of Hypertension suggests 3,500 to 5,000 milligrams a day from food. This is only for people whose kidneys work well enough (an eGFR of 45 or more), because weaker kidneys may not clear extra potassium.',
+        'Potassium-rich food. The International Society of Hypertension suggests 3,500 to 5,000 milligrams a day from food. This is only for people whose kidneys work well enough (an eGFR of 45 or more and a potassium below 5.5 mmol/L), because weaker kidneys may not clear extra potassium.',
         'Weight loss. In trials, blood pressure fell by about 1 mmHg for each kilogram lost.',
         'Regular exercise, less alcohol, and 7 to 9 hours of sleep.',
       ),
@@ -142,7 +142,7 @@ export const KIDNEY_PAGE: LibraryPage = {
     { heading: 'Protein and potassium', blocks: [
       p('Kidney guidelines suggest less protein when kidney function is reduced. KDIGO 2024 suggests 0.8 g of protein per kg of body weight a day for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis. NICE advises against low-protein diets below 0.6 to 0.8 g per kg.'),
       view(
-        'Dr Brad uses 1.2 g of protein per kg of ideal body weight a day. When eGFR is below 45, Dr Brad lowers that to 1.0 g per kg. Potassium-rich food advice shows only with an eGFR of 45 or more, because impaired kidneys may not clear extra potassium. Ask your doctor what amount of protein is safe for your kidneys.',
+        'Dr Brad uses 1.2 g of protein per kg of ideal body weight a day. When eGFR is below 45, Dr Brad lowers that to 1.0 g per kg. Potassium-rich food advice shows only with an eGFR of 45 or more and a potassium below 5.5 mmol/L, because impaired kidneys may not clear extra potassium. Ask your doctor what amount of protein is safe for your kidneys.',
       ),
     ] },
   ],

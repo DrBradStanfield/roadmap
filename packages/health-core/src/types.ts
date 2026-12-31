@@ -28,7 +28,7 @@ export interface HealthInputs {
   // A newer creatinine cannot be read yet without sex or age.
   // The lab eGFR still sets the protein target but opens no potassium advice.
   labEgfrOutdated?: true;
-  // The newest saved potassium is HIGH_POTASSIUM or more, so no potassium advice.
+  // The newest saved potassium rules out potassium advice.
   highPotassium?: true;
   // Stored as 1=si, 2=conventional in DB.
   unitSystem?: 'si' | 'conventional';
@@ -43,7 +43,10 @@ export type CreatinineDay = { creatinineDay?: string };
 
 // `pressureOrder` means the newest pair was the wrong way up and both halves were left out.
 // Never stored or sent.
-export type SuggestionInputs = HealthInputs & CreatinineDay & { pressureOrder?: true };
+export type SuggestionInputs = HealthInputs & CreatinineDay & {
+  pressureOrder?: true;
+  potassium?: { value: number; recordedAt: string; comparator?: import('./lab-limits').Comparator };
+};
 
 export {
   ALCOHOL_ANSWERS, isAlcoholAnswer, SEX_DB, UNIT_SYSTEM_DB, SEXES, isSex, encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem,

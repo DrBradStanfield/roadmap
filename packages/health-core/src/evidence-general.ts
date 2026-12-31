@@ -119,7 +119,7 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
   },
 
   'low-salt': {
-    reason: 'Excess sodium raises blood pressure by increasing fluid retention. The ACC/AHA guidelines recommend an ideal sodium intake of less than 1,500mg per day for most adults. Meta-analyses confirm that reducing sodium intake produces meaningful blood pressure reductions, with greater benefit in those who already have elevated blood pressure.\n\nA potassium-enriched salt substitute (75% sodium chloride, 25% potassium chloride) lowered stroke, major cardiovascular events and death in the SSaSS trial, in people in rural China with a past stroke or older adults with high blood pressure. The 2025 AHA/ACC guideline says these substitutes can be useful, except in kidney disease or with medicines that reduce potassium excretion. NICE advises against them for people with diabetes and pregnant women too. So the plan says not to use one if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees, and shows the suggestion only with a current eGFR of 45 or more. NICE also advises against them for older people.',
+    reason: 'Excess sodium raises blood pressure by increasing fluid retention. The ACC/AHA guidelines recommend an ideal sodium intake of less than 1,500mg per day for most adults. Meta-analyses confirm that reducing sodium intake produces meaningful blood pressure reductions, with greater benefit in those who already have elevated blood pressure.\n\nA potassium-enriched salt substitute (75% sodium chloride, 25% potassium chloride) lowered stroke, major cardiovascular events and death in the SSaSS trial, in people in rural China with a past stroke or older adults with high blood pressure. The 2025 AHA/ACC guideline says these substitutes can be useful, except in kidney disease or with medicines that reduce potassium excretion. NICE advises against them for people with diabetes and pregnant women too. So the plan says not to use one if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees, and shows the suggestion only with a current eGFR of 45 or more and a potassium below 5.5 mmol/L. NICE also advises against them for older people.',
     guidelines: [...GUIDELINES_BP, 'ACC/AHA 2017'],
     references: [
       ...REFS_SODIUM,
@@ -141,7 +141,7 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
   },
 
   'high-potassium': {
-    reason: 'Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45), as impaired kidneys may not excrete excess potassium safely.',
+    reason: 'Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45) and potassium is below 5.5 mmol/L, as impaired kidneys may not excrete excess potassium safely.',
     guidelines: [...GUIDELINES_BP],
     references: REFS_BP_LIFESTYLE,
   },

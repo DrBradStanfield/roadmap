@@ -11,7 +11,7 @@ import { createEmptyFile, createLabValue, createMeasurement, type FileLabValue, 
 import { runRoadmap } from './run-roadmap';
 import { drinkWarningApplies } from './supplement-list';
 
-const NOW = new Date('2026-09-01T12:00:00.000Z');
+const NOW = new Date(2026, 8, 1, 12);
 const at = (day: string) => ({ recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T00:00:00.000Z` });
 const potassium = (value: number, day = '2026-08-01', extra: Partial<FileLabValue> = {}) =>
   createLabValue({ id: `k${value}${day}`, metricName: 'Potassium', value, unit: 'mmol/L', status: 'active', ...at(day), ...extra });
@@ -98,4 +98,116 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
     expect(foods(asked({ highPotassium: undefined }))).toBe(true);
     expect(foods(asked({}))).toBe(false);
   });
+});
+
+describe('US-07 AC39 and US-77 AC15: full plan only', () => {
+  const warnings = (file: RoadmapFile) => {
+    const record = recordPlanWithKidney(file, NOW, {}, derivePlanInputs(file, rawDose, NOW))!;
+    expect(record.plan.suggestions.filter(c => c.id === 'potassium-alert' || c.id === 'egfr-low')).toEqual([]);
+    return computePlan(file, NOW).results.suggestions.filter(c => c.id === 'potassium-alert');
+  };
+
+  it.each([
+    [potassium(6), '6', false],
+    [potassium(6.4), '6.4', false],
+    [potassium(6, undefined, { comparator: '>' }), '> 6', false],
+    [potassium(6.5, undefined, { unit: 'mEq/L' }), '6.5', true],
+    [potassium(7, '2026-06-02', { comparator: '>' }), '> 7', true],
+  ] as const)('US-07 urgent result %s', (row, shown, severe) => {
+    expect(warnings(fileWith(row))).toMatchObject([{
+      priority: 'urgent', title: severe ? 'Your potassium is very high' : 'Your potassium is high',
+      description: `Your saved result is ${shown} mmol/L. ` + (severe
+        ? "A potassium of 6.5 or more can affect the heart's rhythm. If this result is new, get medical care today. Go to an emergency department now if you have chest pain, a fluttering or irregular heartbeat, muscle weakness or feel faint. A blood sample can read high by mistake, so doctors usually repeat it at once."
+        : 'If this result is new, call your doctor today. A repeat test is usually done within a day.'),
+      references: [{ url: expect.stringContaining('guidelines.ukkidney.org') }],
+    }]);
+  });
+
+  it.each([
+    [potassium(7, '2026-09-02')], [potassium(7, '2026-06-31')],
+    [potassium(5.5)], [potassium(5.9)], [potassium(7, '2026-06-01')],
+    [potassium(7, '2026-07-01'), potassium(4)],
+    [potassium(7, undefined, { comparator: '<' })],
+    [potassium(7, undefined, { status: 'entered-in-error' })],
+    [potassium(7, undefined, { unit: 'mg/L' })],
+  ])('US-07 no warning for %s', (...rows) => expect(warnings(fileWith(...rows))).toEqual([]));
+
+  it('US-07 the selected row stays available for cards and out of chat and plan inputs', () => {
+    const file = fileWith(potassium(7, '2026-07-01'), potassium(6.1));
+    const derived = derivePlanInputs(file, rawDose, NOW);
+    expect(derived.potassium).toMatchObject({ value: 6.1, recordedAt: at('2026-08-01').recordedAt });
+    expect(chatContextOf(derived.inputs, derived.unitSystem, [], [], [])).not.toHaveProperty('potassium');
+    const plan = computePlan(file, NOW);
+    expect(plan).not.toHaveProperty('potassium');
+    expect(plan.inputs).not.toHaveProperty('potassium');
+  });
+
+  it.each([4.9, 5, 5.4])('US-07 printed > %s', value => {
+    expect(advice(fileWith(potassium(value, undefined, { comparator: '>' })))).toEqual(all(value < 5));
+  });
+
+  it.each([4, 5.5])('US-07 stage 1 reason at %s', value => {
+    const file = fileWith(potassium(value));
+    file.measurements = file.measurements.map(m => ({ ...m, value: m.metricType === 'systolic_bp' ? 135 : 85 }));
+    const reason = computePlan(file, NOW).results.suggestions.find(c => c.id === 'bp-stage1')!.reason!;
+    expect(reason.includes('increase potassium-rich foods')).toBe(value < 5.5);
+  });
+});
+
+describe('US-07 AC7 and US-77 AC15: kidney result', () => {
+  function kidney(file: RoadmapFile) {
+    const record = recordPlanWithKidney(file, NOW, {}, derivePlanInputs(file, rawDose, NOW))!;
+    expect(record.plan.suggestions.some(c => c.id === 'egfr-low')).toBe(false);
+    return computePlan(file, NOW).results.suggestions.find(c => c.id === 'egfr-low');
+  }
+
+  it.each([14, 15, 29, 30])('US-07 lab eGFR %s', value => {
+    const file = fileWith();
+    file.labValues[0].value = value;
+    const card = kidney(file);
+    if (value === 30) return expect(card).toBeUndefined();
+    expect(card).toMatchObject({
+      title: 'Your kidney result is low',
+      description: (value < 15 ? 'A result this low needs medical care soon. If this result is new, call your doctor today. ' : '')
+        + `Your saved eGFR is ${value}. Kidney guidelines suggest seeing a kidney specialist when it is below 30. If you don't already see one, ask your doctor. Some medicine doses also need to change at this level, so check yours with your doctor or pharmacist.`,
+      references: [{ url: expect.stringContaining('kdigo.org') }],
+    });
+  });
+
+  it('US-07 excludes an erroneous eGFR and a creatinine printed as a limit', () => {
+    const file = fileWith();
+    Object.assign(file.labValues[0], { value: 10, status: 'entered-in-error' });
+    file.measurements.push(createMeasurement({ id: 'cr', metricType: 'creatinine', value: 600, comparator: '>', status: 'active', ...at('2026-08-02') }));
+    expect(kidney(file)).toBeUndefined();
+  });
+
+  it('US-07 a newer trusted creatinine only', () => {
+    const file = fileWith();
+    file.measurements.push(createMeasurement({ id: 'cr', metricType: 'creatinine', value: 600, status: 'active', ...at('2026-08-02') }));
+    expect(kidney(file)?.description).toMatch(/^A result this low/);
+    delete file.profile.sex;
+    expect(kidney(file)).toBeUndefined();
+  });
+
+  it('US-07 compares the printed limit, never a representative', () => {
+    const file = fileWith();
+    Object.assign(file.labValues[0], { value: 35, comparator: '<' });
+    expect(kidney(file)).toBeUndefined();
+    file.labValues[0].value = 15;
+    expect(kidney(file)?.description).toContain('call your doctor today. Your saved eGFR is < 15.');
+  });
+});
+
+it('US-07 AC39 salt and food reasons', () => {
+  const cards = computePlan(fileWith(), NOW).results.suggestions;
+  expect(cards.find(c => c.id === 'low-salt')?.reason).toContain('45 or more and a potassium below 5.5 mmol/L');
+  expect(cards.find(c => c.id === 'high-potassium')?.reason).toContain('(eGFR ≥45) and potassium is below 5.5 mmol/L');
+});
+
+it('US-77 AC12 question and both guides', async () => {
+  const { QUESTION_CARDS } = await import('./library/question-cards');
+  const { BLOOD_PRESSURE_PAGE, KIDNEY_PAGE } = await import('./library/metabolic');
+  for (const text of [QUESTION_CARDS, BLOOD_PRESSURE_PAGE, KIDNEY_PAGE]) {
+    expect(JSON.stringify(text)).toContain('eGFR of 45 or more and a potassium below 5.5 mmol/L');
+  }
 });

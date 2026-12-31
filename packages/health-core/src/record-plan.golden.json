@@ -3025,7 +3025,7 @@
         "priority": "info",
         "title": "Increase potassium-rich foods",
         "description": "Aim for 3,500–5,000mg of potassium daily from fruits, vegetables, and legumes. High potassium intake supports healthy blood pressure and cardiovascular function.",
-        "reason": "Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45), as impaired kidneys may not excrete excess potassium safely.",
+        "reason": "Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45) and potassium is below 5.5 mmol/L, as impaired kidneys may not excrete excess potassium safely.",
         "guidelines": [
           "ISH/ESH 2023"
         ],
@@ -3642,7 +3642,7 @@
         "priority": "info",
         "title": "Increase potassium-rich foods",
         "description": "Aim for 3,500–5,000mg of potassium daily from fruits, vegetables, and legumes. High potassium intake supports healthy blood pressure and cardiovascular function.",
-        "reason": "Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45), as impaired kidneys may not excrete excess potassium safely.",
+        "reason": "Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45) and potassium is below 5.5 mmol/L, as impaired kidneys may not excrete excess potassium safely.",
         "guidelines": [
           "ISH/ESH 2023"
         ],
@@ -4860,7 +4860,7 @@
         "priority": "info",
         "title": "Increase potassium-rich foods",
         "description": "Aim for 3,500–5,000mg of potassium daily from fruits, vegetables, and legumes. High potassium intake supports healthy blood pressure and cardiovascular function.",
-        "reason": "Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45), as impaired kidneys may not excrete excess potassium safely.",
+        "reason": "Potassium helps counteract the blood-pressure-raising effects of sodium. The ISH recommends 3,500–5,000mg/day from food sources. This recommendation only applies when kidney function is adequate (eGFR ≥45) and potassium is below 5.5 mmol/L, as impaired kidneys may not excrete excess potassium safely.",
         "guidelines": [
           "ISH/ESH 2023"
         ],
