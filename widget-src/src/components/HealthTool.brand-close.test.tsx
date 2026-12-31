@@ -27,9 +27,9 @@ const creatine = () => (JSON.parse(localStorage.getItem('health_roadmap_file_v2'
   .filter(s => s.supplementKey === 'creatine' && s.status === 'active').map(s => [s.supplementName, s.doseValue]);
 
 /** The page with creatine ticked and the focus in its brand box, holding `text`. */
-async function typed(text: string) {
+async function typed(text: string, saved = 'Creatine') {
   await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1970, birthMonth: 1 }, [['weight', 80]]);
-  await saveSupplement('creatine', 'Creatine', 5, 'g', undefined, undefined, getShownErase());
+  await saveSupplement('creatine', saved, 5, 'g', undefined, undefined, getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool/>);
   await waitFor(() => expect(view.container.querySelector('.supplement-which input')).not.toBeNull());
@@ -59,6 +59,13 @@ it('a box closed with no brand in it changes nothing', async () => {
   act(close('pagehide'));
   expect(creatine()).toEqual([['Creatine', 5]]);
   expect(localStorage.getItem('health_roadmap_file_v2')).toBe(before);
+});
+
+it('emptying the box over a saved brand puts the plain name back on a close', async () => {
+  await typed('', 'Invented Brand');
+  expect(creatine()).toEqual([['Invented Brand', 5]]);
+  act(close('pagehide'));
+  expect(creatine()).toEqual([['Creatine', 5]]);
 });
 
 it('hiding the tab leaves the brand in the box', async () => {

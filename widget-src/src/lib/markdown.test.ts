@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { renderDocumentMarkdown, renderMarkdown } from './markdown';
 
@@ -108,6 +109,13 @@ describe('renderMarkdown', () => {
     expect(result).toContain('<em>italic</em>');
     expect(result).toContain('<code>code</code>');
     expect(result).toContain('<a href="https://example.com"');
+  });
+
+  // The iPhone replays the same rows (ChatLinkTests).
+  const rows: { name: string; text: string; web: string[] }[] = JSON.parse(readFileSync(
+    new URL('../../../packages/health-core/src/__fixtures__/chat-link-cases.json', import.meta.url), 'utf8'));
+  it.each(rows)('US-15 AC112 $name', ({ text, web }) => {
+    expect([...renderMarkdown(text).matchAll(/href="([^"]*)"/g)].map(match => match[1])).toEqual(web);
   });
 });
 
