@@ -46,7 +46,8 @@ export function toStoredLab(
 // A missing status means active. A slot holding two must keep the same row as merge.
 export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | FileLabValue> {
   const index = new Map<string, FileMeasurement | FileLabValue>();
-  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), slotKeeps(index.get(slotOfRow(row)), row));
+  const keeps = slotKeeps(file.measurements);
+  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), keeps(index.get(slotOfRow(row)), row));
   return index;
 }
 

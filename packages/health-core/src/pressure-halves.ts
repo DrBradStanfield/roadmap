@@ -2,7 +2,7 @@
 // A day's active systolic must be above its active diastolic.
 import { isActive } from './blood-tests';
 import { dayOf } from './merge';
-import { slotKeeps } from './merge-rows';
+import { isImported, slotKeeps } from './merge-rows';
 import { isReadableRow } from './readable-rows';
 import { newId } from './record-edit-rules';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
@@ -26,7 +26,7 @@ export function isPairRefusal(message: string): boolean {
 function activeHalfRow(rows: readonly FileMeasurement[], metric: string, day: string): FileMeasurement | undefined {
   const on = dayOf(day);
   return rows.filter((row) => row.metricType === metric && isActive(row) && dayOf(row.recordedAt ?? '') === on)
-    .reduce<FileMeasurement | undefined>(slotKeeps, undefined);
+    .reduce<FileMeasurement | undefined>(slotKeeps(rows), undefined);
 }
 
 const activeHalf = (file: RoadmapFile, metric: string, day: string) => activeHalfRow(file.measurements, metric, day)?.value;
@@ -36,8 +36,10 @@ const activeHalf = (file: RoadmapFile, metric: string, day: string) => activeHal
 // An unreadable half is left for its own repair.
 export function saveOtherHalfAgain(rows: FileMeasurement[], corrected: FileMeasurement): FileMeasurement[] {
   const other = OTHER_HALF.get(corrected.metricType);
-  const held = other && activeHalfRow(rows, other, corrected.recordedAt);
-  if (!held || !isReadableRow('measurements', held) || held.createdAt === corrected.createdAt) return rows;
+  // The partner is the one that stood beside the number before it was corrected.
+  const before = rows.filter((row) => row !== corrected).map((row) => (row.id === corrected.correctsId ? { ...row, status: 'active' as const } : row));
+  const held = other && activeHalfRow(before, other, corrected.recordedAt);
+  if (!held || !isReadableRow('measurements', held) || (held.createdAt === corrected.createdAt && !isImported(held))) return rows;
   const again: FileMeasurement = { ...held, id: newId(), createdAt: corrected.createdAt, status: 'active', source: 'manual_correction', correctsId: held.id, externalId: null };
   return [...rows.map((row) => (row === held ? { ...row, status: 'entered-in-error' as const } : row)), again];
 }

@@ -110,13 +110,13 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
     expect(preview(pair.file, [field('systolicBp', 122, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).review!.lines).toEqual([{ text: 'Blood pressure 122/80 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
   });
 
-  it('US-02 AC21: a stored 120.5/80 with 120.5/85 said corrects only the diastolic', () => {
+  it('US-02 AC21: a stored 120.5/80 with 120.5/85 said corrects the diastolic and saves 120.5 again as stored', () => {
     const pair = appendPressurePair(metric(), { systolic: 120.5, diastolic: 80, recordedAt: DAY, now: NOW, source: 'apple_health' });
     if (!pair.ok) throw new Error(pair.message);
     const edits = [field('systolicBp', 120.5, 'mmHg'), field('diastolicBp', 85, 'mmHg')];
     expect(preview(pair.file, edits).review!.lines).toEqual([{ text: 'Blood pressure 121/85 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
     const file = saved(pair.file, 'review', edits);
-    expect(file.measurements.filter((r) => r.metricType === 'systolic_bp').map((r) => [r.value, r.status])).toEqual([[120.5, 'active']]);
+    expect(file.measurements.filter((r) => r.metricType === 'systolic_bp').map((r) => [r.value, r.status])).toEqual([[120.5, 'entered-in-error'], [120.5, 'active']]);
     expect(file.measurements.filter((r) => r.metricType === 'diastolic_bp').map((r) => [r.value, r.status]).sort()).toEqual([[80, 'entered-in-error'], [85, 'active']]);
   });
 

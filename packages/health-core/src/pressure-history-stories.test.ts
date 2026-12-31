@@ -98,7 +98,7 @@ describe('imports of one to three readings', () => {
   it('right after a correction on another device', () => {
     const corrected = fix(type(empty(), [145, 95], START), 'systolic_bp', 130, START + HOUR);
     for (const list of IMPORTS) {
-      expect(lines(mergeFiles(corrected, take(empty(), list, START + HOUR + 2_000), ctx)), list.join(' ')).toEqual([...readings(list, true), '130/95 corrected', '145/95']);
+      expect(lines(mergeFiles(corrected, take(empty(), list, START + HOUR + 2_000), ctx)), list.join(' ')).toEqual(['130/95 corrected now', ...readings(list, false), '145/95']);
     }
   });
 
