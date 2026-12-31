@@ -239,7 +239,7 @@ class RecordFileTest {
 }
 
 /** One folder in memory. A step that fails is not logged and changes nothing. */
-private class FakeDisk : Disk {
+internal class FakeDisk : Disk {
     val files = mutableMapOf<String, ByteArray>()
     val log = mutableListOf<String>()
     var fails: (Int) -> Boolean = { false }

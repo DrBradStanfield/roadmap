@@ -137,11 +137,20 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     private suspend fun open() {
         file.cleanUp()
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
-        if (!::engine.isInitialized) engine = EngineClient(attempt(openEngine) ?: return send(DID_NOT_LOAD), id)
+        if (!::engine.isInitialized) engine = EngineClient(openedEngine() ?: return send(DID_NOT_LOAD), id)
         showWhatIsOnDisk()
     }
 
     private suspend fun showWhatIsOnDisk() = send(attempt { found(file.read(), (shown.value as? StoreState.Open)?.record) } ?: DID_NOT_LOAD)
+
+    /** A native library that will not load throws an Error, not an Exception. */
+    private suspend fun openedEngine(): EngineHost? = try {
+        openEngine()
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (_: Throwable) {
+        null
+    }
 
     /** Null when `work` threw. */
     private suspend fun <T : Any> attempt(work: suspend () -> T): T? = try {

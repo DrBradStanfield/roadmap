@@ -80,7 +80,8 @@ fun Question.on(event: QuestionEvent): Pair<Question, QuestionEffect?> = when {
     }
 }
 
-val OnboardingAnswerResult.edit: EngineEdit? get() = editJson?.let { Json.decodeFromString(EngineEdit.serializer(), it) }
+/** Null when the record holds the answer already, and a failure when the engine's edit cannot be read. */
+val OnboardingAnswerResult.edit: Result<EngineEdit?> get() = runCatching { editJson?.let { Json.decodeFromString(EngineEdit.serializer(), it) } }
 
 private fun Question.changed(draft: Draft, words: String? = null) = copy(draft = draft, revision = revision + 1, entry = Entry.Waiting(words)) to QuestionEffect.Judge
 

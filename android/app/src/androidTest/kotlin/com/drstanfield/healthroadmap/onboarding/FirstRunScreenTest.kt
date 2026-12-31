@@ -172,6 +172,26 @@ class FirstRunScreenTest {
     }
 
     @Test
+    fun aSecondTapOnTheBackThatSlidesAwayDoesNothing() {
+        run.open()
+        run.start()
+        run.answerThrough(HEIGHT)
+        show()
+        waitFor("What do you weigh?")
+        stage.mainClock.autoAdvance = false
+        val backs = stage.onAllNodes(hasContentDescription("Back"))
+        backs[0].performClick()
+        stage.waitUntil(20_000) { run.model.question.step == HEIGHT && run.model.question.entry is Entry.Judged }
+        stage.mainClock.advanceTimeBy(64)
+        val places = backs.fetchSemanticsNodes().map { it.boundsInRoot.left }
+        assertEquals("both pages are on screen", 2, places.size)
+        backs[places.indexOf(places.max())].performClick()
+        stage.mainClock.autoAdvance = true
+        stage.waitForIdle()
+        assertEquals(HEIGHT, run.model.question.step)
+    }
+
+    @Test
     fun whatAndroidKeepsHoldsNoAnswerAndNoQuestion() {
         run.open()
         run.start()

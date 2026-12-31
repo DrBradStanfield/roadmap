@@ -37,9 +37,8 @@ fun FirstRunPages(state: FirstRun, words: QuestionWords, send: (FirstRunEvent) -
     is FirstRun.Welcome -> WelcomePage(state.words, ready = true) { send(FirstRunEvent.StartTapped) }
     FirstRun.Starting -> WelcomePage(null, ready = false) {}
     is FirstRun.Asking -> {
-        val back = { send(FirstRunEvent.BackTapped(state.question.step)) }
-        BackHandler(state.previous != null, back)
-        // The page that slides away keeps its own last state, so its Continue names a revision long gone.
+        BackHandler(state.previous != null) { send(FirstRunEvent.BackTapped(state.question.step)) }
+        // The page that slides away keeps its own last state, so its Back and its Continue name a question already left.
         AnimatedContent(
             state,
             transitionSpec = {
@@ -48,7 +47,10 @@ fun FirstRunPages(state: FirstRun, words: QuestionWords, send: (FirstRunEvent) -
             },
             contentKey = { it.question.step },
             label = "question",
-        ) { asked -> QuestionStep(asked.question, words, back.takeIf { asked.previous != null }) { send(FirstRunEvent.Asked(it)) } }
+        ) { asked ->
+            val back = { send(FirstRunEvent.BackTapped(asked.question.step)) }
+            QuestionStep(asked.question, words, back.takeIf { asked.previous != null }) { send(FirstRunEvent.Asked(it)) }
+        }
     }
 }
 

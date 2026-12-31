@@ -25,8 +25,8 @@ class AboutYouModel(private val store: RecordStore, private val judge: Judge = {
     }
 
     /** A saved month the new year has not reached yet moves back to its latest. */
-    fun pickYear(year: Long) {
-        val latest = latestBirthMonth(year, Instant.now())
+    fun pickYear(year: Long, now: Instant) {
+        val latest = latestBirthMonth(year, now)
         val month = store.open?.profile?.birthMonth?.takeIf { it in latest + 1..12 }?.let { latest.toDouble() }
         send(AboutYouEvent.Picked(EngineEdit.Profile(birthYear = year.toDouble(), birthMonth = month)))
     }

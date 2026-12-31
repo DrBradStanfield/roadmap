@@ -210,6 +210,7 @@ class FirstRunModelTest {
         run.stage.disk.isFull = true
         begin()
         assertEquals(FirstRun.Welcome(SharedWords.NOT_SAVED), run.model.state)
+        assertEquals("the mark comes before the record", true to false, run.mark.exists() to run.stage.record.exists())
         run.stage.disk.isFull = false
         run.start()
         assertEquals(SEX, run.model.question.step)

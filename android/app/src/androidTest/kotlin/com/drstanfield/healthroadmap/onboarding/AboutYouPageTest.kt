@@ -22,7 +22,7 @@ import com.drstanfield.healthroadmap.health.healthOf
 import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.health.show
 import com.drstanfield.healthroadmap.record.opened
-import java.time.LocalDate
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -95,11 +95,10 @@ class AboutYouPageTest {
             run.start()
             runBlocking { run.store.save(EngineEdit.Profile(birthYear = 1985.0, birthMonth = 12.0), run.store.opened().seen) }
             val model = onMain { AboutYouModel(run.store) }
-            val year = LocalDate.now().year.toLong()
-            onMain { model.pickYear(year) }
+            onMain { model.pickYear(2026, Instant.parse("2026-03-10T12:00:00Z")) }
             waitUntil("the pick is over") { model.state is AboutYou.Showing }
             assertEquals(AboutYou.Showing(), model.state)
-            assertEquals(year, runBlocking { run.store.opened().profile.birthYear })
+            assertEquals(2026L to 3L, runBlocking { run.store.opened().profile.run { birthYear to birthMonth } })
 
             run.stage.disk.isFull = true
             onMain { model.send(AboutYouEvent.Picked(EngineEdit.Profile(sex = "male"))) }

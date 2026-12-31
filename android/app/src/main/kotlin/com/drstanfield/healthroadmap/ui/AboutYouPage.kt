@@ -45,7 +45,7 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords) {
                     SexChoice(profile.sex, words.questionWords, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Profile(sex = it))) }
                     val latest = latestBirthMonth(profile.birthYear ?: 0, Instant.now())
                     SideBySide(
-                        { YearPicker(SharedWords.BIRTH_YEAR, profile.birthYear, words.birthYearMin, ready, it, SharedWords.NOT_SET, model::pickYear) },
+                        { YearPicker(SharedWords.BIRTH_YEAR, profile.birthYear, words.birthYearMin, ready, it, SharedWords.NOT_SET) { year -> model.pickYear(year, Instant.now()) } },
                         {
                             MonthPicker(SharedWords.BIRTH_MONTH, profile.birthMonth, latest, ready, it, SharedWords.NOT_SET) { month ->
                                 model.send(AboutYouEvent.Picked(EngineEdit.Profile(birthMonth = month.toDouble())))

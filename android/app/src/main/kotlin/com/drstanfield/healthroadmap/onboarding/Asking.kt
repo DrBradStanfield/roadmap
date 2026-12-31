@@ -13,8 +13,8 @@ typealias Judge = suspend (Question) -> OnboardingAnswerResult?
 /** Does what `question` asked for, and answers what came of it. */
 suspend fun RecordStore.carryOut(effect: QuestionEffect, question: Question, judge: Judge): QuestionEvent = when (effect) {
     QuestionEffect.Judge -> QuestionEvent.Answered(question.revision, judge(question))
-    QuestionEffect.SaveAnswer -> judge(question).let { answer ->
-        if (answer?.canContinue == true) put(answer.edit, question) else QuestionEvent.Failed(SharedWords.NOT_SAVED, open ?: question.record)
+    QuestionEffect.SaveAnswer -> judge(question)?.takeIf { it.canContinue }?.edit.let { edit ->
+        if (edit?.isSuccess == true) put(edit.getOrNull(), question) else QuestionEvent.Failed(SharedWords.NOT_SAVED, open ?: question.record)
     }
     is QuestionEffect.SwitchUnits -> QuestionEvent.UnitsSwitched(question.revision, questions.switched(question, effect.us))
     is QuestionEffect.Replace -> put(effect.edit, question)

@@ -85,7 +85,7 @@ class QuestionEngine(private val engine: EngineClient) {
     private suspend fun converted(question: Question, own: Box, us: Boolean): Box? {
         val seen = question.record.seen
         val metric = question.step.metric
-        val edit = ask(BoxAsk(metric, system(us), seen.lpaUnit, seen.epoch, emptyMap(), today(), true, own, null, null))?.edit
+        val edit = ask(BoxAsk(metric, system(us), seen.lpaUnit, seen.epoch, emptyMap(), today(), true, own, null, null))?.edit?.getOrNull()
         val feet = (edit as? EngineEdit.Profile)?.heightFeet
         return when {
             edit is EngineEdit.Add -> shown(metric, edit.value, system(us), us)
