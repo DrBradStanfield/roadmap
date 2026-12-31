@@ -26,7 +26,7 @@ import org.junit.Rule
 /** US-83 AC20 */
 class UploadReviewTest {
     @get:Rule val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
-    class Screen : ViewModel() { val controls = ReviewControls() }
+    class Screen : ViewModel() { internal val controls = ReviewControls() }
     private val taps = mutableListOf<String>()
     private val row = UploadViewValueRow("file", "ref", "ordinary", ticked = true)
     private val note = UploadViewFileLine("file", "source", "notice")
