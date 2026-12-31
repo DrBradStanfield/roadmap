@@ -15,6 +15,10 @@ import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type W
 import { createMeasurement, type FileDocument, type RoadmapFile } from './roadmap-file';
 import { stampProfile } from './state-edits';
 import { buildErasedFile } from './erase';
+import { ROADMAP_DOC } from './roadmap-doc';
+import { countedScreenings } from './file-inputs';
+import { mergeFiles } from './merge';
+import { saveRecordScreening } from './record-writes';
 
 // The real build, which one test makes throw once (US-16 AC2a).
 vi.mock('./erase', async (original) => {
@@ -1893,4 +1897,39 @@ it.each(['erase', 'account'])('US-82 AC7 refuses an Inbox commit after a change 
   const saving = transition(open, { type: 'saveStarted', erase: session.eraseIdentity }).state;
   if (saving.phase !== 'saving') throw Error();
   expect(session.edit(() => {}, saving.erase!, saving.inbox?.account)).toBe(false);
+});
+
+describe('US-34 AC1: an answer read from the record starts or stops counting on another device', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 0, minute)).toISOString();
+  const say = (file: RoadmapFile, minute: number, key: string, value: string) => saveRecordScreening(file, key, value, at(minute));
+  const status = (file: RoadmapFile) => (countedScreenings(file.screenings, file.screeningHistory).breastFollowupStatus || null);
+
+  it.each(['completed', 'scheduled', 'agreed_not_having'])('"%s": the open screen is told once each time, and nothing is written', async (answer) => {
+    const first = [['breast_frequency', 'annual'], ['breast_last_date', '2026-01'], ['breast_result', 'abnormal']].reduce((f, [k, v]) => say(f, 1, k, v), ROADMAP_DOC.migrate(null, { deviceId: 'web', now: at(0) }));
+    const here = say(first, 2, 'breast_followup_status', answer);
+    const cloud = new MemoryCloud();
+    const store = new TestStore(cloud);
+    let version = 0;
+    const put = (file: RoadmapFile) => cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: ++version });
+    put(here);
+    const fake = fakeHost(store);
+    const session = await RecordSession.open(fake.host);
+    const told = async (file: RoadmapFile) => {
+      put(mergeFiles(session.file, file, { deviceId: 'web', now: at(50) }));
+      fake.calls.length = 0;
+      await session.refreshFromRemote('pressed');
+      return [status(session.file), fake.calls.filter((c) => c === 'remoteChanged').length];
+    };
+    expect(status(session.file)).toBe(answer);
+
+    // On the other device the date is changed and put back: every stored value is as before.
+    const redated = say(say(here, 5, 'breast_last_date', '2026-12'), 6, 'breast_last_date', '2026-01');
+    expect(await told(redated)).toEqual([null, 1]);
+    // There the answer is given again.
+    const again = say(say(redated, 7, 'breast_followup_status', 'not_organized'), 8, 'breast_followup_status', answer);
+    expect(await told(again)).toEqual([answer, 1]);
+    // Given once more, it still counts: newer clocks alone tell nobody.
+    expect(await told(say(say(again, 9, 'breast_followup_status', 'not_organized'), 10, 'breast_followup_status', answer))).toEqual([answer, 0]);
+    expect(store.writes).toBe(0);
+  });
 });
