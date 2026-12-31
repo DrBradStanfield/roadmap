@@ -9,10 +9,18 @@ import { CardEvidence, useOpenEvidence } from './PlanCards';
 // Discard a pending start and keep later assignments from installing a recorder.
 // A late tag can prepend a start to .q before replacing the function.
 const stopped = Object.defineProperty(() => {}, 'q', { get: () => [], set: () => {} });
+// Clarity restarts itself on Back, after an idle spell and on a new address, with the last config it was given, and it
+// takes a config only on a start. So its last one uploads nothing, loads nothing and writes no cookie. Without
+// `includeSubdomains` it ignores its own consent cookie, which would turn `track` back on.
+const NO_UPLOAD = { upload: () => {}, report: null, modules: [], track: false, includeSubdomains: false };
 function stopRecording() {
-  const page = window as Window & { clarity?: (command: string) => void };
+  const page = window as Window & { clarity?: (command: string, config?: object) => void };
   if (page.clarity === stopped) return;
-  try { page.clarity?.('stop'); } catch { /* A broken recorder must not hide the cards. */ }
+  try {
+    page.clarity?.('stop');
+    page.clarity?.('start', NO_UPLOAD);
+    page.clarity?.('stop');
+  } catch { /* A broken recorder must not hide the cards. */ }
   try {
     Object.defineProperty(page, 'clarity', { configurable: true, get: () => stopped, set: stopped });
   } catch { /* A host may have locked the global. */ }
