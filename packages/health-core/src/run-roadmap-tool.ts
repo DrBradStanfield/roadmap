@@ -1,7 +1,5 @@
-/** The run_roadmap tool definition the model is given (US-15 AC33). Split out of run-roadmap.ts. */
 import { EDITABLE_FIELDS } from './chat-edits';
 
-/** Most stated values one turn reads; the rest are rejected. */
 export const RUN_ROADMAP_MAX_VALUES = 20;
 
 export const RUN_ROADMAP_TOOL = {

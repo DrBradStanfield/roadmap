@@ -84,7 +84,6 @@ export function flushRoadmapStoreSync(): void {
   store?.flushSync();
 }
 
-// --- document archive (§lab-uploads) ---
 export function getDocumentArchiveMode(): 'no-prompt' | 'cloud' | 'device-only' {
   // On the device-only tier originals get no durable home — localStorage blobs
   // would also dangle after a backend switch (migrateLocalInto moves only the
@@ -119,7 +118,7 @@ export const askedUnder = getShownErase;
 /** Whether the record is still at the erase `asked` names, and the page still
  *  shows it. Whole identities, never epochs: a merge can move the identity
  *  within one epoch (US-16 AC2a). The record half refuses while this tab's
- *  erase runs, from its confirm (lead A6); the shown half covers the gap
+ *  erase runs, from its confirm; the shown half covers the gap
  *  between the record moving and the screen showing it. */
 export function stillShown(asked: string): boolean {
   return asked === getEraseIdentity() && asked === getShownErase() && !store?.refuses(asked);
@@ -157,12 +156,7 @@ export function currentEraseHeld(): HeldCause | null {
   return store?.eraseHeld ?? null;
 }
 
-// --- synchronous prefill seed for HealthTool's initial inputs state ---
-// The store is initialised before render (app.tsx awaits initRoadmapStore), so
-// InputPanel's FIRST render can see the saved prefill (sex/height/birth) and
-// detect a returning user → collapse "Starting Info" on refresh (matches prod).
-// Without this the prefill only arrives via the async load AFTER mount, so the
-// returning-user check captured false and the section never collapsed.
+// Boot initializes the store before render so HealthTool can seed inputs on the first render.
 export function getInitialInputsSync(): Partial<HealthInputs> {
   return store ? store.getPrefillInputs() : {};
 }
@@ -186,7 +180,6 @@ export function holdsUnreadableMedication(key: string, answered = false): boolea
   return store?.holdsUnreadableMedication(key, answered) ?? false;
 }
 
-// --- lead capture (Shopify surface) ---
 export function getReportEmailCaptured(): boolean {
   return store?.getReportEmailCaptured() ?? false;
 }
@@ -194,7 +187,7 @@ export function markReportEmailCaptured(erase: string): boolean {
   return store?.markReportEmailCaptured(erase) ?? false;
 }
 
-// --- Lp(a)'s field unit, a profile preference (US-05 AC2; lpa-unit.ts reads it) ---
+// The Lp(a) field unit is a profile preference (US-05 AC2).
 export function getLpaUnit(): unknown {
   return store?.getLpaUnit();
 }
@@ -202,7 +195,6 @@ export function setLpaUnit(unit: LpaUnit, erase: string): boolean {
   return store?.setLpaUnit(unit, erase) ?? false;
 }
 
-// --- email reminders (§10) — used by the standalone RemindersControl ---
 export function getLandedReminder() {
   return store?.landedReminder();
 }
@@ -222,8 +214,7 @@ export function isKnownMinorNow(): boolean {
   return knownMinorOf(store?.getPrefillInputs() ?? {});
 }
 
-// --- reads ---
-// Each async read below is `async () => xSync()` on purpose: a store throw becomes a rejection, which email-landing.tsx and useRecordReads.ts catch (US-09 AC16; lead W2-13 closed).
+// Keep reads async so store exceptions reach callers as rejections (US-09 AC16).
 export async function loadLatestMeasurements(): Promise<LatestMeasurementsResult | null> {
   return loadLatestMeasurementsSync();
 }
@@ -252,8 +243,7 @@ export function loadDerivedSeries(shown: Parameters<RoadmapStore['loadDerivedSer
   return store ? store.loadDerivedSeries(shown) : { whtr: [] };
 }
 
-// --- writes ---
-// `erase`, required: the erase the page showed when the write was asked for (US-16 AC2a).
+// Pass the erase shown when the write was requested (US-16 AC2a).
 /** US-07 AC11's usage signal: each prompted measure the rows just ADDED, once, by name
  *  alone. A blood pressure counts only once both halves of its day are on record. */
 const MEASURE_OF: Partial<Record<MetricType, (typeof MEASURES)[number]>> = { waist: 'waist', systolic_bp: 'blood_pressure', diastolic_bp: 'blood_pressure' };
@@ -268,7 +258,7 @@ export function countMeasuresAdded(added: ApiMeasurement[]): void {
   const measures = new Set(added.filter(complete).map((row) => MEASURE_OF[row.metricType as MetricType]).filter((m) => m !== undefined));
   for (const measure of measures) trackProductEvent('measurement_added', { measure });
 }
-/** `counted` false: the caller counts the row itself once the store has kept it (US-74 review C8). */
+/** `counted` false: the caller counts the row itself once the store has kept it (US-74). */
 export async function addMeasurement(metricType: string, value: number, recordedAt: string | undefined, erase: string, counted = true): Promise<AddMeasurementResult> {
   const result: AddMeasurementResult = store ? await store.addMeasurement(metricType, value, recordedAt, erase) : { status: 'error' };
   if (counted && result.status === 'inserted') countMeasuresAdded([result.row]);
@@ -321,7 +311,7 @@ function countMeasurementRefused(reason: MeasurementRefusal['reason'], metricTyp
   else if (reason === 'out-of-range') trackProductEvent('measurement_refused', { refusal: reason }, metricType);
   else trackProductEvent('measurement_refused', { refusal: reason });
 }
-/** `counted` false: the caller counts the rows itself once the store has kept them (US-74 review C8), as `addMeasurement`. */
+/** `counted` false: the caller counts the rows itself once the store has kept them (US-74), as `addMeasurement`. */
 export async function bulkSaveMeasurements(measurements: BulkMeasurementInput[], erase: string, counted = true): Promise<BulkSaveResult> {
   if (!store) return { saved: [], skippedDuplicates: 0, errorCount: measurements.length, refused: [] };
   const result = store.bulkSaveMeasurements(measurements, erase);
@@ -377,15 +367,8 @@ export function getEraseObserved(): FileReminderOptIn | undefined {
 /** `observed`: the erase's observed set, every opt-in row it saw through its last save read; `landed`: the opt-in of the copy that took its write, as read back (US-11 AC15). */
 export type EraseSeen = { observed: FileReminderOptIn | undefined; landed: FileReminderOptIn | undefined };
 
-/**
- * Teardown for the erase, registered by the standalone entry. `src/` must
- * never import `standalone/`, so the dependency is injected rather than
- * imported. Today it is the reminders row on Brad's server: "delete all my
- * data" has to include the one copy that isn't on the device. The token that
- * authorises it is gone from the erased file, so the hook (prepare) reads it
- * inside the erase, before the swap, and returns the step that sends it
- * (commit), run only once the erase stands (US-11 AC4c).
- */
+/** Inject teardown because src cannot import standalone. Capture reminder authorization before the erase removes it.
+ * Only cancel the server row once the erase stands (US-11 AC4c). */
 type EraseCommit = (seen: EraseSeen) => Promise<void>;
 let preEraseHook: (() => Promise<EraseCommit | null>) | null = null;
 export function setPreEraseHook(fn: () => Promise<EraseCommit | null>): void {
@@ -395,15 +378,8 @@ export function setPreEraseHook(fn: () => Promise<EraseCommit | null>): void {
 export async function deleteUserData(): Promise<{ success: boolean; error?: string; warning?: string; chat: EraseChatStep | null }> {
   if (!store) return { success: false, error: 'Data store not initialised', chat: null };
   eraseBegan(); // a chat reply asked before this is not saved (US-11 AC2h)
-  // The order and the best-effort rules are the record session's (health-core
-  // deleteAllData): it reads the record first, and an erase that cannot read
-  // it is refused before either step runs (US-09 AC23). Chat goes through the
-  // singleton, so an open chat panel's instance is the one erased. A history
-  // that could not be opened rejects, so the session reports it and never
-  // counts it erased (US-11 AC2c): 'unread' in the cloud, 'unopened' on this
-  // device, where a record erase that stands removes the file itself (AC3).
-  // `step` stays null until the chat step begins, so the page says only what
-  // ran (US-11 AC13). Counted erased with no chat layer registered: no history.
+  // Use the open chat’s singleton after the record read succeeds (US-09 AC23). Missing chat counts as erased, unreadable history does not (US-11 AC2c, AC3).
+  // Keep step null until chat starts so the page reports only attempted steps (US-11 AC13).
   let step: EraseChatStep | null = null;
   const failed: EraseChatStep = getBackendKind() === 'local' ? 'unopened' : 'unread';
   const chat = () => {
@@ -437,24 +413,12 @@ export function recordScreen(...args: Parameters<RoadmapStore['recordScreen']>) 
 
 export { getReportHtml } from './report-html';
 
-/**
- * "Get Your Personalized Plan" sends the email address plus the
- * client-computed reminder CALENDAR — labels + due dates, the constitution's
- * entire permitted footprint (US-23 AC1) — never a measurement, value, or
- * reason. Typing the address IS the reminders enrolment (opt-out model; the
- * disclosure line lives beside the input, and every email carries a one-click
- * unsubscribe). The PDF is generated entirely client-side (getReportHtml) by
- * the caller before this runs.
- *
- * Shopify v2 surface only: the email section is gated to VITE_SHOPIFY_SURFACE,
- * so this never fires on Pages (no Brad server there).
- */
+/** Send only email, reminder labels and due dates, never measurements or reasons (US-23 AC1). PDF generation stays client-side.
+ * Submission enrolls the address with disclosure beside the input and one-click unsubscribe in each email. */
 export async function sendGuestReport(
   email: string,
 ): Promise<{ success: boolean; error?: string }> {
-  // Self-guard, not just call-site gating (same posture as trackProductEvent):
-  // off the Shopify surface there is no Brad server, so a future caller must
-  // hit this wall, not a 404 that posts an email address into the void.
+  // Guard here too so callers cannot post an email address from a surface without the Shopify endpoint.
   if (!SHOPIFY_SURFACE) return { success: false, error: 'Not available in this version.' };
   try {
     // The response omits enrolment state to prevent email lookups. Only the server counts reminder_optin.

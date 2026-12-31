@@ -26,5 +26,6 @@ word to use, what it means, and the names that stay.
 
 ## G35. Kept safety withhold (Proposed, pending Brad)
 - **Use:** kept safety withhold (docs, tests). **Means:** a card the record plan shows or withholds by a result
-  because the full plan withholds it for safety: today only potassium-rich foods, under a current eGFR of 45 or more.
+  because the full plan withholds it for safety: today only potassium-rich foods, under a current eGFR of 45 or more
+  and a newest potassium below 5.5 mmol/L.
 - **Code word:** `KEPT_SAFETY_WITHHOLDS` (`ios/engine/record-no-result-labels.test.ts`).

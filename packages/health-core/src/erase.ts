@@ -7,7 +7,6 @@ import type { SyncContext } from './sync-manager';
 export interface EraseInputs {
   /** Only the device tier may erase with an unreadable stored record. It has no other copy to list. */
   stored: RoadmapFile | null;
-  /** The eraser's own working copy. */
   own: RoadmapFile;
   /** On cloud storage, other tabs' failed saves wait here. Null when absent or unreadable. */
   device: RoadmapFile | null;

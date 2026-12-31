@@ -3,7 +3,7 @@
 import * as Sentry from '@sentry/react-router';
 import type { KeyStore } from './app-gate.server';
 import { labGate, labRead, type AcceptedLab } from './app-routes.server';
-import { NDJSON_HEADERS } from './chat-turn-io.server';
+import { jsonLine, NDJSON_HEADERS } from './chat-turn-io.server';
 import type { ReadPlaces } from './lab-read-places.server';
 
 const KEEP_ALIVE_MS = 15_000;
@@ -23,7 +23,7 @@ function stream(gate: AcceptedLab): Response {
       const write = (line: string) => {
         try { controller.enqueue(encoder.encode(line + '\n')); } catch { /* reader gone */ }
       };
-      write(JSON.stringify({ accepted: true }));
+      write(jsonLine({ accepted: true }));
       keepAlive = setInterval(() => write(''), KEEP_ALIVE_MS);
       // A disconnected read still holds its pages. Release its place only when the read ends.
       void (async () => {
@@ -38,7 +38,7 @@ function stream(gate: AcceptedLab): Response {
           gate.release();
         }
         clearInterval(keepAlive);
-        write(JSON.stringify(last));
+        write(jsonLine(last));
         try { controller.close(); } catch { /* reader gone */ }
       })();
     },

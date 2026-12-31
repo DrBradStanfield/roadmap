@@ -15,6 +15,7 @@ import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
 import { libraryLink } from './contract-library';
+import { ONBOARDING_ANSWER, TYPED_ENTRY } from './contract-typed';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-dose';
 import { INBOX_ANSWER } from './contract-inbox';
@@ -98,12 +99,8 @@ export const OPTIONAL_DOORS = {
     args: [],
     returns: "S50b (US-25 AC16i): a Promise of one word, asked before Disconnect or a switch closes anything. It flushes the open session first, as a close does, then says whether an erase made on this phone is still unsent: 'none' (no session, no such erase, or a save has carried it), 'transient' (its last save failed in a way known to pass: a network call with no answer, a timeout, an abort, 408, 429, a 5xx, or Google's rate or daily limit), 'definite' (the provider refused it: storage full, a refused sign-in, another 4xx) 'unknown' (anything else, a failure no report explained included) or 'expired' (a transient failure 24 hours or more after the erase's first failed send, owner 2026-11-14). Only 'transient' holds the Disconnect; the app runs today's path on every other word and on one it does not know. cloudClose's answers are unchanged. An engine before it has no such door: optionalCall answers nil and Disconnect runs as before, never a crash.",
   },
-  // The shared upload (design PR 12, US-52 AC8c, upload-doors.ts). Every one answers the envelope
-  // (US-25 AC50; the Save, a Promise, AC51): their JSON, or on malformed input refused with reason "invalid-platform",
-  // "invalid-state", "invalid-event", "invalid-record", "record-too-new" or "engine-error"; never a throw. The
-  // state is health-core UploadState, opaque to the app: it stores what a door answered and
-  // sends it back. An engine before them has no such doors: optionalCall answers nil, and the
-  // app says the pick was not read, never a crash.
+  // Return an envelope even for malformed input (US-52 AC8c, US-25 AC50). Save is asynchronous (AC51).
+  // Round-trip UploadState unchanged. Older engines lack these doors, so treat nil as an unread pick.
   uploadStartJson: {
     kind: 'sync',
     envelope: true,
@@ -228,13 +225,21 @@ export const OPTIONAL_DOORS = {
     args: [],
     returns: "Lead M1 (US-72): the lab results rules version, health-core HEALTH_RECORDS_RULES_VERSION, as JSON {version} (a whole number, 4 when added). The app keeps the version its lab results anchor was kept under; a different one clears the anchor, so every result is read again. An engine before it has no such door: optionalCall answers nil, and the app moves nothing: the anchor and the stored version are kept.",
   },
+  typedEntryJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: TYPED_ENTRY,
+    returns: 'US-83 AC5. TYPED_ENTRY_ASK JSON to {message, canSave, editJson}. Pass editJson to phoneEdit with the same epoch, units, lpaUnit and serialized choices. For a lab correction include labUnit. For pressure replacement include pairIds, and original when correcting. Text the box must not hold (a space, a sign, too many digits) answers canSave false with no message, so the box puts the old text back.',
+  },
+  onboardingAnswerJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: ONBOARDING_ANSWER,
+    returns: 'US-83 AC5. ONBOARDING_ANSWER_ASK JSON to {message, canContinue, editJson}. A repeat continues without an edit. As for typedEntryJson, keep the frozen units and epoch through phoneEdit.',
+  },
   onboardingPlanJson: {
     kind: 'sync',
     envelope: true,
     optionalDoor: true,
     args: [['ask', text]],
     result: ONBOARDING_PLAN,
-    returns: "US-54 AC14: the iPhone's onboarding plan, health-core onboardingSteps' phone.plan, as JSON {supplied, first, steps: [{step, next, previous}]}: the questions Apple Health supplied that still count (held by the record; a weight only when its day is on or after the same day a Gregorian year before today, US-54 AC9), the first page, and each page's next and previous (null for none), every page in order (health, sex, birth, height, weight, review). ask is JSON {profile: {sex, birth, height} (each held or not), hasWeight, weightDay (the newest weight's day or null), today (the phone's local Gregorian day, YYYY-MM-DD), healthAsked, onlyMissing, fromHealth (the questions Apple Health filled in)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the app asks every page in order from Apple Health with nothing supplied, nothing skipped and no summary, never its own copy of the rule.",
+    returns: "US-54 AC14: the iPhone's onboarding plan, health-core onboardingSteps' phone.plan, as JSON {supplied, first, steps: [{step, next, previous}]}: the questions Apple Health supplied that still count (held by the record; a weight only when its day is on or after the same day a Gregorian year before today, US-54 AC9), the first page, and each page's next and previous (null for none), every page in order (health, sex, birth, height, weight, review). ask is JSON {profile: {sex, birth, height} (each held or not), hasWeight, weightDay (the newest weight's day or null), today (the phone's local Gregorian day, YYYY-MM-DD), healthAsked, onlyMissing, fromHealth (the questions Apple Health filled in)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the app asks every page in order from Apple Health with nothing supplied, nothing skipped and no summary, never its own copy of the rule. US-83 AC5: healthPage false skips Health and adds needsFlow. profile.birth can be {year, month, today} with nullable month and today an ISO instant.",
   },
   supplementDoseSaveJson: {
     kind: 'sync',

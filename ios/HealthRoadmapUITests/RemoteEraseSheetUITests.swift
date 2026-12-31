@@ -3,8 +3,8 @@ import XCTest
 final class RemoteEraseSheetUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    /// Seconds before the erase. Allow time to open the sheet first.
-    private var eraseAfter: TimeInterval = 20
+    /// Seconds from the app's start to the erase. A slow Mac needs most of them to open the sheet first.
+    private let eraseAfter: TimeInterval = 90
 
     @MainActor
     private func launch() -> (XCUIApplication, Date) {
@@ -44,6 +44,7 @@ final class RemoteEraseSheetUITests: XCTestCase {
         let (app, start) = launch()
         let settings = app.buttons["Settings"].firstMatch
         for _ in 0..<12 where !settings.isHittable { app.swipeDown() }
+        XCTAssertFalse(questions(app).exists, "the sheet opens before the erase lands")
         settings.tap()
         let bar = app.navigationBars["Settings"]
         XCTAssertTrue(bar.waitForExistence(timeout: 5), "the settings sheet")
@@ -56,7 +57,6 @@ final class RemoteEraseSheetUITests: XCTestCase {
 
     @MainActor
     func testAnEraseFromElsewhereWaitsForTheAddSupplementSheetToClose_US25_AC16d() throws {
-        eraseAfter = 90
         let (app, start) = launch()
         let add = app.buttons.matching(NSPredicate(format: "label IN %@", ["Add a supplement", "Add another supplement"])).firstMatch
         for _ in 0..<20 where !(add.exists && add.isHittable) { app.swipeUp() }

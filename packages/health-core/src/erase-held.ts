@@ -10,10 +10,8 @@ export function heldErase(error: unknown): HeldCause | null {
   return cause === 'too-new' || cause === 'damaged' ? cause : null;
 }
 
-/** First sentence alone, for the web's one-line status bar. */
 export const eraseHeldLead = (provider: string): string => `Your erase has not reached ${provider} yet.`;
 
-/** `provider` is the provider's full name. */
 export function eraseHeldWords(cause: HeldCause, provider: string): string {
   const lead = eraseHeldLead(provider);
   return cause === 'too-new'

@@ -150,7 +150,7 @@ function signIn(attempt: number): void {
 
   bot.login(DISCORD_BOT_TOKEN).catch((err) => {
     console.error('Discord login failed:', safeErrorFields(err));
-    if (client !== bot) return; // stopped during the try
+    if (client !== bot) return;
     refused ||= err?.code === DiscordjsErrorCodes.TokenInvalid;
     const wait = refused ? undefined : SIGN_IN_RETRY_WAITS_MS[attempt];
     if (attempt === 0 || wait === undefined) {

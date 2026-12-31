@@ -3,7 +3,6 @@ import { cholesterolRows } from './plan-topics';
 import type { StatTile } from './stat-tiles';
 
 export interface PhonePlanRows {
-  /** The plan’s BMI under weight. */
   weightTarget: string | null;
   /** Row ids in order. nonHdl is the plan’s non-HDL tile. */
   cholesterol: string[];
@@ -13,11 +12,9 @@ export interface PhonePlanRows {
   egfrHides: string | null;
   /** The page that shows the eGFR value when the row opens creatinine’s page. */
   egfrOnPage: string | null;
-  /** Tile keys by row id. */
   tilePages: Record<string, string[]>;
   /** A saved PSA shows in exactly one place. PSA is never graded. */
   listsPsa: boolean;
-  /** Whether the add-a-blood-test sheet offers PSA. */
   offersPsa: boolean;
 }
 
