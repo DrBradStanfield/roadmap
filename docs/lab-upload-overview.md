@@ -243,7 +243,7 @@ One upload writes into three arrays of the user's own `health-roadmap.json` — 
 | `lab_import` | LLM-extracted, not edited at review time — including a Replace that supersedes an existing row |
 | `lab_import_edited` | LLM-extracted then user-corrected at review time |
 | `manual_correction` | A post-save click-to-correct in the timeline |
-| `apple_health`, `fitbit` | Future HealthKit-style imports |
+| `apple_health`, `health_connect`, `fitbit` | A reading from a health store |
 
 **Dedup keys are stable, never LLM text.** Values slot on `(metric, day)` — one active row per slot. Lab extras slot on `labSlotKey(name)` + day, so "Gamma GT" and "ggt" collapse. Originals dedup on the file's **content hash**, with `sourceFileName` carried on the document row.
 
