@@ -67,4 +67,6 @@ export const UPLOAD_VIEW = z.object({
   /** What this page would write, sent back untouched on saveStarted. */
   reviewed: maybe(z.array(z.object({ file: words, ref: words, lab: z.boolean() }).check(z.meta({ id: 'UploadViewReviewed' })))),
   fits: maybe(z.array(fit)),
+  /** A letter's screening update. `ready` rows go back as `reviewedLetters`. */
+  letters: maybe(z.array(fit)),
 }).check(z.meta({ id: 'UploadView' }));

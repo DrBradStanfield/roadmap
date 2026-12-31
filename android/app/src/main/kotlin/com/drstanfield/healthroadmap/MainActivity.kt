@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap
 
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,23 +15,32 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.health.pages
+import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.medicines.MedicinesModel
 import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.reminders.OPEN_HEALTH
+import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
+import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.supplements.SupplementsModel
 import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
 import com.drstanfield.healthroadmap.ui.MedicineControls
+import com.drstanfield.healthroadmap.ui.ReminderRow
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
 import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.ValueControls
+import com.drstanfield.healthroadmap.ui.reminderSwitch
+import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.values.ValuesModel
 
 class MainActivity : ComponentActivity() {
@@ -59,6 +69,14 @@ class MainActivity : ComponentActivity() {
         setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action != OPEN_HEALTH || firstRun.state != FirstRun.Done || aboutYou.state !is AboutYou.Showing) return
+        if (values.state !is Values.Idle || screenings.state !is Screenings.Idle || supplements.state !is Supplements.Idle) return
+        if (medicines.state != Medicines.Idle || model.store.eraser.state.value != Erase.Idle || Page.Delete in model.state.value.pages) return
+        repeat(model.state.value.pages.size) { model.send(HealthEvent.Back) }
+    }
+
     override fun onResume() {
         super.onResume()
         model.resume()
@@ -79,12 +97,17 @@ class MainActivity : ComponentActivity() {
 internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
+    val toggle = reminderSwitch(model.store)
     RoadmapApp(
         state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
         ScreeningControls(screenings.state, model.words, screenings::send),
         SupplementControls(supplements.state, model.words, supplements),
         MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-        aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
+        aboutYou = { health ->
+            AboutYouPage(health, aboutYou, model.words, { model.open(Page.Delete) }) {
+                model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
+            }
+        },
         dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
         cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
     ) { model.send(HealthEvent.Back) }

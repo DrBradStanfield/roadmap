@@ -333,6 +333,7 @@ struct UploadView: Codable, Equatable, Hashable, Sendable {
     let editable: Bool?
     let reviewed: [UploadViewReviewed]?
     let fits: [UploadViewFit]?
+    let letters: [UploadViewFit]?
 }
 
 struct UploadViewDocument: Codable, Equatable, Hashable, Sendable {

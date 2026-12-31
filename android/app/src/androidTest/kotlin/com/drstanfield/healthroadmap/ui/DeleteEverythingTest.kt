@@ -75,7 +75,7 @@ class DeleteEverythingTest : DeletePages() {
         waitFor(NOT_CONFIRMED)
         assertEquals("never said to be deleted", 0, count(hasText(DELETED)))
         tapInDialog("OK")
-        waitFor("This deletes your health record on this phone.")
+        waitFor("This deletes your health record and reminders on this phone.")
         assertEquals(FirstRun.Done, held.firstRun.state)
         files.disk.folderSyncFails = false
         askTwice()
@@ -127,7 +127,7 @@ class DeleteEverythingTest : DeletePages() {
         waitFor(NOT_CONFIRMED)
         tapInDialog("OK")
         // The questions are under the page, which stays so that the erase can be tried again.
-        waitFor("This deletes your health record on this phone.")
+        waitFor("This deletes your health record and reminders on this phone.")
         files.disk.folderSyncFails = false
         askTwice()
         waitFor(DELETED)
@@ -170,7 +170,7 @@ class DeleteEverythingTest : DeletePages() {
             waitFor("Your record could not be opened")
             stage.assertNothingIsCut()
             tap("Delete all my data")
-            waitFor("This deletes your health record on this phone.")
+            waitFor("This deletes your health record and reminders on this phone.")
             stage.assertNothingIsCut()
             tap("Delete everything")
             waitFor("This cannot be undone.")

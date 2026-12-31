@@ -1,0 +1,324 @@
+package com.drstanfield.healthroadmap.engineupdates
+
+import com.drstanfield.healthroadmap.bridge.EngineBridge
+import com.drstanfield.healthroadmap.engine.EngineHttp
+import com.drstanfield.healthroadmap.engineupdates.EngineDownloader.Outcome
+import java.io.File
+import java.time.Instant
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+// US-83 AC12
+class EngineUpdateTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val tableSHA256 = "749ce74355a0e85f9c2833c73ac8eaa1d10c77fe70e2390f2780c94d66162072"
+
+    @Serializable private class Table(
+        val now: String, val publicKey: String, val bundle: String, val vectors: List<Vector>,
+        val stages: List<Stage>, val launches: List<Launch>, val checks: List<Poll>,
+    )
+    @Serializable private class Vector(val bytes: String, val signature: String, val accepted: Boolean)
+    @Serializable private class Stage(val bundled: Long, val high: Long, val floor: Long, val stage: Boolean, val nextFloor: Long)
+    @Serializable private class Poll(val elapsed: Long, val failed: Boolean, val due: Boolean)
+    @Serializable private class Launch(
+        val event: String, val running: Long, val staged: Set<Long>, val proven: Set<Long>, val trying: Long, val bad: Set<Long>,
+        val floor: Long, val kept: Set<Long>, val chosen: Long, val next: Long, val failed: Set<Long>, val passed: Set<Long>,
+    )
+
+    private val table = checkNotNull(javaClass.getResourceAsStream("/engine-update-cases.json")).use {
+        val bytes = it.readBytes()
+        assertEquals(tableSHA256, digest(bytes))
+        Json.decodeFromString<Table>(bytes.decodeToString())
+    }
+    private val pins = mapOf("test" to table.publicKey)
+    private val bundled = Bundled(EngineBridge.BRIDGE, 5, 0)
+    private val now = Instant.parse(table.now)
+    private val vector = table.vectors.first()
+    private val manifest = Json.decodeFromString<EngineManifest>(vector.bytes)
+
+    @Test fun signedVectors() {
+        val verifier = Verifier(bundled, pins)
+        for (row in table.vectors) {
+            val result = runCatching { verifier.verify(row.bytes.encodeToByteArray(), row.signature.encodeToByteArray(), now) }
+            assertEquals(row.bytes, row.accepted, result.isSuccess)
+        }
+        assertTrue(runCatching { bundled.copy(bridge = "other") }.isFailure)
+        assertTrue(runCatching {
+            verifier.verify(vector.bytes.replace("22", "21").encodeToByteArray(), vector.signature.encodeToByteArray(), now)
+        }.isFailure)
+    }
+
+    @Test fun repositoryRelease() {
+        val dirs = checkNotNull(File("../../ios/engine-release").listFiles())
+            .filter { it.name.matches(Regex("bridge-[0-9a-f]{16}")) }
+        assertTrue(dirs.isNotEmpty())
+        val keys = Json.decodeFromString<Map<String, String>>(File("../../ios/engine/signing-keys.json").readText())
+        assertEquals(setOf("ci", "daily", "cold"), keys.keys)
+        for (dir in dirs) {
+            val bytes = dir.resolve("manifest.json").readBytes()
+            val facts = Json.decodeFromString<EngineManifest>(bytes.decodeToString())
+            val verifier = Verifier(dir.name.removePrefix("bridge-"), facts.schemaVersion, keys)
+            val release = verifier.signed(bytes, dir.resolve("manifest.sig").readBytes())
+            release.checkBundle(dir.resolve("${release.sha256}.js").readBytes())
+        }
+    }
+
+    @Test fun staging() {
+        for (row in table.stages) {
+            val ledger = Ledger(Marks(row.high, row.floor))
+            val result = runCatching { ledger.transition(Event.Stage(manifest, now.epochSecond), row.bundled).ledger }
+            assertEquals(row.stage, result.isSuccess)
+            assertEquals(row.nextFloor, (result.getOrNull() ?: ledger).marks.floor)
+        }
+    }
+
+    private fun trial(version: Long) = if (version == 0L) Trial.None else Trial.Trying(version)
+
+    @Test fun choicesAndTrials() {
+        for (row in table.launches) {
+            val initial = Ledger(Marks(floor = row.floor), staged = row.staged, proven = row.proven, bad = row.bad, trial = trial(row.trying))
+            val event = when (row.event) {
+                "foreground" -> Event.Foreground
+                "background" -> Event.Background
+                "confirm" -> Event.Confirm(row.running)
+                "refused", "unreadable" -> Event.Foreground
+                else -> error(row.event)
+            }
+            val first = initial.transition(event, 0)
+            val (after, chosen) = when (row.event) {
+                "refused" -> first.ledger.transition(Event.Refused(checkNotNull(first.chosen), Event.Foreground), 0)
+                "unreadable" -> first.ledger.transition(Event.Unreadable(checkNotNull(first.chosen)), 0)
+                else -> first
+            }
+            if (event is Event.Confirm && row.running != row.trying) assertEquals(initial, after)
+            assertEquals(row.chosen, chosen ?: 0L)
+            assertEquals(row.kept, after.staged)
+            assertEquals(row.failed, after.bad)
+            assertEquals(row.passed, after.proven)
+            assertEquals(trial(row.next), after.trial)
+        }
+    }
+
+    private val paths = Collections.synchronizedList(mutableListOf<String>())
+    private fun store(folder: File) = EngineStore(folder) { }
+    private val files = mutableMapOf(
+        "manifest.json" to vector.bytes, "manifest.sig" to vector.signature + "\n", "${manifest.sha256}.js" to table.bundle,
+    )
+
+    private fun downloader(
+        folder: File, at: Instant = now, status: Int = 200, streamed: Boolean = false,
+        storage: EngineStore = store(folder), facts: Bundled = bundled,
+        source: Map<String, String> = files, before: (String) -> Unit = {},
+    ): EngineDownloader {
+        val client = releaseClient().newBuilder().addInterceptor { chain ->
+            val request = chain.request()
+            val name = request.url.pathSegments.last()
+            paths.add(name)
+            val root = "https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/ios/engine-release/bridge-${EngineBridge.BRIDGE}/"
+            assertEquals(root + name, request.url.toString())
+            assertEquals("GET", request.method)
+            assertEquals(0, request.headers.size)
+            assertNull(request.body)
+            assertNull(EngineHttp.check("GET", root + name, mapOf("Authorization" to "Bearer native-token:drive"), null))
+            before(name)
+            val bytes = source.getValue(name).encodeToByteArray()
+            val body = if (!streamed) bytes.toResponseBody() else object : ResponseBody() {
+                private val buffer = Buffer().write(bytes)
+                override fun contentType() = null
+                override fun contentLength() = -1L
+                override fun source() = buffer
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("")
+                .body(body).build()
+        }.build()
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
+        assertEquals(15000, client.readTimeoutMillis)
+        assertEquals(60000, client.callTimeoutMillis)
+        return EngineDownloader(storage, facts, pins, client) { at }
+    }
+
+    @Test fun checks() {
+        for (row in table.checks) {
+            val folder = temp.newFolder()
+            val first = downloader(folder, status = if (row.failed) 302 else 200)
+            assertEquals(if (row.failed) Outcome.Failed else Outcome.Staged, first.checkIfDue())
+            val second = downloader(folder, now.plusSeconds(row.elapsed)).checkIfDue()
+            assertEquals(when {
+                !row.due -> Outcome.NotDue
+                row.failed -> Outcome.Staged
+                else -> Outcome.Current
+            }, second)
+        }
+    }
+
+    @Test fun currentStartsSixHoursEvenWhenInstallWouldFail() {
+        val facts = bundled.copy(version = manifest.version)
+        for (candidate in listOf(manifest, manifest.copy(minAppBuild = 23), manifest.copy(notAfter = table.now))) {
+            val row = table.vectors.first { it.bytes == Json.encodeToString(candidate) }
+            val folder = temp.newFolder()
+            files["manifest.json"] = row.bytes
+            files["manifest.sig"] = row.signature
+            paths.clear()
+            assertEquals(Outcome.Current, downloader(folder, facts = facts).checkIfDue())
+            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(21599), facts = facts).checkIfDue())
+            assertEquals(listOf("manifest.json", "manifest.sig"), paths)
+            store(folder).locked(facts.version) { assertTrue(ledger.staged.isEmpty()) }
+            assertEquals(Outcome.Current, downloader(folder, now.plusSeconds(21600), facts = facts).checkIfDue())
+        }
+    }
+
+    @Test fun currentStillRequiresASignedManifestForThisApp() {
+        val facts = bundled.copy(version = manifest.version)
+        val folder = temp.newFolder()
+        val client = downloader(folder, facts = facts)
+        val wrong = table.vectors.first { it.bytes == Json.encodeToString(manifest.copy(appId = "other")) }
+        files["manifest.json"] = wrong.bytes
+        files["manifest.sig"] = wrong.signature
+        assertEquals(Outcome.Failed, client.checkIfDue())
+        files["manifest.json"] = vector.bytes
+        assertEquals(Outcome.Failed, client.checkIfDue())
+        store(folder).locked(facts.version) { assertEquals(Check.Due, ledger.check) }
+    }
+
+    @Test fun simultaneousChecksPublishOnlyOnce() {
+        val newer = table.vectors.single { it.accepted && Json.decodeFromString<EngineManifest>(it.bytes).version > manifest.version }
+        fun release(row: Vector) = files + mapOf("manifest.json" to row.bytes, "manifest.sig" to row.signature)
+        for ((loser, winner) in listOf(vector to vector, vector to newer, newer to vector)) {
+            val folder = temp.newFolder()
+            val waiting = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val slow = downloader(folder, source = release(loser)) { name ->
+                if (name.endsWith(".js")) {
+                    waiting.countDown()
+                    check(resume.await(10, SECONDS))
+                }
+            }
+            val fast = downloader(folder, source = release(winner))
+            val pool = Executors.newSingleThreadExecutor()
+            try {
+                val result = pool.submit<Outcome> { slow.checkIfDue() }
+                assertTrue(waiting.await(5, SECONDS))
+                assertEquals(Outcome.Staged, fast.checkIfDue())
+                resume.countDown()
+                assertEquals(Outcome.NotDue, result.get(5, SECONDS))
+                val accepted = Json.decodeFromString<EngineManifest>(winner.bytes)
+                store(folder).locked(0) {
+                    assertEquals(setOf(accepted.version), ledger.staged)
+                    assertEquals(Marks(accepted.version, accepted.minVersion), ledger.marks)
+                }
+            } finally {
+                resume.countDown()
+                pool.shutdownNow()
+            }
+        }
+    }
+
+    @Test fun stopAfterLedgerRenameRepairsBothMarks() {
+        val folder = temp.newFolder()
+        store(folder).locked(0) { assertEquals(Ledger(), ledger) }
+        val mirror = folder.resolve("marks")
+        val old = mirror.readBytes()
+        val ledgerFile = folder.resolve("ledger")
+        val initial = ledgerFile.readBytes()
+        var syncs = 0
+        val interrupted = EngineStore(folder) {
+            assertEquals(folder, it)
+            syncs++
+            if (!initial.contentEquals(ledgerFile.readBytes())) error("stop")
+        }
+        assertEquals(Outcome.Failed, downloader(folder, storage = interrupted).checkIfDue())
+        assertEquals(4, syncs)
+        assertArrayEquals(old, mirror.readBytes())
+        store(folder).locked(0) {
+            assertEquals(Marks(manifest.version, manifest.minVersion), ledger.marks)
+            assertEquals(setOf(manifest.version), ledger.staged)
+        }
+        ledgerFile.writeText("{}")
+        store(folder).locked(0) { assertEquals(Marks(manifest.version, manifest.minVersion), ledger.marks) }
+    }
+
+    @Test fun goodLedgerRepairsTheMirrorAndClearsTemporaryFiles() {
+        val folder = temp.newFolder()
+        val mirror = folder.resolve("marks")
+        assertEquals(Outcome.Staged, downloader(folder).checkIfDue())
+        val good = mirror.readBytes()
+        for (contents in listOf(byteArrayOf(1), null)) {
+            if (contents == null) assertTrue(mirror.delete()) else mirror.writeBytes(contents)
+            val tempFiles = listOf("ledger.tmp", "marks.tmp", "42.js.tmp").map { folder.resolve(it) }
+            tempFiles.forEach { it.writeText("unfinished") }
+            store(folder).locked(0) {
+                assertEquals(Marks(manifest.version, manifest.minVersion), ledger.marks)
+                assertEquals(setOf(manifest.version), ledger.staged)
+                assertArrayEquals(good, mirror.readBytes())
+                assertTrue(tempFiles.none { it.exists() })
+            }
+        }
+    }
+
+    @Test fun refusalLeavesTheCheckDue() {
+        val client = downloader(temp.newFolder())
+        for ((name, original) in files.toMap()) {
+            for (wrong in listOf(original.trimEnd().dropLast(1), "X" + original.drop(1), original + " ".repeat(smallLimit))) {
+                files[name] = wrong
+                paths.clear()
+                assertEquals(Outcome.Failed, client.checkIfDue())
+                if (!name.endsWith(".js")) assertFalse(paths.any { it.endsWith(".js") })
+            }
+            files[name] = original
+        }
+        paths.clear()
+        assertEquals(Outcome.Staged, client.checkIfDue())
+        assertEquals(files.keys.toList(), paths)
+    }
+
+    @Test fun streamsWithoutALengthAreBoundedToo() {
+        val client = downloader(temp.newFolder(), streamed = true)
+        for ((name, original) in files.toMap()) {
+            files[name] = original + " ".repeat(smallLimit)
+            assertEquals(Outcome.Failed, client.checkIfDue())
+            files[name] = original
+        }
+        assertEquals(Outcome.Staged, client.checkIfDue())
+    }
+
+    @Test fun damagedLedgerDropsDownloadsAndPreservesBothMarks() {
+        val folder = temp.newFolder()
+        val client = downloader(folder)
+        assertEquals(Outcome.Staged, client.checkIfDue())
+        assertEquals(table.bundle, folder.resolve("${manifest.version}.js").readText())
+        folder.resolve("ledger").writeText("{}")
+        folder.resolve("ledger.tmp").writeText("unfinished")
+        store(folder).locked(0) {
+            assertEquals(Marks(manifest.version, manifest.minVersion), ledger.marks)
+            assertTrue(ledger.staged.isEmpty())
+            assertFalse(folder.resolve("${manifest.version}.js").exists())
+        }
+        assertEquals(Outcome.Current, client.checkIfDue())
+    }
+
+    @Test fun aDownloadStoppedBeforeItIsPublishedIsFetchedAgain() {
+        val folder = temp.newFolder()
+        val client = downloader(folder)
+        store(folder).locked(0) { assertEquals(Ledger(), ledger) }
+        assertTrue(folder.resolve("ledger.tmp").mkdir())
+        assertEquals(Outcome.Failed, client.checkIfDue())
+        assertTrue(folder.resolve("ledger.tmp").delete())
+        store(folder).locked(0) { assertTrue(ledger.staged.isEmpty()) }
+        assertEquals(Outcome.Staged, client.checkIfDue())
+    }
+}

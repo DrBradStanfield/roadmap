@@ -46,7 +46,7 @@ export function applyAddenda(base: Record<string, unknown>, addenda: { name: str
     for (const k of Object.keys(o)) if (!allowed.includes(k)) err(`${at}${k}: unknown key`);
   };
   for (const { name, data } of addenda) {
-    const errs: string[] = [], err = (m: string) => errs.push(`${name}: ${m}`);
+    const errs: string[] = [], err = (m: string): void => { errs.push(`${name}: ${m}`); };
     if (!isObj(data)) { errors.push(`${name}: not an object`); continue; }
     unknown(data, ["append", "void", "set"], "", err);
     const { append = {}, void: vs = [], set = {} } = data as { append?: Record<string, unknown>; void?: unknown; set?: Record<string, unknown> };

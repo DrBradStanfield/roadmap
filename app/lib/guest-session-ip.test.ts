@@ -25,14 +25,15 @@ vi.mock('@supabase/supabase-js', () => ({
       const query: Record<string, unknown> = {};
       const chain = () => query;
       query.select = chain;
-      query.eq = chain;
+      let named = true;
+      query.eq = (column: string, value: unknown) => { if (column === 'session_token') named = value === db.session?.session_token; return query; };
       query.delete = chain;
       query.upsert = async () => ({ error: null });
       query.insert = (row: Record<string, unknown>) => {
         db.inserts.push({ table, row });
         return query;
       };
-      const readSession = async () => (db.readError ? { data: null, error: db.readError } : { data: db.session, error: null });
+      const readSession = async () => (db.readError ? { data: null, error: db.readError } : { data: named ? db.session : null, error: null });
       query.maybeSingle = readSession;
       query.single = async () => (table === 'guest_chat_sessions' && db.inserts.some((i) => i.table === table)
         ? { data: { session_token: 'new-token' }, error: null }
@@ -133,6 +134,11 @@ describe('guest session IP hashing (US-15 AC7)', () => {
     const result = await getOrCreateGuestSession(IP, 'tok');
     expect(result).toEqual({ sessionId: 'guest-uuid', sessionToken: 'tok' });
     expect(db.inserts).toHaveLength(0);
+  });
+
+  it('finds a session by its own token', async () => {
+    db.session = { id: 'other-guest', session_token: 'other-tok', ip_address: hashClientIp('192.0.2.78') };
+    expect(await getOrCreateGuestSession('192.0.2.78', 'tok')).toMatchObject({ sessionId: 'guest-uuid' });
   });
 
   // A cut connection or a 502 has no code.
