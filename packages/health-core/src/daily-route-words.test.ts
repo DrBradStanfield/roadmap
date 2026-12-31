@@ -54,6 +54,8 @@ describe('US-67 AC2b: what stays not every-day', () => {
     'mg po daily except Sunday', 'mg po daily weekly', 'mg tablet 3x/week', 'mg po 5 days a week',
     // Only once a day counts here.
     'mg by mouth twice daily', 'mg twice daily po', 'mg po bid', 'mg tablet twice daily', 'mg po tid', 'mg po q12h',
+    'mg twice-a-day', 'mg 2 doses a day', 'mg two doses per day', 'mg x2 daily', 'mg am and pm', 'mg every morning and every night', 'mg in the morning and in the evening',
+    'mg 12 hourly', 'mg every twelve hours', 'mg/12h', 'mg 48 hourly', 'mg x 2 days', 'mg weekly BD pen', 'mg 1/2 per day',
     // A count of tablets changes the dose.
     'mg tablets daily', 'mg daily tablets', 'mg tabs daily', 'mg capsules a day', 'mg daily (caps)', 'mg tablets twice daily',
     'mg 2 tablets daily', '2 tablets daily', 'mg half tablet daily', 'mg 1/2 tablet daily', 'mg 0.5 tablet daily', 'mg two tablets po daily', 'mg 2x tablets daily', 'mg twice tablets daily',
@@ -65,7 +67,7 @@ describe('US-67 AC2b: what stays not every-day', () => {
     for (const m of medicines) expect(m).toMatchObject({ statin: { drug: 'atorvastatin', dose: null }, dosesAsSaved: { statin: expect.stringMatching(/^10 /) } });
     expect(cards).toEqual([['med-statin-dose'], ['med-statin-dose']]);
     expect(parseProposedEdit(EDIT, said(unit))).toBeNull();
-    expect(medicationDoseAsk(EDIT, said(unit))).toBe(/twice daily|bid|tid|q12h/.test(unit) ? TOTAL_ASK : NOT_DAILY_ASK);
+    expect(medicationDoseAsk(EDIT, said(unit))).toBe(/twice daily|bid|tid|q12h|twice-a|doses|x2|am and|morning and|12 hourly|twelve|\/12h/.test(unit) ? TOTAL_ASK : NOT_DAILY_ASK);
   });
   it('My health prints the saved words', () => {
     expect(recordMedicineRows(rows('mg by mouth daily')).find((r) => r.key === 'statin')?.summary).toBe('Atorvastatin 10 mg by mouth daily');

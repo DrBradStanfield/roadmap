@@ -36,10 +36,10 @@ const PLAIN_UNIT = new RegExp(`^${UNIT}[\\s/,-]*$`, 'i');
 const ONCE_A_DAY = new RegExp(`^(${UNIT})[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
 const EVERY_DAY = new RegExp(String.raw`^${UNIT}[\s/,-]*(?:(?:once|(?:1|one) ?(?:x|times))?[\s/,-]*${DAY})?$`, 'i');
 const MULTIPLE = 'multiple doses per day';
-const COUNT = String.raw`(?:twice|thrice|(?:[2-9]|two|three|four|five|six)\s*(?:x|×|times?))[\s/,-]*${DAY}`;
-const INTERVAL = String.raw`(?:q|every)\s*(?:[1-9]|1[0-2])\s*h(?:(?:ou)?rs?)?`;
-const ABBREVIATION = 'bid|bd|tid|tds|qid|qds';
-const REPEATED = new RegExp(String.raw`\b(?:${COUNT}|${ABBREVIATION}|${INTERVAL}|morning (?:and|&) (?:evening|night))\b`, 'i');
+const COUNT = String.raw`(?:twice|thrice|(?:[2-9]|two|three|four|five|six)\s*(?:x|×|times?|doses?)|x\s*[2-9])[\s/,-]*${DAY}`;
+const INTERVAL = String.raw`(?:(?:q|every|per|/)\s*(?:[1-9]|1[0-2]|four|six|eight|twelve)\s*h(?:(?:ou)?rs?)?|(?:[1-9]|1[0-2]|four|six|eight|twelve)\s*hourly)`;
+const ABBREVIATION = 'bid|bd(?! (?:pen|needle|syringe))|tid|tds|qid|qds'; // BD is also a needle maker
+const REPEATED = new RegExp(String.raw`\b(?:${COUNT}|${ABBREVIATION}|${INTERVAL}|(?:morning|am) (?:and|&) (?:in the |every |each |at )?(?:evening|night|pm))\b`, 'i');
 const REPEATED_WORD = new RegExp(String.raw`^(?:${ABBREVIATION}|${INTERVAL}|${COUNT})$`, 'i');
 
 // Route and form words say nothing about how often. "2x tablets" is a count, so a form word goes only right after mg or at the end.
@@ -66,7 +66,7 @@ export function doseFrequency(unit?: string | null): 'daily' | 'multiple' | 'unk
   if (typeof unit !== 'string' || !unit) return 'daily';
   // Long free text can identify repeated doses but never qualifies as a plain unit.
   const clean = unit.length > 64 ? unit.replace(/[.()]/g, '') : cleanUnit(unit);
-  const text = clean.replace(/\s+/g, ' ').replace(/\bmg(?=[a-z2-9])/gi, 'mg ');
+  const text = clean.replace(/[\s-]+/g, ' ').replace(/\bmg(?=[a-z2-9])/gi, 'mg ');
   if (text === MULTIPLE || REPEATED.test(text)) return 'multiple';
   return unit.length <= 64 && EVERY_DAY.test(clean) ? 'daily' : 'unknown';
 }
@@ -120,7 +120,7 @@ type DoseRow = { medicationKey: string; drugName: unknown; doseValue: unknown; d
 const DOSE_WORD = new RegExp('^(?:mc?g)?(?:mgs|by|mouth|po|oral(?:ly)?|milli|micro|tabs?|caps?|pens?|injections?|doses?|sc|subq|subcutaneous(?:ly)?|' +
   'once|twice|thrice|one|two|three|four|five|six|seven|eight|nine|ten|twelve|\\d{1,3}|st|nd|rd|th|x|times?|' +
   'an?|per|each|every|other|alternat(?:e|ing)|second|third|fourth|at|on|off|in|of|and|or|to|the|only|not|except|as|when|needed|required|with|after|before|food|meals?|' +
-  'h|hrs?|hours?|days|nights|mornings|evenings|w|x?wks?|x?weeks?|x?weekly|(?:bi|semi)(?:weekly)?|weekdays?|weekends?|fortnight(?:ly)?|months?|monthly|q|qwk?|[qe]o[dw]|[bt]iw|prn|' +
+  'h|hrs?|hours?|hourly|am|pm|days|nights|mornings|evenings|w|x?wks?|x?weeks?|x?weekly|(?:bi|semi)(?:weekly)?|weekdays?|weekends?|fortnight(?:ly)?|months?|monthly|q|qwk?|[qe]o[dw]|[bt]iw|prn|' +
   'm|f|mwf|(?:mon|tues?|wed(?:s|nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?)$', 'i');
 const UNIT_NOT_LISTED = '(unit not listed)';
 const isDoseWord = (word: string) => EVERY_DAY.test(word) || REPEATED_WORD.test(word) || DOSE_WORD.test(word);
