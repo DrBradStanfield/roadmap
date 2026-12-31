@@ -14,7 +14,10 @@ class ChatModelTest {
     private val row = ChatConversation(id, "title", "", "")
     private val message = ChatMessage("q", "user", "earlier", "")
     private val done = ChatReply.Done("final", false, null)
-    private val eraser = Eraser { EraseEvent.Ended(EraseOutcome.NotSaved) }
+    private val outcome = CompletableDeferred<EraseEvent>()
+    private val eraser = Eraser { outcome.await() }
+    private var rows = listOf(row)
+    private var confirm = false
     private val asked = mutableListOf<Question>()
     private val saved = mutableListOf<String>()
     private var waitAt = ""
@@ -29,7 +32,7 @@ class ChatModelTest {
     private val book = object : ChatBook {
         override suspend fun list(at: Long): List<ChatConversation>? {
             pause("list")
-            return listOf(row)
+            return rows
         }
 
         override suspend fun messages(at: Long, id: String): List<ChatMessage>? {
@@ -45,7 +48,7 @@ class ChatModelTest {
         override suspend fun record(at: Long, question: Question, done: ChatReply.Done, streamed: String): Boolean {
             pause("write")
             if (eraser.accepts(at)) saved += streamed
-            return false
+            return confirm
         }
     }
 
@@ -62,7 +65,71 @@ class ChatModelTest {
     }
     private val state get() = model.state.value
 
-    @org.junit.After fun close() = scope.cancel()
+    @org.junit.After fun close() {
+        outcome.complete(EraseEvent.Ended(EraseOutcome.NotSaved))
+        scope.cancel()
+    }
+
+    private val shown get() = (state.history as HistoryList.Loaded).rows
+
+    @Test fun failedDeleteRestoresTheHiddenRow() {
+        model.history()
+        waitAt = "delete"
+        model.delete(id)
+        assertTrue(shown.isEmpty())
+        model.history()
+        assertTrue(shown.isEmpty())
+        go.complete(Unit)
+        assertEquals(listOf(row), shown)
+        assertEquals(setOf(id), state.undeleted)
+    }
+
+    @Test fun refreshDuringTurnAndAfterSave() {
+        waitAt = "stream"
+        confirm = true
+        model.type("question")
+        model.send()
+        model.history()
+        assertEquals(listOf(row), shown)
+        rows = listOf(row.copy(title = "updated"))
+        go.complete(Unit)
+        assertEquals(rows, shown)
+        assertTrue(state.unsaved.isEmpty())
+    }
+
+    @Test fun refusalKeepsDraftAndTranscriptButStopsTheTurn() {
+        model.open(id)
+        waitAt = "stream"
+        model.type("question")
+        model.send()
+        model.type("later")
+        eraser.send(EraseEvent.Asked)
+        assertEquals(Tail.Empty, state.tail)
+        assertEquals("later", state.draft.text)
+        assertEquals(listOf(message), state.messages)
+        model.send()
+        assertEquals(1, asked.size)
+        eraser.send(EraseEvent.Ended(EraseOutcome.NotSaved))
+        go.complete(Unit)
+        assertEquals(id, state.id.toString())
+        assertEquals("later", state.draft.text)
+        assertEquals(listOf(message), state.messages)
+        assertTrue(saved.isEmpty() && state.canAsk)
+    }
+
+    @Test fun onlyReplacementClearsThePage() {
+        for (result in EraseOutcome.entries) {
+            model.open(id)
+            model.type("later")
+            eraser.send(EraseEvent.Asked)
+            assertEquals(listOf(message), state.messages)
+            eraser.send(EraseEvent.Ended(result))
+            val kept = result in setOf(EraseOutcome.NotRead, EraseOutcome.NotSaved)
+            assertEquals(if (kept) "later" else "", state.draft.text)
+            assertEquals(if (kept) listOf(message) else emptyList(), state.messages)
+            eraser.send(EraseEvent.Closed)
+        }
+    }
 
     @Test fun tailAndListTables() {
         val pending = Tail.Pending(Exchange("question"))
@@ -77,9 +144,22 @@ class ChatModelTest {
                 else -> assertTrue(result is Tail.Pending)
             }
         }
-        for (history in listOf(HistoryList.Unavailable, HistoryList.Loaded(listOf(row)))) {
-            assertSame(HistoryList.Unavailable, history.transition(null))
-            assertEquals(emptyList<ChatConversation>(), (history.transition(emptyList()) as HistoryList.Loaded).rows)
+        val rows = listOf(row)
+        val read = HistoryList.Event.Read(rows)
+        val hide = HistoryList.Event.Delete(id)
+        val loaded = HistoryList.Loaded(rows)
+        val hidden = loaded.transition(hide)
+        val events = listOf(read, hide, HistoryList.Event.Deleted(id), HistoryList.Event.Refused(id), HistoryList.Event.Interrupted)
+        val table = mapOf(
+            HistoryList.Unavailable to listOf(rows, null, null, null, null),
+            loaded to listOf(rows, emptyList(), emptyList(), rows, rows),
+            hidden to listOf(emptyList(), emptyList(), emptyList(), rows, rows),
+        )
+        for ((history, expected) in table) {
+            assertSame(HistoryList.Unavailable, history.transition(HistoryList.Event.Read(null)))
+            for ((event, visible) in events.zip(expected)) {
+                assertEquals(visible, (history.transition(event) as? HistoryList.Loaded)?.rows)
+            }
         }
     }
 
@@ -169,6 +249,9 @@ class ChatModelTest {
         val before = state.id
         eraser.send(EraseEvent.Asked)
         go.complete(Unit)
+        assertEquals(step, before, state.id)
+        assertTrue(step, state.canAsk && saved.isEmpty())
+        eraser.send(EraseEvent.Ended(EraseOutcome.Deleted))
         assertNotEquals(step, before, state.id)
         assertTrue(step, state.messages.isEmpty() && state.draft.text.isEmpty() && state.undeleted.isEmpty())
         assertTrue(step, state.tail == Tail.Empty && state.canAsk && saved.isEmpty())

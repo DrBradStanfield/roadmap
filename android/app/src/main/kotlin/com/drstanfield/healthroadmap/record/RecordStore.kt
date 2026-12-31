@@ -216,9 +216,9 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
 
     private suspend fun open() {
         file.cleanUp()
+        file.finishChatErase()
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
         if (!::engine.isInitialized) engine = EngineClient(openedEngine() ?: return send(DID_NOT_LOAD), id)
-        file.finishChatErase()
         showWhatIsOnDisk()
     }
 

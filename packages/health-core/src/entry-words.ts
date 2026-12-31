@@ -63,7 +63,7 @@ export const PHONE_WORDS = {
   notConfirmed: 'This phone could not confirm that this was saved. Check it before you try again.',
 };
 
-/** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
+/** "Delete all my data" on Android. `EraseText.swift` says "iPhone" for "phone". */
 export const ERASE_WORDS = {
   title: 'Delete all my data',
   detail: 'This deletes your health record on this phone.',
