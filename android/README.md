@@ -47,6 +47,12 @@ first run's mark and the unit choices go before the file is replaced. The bytes 
 `RecordStore.erasures` tells every model that holds something of the record to drop it, whoever erased it. A new model that
 holds a page, a draft or a value must collect it. The words are `eraseWords` in `shared-constants.json`.
 
+## Reminder rules
+
+`ReminderMode` follows the same consent table as the iPhone. `nextReminder` takes the engine's local
+`notifications[].fireDay` dates and the last day posted. It says whether to post today and gives the
+next local 9 am alarm. Nothing is shown or scheduled yet.
+
 ## What a person types
 
 `entry/` holds the one path a typed answer takes to the record. A `Turn` says where it is (`Entry`), and changes only by

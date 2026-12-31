@@ -15,6 +15,14 @@ const uses = readdirSync(DIR)
       .map((line, i) => ({ where: `${f}:${i + 1}`, line, m: line.match(/^\s*(?:-\s*)?uses:\s*([^\s@#]+)@(\S+)(.*)$/) }))
       .filter((u) => u.m),
   );
+
+describe("every workflow pins every action (US-48 AC8a, 2027-01-01)", () => {
+  it.each(uses)("$where uses a full commit SHA with a version comment", (u) => {
+    expect(u.m![2], u.line).toMatch(/^[0-9a-f]{40}$/);
+    expect(u.m![3], u.line).toMatch(/^\s+#\s*v\d/);
+  });
+});
+
 const thirdParty = uses.filter((u) => !u.m![1].startsWith("actions/"));
 
 describe("third-party actions are pinned to a commit (US-48 AC8)", () => {
