@@ -231,8 +231,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     const s = live.current;
     if ('inbox' in s && s.inbox) {
       if (s.phase === 'saving') return;
-      reviewWindow.finish?.(s.phase === 'done' ? { type: 'saved', outcome: s.outcome } : 'closed');
-      delete reviewWindow.finish;
+      held.current.finish?.(s.phase === 'done' ? { type: 'saved', outcome: s.outcome } : 'closed');
       send({ type: 'discard' });
     }
     const shown = phaseOf(live.current);
@@ -245,8 +244,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
 
   const discard = useCallback(() => {
     if (live.current.phase === 'saving') return;
-    if ('inbox' in live.current && live.current.inbox) reviewWindow.finish?.('declined');
-    delete reviewWindow.finish;
+    if ('inbox' in live.current && live.current.inbox) held.current.finish?.('declined');
     send({ type: 'discard' });
     setSkipArchive(false);
     onClose();
@@ -277,20 +275,18 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     reviewWindow.open = (event, originals, end) => {
       if (!open && live.current.phase !== 'choosing') show(); // the upload already under way, hidden until now
       if (open || live.current.phase !== 'choosing') return false;
-      const originalsHeld = emptyHeld(live.current.run + 1);
+      const originalsHeld: Held = { ...emptyHeld(live.current.run + 1), finish: end };
       for (const f of event.files) {
         const original = originals[f.id];
         if (original) originalsHeld.files.set(f.id, { file: originalFile(f.name, original) });
       }
       held.current = originalsHeld;
-      reviewWindow.finish = end;
       send(event);
       show();
       return true;
     };
     reviewWindow.discard = () => {
       if (!('inbox' in live.current && live.current.inbox)) return;
-      delete reviewWindow.finish;
       send({ type: 'discard' });
       onClose();
     };
