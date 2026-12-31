@@ -111,7 +111,7 @@ Compact inventory. Tests sit beside their file (`*.test.ts`) and are not listed.
 
 | Route | Auth | Does |
 | --- | --- | --- |
-| `api.chat.ts` | app-proxy HMAC, optional guest session | GET list/load, POST send (Claude Sonnet 5.5 (`packages/health-core/src/models.ts`) via `chat.server.ts`, `CHAT_EDIT_TOOLS` tool-use), DELETE conversation |
+| `api.chat.ts` | app-proxy HMAC, optional guest session | GET, or POST with `read: true`, list/load; POST send (Claude Sonnet 5.5 (`packages/health-core/src/models.ts`) via `chat.server.ts`, `CHAT_EDIT_TOOLS` tool-use), DELETE conversation |
 | `api.lab-import-v2.ts` | app-proxy HMAC, 200 files/day/IP (= the upload cap), `machineFiles` $-cap | extracts values from browser-extracted page text or page images (Claude Haiku 5.5, `extractOrClassify`); stores nothing |
 | `api.app.v1.*` (`app-routes.server.ts`) | App Attest (no HMAC: the iPhone app has none), per-key/IP/machine caps, 503 on the brand surface (US-52, ios/architecture.md D8) | attest challenge + register; chat (the widget's turn, nothing stored); lab-import (one file, proposed values, nothing stored) |
 | `api.measurements.ts` | app-proxy HMAC | Klaviyo guest email capture ONLY (`{ klaviyoCapture: { email } }`, 5/day/email); v1 CRUD torn down, no deletion endpoint |

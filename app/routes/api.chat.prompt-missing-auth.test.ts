@@ -352,6 +352,39 @@ describe('US-15 AC7f: a history read with its session token in the body', () => 
     }
   });
 
+  it('a failed read answers and reports as the GET does, a failed turn in its own words', async () => {
+    h.sessionReadError = { code: '57014' };
+    const { captureException } = await import('@sentry/react-router');
+    const failed = async (run: () => Promise<Response>) => {
+      vi.mocked(captureException).mockClear();
+      const res = await run();
+      return [res.status, (await res.json()).error, vi.mocked(captureException).mock.calls];
+    };
+    const report = (words: string) => [[new Error(words), { tags: { feature: 'chat' } }]];
+    const post = (body: object) => () => send(() => 'synthetic prompt', 'POST', { sessionToken: 'tok-old', message: 'typed words', ...body });
+    const read = [500, 'Internal error', report('Chat: Loader failed')];
+    expect(await failed(post({ read: true }))).toEqual(read);
+    expect(await failed(() => get('sessionToken=tok-old'))).toEqual(read);
+    expect(await failed(post({}))).toEqual([500, 'Failed to process message', report('Chat: Action failed')]);
+  });
+
+  it.each([
+    ['no JSON', () => '{', 400], ['no object', () => '[]', 400], ['a malformed chat id', () => '{"conversationId":"x"}', 400],
+    ['over 2 MB', () => ' '.repeat(2 * 1024 * 1024 + 1), 413],
+    ['cut off', () => new ReadableStream({ start: (c) => c.error(new Error('cut')) }), 413],
+  ] as const)('with chat off, a body that is %s is refused for the body', async (_case, body, status) => {
+    vi.stubEnv('CHAT_ENABLED', 'false');
+    try {
+      const { action } = await import('./api.chat');
+      for (const method of ['POST', 'DELETE']) {
+        const request = new Request('https://drstanfield.com/api/chat', { method, body: body(), duplex: 'half' } as RequestInit);
+        expect((await action({ request, params: {} } as unknown as Parameters<typeof action>[0]) as Response).status).toBe(status);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('checks the signature first', async () => {
     const refusal = new Response(null, { status: 400 });
     h.getAuthenticatedUser.mockRejectedValueOnce(refusal);
