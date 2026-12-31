@@ -2,6 +2,7 @@
 // Standalone builds swap in byok-upload.ts using the user's own key. Keep exports compatible.
 import { requestFlags, type RequestFlags } from '@roadmap/health-core/upload-rules';
 import { INBOX_LIMIT_TEXT, uploadFailure, type ServerUploadFailure } from '@roadmap/health-core/upload-failure';
+import { timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { parseJsonResponse, PROXY_PATH } from './server-api';
 import type { LabImportResult, PageContent, QuotaCheck, UploadErrorCode } from './api-types';
 
@@ -20,14 +21,17 @@ const FAILURE_TEXT: Record<ServerUploadFailure, string | null> = {
 
 // Quota checks are optimistic on failure. The POST enforces the limit.
 export async function checkLabImportQuota(): Promise<QuotaCheck> {
+  const deadline = timeoutDeadline(10_000);
   try {
-    const response = await fetch(LAB_IMPORT_V2_URL);
+    const response = await fetch(LAB_IMPORT_V2_URL, { signal: deadline.signal });
     if (!response.ok) return { allowed: true, remaining: 0 };
     const data = await parseJsonResponse<{ allowed: boolean; remaining: number }>(response);
     if (data && !data.allowed) return { allowed: false, remaining: data.remaining, reason: 'quota' };
     return { allowed: true, remaining: data?.remaining ?? 0 };
   } catch {
     return { allowed: true, remaining: 0 };
+  } finally {
+    deadline.clear();
   }
 }
 

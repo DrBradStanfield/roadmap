@@ -1,7 +1,7 @@
 # android/
 
-The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and one
-plain screen that shows it working on the made-up sample record. It saves nothing and sends nothing.
+The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
+health over the record on this phone. The first run makes that record and About you changes it. The app sends nothing.
 
 ## Run it
 
@@ -9,7 +9,12 @@ plain screen that shows it working on the made-up sample record. It saves nothin
 node ios/scripts/build-engine.mjs                                      # the engine both phones run
 android/scripts/emu-run.sh -- android/gradlew -p android installDebug  # boots the shared emulator if it is off
 android/scripts/shot.sh /tmp/android.png
+HR_SHOT_NIGHT=yes android/scripts/shot.sh /tmp/scrolled.png "input swipe 540 1900 540 900 600"
 ```
+
+The app opens the person's record, and with none starts the first run. For the iPhone's made-up `--demo-sample` record, in a
+folder of its own and made fresh each time the app starts, launch a debug build with
+`adb shell am start -n com.drstanfield.healthroadmap/.MainActivity --ez sample true`, as `shot.sh` does. A release build ignores the flag.
 
 It needs Java 21 in `JAVA_HOME`, the Android SDK's path in `android/local.properties` (`sdk.dir=...`), and `npm install`.
 The tests are `connectedDebugAndroidTest`, through `emu-run.sh`, and `testDebugUnitTest`. `EngineParityTest` holds every
@@ -21,6 +26,40 @@ door to the answer Node gives for the same bundle (`android/scripts/engine-answe
 an id, because the library cannot pass a function to Kotlin, and turns bytes into the arrays it can pass. `EngineNatives`
 answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests, and `EngineClient` types the doors.
 With no `HttpSender` given, as in the app today, every request is refused.
+
+## The record
+
+`recordStore()` gives every screen the app's one `RecordStore`, which holds the one engine and the record's state
+(`StoreState`, changed only by `transition`). Its turns run one at a time in the order asked, in the store's own scope.
+A sheet keeps `OpenRecord.seen` from when it opened and hands it to `save` with its edit; the answer goes to that caller.
+`RecordFile.replace` takes the text the new one was made from and refuses when the file holds another, so any other
+writer can share the file without a save being lost; the cloud session's `phoneWrite` must pass the text its last
+`phoneRead` gave. A record that will not open is `Closed`, and only one that did not load is read again, when the app
+comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
+(`kept`); a draft that must outlive a screen goes in a ViewModel.
+
+## The first run and About you
+
+`onboarding/` holds both. A `Question` is one page's draft and the engine's answer to it (`onboardingAnswerJson`), changed only by its `on`.
+`FirstRun` and `AboutYou` each hold one, and each has its own `transition`. Every change to a draft is a new `revision`:
+an engine answer or a Continue that names another one does nothing. The engine plans the steps (`onboardingPlanJson`).
+A file named `first-run` beside the record says the questions are under way. It is written before the record and removed
+after the last answer, and at launch the saved answers decide what is left to ask.
+
+## The screens
+
+`health/` holds what is on screen and `ui/` draws it. `RecordReader` reads one record's pages off the main thread. The engine
+sends My health's layout (`health-layout.ts`): its topics, cards, lines and their words. `HealthLines` finds what each
+line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
+`HealthState.on(event)` is the only place the screen changes. Controls that write are drawn grey and off.
+
+Kotlin holds two rules, one check and four words of health-core's: the trend's range, the latest month a birth can have,
+which addresses are links, and `SharedWords`, which also holds the iPhone's words for a record that will not open, the
+welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours and the words of the questions
+are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
+
+`HealthSpeedTest` logs its times under `HealthSpeed`.
 
 ## What is generated
 
@@ -58,4 +97,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: the record's file, a reader for each untyped door answer, and the screens.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and every screen that adds a value.

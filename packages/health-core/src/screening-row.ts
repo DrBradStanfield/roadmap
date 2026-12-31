@@ -1,7 +1,8 @@
 import type { FormField, FormGroup } from './input-form';
 import { monthOf, type ScreeningHistoryEntry } from './screening-history';
 import { SCREENING_RULES } from './screening-rules';
-import { testLineParts } from './screening-test-sheet';
+import { longDate } from './upload-text';
+import { testChoices, testLineParts } from './screening-test-sheet';
 import type { Suggestion } from './types';
 
 type TestSummary = { kind: 'test'; month: string; parts: string[] };
@@ -43,4 +44,23 @@ export function screeningRowSummary(group: FormGroup, history: readonly Screenin
 export function screeningRowLine(suggestion: Pick<Suggestion, 'id' | 'title' | 'description'> & { authority?: string }) {
   const due = suggestion.id.endsWith('-overdue') || suggestion.id.endsWith('-upcoming');
   return { text: due ? suggestion.description : suggestion.title, authority: suggestion.authority ?? null };
+}
+
+export function phoneScreeningSummary(group: FormGroup, history: readonly ScreeningHistoryEntry[]): string | null {
+  const current = history.find(e => e.current);
+  if (!current) {
+    const answer = screeningRowSummary(group, history);
+    if (answer?.kind !== 'answer') return null;
+    return answer.valueKind === 'month' ? longDate(answer.value) ?? answer.value : answer.value;
+  }
+  const parts = testLineParts(current, testChoices(group)?.methods.length ?? 0, false)
+    .map(part => part === current.date ? current.dateLabel : part);
+  const field = (suffix: string) => group.fields.find(f => 'key' in f && f.key === `${group.id}_followup_${suffix}`);
+  const status = field('status'), date = field('date');
+  if (status?.kind === 'choice' && status.value && date?.kind === 'month' && date.value >= current.date.slice(0, 7)) {
+    const lower = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1);
+    const answer = status.options.find(o => o.value === status.value)?.label ?? status.value;
+    parts.push(lower(status.label.replace(/ status$/, '')) + ' ' + lower(answer));
+  }
+  return parts.join(' · ');
 }

@@ -1,10 +1,4 @@
-/**
- * What a client gives the record engine: where the record lives and the
- * device capabilities around it (ios/architecture.md D4). The web widget
- * builds one from localStorage and its cloud adapters
- * (widget-src/src/storage/web-record-host.ts); the iPhone app will build one
- * from its container file and Dropbox or Drive. No DOM and no Node here.
- */
+/** Both web and phone supply a RecordHost. Keep this layer independent of DOM and Node APIs. */
 import { httpStatusTag, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from './adapter';
 import { eraseIdentityOf } from './erase-identity';
 import type { AppleHealthEraseOutcome } from './erase-outcome';
@@ -54,22 +48,13 @@ export function tellSaveStatus(host: RecordHost, told: SaveTold, now: SaveTold):
 /** What a failed save is reported under: its cause, and the grant it met. */
 export interface SaveReportKey { cause: string; grant: string }
 
-/** A failed save is reported once per cause and grant until a save lands
- *  (US-09 AC58): the same cause under the same grant as the last report repeats
- *  it; a new cause or a new grant reports again, and a landed save clears
- *  `previous` (the session's). Every retry, hide and edit after a refusal meets
- *  the same refusal, so without this each one would report. */
+/** Suppress repeated reports from retries, hides and edits until the cause or grant changes or a save succeeds (US-09 AC58). */
 export function shouldReport(previous: SaveReportKey | null, now: SaveReportKey): boolean {
   return previous === null || previous.cause !== now.cause || previous.grant !== now.grant;
 }
 
-/** Report a failed save (`persist`) under `grant` (one session holds one: a
- *  reconnect opens a new page); answer the key it was reported under. Only the
- *  device tier names its refusal as a tag (6M): a cloud failure's cause is the
- *  transport, which the host's report already classifies, and its key reads the
- *  typed reason and outcome and the status's closed-list tag. A device kind includes what the error wrapped:
- *  `other` pools refusals the browser did not name, and the host tells them
- *  apart by it. */
+/** Only tag device refusals here. The host already classifies cloud transport failures.
+ * Include the wrapped device error to distinguish browser failures grouped under other. */
 export function reportSaveFailure(host: RecordHost, error: unknown, previous: SaveReportKey | null, grant: string): SaveReportKey {
   const tag = host.tier === 'device' ? host.failureCause(error) : undefined;
   const wrapped = error instanceof Error ? (error as { cause?: unknown }).cause : undefined;
@@ -220,13 +205,7 @@ interface HostBase {
   report(error: unknown, at: { op: RecordFailureOp; cause?: string; repeat: boolean }): void;
 }
 
-/**
- * `device`: the store is the record's only copy (localStorage on the web, the
- * app's container file on the phone). An unreadable stored record does not
- * block an erase there, and a failed save has nowhere else to go.
- * `cloud`: the record lives in the user's cloud, with a device mirror behind
- * it for a save the cloud refused.
- */
+/** An unreadable device record can still be erased and has no fallback. A cloud record has a local mirror for refused saves. */
 export type RecordHost =
   | (HostBase & {
       tier: 'device';
@@ -244,14 +223,7 @@ export type RecordHost =
     })
   | (HostBase & { tier: 'cloud'; mirror: DeviceMirror; eraseRetryWords?(cloud: string): string; sync?: never; eraseAppleHealth?(identity: string): Promise<AppleHealthEraseOutcome> });
 
-/**
- * At a session's open: a device copy written after the connect's lift read it
- * (another tab's departure, US-06 AC13) is marked for this session to take in,
- * whatever became of the shared marker meanwhile: an old-cloud tab's save may
- * have cleared it (#974). Once the new cloud is remembered, no old-cloud tab
- * clears the marker again (releaseMarkerSession, record-session-mirror.ts). Only a session on the
- * remembered cloud reads the record, and then it goes.
- */
+/** Compare revisions even if the shared marker is gone. Another tab can save after the initial read and an old cloud tab can clear the marker before the switch (US-06 AC13). */
 export function liftMissed(mirror: DeviceMirror, copyRevision: string | null | undefined): boolean {
   const lifted = mirror.lifted?.get();
   if (lifted == null || !mirror.stillChosen?.()) return false; // an old-cloud page leaves it

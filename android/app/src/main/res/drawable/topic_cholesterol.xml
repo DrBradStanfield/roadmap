@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our own drawing: ArteryShape in ios/HealthRoadmap/App/HealthSymbol.swift. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M2,12a10,10 0,1 0,20 0a10,10 0,1 0,-20 0ZM4.4,12a7.6,7.6 0,1 0,15.2 0a7.6,7.6 0,1 0,-15.2 0Z" />
+    <path
+        android:fillAlpha="0.5"
+        android:fillColor="#000000"
+        android:pathData="M4.4,12C6,9.8 8.2,10.2 9,12C9.8,13.6 11.6,12.4 13,13.2C14.6,14.2 15.6,13.4 17,14.2C18,14.8 18.2,15.6 18.2,16.4L18.20,16.40A7.6,7.6 0,0 1,4.4 12Z" />
+</vector>

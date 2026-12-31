@@ -36,7 +36,7 @@ export function cellFromSI(metric: MetricType, valueSI: number, unit: CellUnit):
 // Lp(a) shows one decimal place in mg/dL and none in nmol/L or mg/L.
 export function cellDecimalPlaces(metric: MetricType, unit: CellUnit): number {
   if (isSystem(unit)) return unitDecimalPlaces(metric, unit);
-  const { system, scale } = lookupUnit(metric, unit)!; // every Lp(a) unit is in the unit table
+  const { system, scale } = lookupUnit(metric, unit)!;
   return unitDecimalPlaces(metric, system, scale);
 }
 

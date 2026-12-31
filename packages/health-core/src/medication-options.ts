@@ -110,7 +110,6 @@ export const GLP1_NAMES = [
   { value: 'no', label: 'No' }, { value: 'not_tolerated', label: 'Not tolerated' },
 ] as const;
 
-/** Switch target for GLP-1 escalation. */
 export const MAX_GLP1_DRUG = 'tirzepatide';
 
 export function canIncreaseGlp1Dose(drug: string | undefined, dose: number | null): boolean {

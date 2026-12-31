@@ -1,0 +1,97 @@
+package com.drstanfield.healthroadmap.health
+
+import com.drstanfield.healthroadmap.bridge.LibraryLink
+import com.drstanfield.healthroadmap.bridge.LibraryPage
+import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.bridge.MetricHistory
+import com.drstanfield.healthroadmap.bridge.MyDataRow
+import com.drstanfield.healthroadmap.bridge.QuestionCard
+import com.drstanfield.healthroadmap.bridge.StatTile
+import com.drstanfield.healthroadmap.record.StoreState
+
+sealed interface HealthState {
+    data object Loading : HealthState
+
+    /** No record is on this phone yet. */
+    data object Start : HealthState
+
+    data class Closed(val record: StoreState.Closed) : HealthState
+
+    /** `pages` lie over My health, the one on screen last. */
+    data class Shown(val health: Health, val pages: List<Page> = emptyList()) : HealthState
+}
+
+sealed interface Load<out T> {
+    data object Loading : Load<Nothing>
+    data object Failed : Load<Nothing>
+    data class Shown<T>(val value: T) : Load<T>
+
+    companion object {
+        fun <T : Any> of(value: T?): Load<T> = if (value == null) Failed else Shown(value)
+    }
+}
+
+sealed interface Page {
+    val key: String
+
+    data class Measure(val row: MyDataRow, val read: Load<MeasureRead> = Load.Loading) : Page {
+        override val key get() = "measure.${row.id}"
+    }
+
+    data class Question(val card: QuestionCard, val guide: LibraryLink? = null) : Page {
+        override val key get() = "question.${card.id}"
+    }
+
+    data object AboutYou : Page {
+        override val key = "aboutYou"
+    }
+
+    data class Guide(val link: LibraryLink, val read: Load<GuideRead> = Load.Loading) : Page {
+        override val key get() = "guide.${link.id}"
+    }
+}
+
+/** A measure's page. `due` and `tiles` are the screen's own, for this row. */
+class MeasureRead(
+    val history: MetricHistory,
+    val chart: ChartData?,
+    val due: String?,
+    val tiles: List<StatTile>,
+    val guides: List<LibraryLink>,
+)
+
+class GuideRead(val page: LibraryPage, val reading: LibraryReading)
+
+sealed interface HealthEvent {
+    data class Stored(val store: StoreState) : HealthEvent
+    data class Opened(val page: Page) : HealthEvent
+
+    /** `of` is the drawing of the record the page was read from. */
+    data class PageRead(val page: Page, val of: Health) : HealthEvent
+    data object Back : HealthEvent
+}
+
+/** The only place the screen changes. A page that was left before its answer came stays left, and an answer from an older record fills nothing. */
+fun HealthState.on(event: HealthEvent): HealthState = when (event) {
+    is HealthEvent.Stored -> when (val store = event.store) {
+        StoreState.Opening -> HealthState.Loading
+        StoreState.NoRecord -> HealthState.Start
+        is StoreState.Closed -> HealthState.Closed(store)
+        is StoreState.Open -> store.record.health.let { health -> HealthState.Shown(health, pages.mapNotNull { it.on(health) }) }
+    }
+    is HealthEvent.Opened -> pages { open -> if (open.any { it.key == event.page.key }) open else open + event.page }
+    is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key && health === event.of) event.page else it } }
+    HealthEvent.Back -> pages { it.dropLast(1) }
+}
+
+val HealthState.pages: List<Page> get() = (this as? HealthState.Shown)?.pages.orEmpty()
+
+private fun HealthState.pages(change: HealthState.Shown.(List<Page>) -> List<Page>): HealthState =
+    if (this is HealthState.Shown) copy(pages = change(pages)) else this
+
+/** The page over a newly drawn record: what it showed stays until it is read again. Null when the record no longer has it. */
+private fun Page.on(health: Health): Page? = when (this) {
+    is Page.Measure -> health.screen.myData.rows.find { it.id == row.id }?.let { copy(row = it) }
+    is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
+    is Page.Guide, Page.AboutYou -> this
+}
