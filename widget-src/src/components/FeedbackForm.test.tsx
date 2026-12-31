@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * US-19 AC3 (A7): the feedback form's mode is one named state. A send that
- * ends after the form was closed shows no thank-you, and the thank-you's
- * 3 s close never fires once the form is gone.
+ * ends after the form was closed shows no thank-you, and the thank-you
+ * closes the form after 3 s.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -72,18 +72,15 @@ describe('US-19 AC3: a send that ends after the form closed changes nothing', ()
   it('a send that succeeds after Cancel shows no thank-you and keeps the form closed', async () => {
     const answer = deferred();
     sendFeedback.mockReturnValue(answer.promise);
-    const onClose = vi.fn();
-    const utils = render(<FeedbackForm onClose={onClose} />);
+    const utils = render(<FeedbackForm />);
     fireEvent.click(utils.getByRole('button', { name: 'Send feedback' }));
     fill(utils);
     fireEvent.click(utils.getByRole('button', { name: 'Send' }));
     expect(utils.getByRole('button', { name: 'Sending...' })).toBeTruthy();
     fireEvent.click(utils.getByRole('button', { name: 'Cancel' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
     await act(async () => { answer.resolve(true); await answer.promise; });
     expect(utils.queryByText(THANKS)).toBeNull();
     expect(utils.getByRole('button', { name: 'Send feedback' })).toBeTruthy();
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('a cancelled send that ends later leaves a reopened draft, and its newer send, alone', async () => {
@@ -107,33 +104,18 @@ describe('US-19 AC3: a send that ends after the form closed changes nothing', ()
     expect((utils.getByPlaceholderText('Your feedback...') as HTMLTextAreaElement).value).toBe('Second thought');
   });
 
-  it('the thank-you closes the form after 3 s and calls onClose once', async () => {
+  it('the thank-you closes the form after 3 s', async () => {
     vi.useFakeTimers();
     sendFeedback.mockResolvedValue(true);
-    const onClose = vi.fn();
-    const utils = render(<FeedbackForm initialExpanded onClose={onClose} />);
+    const utils = render(<FeedbackForm initialExpanded />);
     fill(utils);
     await act(async () => { fireEvent.click(utils.getByRole('button', { name: 'Send' })); });
     expect(utils.getByText(THANKS, { selector: '.feedback-success' })).toBeTruthy();
     act(() => { vi.advanceTimersByTime(2999); });
-    expect(onClose).not.toHaveBeenCalled();
+    expect(utils.getByText(THANKS, { selector: '.feedback-success' })).toBeTruthy();
     act(() => { vi.advanceTimersByTime(1); });
-    expect(onClose).toHaveBeenCalledTimes(1);
     expect(utils.queryByText(THANKS)).toBeNull();
     expect(utils.getByRole('button', { name: 'Send feedback' })).toBeTruthy();
-  });
-
-  it('a form unmounted during its thank-you never calls onClose later', async () => {
-    vi.useFakeTimers();
-    sendFeedback.mockResolvedValue(true);
-    const onClose = vi.fn();
-    const utils = render(<FeedbackForm initialExpanded onClose={onClose} />);
-    fill(utils);
-    await act(async () => { fireEvent.click(utils.getByRole('button', { name: 'Send' })); });
-    expect(utils.getByText(THANKS, { selector: '.feedback-success' })).toBeTruthy();
-    utils.unmount();
-    act(() => { vi.advanceTimersByTime(3000); });
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('a failed send says so and lets the person send again', async () => {

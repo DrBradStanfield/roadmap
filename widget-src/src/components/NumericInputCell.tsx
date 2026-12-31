@@ -52,8 +52,6 @@ export interface NumericInputCellProps {
   ariaLabel?: string;
   /** Names the input from text on the page. Wins over ariaLabel. */
   ariaLabelledBy?: string;
-  /** Keep ariaLabel value-free. Reference visible text containing values by id. */
-  ariaDescribedBy?: string;
   /** Takes precedence over validation so save failures stay visible. */
   externalError?: string | null;
   /** null means valid. undefined uses local validation. */
@@ -62,7 +60,6 @@ export interface NumericInputCellProps {
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   inputRef?: React.Ref<HTMLInputElement>;
-  note?: React.ReactNode;
   /** The input holds the printed limit's bound. Drop the symbol on edit to make the value exact. */
   comparator?: Comparator;
 }
@@ -78,8 +75,8 @@ export function cellProblem({ metric, display, isOwnUnit = () => false, value }:
 export function NumericInputCell({
   metric, display, isOwnUnit, value, onChange,
   wrapperClass, inputClass = 'bt-input',
-  active, autoFocus, disabled, placeholder, id, ariaLabel, ariaLabelledBy, ariaDescribedBy, externalError, validationResult,
-  onFocus, onBlur, onKeyDown, inputRef, note, comparator,
+  active, autoFocus, disabled, placeholder, id, ariaLabel, ariaLabelledBy, externalError, validationResult,
+  onFocus, onBlur, onKeyDown, inputRef, comparator,
 }: NumericInputCellProps) {
   const errorId = useId();
   const limitId = useId();
@@ -116,7 +113,7 @@ export function NumericInputCell({
       aria-labelledby={ariaLabelledBy}
       aria-invalid={!!error}
       // Use aria-describedby instead of title: title attributes are captured with the page.
-      aria-describedby={describedBy(comparator && limitId, ariaDescribedBy, error && errorId)}
+      aria-describedby={describedBy(comparator && limitId, error && errorId)}
       autoFocus={autoFocus}
       disabled={disabled}
       className={`${inputClass}${active ? ` ${ACTIVE_CELL}` : ''}${error ? ' bt-input-error' : ''}`}
@@ -129,7 +126,6 @@ export function NumericInputCell({
         {comparator && <span id={limitId} className="bt-cell-limit">{comparatorSymbol(comparator)}</span>}
         {input}
       </span>
-      {note}
       <div className="bt-cell-foot">
         {error && <span className="bt-input-error-text" id={errorId}>{error}</span>}
       </div>
