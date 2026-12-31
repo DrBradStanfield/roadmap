@@ -1,9 +1,9 @@
 package com.drstanfield.healthroadmap.ui
 
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -11,18 +11,24 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.Screens
 import com.drstanfield.healthroadmap.bridge.ChatConversation
 import com.drstanfield.healthroadmap.bridge.ChatMessage
 import com.drstanfield.healthroadmap.chat.*
 import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.health.Content
+import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.record.Eraser
+import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.Seen
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.json.JsonArray
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -42,6 +48,9 @@ class ChatScreenTest {
     private val replies = Channel<ChatReply>(Channel.UNLIMITED)
     private val asked = mutableListOf<String>()
     private val book = object : ChatBook {
+        override val seen: Seen? = null
+        override suspend fun take(at: Long, asked: Seen, edits: JsonArray): EditEvent = error("unexpected edits")
+        override suspend fun apply(at: Long, writing: ChatEdits.Writing): SaveResult = error("unexpected save")
         override suspend fun list(at: Long) = rows
         override suspend fun messages(at: Long, id: String) = read.receive()
         override suspend fun delete(at: Long, id: String) = deleted.receive().also { ok ->
@@ -69,17 +78,35 @@ class ChatScreenTest {
     private fun waitFor(text: String) = stage.waitUntil(5_000) { stage.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun type(text: String) = stage.onNode(hasSetTextAction()).performTextReplacement(text)
 
-    private fun show() {
-        folder.deleteRecursively()
-        folder.mkdirs()
-        val consent = ChatConsent(ChatFiles(folder) {})
+    private lateinit var consent: ChatConsent
+
+    private fun draw() {
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-                    RoadmapTheme(dark = true) { ChatTabs(model, consent) { Text("Home") } }
+                    RoadmapTheme(dark = true) {
+                        ChatTabs(model, consent, activity.kept) { registry ->
+                            with(activity) {
+                                Screens(this.model, values, firstRun, aboutYou, screenings, supplements, medicines, registry)
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun rotate() {
+        stage.activityRule.scenario.recreate()
+        draw()
+        node("chat").assertIsSelected()
+    }
+
+    private fun show() {
+        folder.deleteRecursively()
+        folder.mkdirs()
+        consent = ChatConsent(ChatFiles(folder) {})
+        draw()
         tap("chat")
         waitFor(words("agree"))
         node("education").assertExists()
@@ -87,7 +114,30 @@ class ChatScreenTest {
         stage.assertNothingIsCut()
         node("agree").performScrollTo().performClick()
         waitFor(words("intro"))
+        stage.assertNothingIsCut()
         assertTrue(asked.isEmpty())
+    }
+
+    private fun home() = stage.onNode(hasText("My health") and hasClickAction()).performClick()
+
+    @Test fun openCardSurvivesBothReturns() {
+        show()
+        home()
+        stage.waitUntil(20_000) { stage.onAllNodesWithTag(HEALTH_LIST).fetchSemanticsNodes().isNotEmpty() }
+        val health = (stage.activity.model.state.value as HealthState.Shown).health
+        val card = health.lines.mapNotNull { it.content as? Content.Card }.last().suggestion
+        val list = stage.onNodeWithTag(HEALTH_LIST)
+        list.performScrollToNode(hasText(card.title))
+        stage.onNodeWithText(card.title).performClick()
+        list.performScrollToNode(hasText(card.title))
+        waitFor(card.description)
+        repeat(2) {
+            tap("chat")
+            if (it == 1) rotate()
+            home()
+            stage.onNodeWithText(card.title).assertIsDisplayed()
+            waitFor(card.description)
+        }
     }
 
     @Test fun hiddenInThisBuild() {
@@ -109,8 +159,8 @@ class ChatScreenTest {
         type("x".repeat(ChatLimits.maxChars + 1))
         node("cutNotice").assertExists()
         type("draft")
-        stage.onNodeWithText("My health").performClick()
-        stage.onNodeWithText("Home").assertExists()
+        home()
+        stage.onNode(hasText("My health") and hasClickAction()).assertIsSelected()
         tap("chat")
         stage.onNode(hasSetTextAction() and hasText("draft")).assertExists()
         tap("menu")
@@ -144,6 +194,7 @@ class ChatScreenTest {
         assertEquals(List(2) { words("starter0") }, asked)
         replies.trySend(ChatReply.Done("Final", false, null))
         waitFor("Final")
+        stage.assertNothingIsCut()
         node("stop").assertDoesNotExist()
         node("send").assertIsNotEnabled()
         node("menu").assertIsNotEnabled()
@@ -166,10 +217,22 @@ class ChatScreenTest {
         node("answering").assertIsDisplayed()
         stage.onNode(hasScrollAction() and hasAnyDescendant(hasText(literal))).performTouchInput { swipeDown() }
         waitFor(words("latest"))
+        type("draft")
+        fun position() = stage.onNode(hasScrollAction() and hasAnyDescendant(hasText(literal)))
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val before = position()
+        assertTrue(before > 0f)
+        rotate()
+        stage.onNode(hasSetTextAction() and hasText("draft")).assertExists()
+        assertEquals(before, position(), 1f)
+        type("")
         replies.trySend(ChatReply.Text("End"))
         node("latest").assertHasClickAction().performClick()
         node("answering").assertIsDisplayed()
+        stage.onNode(hasScrollAction() and hasAnyDescendant(hasText(literal))).performTouchInput { swipeDown() }
+        waitFor(words("latest"))
         tap("stop")
+        node("latest").assertDoesNotExist()
         stage.onNode(hasSetTextAction() and hasText(literal)).assertExists()
         node("intro").assertExists()
     }
@@ -180,6 +243,7 @@ class ChatScreenTest {
         rows = listOf(row, older)
         tap("history")
         fun top(title: String) = stage.onNodeWithText(title).fetchSemanticsNode().positionInRoot.y
+        stage.assertNothingIsCut()
         assertTrue(top(row.title) < top(older.title))
     }
 
@@ -195,7 +259,9 @@ class ChatScreenTest {
         rows = listOf(row)
         tap("history")
         deleted.trySend(false)
-        tap("delete")
+        node("delete").assertDoesNotExist()
+        stage.onNodeWithText(row.title).performTouchInput { swipeLeft() }
+        waitFor(words("kept"))
         node("kept").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         stage.onNodeWithText(row.title).performClick()
         stage.onNodeWithText("Loading").assertExists()
@@ -211,7 +277,8 @@ class ChatScreenTest {
         node("send").assertIsEnabled()
         tap("history")
         deleted.trySend(true)
-        tap("delete")
+        val actions = stage.onNodeWithText(row.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        stage.runOnIdle { assertTrue(actions.single { it.label == "${words("delete")} ${row.title}" }.action()) }
         waitFor(words("empty"))
         tap("done")
         node("intro").assertExists()

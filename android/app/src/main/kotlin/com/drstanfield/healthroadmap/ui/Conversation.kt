@@ -59,16 +59,15 @@ internal fun ColumnScope.Conversation(state: ChatState, table: ChatTable, model:
             } else Transcript(state, table, model)
         }
     }
-    if (state.follow == ChatFollow.Reading && state.thread.canAsk) {
+    if (!empty && state.follow == ChatFollow.Reading && state.thread.canAsk) {
         TextButton({ model.follow(ChatFollow.Event.ToLatest) }, Modifier.align(Alignment.CenterHorizontally)) {
             Text(words("latest"))
         }
     }
     HorizontalDivider()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(state.draft.text, model::type, Modifier.weight(1f).semantics { contentDescription = words("ask") },
-            placeholder = { Text(words("ask")) },
-            maxLines = if (LocalDensity.current.fontScale >= 1.5f) 2 else 5)
+        WordsBox(state.draft.text, words("ask"), Modifier.weight(1f),
+            maxLines = if (LocalDensity.current.fontScale >= 1.5f) 2 else 5, type = model::type)
         if (state.turn.canStop) Button(model::stop) { Text(words("stop")) }
         else Button({ focus.clearFocus(); model.send() }, enabled = state.canAsk && state.draft.text.isNotBlank()) {
             Text(words("send"))
@@ -85,6 +84,7 @@ private fun ColumnScope.Transcript(state: ChatState, table: ChatTable, model: Ch
         Bubble(message.content, message.role == "user", table, state.sources[message.id].orEmpty())
         if (message.id in state.unsaved) Text(words("unsaved"), style = MaterialTheme.typography.bodySmall)
     }
+    for (banner in state.edits.banners) EditBanner(banner, table, !state.busy, model::edit)
     val tail = state.tail
     val pair = when (tail) {
         Tail.Empty -> return
@@ -113,13 +113,40 @@ private fun ColumnScope.Transcript(state: ChatState, table: ChatTable, model: Ch
 }
 
 @Composable
+private fun EditBanner(banner: Banner, table: ChatTable, enabled: Boolean, send: (EditEvent) -> Unit) {
+    val words = table::words
+    Card(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+        Column(Modifier.padding(12.dp), Arrangement.spacedBy(6.dp)) {
+            when (banner) {
+                is Banner.Updated -> Text(words("updated"))
+                is Banner.Review -> Text(words("review"))
+                is Banner.Problem -> Text(banner.words, color = MaterialTheme.colorScheme.error)
+                is Banner.Missing -> Text(words(banner.key), color = MaterialTheme.colorScheme.error)
+            }
+            for (line in banner.lines) {
+                Text(line.text)
+                line.replaces?.let { Text("${words("replaces")} $it", style = MaterialTheme.typography.bodySmall) }
+            }
+            if (banner is Banner.Updated && banner.edit == null) Text(words("noUndo"))
+            if (banner is Banner.Review) banner.part.refusal?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (banner.edit != null) Button({ send(Apply(banner)) }, enabled = enabled) {
+                Text(words(if (banner is Banner.Updated) "undo" else "save"))
+            }
+            TextButton({ send(Dismiss(banner)) }, enabled = enabled) {
+                Text(words(if (banner is Banner.Review && banner.edit != null) "notNow" else "close"))
+            }
+        }
+    }
+}
+
+@Composable
 private fun ColumnScope.Bubble(text: String, user: Boolean, table: ChatTable, sources: List<String>) {
     val colors = MaterialTheme.colorScheme
     val shown = remember(text, user, colors) {
         if (user) AnnotatedString(text) else buildAnnotatedString {
             val styles = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline))
-            table.answer(text, { append(it) }) { label, url ->
-                withLink(LinkAnnotation.Url(url, styles)) { append(label) }
+            table.answer(text) { run, url ->
+                if (url == null) appendRun(run) else withLink(LinkAnnotation.Url(url, styles)) { appendRun(run) }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.FailedReason
@@ -116,8 +117,31 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         Made((answer as? RemoveValueAnswer.Saved)?.record, (answer as? RemoveValueAnswer.Changed)?.let { SaveResult.Refused(it.message, null) })
     }
 
+    internal suspend fun chatEdit(at: Long, asked: Seen, edit: EngineEdit,
+        preview: (ChatEditsPreview?) -> Unit = {},
+    ): SaveResult = save(asked, switching = false) { record, epoch ->
+        val now = record.seen
+        if (!eraser.accepts(at) || asked.erase != now.erase || asked.epoch != now.epoch) {
+            preview(null)
+            return@save Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
+        }
+        if (edit is EngineEdit.ChatEdits && edit.part == "medications") {
+            val answer = engine.chatEdits(record.text, edit, now)
+            preview(answer)
+            val meds = answer?.medications
+            if (meds == null || meds.refusal != null) return@save Made(null)
+        }
+        val made = made(record, edit, now, epoch)
+        Made(made.record, made.refused) { rename ->
+            synchronized(eraser) {
+                check(eraser.accepts(at))
+                rename()
+            }
+        }
+    }
+
     /** What the engine made of a change: the next record, or why there is none. */
-    private class Made(val record: String?, val refused: SaveResult.Refused? = null)
+    private class Made(val record: String?, val refused: SaveResult.Refused? = null, val commit: (() -> Unit) -> Unit = { it() })
 
     private suspend fun save(seen: Seen, switching: Boolean = false, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
         val first = put(seen, switching, record, make)
@@ -138,7 +162,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val next = made.record ?: return made.refused ?: SaveResult.NotSaved()
         if (next == record.text) return held(record)
         val drawn = draw(next, if (switching) emptyMap() else record.choices) as? Landed ?: return SaveResult.NotSaved()
-        return written(file.replace(next, over = record.text), drawn.record, record).also {
+        return written(file.replace(next, record.text, made.commit), drawn.record, record).also {
             if (switching && it !is SaveResult.NotSaved) file.keepUnitChoices("{}")
         }
     }

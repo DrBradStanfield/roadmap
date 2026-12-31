@@ -218,12 +218,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
         Damaged
     }
 
-    private fun save(text: String, over: ByteArray?, prepare: () -> Boolean = { true }): RecordResult = synchronized(saving) {
+    internal fun replace(text: String, over: String, commit: (() -> Unit) -> Unit) =
+        save(text, over.encodeToByteArray(), commit)
+
+    private fun save(text: String, over: ByteArray?, commit: (() -> Unit) -> Unit = { it() }, prepare: () -> Boolean = { true }): RecordResult = synchronized(saving) {
         try {
             if (over == null) makeFolder()
             disk.lock(lockFile()).use {
                 val there = try { disk.read(record) } catch (_: Exception) { return NotSaved(DidNotLoad) }
-                if ((if (over == null) there == null else over.contentEquals(there)) && prepare()) put(record, text) else NotSaved(onDisk(there))
+                if ((if (over == null) there == null else over.contentEquals(there)) && prepare()) put(record, text, commit) else NotSaved(onDisk(there))
             }
         } catch (error: Exception) {
             NotSaved(read(record), reason(error))

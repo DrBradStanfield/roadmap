@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.chat
 
 import com.drstanfield.healthroadmap.chat.ChatThreadRead.Event as Read
 import com.drstanfield.healthroadmap.chat.ChatTurn.Event as Turn
+import com.drstanfield.healthroadmap.health.InlineRun
 import java.security.MessageDigest
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -24,11 +25,29 @@ class ChatTableTest {
 
     @Test fun links() {
         val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
-        for (row in table("link", 18, "ecf3b59823dc91c177ec55a1f5d0d6c0e47012e78e78117eeb4c5a3a21248040")) {
+        for (row in table("link", 20, "3a25ed2f24f134c41fba515d44297dd0ba604b35cf3f26a09ddf5af2ca271f69")) {
             val links = mutableListOf<String>()
-            chat.answer(row.field("text"), {}) { _, target -> links += target }
+            val shown = buildString {
+                chat.answer(row.field("text")) { run, target ->
+                    append(run.text)
+                    target?.let { links += it }
+                }
+            }
+            row["shown"]?.let { assertEquals(it.jsonPrimitive.content, shown) }
             assertEquals(row.getValue("ios").jsonArray.map { it.jsonPrimitive.content }, links)
         }
+    }
+
+    // US-84
+    @Test fun answerWords() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        val runs = mutableListOf<InlineRun>()
+        chat.answer("**Call** [*here*](tel:123) or `write` to **a@example.org**.") { run, _ -> runs += run }
+        assertEquals("Call here or write to a@example.org.", runs.joinToString("") { it.text })
+        assertTrue(runs.single { it.text == "Call" }.bold)
+        assertTrue(runs.single { it.text == "here" }.italic)
+        assertTrue(runs.single { it.text == "write" }.code)
+        assertTrue(runs.single { it.text == "a@example.org" }.bold)
     }
 
     @Test fun places() {

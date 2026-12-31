@@ -51,7 +51,8 @@ class MainActivity : ComponentActivity() {
 
     internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
-    private lateinit var kept: SaveableStateRegistry
+    internal lateinit var kept: SaveableStateRegistry
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,12 +81,12 @@ class MainActivity : ComponentActivity() {
 internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
-    val health: @Composable () -> Unit = {
+    val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
         RoadmapApp(
             state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
             ScreeningControls(screenings.state, model.words, screenings::send),
             SupplementControls(supplements.state, model.words, supplements),
-            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
+            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, registry,
             aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
             dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
             cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
@@ -93,6 +94,6 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
     if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
-        ChatTabs(model.chat, model.consent, health)
-    } else health()
+        ChatTabs(model.chat, model.consent, kept, health)
+    } else health(kept)
 }

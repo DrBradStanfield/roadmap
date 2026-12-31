@@ -3,13 +3,14 @@ package com.drstanfield.healthroadmap.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,29 +23,34 @@ import com.drstanfield.healthroadmap.chat.ChatPlace.Tap
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ChatTabs(model: ChatModel, consent: ChatConsent, health: @Composable () -> Unit) {
+internal fun ChatTabs(model: ChatModel, consent: ChatConsent, kept: SaveableStateRegistry,
+    health: @Composable (SaveableStateRegistry) -> Unit,
+) = CompositionLocalProvider(LocalSaveableStateRegistry provides kept) {
+    val tabs = rememberSaveableStateHolder()
     val assets = LocalContext.current.assets
     val table = remember { ChatTable(assets.open("shared-chat.json").bufferedReader().use { it.readText() }) }
     val sharing by consent.state.collectAsState()
     val state by model.state.collectAsState()
     val place = state.place
-    val scroll = remember(state.id, state.generation) { ScrollState(0) }
+    val scroll = rememberSaveable(state.id, state.generation, saver = ScrollState.Saver) { ScrollState(0) }
+    val historyScroll = key(state.generation, place == ChatPlace.History) { rememberScrollState() }
+    val consentScroll = key(sharing) { rememberScrollState() }
     val home = place == ChatPlace.Health
     Surface {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             Box(Modifier.weight(1f)) {
-                if (home) health()
+                if (home) tabs.SaveableStateProvider("health") { health(checkNotNull(LocalSaveableStateRegistry.current)) }
                 else CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
                     BackHandler { model.go(if (place == ChatPlace.Conversation) Tap.Health else Tap.Chat) }
                     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
                         when (sharing) {
                             Sharing.Agreed -> if (place == ChatPlace.History) {
-                                History(state, table, model) { model.go(Tap.Chat) }
+                                History(state, table, model, historyScroll) { model.go(Tap.Chat) }
                             } else {
                                 Toolbar(state, table, model, consent)
                                 Conversation(state, table, model, scroll)
                             }
-                            else -> Consent(sharing, table, consent)
+                            else -> Consent(sharing, table, consent, consentScroll)
                         }
                     }
                 }
@@ -67,9 +73,9 @@ private fun RowScope.TabLabel(title: String, selected: Boolean, tap: () -> Unit)
 }
 
 @Composable
-private fun Consent(sharing: Sharing, table: ChatTable, consent: ChatConsent) {
+private fun Consent(sharing: Sharing, table: ChatTable, consent: ChatConsent, scroll: ScrollState) {
     val words = table::words
-    Column(Modifier.verticalScroll(remember { ScrollState(0) }).padding(vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.verticalScroll(scroll).padding(vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
         when (sharing) {
             Sharing.Ask -> {
                 Text(words("before"), style = MaterialTheme.typography.headlineSmall)
@@ -81,7 +87,10 @@ private fun Consent(sharing: Sharing, table: ChatTable, consent: ChatConsent) {
                 Text(words("TryAgainLater"))
                 Button({ consent.change(sharing.action) }) { Text(words("retry")) }
             }
-            else -> CircularProgressIndicator()
+            else -> {
+                val loading = stringResource(R.string.loading)
+                CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
+            }
         }
     }
 }
@@ -90,9 +99,9 @@ private fun Consent(sharing: Sharing, table: ChatTable, consent: ChatConsent) {
 private fun Toolbar(state: ChatState, table: ChatTable, model: ChatModel, consent: ChatConsent) {
     val words = table::words
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        TextButton({ model.history(); model.go(Tap.History) }, enabled = !state.turn.busy) { Text(words("history")) }
+        TextButton({ model.history(); model.go(Tap.History) }, enabled = !state.busy) { Text(words("history")) }
         Box {
-            TextButton({ model.go(Tap.Menu) }, enabled = !state.turn.busy) { Text(words("menu")) }
+            TextButton({ model.go(Tap.Menu) }, enabled = !state.busy) { Text(words("menu")) }
             DropdownMenu(state.place == ChatPlace.Menu, { model.go(Tap.Chat) }) {
                 DropdownMenuItem({ Text(words("newChat")) }, { model.go(Tap.Chat); model.newChat() })
                 DropdownMenuItem({ Text(words("withdraw")) }, { model.go(Tap.Chat); consent.change(Sharing.Action.Withdraw) })
@@ -102,14 +111,14 @@ private fun Toolbar(state: ChatState, table: ChatTable, model: ChatModel, consen
 }
 
 @Composable
-private fun History(state: ChatState, table: ChatTable, model: ChatModel, close: () -> Unit) {
+private fun History(state: ChatState, table: ChatTable, model: ChatModel, scroll: ScrollState, close: () -> Unit) {
     val words = table::words
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(words("history"), style = MaterialTheme.typography.titleMedium)
         TextButton(close) { Text(words("done")) }
     }
-    Column(Modifier.verticalScroll(remember { ScrollState(0) })) {
+    Column(Modifier.verticalScroll(scroll)) {
         when (val list = state.history) {
             HistoryList.Unavailable -> Text(words("unavailable"))
             is HistoryList.Loaded -> {
@@ -117,12 +126,16 @@ private fun History(state: ChatState, table: ChatTable, model: ChatModel, close:
                 for (row in list.rows) key(row.id) {
                     val swipe = rememberSwipeToDismissBoxState()
                     val remove = { model.delete(row.id) }
-                    SwipeToDismissBox(swipe, backgroundContent = { Text(words("delete"), Modifier.clearAndSetSemantics {}) },
+                    val title = row.title.ifEmpty { words("chat") }
+                    val delete = words("delete")
+                    SwipeToDismissBox(swipe, backgroundContent = {
+                        Box(Modifier.fillMaxSize().clearAndSetSemantics {}, Alignment.CenterEnd) { Text(delete) }
+                    },
                         enableDismissFromStartToEnd = false, onDismiss = { remove(); scope.launch { swipe.reset() } }) {
-                        TextButton({ model.open(row.id); close() }, Modifier.weight(1f).background(MaterialTheme.colorScheme.surface)) {
-                            Text(row.title.ifEmpty { words("chat") })
-                        }
-                        TextButton(remove) { Text(words("delete")) }
+                        TextButton({ model.open(row.id); close() }, Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface).semantics {
+                                customActions = listOf(CustomAccessibilityAction("$delete $title") { remove(); true })
+                            }) { Text(title) }
                     }
                     if (row.id in state.undeleted) Text(words("kept"), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         color = MaterialTheme.colorScheme.error)

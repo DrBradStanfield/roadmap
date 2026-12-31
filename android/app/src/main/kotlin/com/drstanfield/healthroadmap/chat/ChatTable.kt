@@ -2,6 +2,9 @@ package com.drstanfield.healthroadmap.chat
 
 import com.drstanfield.healthroadmap.bridge.ChatMessage
 import com.drstanfield.healthroadmap.entry.Unprinted
+import com.drstanfield.healthroadmap.health.InlineRun
+import com.drstanfield.healthroadmap.health.inlinePattern
+import com.drstanfield.healthroadmap.health.inlineRuns
 import java.util.UUID
 import kotlinx.serialization.json.*
 
@@ -20,18 +23,26 @@ internal class ChatTable(text: String) {
     private val https by lazy { Regex(link("https")) }
     private val address by lazy { Regex(link("email")) }
 
-    fun answer(text: String, plain: (String) -> Unit, linked: (String, String) -> Unit) {
-        var start = 0
-        for (token in tokens.findAll(text)) {
-            plain(text.substring(start, token.range.first))
-            val label = token.groups[1]?.value ?: token.value.trimEnd { it in link("punctuation") }
+    private val inline by lazy { inlinePattern("(${tokens.pattern})") }
+
+    fun answer(text: String, show: (InlineRun, String?) -> Unit) {
+        for (run in inlineRuns(text, pattern = inline)) {
+            val token = if (run.code) null else tokens.matchEntire(run.text)
+            if (token == null) {
+                show(run, null)
+                continue
+            }
+            val written = token.value.trimEnd { it in link("punctuation") }
+            val label = token.groups[1]?.value ?: written
             val mail = link("mail") + label
             val target = token.groups[2]?.value ?: if (https.matches(label)) label else mail
-            if (https.matches(target) || target == mail && address.matches(label)) linked(label, target)
-            else plain(label)
-            start = token.range.first + if (token.groups[1] == null) label.length else token.value.length
+            val url = target.takeIf { https.matches(it) || it == mail && address.matches(label) }
+            if (token.groups[1] != null) inlineRuns(label, run).forEach { show(it, url) }
+            else {
+                show(run.copy(text = written), url)
+                if (written != token.value) show(run.copy(text = token.value.drop(written.length)), null)
+            }
         }
-        plain(text.substring(start))
     }
 
     fun words(key: String) = table.getValue("words").jsonObject.getValue(key).jsonPrimitive.content
