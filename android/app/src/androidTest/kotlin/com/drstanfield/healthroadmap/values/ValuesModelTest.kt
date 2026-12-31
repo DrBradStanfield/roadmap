@@ -136,7 +136,7 @@ class ValuesModelTest {
             run.type("80.25")
             set(true)
             run.save()
-            assertEquals(name, listOf("80.25", SharedWords.NOT_SAVED, true), run.shown.run { listOf(text, run.words, turn.canSave) })
+            assertEquals(name, listOf("80.25", if (name == "not confirmed") SharedWords.NOT_CONFIRMED else SharedWords.NOT_SAVED, true), run.shown.run { listOf(text, run.words, turn.canSave) })
             set(false)
             run.save()
             // A number that did reach the record is on that day already.
@@ -154,7 +154,7 @@ class ValuesModelTest {
         run.type("81")
         run.disk.folderSyncFails = true
         run.save()
-        assertEquals(listOf("81", SharedWords.NOT_SAVED), listOf(run.shown.text, run.words))
+        assertEquals(listOf("81", SharedWords.NOT_CONFIRMED), listOf(run.shown.text, run.words))
         run.disk.folderSyncFails = false
         val after = run.text
         run.save()

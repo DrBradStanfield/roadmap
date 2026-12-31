@@ -44,6 +44,7 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.ValueWords
 import java.time.LocalDate
 
@@ -70,12 +71,12 @@ fun ReplaceDialog(title: String, detail: String, words: QuestionWords.Entry, sen
     text = { DialogText(detail) },
 )
 
-/** Words to read, and OK. */
+/** Words to read, and OK. One that could not be confirmed may be saved, so it has no title that says otherwise. */
 @Composable
 fun MessageDialog(words: String, notSaved: Boolean, read: () -> Unit) = AlertDialog(
     onDismissRequest = read,
     confirmButton = { TextButton(read) { Text(ValueWords.OK) } },
-    title = if (notSaved) { { Text(ValueWords.NOT_SAVED) } } else null,
+    title = if (notSaved && words != SharedWords.NOT_CONFIRMED) { { Text(ValueWords.NOT_SAVED) } } else null,
     text = { DialogText(words) },
 )
 

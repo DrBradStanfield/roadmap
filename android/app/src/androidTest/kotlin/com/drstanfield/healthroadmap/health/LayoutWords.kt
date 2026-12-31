@@ -16,7 +16,7 @@ internal fun wordsOf(screen: ScreenAnswer): List<Words> {
     val topics = layout.topics.flatMap { topic ->
         val drawn = topic.groups.flatMap { group ->
             val lines = group.lines.flatMap { it.words(screen) }
-            if (lines.isEmpty()) lines else listOfNotNull(group.heading, group.badge).map(::Words) + lines + listOfNotNull(group.foot).map(::Words)
+            if (lines.isEmpty()) lines else listOfNotNull(group.heading, group.category, group.badge).map(::Words) + lines + listOfNotNull(group.foot).map(::Words)
         }
         if (drawn.isEmpty()) drawn else listOf(Words(labels.getValue(topic.id).title)) + drawn
     }

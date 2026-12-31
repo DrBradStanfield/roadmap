@@ -50,6 +50,7 @@ internal class CountingDisk : Disk by PhoneDisk {
     /** No room for a record. The small files beside it still fit. */
     var isFull = false
     var folderSyncFails = false
+    var folderSyncs = 0
     var choicesFail = false
     var markFails = false
 
@@ -81,7 +82,7 @@ internal class CountingDisk : Disk by PhoneDisk {
 
     override fun isFull(error: Exception): Boolean = if (throwsAfterRecord) throw IllegalStateException("escapes") else PhoneDisk.isFull(error)
 
-    override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder)
+    override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder).also { folderSyncs++ }
 
     override fun read(file: File): ByteArray? = if (readFails) throw ErrnoException("read", OsConstants.EIO) else PhoneDisk.read(file)
 }

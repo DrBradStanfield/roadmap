@@ -2070,7 +2070,8 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   unit-change guard does not refuse it. Wheels saved unchanged write nothing, so a metric
   height is never rounded to the nearest inch.
 - **A pushed page, not a sheet.** Apple Health's pattern: range picker, headline, chart,
-  values. The range logic (`ChartRange`) is presentation, so it is Swift and unit-tested;
+  values. The range logic (`ChartRange`, and what is in view) is hand-ported in Swift and Kotlin, each held
+  to health-core's `chart-days-cases.json` and `chart-view-cases.json`;
   values and pairs come from the engine. Days are midnight UTC and the chart reads them
   in UTC, so no zone moves a point to the next day. No target band: the engine has no
   per-metric target to give, and drawing one is a clinical call.
