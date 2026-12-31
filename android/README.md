@@ -65,9 +65,12 @@ holds a page, a draft or a value must collect it. The words are `eraseWords` in 
 
 ## Reminder rules
 
-`ReminderMode` follows the same consent table as the iPhone. `nextReminder` takes the engine's local
-`notifications[].fireDay` dates and the last day posted. It says whether to post today and gives the
-next local 9 am alarm. Nothing is shown or scheduled yet.
+`ReminderMode` follows the same consent table as the iPhone. About you turns reminders on for this phone.
+The store checks the engine's dates and hours against the last day posted. One private file beside the record
+keeps consent, the schedule and that day. Erase removes it before replacing the record. The `asked` preference in `reminders` survives
+an erase because Android remembers the notification permission decision. It lets the app offer Settings
+instead of repeating a question Android may no longer show. The receiver uses the same store turn to
+catch up once and replace the one inexact alarm. The debug sample does not schedule reminders.
 
 ## What a person types
 

@@ -220,13 +220,13 @@ class RecordFileTest {
     fun cleanUpRemovesOnlyItsOwnTemporaryFilesUnderTheLockUnread() {
         val disk = disk(OLD)
         val kept = listOf("someone-elses.tmp", ".other.json.tmp", RECORD, "device-id")
-        (kept + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp", ".first-run.tmp")).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
+        (kept + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp", ".first-run.tmp", ".reminders.tmp")).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
         disk.failing["remove $TEMPORARY"] = 1
         disk.file().cleanUp()
         assertEquals((kept + TEMPORARY).toSet(), disk.files.keys)
         disk.file().cleanUp()
         assertEquals(kept.toSet(), disk.files.keys)
-        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "unlock"), disk.log.takeLast(6))
+        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "remove .reminders.tmp", "unlock"), disk.log.takeLast(7))
         assertFalse(disk.log.any { it.startsWith("read") })
     }
 

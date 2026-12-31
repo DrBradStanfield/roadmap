@@ -23,6 +23,8 @@ import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import com.drstanfield.healthroadmap.reminders.ReminderEvent
+import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
@@ -45,17 +47,21 @@ import kotlinx.serialization.json.put
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
  */
-class RecordStore(private val file: RecordFile, private val openEngine: suspend () -> EngineHost) {
+class RecordStore(private val file: RecordFile, internal val reminders: Reminders? = null, private val openEngine: suspend () -> EngineHost) {
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
     val state: StateFlow<StoreState> = shown.asStateFlow()
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
+
+    internal var eraseCount = 0L
+        private set
 
     val eraser = Eraser(::erase)
 
     init {
         CoroutineScope(Dispatchers.IO).launch {
             open()
+            reminders?.restore(file)
             for (turn in turns) turn()
         }
     }
@@ -172,13 +178,35 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         val before = open
         send(SaveBegan)
         val erased = attempt {
-            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         when {
             erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = erased.answer == EraseEvent.Ended(EraseOutcome.Deleted)))
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
         }
         erased.answer
+    }
+
+    private fun clearReminders(): Boolean {
+        if (!file.clearReminders()) return false
+        eraseCount++
+        reminders?.erase(eraseCount)
+        return true
+    }
+
+    internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
+        refreshReminders(event, restore)
+    }
+
+    private suspend fun refreshReminders(event: ReminderEvent? = null, restore: Boolean = false) {
+        val target = reminders ?: return
+        attempt {
+            val text = (file.read() as? RecordResult.Record)?.text
+            val newer = (shown.value as? Closed)?.why == Why.Newer
+            val answer = if (text != null && (newer || text == open?.text)) engine.reminders(text, Instant.now()) else null
+            target.refresh(file, eraseCount, event, if (newer) null else answer?.valueOrNull(),
+                (answer as? EngineResult.Failure)?.reminderEpoch, text, restore)
+        } ?: target.cancel()
     }
 
     /** Answered after every save asked for before it. */
@@ -193,14 +221,14 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         when (state.value) {
             is Closed -> inTurn {
                 send(RetryBegan)
-                if (shown.value == StoreState.Opening) open()
+                if (shown.value == StoreState.Opening) open() else refreshReminders()
                 SaveResult.Saved
             }
             is StoreState.Open -> change { record ->
                 (draw(record.text, record.choices) as? Landed)?.let(::send)
                 SaveResult.Saved
             }
-            else -> Unit
+            else -> remind()
         }
     }
 
@@ -237,7 +265,12 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     /** `work` must not throw: that would end every later turn. */
     private suspend fun <T> turn(work: suspend () -> T): T {
         val answer = CompletableDeferred<T>()
-        turns.trySend { answer.complete(work()) }
+        turns.trySend {
+            val before = shown.value
+            val result = work()
+            if (before !== shown.value) refreshReminders()
+            answer.complete(result)
+        }
         return answer.await()
     }
 
