@@ -6,28 +6,17 @@ import {
   getChatCompletion,
   surfacePosture,
 } from './chat.server';
-import type { ChatErrorKind, ChatFailureMode } from './chat-completion-result.server';
+import type { ChatCompletionResult } from './chat-completion-result.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
 import { reportRouterFailure, type RouterResult } from './chat-router.server';
 import { classifyTurn, routeTurn, type RouterTurn } from './chat-router-stage.server';
-import type { AnthropicUsage, ChatPurpose } from './anthropic.server';
-import { Classification, type RefusalCategory } from '../../packages/health-core/src/models';
+import type { ChatPurpose } from './anthropic.server';
+import { Classification } from '../../packages/health-core/src/models';
 
-export interface PlatformCompletionResult {
-  content: string;
-  usage: AnthropicUsage;
-  // A failed or empty call used fallback text. Callers must set chat_messages.is_fallback
-  // and call reportChatFallback() for the Sentry alert.
-  isFallback: boolean;
+// Callers must store isFallback, call reportChatFallback() for the Sentry alert, and post a refusal line as is.
+export interface PlatformCompletionResult extends ChatCompletionResult {
   // For SPAM, content is empty and the caller must send nothing.
   silent?: boolean;
-  // Post the refusal line as is.
-  isRefusal?: boolean;
-  refusalCategory?: RefusalCategory;
-  stopReason?: string;
-  failureMode?: ChatFailureMode;
-  errorKind?: ChatErrorKind;
-  errorDetail?: string;
   // What the classifier and router read, for the stored match row.
   turn: RouterTurn;
   // Null when the router did not run, including SPAM and SKIP.
@@ -93,15 +82,7 @@ export async function platformChatCompletion(params: {
   const completion = await getChatCompletion(systemBlocks, conversationMessages, false, undefined, { purpose });
 
   return {
-    content: completion.content,
-    usage: completion.usage,
-    isFallback: completion.isFallback,
-    isRefusal: completion.isRefusal,
-    refusalCategory: completion.refusalCategory,
-    stopReason: completion.stopReason,
-    failureMode: completion.failureMode,
-    errorKind: completion.errorKind,
-    errorDetail: completion.errorDetail,
+    ...completion,
     turn,
     routerResult,
     replaced,
