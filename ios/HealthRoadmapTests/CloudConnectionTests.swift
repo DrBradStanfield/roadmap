@@ -255,6 +255,8 @@ final class CloudConnectionTests: XCTestCase {
     private struct World {
         var state = C.phone(attempt: 0)
         var onFile: CloudProvider?
+        /// `sync-first-connect`, written and removed where CloudSync's `keep` and `send` do.
+        var firstOnFile: CloudProvider?
         var tokens: Set<CloudProvider> = []
         // `running` is the attempt of the newest open.
         var engineSession: Int?
@@ -270,6 +272,7 @@ final class CloudConnectionTests: XCTestCase {
 
         mutating func take(_ event: C.Event) -> [C.Effect] {
             let step = C.transition(state, event)
+            if state.firstConnect, !step.next.firstConnect { firstOnFile = nil }
             state = step.next
             return step.effects
         }
@@ -303,13 +306,15 @@ final class CloudConnectionTests: XCTestCase {
             var world = World()
             let launched: CloudProvider? = Bool.random(using: &random) ? .dropbox : nil
             if let launched { (world.onFile, world.tokens) = (launched, [launched]) }
-            _ = world.send(.launched(launched))
+            if Bool.random(using: &random) { world.firstOnFile = launched }
+            _ = world.send(.launched(launched, firstConnect: world.firstOnFile != nil))
             for step in 0..<40 {
                 let before = world.state
                 act(&world, Int.random(in: 0..<12, using: &random), &random)
                 let at = "run \(run) step \(step), from \(before) to \(world.state)"
                 XCTAssertEqual(world.onFile, world.state.provider, "(a) \(at)")
                 XCTAssertEqual(world.tokens, Set([world.onFile].compactMap { $0 }), "(a) tokens, \(at)")
+                XCTAssertEqual(world.firstOnFile, world.state.firstConnect ? world.state.provider : nil, "(d) \(at)")
                 if let session = world.engineSession { XCTAssertEqual(world.state.shownSession, session, "(c) \(at)") }
                 if world.state.shownSession != nil { XCTAssertEqual(world.state.shownSession, world.engineSession, "(c) shown, \(at)") }
             }
@@ -328,7 +333,10 @@ final class CloudConnectionTests: XCTestCase {
             let effects = world.take(.signInReturned(key: signIn.key, provider: signIn.provider, otherAccount: false))
             guard effects.contains(.keep) else { return }
             XCTAssertEqual(signIn.key, key, "(b) a stale sign-in kept its tokens")
-            if Int.random(in: 0..<5, using: &random) == 0 {
+            let fails = Int.random(in: 0..<5, using: &random) == 0
+            // A failed keep may stop before this file or after it.
+            if world.state.firstConnect, !fails || Bool.random(using: &random) { world.firstOnFile = signIn.provider }
+            if fails {
                 _ = world.send(.keepFailed(attempt: world.state.attempt, SyncProblem(kind: .unreachable), onFile: world.onFile != nil))
             } else {
                 world.tokens.insert(signIn.provider)
