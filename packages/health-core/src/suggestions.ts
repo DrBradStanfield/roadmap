@@ -2,12 +2,13 @@ import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, Scr
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { adultsOnlyCard, attachEvidence, bareReading, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
+import { potassiumAdviceSafe } from './suggestions-lifestyle-always';
 import { buildMetabolicSuggestions, weightMedicationTrigger } from './suggestions-metabolic';
 import { buildLipidSuggestions, lipidMarkerFor } from './suggestions-lipids';
 import { buildScreeningSuggestions } from './suggestions-screening';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import { LIMIT_NOT_GRADED, limitOf, type LimitField } from './lab-limits';
-import { type UnitSystem, type MetricType, EGFR_THRESHOLDS } from './units';
+import { type UnitSystem, type MetricType } from './units';
 import { formatGradedReading, getDisplayLabel } from './units-display';
 
 export { joinWithAnd, medicinesShown } from './suggestions-context';
@@ -46,9 +47,7 @@ export function generateSuggestions(
   };
   const bare = bareReading(inputs);
 
-  // Potassium advice and salt substitutes need a current eGFR of 45 or more.
-  // Damaged kidneys may not clear the extra potassium.
-  const potassiumSafe = results.eGFR !== undefined && results.eGFR >= EGFR_THRESHOLDS.mildlyDecreased && !inputs.labEgfrOutdated;
+  const potassiumSafe = potassiumAdviceSafe(results.eGFR, inputs);
 
   const lipidMarker = lipidMarkerFor(inputs, results);
 

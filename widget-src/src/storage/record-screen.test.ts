@@ -5,7 +5,7 @@ import { screenReader } from './record-screen';
 import { expect, it, vi } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
-import { createEmptyFile, createMeasurement } from '@roadmap/health-core/roadmap-file';
+import { createEmptyFile, createLabValue, createMeasurement } from '@roadmap/health-core/roadmap-file';
 import { BACKEND_KEY } from './web-record-host';
 import { RoadmapStore } from './roadmap-store';
 
@@ -277,4 +277,22 @@ it('US-73 AC31: a typed blood pressure neither raises nor clears a safety card; 
   expect(store.recordScreen(now, {}, { inputs: { systolicBp: 120, diastolicBp: 80 } }).alerts).toEqual(crisis);
   const typed = store.recordScreen(now, {}, { inputs: { sex: 'female', birthYear: 1970 }, screenings: [{ screeningKey: 'endometrial_abnormal_bleeding', value: 'yes_need_to_report' }] });
   expect(typed.alerts?.map((card) => card.id)).toEqual(['bp-crisis', 'screening-endometrial-bleeding']);
+});
+
+// The page always passes a draft, even while nobody types.
+it.each([[5.4, true], [5.5, false]])('US-07 AC39: a potassium of %s shows the foods card and the drink: %s', async (value, shown) => {
+  market.SHOPIFY_SURFACE = true;
+  try {
+    const record = sample();
+    for (const [metricName, lab, unit] of [['egfr', 90, 'mL/min/1.73m²'], ['Potassium', value, 'mmol/L']] as const) {
+      record.labValues.push(createLabValue({ id: metricName, metricName, value: lab, unit, recordedAt: '2026-10-20', createdAt: now.toISOString() }));
+    }
+    const store = await open(record);
+    for (const draft of [undefined, { inputs: { heightCm: 180, unitSystem: 'si' as const }, medications: [], screenings: [] }]) {
+      const screen = JSON.stringify(store.recordScreen(now, {}, draft));
+      expect([screen.includes('"high-potassium"'), screen.includes('product_potassium_fiber_drink')]).toEqual([shown, shown]);
+    }
+  } finally {
+    market.SHOPIFY_SURFACE = false;
+  }
 });
