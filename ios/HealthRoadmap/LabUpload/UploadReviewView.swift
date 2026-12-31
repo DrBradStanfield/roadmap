@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension UploadViewFit {
+    func documentHint(in page: UploadView) -> String {
+        page.documents?.rows.first { $0.fileId == fileId }?.title ?? ""
+    }
+}
+
 /// Keep engine strings plain. Only letter bodies go through `DocumentText`.
 struct UploadReviewView: View {
     let page: UploadView
@@ -199,13 +205,17 @@ struct UploadReviewView: View {
 
     @ViewBuilder
     private func tickRows(_ fit: UploadViewFit, _ tick: UploadViewFitTick) -> some View {
+        let hint = Text(verbatim: fit.documentHint(in: page))
         Toggle(isOn: Binding(get: { tick.checked }, set: { send(.fitTick(fileId: fit.fileId, on: $0)) })) { fitText(fit) }
             .disabled(tick.disabled)
+            .accessibilityHint(hint)
         dayPicker(fit)
+            .accessibilityHint(hint)
         if let result = tick.result {
             Picker(selection: Binding(get: { result.value }, set: { send(.fitResult(fileId: fit.fileId, value: $0)) })) {
                 ForEach(result.options) { Text(verbatim: $0.label).tag($0.value) }
             } label: { Text(verbatim: result.label) }
+            .accessibilityHint(hint)
             if let hint = result.hint { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary) }
         }
     }

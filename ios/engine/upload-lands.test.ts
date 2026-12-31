@@ -115,6 +115,11 @@ describe('US-13 AC32: every screening a document can name', () => {
     expect(scans).toEqual([...words(/scanType \(([^)]+)\)/), 'none']);
   });
 
+  const rows: Record<string, [string, string]> = {
+    colonoscopy: ['colonoscopy_10yr', `Colonoscopy (every 10 years) · ${MONTH} · Normal`],
+    mammogram: ['annual', `Annual · ${MONTH} · Normal`],
+    dexa: ['dexa_scan', `${MONTH} · Normal`],
+  };
   const cases = Object.entries(table).flatMap(([id, line]) => line.split(' ').map((want, i) => [id as ScreeningId, scans[i], want] as const));
   it.each(CLIENTS.flatMap((client) => cases.map((c) => [client, ...c] as const)))('%s: %s by %s: %s', async (client, id, scan, want) => {
     const extraction = letter('scan_result', { screeningType: id, ...(scan === 'none' ? {} : { scanType: scan }) });
@@ -131,9 +136,14 @@ describe('US-13 AC32: every screening a document can name', () => {
     expect(box).toMatchObject({ checked: true, disabled: false, result: { value: '', hint: expect.stringContaining(SCREENING_BOX_TEXT.noResult(false)) as string } });
     expect(answers(blank, id).filter(Boolean)).toEqual([]);
     const saved = await land(client, personRecord(sexOf(id)), extraction, { result: 'normal' });
+    if (want === 'row') {
+      const [method, text] = rows[scan];
+      expect(answers(saved, id)).toEqual([method, DAY, 'normal']);
+      expect(saved.screening(id)).toBe(text);
+      return;
+    }
     expect(answers(saved, id).slice(1)).toEqual([DAY, 'normal']);
-    if (want === 'row') expect(saved.screening(id)).toContain(`${MONTH} · Normal`);
-    else expect(saved.screening(id), 'the gap is closed: change this line to row').toBeNull();
+    expect(saved.screening(id), 'the gap is closed: change this line to row').toBeNull();
   });
 
   // The scan the reader gives for each stored method.

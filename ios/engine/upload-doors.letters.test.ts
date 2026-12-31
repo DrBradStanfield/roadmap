@@ -139,3 +139,30 @@ describe('US-13 AC33: the row the new app draws and saves is the website\'s', ()
     expect(out.outcome.refused).toEqual([{ line: expect.stringContaining('the FIT was not saved') as string }]);
   });
 });
+
+it('US-13 AC33: a letter the page says changes nothing is not ready, and stays unwritten when a follow-up month lands before Save', async () => {
+  const before = record({ breast_frequency: 'annual', breast_last_date: '2024-05', breast_result: 'abnormal', breast_followup_status: 'completed' });
+  const letter = chose(opened([read('f', scan('breast', 'mammogram', DAY))]), { result: 'normal' });
+  expect(view(letter, before).letters).toMatchObject([{ ready: false, screening: { result: { hint: expect.stringMatching(/^This letter does not change your screening answers\./) } } }]);
+  const saving = tapped(letter, before);
+  const out = await save(saving, setScreening(before, 'breast_followup_date', '2024-06', '2026-09-30T00:00:00.000Z'));
+  const { breastLastDate, breastResult } = (JSON.parse(out.record) as { screenings: Record<string, string> }).screenings;
+  expect([out.ok, breastLastDate, breastResult]).toEqual([true, '2024-05', 'abnormal']);
+});
+
+it.each(['2024-05-01', '2024-04-30'])('US-13 AC33: picking %s keeps the letter editable only on a phone that asks for it', async (date) => {
+  const r = record({ colorectal_method: 'colonoscopy_10yr', colorectal_last_date: '2024-05' });
+  const letter = chose(colonoscopy({ result: 'normal' }), { date });
+  expect(view(letter, r).letters).toMatchObject([{
+    day: date, dayLabel: 'Document date', pickerLine: 'Set the date', ready: false,
+    screening: { checked: false, disabled: true, result: null },
+    line: 'The document date must be later than your saved screening date.',
+  }]);
+  expect(answered((await save(tapped(letter, r), r)).record)[1]).toBe('2024-05');
+  expect(view(chose(letter, { date: DAY }), r).letters).toMatchObject([{ ready: true, screening: { checked: true, disabled: false } }]);
+  expect(view(colonoscopy({}, date), r).letters).toBeUndefined();
+  expect(view(letter, r, [true]).letters).toBeUndefined();
+  const web = { ...letter, platform: 'web' } as UploadState;
+  const [row] = uploadListPage(web, r, NOW, uploadReview(web, r, NOW), false, { age: 60, sex: 'female' }).letters;
+  expect([row.screening, row.line]).toEqual([undefined, undefined]);
+});

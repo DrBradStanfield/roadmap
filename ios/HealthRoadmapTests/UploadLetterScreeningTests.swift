@@ -42,6 +42,42 @@ final class UploadLetterScreeningTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(try reviewed(drive.page()), [])
     }
 
+    func testAnEarlierDayKeepsThePickerUntilTheDateIsCorrected() throws {
+        var drive = try drive(Self.scan(), ["colorectalMethod": "colonoscopy_10yr", "colorectalLastDate": "2024-05"])
+        drive.step(UploadAction.fitResult(fileId: "Scan report", value: "normal").event(now: UploadPageTests.now))
+        XCTAssertEqual(try reviewed(drive.page()), ["Scan report"])
+        for day in ["2024-05-01", "2024-04-30"] {
+            drive.step(UploadAction.documentDate(fileId: "Scan report", day: day).event(now: UploadPageTests.now))
+            let page = try drive.page(), row = try XCTUnwrap(page.letters?.first)
+            XCTAssertEqual(row.day, day)
+            XCTAssertEqual(row.dayLabel, "Document date")
+            XCTAssertEqual(row.pickerLine, "Set the date")
+            XCTAssertEqual(row.screening?.checked, false)
+            XCTAssertEqual(row.screening?.disabled, true)
+            XCTAssertNil(row.screening?.result)
+            XCTAssertEqual(row.line, "The document date must be later than your saved screening date.")
+            XCTAssertFalse(row.ready)
+            XCTAssertEqual(try reviewed(page), [])
+        }
+        drive.step(UploadAction.documentDate(fileId: "Scan report", day: "2026-09-20").event(now: UploadPageTests.now))
+        XCTAssertEqual(try reviewed(drive.page()), ["Scan report"])
+    }
+
+    func testVoiceOverIdentifiesEachLetterForTheSameScreening() throws {
+        var drive = try Drive(record: EngineNatives.json(person()))
+        drive.pick(["First", "Second"])
+        for id in ["First", "Second"] {
+            drive.read(id, Self.scan().replacingOccurrences(of: "Invented scan", with: "\(id) report"))
+        }
+        let page = try drive.page(), rows = try XCTUnwrap(page.letters)
+        XCTAssertEqual(rows.count, 2)
+        for row in rows {
+            XCTAssertNotNil(row.screening?.result)
+            XCTAssertNotNil(row.day)
+            XCTAssertEqual(row.documentHint(in: page), "\(row.fileId) report")
+        }
+    }
+
     func testALetterThatNamesNoScreeningSendsNoList() throws {
         var drive = try Drive(record: EngineNatives.json(person()))
         drive.pick(["Letter"])
