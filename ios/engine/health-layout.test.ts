@@ -26,7 +26,7 @@ function render({ layout, myData: data }: Answer) {
     for (const group of topic.groups) {
       const rows = group.lines.map(l => {
         const { kind, id, page: _, ...fields } = { page: undefined, ...l };
-        const detail = Object.entries(fields).map(([k, v]) => v == null || String(v) === '' ? '' : ` ${k}=${v}`).join('');
+        const detail = Object.entries(fields).map(([k, v]) => v == null || String(v) === '' ? '' : ` ${k}=${typeof v === 'object' && !Array.isArray(v) ? Object.values(v).join('/') : v}`).join('');
         return `${kind} ${id}${detail}`;
       });
       const card = [group.heading, group.badge, ...rows].filter(Boolean);
@@ -53,6 +53,10 @@ function coverage({ layout, myData: d, plan }: Answer) {
   const offered = [...list?.rows ?? [], ...list?.group?.rows ?? []];
   const supplements = lines.filter(l => l.kind === 'supplement');
   same(supplements.filter(s => s.source === 'list').map(s => s.id), offered.map(r => r.key));
+  for (const row of offered) {
+    const line = supplements.find(s => s.source === 'list' && s.id === row.key);
+    expect([line?.tick?.key, line?.asks], row.key).toEqual(row.ticked ? [undefined, undefined] : [row.key, row.confirmInCard || undefined]);
+  }
   same([...supplements.filter(s => s.source === 'active').map(s => s.id), ...offered.flatMap(r => r.savedKey ? [r.savedKey] : [])],
     d.supplements.active.map(r => r.key));
   same(ids('stopped'), d.supplements.stopped.map(r => r.key));

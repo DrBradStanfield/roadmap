@@ -23,6 +23,11 @@ export function typedSupplementName(search: string): string {
   return supplementNameCut(search.trim()).trim();
 }
 
+// A listed row's "Which one?" box. Emptied, it goes back to the row's own name.
+export function whichOneName(typed: string, own: string): string {
+  return typedSupplementName(typed) || own;
+}
+
 // `recorded` means a supplement taken now whose add would change nothing.
 export type TypedSupplementState = 'empty' | 'listed' | 'recorded' | 'new';
 

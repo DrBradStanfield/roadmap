@@ -37,7 +37,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
     case screening(id: String, title: String, summary: String? = nil, due: String? = nil, line: String? = nil, suggestions: [String], row: String? = nil, add: String? = nil, page: ScreeningPage? = nil)
     case question(id: String)
     case medicine(id: String, add: String? = nil)
-    case supplement(id: String, source: String, heading: String? = nil, day: String? = nil, addDose: String? = nil)
+    case supplement(id: String, source: String, heading: String? = nil, day: String? = nil, addDose: String? = nil, tick: SupplementSaved? = nil, asks: Bool? = nil)
     case stopped(id: String, heading: String? = nil, day: String, action: String, addDose: String? = nil)
     case action(id: String, label: String)
     case slot(id: String)
@@ -45,7 +45,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
     case unknown(String)
 
     private enum Key: String, CodingKey {
-        case kind, id, target, opens, label, question, title, summary, due, line, suggestions, row, add, page, source, heading, day, addDose, action
+        case kind, id, target, opens, label, question, title, summary, due, line, suggestions, row, add, page, source, heading, day, addDose, tick, asks, action
     }
 
     init(from decoder: Decoder) throws {
@@ -64,7 +64,7 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
         case "medicine":
             self = try .medicine(id: json.decode(String.self, forKey: .id), add: json.decodeIfPresent(String.self, forKey: .add))
         case "supplement":
-            self = try .supplement(id: json.decode(String.self, forKey: .id), source: json.decode(String.self, forKey: .source), heading: json.decodeIfPresent(String.self, forKey: .heading), day: json.decodeIfPresent(String.self, forKey: .day), addDose: json.decodeIfPresent(String.self, forKey: .addDose))
+            self = try .supplement(id: json.decode(String.self, forKey: .id), source: json.decode(String.self, forKey: .source), heading: json.decodeIfPresent(String.self, forKey: .heading), day: json.decodeIfPresent(String.self, forKey: .day), addDose: json.decodeIfPresent(String.self, forKey: .addDose), tick: json.decodeIfPresent(SupplementSaved.self, forKey: .tick), asks: json.decodeIfPresent(Bool.self, forKey: .asks))
         case "stopped":
             self = try .stopped(id: json.decode(String.self, forKey: .id), heading: json.decodeIfPresent(String.self, forKey: .heading), day: json.decode(String.self, forKey: .day), action: json.decode(String.self, forKey: .action), addDose: json.decodeIfPresent(String.self, forKey: .addDose))
         case "action":
@@ -111,13 +111,15 @@ enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
             try json.encode("medicine", forKey: .kind)
             try json.encode(id, forKey: .id)
             try json.encode(add, forKey: .add)
-        case .supplement(let id, let source, let heading, let day, let addDose):
+        case .supplement(let id, let source, let heading, let day, let addDose, let tick, let asks):
             try json.encode("supplement", forKey: .kind)
             try json.encode(id, forKey: .id)
             try json.encode(source, forKey: .source)
             try json.encode(heading, forKey: .heading)
             try json.encode(day, forKey: .day)
             try json.encode(addDose, forKey: .addDose)
+            try json.encode(tick, forKey: .tick)
+            try json.encode(asks, forKey: .asks)
         case .stopped(let id, let heading, let day, let action, let addDose):
             try json.encode("stopped", forKey: .kind)
             try json.encode(id, forKey: .id)
@@ -268,6 +270,13 @@ struct ShelfDocuments: Equatable, Sendable {
 struct ShelfNumberedItem: Codable, Hashable, Sendable {
     let marker: String
     let text: String
+}
+
+struct SupplementSaved: Codable, Hashable, Sendable {
+    let key: String
+    let name: String
+    var dose: Double?
+    var unit: String?
 }
 
 struct TopicBand: Decodable, Equatable, Sendable {

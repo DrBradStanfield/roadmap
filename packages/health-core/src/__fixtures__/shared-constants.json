@@ -212,6 +212,17 @@
     "removeTitle": "Remove this test?",
     "remove": "Remove"
   },
+  "supplementWords": {
+    "dose": "Dose",
+    "stop": "Stop taking {name}",
+    "stopDetail": "It stays in your record as stopped, and you can take it again.",
+    "stopTitle": "Stop taking {name}?",
+    "stopNow": "Stop taking",
+    "addTitle": "Add a supplement",
+    "search": "Search or type a name",
+    "addName": "Add “{name}”",
+    "featured": "Featured"
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
   "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {

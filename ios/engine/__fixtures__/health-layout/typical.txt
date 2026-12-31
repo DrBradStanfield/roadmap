@@ -49,19 +49,19 @@ Blood tests
     action addBloodTest label=Add blood test
 
 Supplements
-  • supplement microvitamin source=list
-    supplement vitamin_d3_k2 source=list
-    supplement creatine source=list
-    supplement collagen source=list
-    supplement hyaluronic_acid source=list
-    supplement lutein_zeaxanthin source=list
-    supplement lycopene source=list
-    supplement tmg source=list
-    supplement taurine source=list
-    supplement omega3 source=list
-    supplement melatonin source=list
-    supplement glycine source=list
-    supplement magnesium source=list
+  • supplement microvitamin source=list tick=microvitamin/Daily multivitamin-mineral/1/serving
+    supplement vitamin_d3_k2 source=list tick=vitamin_d3_k2/Vitamin D3 and vitamin K2//
+    supplement creatine source=list tick=creatine/Creatine/5/g
+    supplement collagen source=list tick=collagen/Collagen peptides/10/g
+    supplement hyaluronic_acid source=list tick=hyaluronic_acid/Hyaluronic acid//
+    supplement lutein_zeaxanthin source=list tick=lutein_zeaxanthin/Lutein and zeaxanthin//
+    supplement lycopene source=list tick=lycopene/Lycopene//
+    supplement tmg source=list tick=tmg/TMG (trimethylglycine)//
+    supplement taurine source=list tick=taurine/Taurine//
+    supplement omega3 source=list tick=omega3/Omega-3 (EPA/DHA)//mg
+    supplement melatonin source=list tick=melatonin/Melatonin//
+    supplement glycine source=list tick=glycine/Glycine//
+    supplement magnesium source=list tick=magnesium/Magnesium//mg
   • action addSupplement label=Add a supplement
 
 **Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.
