@@ -27,7 +27,7 @@ class StoreStateTest {
 
     @Test
     fun everyStateAnswersEveryEvent() {
-        val events = listOf(CreateBegan, SaveBegan, Landed(new), FoundNone, CannotOpen(damaged), RetryBegan, Erased(new))
+        val events = listOf(CreateBegan, SaveBegan, Landed(new), FoundNone, CannotOpen(damaged), RetryBegan, Erased(new, confirmed = true))
         val table = mapOf(
             Opening to listOf(Opening, Opening, Ready(new), NoRecord, damaged, Opening, Ready(new)),
             NoRecord to listOf(Opening) + List(6) { NoRecord },
@@ -38,6 +38,21 @@ class StoreStateTest {
             unloaded to List(5) { unloaded } + Opening + Ready(new),
         )
         for ((state, row) in table) events.zip(row).forEach { (event, next) -> assertEquals("$state on $event", next, transition(state, event)) }
+    }
+
+    /** Only a write says whether the disk confirmed it. Until one does, every other event keeps what the last one said. */
+    @Test
+    fun aWriteThatWasNotConfirmedIsKnownUntilOneIs() {
+        for (known in listOf(true, false)) {
+            assertEquals(Saving(old, known), transition(Ready(old, known), SaveBegan))
+            assertEquals("nothing written", Ready(new, known), transition(Saving(old, known), Landed(new)))
+            for (written in listOf(true, false)) {
+                assertEquals(Ready(new, written), transition(Saving(old, known), Landed(new, written)))
+                assertEquals(Ready(new, written), transition(Saving(old, known), Erased(new, written)))
+            }
+        }
+        assertEquals(Ready(new, false), transition(Opening, Landed(new, false)))
+        assertEquals(Ready(new, false), transition(damaged, Erased(new, false)))
     }
 
     @Test

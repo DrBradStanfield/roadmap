@@ -181,7 +181,7 @@ class FirstRunModelTest {
             set(true)
             run.model.goOn()
             val question = run.model.question
-            assertEquals(name, SharedWords.NOT_SAVED, (question.entry as Entry.Judged).words)
+            assertEquals(name, if (name == "not confirmed") SharedWords.NOT_CONFIRMED else SharedWords.NOT_SAVED, (question.entry as Entry.Judged).words)
             assertEquals(name, "180", question.typed.box.text)
             assertTrue(name, run.mark.exists() && question.canContinue)
             set(false)
@@ -190,6 +190,22 @@ class FirstRunModelTest {
             assertEquals(name, 81.6, checkNotNull(valueOn(text, "weight", today)), 0.1)
             assertEquals(name, 1, rows(text, "weight").size)
         }
+    }
+
+    /** The record holds the answer, so going on again saves nothing new. It still waits for the disk. */
+    @Test
+    fun anAnswerTheRecordHoldsIsNotPassedUntilItIsConfirmed() {
+        begin()
+        run.stage.disk.folderSyncFails = true
+        run.model.answer(SEX)
+        assertEquals("male", run.saved("sex"))
+        repeat(2) {
+            assertEquals(SEX to SharedWords.NOT_CONFIRMED, run.model.question.run { step to (entry as Entry.Judged).words })
+            run.model.goOn()
+        }
+        run.stage.disk.folderSyncFails = false
+        run.model.goOn()
+        assertEquals(BIRTH, run.model.question.step)
     }
 
     @Test

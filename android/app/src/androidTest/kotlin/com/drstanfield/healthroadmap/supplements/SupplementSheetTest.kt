@@ -14,6 +14,7 @@ import com.drstanfield.healthroadmap.record.OnFile
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -146,6 +147,22 @@ class SupplementSheetTest : SupplementPages() {
         assertEquals(listOf<String?>("stopped"), history("creatine"))
         assertEquals(Supplements.Idle(), held.supplements.state)
         toList(hasText("Taking again"))
+    }
+
+    @Test
+    fun aDoseThatIsNotConfirmedSaysSoUntilItIs() {
+        show(taking(creatine))
+        openEntry("5 g")
+        typeDose("7")
+        files.disk.folderSyncFails = true
+        repeat(2) {
+            tapBar("Save")
+            waitFor(MAYBE_SAVED)
+        }
+        files.disk.folderSyncFails = false
+        tapBar("Save")
+        assertEquals(Supplements.Idle(), held.supplements.state)
+        assertEquals(listOf(creatine.copy(dose = 7.0)) to 1, stored to history("creatine").size)
     }
 
     @Test

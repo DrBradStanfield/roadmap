@@ -34,7 +34,8 @@ With no `HttpSender` given, as in the app today, every request is refused.
 A sheet keeps `OpenRecord.seen` from when it opened and hands it to `save` with its edit; the answer goes to that caller.
 `RecordFile.replace` takes the text the new one was made from and refuses when the file holds another, so any other
 writer can share the file without a save being lost; the cloud session's `phoneWrite` must pass the text its last
-`phoneRead` gave. A record that will not open is `Closed`, and only one that did not load is read again, when the app
+`phoneRead` gave. An open state's `confirmed` is false from a write the disk did not confirm until the next one it does, and until then `held` writes a record that
+holds an answer already over itself before it answers Saved. A record that will not open is `Closed`, and only one that did not load is read again, when the app
 comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
 (`kept`); a draft that must outlive a screen goes in a ViewModel.
 
@@ -92,10 +93,10 @@ line names and decides nothing about place. With no layout it can read, the app 
 
 Kotlin holds some rules, checks and words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the medicine sheet's rules, the latest month a birth can have,
 which addresses are links, which rows are blood pressure and Lp(a), and which alcohol answers it can save. `ValueWords` holds the iPhone's words on a test's
-page. `SharedWords` holds four of health-core's, the engine's for a record that changed, and the iPhone's for a record that will not open, the
+page. `SharedWords` holds five of health-core's, the engine's for a record that changed, and the iPhone's for a record that will not open, the
 welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
-title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions and those of Delete
-are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions, those of Delete and
+where the record is kept are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
 
 `HealthSpeedTest` logs its times under `HealthSpeed`.
 

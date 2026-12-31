@@ -52,8 +52,8 @@ class OpenTest(val screening: String, val question: String?, val choices: SheetC
     fun start(): TestEntry = editing?.run { TestEntry.editing(method, date, result) } ?: TestEntry.start(choices.methods.map { it.value }, months.firstOrNull().orEmpty())
 }
 
-/** An answer picked from a menu. */
-class Pick(val edit: EngineEdit, val seen: Seen)
+/** An answer picked from a menu. With no edit it is the one shown already: saved as new, it could count for a later test than its own. */
+class Pick(val edit: EngineEdit?, val seen: Seen)
 
 /** What the person is doing on a screening's page. */
 sealed interface Screenings {
