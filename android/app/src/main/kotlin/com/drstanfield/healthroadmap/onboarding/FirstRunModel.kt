@@ -5,10 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.open
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -39,13 +41,13 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         when (effect) {
             FirstRunEffect.Create -> create()
             is FirstRunEffect.Ask -> when (val came = store.carryOut(effect.effect, question ?: return, judge)) {
-                is QuestionEvent.Saved -> send(FirstRunEvent.Landed(store.questions.plan(came.record), came.record))
+                is EntryEvent.Saved -> (came.record ?: question.record).let { send(FirstRunEvent.Landed(store.questions.plan(it), it)) }
                 else -> send(FirstRunEvent.Asked(came))
             }
             FirstRunEffect.Finish -> if (store.endFirstRun()) {
                 send(FirstRunEvent.Finished)
             } else {
-                question?.let { send(FirstRunEvent.Asked(QuestionEvent.Failed(SharedWords.NOT_SAVED, store.open ?: it.record))) }
+                question?.let { send(FirstRunEvent.Asked(EntryEvent.Failed(SharedWords.NOT_SAVED, store.open))) }
             }
         }
     }

@@ -42,7 +42,7 @@ vi.mock('../lib/chat-router.server', async (original) => ({
 }));
 vi.mock('../lib/chat-classifier.server', async (original) => ({
   ...await original<typeof import('../lib/chat-classifier.server')>(),
-  classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }),
+  classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0 }),
   shouldFireRouter: () => false,
 }));
 

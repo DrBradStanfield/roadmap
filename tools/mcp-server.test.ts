@@ -401,7 +401,7 @@ describe('US-32 — nothing that could reach the network is imported', () => {
       const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]);
       expect(specifiers.length, file).toBeGreaterThan(1);
       for (const spec of specifiers) {
-        expect(spec, file).toMatch(/^(node:(fs|os|path|url|crypto|stream)|\.\.\/packages\/health-core\/src\/[a-z-]+|\.\/[a-z-]+|zod)$/);
+        expect(spec, file).toMatch(/^(node:(fs|os|path|url|crypto|stream)|\.\.\/packages\/health-core\/src\/[a-z-]+|\.\/(?:[a-z-]+|parseNumber)|zod)$/);
       }
       expect(source, file).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|https?:\/\/[^\s'"]*\/(api|v1))\b/);
     }

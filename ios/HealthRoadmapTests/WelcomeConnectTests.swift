@@ -87,6 +87,7 @@ final class WelcomeConnectTests: XCTestCase {
             (.busy, true, true),
             (.signIn, true, false),
             (.tooNew, true, false),
+            (.differentRecord, true, false),
             (.storageFull, true, true),
         ]
         XCTAssertEqual(Set(rows.map(\.0)), Set(SyncProblem.Kind.allCases), "one row per kind")

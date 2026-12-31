@@ -509,8 +509,8 @@ CREATE INDEX IF NOT EXISTS idx_chat_messages_fallback
 --
 -- classification: 'ROUTE' | 'GREETING' | 'PRODUCT' | 'ACCOUNT' | 'ERROR' | NULL
 --   NULL on rows from before the classifier shipped.
--- router_skipped: TRUE iff the classifier said SKIP AND the router was not
---   called. Default FALSE so pre-flag rows correctly report "router fired".
+-- router_skipped: TRUE iff there is no router result. Default FALSE so
+--   pre-flag rows correctly report "router fired".
 
 ALTER TABLE chat_match_events
   ADD COLUMN IF NOT EXISTS classification TEXT;

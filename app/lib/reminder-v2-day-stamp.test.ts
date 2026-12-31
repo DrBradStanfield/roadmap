@@ -49,7 +49,7 @@ const reminderTable = vi.hoisted(() => {
         return { data: null, error: null };
       }
       const hit = db.rows.filter((r) => preds.every((p) => p(r)));
-      if (cols === 'attempting_on') db.log.push('select attempting_on');
+      if (cols.startsWith('attempting_on')) db.log.push('select attempting_on');
       const out = hit.sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, limit).map((r) => structuredClone(r));
       return { data: single ? out[0] ?? null : out, error: null };
     };
@@ -64,6 +64,7 @@ const reminderTable = vi.hoisted(() => {
         preds.push((r) => terms.some(([c, op, v]) => (op === 'is' && v === 'null' ? r[c] === null : op === 'lt' ? r[c] !== null && String(r[c]) < v : false)));
         return b;
       },
+      neq: (c: keyof Row, v: string) => { preds.push((r) => JSON.stringify(r[c]) !== v); return b; },
       gt: (c: keyof Row, v: string) => { calls.push('gt'); preds.push((r) => String(r[c]) > v); return b; },
       order: () => { calls.push('order'); return b; },
       limit: (n: number) => { calls.push('limit'); limit = n; return b; },
@@ -203,6 +204,54 @@ describe('US-23 AC15: the reminder day-stamp', () => {
     const write = db.builders.find((c) => c.includes('update') && c.includes('or'));
     expect(write).toBeDefined();
     expect(write).not.toContain('select');
+  });
+});
+
+describe('US-23 AC15a: a reminder reads the current choice before it is sent', () => {
+  const off = async (id: string) => (await import('./reminder-v2.server')).unsubscribeByToken(`tok-${id}`);
+
+  /** The row as the person left it, but for the day mark. */
+  const kept = (row: Row) => ({ ...row, attempting_on: null });
+
+  it('switched off while the pass is on earlier people: no email, the row stays as they left it, counted once', async () => {
+    const lines = vi.spyOn(console, 'log').mockImplementation(() => {});
+    db.rows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => due(id));
+    let left: Row | undefined;
+    db.send = async (email) => {
+      if (email === 'a@example.test') { await off('f'); left = structuredClone(db.rows[5]); }
+      return true;
+    };
+    await expect((await freshProcess())(D)).resolves.toBe(5);
+    expect(['a', 'b', 'c', 'd', 'e', 'f'].map(sendsTo)).toEqual([1, 1, 1, 1, 1, 0]);
+    expect(left).toMatchObject({ schedule: [], last_sent: {} });
+    expect(db.rows[5]).toEqual(left);
+    const summary = lines.mock.calls.map((c) => c.map(String).join(' ')).filter((l) => l.includes('switched-off'));
+    lines.mockRestore();
+    expect(summary).toHaveLength(1);
+    expect(summary[0]).toMatch(/\bsent\W+5\b/);
+    expect(summary[0]).toMatch(/switched-off\W+1\b/);
+    expect(summary[0]).toMatch(/attempted-today\W+0\b/);
+  });
+
+  it('switched off while the day mark is written: no email and no send record', async () => {
+    db.rows = [due('a')];
+    let left: Row | undefined;
+    db.beforeStampWrite = async () => { await off('a'); left = structuredClone(db.rows[0]); };
+    await expect((await freshProcess())(D)).resolves.toBe(0);
+    expect(sendsTo('a')).toBe(0);
+    expect(kept(db.rows[0])).toEqual(kept(left!));
+  });
+
+  it('switched off and on again before its turn: the reminder goes out', async () => {
+    db.rows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => due(id));
+    const f = db.rows[5];
+    const schedule = f.schedule;
+    db.send = async (email) => {
+      if (email === 'a@example.test') { await off('f'); f.schedule = schedule; }
+      return true;
+    };
+    await expect((await freshProcess())(D)).resolves.toBe(6);
+    expect(sendsTo('f')).toBe(1);
   });
 });
 

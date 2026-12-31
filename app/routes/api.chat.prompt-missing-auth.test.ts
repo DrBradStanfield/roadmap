@@ -2,7 +2,7 @@
  * US-15 AC65 (review round 2): with the chat system prompt missing, a chat POST
  * is refused before authentication, so it creates no guest auth user, profile
  * or session and takes no dedup claim. DELETE still authenticates and still
- * enforces ownership. The real getAuthOrGuest, getOrCreateGuestSession and
+ * enforces ownership. The real getSignedIn, getGuest, getOrCreateGuestSession and
  * claimChatTurn run; only the Supabase clients underneath are fakes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +22,7 @@ const h = vi.hoisted(() => {
     principal: '',
     callAnthropic: vi.fn(async () => { throw new Error('no model call in this test'); }),
     streamAnthropic: vi.fn(async () => { throw new Error('no model call in this test'); }),
-    classify: vi.fn(async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 })),
+    classify: vi.fn(async () => ({ classification: 'SKIP', latencyMs: 0 })),
     route: vi.fn(),
     getAuthenticatedUser: vi.fn(async () => null),
     appProxy: vi.fn(async () => ({})),
@@ -35,7 +35,7 @@ function builder(client: 'admin' | 'user', table: string) {
   let op = 'select';
   let one = false;
   const q: any = {};
-  for (const m of ['order', 'limit', 'select']) q[m] = () => q;
+  for (const m of ['order', 'limit', 'range', 'select']) q[m] = () => q;
   for (const m of ['single', 'maybeSingle']) q[m] = () => { one = true; return q; };
   for (const m of ['insert', 'upsert', 'update', 'delete']) q[m] = () => { op = m; return q; };
   q.eq = (k: string, v: unknown) => { filters.push([k, v]); return q; };
@@ -113,11 +113,11 @@ afterEach(() => {
 
 const absent = () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); };
 
-async function send(read: () => string, method: 'POST' | 'DELETE', body: Record<string, unknown>) {
+async function send(read: () => string, method: 'POST' | 'DELETE', body: Record<string, unknown>, context?: object) {
   h.read = read;
   const { action } = await import('./api.chat');
   const request = new Request('https://drstanfield.com/api/chat', { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.${ipSeq}` } });
-  return action({ request, params: {} } as unknown as Parameters<typeof action>[0]);
+  return action({ request, params: {}, context } as unknown as Parameters<typeof action>[0]);
 }
 async function spies() {
   const { getOrCreateGuestSession } = await import('../lib/supabase-guest.server');
@@ -218,5 +218,185 @@ describe('US-15 AC6c: a guest session read that fails', () => {
     expect(await res.json()).toEqual({ success: false, error: method === 'GET' ? 'Internal error' : 'Failed to process message' });
     expect(h.createUser).not.toHaveBeenCalled();
     expect(writes()).toEqual([]);
+  });
+});
+
+describe('US-15 AC45b: a guest session is made for a turn the server answers', () => {
+  const prompt = () => 'synthetic prompt';
+  const ip = () => `203.0.113.${ipSeq}`;
+  const quota = async () => {
+    const { webChatTurns } = await import('../lib/rate-limiter');
+    const { ipBucket } = await import('../lib/ip-key.server');
+    return { ip: webChatTurns.ip.remaining(ipBucket(ip())), machine: webChatTurns.machine.remaining('machine') };
+  };
+  const guests = () => h.createUser.mock.calls.length;
+
+  it.each([
+    ['an empty message', '', 'message required'],
+    ['a message that is not text', 42, 'message required'],
+    ['a message that is too long', 'x'.repeat(8001), 'Message too long (max 8000 chars)'],
+  ])('%s: 400, no guest session, no turn counted', async (_case, message, error) => {
+    for (const localFirst of [true, false]) {
+      const res = await send(prompt, 'POST', { message, localFirst });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ success: false, error });
+    }
+    expect(h.queries).toEqual([]);
+    expect(guests()).toBe(0);
+    expect(await quota()).toEqual({ ip: 200, machine: 10_000 });
+  });
+
+  it.each([['the address', 'ip', 200], ['the machine', 'machine', 10_000]] as const)('no turns left for %s: 429 and no guest session', async (_case, which, n) => {
+    const { webChatTurns } = await import('../lib/rate-limiter');
+    const { ipBucket } = await import('../lib/ip-key.server');
+    if (which === 'ip') webChatTurns.ip.take(ipBucket(ip()), n);
+    else webChatTurns.machine.take('machine', n);
+    const before = await quota();
+    const res = await send(prompt, 'POST', { message: 'hi', localFirst: true });
+    expect(res.status).toBe(429);
+    expect(guests()).toBe(0);
+    expect(await quota()).toEqual(before);
+  });
+
+  it('a turn that gets no guest session counts no turn', async () => {
+    for (let i = 0; i < 10; i++) await send(prompt, 'POST', { message: 'hi', localFirst: true });
+    expect(guests()).toBe(10);
+    expect(await quota()).toEqual({ ip: 190, machine: 9_990 });
+    expect((await send(prompt, 'POST', { message: 'hi', localFirst: true })).status).toBe(429);
+    expect(guests()).toBe(10);
+    expect(await quota()).toEqual({ ip: 190, machine: 9_990 });
+  });
+
+  it.each([[true], [false]])('the signature is checked first (localFirst: %s): no turn counted, no guest session', async (localFirst) => {
+    const refusal = new Response(null, { status: 400 });
+    h.appProxy.mockRejectedValueOnce(refusal);
+    h.getAuthenticatedUser.mockRejectedValueOnce(refusal);
+    await expect(send(prompt, 'POST', { message: '', localFirst })).rejects.toBe(refusal);
+    expect(guests()).toBe(0);
+    expect(await quota()).toEqual({ ip: 200, machine: 10_000 });
+    h.appProxy.mockReset().mockResolvedValue({});
+    h.getAuthenticatedUser.mockReset().mockResolvedValue(null);
+  });
+
+  it('a turn the server answers makes one guest session and counts one turn', async () => {
+    await send(prompt, 'POST', { message: 'hi', localFirst: true });
+    expect(guests()).toBe(1);
+    expect(await quota()).toEqual({ ip: 199, machine: 9_999 });
+  });
+});
+
+describe('US-15 AC9a: a history read with no session token', () => {
+  async function read(query: string, customer = '7001') {
+    const { signedQuery, proxyPairs } = await import('../lib/app-proxy.test-helpers');
+    const { loader } = await import('./api.chat');
+    const request = new Request(`https://drstanfield.com/api/chat${signedQuery([...proxyPairs(customer), ...new URLSearchParams(query)] as [string, string][], 'test-secret-plain')}`);
+    return loader({ request, params: {} } as unknown as Parameters<typeof loader>[0]);
+  }
+
+  it('a signed-in visitor on the tool page gets the empty list and no guest session', async () => {
+    const res = await read('localFirst=1');
+    expect(await res.json()).toEqual({ success: true, conversations: [], isGuest: true });
+    expect((await read(`localFirst=1&conversationId=${GUEST}`)).status).toBe(404);
+    expect(h.appProxy).toHaveBeenCalledTimes(2);
+    expect(h.createUser).not.toHaveBeenCalled();
+    expect(h.queries).toEqual([]);
+  });
+
+  it('a signed-in customer on the site chat gets their own chats', async () => {
+    const { createUserClient } = await import('../lib/supabase-client.server');
+    h.getAuthenticatedUser.mockResolvedValueOnce({ userId: FOREIGN, customerId: '7001', client: createUserClient(FOREIGN), admin: null } as never);
+    const body = await (await read('')).json();
+    expect(body.conversations.map((c: { id: string }) => c.id)).toEqual([FOREIGN]);
+    expect(h.createUser).not.toHaveBeenCalled();
+  });
+
+  it('a session token still opens its chats on the tool page', async () => {
+    const body = await (await read('localFirst=1&sessionToken=tok-old')).json();
+    expect(body.conversations.map((c: { id: string }) => c.id)).toEqual([GUEST]);
+  });
+});
+
+describe('US-15 AC7f: a history read with its session token in the body', () => {
+  const list = async (res: Response) => ((await res.json()).conversations as { id: string }[]).map((c) => c.id);
+  const get = async (query: string) => {
+    const { loader } = await import('./api.chat');
+    return loader({ request: new Request(`https://drstanfield.com/api/chat?${query}`, { headers: { 'x-forwarded-for': `203.0.113.${ipSeq}` } }), params: {} } as unknown as Parameters<typeof loader>[0]);
+  };
+
+  it.each([[true], [false]])('answers as the GET does (localFirst: %s), and counts no turn', async (localFirst) => {
+    const read = (extra: object) => send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old', localFirst, ...extra });
+    const query = `sessionToken=tok-old${localFirst ? '&localFirst=1' : ''}`;
+    const body = await read({});
+    expect(body.status).toBe(200);
+    expect(await list(body)).toEqual([GUEST]);
+    expect(await list(await get(query))).toEqual([GUEST]);
+    for (const [id, status] of [[GUEST, 200], [FOREIGN, 404], ['not-an-id', 400]] as const) {
+      const [post, plain] = [await read({ conversationId: id }), await get(`${query}&conversationId=${id}`)];
+      expect(post.status, id).toBe(status);
+      expect(plain.status, id).toBe(status);
+      expect(await post.json(), id).toEqual(await plain.json());
+    }
+    const { webChatTurns } = await import('../lib/rate-limiter');
+    expect(webChatTurns.machine.remaining('machine')).toBe(10_000);
+    expect(h.classify).not.toHaveBeenCalled();
+  });
+
+  it('works while chat turns are off, as the GET does', async () => {
+    expect(await list(await send(absent, 'POST', { read: true, sessionToken: 'tok-old' }))).toEqual([GUEST]);
+    vi.stubEnv('CHAT_ENABLED', 'false');
+    try {
+      expect(await list(await send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old' }))).toEqual([GUEST]);
+      expect((await send(() => 'synthetic prompt', 'POST', { message: 'hi' })).status).toBe(503);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('checks the signature first', async () => {
+    const refusal = new Response(null, { status: 400 });
+    h.getAuthenticatedUser.mockRejectedValueOnce(refusal);
+    await expect(send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old' })).rejects.toBe(refusal);
+    expect(h.queries).toEqual([]);
+  });
+
+  it('the iPhone route has no read: it answers a turn', async () => {
+    const app = { [Symbol.for('roadmap.us52.app-attested')]: true };
+    const ask = (message?: string) => send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old', message }, app);
+    expect(await (await ask()).json()).toEqual({ success: false, error: 'message required' });
+    expect(await (await ask('hi')).json()).not.toHaveProperty('conversations');
+    expect(h.classify).toHaveBeenCalledTimes(1);
+    expect(h.queries).toEqual([]);
+  });
+
+  it('a DELETE with read: true deletes', async () => {
+    const res = await send(() => 'synthetic prompt', 'DELETE', { read: true, conversationId: GUEST, sessionToken: 'tok-old' });
+    expect(await res.json()).toEqual({ success: true });
+    expect(h.parents.map((p) => p.id)).toEqual([FOREIGN]);
+  });
+
+  it.each([['true'], [1]])('read: %j is no read', async (read) => {
+    const res = await send(() => 'synthetic prompt', 'POST', { read, sessionToken: 'tok-old' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ success: false, error: 'message required' });
+  });
+
+  it.each([[true, GUEST], [false, FOREIGN]])('a signed-in customer with a guest token (localFirst: %s) gets the chats of %s', async (localFirst, owner) => {
+    const { createUserClient } = await import('../lib/supabase-client.server');
+    h.getAuthenticatedUser.mockResolvedValue({ userId: FOREIGN, customerId: '7001', client: createUserClient(FOREIGN), admin: null } as never);
+    try {
+      expect(await list(await send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old', localFirst }))).toEqual([owner]);
+    } finally {
+      h.getAuthenticatedUser.mockReset().mockResolvedValue(null);
+    }
+  });
+
+  it.each([[42], [true], [['tok-old']], [{ token: 'tok-old' }]])('a token that is not text (%j) is no token', async (sessionToken) => {
+    const { guestSession } = await spies();
+    const res = await send(() => 'synthetic prompt', 'POST', { read: true, sessionToken });
+    expect(await res.json()).toEqual({ success: true, conversations: [], isGuest: true });
+    expect(guestSession).not.toHaveBeenCalled();
+    await send(() => 'synthetic prompt', 'POST', { message: 'hi', sessionToken });
+    await send(() => 'synthetic prompt', 'DELETE', { conversationId: GUEST, sessionToken });
+    expect(guestSession.mock.calls.map(([, token]) => token)).toEqual([null, null]);
   });
 });

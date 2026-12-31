@@ -454,7 +454,7 @@ describe('US-15 AC37a: the YouTube turn rows, column for column', () => {
     supa.inserts.length = 0;
     await persistYouTubeTurn({
       thread, postedYoutubeId: 'yt-9',
-      outcome: { posted: true, classification: 'ROUTE', routerHandles: ['apob'], routerResult, routerSkipped: false,
+      outcome: { posted: true, classification: 'ROUTE', routerHandles: ['apob'], routerResult,
         replaced: ['old-post'], replyText: 'An answer.', completion: { content: 'An answer.', usage, isFallback: false }, isFallback: false },
     });
     const asst = supa.inserts[2].row;
@@ -477,7 +477,7 @@ describe('US-15 AC37a: the YouTube turn rows, column for column', () => {
     supa.inserts.length = 0;
     await persistYouTubeTurn({
       thread, postedYoutubeId: null,
-      outcome: { posted: false, skipReason: 'classifier=GREETING', classification: 'GREETING', routerHandles: [], routerResult: null, routerSkipped: true },
+      outcome: { posted: false, skipReason: 'classifier=GREETING', classification: 'GREETING', routerHandles: [], routerResult: null },
     });
     expect(supa.inserts).toEqual([
       { table: 'chat_conversations', row: conv },
@@ -509,7 +509,7 @@ describe('US-15 AC52: a YouTube turn writes the web chat\'s rows', () => {
     const completion = { content: FALLBACK_RESPONSE, usage, isFallback: true, failureMode: 'api-error' as const, errorDetail: 'e'.repeat(600) };
     await persistYouTubeTurn({
       thread, postedYoutubeId: null,
-      outcome: { classification: 'ROUTE', routerHandles: [], routerResult: null, routerSkipped: true, completion, ...completionOutcome(completion, 1) },
+      outcome: { classification: 'ROUTE', routerHandles: [], routerResult: null, completion, ...completionOutcome(completion, 1) },
     });
     const asst = rowOf('chat_messages', 'assistant');
     expect(asst).toEqual({

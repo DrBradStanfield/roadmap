@@ -10,7 +10,10 @@ class OpenRecord(val text: String, val health: Health, val choices: Map<String, 
 }
 
 /** An edit's numbers are read in these, whatever has changed since the sheet opened. `erase` is the record's erase identity, `choices` the per-test units. */
-class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: String, val choices: Map<String, String>)
+class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: String, val choices: Map<String, String>) {
+    /** The same erase, in the units `now` shows. */
+    fun inUnitsOf(now: Seen) = Seen(erase, epoch, now.units, now.lpaUnit, now.choices)
+}
 
 sealed interface StoreState {
     data object Opening : StoreState
@@ -68,3 +71,11 @@ sealed interface SaveResult {
 
     data class NotSaved(val reason: RecordResult.Reason = RecordResult.Reason.Other) : SaveResult
 }
+
+/** Why it was not saved, or null when it was. */
+val SaveResult.problem: String?
+    get() = when (this) {
+        SaveResult.Saved -> null
+        is SaveResult.Refused -> words
+        else -> SharedWords.NOT_SAVED
+    }

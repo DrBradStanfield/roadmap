@@ -7,6 +7,10 @@ import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.HEIGHT
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.SEX
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage.WEIGHT
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanStep
+import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.entry.EntryEffect
+import com.drstanfield.healthroadmap.entry.EntryEvent
+import com.drstanfield.healthroadmap.entry.Turn
 import com.drstanfield.healthroadmap.onboarding.FirstRun.Asking
 import com.drstanfield.healthroadmap.onboarding.FirstRun.Deciding
 import com.drstanfield.healthroadmap.onboarding.FirstRun.Done
@@ -32,9 +36,9 @@ import org.junit.Test
 class FirstRunTest {
     private val steps = listOf(SEX, BIRTH, HEIGHT, WEIGHT)
     private val plan = OnboardingPlanAnswer(true, emptyList(), SEX, steps.mapIndexed { i, step -> OnboardingPlanStep(step, steps.getOrNull(i + 1), steps.getOrNull(i - 1)) })
-    private val judge = Ask(QuestionEffect.Judge)
+    private val judge = Ask(EntryEffect.Judge)
 
-    private fun at(step: OnboardingPlanPage, entry: Entry = Entry.Waiting(), revision: Int = 3) = Asking(plan, Question(step, old, blank, revision, entry))
+    private fun at(step: OnboardingPlanPage, entry: Entry = Entry.Waiting(), revision: Int = 3) = Asking(plan, Question(step, old, blank, Turn(revision, entry)))
 
     @Test
     fun everyStateAnswersEveryEvent() {
@@ -66,7 +70,7 @@ class FirstRunTest {
     fun theLastSavedAnswerFinishesAndAFailedFinishStays() {
         val saving = at(WEIGHT, Entry.Saving)
         assertEquals(saving to Finish, transition(saving, Landed(plan, new)))
-        val (stayed, effect) = transition(saving, Asked(QuestionEvent.Failed("No.", new)))
+        val (stayed, effect) = transition(saving, Asked(EntryEvent.Failed("No.", new)))
         assertEquals(Entry.Waiting("No."), (stayed as Asking).question.entry)
         assertEquals(judge, effect)
     }

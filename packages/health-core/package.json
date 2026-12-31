@@ -2,6 +2,10 @@
   "name": "@roadmap/health-core",
   "version": "1.0.0",
   "description": "Shared health calculations and validation for the health roadmap tool",
+  "sideEffects": [
+    "./src/zod.ts",
+    "./src/zod-classic.ts"
+  ],
   "exports": {
     "./*": "./src/*.ts"
   },

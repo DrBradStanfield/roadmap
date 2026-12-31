@@ -117,7 +117,8 @@ const NORMALISER_SPELLINGS: Record<string, string> = {
 };
 const unitPattern = (unit: string) => escapeRe(unit.toLowerCase())
   .replace(/×10[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\/µl|µ|m²|^u(?=\/)|^g(?=\/dl)/g,
-    (part) => NORMALISER_SPELLINGS[part.startsWith('×') ? '×10' : part]);
+    (part) => NORMALISER_SPELLINGS[part.startsWith('×') ? '×10' : part])
+  .replace(/\//g, '\\s{0,3}/\\s{0,3}');
 
 const INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 const PLAIN_UNITS = SCRUB_UNITS.filter(u => u !== 'in' && u !== '"');
