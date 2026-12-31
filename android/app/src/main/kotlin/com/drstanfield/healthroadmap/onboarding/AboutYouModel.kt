@@ -11,6 +11,7 @@ import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.latestBirthMonth
 import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.problem
 import com.drstanfield.healthroadmap.record.open
 import java.time.Instant
@@ -19,6 +20,10 @@ import kotlinx.coroutines.launch
 class AboutYouModel(private val store: RecordStore, private val judge: Judge = { store.questions.judge(it) }) : ViewModel() {
     var state: AboutYou by mutableStateOf(AboutYou.Showing())
         private set
+
+    init {
+        viewModelScope.launch { store.erasures.collect { send(AboutYouEvent.Erased) } }
+    }
 
     fun send(event: AboutYouEvent) {
         val (next, effect) = transition(state, event)
@@ -39,7 +44,7 @@ class AboutYouModel(private val store: RecordStore, private val judge: Judge = {
         viewModelScope.launch {
             val draft = store.questions.draft(record)
             val height = if (draft.height.box.us) draft.height else Typed(Box.empty(us = false))
-            send(AboutYouEvent.HeightOpened(Question(OnboardingPlanPage.HEIGHT, record, draft.copy(height = height))))
+            if (store.open?.health?.erase == record.health.erase) send(AboutYouEvent.HeightOpened(Question(OnboardingPlanPage.HEIGHT, record, draft.copy(height = height))))
         }
     }
 

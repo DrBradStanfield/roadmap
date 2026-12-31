@@ -19,6 +19,7 @@ import com.drstanfield.healthroadmap.onboarding.FirstRun.Welcome
 import com.drstanfield.healthroadmap.onboarding.FirstRunEffect.Ask
 import com.drstanfield.healthroadmap.onboarding.FirstRunEffect.Create
 import com.drstanfield.healthroadmap.onboarding.FirstRunEffect.Finish
+import com.drstanfield.healthroadmap.onboarding.FirstRunEffect.Resume
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.Asked
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.BackTapped
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.Finished
@@ -29,6 +30,7 @@ import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.NotStarted
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.NothingToAsk
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.Planned
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.StartTapped
+import com.drstanfield.healthroadmap.onboarding.FirstRunEvent.StartedOver
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -42,23 +44,30 @@ class FirstRunTest {
 
     @Test
     fun everyStateAnswersEveryEvent() {
-        val events = listOf(FoundNoRecord, NothingToAsk, Planned(plan, old, blank), NotPlanned, StartTapped, NotStarted("No."), Landed(plan, new), BackTapped(BIRTH), Finished)
+        val events = listOf(FoundNoRecord, NothingToAsk, Planned(plan, old, blank), NotPlanned, StartTapped, NotStarted("No."), Landed(plan, new), BackTapped(BIRTH), Finished, FirstRunEvent.Erased, StartedOver)
         val first = at(SEX, revision = 0) to judge
-        val stays = { state: FirstRun -> List(events.size) { state to null } }
-        val opening = { state: FirstRun -> listOf(Welcome() to null, Done to null, first, FirstRun.Failed to null, state to null, Welcome("No.") to null, state to null, state to null, state to null) }
+        val again = { state: FirstRun -> List(events.size - 1) { state to null } + (Deciding to Resume) }
+        val opening = { state: FirstRun -> listOf(Welcome() to null, Done to null, first, FirstRun.Failed to null, state to null, Welcome("No.") to null, state to null, state to null, state to null, state to null, state to null) }
         val waiting = at(BIRTH)
         val saving = at(BIRTH, Entry.Saving)
         val table = mapOf(
             Deciding to opening(Deciding),
             Starting to opening(Starting),
             Welcome() to events.map { if (it == StartTapped) Starting to Create else Welcome() to null },
-            Done to stays(Done),
-            FirstRun.Failed to stays(FirstRun.Failed),
-            waiting to events.map { if (it is BackTapped) at(SEX, revision = 4) to judge else waiting to null },
+            Done to again(Done),
+            FirstRun.Failed to again(FirstRun.Failed),
+            waiting to events.map {
+                when (it) {
+                    is BackTapped -> at(SEX, revision = 4) to judge
+                    FirstRunEvent.Erased -> Deciding to Resume
+                    else -> waiting to null
+                }
+            },
             saving to events.map {
                 when (it) {
                     is Landed -> at(HEIGHT, revision = 4).run { copy(question = question.copy(record = new)) } to judge
                     Finished -> Done to null
+                    FirstRunEvent.Erased -> Deciding to Resume
                     else -> saving to null
                 }
             },

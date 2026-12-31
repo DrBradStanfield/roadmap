@@ -13,6 +13,7 @@ import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.id
 import com.drstanfield.healthroadmap.health.rows
 import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.record.problem
 import kotlinx.coroutines.launch
@@ -24,6 +25,10 @@ class ValuesModel(private val store: RecordStore, private val judge: ValueJudge 
     // Snapshot state, not a flow: a text box needs its own text back at once, or fast typing loses letters.
     var state: Values by mutableStateOf(Values.Idle())
         private set
+
+    init {
+        viewModelScope.launch { store.erasures.collect { send(ValuesEvent.Erased) } }
+    }
 
     fun send(event: ValuesEvent) {
         val (next, effect) = transition(state, event)

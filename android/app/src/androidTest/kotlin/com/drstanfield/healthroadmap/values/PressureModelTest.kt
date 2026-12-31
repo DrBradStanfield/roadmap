@@ -165,7 +165,13 @@ class PressureModelTest {
         run.open()
         run.sheet(BLOOD_PRESSURE)
         type("128", "82")
+        val old = run.shown.shown
         run.eraseElsewhere()
+        run.save()
+        run.isDropped()
+        assertEquals(listOf(emptyList<Double>(), emptyList()), active(today))
+        run.sheet(old)
+        type("128", "82")
         run.save()
         assertEquals(listOf(emptyList<Double>(), emptyList()), active(today))
         assertFalse(run.shown.turn.words.isNullOrEmpty())

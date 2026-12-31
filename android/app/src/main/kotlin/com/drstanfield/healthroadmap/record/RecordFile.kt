@@ -56,7 +56,13 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun create(text: String): RecordResult = save(text, over = null)
 
     /** Saves only over the very text the new one was made from, so no other writer's save is lost. */
-    fun replace(text: String, over: String): RecordResult = save(text, over)
+    fun replace(text: String, over: String): RecordResult = replace(text, over.encodeToByteArray())
+
+    /** The same for a file that may not be text. */
+    fun replace(text: String, over: ByteArray): RecordResult = save(text, over)
+
+    /** The record's own bytes, text or not. Null when there are none or they cannot be read. */
+    fun bytes(): ByteArray? = runCatching { disk.read(record) }.getOrNull()
 
     /**
      * Null when it cannot be read or made. A damaged id is replaced.
@@ -112,19 +118,23 @@ class RecordFile internal constructor(private val folder: File, private val disk
     }
 
     private fun read(file: File): OnDisk = try {
-        disk.read(file)?.let { Record(it.decodeToString(throwOnInvalidSequence = true)) } ?: Absent
-    } catch (_: CharacterCodingException) {
-        Damaged
+        onDisk(disk.read(file))
     } catch (_: Exception) {
         DidNotLoad
     }
 
-    private fun save(text: String, over: String?): RecordResult = synchronized(saving) {
+    private fun onDisk(bytes: ByteArray?): OnDisk = try {
+        bytes?.let { Record(it.decodeToString(throwOnInvalidSequence = true)) } ?: Absent
+    } catch (_: CharacterCodingException) {
+        Damaged
+    }
+
+    private fun save(text: String, over: ByteArray?): RecordResult = synchronized(saving) {
         try {
             if (over == null) makeFolder()
             disk.lock(lockFile()).use {
-                val there = read(record)
-                if (if (over == null) there == Absent else (there as? Record)?.text == over) put(record, text) else NotSaved(there)
+                val there = try { disk.read(record) } catch (_: Exception) { return NotSaved(DidNotLoad) }
+                if (if (over == null) there == null else over.contentEquals(there)) put(record, text) else NotSaved(onDisk(there))
             }
         } catch (error: Exception) {
             NotSaved(read(record), reason(error))

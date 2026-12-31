@@ -221,7 +221,12 @@ class ValuesModelTest {
             run.open()
             run.sheet("ldl", correcting)
             run.type("2.2")
+            val old = run.shown.shown
             run.eraseElsewhere()
+            run.save()
+            run.isDropped()
+            run.sheet(old)
+            run.type("2.2")
             run.save()
             val erased = "Your record changed while this was open, so this was not saved. Close this and enter the value again."
             assertEquals(listOf("2.2", erased), listOf(run.shown.text, run.words))

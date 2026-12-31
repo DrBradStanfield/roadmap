@@ -11,6 +11,7 @@ import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
+import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.TypedEntryResult
@@ -21,6 +22,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -81,6 +83,13 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     /** `units` is "si" or "conventional". */
     suspend fun otherUnit(metric: String, typed: String, units: String): OtherUnitOffer? =
         optional(EngineDoor.OTHER_UNIT_JSON, listOf(metric, typed, units), OtherUnitOffer.serializer())
+
+    /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
+    suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =
+        host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, null, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
+
+    @Serializable
+    private class EraseEnvelope(val value: PhoneEraseAnswer)
 
     /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
     suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {

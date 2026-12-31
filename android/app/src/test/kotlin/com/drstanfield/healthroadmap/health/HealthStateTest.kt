@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.health.HealthEvent.Back
+import com.drstanfield.healthroadmap.health.HealthEvent.Deleted
 import com.drstanfield.healthroadmap.health.HealthEvent.Opened
 import com.drstanfield.healthroadmap.health.HealthEvent.PageRead
 import com.drstanfield.healthroadmap.health.HealthEvent.Stored
@@ -18,6 +19,7 @@ class HealthStateTest {
     private val old = emptyHealth("weight")
     private val new = emptyHealth("weight")
     private val none = emptyHealth()
+    private val erased = emptyHealth(erase = "[1,null]")
     private val home = Shown(old)
     private val weight = Page.Measure(old.screen.myData.vitals.single())
     private val unread = weight.copy(read = Load.Failed)
@@ -53,6 +55,16 @@ class HealthStateTest {
             Triple(Shown(old, listOf(unread, guide)), ready(none), Shown(none, listOf(unread, guide))),
             Triple(Shown(old, listOf(Page.AboutYou)), ready(none), Shown(none, listOf(Page.AboutYou))),
             Triple(Shown(old, listOf(weight)), Stored(closed), Closed(closed)),
+            Triple(Shown(old, listOf(Page.AboutYou, Page.Delete)), saving(old), Shown(old, listOf(Page.AboutYou, Page.Delete))),
+            Triple(Shown(old, listOf(Page.AboutYou, Page.Delete)), ready(erased), Shown(erased, listOf(Page.Delete))),
+            Triple(Shown(old, listOf(unread, guide)), ready(erased), Shown(erased)),
+            Triple(Shown(old, listOf(unread, Page.AboutYou, Page.Delete)), HealthEvent.Erased, Shown(old, listOf(Page.Delete))),
+            Triple(Shown(erased, listOf(Page.Delete)), Deleted, Shown(erased)),
+            Triple(Shown(old, listOf(Page.AboutYou, Page.Delete)), Stored(closed), Closed(closed, listOf(Page.Delete))),
+            Triple(Closed(closed), Opened(Page.Delete), Closed(closed, listOf(Page.Delete))),
+            Triple(Closed(closed, listOf(Page.Delete)), Back, Closed(closed)),
+            Triple(Closed(closed, listOf(Page.Delete)), ready(old), Shown(old, listOf(Page.Delete))),
+            Triple(Closed(closed, listOf(Page.Delete)), Deleted, Closed(closed)),
         )
         for ((state, event, next) in table) assertEquals("$state on $event", next, state.on(event))
     }

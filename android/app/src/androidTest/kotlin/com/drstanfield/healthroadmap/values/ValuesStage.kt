@@ -55,8 +55,11 @@ internal class ValuesStage(name: String) {
     fun sheet(metric: String, correcting: String? = null) {
         val read = page(metric)
         val value: MetricHistoryRow? = correcting?.let { day -> read.history.rows.first { it.day == day && it.status == "active" } }
-        send(ValuesEvent.Opened(Shown(read.row, value, read.seen), LocalDate.now()))
+        sheet(Shown(read.row, value, read.seen))
     }
+
+    /** A sheet over what a page showed, also before the record was erased. */
+    fun sheet(shown: Shown) = send(ValuesEvent.Opened(shown, LocalDate.now()))
 
     fun send(event: ValuesEvent) {
         onMain { model.send(event) }
@@ -87,6 +90,9 @@ internal class ValuesStage(name: String) {
 
     /** Another phone erased the record. This one finds it as it next saves. */
     fun eraseElsewhere() = changeElsewhere { record -> changed(record, "meta") { JsonObject(it.jsonObject + ("eraseEpoch" to JsonPrimitive(1))) } }
+
+    /** The save that finds the erase closes whatever was open over the old record, with nothing left to say. */
+    fun isDropped() = waitUntil("the old record's sheet goes") { (model.state as? Values.Idle)?.words == null && model.state is Values.Idle }
 
     fun changeElsewhere(change: (String) -> String) {
         disk.otherWriter = {
