@@ -176,7 +176,7 @@ export class FileAdapter implements StorageAdapter {
       version = stampOf(next);
       // Trim only after replacement succeeds so a failure leaves every backup intact.
       if (!erasing) step('prune old backups', () => this.trim(this.lastBackup));
-      step(ERASE_STEP, () => this.pruneErased(body));
+      step(ERASE_STEP, () => this.pruneErased(body, lock));
     } finally {
       try {
         step('remove the lock file', () => {
@@ -300,23 +300,28 @@ export class FileAdapter implements StorageAdapter {
     }
   }
 
-  private siblings(): string[] {
-    const prefix = `${basename(this.path)}.bak-`;
-    return readdirSync(dirname(this.path)).filter((name) => name.startsWith(prefix));
+  private siblings(kind = /^\.bak-/): string[] {
+    const own = basename(this.path);
+    return readdirSync(dirname(this.path)).filter((name) => name.startsWith(own) && kind.test(name.slice(own.length)));
   }
 
-  // Rotation alone can leave erased data on disk forever. Check every .bak- sibling with an object-valued meta.
-  // A missing erase epoch counts as zero.
-  private pruneErased(body: object): void {
+  // Check every .bak- sibling with an object-valued meta. A missing erase epoch counts as zero.
+  // Only a temp file last written before this write took the lock can have no writer.
+  private pruneErased(body: object, lock: number): void {
     const epoch = epochOf(body);
     if (epoch <= 0) return;
-    for (const name of this.siblings()) {
+    const locked = fstatSync(lock).mtimeMs;
+    for (const name of this.siblings(/^\.(bak-|tmp-[0-9a-f]{16}$)/)) {
       const file = join(dirname(this.path), name);
+      const temp = name.startsWith('.tmp-', basename(this.path).length);
       let meta: unknown;
       try {
+        if (temp && lstatSync(file).mtimeMs >= locked) continue;
         const text = regularText(file);
         if (text === null) continue;
-        meta = (JSON.parse(unmarked(text)) as { meta?: unknown } | null)?.meta;
+        const record = this.parsed(text) as { meta?: unknown } | null;
+        // A part-written temp file has no epoch to read, so it counts as zero too.
+        meta = temp && record === null ? {} : record?.meta;
       } catch {
         continue;
       }
@@ -332,7 +337,7 @@ export class FileAdapter implements StorageAdapter {
   }
 
   // Rename in the same folder so a failed write leaves the old file whole.
-  // A kill before rename can leave a .tmp- copy on disk.
+  // A write after an erase removes a .tmp- copy that a kill before rename left.
   private replace(text: string, mode: number): void {
     const temp = this.tempPath();
     const clear = () => {
