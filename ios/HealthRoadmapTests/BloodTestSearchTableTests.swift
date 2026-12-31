@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class BloodTestSearchTableTests: XCTestCase {
     // Check the Swift against each changed row before updating this pin.
-    static let tableSHA256 = "07306ec16449175427b8454c8532c4b9a01b6b26bda7a131b7f3f28c016ce0d5"
+    static let tableSHA256 = "5fbe247fb8a9bf3b22f838f11907b29f3cdbecdd67c12c46a664aee783b35cca"
 
     private struct Held: Decodable { let id: String, key: String, core: Bool, label: String, unit: String }
     private struct Found: Decodable, Equatable { let row: String?, name: String, units: [String] }

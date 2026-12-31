@@ -35,7 +35,7 @@ class AddBloodTestPageTest : ValuePages("add-blood-test-page") {
     private val offer = "Add \u201CZeta marker\u201D as a new test"
     private val search = "Type a blood test name"
     private val number = hasSetTextAction() and hasContentDescription("Zeta marker")
-    private val unit = hasSetTextAction() and !hasContentDescription("Zeta marker")
+    private val unit = hasSetTextAction() and hasContentDescription("Unit, as the lab printed it")
 
     private fun openSearch() {
         waitFor(hasTestTag(HEALTH_LIST))
@@ -70,6 +70,7 @@ class AddBloodTestPageTest : ValuePages("add-blood-test-page") {
         assertSheetIsWhole()
         stage.onNode(unit).performTextInput("zu/L")
         canSave()
+        assertEquals("the box keeps its name once it holds a unit", 1, stage.onAllNodes(unit and hasText("zu/L")).fetchSemanticsNodes().size)
         stage.onNodeWithText("Save").assertIsEnabled()
         assertSheetIsWhole()
         tap("Save")

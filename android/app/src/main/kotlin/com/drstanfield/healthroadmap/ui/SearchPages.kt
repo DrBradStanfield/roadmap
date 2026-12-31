@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -77,7 +79,7 @@ fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: Ke
             typed = it
             if (it.text != text) type(it.text)
         },
-        modifier,
+        modifier.semantics { contentDescription = placeholder },
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = { Text(placeholder) },
         singleLine = true,

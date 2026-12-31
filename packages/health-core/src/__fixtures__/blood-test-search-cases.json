@@ -62,6 +62,13 @@
    "core": false,
    "label": "Zeta PSA",
    "unit": "zu/L"
+  },
+  {
+   "id": "lab:café marker",
+   "key": "café marker",
+   "core": false,
+   "label": "Café marker",
+   "unit": "zu/L"
   }
  ],
  "cases": [
@@ -123,6 +130,13 @@
     {
      "row": "lab:psa",
      "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
      "units": [
       "zu/L"
      ]
@@ -188,6 +202,13 @@
     {
      "row": "lab:psa",
      "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
      "units": [
       "zu/L"
      ]
@@ -260,6 +281,13 @@
     {
      "row": "lab:psa",
      "name": "Zeta PSA",
+     "units": [
+      "zu/L"
+     ]
+    },
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
      "units": [
       "zu/L"
      ]
@@ -665,6 +693,22 @@
     {
      "row": "lab:zeta marker",
      "name": "Zeta marker",
+     "units": [
+      "zu/L"
+     ]
+    }
+   ],
+   "add": null
+  },
+  {
+   "name": "an accent stored as two characters is found when typed as one",
+   "typed": "café",
+   "offersPsa": false,
+   "found": [],
+   "tests": [
+    {
+     "row": "lab:café marker",
+     "name": "Café marker",
      "units": [
       "zu/L"
      ]
