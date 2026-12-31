@@ -22,7 +22,7 @@ class EngineClientTest {
     private val client = EngineClient(host, "parity")
     private val now = Instant.parse("2026-10-21T12:30:00Z")
     private val sample = testText("records/sample.json")
-    private val seen = Seen(0, "si", "nmol/L", emptyMap())
+    private val seen = Seen("", 0, "si", "nmol/L", emptyMap())
     private val spoken = Locale.getDefault()
 
     @After

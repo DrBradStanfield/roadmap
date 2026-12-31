@@ -2,13 +2,16 @@ package com.drstanfield.healthroadmap.health
 
 import android.os.Bundle
 import android.os.Parcel
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.engine.appText
@@ -21,6 +24,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +32,7 @@ import org.junit.Test
 /** US-83 AC5. What Android keeps of a screen names no test, question or guide. */
 class SavedStateTest {
     @get:Rule
-    val stage = createAndroidComposeRule<MainActivity>()
+    val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
 
     private fun saved(more: Bundle.() -> Unit = {}): String {
         val bundle = Bundle().apply(more)
@@ -43,6 +47,28 @@ class SavedStateTest {
         } finally {
             parcel.recycle()
         }
+    }
+
+    /** Through the app itself. Android recreates the activity in the same way for a new theme, text size or density. */
+    @Test
+    fun aRecreatedActivityKeepsItsPlaceAndOpenCardsInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("My health")
+        val health = (stage.activity.model.state.value as HealthState.Shown).health
+        val card = health.lines.mapNotNull { it.content as? Content.Card }.last().suggestion
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.title))
+        stage.onNodeWithText(card.title).performClick()
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.title))
+        waitFor(card.description)
+        val names = health.lines.map { it.key } + card.id
+        assertEquals(emptyList<String>(), saved().let { text -> names.filter { it in text } })
+
+        val before = stage.activity
+        stage.activityRule.scenario.recreate()
+        waitFor(card.title)
+        assertNotSame(before, stage.activity)
+        stage.onNodeWithText(card.title).assertIsDisplayed()
+        waitFor(card.description)
     }
 
     @Test

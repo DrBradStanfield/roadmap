@@ -27,11 +27,11 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
         ).read(ScreenAnswer.serializer())
 
     /** The answer keeps `record`'s own bytes when the edit changes nothing. */
-    suspend fun edit(record: String, edit: EngineEdit, seen: Seen, now: Instant): EngineResult<EditOutcome> =
+    suspend fun edit(record: String, edit: EngineEdit, seen: Seen, now: Instant, epoch: Long = seen.epoch): EngineResult<EditOutcome> =
         host.call(
             EngineDoor.PHONE_EDIT,
             listOf(
-                record, Json.encodeToString(EngineEdit.serializer(), edit), seen.epoch, seen.units, seen.lpaUnit,
+                record, Json.encodeToString(EngineEdit.serializer(), edit), epoch, seen.units, seen.lpaUnit,
                 now.wire(), deviceId, Json.encodeToString(seen.choices),
             ),
         ).read(EditOutcome.serializer())

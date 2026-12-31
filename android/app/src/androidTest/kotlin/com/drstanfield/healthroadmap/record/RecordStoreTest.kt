@@ -10,8 +10,11 @@ import com.drstanfield.healthroadmap.record.SaveResult.Refused
 import com.drstanfield.healthroadmap.record.SaveResult.Saved
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -69,7 +72,7 @@ class RecordStoreTest {
         val store = stage.store()
         val now = store.opened().seen
         assertEquals(1L, now.epoch)
-        val refused = store.save(weight(80.0), Seen(0, now.units, now.lpaUnit, now.choices)) as Refused
+        val refused = store.save(weight(80.0), Seen(now.erase, 0, now.units, now.lpaUnit, now.choices)) as Refused
         assertEquals("Your record changed while this was open, so this was not saved. Close this and enter the value again.", refused.words)
         assertEquals(0, disk.recordsWritten)
         assertEquals(Saved, store.save(weight(80.0), now))
@@ -165,17 +168,95 @@ class RecordStoreTest {
         assertEquals(StoreStage.sample, stage.record.readText())
     }
 
+    /** The sample with a weight on `day`, as another writer would leave it. */
+    private fun others(day: String, id: String) = changed(StoreStage.sample, "measurements") { rows ->
+        val words = mapOf("id" to id, "metricType" to "weight", "recordedAt" to day, "createdAt" to "2026-10-20T09:00:00.000Z", "source" to "manual", "status" to "active")
+        JsonArray(rows.jsonArray + JsonObject(words.mapValues { JsonPrimitive(it.value) } + ("value" to JsonPrimitive(75.0))))
+    }
+
     @Test
-    fun anotherWritersSaveIsNeverLost() = runBlocking {
+    fun aSaveLandsOnWhatAnotherWriterWroteFirst() = runBlocking {
         val store = stage.store()
         val seen = store.opened().seen
-        val other = stage.store().run { save(weight(75.0), opened().seen); opened().text }
-        assertEquals(NotSaved(), store.save(weight(80.0, NEXT_DAY), seen))
-        assertEquals(other, stage.record.readText())
-        assertEquals(other, store.opened().text)
+        stage.record.writeText(others(DAY, "other"))
         assertEquals(Saved, store.save(weight(80.0, NEXT_DAY), seen))
         val text = stage.record.readText()
         assertEquals(listOf(75.0, 80.0), listOf(DAY, NEXT_DAY).map { valueOn(text, "weight", it) })
+        assertEquals(text, store.opened().text)
+    }
+
+    @Test
+    fun aSaveRefusedOnWhatAnotherWriterWroteLeavesThatRecordOpen() = runBlocking {
+        val store = stage.store()
+        val seen = store.opened().seen
+        stage.record.writeText(others(DAY, "other"))
+        assertEquals("other", (store.save(weight(80.0), seen) as Refused).existingId)
+        assertEquals(others(DAY, "other"), store.opened().text)
+        assertEquals(0, disk.recordsWritten)
+    }
+
+    @Test
+    fun aFileThatChangesAgainIsNotSavedOver() = runBlocking {
+        val store = stage.store()
+        val seen = store.opened().seen
+        var writes = 0
+        disk.otherWriter = { stage.record.writeText(others(DAY, "other-${++writes}")) }
+        assertEquals(NotSaved(), store.save(weight(80.0, NEXT_DAY), seen))
+        disk.otherWriter = {}
+        assertEquals(2, writes)
+        assertEquals(others(DAY, "other-2"), stage.record.readText())
+        assertEquals(stage.record.readText(), store.opened().text)
+        assertEquals(Saved, store.save(weight(80.0, NEXT_DAY), seen))
+    }
+
+    @Test
+    fun aThrowBeforeTheWriteIsNotSavedAndTheNextSaveWorks() = runBlocking {
+        val store = stage.store()
+        val before = store.opened()
+        assertEquals(NotSaved(), withTimeout(20_000) { store.save(weight(Double.NaN), before.seen) })
+        assertSame(before, store.opened())
+        assertEquals(Saved, store.save(weight(80.0), before.seen))
+    }
+
+    @Test
+    fun aThrowAfterTheWriteShowsWhatWasWrittenAndTheNextSaveWorks() = runBlocking {
+        val store = stage.store()
+        val seen = store.opened().seen
+        disk.throwsAfterRecord = true
+        assertEquals(NotSaved(), withTimeout(20_000) { store.save(weight(80.0), seen) })
+        disk.throwsAfterRecord = false
+        assertEquals(80.0, valueOn(stage.record.readText(), "weight", DAY))
+        assertEquals(stage.record.readText(), store.opened().text)
+        assertEquals(Saved, store.save(weight(81.0, NEXT_DAY), seen))
+    }
+
+    @Test
+    fun aSheetFromAnotherEraseAtTheSameEpochSavesNothing() = runBlocking {
+        val store = stage.store()
+        val now = store.opened().seen
+        assertEquals("[0,null]", now.erase)
+        val refused = store.save(weight(80.0), Seen("[0,\"2026-10-01T00:00:00.000Z\"]", now.epoch, now.units, now.lpaUnit, now.choices)) as Refused
+        assertEquals("Your record changed while this was open, so this was not saved. Close this and enter the value again.", refused.words)
+        assertEquals(0, disk.recordsWritten)
+    }
+
+    @Test
+    fun aMeasuresPageIsInTheUnitsChosen() = runBlocking {
+        val store = stage.store()
+        store.opened()
+        assertEquals(Saved, store.chooseUnits("weight", "conventional"))
+        val record = store.opened()
+        val read = checkNotNull(store.reader(record).measure(record.health.screen.myData.vitals.first { it.metric == "weight" }))
+        assertEquals("lbs", read.history.unit)
+    }
+
+    @Test
+    fun aChoiceOfUnitsThatCannotBeKeptIsNotShown() = runBlocking {
+        val store = stage.store()
+        val before = store.opened()
+        disk.choicesFail = true
+        assertEquals(NotSaved(), store.chooseUnits("weight", "conventional"))
+        assertSame(before, store.opened())
     }
 
     @Test

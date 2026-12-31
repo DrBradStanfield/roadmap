@@ -33,9 +33,10 @@ With no `HttpSender` given, as in the app today, every request is refused.
 (`StoreState`, changed only by `transition`). Its turns run one at a time in the order asked, in the store's own scope.
 A sheet keeps `OpenRecord.seen` from when it opened and hands it to `save` with its edit; the answer goes to that caller.
 `RecordFile.replace` takes the text the new one was made from and refuses when the file holds another, so any other
-writer, such as a cloud session, can share the file without a save being lost. A record that will not open is `Closed`:
-no event leaves that state. Compose's saved state is off for the whole app (`RoadmapApp`), because Android would keep it,
-with the names of open tests and guides, outside the app; anything that must outlive a screen goes in a ViewModel.
+writer can share the file without a save being lost; the cloud session's `phoneWrite` must pass the text its last
+`phoneRead` gave. A record that will not open is `Closed`, and only one that did not load is read again, when the app
+comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
+(`kept`); a draft that must outlive a screen goes in a ViewModel.
 
 ## The screens
 

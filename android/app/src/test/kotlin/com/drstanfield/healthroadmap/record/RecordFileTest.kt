@@ -128,8 +128,8 @@ class RecordFileTest {
         assertNull(nothing.text())
 
         val bad = disk().apply { files[RECORD] = byteArrayOf(0x7b, 0xff.toByte()) }
-        assertEquals("not saved: DidNotLoad", words(bad.file().replace(NEW, over = OLD)))
-        assertEquals("not saved: DidNotLoad", words(bad.file().create(NEW)))
+        assertEquals("not saved: Damaged", words(bad.file().replace(NEW, over = OLD)))
+        assertEquals("not saved: Damaged", words(bad.file().create(NEW)))
         assertEquals(listOf(0x7b, 0xff.toByte()), bad.files[RECORD]!!.toList())
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,9 +35,9 @@ import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 
 @Composable
-fun RoadmapApp(state: HealthState, tints: RowTints, open: (Page) -> Unit, back: () -> Unit) {
-    // Android keeps a screen's saved state outside the app, and Compose would name each open test and guide in it.
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides null) {
+fun RoadmapApp(state: HealthState, tints: RowTints, open: (Page) -> Unit, kept: SaveableStateRegistry? = null, back: () -> Unit) {
+    // Never Compose's own registry: Android keeps that one outside the app, and it would name each open test and guide.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             when (state) {
                 HealthState.Loading -> Waiting()

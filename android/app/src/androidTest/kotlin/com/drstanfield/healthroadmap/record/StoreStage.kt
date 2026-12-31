@@ -5,8 +5,10 @@ import android.system.OsConstants
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
+import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
+import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -48,6 +50,13 @@ internal class CountingDisk : Disk by PhoneDisk {
     /** No room for a record. The small files beside it still fit. */
     var isFull = false
     var folderSyncFails = false
+    var choicesFail = false
+
+    /** RecordFile answers for its own failures, so this makes one escape it, once a record is in place. */
+    var throwsAfterRecord = false
+
+    /** Another writer, just before a save takes the file's lock. */
+    var otherWriter: () -> Unit = {}
     var readFails = false
 
     override fun rename(from: File, to: File) {
@@ -55,7 +64,20 @@ internal class CountingDisk : Disk by PhoneDisk {
         if (to.name == "health-roadmap.json") recordsWritten++
     }
 
-    override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC) else PhoneDisk.create(file)
+    override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC)
+        else if (choicesFail && file.name == ".unit-choices.json.tmp") throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.create(file)
+
+    override fun lock(file: File): Closeable {
+        otherWriter()
+        val held = PhoneDisk.lock(file)
+        val before = recordsWritten
+        return Closeable {
+            held.close()
+            if (throwsAfterRecord && recordsWritten > before) throw IOException("after the record")
+        }
+    }
+
+    override fun isFull(error: Exception): Boolean = if (throwsAfterRecord) throw IllegalStateException("escapes") else PhoneDisk.isFull(error)
 
     override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder)
 

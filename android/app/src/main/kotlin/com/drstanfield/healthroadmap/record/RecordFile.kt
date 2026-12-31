@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.record
 
 import android.content.Context
 import com.drstanfield.healthroadmap.record.RecordResult.Absent
+import com.drstanfield.healthroadmap.record.RecordResult.Damaged
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
 import com.drstanfield.healthroadmap.record.RecordResult.NotSaved
 import com.drstanfield.healthroadmap.record.RecordResult.OnDisk
@@ -10,6 +11,7 @@ import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
 import java.io.File
+import java.nio.charset.CharacterCodingException
 import java.util.UUID
 
 /** Never a data class: its text would print the record. */
@@ -19,6 +21,9 @@ sealed interface RecordResult {
     class Record(val text: String) : OnDisk
 
     data object Absent : OnDisk
+
+    /** The bytes are there and are not text. */
+    data object Damaged : OnDisk
 
     data object DidNotLoad : OnDisk
 
@@ -92,6 +97,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     private fun read(file: File): OnDisk = try {
         disk.read(file)?.let { Record(it.decodeToString(throwOnInvalidSequence = true)) } ?: Absent
+    } catch (_: CharacterCodingException) {
+        Damaged
     } catch (_: Exception) {
         DidNotLoad
     }

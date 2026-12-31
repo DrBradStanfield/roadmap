@@ -23,6 +23,9 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     val state: StateFlow<HealthState> = shown.asStateFlow()
     val tints: RowTints = RowTints.read(application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() })
 
+    /** Scroll and open cards for the activity's next life. They stay in memory: Android's own saved state goes outside the app. */
+    var kept: Map<String, List<Any?>> = emptyMap()
+
     init {
         viewModelScope.launch {
             store.state.collect { next ->
@@ -34,6 +37,10 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     }
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }
+
+    fun resume() {
+        viewModelScope.launch { store.resume() }
+    }
 
     fun open(page: Page) {
         send(HealthEvent.Opened(page))

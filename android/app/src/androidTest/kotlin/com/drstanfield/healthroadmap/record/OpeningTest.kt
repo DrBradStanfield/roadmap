@@ -8,6 +8,7 @@ import com.drstanfield.healthroadmap.record.SaveResult.Saved
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.NoRecord
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import java.io.File
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
@@ -23,7 +24,7 @@ class OpeningTest {
     private val stage = StoreStage("OpeningTest")
     private val spoken = Locale.getDefault()
     private val zone = TimeZone.getDefault()
-    private val anySeen = Seen(0, "si", "nmol/L", emptyMap())
+    private val anySeen = Seen("", 0, "si", "nmol/L", emptyMap())
 
     @After
     fun leave() {
@@ -48,7 +49,8 @@ class OpeningTest {
     fun anEmptyFileIsKept() = keepsTheFile(ByteArray(0), Why.Damaged, "Your saved record could not be opened, so nothing will be saved over it.")
 
     @Test
-    fun badUtf8IsKept() = keepsTheFile(StoreStage.sample.encodeToByteArray() + 0xff.toByte(), Why.DidNotLoad, DID_NOT_LOAD)
+    fun badUtf8IsKept() = keepsTheFile(StoreStage.sample.encodeToByteArray() + 0xff.toByte(), Why.Damaged,
+        "Your saved record could not be opened, so nothing will be saved over it.")
 
     @Test
     fun aFileTheAppMayNotReadIsKept() = keepsTheFile(StoreStage.sample.encodeToByteArray(), Why.DidNotLoad, DID_NOT_LOAD, mode = 0)
@@ -64,6 +66,7 @@ class OpeningTest {
             assertEquals(words, (store.save(EngineEdit.Add("weight", 80.0, "2026-10-20"), anySeen) as Refused).words)
             assertEquals(words, (store.create() as Refused).words)
             assertEquals(words, (store.chooseUnits("weight", "conventional") as Refused).words)
+            store.resume()
             assertEquals(closed, store.settled())
         }
         val after = Os.stat(stage.record.path)
@@ -71,6 +74,54 @@ class OpeningTest {
         assertEquals(0, stage.disk.recordsWritten)
         Os.chmod(stage.record.path, 384)
         assertArrayEquals(bytes, stage.record.readBytes())
+    }
+
+    @Test
+    fun aFileThatDidNotLoadIsReadAgainWhenTheAppComesBack() = runBlocking {
+        stage.record.writeText(StoreStage.sample)
+        Os.chmod(stage.record.path, 0)
+        val store = stage.store()
+        assertEquals(Why.DidNotLoad, (store.settled() as Closed).why)
+        Os.chmod(stage.record.path, 384)
+        store.resume()
+        assertEquals(StoreStage.sample, store.opened().text)
+    }
+
+    @Test
+    fun anEngineThatThrowsClosesTheRecordUntilTheAppComesBack() = runBlocking {
+        stage.record.writeText(StoreStage.sample)
+        var opens = 0
+        val store = RecordStore(RecordFile(stage.folder)) { if (++opens == 1) throw IllegalStateException("no engine") else StoreStage.engine }
+        assertEquals(Why.DidNotLoad, (store.settled() as Closed).why)
+        store.resume()
+        assertEquals(StoreStage.sample, store.opened().text)
+    }
+
+    @Test
+    fun withNoDeviceIdTheEngineIsNotOpened() = runBlocking {
+        stage.disk.readFails = true
+        var opens = 0
+        val store = RecordStore(RecordFile(stage.folder, stage.disk)) { opens++; StoreStage.engine }
+        assertEquals(Why.DidNotLoad, (store.settled() as Closed).why)
+        assertEquals(0, opens)
+    }
+
+    @Test
+    fun whatAStoppedSaveLeftIsRemoved() = runBlocking {
+        stage.record.writeText(StoreStage.sample)
+        val stray = File(stage.folder, ".health-roadmap.json.tmp").apply { writeText("{") }
+        stage.store().opened()
+        assertFalse(stray.exists())
+    }
+
+    @Test
+    fun aRecordThatAppearsBeforeTheFirstOneIsWrittenIsKept() = runBlocking {
+        val store = stage.store()
+        assertEquals(NoRecord, store.settled())
+        stage.record.writeText(StoreStage.sample)
+        assertEquals(Saved, store.create())
+        assertEquals(StoreStage.sample, store.opened().text)
+        assertEquals(0, stage.disk.recordsWritten)
     }
 
     @Test
@@ -124,7 +175,8 @@ class OpeningTest {
             assertEquals(Saved, store.create())
             assertEquals(tag, units, units(stage.record.readText()))
             assertEquals(index + 1, stage.disk.recordsWritten)
-            assertEquals(NotSaved(), store.create())
+            assertEquals(Saved, store.create())
+            assertEquals(index + 1, stage.disk.recordsWritten)
             assertEquals(stage.record.readText(), store.opened().text)
             assertEquals(Saved, store.save(EngineEdit.Add("weight", 80.0, "2026-10-20"), store.opened().seen))
             stage.disk.recordsWritten--

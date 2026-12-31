@@ -1,11 +1,15 @@
 package com.drstanfield.healthroadmap
 
 import android.content.Intent
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.health.HealthState
+import com.drstanfield.healthroadmap.health.Load
+import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.health.pages
 import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
@@ -48,6 +52,31 @@ class AppStoreTest {
                 val health = store.opened().health
                 for (model in models) withTimeout(10_000) { model.state.first { (it as? HealthState.Shown)?.health === health } }
             }
+        }
+    }
+
+    @Test
+    fun anOpenPageShowsASave() = launch(sampleIntent).use { screen ->
+        val model = screen.ask { it.model }
+        fun values(state: HealthState) = ((state.pages.singleOrNull() as? Page.Measure)?.read as? Load.Shown)?.value?.history?.rows?.map { it.value }.orEmpty()
+        runBlocking<Unit> {
+            val record = model.store.opened()
+            withTimeout(10_000) { model.state.first { it is HealthState.Shown } }
+            screen.ask { model.open(Page.Measure(record.health.screen.myData.vitals.first { it.metric == "waist" })) }
+            withTimeout(10_000) { model.state.first { values(it).isNotEmpty() } }
+            model.store.save(EngineEdit.Add("waist", 77.0, "2026-09-02"), record.seen)
+            withTimeout(10_000) { model.state.first { state -> values(state).any { it.startsWith("77") } } }
+        }
+    }
+
+    @Test
+    fun theRecordIsDrawnAgainWhenTheAppComesBack() = launch(sampleIntent).use { screen ->
+        val store = screen.ask { it.model.store }
+        runBlocking<Unit> {
+            val before = store.opened()
+            screen.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
+            val after = withTimeout(10_000) { store.state.first { it is StoreState.Ready && it.record.health !== before.health } as StoreState.Ready }
+            assertEquals(before.text, after.record.text)
         }
     }
 
