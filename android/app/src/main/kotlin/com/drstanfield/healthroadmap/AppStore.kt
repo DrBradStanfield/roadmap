@@ -14,8 +14,8 @@ private val stores = mutableMapOf<Boolean, RecordStore>()
 fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
     val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     stores.getOrPut(sample && debug) {
-        val file = if (sample && debug) sampleFile(app) else RecordFile(app)
-        RecordStore(file) { EngineHost.open(app.assets) }
+        if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
+        else RecordStore(dropbox(app)) { EngineHost.open(app.assets, it) }
     }
 }
 

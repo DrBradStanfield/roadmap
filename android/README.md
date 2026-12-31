@@ -25,7 +25,7 @@ door to the answer Node gives for the same bundle (`android/scripts/engine-answe
 `EngineHost` owns one thread and one QuickJS context. `engine-host.js` loads first: it keeps JavaScript's callbacks under
 an id, because the library cannot pass a function to Kotlin, and turns bytes into the arrays it can pass. `EngineNatives`
 answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests without the Dropbox Inbox, and `EngineClient` types the doors.
-With no `HttpSender` given, as in the app today, every request is refused.
+The sample has no sender. The app’s Dropbox port refuses tokens without a matching provider on file.
 
 ## The record
 
@@ -41,7 +41,12 @@ comes back in front. Android's saved state goes outside the app, so Compose's is
 
 ## A connected cloud
 
-Nothing in the app connects one yet. `CloudFiles` is the engine's port to this phone's record and to the small `sync-` files beside it (`SyncFile`): the
+No screen starts a connection. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
+A draft keeps the session it saw. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
+the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt and
+refuses a connected cloud.
+
+`CloudFiles` is the engine's port to this phone's record and to the small `sync-` files beside it (`SyncFile`): the
 provider, the account, the first-connect mark, and the mark that a change waits. Each call takes `RecordFile`'s one lock and gives it back, so nothing holds it
 while the engine or the network works. There must be one `CloudFiles` for a folder, because it remembers the last read. A launch reads `link` first and calls
 `clearLeftovers` when no provider is on file. The rules of connecting and leaving are health-core's, stepped by `EngineClient.cloudStep`: keep each answer's

@@ -98,9 +98,8 @@ internal class DropboxSignIn(
         }
     }
 
-    suspend fun leave(): Unit = locked {
-        sealed.drop(SyncFile.ATTEMPT)
-        send(Left)
+    suspend fun leave(): Boolean = locked {
+        sealed.drop(SyncFile.ATTEMPT).also { send(Left) }
     }
 
     /** True when `address` ends the attempt on file. Any other changes nothing, whoever sent it. */

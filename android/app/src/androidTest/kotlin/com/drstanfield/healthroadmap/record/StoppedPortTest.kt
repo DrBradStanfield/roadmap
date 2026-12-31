@@ -1,7 +1,9 @@
 package com.drstanfield.healthroadmap.record
 
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
+import com.drstanfield.healthroadmap.cloud.SavedTokens
 import com.drstanfield.healthroadmap.cloud.SealedFiles
+import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.instrumentation
 import java.util.concurrent.TimeUnit
@@ -64,6 +66,28 @@ class StoppedPortTest {
             if (!connected) assertEquals(at, emptyList<String>(), place.folder.list().orEmpty().filter { "sync" in it } - "sync-attempt")
             connected
         }
+    }
+
+    @Test
+    fun aStoppedStoreEditWhileClosedNeverLosesItsMark() {
+        val old = StoreStage.sample
+        val landed = mutableListOf<Boolean>()
+        do {
+            place.reset()
+            val file = RecordFile(place.folder)
+            assertEquals(RecordResult.Saved, file.create(old))
+            val port = CloudFiles(file)
+            val tokens = DropboxTokens(SealedFiles(file, "StoppedSave"), { HttpReply.Unreached(-1009) })
+            assertEquals(Kept.YES, port.connect("dropbox", "made-up", firstConnect = false) {
+                tokens.keep(SavedTokens("test-token-good", "test-refresh-good", Long.MAX_VALUE))
+            })
+            assertTrue(context.startStopped(landed.size, StoppedSave.OFFLINE).await(60, TimeUnit.SECONDS))
+            val text = (file.read() as RecordResult.Record).text
+            landed += units(text) != units(old)
+            if (landed.last()) assertTrue(port.pending("get") > 0)
+        } while (!place.finished.exists())
+        assertEquals(landed.sorted(), landed)
+        assertTrue(landed.last() && landed.count { !it } > 15)
     }
 
     @Test

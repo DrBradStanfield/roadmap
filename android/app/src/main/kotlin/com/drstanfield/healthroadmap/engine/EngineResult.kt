@@ -27,7 +27,7 @@ fun <T, R> EngineResult<T>.map(change: (T) -> R): EngineResult<R> = when (this) 
 }
 
 sealed interface DoorAnswer {
-    data class Text(val text: String) : DoorAnswer
+    data class Text(val text: String, val order: Long) : DoorAnswer
     class Bytes(val bytes: ByteArray) : DoorAnswer
 }
 

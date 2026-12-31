@@ -9,6 +9,8 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.DropboxSignIn
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
 import com.drstanfield.healthroadmap.cloud.DropboxWeb
@@ -29,6 +31,7 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.OFFLINE) offline(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
         if (message.arg1 == StoppedSave.PORT) port(place, StoppingDisk(message.what))
@@ -72,6 +75,17 @@ class StoppedSaveService : Service() {
         die()
     }
 
+    private fun offline(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave")
+        val store = RecordStore(box) { EngineHost.open(assets, it) }
+        store.syncStatus.first { it.status == "problem" }
+        val seen = checkNotNull(store.open).seen
+        val next = if (seen.units == "si") "conventional" else "si"
+        disk.counting = true
+        if (store.save(EngineEdit.Units(next), seen) == SaveResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
     /** Only the erase's own steps count, once the store has opened the record. */
     private fun erase(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
         val store = RecordStore(RecordFile(place.folder, disk)) { EngineHost.open(assets) }
@@ -101,6 +115,7 @@ internal class StoppedSave(context: Context) {
         const val CONNECT = 3
         const val PORT = 4
         const val SIGN_IN = 5
+        const val OFFLINE = 6
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

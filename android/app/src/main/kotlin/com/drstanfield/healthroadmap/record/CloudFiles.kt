@@ -33,6 +33,7 @@ internal sealed interface WriteEvent {
     class Read(val found: OnDisk) : WriteEvent
     data object Used : WriteEvent
     data object Marked : WriteEvent
+    data object Clean : WriteEvent
     data object MarkFailed : WriteEvent
 }
 
@@ -42,7 +43,7 @@ internal fun transition(state: CloudWrite, event: WriteEvent): CloudWrite = when
         is CloudWrite.Blocked -> CloudWrite.Blocked(event.found)
     }
     WriteEvent.Used -> transition(state, WriteEvent.Read(DidNotLoad))
-    WriteEvent.Marked -> CloudWrite.Allowed(state.over)
+    WriteEvent.Marked, WriteEvent.Clean -> CloudWrite.Allowed(state.over)
     WriteEvent.MarkFailed -> CloudWrite.Blocked(state.over)
 }
 
@@ -94,9 +95,15 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
                     writeState = transition(writeState, if (keep(it)) WriteEvent.Marked else WriteEvent.MarkFailed)
                 }
             }
-            "clear-if:${found.generation}" -> if (found == Marker() || file.drop(SyncFile.PENDING)) Marker() else found
+            "get" -> if (found == Marker()) clean() else found
+            "clear-if:${found.generation}" -> if (found == Marker() || file.drop(SyncFile.PENDING)) clean() else found
             else -> found
         }.generation
+    }
+
+    private fun clean(): Marker {
+        writeState = transition(writeState, WriteEvent.Clean)
+        return Marker()
     }
 
     /** Only the account that owes the erase reads or changes it. */
@@ -114,10 +121,13 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
 
     fun link(): Link = file.holding {
         when (val provider = file.read(SyncFile.PROVIDER)) {
-            is Record -> if (provider.text.isEmpty()) Link.None else
-                Link.Connected(provider.text, text(SyncFile.ACCOUNT), firstConnect = text(SyncFile.FIRST_CONNECT) == provider.text)
-            DidNotLoad -> Link.DidNotLoad
-            else -> Link.None
+            is Record -> when (val first = file.read(SyncFile.FIRST_CONNECT)) {
+                DidNotLoad, RecordResult.Damaged -> Link.DidNotLoad
+                else -> if (provider.text.isEmpty()) Link.None else
+                    Link.Connected(provider.text, text(SyncFile.ACCOUNT), firstConnect = (first as? Record)?.text == provider.text)
+            }
+            DidNotLoad, RecordResult.Damaged -> Link.DidNotLoad
+            Absent -> Link.None
         }
     }
 
@@ -137,6 +147,19 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         return if (kept) Kept.YES else Kept.NO
     }
 
+    fun replace(text: String, over: String?): RecordResult = file.holding {
+        val before = marker()
+        val next = before.copy(generation = maxOf(highest, before.generation) + 1)
+        highest = next.generation
+        if (!keep(next)) return@holding NotSaved(file.read())
+        val result = if (over == null) file.create(text) else file.replace(text, over)
+        result.also {
+            if (it is NotSaved && pending("get") == next.generation) {
+                if (before.generation == 0) file.drop(SyncFile.PENDING) else keep(before)
+            }
+        }
+    }
+
     fun endFirstConnect(): Boolean = file.drop(SyncFile.FIRST_CONNECT)
 
     /**
@@ -144,7 +167,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      * Its attempt stays, because the browser can come back to an app that Android closed.
      */
     fun clearLeftovers() = file.holding {
-        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT).forEach { file.drop(it) }
+        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT - SyncFile.HISTORY).forEach { file.drop(it) }
     }
 
     private fun text(small: SyncFile): String? = (file.read(small) as? Record)?.text

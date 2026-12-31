@@ -44,6 +44,7 @@ sealed interface RecordResult {
 internal enum class SyncFile(val fileName: String) {
     PROVIDER("sync-provider"),
     ACCOUNT("sync-account"),
+    HISTORY("sync-history"),
 
     /** The provider's id until its first open lands. */
     FIRST_CONNECT("sync-first-connect"),

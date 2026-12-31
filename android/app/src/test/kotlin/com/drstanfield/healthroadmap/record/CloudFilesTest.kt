@@ -30,6 +30,22 @@ class CloudFilesTest {
     }
 
     @Test
+    fun aClosedEditRestoresTheEarlierMarkOnRefusalAndOutlivesAnEarlierClear() {
+        put(RECORD, OLD)
+        assertTrue(port.replace(NEW, NEW) is RecordResult.NotSaved)
+        assertEquals(0, port.pending("get"))
+        val earlier = port.pending("set")
+        assertTrue(port.replace(NEW, NEW) is RecordResult.NotSaved)
+        assertEquals(earlier, port.pending("get"))
+        disk.failing["write"] = 1
+        assertTrue(port.replace(NEW, OLD) is RecordResult.NotSaved)
+        assertEquals(OLD, held(RECORD))
+        assertEquals(Saved, port.replace(NEW, OLD))
+        assertTrue(port.pending("clear-if:$earlier") > earlier)
+        assertEquals(NEW, held(RECORD))
+    }
+
+    @Test
     fun aWriteLandsOnlyOverWhatTheLastReadFound() {
         put(RECORD, OLD)
         assertEquals(OLD, port.read())
@@ -135,7 +151,7 @@ class CloudFilesTest {
     }
 
     @Test
-    fun onlyASuccessfulMarkLiftsARefusal() {
+    fun aMarkOrACleanRecordLiftsARefusal() {
         val old = Record(OLD)
         val next = Record(NEW)
         val states = listOf(CloudWrite.Allowed(old), CloudWrite.Blocked(old))
@@ -144,6 +160,7 @@ class CloudFilesTest {
             WriteEvent.Read(next) to listOf(CloudWrite.Allowed(next), CloudWrite.Blocked(next)),
             WriteEvent.Used to listOf(CloudWrite.Allowed(used), CloudWrite.Blocked(used)),
             WriteEvent.MarkFailed to listOf(CloudWrite.Blocked(old), CloudWrite.Blocked(old)),
+            WriteEvent.Clean to listOf(CloudWrite.Allowed(old), CloudWrite.Allowed(old)),
             WriteEvent.Marked to listOf(CloudWrite.Allowed(old), CloudWrite.Allowed(old)),
         )
         for ((event, expected) in rows) {
@@ -164,6 +181,41 @@ class CloudFilesTest {
         assertEquals(OLD, held(RECORD))
         port.pending("set")
         port.read()
+        assertNull(port.write(NEW))
+    }
+
+    private fun failMark() {
+        put(RECORD, OLD)
+        port.read()
+        disk.full = true
+        disk.failing["create .sync-pending.tmp"] = 1
+        port.pending("set")
+        assertEquals(Reason.Other, port.write(NEW))
+        disk.full = false
+    }
+
+    @Test
+    fun aCloudSaveAfterAFullDiskLetsThePhoneCopyBeWrittenAgain() {
+        val pending = port.pending("set")
+        failMark()
+        assertEquals(pending, port.pending("get"))
+        assertEquals(pending, port.pending("clear-if:0"))
+        disk.failing["remove sync-pending"] = 1
+        assertEquals(pending, port.pending("clear-if:$pending"))
+        assertEquals(OLD, port.read())
+        assertEquals(Reason.Other, port.write(NEW))
+        assertEquals(0, port.pending("clear-if:$pending"))
+        assertEquals(Reason.Other, port.write(NEW))
+        assertEquals(OLD, port.read())
+        assertNull(port.write(NEW))
+        assertEquals(NEW, held(RECORD))
+    }
+
+    @Test
+    fun aCleanPhoneNeedsNoNewMarkAfterAFullDisk() {
+        failMark()
+        assertEquals(0, port.pending("get"))
+        assertEquals(OLD, port.read())
         assertNull(port.write(NEW))
     }
 
@@ -192,6 +244,15 @@ class CloudFilesTest {
         port.pending("clear-if:2")
         port.pending("set")
         assertEquals("", port.pendingErase(null, null))
+    }
+
+    @Test
+    fun anUnreadableFirstConnectMarkCannotBecomeAnUnguardedOpen() {
+        linked()
+        put("sync-first-connect", "dropbox")
+        disk.failing["read sync-first-connect"] = 1
+        assertEquals(Link.DidNotLoad, port.link())
+        assertTrue((port.link() as Link.Connected).firstConnect)
     }
 
     @Test
