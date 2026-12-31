@@ -214,12 +214,25 @@ const rows = (files: UploadFile[], age?: number, record = RECORD) => {
 };
 it('US-13 AC30: age boundaries, symptoms, collection day only and unclear cells', () => {
   for (const age of [undefined, 34, 76]) expect(rows([fit()], age)).toEqual([]);
-  for (const age of [35, 44, 45, 75]) expect(rows([fit()], age)[0]).toMatchObject({ day: DAY, screening: { checked: age >= 45, tail: ' Negative' } });
+  for (const age of [35, 44, 45, 75]) expect(rows([fit()], age)[0]).toMatchObject({ day: DAY, ready: true, screening: { checked: true, tail: ' Negative' } });
   expect(rows([fit('Negative', '')], 60)[0]).toMatchObject({ day: null, screening: { checked: false, disabled: true } });
   expect(rows([fit('Negative', DAY, {}, 'symptoms')], 60)[0]).toMatchObject({ screening: { checked: false }, line: expect.stringContaining('symptoms') });
   expect(rows([fit('Negative', DAY, { screening: true }, 'symptoms')], 60)[0].screening?.result?.value).toBe('');
   expect(rows([fit('borderline')], 60)).toEqual([{ fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', line: expect.stringContaining('screening questions') }]);
   expect(rows([fit('pending')], 60)).toEqual([]);
+});
+it('US-13 AC30: saving a FIT as the review first drew it updates colorectal screening at 38, as at 60', async () => {
+  for (const age of [38, 60]) {
+    const files = [fit()], drawn = rows(files, age).filter((row) => row.ready).map((row) => row.fileId);
+    const saved = await uploadSave({ ...saving(files), reviewedFits: drawn } as UploadState, RECORD, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {} }, { age });
+    expect(saved.ok && held(saved.commit(RECORD).file, 'colorectal'), `age ${age}`).toEqual(['fit_annual', DAY, 'normal']);
+  }
+});
+it("US-13 AC30: a lab's general advice about symptoms is not a reason the test was ordered", () => {
+  const advice = 'If you do not have any bowel symptoms, this result is reassuring. If you have ongoing symptoms such as bleeding, see your doctor.';
+  expect(rows([fit('Negative', DAY, {}, advice)], 60)[0]).toMatchObject({ ready: true, screening: { checked: true } });
+  expect(rows([fit('Negative', DAY, {}, advice)], 60)[0].line).toBeUndefined();
+  expect(rows([fit('Negative', DAY, {}, 'Rectal bleeding. ' + advice)], 60)[0]).toMatchObject({ ready: false, screening: { checked: false } });
 });
 it('US-13 AC30: stored and live gates protect all three answers and an agreed follow-up', async () => {
   for (const method of ['', 'fit_annual', 'not_yet_started', 'other', 'colonoscopy_10yr', 'unknown']) {

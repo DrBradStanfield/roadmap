@@ -114,6 +114,10 @@ function verdict(row: StoolTest) {
   return numeric(row, flag);
 }
 
+/** Labs print the same advice on every report ("If you have ongoing symptoms, see your doctor"). It is not why this test was ordered. */
+const advice = /\b(?:if|should|unless)\b.*\b(?:you|symptoms?)\b/i;
+const orderedFor = (symptoms: string) => (symptoms.match(/[^.;\n]+[.;]*/g) ?? []).filter(part => !advice.test(part)).join('').trim();
+
 export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
   const current = rows.filter(row => !row.previous);
   const kinds = current.map(identify);
@@ -125,6 +129,6 @@ export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
   if (!result) return { kind: 'unclear' };
   return {
     kind: 'clear', result, day: isCalendarDay(row.day) ? row.day : null,
-    printed: [row.result, row.result.includes(row.unit) ? '' : row.unit, row.flag].filter(Boolean).join(' '), symptoms: row.symptoms,
+    printed: [row.result, row.result.includes(row.unit) ? '' : row.unit, row.flag].filter(Boolean).join(' '), symptoms: orderedFor(row.symptoms),
   };
 }
