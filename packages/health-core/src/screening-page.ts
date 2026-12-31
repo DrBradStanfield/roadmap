@@ -3,7 +3,7 @@ import { aboutPage } from './library/links';
 import { keepsHistory, type ScreeningHistoryEntry } from './screening-history';
 import { ruleOf } from './screening-rules';
 import type { ScreeningTestId } from './roadmap-file';
-import { latestAndPast, testChoices, testLineParts } from './screening-test-sheet';
+import { latestAndPast, screeningResultQuestions, screeningResults, testChoices, testLineParts } from './screening-test-sheet';
 
 /** The question that opens each screening's guide. */
 export const SCREENING_GUIDES = {
@@ -29,6 +29,9 @@ export interface ScreeningPage {
   asked: string[];
   past: SheetTest[];
   methodQuestion?: string;
+  /** The form asks for this test, so one can be added. */
+  adds: boolean;
+  /** Also there for a test the form no longer asks about, with no methods, so that test can be corrected or removed. */
   tests?: NonNullable<ReturnType<typeof testChoices>>;
   /** The test on screen, sent back with each answer. */
   seen?: { method: string; date: string; result: string };
@@ -39,7 +42,7 @@ const keyOf = (field: FormField): string => (field.kind === 'measurement' ? fiel
 
 export function screeningPage(group: FormGroup, history: readonly ScreeningHistoryEntry[]): ScreeningPage {
   const { id, fields } = group;
-  const tests = testChoices(group) ?? undefined;
+  const offered = testChoices(group);
   const keeps = keepsHistory(id as ScreeningTestId);
   const [methodKey, dateKey, resultKey] = [keeps ? ruleOf(id as ScreeningTestId).choice.key : '', `${id}_last_date`, `${id}_result`];
   const field = (key: string) => fields.find((f) => keyOf(f) === key);
@@ -47,7 +50,7 @@ export function screeningPage(group: FormGroup, history: readonly ScreeningHisto
     const f = field(key);
     return f && 'value' in f ? f.value : '';
   };
-  const line = (e: ScreeningHistoryEntry) => testLineParts(e, tests?.methods.length ?? 0, true).map((part) => (part === e.date ? e.dateLabel : part)).join(' · ');
+  const line = (e: ScreeningHistoryEntry) => testLineParts(e, offered?.methods.length ?? 0, true).map((part) => (part === e.date ? e.dateLabel : part)).join(' · ');
   const test = (e: ScreeningHistoryEntry): SheetTest => ({ id: e.id ?? undefined, method: e.method, date: e.date, result: e.result || undefined });
 
   const seen = { method: value(methodKey), date: value(dateKey), result: value(resultKey) };
@@ -57,6 +60,8 @@ export function screeningPage(group: FormGroup, history: readonly ScreeningHisto
     ? { method: seen.method, date: seen.date, result: seen.result || undefined } : undefined;
   const latest = split.latest ? { ...test(split.latest), ...(field(dateKey) ? {} : { line: line(split.latest) }) } : formTest;
 
+  const kept = keeps && (latest || split.past.length)
+    ? { methods: [], results: screeningResults()[id as ScreeningTestId], resultQuestion: screeningResultQuestions()[id as ScreeningTestId] ?? '' } : undefined;
   const keys = fields.map(keyOf);
   const own = [methodKey, dateKey, resultKey];
   const followup = keys.filter((key) => key.startsWith(`${id}_followup_`));
@@ -64,12 +69,13 @@ export function screeningPage(group: FormGroup, history: readonly ScreeningHisto
   const question = SCREENING_GUIDES[id as keyof typeof SCREENING_GUIDES];
   return {
     latest,
-    shown: latest && field(dateKey) ? own.filter((key) => field(key) && (key !== methodKey || (tests?.methods.length ?? 0) > 1)) : [],
+    shown: latest && field(dateKey) ? own.filter((key) => field(key) && (key !== methodKey || (offered?.methods.length ?? 0) > 1)) : [],
     followup: latest ? followup : [],
     asked: latest ? keys.filter((key) => !own.includes(key) && !followup.includes(key)) : keys,
     past: split.past.map((e) => ({ ...test(e), line: line(e) })),
-    methodQuestion: tests && field(methodKey)?.label,
-    tests,
+    methodQuestion: offered ? field(methodKey)?.label : undefined,
+    adds: !!offered,
+    tests: offered ?? kept,
     seen: keeps ? seen : undefined,
     guide: guide && question ? { ...guide, label: question } : undefined,
   };

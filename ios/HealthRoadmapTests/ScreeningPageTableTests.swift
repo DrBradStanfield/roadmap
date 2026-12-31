@@ -5,7 +5,7 @@ import XCTest
 /// Where each question of a screening stands, as health-core's screening-page.ts sends it to Android.
 final class ScreeningPageTableTests: XCTestCase {
     // Check the Swift against each changed row before updating this pin.
-    static let tableSHA256 = "0fce6e6200c7826f37258c8e80c19b66623553582fbec96b665facb7cc57afae"
+    static let tableSHA256 = "0c4779a95253592eff11c028c2b081b7c90432f1ae1f70944ca9f6ef575b2fb4"
 
     private struct Row: Decodable {
         let name: String
@@ -35,8 +35,10 @@ final class ScreeningPageTableTests: XCTestCase {
             XCTAssertEqual(sheet.others.map(\.key), page.asked, name)
             let own = [record.methods.count > 1 ? record.methodField : nil, record.dateField, record.resultField].compactMap { $0?.key }
             XCTAssertEqual(sheet.latest != nil && record.dateField != nil ? own : [], page.shown, name)
-            XCTAssertEqual(record.latestLine(row.history) != nil, page.latest?.line != nil, name)
-            XCTAssertEqual(record.recordsTests, page.tests != nil, name)
+            XCTAssertEqual(record.latestLine(row.history), page.latest?.line, name)
+            XCTAssertEqual(sheet.past.map { record.line($0, dateFirst: true) }, page.past.map(\.line), name)
+            XCTAssertEqual(record.recordsTests, page.adds, name)
+            XCTAssertEqual(record.recordsTests || sheet.latest != nil || !sheet.past.isEmpty, page.tests != nil, name)
             XCTAssertEqual(pairs(record.methods), pairs(page.tests?.methods ?? []), name)
             XCTAssertEqual(record.recordsTests ? ScreeningRecord.question(record.methodField) : nil, page.methodQuestion, name)
             XCTAssertEqual(record.seen, page.seen, name)

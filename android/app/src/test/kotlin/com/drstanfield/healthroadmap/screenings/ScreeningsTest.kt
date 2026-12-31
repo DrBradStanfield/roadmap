@@ -60,7 +60,7 @@ class ScreeningsTest {
     private fun page(id: String, about: ScreeningSeen?) = Health(
         emptyHealth().screen,
         listOf(Line(Content.Screening(
-            HealthLayoutLine.Screening(id, "Title", suggestions = emptyList(), page = ScreeningPage(null, emptyList(), emptyList(), emptyList(), emptyList(), null, null, about, null)), FormGroup(id, "Title", emptyList(), emptyList()), emptyList(), null,
+            HealthLayoutLine.Screening(id, "Title", suggestions = emptyList(), page = ScreeningPage(null, emptyList(), emptyList(), emptyList(), emptyList(), null, false, null, about, null)), FormGroup(id, "Title", emptyList(), emptyList()), emptyList(), null,
         ), null, Part.WHOLE)),
     )
 
@@ -92,6 +92,7 @@ class ScreeningsTest {
             Triple(asking, Redrawn(page("breast", about)), idle to null),
             Triple(judged, Answered(field, EntryEvent.Continued(0)), answering to ScreeningsEffect.Ask(EntryEffect.SaveAnswer, answering.question)),
             Triple(judged, Answered(OpenField("colorectal", field.field, field.offered, about, seen), EntryEvent.Continued(0)), judged to null),
+            Triple(judged, Answered(field, FieldEvent.Cleared), answering to ScreeningsEffect.Ask(EntryEffect.SaveAnswer, answering.question.copy(text = ""))),
             Triple(answering, Closed, answering to null),
             Triple(answering, Redrawn(other), answering to null),
             Triple(answering, Answered(field, EntryEvent.Continued(0)), answering to null),
@@ -131,7 +132,7 @@ class ScreeningsTest {
     @Test
     fun clearingSavesAtOnceAndAnUnchangedPickAsksNothing() {
         assertEquals(question to null, question.on(FieldEvent.TextChanged("2027-01")))
-        assertEquals(FieldQuestion(field, "", Turn(1, Entry.Saving)) to EntryEffect.SaveAnswer, question.on(FieldEvent.Cleared))
+        assertEquals(answering.question to EntryEffect.SaveAnswer, question.on(FieldEvent.Cleared))
         assertEquals(answering.question to null, answering.question.on(FieldEvent.Cleared))
     }
 

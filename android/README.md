@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, a screening's page and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 

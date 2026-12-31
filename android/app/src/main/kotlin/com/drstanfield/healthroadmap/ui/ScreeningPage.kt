@@ -61,9 +61,10 @@ fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, ti
     val asked = @Composable { keys: List<String> ->
         for (key in keys) group.fields.find { it.key == key }?.let { QuestionRow(it, page, sheet, health, tints, controls, open) }
     }
-    // Null where this screening keeps no tests of its own, or its form does not ask for one.
-    val test: ((SheetTest?) -> Unit)? = sheet.tests?.let { choices ->
-        { editing -> page.seen?.let { controls.send(ScreeningsEvent.TestOpened(OpenTest(line.id, sheet.methodQuestion, choices, health.screen.myData.months.past.reversed(), editing, it))) } }
+    val test = { editing: SheetTest? ->
+        val choices = sheet.tests
+        val seen = page.seen
+        if (choices != null && seen != null) controls.send(ScreeningsEvent.TestOpened(OpenTest(line.id, sheet.methodQuestion, choices, health.screen.myData.months.past.reversed(), editing, seen)))
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
         line.due?.let { Quiet(it, Modifier.padding(horizontal = 16.dp)) }
@@ -74,17 +75,14 @@ fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, ti
                 latest.line?.let { Text(it, Modifier.padding(16.dp, 13.dp), style = MaterialTheme.typography.bodyLarge) }
                 for (field in sheet.shown.mapNotNull { key -> group.fields.find { it.key == key } }) field.answer(dates)?.let { Beside(field.label, it) }
                 asked(sheet.followup)
-                test?.let { TextButton({ it(latest) }, Modifier.padding(horizontal = 4.dp), ready, contentPadding = PaddingValues(12.dp)) { Text(words.edit, style = MaterialTheme.typography.bodyLarge) } }
+                TextButton({ test(latest) }, Modifier.padding(horizontal = 4.dp), ready, contentPadding = PaddingValues(12.dp)) { Text(words.edit, style = MaterialTheme.typography.bodyLarge) }
             }
         }
-        test?.let { MainButton(words.addTest, ready) { it(null) } }
+        if (sheet.adds) MainButton(words.addTest, ready) { test(null) }
         if (sheet.past.isNotEmpty()) {
             Card {
                 CardLabel(words.past)
-                for (past in sheet.past) {
-                    if (test == null) Text(past.line.orEmpty(), Modifier.padding(16.dp, 13.dp), style = MaterialTheme.typography.bodyLarge)
-                    else OpensPage(past.line.orEmpty(), ready = ready) { test(past) }
-                }
+                for (past in sheet.past) OpensPage(past.line.orEmpty(), ready = ready) { test(past) }
             }
         }
         if (group.notes.isNotEmpty() || sheet.asked.isNotEmpty()) {
