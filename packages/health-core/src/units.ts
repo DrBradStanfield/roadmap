@@ -352,6 +352,9 @@ export const EGFR_THRESHOLDS = {
   severelyDecreased: 15, // G4
 } as const;
 
+/** mmol/L. Dr Brad's rule (2026-12-31): from here up the plan gives no potassium advice. */
+export const HIGH_POTASSIUM = 5.5;
+
 /** g/L */
 export const APOB_THRESHOLDS = {
   borderline: 50 / APOB_FACTOR,
