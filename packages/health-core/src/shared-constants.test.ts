@@ -306,3 +306,24 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     });
   });
 });
+
+it('US-84: the shared chat table matches the phone request and refusal words', () => {
+  const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const client = swiftSource('Chat/ChatClient.swift');
+  const keys = /static let contextKeys: Set<String> = \[([^\]]+)\]/.exec(client)![1];
+  expect(table.keys).toEqual([...keys.matchAll(/"(\w+)"/g)].map(m => m[1]));
+  expect(table.historyMessages).toBe(MAX_HISTORY_MESSAGES);
+  expect(client).toContain('maxContextBytes = 512 * 1024');
+  expect(table.contextBytes).toBe(512 * 1024);
+  const routes = readCode(join(__dirname, '../../../app/lib/app-routes.server.ts'));
+  expect(routes).toContain('export const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;');
+  expect(table.bodyBytes).toBe(2 * 1024 * 1024);
+  const gate = readCode(join(__dirname, '../../../app/lib/app-gate.server.ts'));
+  const unsigned = /const unauthorized = .*?refuse\(401, reason, '([^']+)'/.exec(gate)![1];
+  expect(table.words.NewKeyNextTap).toBe(unsigned + ' Please try again.');
+  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
+    swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
+  for (const [key, sentence] of Object.entries(table.words)) {
+    if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
+  }
+});

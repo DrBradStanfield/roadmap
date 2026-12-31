@@ -113,6 +113,10 @@ val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
 }
+val chatConstants = tasks.register<CopyAsset>("chatConstants") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/shared-chat.json")
+    asset = "shared-chat.json"
+}
 val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
     repo = rootDir.parentFile
     sources.from(
@@ -129,6 +133,7 @@ androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(chatConstants, CopyAsset::folder)
         if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
     }
@@ -139,6 +144,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.quickjs)
     implementation(libs.serialization.json)
 
