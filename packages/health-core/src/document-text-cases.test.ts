@@ -16,7 +16,7 @@ const INLINE = [
   '', 'Plain words.', '**Patient:** Sample Person\n**Date:** 2026-01-15', 'See [the clinic](https://example.test/x) and **bold**',
   '*slanted* and _slanted_', '__bold__ then ***both***', '**bold with *slanted* inside**', '*slanted with **bold** inside*',
   'Take `one_tablet` daily', '~~crossed out~~ kept', '2 * 3 * 4', 'snake_case_name and a_b', '5 < 6 and <3.0', '**not closed', 'a ** b ** c',
-  '\\*not slanted\\*', '[**bold link**](https://example.test)', '[no address]', 'Result: 2.4 mmol/L (range 0-3)', '**A** and **B**', '100%* of target',
+  '\\*not slanted\\*', '**[bold link](https://example.test)**', '[no address]', 'Result: 2.4 mmol/L (range 0-3)', '**A** and **B**', '100%* of target',
 ];
 const TABLES = [
   [], [['Test', 'Result']], [['Test', 'Result', 'Range'], ['LDL cholesterol', '2.4 mmol/L', '<3.0'], ['HDL', '1.3']],
