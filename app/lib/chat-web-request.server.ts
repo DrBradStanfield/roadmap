@@ -24,6 +24,7 @@ export async function readChatBody(request: Request, app: boolean): Promise<Resp
   if ((body.conversationId != null || request.method === 'DELETE') && !validConversationId(body.conversationId)) {
     return Response.json({ success: false, error: 'Invalid conversationId' }, { status: 400 });
   }
+  if (typeof body.sessionToken !== 'string') body.sessionToken = null;
   return { body };
 }
 

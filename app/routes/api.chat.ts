@@ -105,7 +105,7 @@ async function chatAction(request: Request, app: boolean) {
     if (parsed instanceof Response) return parsed;
     const { body } = parsed;
     if (!app && request.method === 'POST' && body.read === true) {
-      return await readHistory(request, body.conversationId ?? null, body.sessionToken ?? null, body.localFirst === true);
+      return await readHistory(request, body.conversationId ?? null, body.sessionToken, body.localFirst === true);
     }
 
     if (process.env.CHAT_ENABLED === 'false') {
