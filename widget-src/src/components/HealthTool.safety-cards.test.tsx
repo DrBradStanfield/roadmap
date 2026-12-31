@@ -105,8 +105,41 @@ it('US-73 AC31 stops once before the parent layout effect, even after a remount'
   page.rerender(<Page visible/>);
   page.unmount();
   render(<Page visible/>);
-  expect(calls).toEqual(['stop', 'layout', 'layout']);
-  expect(clarity.mock.calls).toEqual([['stop']]);
+  expect(calls).toEqual(['stop', 'start', 'stop', 'layout', 'layout']);
+  // The start in the middle only leaves Clarity a config that sends, loads and stores nothing.
+  expect(clarity.mock.calls[1]).toEqual(['start',
+    { upload: expect.any(Function), report: null, modules: [], track: false, includeSubdomains: false }]);
+});
+
+/** As clarity-js 0.8.78 does: it keeps its config through a stop, a Back restarts it, and so does a move after an idle spell. */
+function restartingClarity() {
+  const sent: string[] = [];
+  let on = false;
+  let config = { upload: (page: string) => { sent.push(page); } };
+  const start = (next = {}) => {
+    if (on) return;
+    on = true;
+    config = { ...config, ...next };
+    config.upload(document.body.innerHTML);
+  };
+  const stop = () => { on = false; };
+  window.addEventListener('pageshow', (event) => { if (event.persisted) start(); });
+  vi.stubGlobal('clarity', (command: string, next?: object) => { if (command === 'start') start(next); else stop(); });
+  start();
+  return { sent, idle: () => { stop(); document.addEventListener('mousemove', () => start(), { once: true }); } };
+}
+const back = () => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+
+it.each([true, false])('US-73 AC31 a recorder that restarts itself on Back or after an idle spell never sends a card (card shown: %s)', (shown) => {
+  const { sent, idle } = restartingClarity();
+  idle();
+  const { container } = render(<SafetyCards cards={shown ? [card] : []}/>);
+  document.dispatchEvent(new Event('mousemove'));
+  (window as unknown as { clarity: (command: string) => void }).clarity('stop');
+  back();
+  expect(container.querySelector('.mh-lead') !== null).toBe(shown);
+  expect(sent).toHaveLength(shown ? 1 : 3);
+  expect(sent.join()).not.toContain('mh-lead');
 });
 
 it.each([false, true])('US-73 AC31 blocks a late start with a pending loader %s', (pending) => {
