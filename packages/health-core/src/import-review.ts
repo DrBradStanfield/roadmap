@@ -17,9 +17,7 @@ import type { MetricType } from './units';
 
 export interface ImportFile {
   result: Pick<UnifiedExtractionResult, 'classification'> & Partial<Pick<UnifiedExtractionResult, 'values' | 'additionalValues' | 'refusedValues' | 'unreadValues' | 'droppedValueCount' | 'document'>>;
-  /** Rows offered to Save by ref, built by `importRow`. An absent ref is not sent. */
   rows: Readonly<Record<string, BulkRow>>;
-  /** Effective day by ref for unsent values; null while undated. */
   days: Readonly<Record<string, string | null>>;
   /** Unsent values preview with their edit, never a Replace. They have no slot yet. */
   options?: Readonly<Record<string, ImportOptions>>;

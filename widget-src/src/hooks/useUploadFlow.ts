@@ -20,6 +20,7 @@ import { isDocx, isZip } from '../lib/file-kinds';
 import { runEffect, type UploadPort } from '../lib/upload-effects';
 import { emptyHeld, hasResults, heldNotices, MAX_FILES, NO_FILES_TEXT, phaseOf, pickedFiles, pickNotices, progressOf, readErrorOf, readOutcome, refusedForKey, type Held } from '../lib/upload-read';
 import { sharedSave } from '../lib/upload-shared-save';
+import { useUnfinished } from '../lib/unfinished';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { fitRows } from '@roadmap/health-core/upload-plan';
 import { getShownErase, recordFileSync } from '../lib/roadmap-data';
@@ -218,6 +219,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `files` and the pick's held data are what change them
   const { notices } = useMemo(() => (reading ? NO_READ : readOutcome(upload, pickHeld)), [files, pickHeld, reading]);
   const phase = phaseOf(upload);
+  useUnfinished(() => !['picking', 'readFailed', 'done'].includes(phaseOf(live.current)));
 
   const cancel = useCallback(() => {
     const s = live.current;
@@ -231,8 +233,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     const s = live.current;
     if ('inbox' in s && s.inbox) {
       if (s.phase === 'saving') return;
-      reviewWindow.finish?.(s.phase === 'done' ? { type: 'saved', outcome: s.outcome } : 'closed');
-      delete reviewWindow.finish;
+      held.current.finish?.(s.phase === 'done' ? { type: 'saved', outcome: s.outcome } : 'closed');
       send({ type: 'discard' });
     }
     const shown = phaseOf(live.current);
@@ -245,8 +246,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
 
   const discard = useCallback(() => {
     if (live.current.phase === 'saving') return;
-    if ('inbox' in live.current && live.current.inbox) reviewWindow.finish?.('declined');
-    delete reviewWindow.finish;
+    if ('inbox' in live.current && live.current.inbox) held.current.finish?.('declined');
     send({ type: 'discard' });
     setSkipArchive(false);
     onClose();
@@ -277,20 +277,18 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     reviewWindow.open = (event, originals, end) => {
       if (!open && live.current.phase !== 'choosing') show(); // the upload already under way, hidden until now
       if (open || live.current.phase !== 'choosing') return false;
-      const originalsHeld = emptyHeld(live.current.run + 1);
+      const originalsHeld: Held = { ...emptyHeld(live.current.run + 1), finish: end };
       for (const f of event.files) {
         const original = originals[f.id];
         if (original) originalsHeld.files.set(f.id, { file: originalFile(f.name, original) });
       }
       held.current = originalsHeld;
-      reviewWindow.finish = end;
       send(event);
       show();
       return true;
     };
     reviewWindow.discard = () => {
       if (!('inbox' in live.current && live.current.inbox)) return;
-      delete reviewWindow.finish;
       send({ type: 'discard' });
       onClose();
     };

@@ -5,7 +5,7 @@ import { projectFormInputs } from '@roadmap/health-core/record-draft';
 import { useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { knownMinorOf } from '@roadmap/health-core/calc-basic';
 import { birthKept, validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
-import { labEgfrOf } from '@roadmap/health-core/plan';
+import { highPotassiumOf, labEgfrOf } from '@roadmap/health-core/plan';
 import { planInputsFrom } from '@roadmap/health-core/plan-inputs';
 import { planMeasures } from '@roadmap/health-core/plan-measures';
 import { screeningAge } from '@roadmap/health-core/screening-rules';
@@ -114,8 +114,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const labEgfr = useMemo(() => labEgfrOf(labValueHistory), [labValueHistory]);
   // Keep grid drafts and unconfirmed chat waist or pressure out of the plan and chat.
   const { effectiveInputs, planInputs } = useMemo(
-    () => projectFormInputs(inputs, previousMeasurements, labEgfr, new Date()),
-    [inputs, previousMeasurements, labEgfr],
+    () => projectFormInputs(inputs, previousMeasurements, labEgfr, new Date(), highPotassiumOf(labValueHistory)),
+    [inputs, previousMeasurements, labEgfr, labValueHistory],
   );
 
   const formStage = useMemo(

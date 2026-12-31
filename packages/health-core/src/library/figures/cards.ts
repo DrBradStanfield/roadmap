@@ -13,7 +13,6 @@ export interface FigureMark {
 /** A suggestion card's drawing, its legend and its steps, one per segment of the scene. */
 export interface CardFigure {
   readonly figure: LibraryFigure;
-  /** What a screen reader calls the legend. */
   readonly legendLabel: string;
   readonly legend: readonly FigureMark[];
   readonly steps: readonly string[];

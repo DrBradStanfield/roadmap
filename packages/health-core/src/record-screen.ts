@@ -1,3 +1,4 @@
+import { healthLayout, type HealthLayout } from './health-layout';
 import { rawDose } from './mappings';
 import { recordPlanWithKidney, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
@@ -128,7 +129,7 @@ export function assembleRecordScreen<Documents>(
     if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
     // Validate height before deriving labs, then cache labs on saved for drafts.
-    const { plan, eGFR } = recordPlanParts(file, nowIso, choices, derived);
+    const { plan, eGFR, highPotassium } = recordPlanParts(file, nowIso, choices, derived);
     current = plan;
     if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
@@ -140,7 +141,7 @@ export function assembleRecordScreen<Documents>(
       ? plan.suggestions
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const suggestions = sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions));
-    menu = productMenu?.(suggestions, plan.measures, { eGFR, potassiumMedicine: potassiumRaisingMedicineRecorded(file, nowIso) }) ?? supplementMenu(suggestions);
+    menu = productMenu?.(suggestions, plan.measures, { eGFR, highPotassium, potassiumMedicine: potassiumRaisingMedicineRecorded(file, nowIso) }) ?? supplementMenu(suggestions);
     view = { sections, tiles, screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {
     view = { error: String(error), planError: error instanceof RecordPlanError };
@@ -164,9 +165,21 @@ export function assembleRecordScreen<Documents>(
 }
 
 export function buildRecordScreen<Documents>(
-  file: RoadmapFile, nowIso: string, choices: UnitChoices, options: RecordScreenOptions<Documents>,
-) {
-  return assembleRecordScreen(prepareRecordScreen(file, nowIso, choices, options), undefined, options);
+  file: RoadmapFile, nowIso: string, choices: UnitChoices, options: RecordScreenOptions<Documents> & { includeLayout?: boolean },
+): RecordScreen<Documents> {
+  const screen = assembleRecordScreen(prepareRecordScreen(file, nowIso, choices, options), undefined, options);
+  if (options.includeLayout === true) {
+    try {
+      return { ...screen, ...healthLayout(screen, file, nowIso, options.idOf) };
+    } catch {
+      // The client can still draw the original screen.
+    }
+  }
+  return screen;
 }
 
-export type RecordScreen<Documents> = ReturnType<typeof buildRecordScreen<Documents>>;
+export type AssembledScreen<Documents> = ReturnType<typeof assembleRecordScreen<Documents>>;
+export type RecordScreen<Documents> = AssembledScreen<Documents> & {
+  layout?: HealthLayout;
+  myData: { whtr?: import('./record-rows').MyDataRow };
+};

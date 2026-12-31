@@ -36,7 +36,7 @@ export const IPHONE_INPUTS = {
   appleHealth: ['apple-health-erase.ts', 'apple-health-file.ts'],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
   cloud: [
-    'adapter.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
+    'adapter.ts', 'cloud-leave.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
     'dropbox-request.ts', 'dropbox-rest.ts', 'erase-held.ts', 'erase-identity.ts', 'erase-outcome.ts', 'erase.ts', 'live-refresh.ts',
     'migrate.ts', 'record-host.ts', 'record-session-content.ts', 'record-session-erase.ts',
     'record-session-mirror.ts', 'record-session.ts', 'record-transfer.ts', 'refresh-pause.ts',
@@ -60,7 +60,7 @@ export const IPHONE_INPUTS = {
   ],
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout and the rows built from the plan, the US product overlay, reminder words. */
   myHealth: [
-    'bulk-row-target.ts', 'lab-series.ts', 'pressure-halves.ts', 'printed-range.ts',
+    'bulk-row-target.ts', 'lab-series.ts', 'pressure-box-wait.ts', 'pressure-halves.ts', 'printed-range.ts',
     'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts', 'record-remove.ts',
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'chart-state.ts', 'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
@@ -71,7 +71,7 @@ export const IPHONE_INPUTS = {
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts', 'record-medicine-sheet.ts',
     ...RECORD_SCREEN_INPUTS,
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
-    'state-edits.ts', 'stool-test.ts', 'supplement-dose.ts', 'supplement-list.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
+    'state-edits.ts', 'stool-test.ts', 'supplement-dose.ts', 'supplement-list.ts', 'supplement-sheet.ts', 'typed-number.ts', 'typed-profile.ts', 'types.ts',
     'us-product-cards.ts', 'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],
 };

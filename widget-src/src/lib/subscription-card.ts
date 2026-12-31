@@ -1,6 +1,10 @@
 // The one-use token lasts 10 minutes, bound to this customer and subscription as shown.
 // Keep it in memory for this tab only. Never write it to chat history or sync it to other tabs.
+import { timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { PROXY_PATH, parseJsonResponse } from './server-api';
+
+// Our server gives the store 30 s, so its own answer comes first.
+const CONFIRM_MS = 45_000;
 
 export type SubscriptionCardAction = 'pause' | 'skip' | 'cancel';
 
@@ -39,11 +43,13 @@ export function readSubscriptionCard(value: unknown): SubscriptionCard | null {
 }
 
 export async function confirmSubscriptionChange(card: SubscriptionCard): Promise<SubscriptionResult> {
+  const deadline = timeoutDeadline(CONFIRM_MS);
   try {
     const response = await fetch(`${PROXY_PATH}/api/subscription-action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: card.token, ...(card.reason ? { reason: card.reason } : {}) }),
+      signal: deadline.signal,
     });
     const data = await parseJsonResponse<{ status?: string; code?: string; newDate?: string }>(response).catch(() => null);
     const status = data?.status;
@@ -53,6 +59,8 @@ export async function confirmSubscriptionChange(card: SubscriptionCard): Promise
     return { status: 'unconfirmed' };
   } catch {
     return { status: 'unconfirmed' };
+  } finally {
+    deadline.clear();
   }
 }
 

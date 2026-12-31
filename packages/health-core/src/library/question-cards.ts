@@ -39,8 +39,7 @@ export function cardsAboveQuestions(cards: readonly Pick<TopicCard, 'category' |
   return anchor >= 0 ? anchor + 1 : cards.length;
 }
 
-// Return plan cards in engine order, or none without a plan.
-// Pass knownMinorOf the record's birth data as minor. Known minors get protein alone.
+// Pass knownMinorOf for the record's birth data. Known minors get protein alone.
 export function placeQuestionCards(
   topicCards: (topic: QuestionCard['topic']) => readonly Pick<TopicCard, 'category' | 'suggestions'>[],
   minor: boolean,

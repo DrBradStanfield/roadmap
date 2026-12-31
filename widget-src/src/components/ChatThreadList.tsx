@@ -52,7 +52,7 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
         {why && <div className="chat-error" role="alert">{NOT_DELETED[why]}</div>}
         </Fragment>
       ); })}
-      {list !== 'failed' && conversations.length === 0 && (
+      {list === 'read' && conversations.length === 0 && (
         <div className="chat-thread-empty">No conversations yet</div>
       )}
       {SHOPIFY_SURFACE && list !== 'failed' && conversations.length > 0 && <div className="chat-thread-empty">{COPY_KEPT}</div>}

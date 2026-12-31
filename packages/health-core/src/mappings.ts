@@ -98,9 +98,9 @@ export interface ApiMeasurement {
 export interface ApiMedication {
   id: string;
   medicationKey: string;
-  drugName: string;           // e.g., 'atorvastatin', 'yes', 'not_yet'
-  doseValue: number | null;   // null for non-drug fields
-  doseUnit: string | null;    // null for non-drug fields
+  drugName: string;
+  doseValue: number | null;
+  doseUnit: string | null;
   updatedAt: string;
 }
 
@@ -196,7 +196,6 @@ export interface ApiProfile {
   firstName: string | null;
   lastName: string | null;
   height: number | null;
-  // Absent or null when unanswered.
   alcohol?: AlcoholAnswer | null;
 }
 

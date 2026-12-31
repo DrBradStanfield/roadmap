@@ -237,7 +237,7 @@ export interface RoadmapFile {
   screeningHistory: FileScreeningTest[];
   // Measurement and lab corrections add a row and mark the prior row entered-in-error.
   labValues: FileLabValue[];
-  documents: FileDocument[];                // bytes in documents/
+  documents: FileDocument[];
   reminderPreferences: FileReminderPreference[]; // keyed by category
   recommendationSnapshots: RecommendationSnapshot[];
   reminderOptIn?: FileReminderOptIn;

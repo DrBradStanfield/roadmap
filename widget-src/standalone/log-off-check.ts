@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { currentCloudProof } from '../src/lib/roadmap-data';
 import { logOffId, ownLogOffHasBegun } from '../src/lib/storage';
+import { hasUnfinished } from '../src/lib/unfinished';
 import type { Unconfirmed } from '../src/storage/cloud-proof';
 
-type Check = { kind: 'idle' } | { kind: 'checking' } | ({ kind: 'asking' } & Unconfirmed);
+type Check = { kind: 'idle' } | { kind: 'checking' } | ({ kind: 'asking'; unfinished: boolean } & Unconfirmed);
 const IDLE: Check = { kind: 'idle' };
 const UNKNOWN: Unconfirmed = { erase: false, changes: true };
 
@@ -28,7 +29,8 @@ export function useLogOffCheck(crashed: boolean, logOff: () => void) {
     const lacks = !proof ? UNKNOWN : crashed ? proof.unread() : await proof.take();
     if (mine !== attempt.current) return;
     if (logOffId() !== id) return setCheck(IDLE); // another tab logged off, and may have signed in again
-    if (lacks) return setCheck({ kind: 'asking', ...lacks });
+    const unfinished = hasUnfinished();
+    if (lacks || unfinished) return setCheck({ kind: 'asking', erase: false, changes: false, ...lacks, unfinished });
     go();
   };
   // The second click of a double click on "Log off" never answers the question it opened.

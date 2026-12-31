@@ -6,7 +6,6 @@ export const ALCOHOL_OPTIONS: ReadonlyArray<{ value: AlcoholAnswer; label: strin
   { value: 'drinks', label: 'I drink' },
 ];
 
-/** Choosing this in About you clears the answer. */
 export const ALCOHOL_UNANSWERED = 'Not answered';
 
 export const ALCOHOL_DISMISS = 'Dismiss';

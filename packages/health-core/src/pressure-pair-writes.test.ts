@@ -61,7 +61,7 @@ describe('US-02 AC16: one half alone', () => {
 
   it('correcting one half of a pair is allowed: the day still holds two', () => {
     const result = correctValue(withRows(['s', 'systolic_bp', 120], ['d', 'diastolic_bp', 80]), { id: 's', newValue: 125, now: NOW });
-    expect(result.ok && bp(result.file)).toEqual([['diastolic_bp', 80, DAY], ['systolic_bp', 125, DAY]]);
+    expect(result.ok && bp(result.file)).toEqual([['systolic_bp', 125, DAY], ['diastolic_bp', 80, DAY]]);
   });
 
   it('correcting a lone half saved before the rule is allowed: the day is no worse', () => {
@@ -115,7 +115,7 @@ describe('US-02 AC16: a batch (uploads, the connector\'s import commit)', () => 
     const completed = bulkAppendValues(withRows(['s', 'systolic_bp', 120]), [row('diastolic_bp', 80)], NOW);
     expect(bp(completed.file)).toEqual([['systolic_bp', 120, DAY], ['diastolic_bp', 80, DAY]]);
     const corrected = bulkAppendValues(withRows(['s', 'systolic_bp', 120], ['d', 'diastolic_bp', 80]), [row('systolic_bp', 125, DAY, { correctsId: 's' })], NOW);
-    expect(bp(corrected.file)).toEqual([['diastolic_bp', 80, DAY], ['systolic_bp', 125, DAY]]);
+    expect(bp(corrected.file)).toEqual([['systolic_bp', 125, DAY], ['diastolic_bp', 80, DAY]]);
   });
 });
 

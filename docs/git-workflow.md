@@ -187,7 +187,7 @@ the same day.
 
 - **Small self-contained items the owner delegates** (tooling, workflow files, reviews) go to fresh subagents spawned
   from the owner thread, each in its own worktree, briefed with docs/delegated-work.md. Whether to delegate at all is
-  the main session's call (CLAUDE.md, Who Does the Work).
+  the main session's call (CLAUDE.md, Who builds and who reviews).
 - **A deep multi-step series** stays with its builder thread until the series ends. That thread then writes a
   handover (open leads, unmerged branches, what it learned that is not in the ledger), cleans its worktrees and
   closes.

@@ -93,6 +93,7 @@ export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dul
 
 /** Shared screen reads used by the iPhone in addition to the record plan itself. */
 export const RECORD_SCREEN_INPUTS = [
+  'health-layout.ts', 'plan-card-words.ts', 'screening-row.ts',
   'record-derived-rows.ts', 'record-display-units.ts', 'record-documents.ts',
   'potassium-medicines.ts', 'record-forms.ts', 'record-plan-rows.ts', 'record-pressure-history.ts',
   'record-rows.ts', 'record-screen.ts', 'record-screening-history.ts', 'record-tiles.ts',

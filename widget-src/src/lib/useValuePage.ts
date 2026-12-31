@@ -1,6 +1,7 @@
 import type { LibraryPageId } from '@roadmap/health-core/library/types';
 import { useEffect, useReducer, useRef, type RefObject } from 'react';
 import { DRAFTS_CLEARED_EVENT } from './storage';
+import { useUnfinished } from './unfinished';
 import { useLiveRegion } from '../components/MatrixSavedCells';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 import type { Send } from '../components/RecordSheets';
@@ -41,7 +42,7 @@ export const isPageDrop = (event: PopStateEvent) => droppedEntries.has(event);
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>,
   sendSheet: Send, shownErase?: string) {
   const [view, send] = useReducer(transition, ROWS);
-  // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
+  // A chat reveal closes the value page; only a filled grid cell opens the table.
   const { revealing, reading, page: pageShown, table: tableShown } = shown(view, revealCell);
   const open = view.kind === 'rows' ? null : view;
   const level = depth(view);
@@ -57,6 +58,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   };
   /** Written by the open page's form as it renders, while it holds typed, unsaved input. */
   const pageDirty = useRef(false);
+  useUnfinished(() => pageDirty.current);
   const mayLeave = () => !pageDirty.current || window.confirm(LEAVE_UNSAVED);
 
   // `from` is the row pressed: WebKit does not focus a button on a tap, so the active element is stale.
