@@ -1,6 +1,6 @@
 // The record plan shows none of these but the card that asks for a month (`followupMonthCard`).
 import { colonoscopyCard, isNewAbnormal, monthLabel } from './colonoscopy-schedule';
-import { followupMonthCard, getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';
+import { followupCardDue, followupMonthCard } from './followup-due';
 import { AGREED_NOT_HAVING, opensFollowup, screeningFollowupInfo, type FollowupInfo, type ScreeningRule } from './screening-rules';
 import type { ScreeningInputs, Suggestion } from './types';
 
@@ -27,7 +27,6 @@ export function screeningFollowupCard(
   followupDate: string | undefined,
   screenings: ScreeningInputs,
   now: Date,
-  routineLastDate?: string,
 ): Suggestion | null {
   if (!opensFollowup(r, result)) return null;
   const type = r.id;
@@ -76,13 +75,8 @@ export function screeningFollowupCard(
 
   // Completed colorectal follow-up uses its own schedule, never the routine card.
   if (type === 'colorectal') return colonoscopyCard(screenings, now);
-  let nextDue = getPostFollowupDueDate(type, method, result, followupStatus, followupDate);
+  const nextDue = followupCardDue(type, method, result, followupStatus, followupDate, screenings);
   if (nextDue) {
-    const routine = getScreeningNextDueDate(routineLastDate, method);
-    if (routine && routine < nextDue) nextDue = routine;
-    if (type === 'dexa' && screenings.dexaLastDate && followupDate && followupDate.slice(0, 7) < screenings.dexaLastDate.slice(0, 7)) {
-      nextDue = getScreeningNextDueDate(screenings.dexaLastDate, method) ?? nextDue;
-    }
     const nextDueLabel = monthLabel(nextDue);
     if (now > nextDue) {
       return {

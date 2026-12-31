@@ -14,7 +14,8 @@ import { computeReminderSchedule } from './reminder-schedule';
 import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
-import { getPostFollowupDueDate, getScreeningNextDueDate, isScreeningEligible } from './types';
+import { followupCardDue, getScreeningNextDueDate } from './followup-due';
+import { isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
@@ -89,8 +90,11 @@ const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(f
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => readScreening(file.screenings, key));
   if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
-  const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
-  const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done)) ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
+  const at = new Date(now);
+  const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, at).find((i) => i.category === r.reminder?.category);
+  const s = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), at);
+  const after = followupCardDue(r.id, method, result, status, screeningDate(done), s)
+    ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
   return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
 }
 

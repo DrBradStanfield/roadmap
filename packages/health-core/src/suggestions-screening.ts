@@ -48,8 +48,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
 
     const lungRoutine = ruleTakes(LUNG, LUNG.cardAges, age, sex) && SCREENING_REFS.lungPackYears(screenings);
     const screeningFollowup = (r: ScreeningRule, method: string, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined) =>
-      screeningFollowupCard(r, method, result, followupStatus, followupDate, screenings, now,
-        r === BREAST ? screenings.breastLastDate : r === LUNG && lungRoutine ? screenings.lungLastDate : undefined);
+      screeningFollowupCard(r, method, result, followupStatus, followupDate, screenings, now);
 
     function pushStarted(r: ScreeningRule, method: string, lastDate: string | undefined, result: string | undefined,
       followupStatus: string | undefined, followupDate: string | undefined): void {

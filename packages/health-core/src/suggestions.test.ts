@@ -1605,6 +1605,7 @@ describe('generateSuggestions', () => {
       expect(ev.reason).toContain('however long ago they quit');
       expect(ev.reason).toContain('the plan keeps that follow-up, and the repeat scan after it, even past age 80 or below 20 pack-years');
       expect(lung).toContain('If an earlier scan found something that needs follow-up, finish that follow-up, including any repeat scan your doctor advises.');
+      for (const text of [lung, ev.reason]) expect.soft(text).toContain('12 months after the follow-up CT');
       expect(ev.guidelines).toEqual(['ACS 2023', 'USPSTF 2021']);
       expect(ev.references.map(r => r.url)).toContain('https://doi.org/10.3322/caac.21811');
       expect(lung).not.toMatch(/15 years/);
@@ -1820,19 +1821,19 @@ describe('generateSuggestions', () => {
 
     it('resumes normal annual schedule after completed breast follow-up', () => {
       const { inputs, results } = createTestData({ sex: 'female', birthYear: 1980, birthMonth: 1 }, { age: 46 });
-      const now = new Date();
-      const recentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      // Brad, 2027-01-01: the routine date comes first.
       const scr: ScreeningInputs = {
         breastFrequency: 'annual',
         breastLastDate: '2025-01',
         breastResult: 'abnormal',
         breastFollowupStatus: 'completed',
-        breastFollowupDate: recentMonth, // recent → next due in 12 months
+        breastFollowupDate: '2025-12',
       };
-      const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr);
+      const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr, undefined, new Date(2026, 5, 1));
       const followup = suggestions.find(s => s.id === 'screening-breast-followup');
       expect(followup).toBeDefined();
-      expect(followup?.priority).toBe('info');
+      expect(followup?.priority).toBe('attention');
+      expect(followup?.description).toContain('Jan 2026');
     });
 
     // --- Cervical ---
@@ -1908,8 +1909,6 @@ describe('generateSuggestions', () => {
 
     it('resumes annual LDCT after completed lung follow-up', () => {
       const { inputs, results } = createTestData({ birthYear: 1970, birthMonth: 1 }, { age: 56 });
-      const now = new Date();
-      const recentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const scr: ScreeningInputs = {
         lungSmokingHistory: 'current_smoker',
         lungPackYears: 25,
@@ -1917,12 +1916,13 @@ describe('generateSuggestions', () => {
         lungLastDate: '2025-01',
         lungResult: 'abnormal',
         lungFollowupStatus: 'completed',
-        lungFollowupDate: recentMonth,
+        lungFollowupDate: '2025-12',
       };
-      const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr);
+      const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr, undefined, new Date(2026, 5, 1));
       const followup = suggestions.find(s => s.id === 'screening-lung-followup');
       expect(followup).toBeDefined();
       expect(followup?.priority).toBe('info');
+      expect(followup?.description).toContain('Dec 2026');
     });
 
     it('colonoscopy abnormal shows repeat colonoscopy follow-up', () => {
