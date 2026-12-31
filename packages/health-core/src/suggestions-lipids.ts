@@ -3,6 +3,7 @@ import { isBpAboveGoal } from './bp-tier';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
 import { STATIN_DRUGS, shouldSuggestSwitch } from './types';
 import { ezetimibeStatus, lipidCascade } from './medication-cascades';
+import { doseFrequency } from './chat-edit-dose';
 import { LIPID_INHERITED, LIPID_VERY_HIGH_RISK, lipidBorderlineText, lipidStepCard, lipidTargetText, lpaLipidTargetNote } from './card-wording';
 import { formatLimit, limitOf, type InputLimit } from './lab-limits';
 import {
@@ -21,7 +22,6 @@ export interface LipidMarker {
   kind: 'apoB' | 'nonHdl' | 'ldl';
   label: string;
   value: number;
-  // The on-treatment target.
   target: number;
   // Dr Brad counts the target itself as elevated.
   elevated: boolean;
@@ -343,8 +343,9 @@ function lipidMedicineCards({ medications, lipidMarker, us }: SuggestionContext)
     const pregnancyUnstudied = 'Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be.'
       + (statinDoses ? ` ${onStatinPregnancy}` : '');
     const pregnancy = { onStatin: onStatinPregnancy, unstudied: pregnancyUnstudied };
+    const frequency = doseFrequency(medications.dosesAsSaved?.statin);
     for (const step of lipidCascade(medications).suggest) {
-      const [title, text] = lipidStepCard(step, statinDrug, switchesAtTop, !!medications.dosesAsSaved?.statin, pregnancy);
+      const [title, text] = lipidStepCard(step, statinDrug, switchesAtTop, frequency, pregnancy);
       suggestions.push({ id: `med-${step}`, category: 'medication', priority: 'attention', title, description: `${lipidReason} ${text}` });
     }
   }

@@ -211,6 +211,17 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
     expect(got).toHaveLength(2);
   });
 
+  // US-15 AC16a: the chat stream's rule holds here too.
+  it('a report name with a rare line break stays on the last line, and reads the same', async () => {
+    await registered();
+    const name = 'Lipid\u2028panel\u2029one\u0085two';
+    mocks.extract.mockResolvedValue({ ...extraction, unrecognized: [name] });
+    const sent = await (await appLabRead(signed(NEW, body), store, places)).text();
+    expect(sent).not.toMatch(/[\u0085\u2028\u2029]/);
+    const old = await appLabImport(signed(OLD, body), store);
+    expect(JSON.parse(sent.trimEnd().split('\n').at(-1)!)).toEqual({ status: 200, body: await old.json() });
+  });
+
   it.each([
     { name: 'a timeout', fail: () => new DOMException('signal timed out', 'TimeoutError') },
     { name: 'a declined report', fail: () => new ExtractionStopError('refused', 'other') },
@@ -345,6 +356,7 @@ describe('US-52 AC7e: an unexpected throw reaches Sentry', () => {
 describe('US-12 AC17c: the machine\'s last lab file of the day', () => {
   it('the iPhone read that spends it is reported once, with no key or address', async () => {
     await registered();
+    await lines(await appLabRead(signed(NEW, body), store, places)); // Spends the once-per-process warning about a body with no stated length.
     machineFiles.take('machine', machineFiles.remaining('machine') - 1);
     vi.mocked(Sentry.captureMessage).mockClear();
     expect((await appLabImport(signed(OLD, body), store)).status).toBe(200);

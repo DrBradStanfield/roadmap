@@ -1,23 +1,6 @@
 import { clearInbox } from './inbox-lifetime';
-/**
- * Dropbox storage adapter — the default backend for the grandma avatar
- * (implementation plan §4.1: cleanest of the four because Dropbox grants a
- * genuine long-lived client-side refresh token via PKCE).
- *
- * SCOPING (HARD requirement): this must be registered as a Dropbox **"App
- * folder"** app, NOT "Full Dropbox". That confines every path below to a
- * dedicated `/Apps/Health Plan by Dr Brad` folder — the app physically cannot read the
- * rest of the user's Dropbox. All paths here are therefore app-folder-relative.
- *
- * Required Dropbox app console settings:
- *   - Type: Scoped access → App folder
- *   - Permissions: files.content.read, files.content.write
- *   - OAuth 2 redirect URIs: every front-door origin (GitHub Pages, the Shopify
- *     test page, production) — e.g. https://drbradstanfield.github.io/roadmap/
- *   - PKCE: enabled (no client secret in the browser)
- *
- * Brad supplies the app key (client id) via DropboxConfig; there is no secret.
- */
+/** Register Dropbox with App folder access so paths stay inside the app folder. Enable files.content.read and files.content.write and register every redirect origin.
+ * PKCE enables refresh without exposing a client secret. Supply only the app key. */
 import { DROPBOX_TOKEN_KEY as TOKEN_KEY, DROPBOX_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { dropboxDownload, dropboxListFolder, dropboxRead, dropboxUploadDocument, dropboxWrite, DROPBOX_TOKEN_URL } from '@roadmap/health-core/dropbox-rest';
 import { answerOutcome, fetchOrFail, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
@@ -96,7 +79,7 @@ export class DropboxAdapter implements SignInAdapter {
   constructor(private readonly config: DropboxConfig, readonly gen: LogOffId = logOffId()) {
     this.tokens = loadTokens();
     // A sign-in from before the config key gets one now, under this adapter's log-off id (tokens under an older
-    // id read as none), so a refresh that forgets the tokens still leaves the panel (US-09 AC48, Codex R3).
+    // id read as none), so a refresh that forgets the tokens still leaves the panel (US-09 AC48).
     if (this.tokens && getSignIn(CONFIG_KEY) === null) setSignIn(CONFIG_KEY, {}, this.gen);
   }
 
@@ -209,7 +192,6 @@ export class DropboxAdapter implements SignInAdapter {
     await clearInbox('logout').catch(() => {}); // A blocked browser store must not stop a log off.
   }
 
-  // --- file ops -------------------------------------------------------------
 
   read(fileName: string): Promise<ReadResult> {
     return this.readFile(fileName).catch(this.refused);
@@ -239,17 +221,8 @@ export class DropboxAdapter implements SignInAdapter {
     return dropboxUploadDocument(await this.accessToken(), ref, bytes).catch(this.refused);
   }
 
-  // --- change signal (US-34) -------------------------------------------------
 
-  /**
-   * Tell the store when the app folder moved, within about a second, by
-   * holding a long-poll open against it. The cursor covers the app folder
-   * root, not one file: the record lives there, and a cursor per file would be
-   * a second held connection to learn the same thing. Uploaded documents are
-   * written at that same root, so a document write wakes the poll too; the
-   * re-read it triggers announces nothing unless the record's own content
-   * changed. `recursive: false` keeps the cursor to the root itself.
-   */
+  /** One nonrecursive cursor covers the app folder root. Re-read on a signal but announce only changes to the record itself. */
   watch(_fileName: string, onChange: () => void, signal: AbortSignal): void {
     void this.watchLoop(onChange, signal);
   }
@@ -323,7 +296,6 @@ export class DropboxAdapter implements SignInAdapter {
     return res;
   }
 
-  // --- auth helpers ---------------------------------------------------------
 
   private async currentAccount(): Promise<{ account_id?: unknown; email?: string; email_verified?: boolean }> {
     const deadline = timeoutDeadline(TRANSFER_DEADLINE_MS.accountEmail);
@@ -355,7 +327,7 @@ export class DropboxAdapter implements SignInAdapter {
   private async accessToken(): Promise<string> {
     if (!this.tokens) throw new StorageError('Dropbox is not connected.', undefined, undefined, undefined, 'reconnect', 'refused'); // a forgotten sign-in
     // Refresh a minute before expiry. A page signed out sends a cached token to the refresh too, which
-    // refuses it: no adapter goes on using a sign-in this page knows has ended (US-09 AC48, Codex R2).
+    // refuses it: no adapter goes on using a sign-in this page knows has ended (US-09 AC48).
     if (this.heldToken().token === null) await this.refresh();
     return this.tokens.accessToken;
   }
@@ -404,14 +376,8 @@ export class DropboxAdapter implements SignInAdapter {
     saveTokens(this.tokens, this.gen);
   }
 
-  /**
-   * Disconnect and a sign-in elsewhere run on other adapters, so the stored
-   * grant is the only shared truth. Read after a refresh's last await: if it is
-   * no longer the grant the refresh started from, this adapter keeps nothing
-   * and leaves storage alone. A replaced grant may be another account, so it
-   * is never adopted (US-09 AC2f). A grant gone while the config stays is
-   * another tab's invalid_grant: this page's sign-in ended too (US-09 AC48).
-   */
+  /** Recheck storage after the last await because other tabs can disconnect or switch accounts. Never adopt or overwrite a replaced grant (US-09 AC2f).
+   * A missing grant with the config still present means another tab invalidated this sign-in (US-09 AC48). */
   private dropIfGrantMoved(startedFrom: string): void {
     const stored = loadTokens();
     if (stored?.refreshToken === startedFrom) return;

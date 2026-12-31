@@ -50,12 +50,12 @@ export interface ReminderProfile {
   age: number;
 }
 
-export type MeasurementDates = Record<string, string>; // metric_type → ISO date string
+export type MeasurementDates = Record<string, string>;
 
 export interface MedicationRecord {
   medicationKey: string;
   drugName: string;
-  updatedAt: string; // ISO date string
+  updatedAt: string;
 }
 
 export function getCategoryGroup(category: ReminderCategory): ReminderGroup {

@@ -50,7 +50,6 @@ export const onColonoscopySchedule = (s: ScreeningInputs): boolean =>
 export const nextColonoscopyDue = (s: ScreeningInputs): Date | null => getPostFollowupDueDate('colorectal',
   s.colorectalMethod, s.colorectalResult, s.colorectalFollowupStatus, s.colorectalFollowupDate, s.colorectalFollowupIntervalYears);
 
-// Only for someone on the colonoscopy schedule.
 export function colonoscopyCard(s: ScreeningInputs, now: Date): Suggestion {
   const due = nextColonoscopyDue(s);
   const card = (c: { title: string; description: string }, priority: Suggestion['priority']): Suggestion => ({

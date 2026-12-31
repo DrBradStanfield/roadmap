@@ -16,7 +16,6 @@ import { trackProductEvent } from '../lib/server-api';
 import { formatShortDate } from '../lib/constants';
 import { mixedUnitsNote } from '@roadmap/health-core/lab-series';
 
-// Register only what we need
 Chart.register(LineController, LineElement, PointElement, LinearScale, TimeScale, Tooltip, Filler, annotationPlugin);
 
 // Recorded medication changes on a chart; the iPhone's metric page draws the same indigo.

@@ -1,0 +1,50 @@
+Blood tests / Screening / Supplements
+Your record needs a few details
+Add your sex and height in About you, and your cards appear here.
+Add your details
+
+Weight & blood sugar
+  • row waist | row weight | row hba1c
+  • question weight-sugar
+  • question protein
+  • Medications | medicine glp1 add=Add | medicine sglt2i add=Add
+
+Sleep
+  • slot liveMetrics
+
+Fitness
+  • slot liveMetrics
+
+Blood pressure
+  • row blood_pressure
+  • row creatinine
+  • question blood-pressure
+
+Cholesterol
+  • row apob | row ldl | row total_cholesterol | row hdl | row triglycerides | row lpa
+  • Medications
+    medicine statin add=Add
+    medicine ezetimibe add=Add
+    medicine pcsk9i add=Add
+    medicine bempedoic_acid add=Add
+  • slot providerMedicines
+  • question apob
+
+Screening
+  • slot screeningNote
+
+Blood tests
+  • row hba1c
+    row creatinine
+    row apob
+    row ldl
+    row total_cholesterol
+    row hdl
+    row triglycerides
+    row lpa
+    action addBloodTest label=Add blood test
+
+Supplements
+  • What you take | action addSupplement label=Add a supplement
+
+**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.

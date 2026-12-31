@@ -43,7 +43,7 @@ async function loadPage(html: string) {
 }
 const BUBBLE = `<div id="${HOST_ROOT.siteChat}" data-fab-label="Need help? Ask here" style="display:none"></div>`;
 
-beforeEach(() => {
+beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   lift.binds = 0;
@@ -54,13 +54,14 @@ beforeEach(() => {
   chunk.openThrows = 0;
   chunk.attempts = [];
   vi.resetModules();
+  // Read here, so in a test the chunk's load takes only as long as `chunk.hold` says, in whichever test comes first.
+  const code = await import('./chat-bundle');
   // The network: each attempt of chat-import, held, failed or with an opening that throws as the test says.
   vi.doMock('./chat-import', () => ({ importChat: async (attempt: number) => {
     chunk.loads++;
     chunk.attempts.push(attempt);
     if (chunk.hold) await chunk.hold; // a slow network: the load lands when the test says
     if (chunk.fail > 0) { chunk.fail--; throw new Error('synthetic chunk load failure'); }
-    const code = await import('./chat-bundle');
     // Making the chat (chunk.makeThrows) or opening it (chunk.openThrows) made to throw, as a start that fails.
     return { ...code, siteChat: (...args: Parameters<typeof code.siteChat>) => {
       if (chunk.makeThrows > 0) { chunk.makeThrows--; throw new Error('synthetic make failure'); }
@@ -72,7 +73,10 @@ beforeEach(() => {
     } };
   } }));
 });
-afterEach(() => { document.body.replaceChildren(); });
+afterEach(async () => {
+  await new Promise((r) => requestAnimationFrame(r)); // a closed chat gives the bubble the focus a frame later
+  document.body.replaceChildren();
+});
 
 describe('US-15 AC98: the bubble draws at once and loads the chat on its first press', () => {
   it('draws the same bubble, with its name and label, and loads no chat code', async () => {

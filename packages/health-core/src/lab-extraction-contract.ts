@@ -86,7 +86,6 @@ export interface DocumentResult {
   documentDate: string | null;
   // The whole document as markdown in `full` mode. Empty in `metadata` mode.
   contentMarkdown: string;
-  // One line in `metadata` mode only.
   summary?: string;
   metadata: Record<string, unknown>;
 }
@@ -118,7 +117,6 @@ export interface UnifiedExtractionResult {
   additionalValues: AdditionalLabValue[];
   unrecognized: string[];
   document: DocumentResult | null;
-  // Absent where nothing was parsed from a model's reply.
   droppedValueCount?: number;
   // Only rows from offered columns. Never longer than `droppedValueCount`.
   unreadValues?: UnreadLabValue[];

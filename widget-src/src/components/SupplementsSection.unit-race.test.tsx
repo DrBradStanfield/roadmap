@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** US-06 AC1f: a unit picked on another device is not replaced by the one typed here, even when the entry is finished
  *  at the first moment after that unit is drawn, before any effect has run. Synthetic supplements. */
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SupplementsSection } from './SupplementsSection';
@@ -17,10 +17,12 @@ const FINISH: Array<[string, (box: HTMLInputElement) => void]> = [
 ];
 it.each(FINISH)('%s right after another device\'s unit is drawn: that unit is not replaced', async (_how, finish) => {
   const sent: unknown[] = [];
+  let over = () => {};
   let arrives = (_unit: string) => {};
   function Host() {
     const [unit, setUnit] = useState<string | null>(null);
     arrives = setUnit;
+    useLayoutEffect(() => { if (unit) { finish(screen.getByRole('textbox', { name: 'A dose' })); over(); } }, [unit]);
     return <><i data-testid="unit">{unit ?? 'none'}</i><SupplementsSection onSupplementDelete={() => {}} onSupplementChange={(_key, _name, dose, u) => sent.push([dose, u])}
       supplements={[{ id: 'a', supplementKey: 'a', supplementName: 'A', doseValue: 7, doseUnit: unit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' }]}/></>;
   }
@@ -29,7 +31,7 @@ it.each(FINISH)('%s right after another device\'s unit is drawn: that unit is no
   act(() => box.focus());
   fireEvent.input(box, { target: { value: '400 mg' } });
   acting(false);
-  const finished = new Promise<void>(done => new MutationObserver(() => { finish(box); done(); }).observe(screen.getByTestId('unit'), { childList: true, characterData: true, subtree: true }));
+  const finished = new Promise<void>(done => { over = done; });
   arrives('mcg');
   await finished;
   await new Promise(done => setTimeout(done, 100));
