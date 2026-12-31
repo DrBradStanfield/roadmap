@@ -218,6 +218,7 @@ actor LiveHistory {
     private static let savedFile = "saved-days.json"
     private static func daysFile(_ metric: LiveMetric) -> String { "history-\(metric.rawValue).json" }
     private static func hoursFile(_ metric: LiveMetric) -> String { "hours-\(metric.rawValue).json" }
+    static var fileNames: [String] { [sleepFile, savedFile] + dropped + LiveMetric.allCases.flatMap { [daysFile($0), hoursFile($0)] } }
 
     private struct KeptDays: Codable {
         static let current = 2
