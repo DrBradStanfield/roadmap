@@ -66,6 +66,10 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     internal val syncStatus: Flow<CloudStep.Status> = cloud?.status?.asSharedFlow() ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
+    internal val signIn get() = cloud?.signIn
+
+    internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
+
     internal suspend fun beginDropbox(): String? = turn {
         if (eraser.state.value == Erase.Idle && shown.value !is Closed) attempt { cloud?.begin() } else null
     }
@@ -210,7 +214,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     /** Every save asked for before it lands first and is erased with the rest. One asked for after it names the older erase, and is refused. */
     private suspend fun erase(ask: RunErase): EraseEvent = turn {
-        if (cloud != null && attempt { cloud.allowErase() } != true) return@turn EraseEvent.Ended(EraseOutcome.NotSaved)
+        if (cloud != null && attempt { cloud.prepareLocalChange() } != true) return@turn EraseEvent.Ended(EraseOutcome.NotSaved)
         if (!::engine.isInitialized) return@turn EraseEvent.Ended(EraseOutcome.NotRead)
         val before = open
         send(SaveBegan)
@@ -227,7 +231,9 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     /** Answered after every save asked for before it. */
     suspend fun firstRunUnderWay(): Boolean = turn(file::firstRunUnderWay)
 
-    suspend fun beginFirstRun(): Boolean = turn(file::beginFirstRun)
+    suspend fun beginFirstRun(): Boolean = turn {
+        (cloud == null || attempt { cloud.prepareLocalChange() } == true) && file.beginFirstRun()
+    }
 
     suspend fun endFirstRun(): Boolean = turn(file::endFirstRun)
 

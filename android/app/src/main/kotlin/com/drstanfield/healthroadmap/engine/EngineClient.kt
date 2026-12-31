@@ -82,6 +82,8 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     internal suspend fun cloudHidden() = host.call(EngineDoor.CLOUD_HIDDEN, emptyList())
 
+    internal suspend fun cloudRefresh() = host.call(EngineDoor.CLOUD_REFRESH, emptyList())
+
     internal suspend fun cloudFlush() = host.call(EngineDoor.CLOUD_FLUSH, emptyList())
 
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =

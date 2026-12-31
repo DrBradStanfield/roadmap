@@ -1,0 +1,29 @@
+package com.drstanfield.healthroadmap.ui
+
+import com.drstanfield.healthroadmap.onboarding.FirstRun
+import com.drstanfield.healthroadmap.onboarding.FirstRunEvent
+import com.drstanfield.healthroadmap.onboarding.transition as firstRun
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** US-83 AC6. A cloud opening ends the welcome, but leaves Sync open. */
+class SyncSheetTest {
+    @Test
+    fun steps() {
+        val refused = SyncSheet.Refused("refused")
+        for ((before, event, after) in listOf(
+            Triple(SyncSheet.Closed, SyncEvent.Open, SyncSheet.Page),
+            Triple(SyncSheet.Closed, SyncEvent.Existing, SyncSheet.Connect),
+            Triple(SyncSheet.Connect, SyncEvent.Opened, SyncSheet.Closed),
+            Triple(SyncSheet.Page, SyncEvent.Opened, SyncSheet.Page),
+            Triple(SyncSheet.Page, SyncEvent.Failure("refused"), refused),
+            Triple(SyncSheet.Connect, SyncEvent.Failure("refused"), refused),
+            Triple(refused, SyncEvent.Close, SyncSheet.Closed),
+            Triple(SyncSheet.Connect, SyncEvent.Close, SyncSheet.Closed),
+            Triple(SyncSheet.Page, SyncEvent.Close, SyncSheet.Closed),
+        )) assertEquals(after, transition(before, event))
+        for (before in listOf(FirstRun.Welcome(), FirstRun.Starting, FirstRun.Done)) {
+            assertEquals(FirstRun.Done to null, firstRun(before, FirstRunEvent.Connected))
+        }
+    }
+}

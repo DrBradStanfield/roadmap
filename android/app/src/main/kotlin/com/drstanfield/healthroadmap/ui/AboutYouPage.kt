@@ -67,10 +67,14 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, del
             }
         }
         Problem((state as? AboutYou.Showing)?.words)
+        SyncButton(ready)
         DeleteRow(words, ready, delete)
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
-            Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
-            Quiet(words.phoneWords.placeDetail)
+            val sync = LocalSync.current
+            if (sync == null || sync.status.status == "onPhone") {
+                Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
+                Quiet(words.phoneWords.placeDetail)
+            } else Quiet(sync.words.getValue("kept"))
         }
     }
     if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)

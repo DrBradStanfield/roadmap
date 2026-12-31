@@ -1,6 +1,9 @@
 package com.drstanfield.healthroadmap
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
@@ -18,6 +21,9 @@ import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.erasures
+import com.drstanfield.healthroadmap.ui.SyncEvent
+import com.drstanfield.healthroadmap.ui.SyncSheet
+import com.drstanfield.healthroadmap.ui.transition
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +31,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class RecordModel(application: Application, internal val store: RecordStore) : ViewModel() {
+    internal var sheet by mutableStateOf<SyncSheet>(SyncSheet.Closed)
+        private set
+
+    internal fun sync(event: SyncEvent) {
+        sheet = transition(sheet, event)
+    }
+
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
     private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }

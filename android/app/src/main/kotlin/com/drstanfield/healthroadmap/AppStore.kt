@@ -5,7 +5,9 @@ import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.record.RecordFile
+import com.drstanfield.healthroadmap.record.RecordResult
 import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.SyncFile
 import java.io.File
 
 private val stores = mutableMapOf<Boolean, RecordStore>()
@@ -15,7 +17,17 @@ fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(s
     val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     stores.getOrPut(sample && debug) {
         if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
+        else if (!BuildConfig.DROPBOX_SYNC) localStore(app)
         else RecordStore(dropbox(app)) { EngineHost.open(app.assets, it) }
+    }
+}
+
+private fun localStore(app: Application): RecordStore {
+    val file = RecordFile(app)
+    return RecordStore(file) {
+        // A build without sync must never edit a linked file without its pending mark.
+        check(file.read(SyncFile.PROVIDER) == RecordResult.Absent)
+        EngineHost.open(app.assets)
     }
 }
 

@@ -27,7 +27,11 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         viewModelScope.launch {
             val found = store.state.first { it == StoreState.NoRecord || it is StoreState.Open }
             when {
-                found == StoreState.NoRecord -> send(FirstRunEvent.FoundNoRecord)
+                found == StoreState.NoRecord -> {
+                    send(FirstRunEvent.FoundNoRecord)
+                    store.state.first { it is StoreState.Open && it.record.session != null }
+                    send(FirstRunEvent.Connected)
+                }
                 store.firstRunUnderWay() -> resume()
                 else -> send(FirstRunEvent.NothingToAsk)
             }

@@ -6,6 +6,10 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.onboarding.FirstRun
+import com.drstanfield.healthroadmap.onboarding.FirstRunModel
+import com.drstanfield.healthroadmap.onboarding.onMain
+import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseEvent
 import com.drstanfield.healthroadmap.record.EraseOutcome
@@ -14,6 +18,7 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordResult
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.SyncFile
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.units
@@ -104,6 +109,38 @@ class DropboxStoreTest {
 
     @After
     fun leave() = phones.forEach { it.leave() }
+
+    @Test
+    fun welcomeOpensTheOtherPhonesRecordWithoutStartingANewOne() = runBlocking {
+        val first = Phone().apply { connect() }
+        val expected = first.switch()
+        first.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        val second = Phone()
+        val welcome = onMain { FirstRunModel(second.store) }
+        waitUntil("welcome") { welcome.state is FirstRun.Welcome }
+        second.status("onPhone")
+        second.signIn()
+        second.status("synced")
+        waitUntil("opened") { welcome.state == FirstRun.Done }
+        assertEquals(expected, second.store.opened().seen.units)
+        assertFalse(second.store.firstRunUnderWay())
+        val next = first.switch()
+        first.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        second.store.syncNow()
+        withTimeout(30_000) {
+            second.store.state.first { (it as? StoreState.Open)?.record?.seen?.units == next }
+        }
+        assertEquals(next, units(second.text))
+    }
+
+    @Test
+    fun startingHereLeavesTheBrowserAttempt() = runBlocking {
+        val phone = Phone()
+        val late = back(phone.store.beginDropbox()!!, "code=late")
+        assertTrue(phone.store.beginFirstRun())
+        assertFalse(phone.box.signIn.returned(late))
+        assertEquals(Link.None, phone.box.files.link())
+    }
 
     @Test
     fun aHeldLiftAllowsTypingAndRefusesEraseUntilTheNewSessionTakesOver() = runBlocking {

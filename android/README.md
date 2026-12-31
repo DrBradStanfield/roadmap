@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. No button connects a cloud yet, so the app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. Every build has Dropbox off by default.
 
 ## Run it
 
@@ -41,7 +41,9 @@ comes back in front. Android's saved state goes outside the app, so Compose's is
 
 ## A connected cloud
 
-No screen starts a connection. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
+With `DROPBOX_SYNC` on, My health and About you open Sync. The welcome opens Connect before making a record.
+`SyncSheet` changes through its transition in `SyncPage.kt`. The page reads `sync-page.json`, generated alongside the shared constants from the iPhone and health-core.
+With the flag off the app ignores browser returns and refuses to open a linked file. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
 A draft keeps the session it saw. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
 the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt and
 refuses a connected cloud.

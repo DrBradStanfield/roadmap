@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.bridge.CloudFlushAnswer
 import com.drstanfield.healthroadmap.bridge.CloudReason
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
@@ -10,6 +11,7 @@ import com.drstanfield.healthroadmap.cloud.DropboxWeb
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.cloud.SignedIn
 import com.drstanfield.healthroadmap.engine.CloudPort
+import com.drstanfield.healthroadmap.engine.DoorAnswer
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
@@ -43,6 +45,7 @@ internal class CloudConnection(
     private lateinit var engine: EngineClient
     private lateinit var connection: CloudStep.Connection
     val session get() = if (::connection.isInitialized) connection.session else null
+    val signIn get() = box.signIn.state
     val status = MutableSharedFlow<CloudStep.Status>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val refusals = Channel<String>(Channel.UNLIMITED)
     val refused = refusals.receiveAsFlow()
@@ -109,11 +112,35 @@ internal class CloudConnection(
         if (box.signIn.state.value === done) box.signIn.leave()
     }
 
-    suspend fun allowErase(): Boolean = box.signIn.leave() && ::connection.isInitialized && connection.provider == null && files.link() == Link.None
+    suspend fun prepareLocalChange(): Boolean = box.signIn.leave() && ::connection.isInitialized && connection.provider == null && files.link() == Link.None
 
     suspend fun visible() {
         if (!::connection.isInitialized) return
         if (session != null) engine.cloudVisible() else if (connection.provider != null) send("openStarted")
+    }
+
+    suspend fun syncNow() {
+        val current = session ?: return visible()
+        send("syncStarted")
+        scope.launch {
+            val flush = engine.cloudFlush()
+            val refresh = engine.cloudRefresh()
+            val saved = (flush.valueOrNull() as? DoorAnswer.Text)?.text
+            val failure = refresh as? EngineResult.Failure ?: flush as? EngineResult.Failure
+            val outcome = buildJsonObject {
+                if (refresh.valueOrNull() == null || saved == null) {
+                    put("kind", "failed")
+                    put("problem", problem(failure?.failure as? EngineFailure.Cloud))
+                } else put("kind", if (saved == CloudFlushAnswer.SAVED.value) "done" else "waiting")
+            }
+            enqueue {
+                send("syncEnded") {
+                    put("session", current)
+                    put("outcome", outcome)
+                    put("at", System.currentTimeMillis())
+                }
+            }
+        }
     }
 
     suspend fun hidden() {

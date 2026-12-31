@@ -66,7 +66,11 @@ private fun WelcomePage(problem: String?, ready: Boolean, start: () -> Unit) {
             Text(SharedWords.WELCOME, Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineLarge)
             Text(SharedWords.EDUCATION, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Foot(problem) { MainButton(SharedWords.START, ready, start) }
+        val sync = LocalSync.current
+        Foot(problem) {
+            MainButton(SharedWords.START, ready && (sync == null || sync.status.status == "onPhone" && sync.canStart), start)
+            if (ready && sync != null) SyncButton(existing = true)
+        }
     }
 }
 

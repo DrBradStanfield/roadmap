@@ -306,3 +306,40 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     });
   });
 });
+
+// The Swift table's digest covers its original keys. Pack the additional phone rows separately.
+it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
+  const provider = 'Dropbox';
+  const line = (file: string, prefix: string) => {
+    const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
+    const found = source.split('"').find(text => text.startsWith(prefix));
+    if (!found) throw new Error(prefix);
+    return found.replaceAll('\\(provider.label)', provider).replaceAll('this iPhone', PLACE.android)
+      .replaceAll('This iPhone', 'This phone').replaceAll(' or Google Drive', '');
+  };
+  const page = (prefix: string) => line('SyncView', prefix);
+  const status = (prefix: string) => line('SyncStatusText', prefix);
+  const diagram = (prefix: string) => line('SyncDiagram', prefix);
+  const welcome = (prefix: string) => line('App/WelcomeView.swift', prefix);
+  const problem = (prefix: string) => line('SyncProblem', prefix);
+  const folder = line('CloudProvider', 'Dropbox ›');
+  const words = {
+    title: page('Sync'), existing: welcome('I already'), record: welcome('Your record'),
+    choose: welcome('Choose the cloud'), opening: welcome('Opening your'), retry: welcome('Try again'),
+    onPhone: PHONE_WORDS.place, invite: status('Connect Dropbox'), connecting: status('Connecting to'),
+    saving: SAVING_TO(provider), synced: SYNCED_TO(provider), problem: NOT_SYNCED, disconnecting: status('Disconnecting'),
+    sending: status('Your changes are'), failed: status("Couldn't connect"), again: SIGN_IN_AGAIN(provider),
+    'sign-in': problem('\\(provider.label) needs'), 'too-new': problem('A newer version'),
+    'storage-full': problem('Your \\(provider.label) is full'), busy: problem('Changes kept'),
+    unreachable: `${NOT_REACHED(provider)}. ${CHANGES_WAIT_ON(PLACE.android)}`,
+    about: page('What sync does'), explanation: page('Sync keeps'), connect: page('Connect \\(provider.label)'),
+    saves: page('Saves to').replace('\\(provider.folder)', folder),
+    consent: page('You sign in').split(' To add')[0].replace(" or Google's", ''),
+    phone: diagram('This iPhone'), website: diagram('The website'), cloud: diagram('Your cloud'),
+    picture: diagram('Your record moves'), connected: page('Connected to'), provider, folder, location: page('Folder'),
+    privacy: page('The website and'), now: page('Sync now'), reads: page('The app reads'),
+    last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
+  };
+  expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);
+  await expect(`${JSON.stringify(words, null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/sync-page.json');
+});
