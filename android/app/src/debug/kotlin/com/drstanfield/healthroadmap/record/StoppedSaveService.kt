@@ -16,17 +16,35 @@ import java.io.FileDescriptor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
-/** Saves an invented record, or erases the one that is there, in its own process, and kills that process before step `what` or once the work is over. */
+/** Saves an invented record, erases the one that is there, or takes a step of the cloud's port, in its own process, and kills that process before step `what` or once the work is over. */
 class StoppedSaveService : Service() {
     override fun onBind(intent: Intent): IBinder = Messenger(Handler(Looper.getMainLooper(), ::save)).binder
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
+        if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
+        if (message.arg1 == StoppedSave.PORT) port(place, StoppingDisk(message.what))
         val file = RecordFile(place.folder, StoppingDisk(message.what))
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
+    private fun connect(place: StoppedSave, disk: StoppingDisk): Nothing {
+        val file = RecordFile(place.folder, disk)
+        val kept = CloudFiles(file).connect("dropbox", "dbid:made-up", firstConnect = true) { true }
+        if (kept == Kept.YES) place.finished.writeText("connected")
+        die()
+    }
+
+    /** What the engine asks for one edit: mark it, read, write. */
+    private fun port(place: StoppedSave, disk: StoppingDisk): Nothing {
+        val port = CloudFiles(RecordFile(place.folder, disk))
+        port.pending("set")
+        port.read()
+        if (port.write(StoppedSave.record("new", large = false)) == null) place.finished.writeText("written")
         die()
     }
 
@@ -55,6 +73,8 @@ internal class StoppedSave(context: Context) {
 
     companion object {
         const val ERASE = 2
+        const val CONNECT = 3
+        const val PORT = 4
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

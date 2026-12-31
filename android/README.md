@@ -34,10 +34,18 @@ With no `HttpSender` given, as in the app today, every request is refused.
 A sheet keeps `OpenRecord.seen` from when it opened and hands it to `save` with its edit; the answer goes to that caller.
 `RecordFile.replace` takes the text the new one was made from and refuses when the file holds another, so any other
 writer can share the file without a save being lost; the cloud session's `phoneWrite` must pass the text its last
-`phoneRead` gave. An open state's `confirmed` is false from a write the disk did not confirm until the next one it does, and until then `held` writes a record that
+`phoneRead` gave (`CloudFiles`). An open state's `confirmed` is false from a write the disk did not confirm until the next one it does, and until then `held` writes a record that
 holds an answer already over itself before it answers Saved. A record that will not open is `Closed`, and only one that did not load is read again, when the app
 comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
 (`kept`); a draft that must outlive a screen goes in a ViewModel.
+
+## A connected cloud
+
+Nothing in the app connects one yet. `CloudFiles` is the engine's port to this phone's record and to the small `sync-` files beside it (`SyncFile`): the
+provider, the account, the first-connect mark, and the mark that a change waits. Each call takes `RecordFile`'s one lock and gives it back, so nothing holds it
+while the engine or the network works. There must be one `CloudFiles` for a folder, because it remembers the last read. A launch reads `link` first and calls
+`clearLeftovers` when no provider is on file. The rules of connecting and leaving are health-core's, stepped by `EngineClient.cloudStep`: keep each answer's
+`state` as text, run its `effects` in order, and never read the state.
 
 ## Deleting everything
 

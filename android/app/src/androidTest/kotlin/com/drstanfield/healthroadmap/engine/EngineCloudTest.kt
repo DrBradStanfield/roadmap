@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.engine
 import com.drstanfield.healthroadmap.bridge.CloudReason
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.record.RecordResult.Reason
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
@@ -31,9 +32,7 @@ class EngineCloudTest {
     private class MemoryPhone : PhoneFiles {
         var record: String? = null
         override fun read() = record
-        override fun write(text: String) {
-            record = text
-        }
+        override fun write(text: String): Reason? = null.also { record = text }
         override fun remove() {
             record = null
         }
@@ -80,7 +79,7 @@ class EngineCloudTest {
             override suspend fun accessToken(provider: String, force: Boolean): TokenAnswer = throw IllegalStateException("locked")
         }
         val fullPhone = object : PhoneFiles by MemoryPhone() {
-            override fun write(text: String) = throw IOException("")
+            override fun write(text: String): Reason? = throw IOException("")
             override fun pending(op: String): Int = throw IllegalStateException("unreadable")
         }
         for (ports in listOf(EnginePorts(offline, SignedIn), EnginePorts(offline, lockedOut), EnginePorts(offline, SignedIn, fullPhone))) {

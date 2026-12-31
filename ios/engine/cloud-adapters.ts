@@ -11,6 +11,7 @@ import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { newerRecord } from './contract-reminder-refusal';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { NativeError, readTokenCause, sessionToken } from './shim';
+import { ThePhone, thisPhone, ThisPhone } from './place';
 import type { CloudWord, FAILURE_KINDS } from './cloud-words';
 import { CloudFailure } from './failure';
 
@@ -245,7 +246,7 @@ function fingerprint(text: string): string {
  * Swift writes atomically and JavaScriptCore’s single queue prevents intervening writes. */
 export class PhoneFileAdapter implements StorageAdapter {
   readonly id = 'file' as const;
-  readonly label = 'This iPhone';
+  readonly label = ThisPhone();
 
   /** The raw text, or null when there is no file. Throws when it cannot be read. */
   private text(): string | null {
@@ -261,7 +262,7 @@ export class PhoneFileAdapter implements StorageAdapter {
     try {
       return JSON.parse(text);
     } catch (error) {
-      throw new StorageError('The record on this iPhone is not valid JSON.', undefined, error, undefined, undefined, 'no-answer');
+      throw new StorageError(`The record on ${thisPhone()} is not valid JSON.`, undefined, error, undefined, undefined, 'no-answer');
     }
   }
 
@@ -272,7 +273,7 @@ export class PhoneFileAdapter implements StorageAdapter {
   }
 
   async write(fileName: string, body: object, expectedVersion: string | null): Promise<WriteResult> {
-    if (fileName !== ROADMAP_FILE_NAME) throw new StorageError(`This iPhone keeps only ${ROADMAP_FILE_NAME}.`, undefined, undefined, undefined, undefined, 'refused');
+    if (fileName !== ROADMAP_FILE_NAME) throw new StorageError(`${ThisPhone()} keeps only ${ROADMAP_FILE_NAME}.`, undefined, undefined, undefined, undefined, 'refused');
     const now = this.text();
     if ((now === null ? null : fingerprint(now)) !== expectedVersion) throw new ConflictError();
     return { version: this.writeText(JSON.stringify(body)) };
@@ -294,10 +295,10 @@ export class PhoneFileAdapter implements StorageAdapter {
   }
 
   async readDocument(): Promise<Blob> {
-    throw new StorageError('The iPhone keeps no documents yet.', undefined, undefined, undefined, undefined, 'refused');
+    throw new StorageError(`${ThePhone()} keeps no documents yet.`, undefined, undefined, undefined, undefined, 'refused');
   }
   async writeDocument(): Promise<void> {
-    throw new StorageError('The iPhone keeps no documents yet.', undefined, undefined, undefined, undefined, 'refused');
+    throw new StorageError(`${ThePhone()} keeps no documents yet.`, undefined, undefined, undefined, undefined, 'refused');
   }
 }
 

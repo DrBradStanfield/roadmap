@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.record.RecordResult.Reason
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -93,13 +94,17 @@ internal class EngineNatives(
 
     private fun phoneRead(): String = runCatching { ports.phone?.read() }.fold(
         onSuccess = { json("text" to it) },
-        onFailure = { json("error" to it.words()) },
+        onFailure = { json("error" to "The record on this phone could not be read.") },
     )
 
-    /** "" means the write landed. */
+    /** "" means the write landed. The engine puts its own sentence before these words. */
     private fun phoneWrite(text: String): String {
         val phone = ports.phone ?: return "Not connected."
-        return runCatching { phone.write(text) }.fold(onSuccess = { "" }, onFailure = { it.words() })
+        return when (runCatching { phone.write(text) }.getOrDefault(Reason.Other)) {
+            null -> ""
+            Reason.Full -> "Its storage is full."
+            Reason.Other -> "Try again."
+        }
     }
 
     private fun json(vararg fields: Pair<String, Any?>): String = JsonObject(

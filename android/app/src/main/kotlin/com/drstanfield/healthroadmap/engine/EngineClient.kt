@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
@@ -98,6 +99,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     /** What Save does on a medicine's sheet. The ask is `contract-medicine-sheet.ts`'s, as JSON. */
     suspend fun medicineSave(ask: String): MedicineSheetSave? = optional(EngineDoor.MEDICINE_SHEET_SAVE_JSON, listOf(ask), MedicineSheetSave.serializer())
+
+    /** One step of the cloud connection, or of leaving it. The ask is `contract-cloud-step.ts`'s, as JSON. */
+    suspend fun cloudStep(ask: String): CloudStep? = optional(EngineDoor.CLOUD_STEP_JSON, listOf(ask), CloudStep.serializer())
 
     /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
     suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =

@@ -143,6 +143,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
             val host = EngineHost(executor, ports)
             try {
                 host.load(prelude, engine)
+                host.call(EngineDoor.PLACE_NAME, listOf("phone"))
             } catch (failed: Throwable) {
                 host.close()
                 throw failed

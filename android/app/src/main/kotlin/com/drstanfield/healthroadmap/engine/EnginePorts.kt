@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.record.RecordResult
+
 /** What the phone lends the engine. A port left out answers as the iPhone does with none attached. */
 data class EnginePorts(
     val http: HttpSender? = null,
@@ -38,7 +40,9 @@ enum class TokenCause(val wireName: String) { SIGN_IN("sign-in"), NO_ANSWER("no-
 interface PhoneFiles {
     /** Null when there is no record. An unreadable record throws. */
     fun read(): String?
-    fun write(text: String)
+
+    /** Null once the record is written. */
+    fun write(text: String): RecordResult.Reason?
     fun remove()
     fun pending(op: String): Int
     fun pendingErase(write: String?, expected: String?): String

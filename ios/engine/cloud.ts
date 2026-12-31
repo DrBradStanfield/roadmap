@@ -16,6 +16,7 @@ import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-ed
 import { eraseResult, type CloudChatStep } from './erase-result';
 import { certainlyRefused, eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
+import { ThisPhone } from './place';
 import { checkArgs } from './contract';
 import { inboxChanged, closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
 
@@ -200,7 +201,7 @@ export function commit(at: Open, next: RoadmapFile, erase: string, nowIso: strin
   try {
     at.phone.mergeNow(next, { deviceId: at.host.deviceId(), now: nowIso });
   } catch (error) {
-    return refuse('phone-write', `This iPhone could not save it, so nothing changed. ${(error as Error).message}`);
+    return refuse('phone-write', `${ThisPhone()} could not save it, so nothing changed. ${(error as Error).message}`);
   }
   at.session.edit(() => next, erase);
   at.unflushed += 1;

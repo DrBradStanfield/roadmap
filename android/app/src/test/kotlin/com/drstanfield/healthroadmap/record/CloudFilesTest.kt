@@ -1,0 +1,229 @@
+package com.drstanfield.healthroadmap.record
+
+import com.drstanfield.healthroadmap.record.RecordResult.Reason
+import com.drstanfield.healthroadmap.record.RecordResult.Record
+import com.drstanfield.healthroadmap.record.RecordResult.Saved
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val OLD = """{"old":1}"""
+private const val NEW = """{"new":1}"""
+private const val RECORD = "health-roadmap.json"
+
+/** The phone's port for a connected engine, over a disk in memory (US-83 AC6). */
+class CloudFilesTest {
+    private val disk = FakeDisk()
+    private val file = RecordFile(File("/data/no_backup/Record"), disk)
+    private val port = CloudFiles(file)
+
+    private fun put(name: String, text: String) = disk.files.put(name, text.encodeToByteArray())
+    private fun held(name: String) = disk.files[name]?.decodeToString()
+
+    private fun linked(provider: String = "dropbox", account: String = "dbid:made-up") {
+        put("sync-provider", provider)
+        put("sync-account", account)
+    }
+
+    @Test
+    fun aWriteLandsOnlyOverWhatTheLastReadFound() {
+        put(RECORD, OLD)
+        assertEquals(OLD, port.read())
+        assertEquals(Saved, file.replace("an edit", over = OLD))
+        assertEquals(Reason.Other, port.write(NEW))
+        assertEquals("an edit", held(RECORD))
+        assertEquals("an edit", port.read())
+        assertNull(port.write(NEW))
+        assertEquals(NEW, held(RECORD))
+    }
+
+    @Test
+    fun aWriteNeedsAReadOfItsOwn() {
+        put(RECORD, OLD)
+        assertEquals(Reason.Other, port.write(NEW))
+        port.read()
+        assertNull(port.write(NEW))
+        assertEquals(Reason.Other, port.write(OLD))
+        assertEquals(NEW, held(RECORD))
+    }
+
+    @Test
+    fun aWriteAfterNoRecordMakesOneAndNeverReplacesOne() {
+        assertNull(port.read())
+        assertNull(port.write(NEW))
+        assertEquals(NEW, held(RECORD))
+        disk.files.remove(RECORD)
+        assertEquals("a removed record does not come back", Reason.Other, port.write(NEW))
+        assertNull(held(RECORD))
+        assertNull(port.read())
+        put(RECORD, OLD)
+        assertEquals(Reason.Other, port.write(NEW))
+        assertEquals(OLD, held(RECORD))
+    }
+
+    @Test
+    fun aRecordThatCannotBeReadIsNeverWrittenOver() {
+        for (spoil in listOf({ disk.failing["read $RECORD"] = 1 }, { disk.files[RECORD] = byteArrayOf(0x7b, 0xff.toByte()) })) {
+            put(RECORD, OLD)
+            spoil()
+            val bytes = disk.files[RECORD]!!.toList()
+            assertThrows(IllegalStateException::class.java) { port.read() }
+            assertEquals(Reason.Other, port.write(NEW))
+            assertEquals(bytes, disk.files[RECORD]!!.toList())
+        }
+    }
+
+    @Test
+    fun aFullPhoneSaysSoAndAnUnconfirmedWriteHasLanded() {
+        put(RECORD, OLD)
+        port.read()
+        disk.full = true
+        disk.failing["write"] = 1
+        assertEquals(Reason.Full, port.write(NEW))
+        assertEquals(OLD, held(RECORD))
+        port.read()
+        disk.failing["sync Record"] = 2
+        assertNull(port.write(NEW))
+        assertEquals(NEW, held(RECORD))
+    }
+
+    @Test
+    fun removeTakesOnlyTheRecord() {
+        put(RECORD, OLD)
+        linked()
+        port.pending("set")
+        port.remove()
+        assertEquals(setOf("sync-provider", "sync-account", "sync-pending"), disk.files.keys)
+        port.remove()
+    }
+
+    @Test
+    fun theMarkerClearsOnlyTheGenerationItNames() {
+        assertEquals(0, port.pending("get"))
+        assertEquals(1, port.pending("set"))
+        assertEquals(2, port.pending("set"))
+        assertEquals(2, port.pending("clear-if:1"))
+        assertEquals(2, port.pending("get"))
+        assertEquals(0, port.pending("clear-if:2"))
+        assertNull(held("sync-pending"))
+        assertEquals("a cleared number is never used again", 3, port.pending("set"))
+        assertEquals("a launch reads it back", 3, CloudFiles(file).pending("get"))
+    }
+
+    @Test
+    fun aMarkerThatCannotBeReadSaysAChangeWaits() {
+        for (text in listOf("", "3 and more", "[]")) {
+            put("sync-pending", text)
+            assertEquals(text, 1, port.pending("get"))
+        }
+        disk.failing["read sync-pending"] = 1
+        assertEquals(1, port.pending("get"))
+    }
+
+    @Test
+    fun aChangeThatCannotBeMarkedIsNotWritten() {
+        put(RECORD, OLD)
+        disk.failing["create .sync-pending.tmp"] = 1
+        port.pending("set")
+        port.read()
+        assertEquals(Reason.Other, port.write(NEW))
+        assertEquals(OLD, held(RECORD))
+        port.pending("set")
+        port.read()
+        assertNull(port.write(NEW))
+    }
+
+    @Test
+    fun anOwedEraseIsHeldForItsOwnAccountAndGoesWithTheMarker() {
+        linked()
+        assertEquals("nothing waits", "", port.pendingErase("owed", ""))
+        port.pending("set")
+        assertEquals("owed", port.pendingErase("owed", ""))
+        assertEquals("another state is there", "owed", port.pendingErase("later", ""))
+        assertEquals("later", port.pendingErase("later", "owed"))
+        assertEquals("a later change keeps it", 2, port.pending("set"))
+        assertEquals("later", CloudFiles(file).pendingErase(null, null))
+
+        put("sync-account", "dbid:another")
+        assertEquals("", port.pendingErase(null, null))
+        assertEquals("", port.pendingErase("theirs", ""))
+        disk.files.remove("sync-provider")
+        assertEquals("", port.pendingErase(null, null))
+        linked()
+        assertEquals("later", port.pendingErase(null, null))
+
+        assertEquals("", port.pendingErase("", "later"))
+        assertEquals("", port.pendingErase("again", "later"))
+        assertEquals("again", port.pendingErase("again", ""))
+        port.pending("clear-if:2")
+        port.pending("set")
+        assertEquals("", port.pendingErase(null, null))
+    }
+
+    @Test
+    fun theProviderGoesLast() {
+        assertEquals(Kept.YES, port.connect("dropbox", "dbid:made-up", firstConnect = true) { true.also { disk.log += "tokens" } })
+        val steps = disk.log.filter { it == "tokens" || it.startsWith("rename") }.map { it.substringAfterLast(' ') }
+        assertEquals(listOf("sync-account", "tokens", "sync-first-connect", "sync-provider"), steps)
+        val link = port.link() as Link.Connected
+        assertEquals(listOf("dropbox", "dbid:made-up", true), listOf(link.provider, link.account, link.firstConnect))
+        assertTrue(port.endFirstConnect())
+        assertFalse((port.link() as Link.Connected).firstConnect)
+        assertFalse("dbid:made-up" in "$link")
+    }
+
+    @Test
+    fun aConnectThatFailsAnywhereIsNotConnected() {
+        for (step in listOf("rename .sync-account.tmp sync-account", "tokens", "rename .sync-first-connect.tmp sync-first-connect", "rename .sync-provider.tmp sync-provider")) {
+            disk.files.clear()
+            if (step != "tokens") disk.failing[step] = 1
+            assertEquals(step, Kept.NO, port.connect("dropbox", "dbid:made-up", firstConnect = true) { step != "tokens" })
+            assertEquals(step, Link.None, port.link())
+            port.clearLeftovers()
+            assertEquals(step, emptySet<String>(), disk.files.keys)
+        }
+    }
+
+    @Test
+    fun anotherAccountOrCloudIsRefusedAndTheSameOneSignsInAgain() {
+        linked()
+        val before = disk.files.mapValues { it.value.toList() }
+        val never = { throw AssertionError("tokens were kept") }
+        assertEquals(Kept.OTHER_ACCOUNT, port.connect("dropbox", "dbid:another", firstConnect = false, never))
+        assertEquals(Kept.OTHER_ACCOUNT, port.connect("google-drive", "dbid:made-up", firstConnect = false, never))
+        disk.failing["read sync-provider"] = 1
+        assertEquals(Kept.NO, port.connect("dropbox", "dbid:another", firstConnect = false, never))
+        disk.failing["read sync-account"] = 1
+        assertEquals(Kept.NO, port.connect("dropbox", "dbid:another", firstConnect = false, never))
+        assertEquals(before, disk.files.mapValues { it.value.toList() })
+        assertEquals(Kept.YES, port.connect("dropbox", "dbid:made-up", firstConnect = false) { true })
+    }
+
+    @Test
+    fun leftoversGoOnlyWhenNoCloudIsNamed() {
+        linked()
+        port.pending("set")
+        val all = disk.files.keys.toSet()
+        port.clearLeftovers()
+        assertEquals(all, disk.files.keys)
+        put(RECORD, OLD)
+        disk.failing["read sync-provider"] = 1
+        port.clearLeftovers()
+        assertEquals(all + RECORD, disk.files.keys)
+        disk.files.remove("sync-provider")
+        port.clearLeftovers()
+        assertEquals(setOf(RECORD), disk.files.keys)
+        assertEquals(OLD, (file.read() as Record).text)
+    }
+
+    @Test
+    fun theFirstConnectIsOfTheCloudOnFile() {
+        linked()
+        put("sync-first-connect", "google-drive")
+        assertFalse((port.link() as Link.Connected).firstConnect)
+    }
+}

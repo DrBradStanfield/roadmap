@@ -2825,6 +2825,9 @@ app" (Brad 2026-11-23). Pinned by
   The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
+- **Android's two doors (2027-01-01, US-83 AC6), both optional, so the bridge id stays.** `cloudStepJson` steps health-core's `cloud-connection.ts` and
+  `cloud-leave.ts` for Kotlin, which keeps the state as text. The iPhone keeps its hand ports, because a tap must claim there in the same turn.
+  `placeName` says what the engine's own sentences call the device (`place.ts`); the iPhone never calls it, so its words are unchanged.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. JavaScript keeps the step's state as text. The generated readers treat effects as an open union (AC76). Swift skips an unknown tag. A malformed known effect fails the step.
   US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`

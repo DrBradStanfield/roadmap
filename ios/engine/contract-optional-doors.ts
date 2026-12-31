@@ -21,6 +21,8 @@ import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-d
 import { INBOX_ANSWER } from './contract-inbox';
 import { MEDICINE_SHEET_SAVE } from './contract-medicine-sheet';
 import { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
+import { CLOUD_STEP } from './contract-cloud-step';
+import { PLACE_NAMES } from './place';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -283,5 +285,13 @@ export const OPTIONAL_DOORS = {
     args: [['request', text]],
     result: INBOX_ANSWER,
     returns: "US-82 AC13: one Inbox step, by health-core InboxController, answered when it ends. request is JSON {kind}: auto (the check on opening and returning; nothing while the Inbox is off or a review is open), open (also switch back on), enable (Agree), show or acknowledge (a line's command), off, or reviewed {state, answer: closed | declined}, how a review ended, state its last upload state; a saved one counts as saved whatever the answer. Answers {view, busy, review}. view is null when no Dropbox record is open, else what to draw, every word included: settings {label, checked (boolean)}, message, ask (show the permission dialog), consent, picker (text or null), line {text, label, command}. review, once, is a review to show: state for the upload doors, decline the word on its second button. A step other than reviewed, enable or off is dropped while another runs. A request it cannot read fails (engine-error). An engine before it has no such door.",
+  },
+  cloudStepJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: CLOUD_STEP,
+    returns: "US-83 AC6: one step of health-core cloud-connection or cloud-leave, for an app that keeps no copy of the rules. The ask is CLOUD_STEP_ASK (contract-cloud-step.ts): connection and leave take the last answer's state (none for the first) and an event, status and press read a state, heldBack and afterClose decide a Disconnect. The app keeps the state as text, runs the effects in order and never reads the state.",
+  },
+  placeName: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['name', z.enum(PLACE_NAMES)]],
+    returns: "US-83 AC6: ''. Called once after loading: what the engine's own sentences call the device, 'iPhone' (what they say without this call) or 'phone'.",
   },
 } satisfies Record<string, Door>;
