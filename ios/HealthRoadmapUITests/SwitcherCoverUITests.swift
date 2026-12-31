@@ -13,13 +13,13 @@ final class SwitcherCoverUITests: XCTestCase {
         return app
     }
 
-    /// The colours right of the middle, in coarse steps: the app's card is there whether or not another app's stands beside it. A plain cover is one or two.
+    /// The colours right of the middle, in coarse steps, above any keyboard: the app's card is there whether or not another app's stands beside it. A plain cover is one or two.
     @MainActor
     private func colours(_ name: String) throws -> Int {
         let shot = XCUIScreen.main.screenshot()
         keepScreenshot(shot, named: name)
         let image = try XCTUnwrap(shot.image.cgImage)
-        let middle = try XCTUnwrap(image.cropping(to: CGRect(x: image.width * 6 / 10, y: image.height * 3 / 10, width: image.width / 4, height: image.height * 3 / 10)))
+        let middle = try XCTUnwrap(image.cropping(to: CGRect(x: image.width * 6 / 10, y: image.height * 2 / 10, width: image.width / 4, height: image.height * 3 / 10)))
         let side = 60
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let context = try XCTUnwrap(CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
