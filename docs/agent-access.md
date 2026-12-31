@@ -114,7 +114,10 @@ someone's medical history, or lose their data at the next device sync.
    `"entered-in-error"`. That status flip is the only edit ever permitted to an existing
    row, and it is one-way, `entered-in-error` never goes back to `active`. The
    correction row keeps the original row's `recordedAt`, a correction changes the
-   value, never the date. One writer is the exception: the website can move a whole
+   value, never the date. Correcting one number of a blood pressure means appending both numbers, with
+   the same `createdAt`: the unchanged one too, as a correction of its own old row, or a sync can show
+   it beside a number from another reading. `correct_value` does this for you. One writer moves a
+   value to another day: the website can move a whole
    blood test to the day it was really drawn (US-04 AC5), which appends each row on the
    new day with `correctsId` set. So when you read, never assume a `correctsId` row
    shares its target's day. Agents cannot move a test; your corrections keep the date.

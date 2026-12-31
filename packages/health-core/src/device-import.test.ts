@@ -201,7 +201,7 @@ describe('importDeviceSamples: blood pressure is one reading', () => {
     if (!corrected.ok) throw new Error(corrected.message);
     const evening = run(corrected.file, pair('pm', 120, 80, '2026-10-21T20:00:00+13:00'), LATER);
     expect(evening.skipped.held).toBe(2);
-    expect(active(evening.file)).toEqual([['diastolic_bp', 85], ['systolic_bp', 128]]);
+    expect(active(evening.file)).toEqual([['systolic_bp', 128], ['diastolic_bp', 85]]);
   });
 
   it('refuses half a pair (Health shows only the half the person allowed)', () => {

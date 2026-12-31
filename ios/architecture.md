@@ -2024,18 +2024,23 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   runs health-core's `appendMeasurement` or `correctValue` for each half on one record and
   returns the first refusal, so both rows land or neither. Two Swift calls in a row would
   save a lone systolic when the diastolic is refused. The record keeps two rows per day,
-  as the web pairs them; no new row shape. Replacing corrects only the half that changed:
-  re-correcting the unchanged half joins merge's last-writer-wins and can silently undo
-  another device's fix of it (review 2026-10-22, reproduced with `mergeFiles`). The exact
+  as the web pairs them; no new row shape. Replacing corrects the half that changed,
+  and health-core saves the other again with the same stamp (US-03 AC13, Brad 2026-12-29), so the
+  merge takes or leaves the pair whole. The cost, accepted: another device's fix of the other half
+  of the same reading stays in the history only (superseded, 2026-10-22: the unchanged half kept
+  its row for that reason). The exact
   same pair writes nothing. A held day is asked about before any half is written, and a
   replace carries the active row ids the user saw (`seenIds`); other ids at save time
   refuse it, as a single value's stale correction is refused.
 - **The history replays the day** (orchestrator, 2026-10-22, after a re-check found
   the window-based struck pairs dropping and duplicating values). All the day's rows, in
-  write order (`createdAt`, a correction after the row it names, then id), grouped into
-  writes: one row per half, within 5 s of the write's first row, never a correction of a
-  row in the same write (the web, CLI and MCP stamp each half with its own clock). Each
-  write sets its halves and leaves a snapshot; the pair now is active, the rest struck.
+  order of their instants (`createdAt` in any form, a correction after the row it names, then id), grouped into
+  writes, and the writes then put in order: one a slow clock stamped no later than the write it
+  corrects comes after that write. A write has one row per half, within 5 s of the write's first row, never a correction of a
+  row in the same write unless that row is itself a manual correction less than a second old (the web
+  corrects both halves one after the other without a wait, and each correction saves both). Each
+  write sets its halves and leaves a snapshot; the newest write with an active row is the pair now,
+  the rest are struck.
   One choice beyond the brief: a row merge set aside shows over the pair as it stood but
   does not change it, or a lost write would leak into every later snapshot and into the
   active pair. Ids are per snapshot, so the active and a struck pair never share one.

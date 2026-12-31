@@ -7,7 +7,7 @@ import { slotKeeps } from './merge-rows';
 import { comparatorOf, type Comparator } from './lab-limits';
 import { canWriteDay, isClinicalDay } from './measurement-history';
 import { dayOf } from './merge';
-import { OTHER_HALF, pressureDayFaults } from './pressure-halves';
+import { OTHER_HALF, pressureDayFaults, saveOtherHalfAgain } from './pressure-halves';
 import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 import { coreUnitRefusal, measurementValueFault, newId, reject, slotKey, slotOfRow, stampUpdatedAt, type EditRejection } from './record-edit-rules';
 import { UNIT_DEFS, type MetricType } from './units';
@@ -180,6 +180,7 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
     saved.push(row);
   }
   if (rows.length) settle();
-  const next = saved.length ? stampUpdatedAt({ ...file, measurements, labValues }, now) : file;
+  const whole = saved.reduce((all, row) => ('metricType' in row && row.correctsId ? saveOtherHalfAgain(all, row) : all), measurements);
+  const next = saved.length ? stampUpdatedAt({ ...file, measurements: whole, labValues }, now) : file;
   return { file: next, saved, skippedDuplicates, refused, measurementRefusals, futureRows, outcomes };
 }

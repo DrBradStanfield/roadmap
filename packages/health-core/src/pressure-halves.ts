@@ -3,6 +3,8 @@
 import { isActive } from './blood-tests';
 import { dayOf } from './merge';
 import { slotKeeps } from './merge-rows';
+import { isReadableRow } from './readable-rows';
+import { newId } from './record-edit-rules';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { PRESSURE_ORDER, pressureInverted } from './validation';
 
@@ -21,10 +23,31 @@ export function isPairRefusal(message: string): boolean {
 }
 
 // For two active rows, keep the same half as merge.
-function activeHalf(file: RoadmapFile, metric: string, day: string): number | undefined {
+function activeHalfRow(rows: readonly FileMeasurement[], metric: string, day: string): FileMeasurement | undefined {
   const on = dayOf(day);
-  return file.measurements.filter((row) => row.metricType === metric && isActive(row) && dayOf(row.recordedAt ?? '') === on)
-    .reduce<FileMeasurement | undefined>(slotKeeps, undefined)?.value;
+  return rows.filter((row) => row.metricType === metric && isActive(row) && dayOf(row.recordedAt ?? '') === on)
+    .reduce<FileMeasurement | undefined>(slotKeeps, undefined);
+}
+
+const activeHalf = (file: RoadmapFile, metric: string, day: string) => activeHalfRow(file.measurements, metric, day)?.value;
+
+// Merge keeps the newest row of each half. Saving the other half again with the correction's
+// own stamp makes the pair win or lose whole, so a day never shows halves of two readings.
+// An unreadable half is left for its own repair.
+export function saveOtherHalfAgain(rows: FileMeasurement[], corrected: FileMeasurement): FileMeasurement[] {
+  const other = OTHER_HALF.get(corrected.metricType);
+  const held = other && activeHalfRow(rows, other, corrected.recordedAt);
+  if (!held || !isReadableRow('measurements', held) || held.createdAt === corrected.createdAt) return rows;
+  const again: FileMeasurement = { ...held, id: newId(), createdAt: corrected.createdAt, status: 'active', source: 'manual_correction', correctsId: held.id, externalId: null };
+  return [...rows.map((row) => (row === held ? { ...row, status: 'entered-in-error' as const } : row)), again];
+}
+
+// A correction may still name the row a half had before it was saved again. Never compare stamps: this
+// device's clock may be behind the one that wrote the row. The count ends a loop of links.
+export function newestCopyOfHalf(rows: readonly FileMeasurement[], row: FileMeasurement, steps = 1000): FileMeasurement {
+  const again = !steps || isActive(row) || !OTHER_HALF.has(row.metricType) ? undefined : rows.find((r) => r.correctsId === row.id
+    && r.source === 'manual_correction' && r.value === row.value && r.comparator === row.comparator);
+  return again ? newestCopyOfHalf(rows, again, steps - 1) : row;
 }
 
 // An already inverted pair can be fixed one half at a time.
