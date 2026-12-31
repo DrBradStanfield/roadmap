@@ -3,52 +3,53 @@ package com.drstanfield.healthroadmap.health
 import com.drstanfield.healthroadmap.bridge.HistoryMarker
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
+import com.drstanfield.healthroadmap.values.BLOOD_PRESSURE
 import java.time.LocalDate
 
 /** Days since 1970. A limit ("<5") is drawn hollow, off the line. */
 data class ChartPoint(val day: Long, val value: Double, val limit: Boolean)
 
-/** `lines` is one series, or systolic then diastolic, each oldest first. */
-class ChartData(val lines: List<List<ChartPoint>>, val markers: List<HistoryMarker>) {
-    private val points = lines.flatten()
-    private val markerDays = markers.mapNotNull { epochDay(it.day) }
-    val days: LongRange = (points.map { it.day } + markerDays).let { it.min()..it.max() }
-    val range: TrendRange = TrendRange.of(points.map { it.value })
+/** Built once for each history, never while a finger moves. `lines` is one series, or systolic then diastolic, each oldest first. `rows` are those drawn, newest first. */
+class ChartData(val lines: List<List<ChartPoint>>, val rows: List<Pair<Long, MetricHistoryRow>>, val markers: List<Pair<Long, HistoryMarker>>) {
+    /** The points a line joins. */
+    val joined: List<List<ChartPoint>> = lines.map { line -> line.filterNot { it.limit } }
+    val days: List<Long> = rows.map { it.first }.distinct()
+    private val spanned = days + markers.map { it.first }
+    val first: Long = spanned.min()
+    val newest: Long = spanned.max()
+    val opening: ChartRange = ChartRange.opening(spanned)
+    val range: TrendRange = lines.flatten().map { it.value }.let { values ->
+        chartRoom(values) ?: if (values.min() < values.max()) TrendRange(values.min(), values.max()) else TrendRange.of(values)
+    }
+    private val byDay = rows.reversed().toMap()
+
+    /** The first of a day's rows. */
+    fun row(day: Long): MetricHistoryRow? = byDay[day]
 
     companion object {
-        /** Null where there is nothing to draw, or the engine says why not. */
+        /** Every row that is not a mistake, one the plan does not use too. Null where there is nothing to draw, or the units vary. */
         fun of(history: MetricHistory): ChartData? {
-            if (history.unitsNote != null || history.singleReadingLine != null) return null
-            val rows = history.rows.filter(history::counts).asReversed()
-            val pressure = rows.any { it.systolic != null || it.diastolic != null }
-            val lines = if (pressure) {
-                listOf(
-                    points(rows) { ChartValue(it.systolicValue, it.systolicLimit != null) },
-                    points(rows) { ChartValue(it.diastolicValue, it.diastolicLimit != null) },
-                )
+            if (history.unitsNote != null) return null
+            val rows = history.rows.filter { !it.struck }.mapNotNull { row -> epochDay(row.day)?.let { it to row } }
+            val lines = if (history.metric == BLOOD_PRESSURE) {
+                listOf(points(rows, { it.systolicValue }) { it.systolicLimit != null }, points(rows, { it.diastolicValue }) { it.diastolicLimit != null })
             } else {
-                listOf(points(rows) { ChartValue(it.bound ?: it.number, it.bound != null) })
+                listOf(points(rows, { it.bound ?: it.number }) { it.bound != null })
             }
-            return if (lines.all { it.isEmpty() }) null else ChartData(lines, history.markers.orEmpty())
+            val drawn = lines.flatten().map { it.day }.toSet()
+            return if (drawn.isEmpty()) null else ChartData(lines, rows.filter { it.first in drawn }, history.markers.orEmpty().mapNotNull { marker -> epochDay(marker.day)?.let { it to marker } })
         }
 
-        private class ChartValue(val number: Double?, val limit: Boolean)
-
-        private fun points(rows: List<MetricHistoryRow>, value: (MetricHistoryRow) -> ChartValue) = rows.mapNotNull { row ->
-            val read = value(row)
-            val day = epochDay(row.day)
-            if (day == null || read.number == null) null else ChartPoint(day, read.number, read.limit)
-        }
+        private fun points(rows: List<Pair<Long, MetricHistoryRow>>, value: (MetricHistoryRow) -> Double?, limit: (MetricHistoryRow) -> Boolean) =
+            rows.asReversed().mapNotNull { (day, row) -> value(row)?.let { ChartPoint(day, it, limit(row)) } }
     }
 }
 
 fun epochDay(day: String): Long? = runCatching { LocalDate.parse(day).toEpochDay() }.getOrNull()
 
-private val MetricHistoryRow.isActive: Boolean get() = status == "active"
-
 /** False for a row kept as a mistake, and for the latest value when the plan does not use it. */
-fun MetricHistory.counts(row: MetricHistoryRow): Boolean = row.isActive && !(row.current && excluded)
+fun MetricHistory.counts(row: MetricHistoryRow): Boolean = !row.struck && !(row.current && excluded)
 
-val MetricHistory.latest: MetricHistoryRow? get() = rows.find { it.isActive }
+val MetricHistory.latest: MetricHistoryRow? get() = rows.find { !it.struck }
 
-val MetricHistoryRow.struck: Boolean get() = !isActive
+val MetricHistoryRow.struck: Boolean get() = status != "active"

@@ -86,6 +86,11 @@ struct MetricChart: View {
         return days.filter { $0 >= scrolledTo && $0 <= end }
     }
 
+    /// A day's point is drawn at midday.
+    nonisolated static func day(under finger: Date, in days: [Date], scrolledTo: Date, window: TimeInterval) -> Date? {
+        ChartRange.nearest(to: finger.addingTimeInterval(-43_200), in: inView(days, scrolledTo: scrolledTo, window: window), by: \.self)
+    }
+
     /// Bounds to add so a change under a tenth of the value never fills the chart; nil when it already spans more.
     nonisolated static func roomy(_ values: [Double]) -> [Double]? {
         guard let low = values.min(), let high = values.max(), low < high else { return nil }
@@ -176,8 +181,7 @@ struct MetricChart: View {
         .modifier(XDomain(window: window, scrolledTo: $scrolledTo, first: chart.first, last: chart.last))
         .chartXSelection(value: $finger)
         .onChange(of: finger) {
-            let inView = MetricChart.inView(chart.days, scrolledTo: scrolledTo, window: window)
-            let day = finger.flatMap { ChartRange.nearest(to: $0, in: inView, by: \.self) }
+            let day = finger.flatMap { MetricChart.day(under: $0, in: chart.days, scrolledTo: scrolledTo, window: window) }
             if day != selected { selected = day }
         }
         .sensoryFeedback(.selection, trigger: selected) { _, new in new != nil }

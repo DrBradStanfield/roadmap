@@ -29,7 +29,7 @@ import com.drstanfield.healthroadmap.values.UnitMenu
 fun UnitRow(unit: String, menu: UnitMenu?, ready: Boolean, choose: (String) -> Unit) =
     if (menu == null) Beside(ValueWords.UNIT, unit) else MenuRow(ValueWords.UNIT, unit, menu.names, menu.chosen, ready, choose)
 
-/** A name and its answer, which open a menu of `choices`. One already chosen is not chosen again. */
+/** A name and its answer, which open a menu of `choices`. One already chosen can be chosen again, after a save that was not confirmed. */
 @Composable
 fun <T> MenuRow(name: String, answer: String?, choices: Map<T, String>, chosen: T, ready: Boolean, choose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -42,7 +42,7 @@ fun <T> MenuRow(name: String, answer: String?, choices: Map<T, String>, chosen: 
                         { Text(words, style = MaterialTheme.typography.bodyLarge) },
                         {
                             open = false
-                            if (choice != chosen) choose(choice)
+                            choose(choice)
                         },
                         Modifier.semantics { selected = choice == chosen },
                         trailingIcon = if (choice == chosen) { { Icon(painterResource(R.drawable.check_circle), null) } } else null,

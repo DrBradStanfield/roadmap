@@ -29,6 +29,7 @@ import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.OnFile
 import com.drstanfield.healthroadmap.record.erases
+import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -332,6 +333,38 @@ class ScreeningQuestionsTest : ScreeningPages() {
         tapInDialog("Save")
         rests()
         assertEquals("scheduled" to "2027-03", answer("colorectalFollowupStatus") to answer("colorectalFollowupDate"))
+    }
+
+    @Test
+    fun anAnswerThatIsNotConfirmedSaysSoUntilItIs() {
+        show(person(answers = abnormal))
+        openScreening("colorectal")
+        files.disk.folderSyncFails = true
+        val written = List(2) {
+            pick(label("colorectal", "colorectal_followup_status"), "Completed")
+            waitFor(MAYBE_SAVED)
+            tapInDialog("OK")
+            stage.waitForIdle()
+            files.record.readText()
+        }
+        assertEquals("picked again, it is no newer than it was", written.first(), written.last())
+        tap(label("colorectal", "colorectal_followup_date"))
+        waitFor("Year")
+        pick("Year", "2026")
+        pick("Month", "June")
+        repeat(2) {
+            tapInDialog("Save")
+            rests()
+            waitFor(MAYBE_SAVED)
+        }
+        files.disk.folderSyncFails = false
+        tapInDialog("Save")
+        rests()
+        assertEquals(Screenings.Idle(), held.screenings.state)
+        assertEquals("completed" to "2026-06", answer("colorectalFollowupStatus") to answer("colorectalFollowupDate"))
+        val before = files.disk.recordsWritten
+        pick(label("colorectal", "colorectal_followup_status"), "Completed")
+        assertEquals("a saved answer picked again writes nothing", Screenings.Idle() to before, held.screenings.state to files.disk.recordsWritten)
     }
 
     @Test
