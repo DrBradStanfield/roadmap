@@ -277,6 +277,10 @@ three forms; a later Android app follows the same three:
   `CloudConnection` differs in one way (US-25 AC11m, 2026-12-31): its reference, health-core's `cloud-connection.ts`,
   is not run by the web, whose connection is rebuilt from storage on each load. `cloud-connection.test.ts` holds the
   reference to the rows of `CloudConnectionTests.swift`. Change a hand-written row in both.
+
+  The phone's health sync rules also live in health-core (`health-sync.ts`, US-72 AC23). The web does not run them.
+  `HealthSyncTableTests` replays `health-sync-cases.json` against Swift's run, erase gate and owed deletes.
+  Private decisions about reads, writes, settling deletes, access and adopted erases have separate fake-store tests.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
   widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
