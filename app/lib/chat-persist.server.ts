@@ -33,7 +33,6 @@ export function matchEventRow<C extends Record<string, unknown>>(e: {
   reduced?: string[];
   routerResult: RouterResult | null | undefined;
   classification: string;
-  routerSkipped: boolean;
   isFallback: boolean;
   failureMode?: string | null;
 }) {
@@ -51,7 +50,7 @@ export function matchEventRow<C extends Record<string, unknown>>(e: {
     matched_handles: e.routerResult?.handles ?? [],
     ...routerColumns(e.routerResult),
     classification: e.classification,
-    router_skipped: e.routerSkipped,
+    router_skipped: !e.routerResult,
     is_fallback: e.isFallback,
     failure_mode: e.failureMode ?? null,
   };

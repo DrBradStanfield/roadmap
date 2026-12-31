@@ -5,6 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { eraseIdentityOf } from './record-session';
 import { contentOf, visibleContentOf } from './record-session-content';
+import { countedScreenings } from './file-inputs';
+import { saveRecordScreening } from './record-writes';
+import { recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 import { mergeFiles } from './merge';
 import { CURRENT_SCHEMA_VERSION, createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 
@@ -56,6 +59,20 @@ describe('visibleContentOf', () => {
     expect(visibleContentOf(b)).toBe(visibleContentOf(a));
     b.medications[0].doseValue = 40;
     expect(visibleContentOf(b)).not.toBe(visibleContentOf(a));
+  });
+
+  it('sees an answer start to count when the list of tests decides it (US-34 AC3)', () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 0, minute)).toISOString();
+    const test = (date: string) => ({ screening: 'breast' as const, method: 'annual', date, result: 'abnormal' });
+    const answered = saveRecordScreening(recordScreeningTest(file(), test('2026-01'), at(3)), 'breast_followup_status', 'completed', at(4));
+    // A later test is added and removed, so the first test's date is saved again after its follow-up.
+    const added = recordScreeningTest(answered, test('2026-12'), at(10));
+    const counts = retractScreeningTest(added, 'breast', screeningHistory(added, 'breast')[0].id, at(11));
+    const not = structuredClone(counts);
+    not.screenings.fieldStamps!.breastFollowupStatus!.updatedAt = at(0);
+    const status = (f: RoadmapFile) => countedScreenings(f.screenings, f.screeningHistory).breastFollowupStatus;
+    expect([status(counts), status(not)]).toEqual(['completed', null]);
+    expect(visibleContentOf(counts)).not.toBe(visibleContentOf(not));
   });
 
   it('sees an erase that leaves an empty record empty (US-16 AC2a)', () => {

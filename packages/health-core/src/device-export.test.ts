@@ -59,7 +59,7 @@ describe('deviceWrites', () => {
     const corrected = correctValue(file, { id: diastolic.id, newValue: 80, now: T2 });
     if (!corrected.ok) throw new Error(corrected.message);
     file = corrected.file;
-    expect(deviceWrites(file, 'apple_health')[0]).toMatchObject({ version: 3, values: { systolic_bp: 128, diastolic_bp: 80 } });
+    expect(deviceWrites(file, 'apple_health')[0]).toMatchObject({ version: 4, values: { systolic_bp: 128, diastolic_bp: 80 } }); // both halves are saved again
   });
 
   it('never writes back a row that came from the device store, or a correction of one', () => {

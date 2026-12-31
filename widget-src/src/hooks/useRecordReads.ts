@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { labEgfrOf } from '@roadmap/health-core/plan';
+import { highPotassiumOf, labEgfrOf } from '@roadmap/health-core/plan';
 import type { ApiLabValue, LatestMeasurementsResult } from '../lib/api-types';
 import { getEraseIdentity, loadLabValues, loadLatestMeasurements } from '../lib/roadmap-data';
 import { tabMirror } from '../lib/storage';
@@ -34,7 +34,7 @@ export function useRecordReads({ setPreviousMeasurements, setHistory, setLabValu
       if (rows && read === labReads.current && getEraseIdentity() === erase) {
         setLabValueHistory(rows);
         const cached = tabMirror(erase);
-        if (cached && JSON.stringify(cached.labEgfr) !== JSON.stringify(labEgfrOf(rows))) writeMirror({ labRows: rows });
+        if (cached && (JSON.stringify(cached.labEgfr) !== JSON.stringify(labEgfrOf(rows)) || cached.highPotassium !== highPotassiumOf(rows).highPotassium)) writeMirror({ labRows: rows });
       }
     }).catch(() => {});
   }, [setLabValueHistory]);

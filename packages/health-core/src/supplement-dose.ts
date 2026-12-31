@@ -11,7 +11,8 @@ export function isSupplementDoseAllowed(dose: number | null): boolean {
 }
 
 export function isDoseUnit(written: string, unit: string | null | undefined): boolean {
-  const key = (u: string) => u.toLowerCase().replace(/\.$/, '').replace(/(.)s$/, '$1').replace(/^cap$/, 'capsule');
+  // "µg" and "ug" are mcg. Before the lower case: the Greek capital in "Μg" looks like the M of mg, so it stays refused.
+  const key = (u: string) => u.replace(/^[uU\u00b5\u03bc](?=[gG])/, 'mc').toLowerCase().replace(/\.$/, '').replace(/(.)s$/, '$1').replace(/^cap$/, 'capsule');
   return !!unit && key(written) === key(unit);
 }
 

@@ -6,12 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { parityFixtures } from './fixtures.mjs';
 import { chatContextJson } from './app-doors';
 import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
-import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { createEmptyFile, createLabValue, createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 const swift = readCode(join(__dirname, '../HealthRoadmap/Chat/ChatClient.swift'));
 const block = swift.slice(swift.indexOf('static let contextKeys'), swift.indexOf(']', swift.indexOf('static let contextKeys')));
 // The app filters only top-level keys. A mismatch can silently drop data or let extra keys through.
 const allowed = new Set([...block.matchAll(/"(\w+)"/g)].map((m) => m[1]));
+
+// chatContextForServer drops this key and sends labEgfrOutdated for it (US-07 AC39).
+const NEVER_SENT = 'highPotassium';
 
 function producible(): Set<string> {
   const types = readCode(join(__dirname, '../../packages/health-core/src/types.ts'));
@@ -20,7 +23,7 @@ function producible(): Set<string> {
   const chat = readCode(join(__dirname, '../../packages/health-core/src/chat-context.ts'));
   const own = chat.slice(chat.indexOf('export type ChatContextPayload'));
   const extras = [...own.slice(0, own.indexOf('};')).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]);
-  return new Set([...fields, ...extras]);
+  return new Set([...fields, ...extras].filter((key) => key !== NEVER_SENT));
 }
 
 describe('chat context allow-list (Codex R3)', () => {
@@ -36,6 +39,16 @@ describe('chat context allow-list (Codex R3)', () => {
       expect(keys.filter((key) => !allowed.has(key)), name).toEqual([]);
     }
   });
+});
+
+it('a high potassium reaches the chat as labEgfrOutdated (US-07 AC39)', () => {
+  const at = '2026-10-21T12:30:00.000Z';
+  const file = createEmptyFile({ deviceId: 'ios-test', now: at });
+  const sent = (value: number) => JSON.parse(chatContextJson(JSON.stringify({ ...file, labValues: [createLabValue({
+    id: 'k', metricName: 'Potassium', value, unit: 'mmol/L', recordedAt: at, createdAt: at })] }), at, 'ios-test'));
+  expect(sent(5.5)).toMatchObject({ labEgfrOutdated: true });
+  expect(sent(5.5)).not.toHaveProperty(NEVER_SENT);
+  expect(sent(5.4)).not.toHaveProperty('labEgfrOutdated');
 });
 
 // Change the bridge id when adding a top-level key that an older binary would strip.

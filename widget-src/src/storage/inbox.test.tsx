@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { cases } from '@roadmap/health-core/inbox.test-helpers';
 import { file, bytes, known, record, result } from '@roadmap/health-core/cloud-inbox.test-helpers';
@@ -16,7 +16,7 @@ import { UploadModal } from '../components/UploadModal';
 import { bootSignIn, resetSignIn, signInEnded } from './sign-in-state';
 import { logOffId } from '../lib/storage';
 import { database } from './__fixtures__/inbox-database';
-import { beginRoadmapLogOff, webRecordHost } from './web-record-host';
+import { webRecordHost } from './web-record-host';
 import { DropboxAdapter } from './dropbox';
 import { trackProductEvent } from '../lib/server-api';
 import { saveUpload } from '../lib/roadmap-data';
@@ -61,7 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   withFit = false;
-  count = 0; localStorage.setItem('health_roadmap_backend','dropbox');
+  count = 0; localStorage.clear(); localStorage.setItem('health_roadmap_backend','dropbox');
   vi.stubGlobal('indexedDB', database());
   vi.stubGlobal('fetch', requests);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -137,7 +137,8 @@ it.each(['pagehide','account','timeout'])('US-82 interrupts a read on %s', async
 });
 
 
-function Page({ controller }: { controller: InboxController }) {
+type Parts = Pick<typeof import('../components/Inbox') & typeof import('../components/UploadModal'), 'Inbox' | 'UploadModal'>;
+function Page({ controller, parts: { Inbox, UploadModal } }: { controller: InboxController; parts: Parts }) {
   const [open,set] = useState(false);
   return <>
     <Inbox controller={controller} place="settings"/>
@@ -220,13 +221,21 @@ it('US-82 AC5 skips a held lock and treats only a missing folder as empty', asyn
   await expect(io.list('one')).rejects.toThrow();
 });
 
+/** A page of its own for the log-off, which stops the writes of the page it ran on for good (US-09 AC2c). */
+async function ownPage() {
+  vi.resetModules();
+  onTestFinished(() => { vi.resetModules(); });
+  return { ...await import('./web-inbox'), ...await import('../components/Inbox'), ...await import('../components/UploadModal') };
+}
+
 it.each(['save','fit','missing','erase','disconnect','account','expired','logout','close','decline'])('US-82 AC10-12 review ends on %s', async why => {
   withFit = why === 'fit'; // US-13 AC30
   const cloud = source();
-  const ctl = new InboxController(cloud, () => 'si');
+  const page = why === 'logout' ? await ownPage() : { InboxController, Inbox, UploadModal };
+  const ctl = new page.InboxController(cloud, () => 'si');
   ctl.io.hash = async data => bytes(data[0]).sha256.slice(7);
   count = 1;
-  render(<Page controller={ctl}/>);
+  render(<Page controller={ctl} parts={page}/>);
   fireEvent.click(await screen.findByText('Agree'));
   const results = await screen.findByText('1 new file from your Inbox');
   expect(results.closest('[aria-live=polite][data-clarity-mask]')).toBeTruthy();
@@ -251,7 +260,7 @@ it.each(['save','fit','missing','erase','disconnect','account','expired','logout
     cloud.connected = () => false;
     signInEnded('dropbox',logOffId());
   }
-  else if (why === 'logout') beginRoadmapLogOff();
+  else if (why === 'logout') (await import('./web-record-host')).beginRoadmapLogOff();
   else if (why === 'account') {
     cloud.connected = () => false;
     window.dispatchEvent(new Event('storage'));

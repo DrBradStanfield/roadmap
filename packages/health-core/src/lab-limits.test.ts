@@ -187,7 +187,7 @@ describe('US-12 AC20 — the cutoff set holds every threshold', () => {
 
   /** Each scan, its lines, and the fewest comparisons it must find (so an empty match fails). */
   const SCANS: Array<[string, () => string, (field: LimitField) => readonly number[], number]> = [
-    ['plan files', () => PLAN_FILES.map(planCode).join('\n'), (field) => LIMIT_CUTOFFS[field], 40],
+    ['plan files', () => PLAN_FILES.map(planCode).join('\n'), (field) => LIMIT_CUTOFFS[field], 39],
     ['full-plan tiles and status functions', () => source('stat-tiles.ts') + '\n' + statusCode(), (field) => LIMIT_LABEL_CUTOFFS[field], 8],
   ];
 

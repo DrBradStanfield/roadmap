@@ -82,6 +82,36 @@ describe('liftDeviceCopy (US-09 AC3, AC4)', () => {
     expect(get(cloud).meta.eraseEpoch).toBe(1);
     expect(ids(get(cloud))).toEqual(['mine']);
   });
+
+  // [the phone's epoch, the cloud's epoch]
+  it.each([[0, 0], [1, 0], [0, 1], [2, 1]])('a second lift after the first landed changes nothing: phone epoch %i, cloud epoch %i (US-25 AC85)', async (phone, at) => {
+    const cloud = new MemoryAdapter(new MemoryCloud());
+    const device = new MemoryAdapter(new MemoryCloud());
+    put(cloud, { ...record(['c'], at), ...(at ? { erasedRows: { fromEpoch: at, ids: ['old'] } } : {}) });
+    put(device, { ...record(['d'], phone), ...(phone ? { erasedRows: { fromEpoch: phone, ids: ['gone'] } } : {}) });
+    const { host: h } = host(cloud, device);
+    await liftDeviceCopy(h);
+    const first = get(cloud);
+    expect(ids(first)).toContain('d');
+    expect(first.meta.eraseEpoch).toBe(Math.max(phone, at));
+    expect(await liftDeviceCopy(h)).toBe('lifted');
+    const { meta: _, ...rows } = get(cloud);
+    const { meta: __, ...before } = first;
+    expect(rows).toEqual(before);
+    expect(get(cloud).meta.eraseEpoch).toBe(first.meta.eraseEpoch);
+  });
+
+  it('a second lift does not bring back rows another device erased after the first (US-25 AC85)', async () => {
+    const cloud = new MemoryAdapter(new MemoryCloud());
+    const device = new MemoryAdapter(new MemoryCloud());
+    put(device, record(['d']));
+    const { host: h } = host(cloud, device);
+    await liftDeviceCopy(h);
+    put(cloud, { ...record([], 1), erasedRows: { fromEpoch: 1, ids: ['d'] } });
+    await liftDeviceCopy(h);
+    expect(ids(get(cloud))).toEqual([]);
+    expect(get(cloud).meta.eraseEpoch).toBe(1);
+  });
 });
 
 describe('copyCloudDown (US-09 AC2)', () => {
