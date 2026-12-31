@@ -2,7 +2,7 @@ import { fileProfileToApi } from './file-inputs';
 import { PREFILL_FIELDS, type ApiMeasurement, medicationsToInputs, measurementsToInputs, mergeLongitudinalInputs, screeningsToInputs } from './mappings';
 import { savedDoseMg } from './chat-edit-dose';
 import { dayOf, localDay } from './merge';
-import { excludedFields, withLabEgfr, type LabEgfr, type PlanInputs } from './plan-inputs';
+import { excludedFields, highPotassiumOf, withLabEgfr, type LabEgfr, type PlanInputs } from './plan-inputs';
 import type { RoadmapFile } from './roadmap-file';
 import { unitSystemOf } from './units';
 import type { HealthInputs } from './types';
@@ -34,7 +34,7 @@ export function projectFormInputs(inputs: Partial<HealthInputs>, rows: readonly 
 // Keep the refused height for plan validation, but never lend it to the saved series.
 export function projectRecordDraft(file: RoadmapFile, saved: PlanInputs, lab: LabEgfr | null, now: Date, draft: RecordDraft) {
   const { confirmed, planInputs: inputs } = projectFormInputs(draft.inputs ?? {}, saved.currentRows, lab, now,
-    measurementsToInputs([], fileProfileToApi(file.profile)));
+    { ...measurementsToInputs([], fileProfileToApi(file.profile)), ...highPotassiumOf(file.labValues) });
   const invalid = new Set(excludedFields(validateHealthInputs(inputs, now)));
   const profile = { ...file.profile };
   for (const key of [...PREFILL_FIELDS, 'unitSystem'] as const) {
