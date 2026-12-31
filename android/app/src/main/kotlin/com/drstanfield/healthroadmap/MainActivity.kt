@@ -12,7 +12,10 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
+import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.ui.ChatTabs
 import com.drstanfield.healthroadmap.medicines.MedicinesModel
 import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
@@ -77,14 +80,19 @@ class MainActivity : ComponentActivity() {
 internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
-    RoadmapApp(
-        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-        ScreeningControls(screenings.state, model.words, screenings::send),
-        SupplementControls(supplements.state, model.words, supplements),
-        MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-        aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
-        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
-    ) { model.send(HealthEvent.Back) }
-    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+    val health: @Composable () -> Unit = {
+        RoadmapApp(
+            state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+            ScreeningControls(screenings.state, model.words, screenings::send),
+            SupplementControls(supplements.state, model.words, supplements),
+            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
+            aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
+            dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
+            cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
+        ) { model.send(HealthEvent.Back) }
+        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+    }
+    if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
+        ChatTabs(model.chat, model.consent, health)
+    } else health()
 }

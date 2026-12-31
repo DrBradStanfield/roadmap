@@ -49,6 +49,7 @@ internal sealed class Tail : Unprinted() {
 internal data class ChatState(
     val generation: Long,
     val id: UUID,
+    val place: ChatPlace = ChatPlace.Health,
     val draft: ChatLimits.Edit = ChatLimits.edit(""),
     val turn: ChatTurn = ChatTurn(),
     val thread: ChatThreadRead = ChatThreadRead.Ready(),
@@ -145,6 +146,10 @@ internal class ChatModel(
 
     private fun live(at: Long) = held.value.generation == at && eraser.accepts(at)
 
+    fun go(tap: ChatPlace.Tap) {
+        held.value = held.value.run { copy(place = place.transition(tap)) }
+    }
+
     fun type(text: String) { if (live(held.value.generation)) held.value = held.value.copy(draft = ChatLimits.edit(text)) }
     fun follow(event: ChatFollow.Event) { held.value = held.value.run { copy(follow = follow.transition(event)) } }
 
@@ -153,6 +158,8 @@ internal class ChatModel(
         request.cancel()
         held.value = held.value.stop()
     }
+
+    fun starter(text: String) = send(text, held.value.draft)
 
     fun send() = send(held.value.draft.text, ChatLimits.edit(""))
 

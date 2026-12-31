@@ -154,8 +154,9 @@ What Android still needs: a reader for each untyped door answer, and the screen 
 
 ## Chat
 
-Chat is not offered yet. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
-No screen calls `ChatLine`. Its only network entry is an agreed question. `ChatFiles` keeps consent and the signing counter
+Every build leaves `BuildConfig.CHAT_ENABLED` off. When enabled, `ChatTabs` shows My health and Chat after the first run.
+`ChatPlace` holds the selected tab, menu or history. `Sharing` gates the conversation on consent. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
+Only a question sent after agreement reaches `ChatLine`. `ChatFiles` keeps consent and the signing counter
 in the no-backup folder. The process shares one queue, including registration. OkHttp provides cancellable, one-shot
 POSTs that follow no redirect and are never sent twice. The shared chat table beside `shared-constants.json` holds the request
 limits, allowed fields and words. Only a returned `ChatReply.Done` can finish an exchange. `ChatModel` holds the draft and transcript in memory.

@@ -6,6 +6,7 @@ import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.chat.ChatHistory
+import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EngineResult
@@ -66,6 +67,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
             checkNotNull(ChatHistory(file, eraser, engine::chat).work())
         }
     }?.takeIf { eraser.accepts(at) }
+
+    internal fun chatLine(phone: android.content.Context) = ChatLine(phone, engine)
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
 

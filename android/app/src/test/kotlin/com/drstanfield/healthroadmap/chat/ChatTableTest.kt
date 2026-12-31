@@ -22,6 +22,39 @@ class ChatTableTest {
         ChatTurn.Phase.valueOf(row.field("phase").replaceFirstChar { it.uppercase() }), row.field("turn").toLong()
     )
 
+    @Test fun links() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        for (row in table("link", 18, "ecf3b59823dc91c177ec55a1f5d0d6c0e47012e78e78117eeb4c5a3a21248040")) {
+            val links = mutableListOf<String>()
+            chat.answer(row.field("text"), {}) { _, target -> links += target }
+            assertEquals(row.getValue("ios").jsonArray.map { it.jsonPrimitive.content }, links)
+        }
+    }
+
+    @Test fun places() {
+        val places = listOf(ChatPlace.Health, ChatPlace.Conversation, ChatPlace.Menu, ChatPlace.History)
+        val rows = listOf(listOf(0, 1, 0, 0), listOf(0, 1, 2, 3), listOf(0, 1, 2, 2), listOf(0, 1, 3, 3))
+        for ((i, place) in places.withIndex()) {
+            assertEquals(rows[i].map { places[it] }, ChatPlace.Tap.entries.map(place::transition))
+        }
+    }
+
+    @Test fun sharing() {
+        for (action in Sharing.Action.entries) {
+            val busy = Sharing.Checking(action)
+            val failed = Sharing.Failed(action)
+            assertEquals(Sharing.Ask, busy.completed(Result.success(false)))
+            assertEquals(Sharing.Agreed, busy.completed(Result.success(true)))
+            assertEquals(failed, busy.completed(Result.failure(IllegalStateException())))
+            for (tap in Sharing.Action.entries) {
+                assertEquals(busy, busy.transition(tap))
+                assertEquals(if (tap == action) busy else failed, failed.transition(tap))
+                assertEquals(if (tap == Sharing.Action.Agree) Sharing.Checking(tap) else Sharing.Ask, Sharing.Ask.transition(tap))
+                assertEquals(if (tap == Sharing.Action.Withdraw) Sharing.Checking(tap) else Sharing.Agreed, Sharing.Agreed.transition(tap))
+            }
+        }
+    }
+
     @Test fun turns() {
         for (row in table("phone-turn", 75, "d3f548237b5818c0f7b325cc290ebeb568b245f390d7ef56627684b31f83b91f")) {
             val state = turn(row.getValue("state").jsonObject)
