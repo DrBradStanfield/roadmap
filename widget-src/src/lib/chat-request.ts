@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react';
 import type { ChatReply } from './chat-api';
 import { LOCAL_FIRST } from './build-flags';
+import { PROXY_PATH } from './server-api';
 import { logOffId, ownLogOffHasBegun, safeRemoveItem, type LogOffId } from './storage';
 
 export function tokenOf(data: ChatReply | null): string | undefined {
@@ -45,20 +46,28 @@ export async function fetchWithTransientRetry(input: string, init?: RequestInit,
 }
 
 // localFirst forces the guest path even for signed-in Shopify customers.
-export function chatQueryParts(): string[] {
-  const parts: string[] = [];
-  const sessionToken = getGuestSessionToken();
-  if (sessionToken) parts.push(`sessionToken=${encodeURIComponent(sessionToken)}`);
-  if (LOCAL_FIRST) parts.push('localFirst=1');
-  return parts;
-}
-
 // Local-first builds have no database record, so the server uses client-supplied context.
 export function chatBodyParts(sessionToken = getGuestSessionToken()): Record<string, unknown> {
   return {
     ...(sessionToken ? { sessionToken } : {}),
     ...(LOCAL_FIRST ? { localFirst: true } : {}),
   };
+}
+
+// A session token travels in a body, never in an address.
+export function fetchHistory(conversationId?: string, signal?: AbortSignal): Promise<Response> {
+  const url = `${PROXY_PATH}/api/chat`;
+  const sessionToken = getGuestSessionToken();
+  if (sessionToken) {
+    return fetchWithTransientRetry(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ read: true, conversationId, ...chatBodyParts(sessionToken) }),
+      signal,
+    });
+  }
+  const query = String(new URLSearchParams({ ...(conversationId ? { conversationId } : {}), ...(LOCAL_FIRST ? { localFirst: '1' } : {}) }));
+  return fetchWithTransientRetry(query ? `${url}?${query}` : url, { signal });
 }
 
 export const threadNotFound = (status: number, data: ChatReply | null): boolean => status === 404 && data?.error === 'Conversation not found';
