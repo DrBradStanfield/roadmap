@@ -45,8 +45,10 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
             Quiet(suggestion.description)
         }
     } else {
+        // Asked for while the row is shut, so the drawing is there when it opens.
+        val loop = suggestion.loop()
         Opening(suggestion.title, marked = !suggestion.references.isNullOrEmpty()) {
-            SuggestionDetails(suggestion)
+            SuggestionDetails(suggestion, loop)
             question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
             suggestion.alcoholQuestion?.let { words ->
                 words.opensWith?.let { label -> OutlinedButton({ dismiss?.invoke(words) }, enabled = dismiss != null) { Text(label, style = MaterialTheme.typography.bodyMedium) } }

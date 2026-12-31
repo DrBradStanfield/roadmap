@@ -100,7 +100,12 @@ where the record is kept are read from the packed `shared-constants.json`. The s
 
 `ChartView.on(event)` in `ChartView.kt` is the only place a chart's range, place and marked value change. Where the grid lines stand copies what Swift Charts draws.
 
-`HealthSpeedTest` and `ChartSpeedTest` log their times under `HealthSpeed`.
+`figures/` draws the library's drawings from the engine's data, with no code for any one of them. `FigureScene` reads a scene, and refuses one
+with anything it does not know; `FigurePainter` paints it at a moment; `FigurePlayback.on(event)` is the only place a loop changes. `ui/FigureStage`
+runs the clock, which only the drawing reads, so a frame recomposes nothing. health-core's `library/figures/` owns the format, and
+`FigureTablesTest` and `FigureDrawingTest` hold Kotlin to its tables.
+
+`HealthSpeedTest`, `ChartSpeedTest` and `FigureSpeedTest` log their times under `HealthSpeed`.
 
 ## What is generated
 
@@ -138,4 +143,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screen that adds files.
+What Android still needs: a reader for each untyped door answer, and the screen that adds files.

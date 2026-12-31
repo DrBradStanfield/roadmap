@@ -276,6 +276,11 @@
       "Y": "Year"
     }
   },
+  "figureWords": {
+    "step": "Step {number}",
+    "showStep": "Show this step in the illustration",
+    "paused": "Paused"
+  },
   "phoneWords": {
     "place": "On this phone only",
     "placeDetail": "Saved only on this phone and left out of its backups.",

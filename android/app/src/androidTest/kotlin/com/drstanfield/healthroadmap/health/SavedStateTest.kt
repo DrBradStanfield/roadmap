@@ -2,8 +2,11 @@ package com.drstanfield.healthroadmap.health
 
 import android.os.Bundle
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -79,6 +82,26 @@ class SavedStateTest {
         assertNotSame(before, stage.activity)
         stage.onNodeWithText(card.title).assertIsDisplayed()
         waitFor(card.description)
+    }
+
+    /** A stopped drawing stays stopped. What is kept of it names nothing. */
+    @Test
+    fun aStoppedDrawingIsKeptInMemoryOnly() {
+        fun waitFor(what: SemanticsMatcher) = stage.waitUntil(20_000) { stage.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+        waitFor(hasText("My health"))
+        val card = (stage.activity.model.state.value as HealthState.Shown).health.lines.mapNotNull { it.content as? Content.Card }.first { it.suggestion.figure != null }.suggestion
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.title))
+        stage.onNodeWithText(card.title).performClick()
+        val drawing = hasContentDescription("Illustration")
+        waitFor(drawing)
+        stage.onNode(drawing).performScrollTo()
+        waitFor(drawing and hasClickAction())
+        stage.onNode(drawing).performClick()
+        waitFor(hasStateDescription("Paused"))
+        val key = checkNotNull(card.figure).figure.value
+        assertEquals(emptyList<String>(), saved().let { text -> listOf(key, "Paused", "FigurePlayback").filter { it in text } })
+        stage.activityRule.scenario.recreate()
+        waitFor(hasStateDescription("Paused"))
     }
 
     @Test
