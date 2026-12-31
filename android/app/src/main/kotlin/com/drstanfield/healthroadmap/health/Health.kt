@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RecordMedicineRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.SupplementListRow
@@ -125,6 +126,16 @@ sealed interface Content {
 
     data class Action(val line: HealthLayoutLine.Action) : Content {
         override val key get() = "action.${line.id}"
+    }
+
+    /** Heads the scan results, or the other documents. */
+    data class Shelf(val scans: Boolean) : Content {
+        override val key get() = "documents.${if (scans) "scans" else "others"}"
+    }
+
+    /** `place` is its own in its list: an old record may hold two rows with one id. */
+    data class Document(val document: ShelfDocument, val scan: Boolean, val place: Int) : Content {
+        override val key get() = "document.$scan.$place.${document.id}"
     }
 
     data class Note(val place: String, val text: String) : Content {

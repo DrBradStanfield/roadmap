@@ -63,3 +63,18 @@ internal fun empty(record: String): String {
         },
     ).toString()
 }
+
+/** One uploaded document, as the record keeps it. */
+internal class Upload(val id: String, val title: String, val type: String, val day: String?, val words: String, val file: String? = null)
+
+internal fun withDocuments(record: String, vararg documents: Upload): String {
+    val rows = documents.map { it ->
+        JsonObject(
+            mapOf(
+                "id" to it.id, "title" to it.title, "type" to it.type, "date" to it.day, "extractedText" to it.words, "sourceFileName" to it.file,
+                "fileRef" to it.file?.let { name -> "documents/$name" }.orEmpty(), "contentHash" to "", "mimeType" to if (it.file == null) "" else "application/pdf", "addedAt" to "2026-10-01T09:00:00.000Z",
+            ).mapValues { (_, value) -> JsonPrimitive(value) },
+        )
+    }
+    return JsonObject(Json.parseToJsonElement(record).jsonObject + ("documents" to JsonArray(rows))).toString()
+}
