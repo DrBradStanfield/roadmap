@@ -24,10 +24,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,8 +66,12 @@ fun ReplaceDialog(title: String, detail: String, words: QuestionWords.Entry, sen
     confirmButton = { TextButton({ send(EntryEvent.Replaced) }) { Text(words.replace) } },
     dismissButton = { TextButton({ send(EntryEvent.Declined) }) { Text(words.cancel) } },
     title = { Text(title) },
-    text = { Text(detail, Modifier.verticalScroll(rememberScrollState())) },
+    text = { DialogText(detail) },
 )
+
+/** A dialog's window has a registry of its own, which Android would keep outside the app. */
+@Composable
+fun DialogText(words: String) = CompositionLocalProvider(LocalSaveableStateRegistry provides null) { Text(words, Modifier.verticalScroll(rememberScrollState())) }
 
 /** TalkBack says it as it appears. With no problem it says `otherwise`, quietly. */
 @Composable

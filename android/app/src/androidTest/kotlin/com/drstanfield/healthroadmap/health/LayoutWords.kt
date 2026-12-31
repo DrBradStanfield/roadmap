@@ -27,7 +27,7 @@ private fun HealthLayoutLine.words(screen: ScreenAnswer): List<Words> {
     val data = screen.myData
     fun words(name: String, vararg more: String?) = listOf(Words(name, more.filterNotNull()))
     return when (this) {
-        is HealthLayoutLine.Row -> data.rows.single { it.id == id }.let { words(it.label, target, it.latest?.value ?: "Add".takeIf { _ -> it.metric != "blood_pressure" }) }
+        is HealthLayoutLine.Row -> data.rows.single { it.id == id }.let { words(it.label, target, it.latest?.value ?: "Add") }
         is HealthLayoutLine.Derived -> when (id) {
             "whtr" -> checkNotNull(data.whtr).let { words(it.label, it.target, it.latest?.value) }
             "egfr" -> words(checkNotNull(label), target, data.egfr?.value)

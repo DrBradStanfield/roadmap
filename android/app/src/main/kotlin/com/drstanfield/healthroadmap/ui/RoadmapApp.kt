@@ -86,6 +86,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
             kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, open, aboutYou, leave) }
         }
     }
+    (values.state as? Values.Removing)?.let { RemoveDialog(it.removal, values.send) }
 }
 
 @Composable

@@ -213,7 +213,8 @@ describe('US-23 AC15a: a reminder reads the current choice before it is sent', (
   /** The row as the person left it, but for the day mark. */
   const kept = (row: Row) => ({ ...row, attempting_on: null });
 
-  it('switched off while the pass is on earlier people: no email and no send record', async () => {
+  it('switched off while the pass is on earlier people: no email, the row stays as they left it, counted once', async () => {
+    const lines = vi.spyOn(console, 'log').mockImplementation(() => {});
     db.rows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => due(id));
     let left: Row | undefined;
     db.send = async (email) => {
@@ -223,7 +224,13 @@ describe('US-23 AC15a: a reminder reads the current choice before it is sent', (
     await expect((await freshProcess())(D)).resolves.toBe(5);
     expect(['a', 'b', 'c', 'd', 'e', 'f'].map(sendsTo)).toEqual([1, 1, 1, 1, 1, 0]);
     expect(left).toMatchObject({ schedule: [], last_sent: {} });
-    expect(kept(db.rows[5])).toEqual(kept(left!));
+    expect(db.rows[5]).toEqual(left);
+    const summary = lines.mock.calls.map((c) => c.map(String).join(' ')).filter((l) => l.includes('switched-off'));
+    lines.mockRestore();
+    expect(summary).toHaveLength(1);
+    expect(summary[0]).toMatch(/\bsent\W+5\b/);
+    expect(summary[0]).toMatch(/switched-off\W+1\b/);
+    expect(summary[0]).toMatch(/attempted-today\W+0\b/);
   });
 
   it('switched off while the day mark is written: no email and no send record', async () => {

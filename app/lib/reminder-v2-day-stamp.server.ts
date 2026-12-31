@@ -17,8 +17,9 @@ async function readRow(id: string): Promise<{ stamp: string | null; off: boolean
 export async function stampReminderDay(id: string, today: string): Promise<'stamped' | 'attempted-today' | 'switched-off'> {
   // Only a date may enter the PostgREST .or() filter.
   if (!ISO_DATE.test(today)) throw new Error('reminder_optin_v2 day-stamp: malformed date');
-  const { stamp } = await readRow(id);
-  if (stamp !== null && stamp >= today) return 'attempted-today';
+  const before = await readRow(id);
+  if (before.off) return 'switched-off';
+  if (before.stamp !== null && before.stamp >= today) return 'attempted-today';
 
   // Guard the update so a late write cannot move a later stamp back.
   // PostgREST needs a separate read here. Do not chain .select().

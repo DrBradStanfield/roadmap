@@ -28,14 +28,15 @@ suspend fun RecordStore.carryOut(
 /** With no edit the record holds the answer already. */
 private suspend fun RecordStore.put(edit: EngineEdit?, seen: Seen): EntryEvent = when (val result = if (edit == null) SaveResult.Saved else save(edit, seen)) {
     SaveResult.Saved -> EntryEvent.Saved(open)
-    is SaveResult.Refused -> EntryEvent.Failed(result.words, open, result.existingId?.let { edit?.onto(it) })
+    is SaveResult.Refused -> EntryEvent.Failed(result.words, open, result.existingId?.let { replacing(edit, it) })
     else -> EntryEvent.Failed(SharedWords.NOT_SAVED, open)
 }
 
 /** The number typed, put in place of the day's own. */
-private fun EngineEdit.onto(id: String): EngineEdit.Correct? = when (this) {
-    is EngineEdit.Add -> EngineEdit.Correct(id, value)
-    is EngineEdit.LabAdd -> EngineEdit.Correct(id, value)
+private suspend fun RecordStore.replacing(edit: EngineEdit?, id: String): EngineEdit? = when (edit) {
+    is EngineEdit.Add -> EngineEdit.Correct(id, edit.value)
+    is EngineEdit.LabAdd -> EngineEdit.Correct(id, edit.value)
+    is EngineEdit.BloodPressure -> open?.let { reader(it).pressureWith(id) }?.let { edit.copy(replace = true, seenIds = it) }
     else -> null
 }
 
