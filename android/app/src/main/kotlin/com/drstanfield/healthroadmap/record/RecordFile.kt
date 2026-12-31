@@ -145,8 +145,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private fun makeFolder() {
         disk.makeFolder(folder)
         val parent = checkNotNull(folder.parentFile)
-        sync(parent)
-        sync(checkNotNull(parent.parentFile))
+        disk.syncFolder(parent)
+        disk.syncFolder(checkNotNull(parent.parentFile))
     }
 
     private fun put(file: File, text: String): RecordResult {
@@ -177,16 +177,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
         }
     }
 
-    private fun synced(): Boolean = runCatching { sync(folder) }.isSuccess
-
-    private fun sync(folder: File) {
-        val open = disk.openFolder(folder)
-        try {
-            disk.sync(open)
-        } finally {
-            disk.close(open)
-        }
-    }
+    private fun synced(): Boolean = runCatching { disk.syncFolder(folder) }.isSuccess
 
     private fun reason(error: Exception) = if (disk.isFull(error)) Reason.Full else Reason.Other
 

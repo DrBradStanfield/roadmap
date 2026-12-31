@@ -27,6 +27,22 @@ an id, because the library cannot pass a function to Kotlin, and turns bytes int
 answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests, and `EngineClient` types the doors.
 With no `HttpSender` given, as in the app today, every request is refused.
 
+## Signed engine updates
+
+Nothing calls `engineupdates/EngineDownloader` or opens a download. The build packs the engine's
+`health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
+`nativeCompatBuild` in `engineupdates/EngineManifest.kt` is independent of `versionCode`. Level 22
+uses the 252 parity cases recorded in US-83 AC1 and the supplement list that `ios/engine-floor.json`
+requires. `HealthLines` reads that list and `SupplementListTest` exercises it. Rerun those tests and
+`EngineAssetsTest` with the bundled engine before relying on the level.
+
+Tink 1.7.0 (Apache 2.0, 1.73 MiB jar, already in the Gradle build tools) supplies Ed25519 on
+API 28 through 32 as well as later versions. OkHttp 4.12.0 (Apache 2.0, about 772 KiB jar)
+gives the release client its own cookie and redirect settings and a whole-call timeout.
+These are library sizes before dependencies and packaging. Run the check off the main thread.
+It fetches and verifies outside the lock, then reads the ledger again under the lock before staging.
+Only versions in the ledger count as staged, so a download stopped before that is fetched again.
+
 ## The record
 
 `recordStore()` gives every screen the app's one `RecordStore`, which holds the one engine and the record's state
