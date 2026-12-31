@@ -154,7 +154,13 @@ struct DocumentPage: View {
         try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
         let file = (name as NSString).lastPathComponent
         let url = own.appending(path: file.isEmpty ? "document" : file)
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        do {
+            // Not atomic: iOS stages an atomic save outside this folder.
+            try data.write(to: url, options: .completeFileProtection)
+        } catch {
+            try? FileManager.default.removeItem(at: own)
+            throw error
+        }
         return url
     }
 
