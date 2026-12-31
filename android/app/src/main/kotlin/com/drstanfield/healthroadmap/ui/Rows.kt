@@ -26,9 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -37,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
-import com.drstanfield.healthroadmap.bridge.HealthLayoutLine
 import com.drstanfield.healthroadmap.bridge.HealthLayoutNotice
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.TopicLabel
@@ -100,20 +97,17 @@ fun NoticeCard(notice: HealthLayoutNotice, act: () -> Unit) {
     }
 }
 
-/** A control this app cannot act on yet, drawn grey. TalkBack says it is off. */
+/** Adds something. With no `act` this app cannot yet: it is drawn grey, and TalkBack says it is off. */
 @Composable
-fun Later(words: String, modifier: Modifier = Modifier, adds: Boolean = false) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+fun AddRow(words: String, ready: Boolean = true, act: (() -> Unit)?) {
+    val colour = if (act == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
     Row(
-        modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {
-            role = Role.Button
-            disabled()
-        },
+        Modifier.fillMaxWidth().clickable(ready && act != null, role = Role.Button) { act?.invoke() }.heightIn(min = 52.dp).padding(16.dp, 12.dp),
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically,
     ) {
-        if (adds) Symbol(R.drawable.add_circle, quiet, 24.dp)
-        Text(words, style = MaterialTheme.typography.bodyLarge, color = quiet)
+        Symbol(R.drawable.add_circle, colour, 24.dp)
+        Text(words, style = MaterialTheme.typography.bodyLarge, color = colour)
     }
 }
 
@@ -178,9 +172,9 @@ private fun symbolOf(topic: String): Int? = when (topic) {
 
 fun SupplementEntry.dosed(): String? = dose?.let { listOfNotNull(it.plain(), unit).joinToString(" ") }
 
-/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. `opens` marks one that opens a menu or a calendar. */
+/** A name with its answer beside it, or under it in large text. TalkBack reads both as one. `opens` marks one that opens a menu, a calendar or a page. */
 @Composable
-fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: String? = null, opens: Boolean = false) {
+fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: String? = null, @DrawableRes opens: Int? = null) {
     val row = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 13.dp)
     val words = @Composable { room: Modifier ->
         Column(room) {
@@ -188,28 +182,22 @@ fun Beside(name: String, answer: String?, modifier: Modifier = Modifier, under: 
             under?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    val more = @Composable { Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, scaled(18)) }
+    val more = @Composable { opens?.let { Symbol(it, MaterialTheme.colorScheme.onSurfaceVariant, scaled(18)) } }
     if (largeText()) {
         Column(row, Arrangement.spacedBy(2.dp)) {
             words(Modifier)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 answer?.let { Quiet(it, Modifier.weight(1f, fill = false)) }
-                if (opens) more()
+                more()
             }
         }
     } else {
         Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             words(Modifier.weight(1f))
             answer?.let { Quiet(it, Modifier.widthIn(max = 220.dp), TextAlign.End) }
-            if (opens) more()
+            more()
         }
     }
-}
-
-@Composable
-fun StoppedRow(entry: SupplementEntry, line: HealthLayoutLine.Stopped) = Column {
-    Beside(entry.name, entry.dosed() ?: line.addDose, under = line.day)
-    Later(line.action, Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable

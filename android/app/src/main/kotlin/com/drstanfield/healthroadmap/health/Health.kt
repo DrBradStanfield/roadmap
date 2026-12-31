@@ -12,6 +12,7 @@ import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.SupplementListRow
+import com.drstanfield.healthroadmap.bridge.SupplementSaved
 import com.drstanfield.healthroadmap.bridge.TopicLabel
 import java.math.BigDecimal
 
@@ -109,8 +110,8 @@ sealed interface Content {
         override val key get() = "medicine.${row.key}"
     }
 
-    /** `taken` is the person's own entry, where the engine shows since when. */
-    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?) : Content {
+    /** `taken` is the person's own entry, once ticked. `tick` is what a tick saves. With `confirm` the card opens first, and its button says this. */
+    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?, val tick: SupplementSaved?, val confirm: String?) : Content {
         override val key get() = "supplement.${row.key}"
     }
 

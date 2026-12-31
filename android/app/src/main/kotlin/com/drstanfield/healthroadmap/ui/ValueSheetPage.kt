@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.entry.TypedNumber
@@ -146,7 +147,7 @@ private fun UnitChoice(words: QuestionWords, chosen: String, ready: Boolean, cho
 private fun DayCard(sheet: ValueSheet, words: QuestionWords, ask: (EntryEvent) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
-        Beside(words.entryWords.day, LocalDates.current.day(sheet.day.toString()), Modifier.clickable(!sheet.turn.busy, role = Role.Button) { picking = true }, opens = true)
+        Beside(words.entryWords.day, LocalDates.current.day(sheet.day.toString()), Modifier.clickable(!sheet.turn.busy, role = Role.Button) { picking = true }, opens = R.drawable.chevron_down)
     }
     if (picking) {
         DayDialog(sheet.day, words.entryWords.cancel, { picking = false }) {

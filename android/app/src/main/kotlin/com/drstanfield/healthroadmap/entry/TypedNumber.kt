@@ -5,6 +5,7 @@ enum class TypedNumber(val whole: Int, val decimals: Int) {
     /** Whole mmHg. */
     PRESSURE(3, 0),
     VALUE(5, 3),
+    DOSE(5, 2),
     FEET(1, 0),
     INCHES(2, 0);
 

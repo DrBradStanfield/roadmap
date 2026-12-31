@@ -1,9 +1,9 @@
 package com.drstanfield.healthroadmap.health
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,7 +18,6 @@ import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -131,14 +130,10 @@ class LayoutTest {
     }
 
     @Test
-    fun whatWritesIsDrawnOff() {
+    fun whatThisAppCannotAddYetIsDrawnOff() {
         val health = healthOf(odd(sample))
         stage.show(HealthState.Shown(health))
-        for (words in listOf("Add blood test", "Taking again")) {
-            stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(words))
-            val said = stage.onNodeWithText(words).fetchSemanticsNode().config
-            assertTrue(words, SemanticsProperties.Disabled in said)
-            assertFalse(words, SemanticsActions.OnClick in said)
-        }
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Add blood test"))
+        stage.onNodeWithText("Add blood test").assertIsNotEnabled()
     }
 }
