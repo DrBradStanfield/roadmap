@@ -132,12 +132,12 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
  *  `market` (US-80): the App Store storefront code; `myData.supplements.list` is the suggested supplement list,
  *  with Dr Brad's products for a known adult in the US (or `isUS` true with no market), the drink elsewhere but
  *  New Zealand, and the generic list otherwise. The iPhone is the doctor's posture. */
-export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string): string {
+export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string, includeLayout?: boolean): string {
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
   return JSON.stringify({ erase: eraseIdentityOf(file), ...buildRecordScreen(file, nowIso, choices, {
-    idOf, documentShelf,
+    idOf, documentShelf, includeLayout,
     // The alcohol card carries its Dismiss question. It mentions every device only
     // while a cloud record is open here (US-60 AC7).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),

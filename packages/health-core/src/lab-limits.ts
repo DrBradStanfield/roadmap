@@ -200,7 +200,6 @@ export interface InputLimit {
   comparator: Comparator;
   // The printed bound in canonical units. The only number a surface shows.
   bound: number;
-  // True when the field holds the representative. False when it holds nothing.
   graded: boolean;
 }
 
@@ -225,7 +224,6 @@ export function withoutLimit(limits: InputLimits | undefined, field: string): { 
   return Object.keys(rest).length ? { limits: rest } : {};
 }
 
-// Removes limits in place.
 export function dropLimits(inputs: Record<string, unknown>, fields: Iterable<string>): void {
   for (const field of fields) {
     const { limits } = withoutLimit(inputs.limits as InputLimits | undefined, field);

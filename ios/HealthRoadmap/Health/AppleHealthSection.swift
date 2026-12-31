@@ -5,7 +5,7 @@ import SwiftUI
 /// The sync comes from the environment (HealthRoadmapApp), so the sheet needs one line.
 struct AppleHealthSection: View {
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
-    /// US-56: the live cards' disclosure lives here now (My health, round 4), said once.
+    /// Show the live cards’ disclosure once (US-56).
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @Environment(AppleHealthDays.self) private var days: AppleHealthDays?
 

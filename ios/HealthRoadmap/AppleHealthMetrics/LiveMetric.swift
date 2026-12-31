@@ -1,9 +1,7 @@
 import Foundation
 
-/// The four Apple Health metrics the app shows (US-56; heart rate out since US-73, Brad round 4): read from HealthKit each time they
-/// show, with only the cards' last readings kept on this iPhone (AC2, Brad 2026-10-27), never
-/// in the record or UserDefaults, and never sent to telemetry or a log.
-/// Display only (AC1): nothing here feeds the plan, the engine or the chat.
+/// Keep live readings and history outside the record, UserDefaults, telemetry and logs (US-56 AC2, US-73).
+/// Display only (AC1). The plan, engine and chat must not use them.
 enum LiveMetric: String, CaseIterable, Identifiable, Codable, CodingKeyRepresentable {
     case restingHeartRate, sleep, vo2Max, steps
 
@@ -77,7 +75,7 @@ struct LiveCard: Equatable, Codable {
     let date: Date
     /// The recent days or nights, oldest first, for the card's trend line.
     let trend: [Double]
-    /// Sleep from a writer that records only "In Bed": the value is time in bed (AC9, Codex R3).
+    /// Sleep from a writer that records only "In Bed": the value is time in bed (AC9).
     var inBed = false
 }
 
@@ -181,9 +179,8 @@ struct SleepNight: Equatable, Identifiable {
     var hasStages: Bool { stages.keys.contains(where: \.isStage) }
     /// Any sleep or time in bed: a night to show.
     var hasSleep: Bool { asleep > 0 || inBed > 0 }
-    /// Recorded only as In Bed: shown as time in bed (AC9, Codex R3).
+    /// Recorded only as In Bed: shown as time in bed (AC9).
     var isInBedOnly: Bool { asleep == 0 && inBed > 0 }
-    /// Its time asleep, or its time in bed when it has no sleep.
     var shown: TimeInterval { asleep > 0 ? asleep : inBed }
     var start: Date { segments.map(\.start).min() ?? day }
     var end: Date { segments.map(\.end).max() ?? day }
@@ -202,7 +199,6 @@ enum LiveMaths {
         return rest == 0 ? [h] : [h, m]
     }
 
-    // MARK: Buckets
 
     /// Days grouped into weeks or months: steps as the daily average of the days with
     /// steps (Apple Health's 6M and Y bars), resting heart rate and VO2 max as the mean.
@@ -216,7 +212,6 @@ enum LiveMaths {
         }
     }
 
-    // MARK: Headline
 
     /// The headline for what is in view: steps a day's total or the daily average, resting
     /// heart rate and VO2 max their average. `points`
@@ -233,7 +228,6 @@ enum LiveMaths {
         }
     }
 
-    // MARK: Cards
 
     /// Oldest first.
     static func trend(_ held: [(day: Date, value: Double)], today: Date, calendar: Calendar) -> [Double] {
@@ -260,7 +254,7 @@ enum LiveMaths {
 
     /// Sleep's card: the newest night up to today (`newestNight`), and the nights' time for
     /// its `trend` (in hours). A night recorded only as In Bed shows its time in bed, as Apple
-    /// Health shows it (AC9, Codex R3).
+    /// Health shows it (AC9).
     static func card(nights: [SleepNight], today: Date, calendar: Calendar) -> LiveCard? {
         let held = nights.filter { $0.hasSleep && $0.day <= today }.sorted { $0.day < $1.day }
         guard let newest = held.last else { return nil }
@@ -268,19 +262,13 @@ enum LiveMaths {
         return LiveCard(value: newest.shown, date: newest.day, trend: trend, inBed: newest.isInBedOnly)
     }
 
-    /// The newest night with sleep or time in bed, dated today or earlier: the card's night
-    /// and the one D opens on. A nap after 6 pm is dated tomorrow, so it is left out
-    /// (adversary R3).
+    /// Exclude naps after 6 pm dated tomorrow. The card and day view share the latest eligible night.
     static func newestNight(_ nights: [SleepNight], today: Date) -> SleepNight? {
         nights.filter { $0.hasSleep && $0.day <= today }.max { $0.day < $1.day }
     }
 
-    // MARK: Sleep
 
-    /// A night's day: sleep starting from 6 pm on belongs to the next morning, so a night
-    /// from 11 pm to 7 am, and every segment of it, is dated the day it ends (AC2), in the
-    /// zone of the calendar given (the phone's). The cut is the local hour, not six hours
-    /// of seconds, which a clock change at midnight would shift (adversary R5).
+    /// Use 6 pm local time for the next night’s date (AC2). A fixed interval can shift the cutoff when clocks change.
     static func nightDay(of segment: SleepSegment, calendar: Calendar) -> Date {
         let day = calendar.startOfDay(for: segment.start)
         guard calendar.component(.hour, from: segment.start) >= 18 else { return day }

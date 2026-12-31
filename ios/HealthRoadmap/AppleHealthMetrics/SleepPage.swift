@@ -7,7 +7,6 @@ struct SleepPage: View {
     let reading: Date?
     @State private var range = LiveMetric.sleep.opening
     @State private var nights: [SleepNight] = []
-    /// Tracks what was drawn, removed or finished.
     @State private var progress = LiveRead.unasked
     /// The picked day, or nil for the newest night up to today.
     @State private var picked: Date?

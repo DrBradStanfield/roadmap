@@ -1,19 +1,9 @@
 import Foundation
 
-/// Each US-56 page's history, kept on this iPhone so a page draws at once (AC7a; Brad
-/// 2026-11-03: "store it so that we can quickly load it and we don't have to keep fetching
-/// it"). One file per metric for its days, one for its last week of hours (D), and one for
-/// sleep's samples, beside the cards' kept readings in Application Support/Apple Health: out of
-/// backups, apart from the record, so no sync, export or chat summary reaches them. An actor,
-/// so reading, decoding, merging, grouping and writing all run off the main thread; pages get
-/// only the finished arrays. The first read takes the whole history, from the oldest sample (not
-/// before 2014). Each later one asks HealthKit only what changed since the kept anchor: the days
-/// an added sample falls on are read again (a Watch's late sync), and sleep's samples are added
-/// or removed by id. A deleted day sample, a change list past HealthKit's limit, or a new time
-/// zone reads the days in full again, since HealthKit does not say which day a deleted sample
-/// was on. Nothing is logged.
+/// Cache days, recent hours and sleep beside the cards for instant display (US-56 AC7a). Exclude from backups, sync, export, chat and logs.
+/// Merge off the main thread. Rebuild days on zone changes, oversized change sets or deletions because HealthKit omits the deleted sample’s day.
 actor LiveHistory {
-    /// HealthKit began in 2014; a sample dated earlier is an importer's artifact (adversary R3).
+    /// HealthKit began in 2014; a sample dated earlier is an importer's artifact.
     static let floor = Date(timeIntervalSince1970: 1_388_534_400) // 2014-01-01T00:00Z
     /// D keeps this many days back from today.
     static let week = 7
@@ -36,7 +26,6 @@ actor LiveHistory {
         self.folder = folder
     }
 
-    // MARK: Days
 
     /// The metric's kept days, or nil when none are kept yet.
     func keptDays(_ metric: LiveMetric) -> [LivePoint]? {
@@ -102,7 +91,6 @@ actor LiveHistory {
         Dictionary(uniqueKeysWithValues: [Calendar.Component.day, .weekOfYear, .month].map { ($0, LiveMaths.bucket(points, by: $0, calendar: calendar)) })
     }
 
-    // MARK: Hours
 
     /// The metric's kept hours (the last week, for D) in this time zone, or nil.
     func keptHours(_ metric: LiveMetric, calendar: Calendar) -> [LivePoint]? {
@@ -111,7 +99,7 @@ actor LiveHistory {
 
     /// Reads the hours of the day holding `day` (D) and returns them. Kept only while that day
     /// is within the last week; a day scrolled back further is read and shown, never kept. A
-    /// failed read throws, so the kept and shown hours stay as they were (Codex R1).
+    /// failed read throws, so the kept and shown hours stay as they were.
     func refreshHours(_ store: any LiveHealthStore, _ metric: LiveMetric, day: Date, now: Date, calendar: Calendar) async throws -> [LivePoint] {
         let begun = epoch
         let start = calendar.startOfDay(for: day)
@@ -128,7 +116,6 @@ actor LiveHistory {
         return read
     }
 
-    // MARK: Sleep
 
     /// The kept sleep, grouped into nights in `calendar`, or nil when none is kept yet.
     func keptNights(calendar: Calendar) -> [SleepNight]? {
@@ -177,7 +164,6 @@ actor LiveHistory {
         return segments
     }
 
-    // MARK: The days saved to the person's own cloud (US-81)
 
     func savedDays() -> SavedDays? {
         if saved == nil { saved = read(SavedDays.self, from: Self.savedFile).flatMap { $0.version == SavedDays.current ? $0 : nil } }
@@ -196,7 +182,6 @@ actor LiveHistory {
         delete(Self.savedFile)
     }
 
-    // MARK: Removal
 
     /// Health holds none of `metric`: its kept history and hours go (AC2).
     func remove(_ metric: LiveMetric) {
@@ -212,8 +197,7 @@ actor LiveHistory {
         }
     }
 
-    /// The files of a metric the app no longer shows (heart rate, Brad dropped its card in
-    /// US-73 round 4): deleted where a phone still has them.
+    /// Remove leftover heart rate history from installations that kept it before US-73.
     static let dropped = ["history-heartRate.json", "hours-heartRate.json"]
 
     func forgetDropped() {
@@ -222,14 +206,13 @@ actor LiveHistory {
     }
 
     /// "Delete all my data" or an access reset: every history goes (AC2), heart rate's too, which
-    /// `forgetDropped` cannot read while the phone is locked (review round 3).
+    /// `forgetDropped` cannot read while the phone is locked.
     func removeAll() {
         for metric in LiveMetric.allCases { remove(metric) }
         for name in Self.dropped { delete(name) }
         forgetSaved()
     }
 
-    // MARK: Files
 
     private static let sleepFile = "history-sleep.json"
     private static let savedFile = "saved-days.json"
@@ -239,7 +222,7 @@ actor LiveHistory {
     private struct KeptDays: Codable {
         static let current = 2
         var version = current
-        /// The time zone the days were read in: another zone reads them all again (adversary R4).
+        /// The time zone the days were read in: another zone reads them all again.
         let zone: String
         let oldest: Date
         let anchor: Data?

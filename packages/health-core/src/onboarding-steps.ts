@@ -16,7 +16,6 @@ export interface StoredBirth { year: number; month: number | null; today: string
 export const WEB_STEPS = ['measurements', 'sex', 'birth', 'done'] as const;
 export type WebStep = (typeof WEB_STEPS)[number];
 
-/** Pass the newest saved row per metric. */
 export interface WebRecord {
   inputs: Pick<Partial<HealthInputs>, 'heightCm' | 'weightKg' | 'sex' | 'birthYear' | 'birthMonth'>;
   saved: Pick<ApiMeasurement, 'metricType' | 'value'>[];
