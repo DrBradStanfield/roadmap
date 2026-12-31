@@ -1,11 +1,11 @@
 package com.drstanfield.healthroadmap.entry
 
 /** The digits a box takes before and after its decimal mark, as `typed-number.ts` holds them. A first guard only: the engine still reads the number and checks its range. */
-enum class TypedNumber(val whole: Int, val decimals: Int) {
+enum class TypedNumber(val whole: Int, val decimals: Int, val limit: Int? = null) {
     /** Whole mmHg. */
     PRESSURE(3, 0),
     VALUE(5, 3),
-    DOSE(5, 2),
+    DOSE(5, 2, 99999),
     FEET(1, 0),
     INCHES(2, 0);
 
@@ -14,7 +14,8 @@ enum class TypedNumber(val whole: Int, val decimals: Int) {
         val parts = asciiDigits(text).split('.', ',')
         return parts.size <= (if (decimals > 0) 2 else 1) &&
             parts.all { part -> part.all { it in '0'..'9' } } &&
-            parts[0].length <= whole && parts.getOrElse(1) { "" }.length <= decimals
+            parts[0].length <= whole && parts.getOrElse(1) { "" }.length <= decimals &&
+            (limit == null || (parts.joinToString(".").toDoubleOrNull() ?: 0.0) <= limit)
     }
 
     /** What the box goes back to, or null to keep `new`. Text that was outside the rule already stays editable. */
