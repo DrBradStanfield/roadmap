@@ -18,9 +18,10 @@ describe('stored message INSERT policy', () => {
 });
 
 // US-15 AC6a: visibility and deletion require the child and its parent to belong
-// to auth.uid(). This checks the checked-in policy text only. It does not prove
-// PostgreSQL enforcement: no test runs this SQL against a database, so the
-// live policies are applied and recorded by hand after merge.
+// to auth.uid(). This checks the checked-in policy text only.
+// tools/database-rules-check.mjs runs the same SQL on a throwaway Postgres, where
+// two people read and add messages (US-32 AC72a). The live policies are applied
+// and recorded by hand after merge.
 const SQL_PATH = 'supabase/rls-policies.sql';
 
 function chatSection(sql: string): string {
