@@ -42,7 +42,7 @@ const NOW = new Date('2026-11-12T12:00:00Z');
 
 function plan(scr: ScreeningInputs, age = 60) {
   const results: HealthResults = { heightCm: 175, idealBodyWeight: 73.8, proteinTarget: 89, age, suggestions: [] };
-  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }, NOW))
+  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }, NOW), undefined, NOW)
     .filter((s) => s.id.startsWith('screening-prostate'));
 }
 const ids = (scr: ScreeningInputs) => plan(scr).map((s) => s.id);
