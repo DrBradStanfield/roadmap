@@ -10,7 +10,7 @@ import { saveGuestMirror } from '../testing/guest-mirror';
 afterEach(() => localStorage.clear());
 
 function chatInputs(potassium: unknown) {
-  saveGuestMirror({ sex: 'male', heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' });
+  saveGuestMirror({ sex: 'male', heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' }, [], [], []);
   const stored = JSON.parse(localStorage.getItem(MIRROR_KEY)!);
   localStorage.setItem(MIRROR_KEY, JSON.stringify({ ...stored, highPotassium: potassium }));
   return loadGuestInputs()!;
