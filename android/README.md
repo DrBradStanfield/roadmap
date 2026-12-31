@@ -74,5 +74,5 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: the record's file, a reader for each untyped door answer, the guides' drawings, and every
+What Android still needs: a store that saves through `record/RecordFile`, which nothing calls yet, a reader for each untyped door answer, the guides' drawings, and every
 screen that writes.
