@@ -17,7 +17,7 @@ import { appendPressurePair } from './record-edits-pressure';
 import { pressureHistory } from './record-pressure-history';
 import { removeValues } from './record-remove';
 import { createEmptyFile, createLabValue, createMeasurement, type FileMeasurement as Row, type RoadmapFile } from './roadmap-file';
-import { MEASUREMENT_SOURCES } from './validation';
+import { healthStoreName, MEASUREMENT_SOURCES } from './validation';
 
 const DAY = '2026-12-20';
 const at = (time: string, day = DAY) => `${day}T${time}:00.000Z`;
@@ -47,7 +47,7 @@ const oldCorrect = (file: RoadmapFile, old: Row, value: number, now: string): Ro
   createMeasurement({ id: `old-${++n}`, metricType: old.metricType, value, recordedAt: old.recordedAt, createdAt: now, source: 'manual_correction', correctsId: old.id })] });
 
 describe('what counts as typed', () => {
-  const imported = ['apple_health', 'fitbit'];
+  const imported = MEASUREMENT_SOURCES.filter(healthStoreName);
   it.each(MEASUREMENT_SOURCES.filter((source) => !imported.includes(source)).map((source) => [source]))('%s holds against a later and an earlier reading', (source) => {
     for (const store of imported) for (const written of ['07:00', '19:00']) {
       expect(both(of(row('weight', 82, source, at('11:00'))), of(row('weight', 85, store, at(written)))), `${store} at ${written}`).toEqual([82]);

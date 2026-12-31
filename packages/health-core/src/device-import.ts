@@ -9,7 +9,7 @@ import { measurementValueFault, newId, stampUpdatedAt } from './record-edits';
 import { stampInstant } from './record-time';
 import { slotKey } from './record-edit-rules';
 import { createMeasurement, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { healthInputSchema, type MeasurementSource, METRIC_TYPES, pressureInverted } from './validation';
+import { healthInputSchema, type DeviceSource, METRIC_TYPES, pressureInverted } from './validation';
 
 export interface DeviceSample {
   /** The store's own id for the reading (a HealthKit sample UUID). */
@@ -87,14 +87,14 @@ function readingsOf(samples: DeviceSample[]): DeviceSample[][] {
 export function importDeviceSamples(
   file: RoadmapFile,
   samples: DeviceSample[],
-  options: { now: string; source: Extract<MeasurementSource, 'apple_health' | 'fitbit'> },
+  options: { now: string; source: DeviceSource },
 ): DeviceImportResult {
   const { now, source } = options;
   const result: DeviceImportResult = {
     file, added: 0, replaced: 0, heightSet: false, skipped: { known: 0, held: 0, earlier: 0, invalid: 0 },
   };
   // Include entered-in-error rows. A corrected sample must never come back.
-  const known = new Set(file.measurements.flatMap((row) => (row.externalId ? [row.externalId] : [])));
+  const known = new Set(file.measurements.flatMap((row) => (row.source === source && row.externalId ? [row.externalId] : [])));
   const measurements = [...file.measurements];
   const activeAt = new Map<string, number>();
   // For two active rows in one slot, use the one merge keeps.

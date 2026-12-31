@@ -17,7 +17,7 @@ Users drag a lab PDF/image/ZIP into the widget. Claude Haiku calls extract targe
 
 > **Read this first · v2 local-first is now live**
 >
-> Since the **2026-06-12 production cutover**, `/pages/roadmap` serves the v2 **local-first** build (`health-roadmap-727`); the Supabase widget is kept only as a rollback asset. §§1 and 7–10 describe the live v2 behaviour. Anything still naming a Supabase table, an RPC, or an HTTP status code — the appendix trace, parts of §11 — is **historical v1** and labelled as such.
+> Since the **2026-06-12 production cutover**, `/pages/roadmap` serves the v2 **local-first** build (`health-roadmap-727`); the Supabase widget is deleted. §§1 and 7–10 describe the live v2 behaviour. Anything still naming a Supabase table, an RPC, or an HTTP status code — the appendix trace, parts of §11 — is **historical v1** and labelled as such.
 >
 > **What changed (the extraction/review/FHIR-correction pipeline itself is unchanged):**
 >
@@ -243,7 +243,7 @@ One upload writes into three arrays of the user's own `health-roadmap.json` — 
 | `lab_import` | LLM-extracted, not edited at review time — including a Replace that supersedes an existing row |
 | `lab_import_edited` | LLM-extracted then user-corrected at review time |
 | `manual_correction` | A post-save click-to-correct in the timeline |
-| `apple_health`, `fitbit` | Future HealthKit-style imports |
+| `apple_health`, `health_connect`, `fitbit` | A reading from a health store |
 
 **Dedup keys are stable, never LLM text.** Values slot on `(metric, day)` — one active row per slot. Lab extras slot on `labSlotKey(name)` + day, so "Gamma GT" and "ggt" collapse. Originals dedup on the file's **content hash**, with `sourceFileName` carried on the document row.
 

@@ -49,7 +49,7 @@ it.each([false, true])('US-82 AC14 inbox=%s alone leaves the plan empty and cann
   expect(old.profile.fieldStamps?.inbox).toBeDefined();
   expect(old.profile.inbox).toBe(inbox);
   expect(hasSavedRecord(store.loadLatestMeasurements())).toBe(false);
-  expect(computeRecordPlan(old)).toBeNull();
+  expect(computeRecordPlan(old, now)).toBeNull();
   expect(recordReminderSchedule(old, now)).toEqual(reminders);
   expect(deviceWrites(old, MEASUREMENT_SOURCES[0])).toEqual([]);
   expect((await store.deleteAllData()).success).toBe(true);

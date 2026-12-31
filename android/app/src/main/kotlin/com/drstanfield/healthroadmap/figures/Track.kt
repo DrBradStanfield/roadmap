@@ -5,12 +5,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 enum class Easing { linear, smooth, hold }
@@ -62,7 +63,7 @@ internal class TrackReader<T : Track>(private val axes: Int, private val phases:
 
     private fun value(element: JsonElement): DoubleArray = when (element) {
         is JsonPrimitive -> doubleArrayOf(element.double).also { require(axes == 1) }
-        else -> (element as JsonArray).map { it.jsonPrimitive.double }.toDoubleArray().also { require(axes == 2 && it.size == 2) }
+        else -> element.jsonArray.map { it.jsonPrimitive.double }.toDoubleArray().also { require(axes == 2 && it.size == 2) }
     }
 
     @Serializable
@@ -84,7 +85,7 @@ internal abstract class SceneReader<T> : KSerializer<T> {
 internal object FillReader : SceneReader<Fill>() {
     override fun read(json: JsonDecoder, element: JsonElement): Fill {
         if (element is JsonPrimitive) return Fill.Flat(element.content).also { require(element.isString) }
-        val gradient = element as JsonObject
+        val gradient = element.jsonObject
         val rest = JsonObject(gradient - "kind")
         return when ((gradient["kind"] as? JsonPrimitive)?.content) {
             "linear" -> json.json.decodeFromJsonElement(Fill.Linear.serializer(), rest)

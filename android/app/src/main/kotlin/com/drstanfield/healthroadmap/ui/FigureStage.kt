@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -140,7 +141,7 @@ private fun Modifier.pressed(loop: FigureLoop, still: Boolean): Modifier {
     val moving = now is FigurePlayback.Playing || now is FigurePlayback.Resting
     val press = if (still || now is FigurePlayback.Ready || now is FigurePlayback.Away) this else
         clickable(interactionSource = null, indication = null, onClickLabel = loop.figure.pauseLabel.takeIf { moving }, role = Role.Button) { loop.send(PlaybackEvent.Pressed) }
-    val label = loop.figure.label ?: return press
+    val label = loop.figure.label ?: return press.clearAndSetSemantics {}
     return press.semantics {
         contentDescription = label
         if (now is FigurePlayback.Paused) stateDescription = paused
