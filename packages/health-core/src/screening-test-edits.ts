@@ -18,10 +18,11 @@ const isId = (s: string): s is ScreeningTestId => (SCREENING_TEST_IDS as readonl
 const NOT_A_TEST: ScreeningTestEditOutcome = { ok: false, reason: 'invalid-value', message: 'That is not a test this screening offers.' };
 const NO_SUCH_TEST: ScreeningTestEditOutcome = { ok: false, reason: 'not-found', message: 'There is no such test to change.' };
 
-function checked(edit: TestFields, now: string): ScreeningTest | null {
+/** `kept` is the month a corrected test already has, which may be older than the months a person can pick. */
+function checked(edit: TestFields, now: string, kept?: string): ScreeningTest | null {
   if (!isId(edit.screening)) return null;
   const test: ScreeningTest = { screening: edit.screening, method: edit.method, date: edit.date, result: edit.result };
-  return isScreeningTest(test, now) && screeningMonths('past', localDay(new Date(now))).includes(edit.date) ? test : null;
+  return isScreeningTest(test, now) && (edit.date === kept || screeningMonths('past', localDay(new Date(now))).includes(edit.date)) ? test : null;
 }
 
 /** Accept a null id only if the reader shows a derived test the write can adopt. */
@@ -36,7 +37,9 @@ export function applyScreeningTestEdit(file: RoadmapFile, edit: ScreeningTestEdi
     if (!isId(edit.screening) || !known(file, edit.screening, edit.id, now)) return NO_SUCH_TEST;
     return { ok: true, file: retractScreeningTest(file, edit.screening, edit.id, now) };
   }
-  const test = checked(edit, now);
+  const corrected = edit.kind === 'screeningTestCorrect' && isId(edit.screening)
+    ? screeningHistory(file, edit.screening).find((e) => (edit.id === null ? e.derived : e.id === edit.id)) : undefined;
+  const test = checked(edit, now, corrected?.date);
   if (!test) return NOT_A_TEST;
   if (edit.kind === 'screeningTest') return { ok: true, file: recordScreeningTest(file, test, now) };
   if (!known(file, test.screening, edit.id, now)) return NO_SUCH_TEST;
