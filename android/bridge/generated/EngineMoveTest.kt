@@ -96,6 +96,13 @@ data class MoveTestRow(
 )
 
 @Serializable
+data class OnboardingAnswerResult(
+    val message: String?,
+    val editJson: String?,
+    val canContinue: Boolean
+)
+
+@Serializable
 data class OtherUnitOffer(
     val unit: String,
     val question: String,
@@ -151,3 +158,10 @@ object RemoveValueAnswerSerializer : JsonContentPolymorphicSerializer<RemoveValu
             else -> RemoveValueAnswer.Unknown.serializer()
         }
 }
+
+@Serializable
+data class TypedEntryResult(
+    val message: String?,
+    val editJson: String?,
+    val canSave: Boolean
+)

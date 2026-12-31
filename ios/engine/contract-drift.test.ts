@@ -46,7 +46,9 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
 
   // Swift requires an explicit return for a multi-statement method that returns a value.
   it('every generated door method with argument lines returns its answer', () => {
-    const methods = readCode(join(ios, 'HealthRoadmap/Engine/Generated/EngineDoors.swift')).split('\n    func ').slice(1);
+    // US-83 AC5: door methods also live beside their answer types.
+    const methods = swiftFiles('HealthRoadmap/Engine/Generated')
+      .flatMap(path => readCode(join(ios, path)).split('\n    func door').slice(1));
     expect(methods.length).toBeGreaterThan(Object.keys(DOORS).length - 1);
     for (const method of methods) {
       const body = method.slice(method.indexOf('{\n') + 2, method.indexOf('\n    }')).split('\n');
