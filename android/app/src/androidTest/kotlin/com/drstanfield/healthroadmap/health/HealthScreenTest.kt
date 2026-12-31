@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import com.drstanfield.healthroadmap.ui.MEASURE_LIST
 import com.drstanfield.healthroadmap.ui.colourOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -70,11 +72,19 @@ class HealthScreenTest {
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
         stage.waitUntil(WAIT) { stage.onAllNodesWithText("Loading").fetchSemanticsNodes().isEmpty() && stage.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).fetchSemanticsNodes().size == 1 }
-        val items = read.history.rows.size + read.tiles.size + read.guides.size + 3 + if (read.due == null) 0 else 1
-        val seen = stage.scrollThrough(HISTORY_LIST, items)
+        val items = read.tiles.size + read.guides.size + 3 + if (read.due == null) 0 else 1
+        val page = stage.scrollThrough(MEASURE_LIST, items)
+        for (words in read.tiles.map { it.label } + read.guides.map { it.words } + "Unit") assertTrue(words, words in page)
+        stage.onNodeWithTag(MEASURE_LIST).performScrollToNode(hasText("Show All Data"))
+        stage.onNodeWithText("Show All Data").performClick()
+        stage.waitUntil(WAIT) { stage.onAllNodesWithTag(HISTORY_LIST).fetchSemanticsNodes().isNotEmpty() }
+        stage.onNodeWithText("All Recorded Data").assertIsDisplayed()
+        val seen = stage.scrollThrough(HISTORY_LIST, read.history.rows.size + 1)
         val values = read.history.rows.map { "${it.value} ${read.history.unit}" }
         assertEquals(values, seen.filter { it in values })
 
+        stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        stage.waitUntil(WAIT) { stage.onAllNodesWithTag(MEASURE_LIST).fetchSemanticsNodes().isNotEmpty() }
         stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -107,7 +117,9 @@ class HealthScreenTest {
         val row = health.screen.myData.bloodTests.first { it.metric == "creatinine" }
         val read = checkNotNull(runBlocking { reader.measure(row) })
         stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))), fontScale = 2f)
-        stage.scrollThrough(HISTORY_LIST, read.history.rows.size + read.tiles.size + read.guides.size + 3, stage::assertNothingIsCut)
+        stage.scrollThrough(MEASURE_LIST, read.tiles.size + read.guides.size + 3, stage::assertNothingIsCut)
+        stage.show(HealthState.Shown(health, listOf(Page.AllData(row, Load.Shown(read)))), fontScale = 2f)
+        stage.scrollThrough(HISTORY_LIST, read.history.rows.size + 1, stage::assertNothingIsCut)
         stage.show(HealthState.Shown(health, listOf(Page.Question(checkNotNull(health.screen.plan.questions).cards.first()))), fontScale = 2f)
         stage.assertNothingIsCut()
     }

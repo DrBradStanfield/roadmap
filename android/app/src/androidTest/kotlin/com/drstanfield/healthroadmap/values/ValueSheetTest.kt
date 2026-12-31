@@ -25,6 +25,7 @@ import com.drstanfield.healthroadmap.health.empty
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import com.drstanfield.healthroadmap.ui.MEASURE_LIST
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -55,7 +56,10 @@ class ValueSheetTest : ValuePages("value-sheet") {
         assertSheetIsWhole()
         tap("Cancel")
         closes()
-        goBack()
+        repeat(2) {
+            goBack()
+            stage.waitForIdle()
+        }
         openPage("LDL cholesterol")
         tapValue("2.4 mmol/L")
         stage.onNode(box).performTextInput("100")
@@ -91,6 +95,7 @@ class ValueSheetTest : ValuePages("value-sheet") {
         canSave()
         tap("Save")
         closes()
+        showAll()
         waitFor(hasText("80.5 kg"))
         assertEquals(listOf(80.5), stored(run.text, "weight").map { it.value })
     }
@@ -110,6 +115,7 @@ class ValueSheetTest : ValuePages("value-sheet") {
         tap("Replace it")
         closes()
         waitFor(hasText("81.5"))
+        showAll()
         stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText("Kept as a mistake"))
         assertFalse("a mistake opens no correction", SemanticsActions.OnClick in stage.onNode(hasText("Kept as a mistake")).fetchSemanticsNode().config)
     }
@@ -162,7 +168,7 @@ class ValueSheetTest : ValuePages("value-sheet") {
         tap("OK")
         run.disk.choicesFail = false
         val unit = hasText("Unit") and hasClickAction()
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(unit)
+        stage.onNodeWithTag(MEASURE_LIST).performScrollToNode(unit)
         stage.onNode(unit).performClick()
         tap("US")
         waitFor(hasText("lbs"))

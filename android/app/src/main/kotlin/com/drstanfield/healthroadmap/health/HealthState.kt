@@ -10,6 +10,7 @@ import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RemovableValue
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreeningView
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.StatTile
 import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.record.Seen
@@ -43,6 +44,15 @@ sealed interface Page {
 
     data class Measure(val row: MyDataRow, val read: Load<MeasureRead> = Load.Loading) : Page {
         override val key get() = "measure.${row.id}"
+    }
+
+    /** Every value of a measure, behind its chart. */
+    data class AllData(val row: MyDataRow, val read: Load<MeasureRead> = Load.Loading) : Page {
+        override val key get() = "allData.${row.id}"
+    }
+
+    data class Document(val document: ShelfDocument) : Page {
+        override val key get() = "document.${document.id}"
     }
 
     data class Question(val card: QuestionCard, val guide: LibraryLink? = null) : Page {
@@ -113,7 +123,8 @@ fun HealthState.on(event: HealthEvent): HealthState = when (event) {
     }
     is HealthEvent.Opened -> pages { open ->
         val cannot = this is HealthState.Closed && event.page != Page.Delete
-        if (cannot || open.any { it.key == event.page.key }) open else open + event.page
+        // A measure asked about on a screening's sheet takes the sheet's place.
+        if (cannot || open.any { it.key == event.page.key }) open else (if (event.page is Page.Measure) open.belowSheet else open) + event.page
     }
     is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key && (this as? HealthState.Shown)?.health === event.of) event.page else it } }
     HealthEvent.Back -> pages { it.dropLast(1) }
@@ -128,6 +139,9 @@ val HealthState.pages: List<Page>
         HealthState.Loading, HealthState.Start -> emptyList()
     }
 
+/** A screening opens as a sheet over the page before it, and holds what is opened from it. */
+val List<Page>.belowSheet: List<Page> get() = takeWhile { it !is Page.Screening }
+
 val HealthState.deleting: Boolean get() = pages.lastOrNull() == Page.Delete
 
 private fun HealthState.pages(change: (List<Page>) -> List<Page>): HealthState = when (this) {
@@ -139,6 +153,8 @@ private fun HealthState.pages(change: (List<Page>) -> List<Page>): HealthState =
 /** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question or screening. */
 private fun Page.on(health: Health): Page? = when (this) {
     is Page.Measure -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
+    is Page.AllData -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
+    is Page.Document -> health.screen.myData.documents?.run { scans + others }.orEmpty().find { it.id == document.id }?.let(Page::Document)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
     is Page.Screening -> health.lines.firstNotNullOfOrNull { line -> (line.content as? Content.Screening)?.takeIf { it.key == content.key } }?.let { copy(content = it) }
     is Page.Guide, Page.AboutYou, Page.Delete -> this

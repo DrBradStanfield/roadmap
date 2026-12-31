@@ -26,7 +26,7 @@ import androidx.compose.ui.test.swipeRight
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
-import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import com.drstanfield.healthroadmap.ui.MEASURE_LIST
 import com.drstanfield.healthroadmap.ui.colourOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -115,7 +115,7 @@ class ChartCardTest {
         stage.onNode(chart).performTouchInput { down(Offset(width * at, height / 2f)) }
         stage.mainClock.advanceTimeBy(1_000)
         stage.waitForIdle()
-        val texts = stage.onNodeWithTag(HISTORY_LIST, useUnmergedTree = true).fetchSemanticsNode().let(::textsOf)
+        val texts = stage.onNodeWithTag(MEASURE_LIST, useUnmergedTree = true).fetchSemanticsNode().let(::textsOf)
         stage.onNode(chart).performTouchInput { up() }
         stage.waitForIdle()
         val at0 = texts.indexOf("Latest")
@@ -157,9 +157,9 @@ class ChartCardTest {
         val read = showPage("weight")
         range("Six months").performClick()
         stage.onNode(chart).performTouchInput { swipeRight() }
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToIndex(read.tiles.size + read.guides.size + 3)
+        stage.onNodeWithTag(MEASURE_LIST).performScrollToIndex(read.tiles.size + read.guides.size + 2)
         stage.waitForIdle()
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToIndex(0)
+        stage.onNodeWithTag(MEASURE_LIST).performScrollToIndex(0)
         range("Six months").assertIsSelected()
         assertEquals("84.2", held(0.05f, *weights))
     }

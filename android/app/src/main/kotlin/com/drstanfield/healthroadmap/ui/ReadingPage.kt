@@ -57,7 +57,7 @@ fun GuidePage(read: GuideRead) = Reader {
 }
 
 @Composable
-private fun Reader(content: @Composable () -> Unit) {
+internal fun Reader(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.run { if (LocalDark.current) background else surface }).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier.widthIn(max = 640.dp).windowInsetsPadding(WindowInsets.navigationBars).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),

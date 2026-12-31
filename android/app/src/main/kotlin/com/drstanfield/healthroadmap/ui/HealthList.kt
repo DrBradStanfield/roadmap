@@ -92,6 +92,11 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
         ADD_SUPPLEMENT -> AddRow(content.line.label, supplements.ready, supplements::search)
         else -> AddRow(content.line.label, act = null)
     }
+    is Content.Shelf -> ShelfHeading(content.scans, values.words.documentWords)
+    is Content.Document -> content.document.run {
+        val day = dated(values.words.documentWords)
+        OpensPage(title, under = if (content.scan) day else "$typeLabel · $day") { open(Page.Document(this)) }
+    }
     is Content.Note -> Note(content.text)
     Content.Foot -> Spacer(Modifier.height(14.dp))
 }
