@@ -1,0 +1,273 @@
+package com.drstanfield.healthroadmap.chat
+
+import com.drstanfield.healthroadmap.bridge.ChatMessage
+import java.io.BufferedReader
+import java.io.File
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.Signature
+import java.time.Instant
+import java.util.Base64
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+import okio.Buffer
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ChatLineTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val table = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+    private val nonce = ByteArray(56) { (255 - it).toByte() }
+    private val token = Base64.getUrlEncoder().withoutPadding().encodeToString(nonce)
+    private val chain = listOf(byteArrayOf(-1), byteArrayOf(-2), byteArrayOf(-3))
+    private lateinit var pair: KeyPair
+    private var stored: Proof? = null
+    private var generations = 0
+    private val key = object : PhoneKey {
+        override fun read() = stored
+        override fun delete() { stored = null }
+        override fun create(challenge: ByteArray): Proof {
+            assertArrayEquals(nonce, challenge)
+            generations++
+            pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+            return Proof(pair.private, pair.public.encoded, chain).also { stored = it }
+        }
+    }
+
+    private val routes = mutableListOf<Route>()
+    private val counters = mutableListOf<String>()
+    private var registration: Pair<Int, String>? = null
+    private var reply = 200 to """{"success":true,"content":"whole"}"""
+    private var media = "json"
+    private var summary = """{"unitSystem":"si","extra":"omit"}"""
+    private lateinit var sent: JsonObject
+    private var onChat: suspend () -> Unit = {}
+    private val server = object : ChatPost {
+        override suspend fun <T> post(route: Route, bytes: ByteArray, headers: Map<String, String>,
+                                      read: (Int, String?, BufferedReader) -> T): T {
+            routes.add(route)
+            val body = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
+            val (status, text) = when (route) {
+                Route.Challenge -> 200 to """{"challenge":"$token"}"""
+                Route.Register -> {
+                    assertEquals(JsonPrimitive(token), body["challenge"])
+                    assertEquals(listOf("/w==", "/g==", "/Q=="), body.getValue("x5c").jsonArray.map { it.jsonPrimitive.content })
+                    registration ?: (200 to """{"success":true,"keyId":"${hash(pair.public.encoded)}"}""")
+                }
+                Route.Chat -> {
+                    val count = headers.getValue("X-Android-Counter")
+                    assertEquals(hash(pair.public.encoded), headers["X-Android-Key"])
+                    assertEquals(count, files().counter(hash(pair.public.encoded)).toString())
+                    val signature = Base64.getDecoder().decode(headers.getValue("X-Android-Signature"))
+                    fun verifies(value: ByteArray) = Signature.getInstance("SHA256withECDSA").run {
+                        initVerify(pair.public)
+                        update("android\nPOST\n/api/android/v1/chat\n$count\n${hash(value)}".toByteArray())
+                        verify(signature)
+                    }
+                    assertTrue(verifies(bytes))
+                    assertFalse(verifies(bytes + 32.toByte()))
+                    counters.add(count)
+                    sent = body
+                    onChat()
+                    reply
+                }
+            }
+            return read(status, media, text.reader().buffered())
+        }
+    }
+
+    private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun files() = ChatFiles(folder.root) {}
+    private fun line(disk: ChatFiles = files()) = ChatLine(disk, key, server, table, { record, time ->
+        assertEquals("record", record)
+        assertEquals(Instant.EPOCH, time)
+        summary
+    }, { Instant.EPOCH })
+
+    private suspend fun ask() = line().ask(Question("?"), "record")
+    private fun failed(word: String) = ChatReply.Failed(table.words(word), false)
+
+    @Test fun prefersStrongBoxAndRequiresHardware() {
+        val proof = key.create(nonce)
+        val attempts = mutableListOf<Boolean>()
+        assertSame(proof, hardwareProof({ fail() }) { attempts.add(it); proof })
+        assertEquals(listOf(true), attempts)
+        attempts.clear()
+        assertSame(proof, hardwareProof(key::delete) {
+            attempts.add(it)
+            if (it) throw java.security.ProviderException()
+            proof
+        })
+        assertEquals(listOf(true, false), attempts)
+        assertNull(stored)
+        assertThrows(IllegalStateException::class.java) { hardwareProof(key::delete) { null } }
+    }
+
+    @Test fun consentAndRequest() = runBlocking {
+        val sender = line()
+        assertTrue(routes.isEmpty())
+        assertTrue(ask() is ChatReply.Failed)
+        assertTrue(routes.isEmpty())
+        files().agree()
+        val history = List(22) { ChatMessage("", if (it % 2 == 0) "user" else "assistant", "$it", "") }
+        val question = Question("  ?😀 ", finished = history)
+        assertEquals(ChatReply.Done("whole", false, null), sender.ask(question, "record"))
+        assertEquals(Route.entries, routes)
+        assertEquals(JsonPrimitive("?😀"), sent["message"])
+        assertEquals(question.conversation, UUID.fromString(sent.getValue("conversationId").jsonPrimitive.content))
+        assertNotEquals(question.conversation, Question("?").conversation)
+        assertEquals(setOf("unitSystem"), sent.getValue("guestInputs").jsonObject.keys)
+        assertEquals(JsonPrimitive(true), sent["stream"])
+        assertEquals(JsonPrimitive(1), sent["edits"])
+        val rows = sent.getValue("history").jsonArray
+        assertEquals(20, rows.size)
+        assertEquals(Json.parseToJsonElement("""{"role":"user","content":"2"}"""), rows.first())
+        files().withdraw()
+        assertTrue(ask() is ChatReply.Failed)
+        assertEquals(3, routes.size)
+    }
+
+    @Test fun refusesBeforeChallenge() = runBlocking {
+        files().agree()
+        for (bad in listOf("{}", "null", """{"unitSystem":0}""", """{"unitSystem":"si","x":"${"é".repeat(262144)}"}""")) {
+            summary = bad
+            assertEquals(failed("context"), ask())
+        }
+        summary = """{"unitSystem":"si"}"""
+        val huge = ChatMessage("", "assistant", "x".repeat(2097152), "")
+        assertEquals(failed("BadRequest"), line().ask(Question("?", finished = listOf(huge)), "record"))
+        assertTrue(routes.isEmpty())
+    }
+
+    @Test fun lostPair() = runBlocking {
+        files().agree()
+        ask()
+        key.delete()
+        ask()
+        assertTrue(File(folder.root, "chat-counter").delete())
+        ask()
+        assertEquals(3, generations)
+        assertEquals(listOf("1", "1", "1"), counters)
+    }
+
+    @Test fun uncertainRegistration() = runBlocking {
+        files().agree()
+        registration = 409 to """{"reason":"duplicate"}"""
+        assertEquals(failed("NewKeyNextTap"), ask())
+        assertNull(stored)
+        registration = 200 to """{"success":true,"keyId":"wrong"}"""
+        assertTrue(ask() is ChatReply.Failed)
+        assertNull(stored)
+        assertEquals(4, routes.size)
+        registration = null
+        assertTrue(ask() is ChatReply.Done)
+        assertEquals(3, generations)
+    }
+
+    @Test fun staleOrUnknownEndsAttempt() = runBlocking {
+        files().agree()
+        for (reason in listOf("unknown", "stale")) {
+            reply = 401 to """{"reason":"$reason"}"""
+            assertEquals(failed("NewKeyNextTap"), ask())
+            assertNull(stored)
+        }
+        assertEquals(2, generations)
+        assertEquals(listOf("1", "1"), counters)
+    }
+
+    @Test fun failuresSpendCounters() = runBlocking {
+        files().agree()
+        for ((status, reason, word) in listOf(
+            Triple(429, "limit", "LimitReached"), Triple(503, "storage", "TryAgainLater"),
+            Triple(503, "unavailable", "TryAgainLater"), Triple(400, "future", "TryAgainLater"),
+        )) {
+            reply = status to """{"reason":"$reason","error":"discard"}"""
+            assertEquals(failed(word), ask())
+        }
+        assertEquals(1, generations)
+        assertEquals(listOf("1", "2", "3", "4"), counters)
+    }
+
+    private class Killed : Error()
+
+    @Test fun killedBetweenCommitAndSend() = runBlocking {
+        files().agree()
+        ask()
+        val stopped = object : ChatPost {
+            override suspend fun <T> post(route: Route, bytes: ByteArray, headers: Map<String, String>,
+                                          read: (Int, String?, BufferedReader) -> T): T {
+                assertEquals(Route.Chat, route)
+                assertEquals("2", headers["X-Android-Counter"])
+                throw Killed()
+            }
+        }
+        val process = ChatLine(files(), key, stopped, table, { _, _ -> summary })
+        try {
+            process.ask(Question("?"), "record")
+            fail()
+        } catch (_: Killed) {}
+        ask()
+        assertEquals(listOf("1", "3"), counters)
+    }
+
+    @Test fun failedSyncAndStopAfterCommit() = runBlocking {
+        files().agree()
+        ask()
+        val failedSync = ChatFiles(folder.root) { error("discard") }
+        assertEquals(failed("TryAgainLater"), line(failedSync).ask(Question("?"), "record"))
+        val stopped = ChatFiles(folder.root) { throw CancellationException() }
+        try {
+            line(stopped).ask(Question("?"), "record")
+            fail()
+        } catch (_: CancellationException) {}
+        assertEquals(3L, files().counter(checkNotNull(stored).id))
+        ask()
+        assertEquals(listOf("1", "4"), counters)
+    }
+
+    @Test fun cancelledSendAndQueuedSender() = runBlocking {
+        files().agree()
+        val started = CompletableDeferred<Unit>()
+        onChat = { started.complete(Unit); awaitCancellation() }
+        val first = launch { ask() }
+        withTimeout(5000) { started.await() }
+        val second = async { ask() }
+        onChat = {}
+        first.cancelAndJoin()
+        assertTrue(second.await() is ChatReply.Done)
+        assertEquals(listOf("1", "2"), counters)
+    }
+
+    @Test fun streamRequiresDone() = runBlocking {
+        files().agree()
+        media = "x-ndjson"
+        val shown = mutableListOf<ChatReply>()
+        reply = 200 to """{"type":"text","text":"part"}
+{"success":true}"""
+        assertEquals(failed("cut"), line().ask(Question("?"), "record") { shown.add(it) })
+        assertEquals(listOf(ChatReply.Text("part")), shown)
+        reply = 200 to (reply.second + "\n" + """{"type":"done","success":true,"content":"last"}""")
+        assertEquals(ChatReply.Done("last", false, null), ask())
+    }
+
+    @Test fun onlyOneShotEducationPosts() {
+        assertFalse(EducationPost.client.followRedirects)
+        assertFalse(EducationPost.client.followSslRedirects)
+        assertFalse(EducationPost.client.retryOnConnectionFailure)
+        val bytes = "😀".toByteArray()
+        for (route in Route.entries) {
+            val request = EducationPost.request(route, bytes, emptyMap())
+            assertEquals("POST", request.method)
+            assertEquals("https://health-tool-edu.fly.dev${route.path}", request.url.toString())
+            val body = checkNotNull(request.body)
+            assertTrue(body.isOneShot())
+            val sink = Buffer()
+            body.writeTo(sink)
+            assertArrayEquals(bytes, sink.readByteArray())
+        }
+    }
+}
