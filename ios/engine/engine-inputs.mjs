@@ -36,7 +36,7 @@ export const IPHONE_INPUTS = {
   appleHealth: ['apple-health-erase.ts', 'apple-health-file.ts'],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
   cloud: [
-    'adapter.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
+    'adapter.ts', 'cloud-leave.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
     'dropbox-request.ts', 'dropbox-rest.ts', 'erase-held.ts', 'erase-identity.ts', 'erase-outcome.ts', 'erase.ts', 'live-refresh.ts',
     'migrate.ts', 'record-host.ts', 'record-session-content.ts', 'record-session-erase.ts',
     'record-session-mirror.ts', 'record-session.ts', 'record-transfer.ts', 'refresh-pause.ts',
