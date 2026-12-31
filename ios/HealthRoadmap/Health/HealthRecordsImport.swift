@@ -229,10 +229,13 @@ extension AppleHealthSync {
     // Capture the destination once after Apple's sheet, even if one reader resumes later.
     func permission(for kinds: Set<ClinicalKind>) -> RecordsPermission {
         let identity = labIdentity
+        let (gate, ticket) = (store.engine.gate, store.engine.gate.admit())
         return Task { @MainActor in
-            guard identity == labIdentity else { throw CancellationError() }
-            try await askForRecords(kinds)
-            return clinicalTarget
+            try await gate.carry(ticket) {
+                guard identity == labIdentity else { throw CancellationError() }
+                try await askForRecords(kinds)
+                return clinicalTarget
+            }
         }
     }
 

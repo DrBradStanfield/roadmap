@@ -155,6 +155,37 @@ final class PartsRetireTests: XCTestCase {
         XCTAssertEqual(memory.owed.ids, [:], "the answer was kept, so no later launch deletes it again")
     }
 
+    func testRetiredCardsHearNoUnlockNewDayOrZone_US25_AC90() {
+        for name in [UIApplication.protectedDataDidBecomeAvailableNotification, .NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
+            let gate = PartsGate()
+            let old = LiveHealth(store: FakeLiveStore(due: false), gate: gate)
+            let inUse = LiveHealth(store: FakeLiveStore(due: false))
+            gate.freeze()
+            XCTAssertTrue(gate.retire())
+            NotificationCenter.default.post(name: name, object: nil)
+            XCTAssertEqual(old.wakes, 0, name.rawValue)
+            XCTAssertEqual(inUse.wakes, 1, name.rawValue)
+        }
+    }
+
+    // Both imports share one permission. A tap made before a freeze carries it to its end.
+    func testARecordsTapMadeBeforeAFreezeFinishes_US25_AC90() async throws {
+        let client = FakeHealthStore()
+        client.supportsHealthRecords = true
+        let parts = try healthParts(client)
+        let hold = ClinicalHold()
+        client.requestHold = { await hold.pause() }
+        let permission = parts.sync.permission(for: [.labs])
+        parts.engine.gate.freeze()
+        XCTAssertFalse(parts.engine.gate.idle, "counted from the tap")
+        await hold.waitForPause()
+        hold.release()
+        _ = try await permission.value
+        XCTAssertNotNil(memory.labResultsAsked, "the date Apple's sheet was shown is kept")
+        XCTAssertTrue(parts.engine.gate.idle)
+        do { _ = try await parts.sync.permission(for: [.labs]).value; XCTFail("asked while frozen") } catch {}
+    }
+
     func testAnOldCardHistoryNeverWritesOrDeletesItsFiles_US25_AC90() async throws {
         let gate = PartsGate()
         let kept = folder.appending(path: "live.json")
