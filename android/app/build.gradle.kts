@@ -17,6 +17,7 @@ android {
         applicationId = "com.drstanfield.healthroadmap"
         minSdk = 28
         targetSdk = 37
+        buildConfigField("boolean", "ENGINE_UPDATES", "false")
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -28,6 +29,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 
@@ -159,7 +161,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.quickjs)
     implementation("com.google.crypto.tink:tink:1.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

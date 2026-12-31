@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.engineupdates
 
 import android.content.Context
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import java.io.ByteArrayOutputStream
 import java.net.Proxy
@@ -26,6 +27,7 @@ internal fun releaseClient() = OkHttpClient.Builder()
     .callTimeout(60, SECONDS)
     .addInterceptor { chain ->
         val request = chain.request()
+        check(request.headers.size == 0)
         val name = request.url.pathSegments.last()
         require(request.url.toString() == base + name && request.method == "GET" && request.body == null)
         require(name == "manifest.json" || name == "manifest.sig" || name.matches(Regex("[0-9a-f]{64}[.]js")))
@@ -42,16 +44,22 @@ internal class EngineDownloader(
     private val store: EngineStore,
     private val bundled: Bundled,
     pins: Map<String, String>,
-    private val client: Call.Factory = releaseClient(),
+    private val client: Call.Factory,
     private val clock: () -> Instant = Instant::now,
 ) {
     private val verifier = Verifier(bundled, pins)
 
-    constructor(context: Context) : this(
-        EngineStore(context),
-        Json.decodeFromString<Bundled>(context.asset("health-engine.json")),
-        Json.decodeFromString<Map<String, String>>(context.asset("engine-pins.json")),
-    )
+    companion object {
+        fun forApp(context: Context): EngineDownloader {
+            check(BuildConfig.ENGINE_UPDATES)
+            return EngineDownloader(
+                EngineStore(context),
+                Json.decodeFromString<Bundled>(context.asset("health-engine.json")),
+                Json.decodeFromString<Map<String, String>>(context.asset("engine-pins.json")),
+                releaseClient(),
+            )
+        }
+    }
 
     enum class Outcome { NotDue, Current, Staged, Failed }
 

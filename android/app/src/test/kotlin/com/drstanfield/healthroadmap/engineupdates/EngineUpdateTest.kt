@@ -62,6 +62,20 @@ class EngineUpdateTest {
         }.isFailure)
     }
 
+    @Test fun wrongPublicKeyAndMissingSignaturePaddingAreRefused() {
+        val keys = Json.decodeFromString<Map<String, String>>(File("../../ios/engine/signing-keys.json").readText())
+        val bytes = vector.bytes.encodeToByteArray()
+        val signature = vector.signature.encodeToByteArray()
+        for (key in keys.values) {
+            val verifier = Verifier(bundled, mapOf("test" to key))
+            assertThrows(IllegalArgumentException::class.java) { verifier.verify(bytes, signature, now) }
+        }
+        val verifier = Verifier(bundled, pins)
+        assertThrows(IllegalArgumentException::class.java) {
+            verifier.verify(bytes, vector.signature.trimEnd('=').encodeToByteArray(), now)
+        }
+    }
+
     @Test fun repositoryRelease() {
         val dirs = checkNotNull(File("../../ios/engine-release").listFiles())
             .filter { it.name.matches(Regex("bridge-[0-9a-f]{16}")) }
@@ -110,6 +124,17 @@ class EngineUpdateTest {
             assertEquals(row.failed, after.bad)
             assertEquals(row.passed, after.proven)
             assertEquals(trial(row.next), after.trial)
+        }
+    }
+
+    @Test fun backgroundRefusalOnlyEndsTheMatchingTrial() {
+        for ((trying, expected) in listOf(0L to 0L, 2L to 0L, 4L to 4L)) {
+            val start = Ledger(staged = setOf(4L, 2L, 1L), proven = setOf(2L, 1L), trial = trial(trying))
+            val (after, chosen) = start.transition(Event.Refused(2, Event.Background), 0)
+            assertEquals(trial(expected), after.trial)
+            assertEquals(setOf(2L), after.bad)
+            assertEquals(setOf(4L, 1L), after.staged)
+            assertEquals(1L, chosen ?: 0L)
         }
     }
 
@@ -228,6 +253,41 @@ class EngineUpdateTest {
         }
     }
 
+    @Test fun olderSignedVersionNeverFetchesABundle() {
+        val folder = temp.newFolder()
+        val facts = bundled.copy(version = manifest.version + 1)
+        assertEquals(Outcome.Current, downloader(folder, facts = facts).checkIfDue())
+        assertEquals(listOf("manifest.json", "manifest.sig"), paths)
+        store(folder).locked(facts.version) { assertTrue(ledger.staged.isEmpty()) }
+    }
+
+    @Test fun restartAfterEachAtomicWrite() {
+        for (stop in 1..7) {
+            val folder = temp.newFolder()
+            var writes = 0
+            val interrupted = EngineStore(folder) {
+                if (++writes == stop) error("stop")
+            }
+            assertEquals(Outcome.Failed, downloader(folder, storage = interrupted).checkIfDue())
+            assertEquals(stop, writes)
+            val published = stop >= 6
+            store(folder).locked(0) {
+                if (published) {
+                    assertEquals(setOf(manifest.version), ledger.staged)
+                    assertEquals(Marks(manifest.version, manifest.minVersion), ledger.marks)
+                    assertEquals(Check.Checked(now.epochSecond), ledger.check)
+                } else {
+                    assertEquals(Ledger(), ledger)
+                }
+                for ((name, contents) in files) {
+                    val file = folder.resolve("${manifest.version}." + name.substringAfter("${manifest.sha256}."))
+                    if (published) assertEquals(contents, file.readText()) else assertFalse(file.exists())
+                }
+            }
+            assertEquals(if (published) Outcome.NotDue else Outcome.Staged, downloader(folder).checkIfDue())
+        }
+    }
+
     @Test fun stopAfterLedgerRenameRepairsBothMarks() {
         val folder = temp.newFolder()
         store(folder).locked(0) { assertEquals(Ledger(), ledger) }
@@ -309,6 +369,13 @@ class EngineUpdateTest {
             assertFalse(folder.resolve("${manifest.version}.js").exists())
         }
         assertEquals(Outcome.Current, client.checkIfDue())
+        val newer = table.vectors.single { it.accepted && Json.decodeFromString<EngineManifest>(it.bytes).version > manifest.version }
+        files["manifest.json"] = newer.bytes
+        files["manifest.sig"] = newer.signature
+        assertEquals(Outcome.Staged, downloader(folder, now.plusSeconds(21600)).checkIfDue())
+        store(folder).locked(0) {
+            assertEquals(setOf(Json.decodeFromString<EngineManifest>(newer.bytes).version), ledger.staged)
+        }
     }
 
     @Test fun aDownloadStoppedBeforeItIsPublishedIsFetchedAgain() {

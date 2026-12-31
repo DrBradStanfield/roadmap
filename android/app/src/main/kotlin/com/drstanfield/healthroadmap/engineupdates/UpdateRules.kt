@@ -50,14 +50,16 @@ internal data class Ledger(
         Event.Foreground -> launch(bundled, bad + listOfNotNull((trial as? Trial.Trying)?.version), Event.Foreground)
         Event.Background -> launch(bundled, bad, Event.Background)
         is Event.Confirm -> Decision(confirm(event.version))
-        is Event.Refused -> copy(trial = Trial.None).launch(bundled, bad + event.version, event.launch)
-        is Event.Unreadable -> Decision(if (trial == Trial.Trying(event.version)) copy(trial = Trial.None) else this)
+        is Event.Refused -> endTrial(event.version).launch(bundled, bad + event.version, event.launch)
+        is Event.Unreadable -> Decision(endTrial(event.version))
         is Event.Checked -> Decision(copy(check = Check.Checked(event.at)))
         is Event.Stage -> with(event.manifest) {
             require(marks.mayStage(version, bundled))
             Decision(this@Ledger.copy(marks = marks.merge(Marks(version, minVersion)), staged = staged + version, check = Check.Checked(event.at)))
         }
     }
+
+    private fun endTrial(version: Long) = if (trial == Trial.Trying(version)) copy(trial = Trial.None) else this
 
     private fun launch(bundled: Long, failed: Set<Long>, event: Event.Launch): Decision {
         val kept = staged.filterTo(mutableSetOf()) { it > bundled && it >= marks.floor && it !in failed }

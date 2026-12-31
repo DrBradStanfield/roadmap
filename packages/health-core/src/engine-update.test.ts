@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -17,19 +17,22 @@ const manifest = {
   schemaVersion: 5, sha256: hash(bundle), size: bundle.length, version,
 };
 
-// A reproducible test seed. Only the public half goes in the table.
-const key = createPrivateKey({
-  format: 'der', type: 'pkcs8',
-  key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, 7)]),
-});
-const publicKey = createPublicKey(key).export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
-
-function vector(edit: Partial<typeof manifest>, accepted = false, change = (s: string) => s, prefix = domain) {
-  const bytes = change(JSON.stringify({ ...manifest, ...edit }));
-  return { bytes, signature: sign(null, Buffer.from(prefix + bytes), key).toString('base64'), accepted };
+function ed25519(key: string) {
+  return createPublicKey({
+    type: 'spki', format: 'der',
+    key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(key, 'base64')]),
+  });
 }
 
-const vectors = [
+const fixture = join(__dirname, '__fixtures__/engine-update-cases.json');
+const signed: { publicKey: string; vectors: { signature: string }[] } = JSON.parse(readFileSync(fixture, 'utf8'));
+const { publicKey } = signed;
+
+function vector(edit: Partial<typeof manifest>, accepted = false, change = (s: string) => s, prefix = domain) {
+  return { bytes: change(JSON.stringify({ ...manifest, ...edit })), accepted, prefix };
+}
+
+const cases = [
   vector({}, true), vector({ format: 2 }), vector({ appId: 'other' }), vector({ bridge: 'other' }),
   vector({ channel: 'other' }), vector({ keyId: 'daily' }), vector({ minAppBuild: 23 }),
   vector({ schemaVersion: 6 }), vector({ minVersion: version + 1 }), vector({ notAfter: now }),
@@ -85,6 +88,12 @@ const checks = [-1, 0, 21599, 21600].map(elapsed => ({ elapsed, failed: false, d
 checks.push({ elapsed: 1, failed: true, due: true });
 
 it('US-83 AC12 shares signed decisions with both phones', async () => {
+  const pin = ed25519(publicKey);
+  const vectors = cases.map(({ bytes, accepted, prefix }, index) => {
+    const { signature } = signed.vectors[index];
+    expect(verify(null, Buffer.from(prefix + bytes), pin, Buffer.from(signature, 'base64'))).toBe(true);
+    return { bytes, signature, accepted };
+  });
   const table = { now, publicKey, bundle, vectors, stages, launches, checks };
   await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/engine-update-cases.json');
 });
@@ -102,10 +111,7 @@ it.each(folders)('%s verifies with its repository pin', folder => {
   expect(Number.isSafeInteger(release.schemaVersion)).toBe(true);
   expect(release.schemaVersion).toBeGreaterThan(0);
   const pins = JSON.parse(readFileSync(join(repo, 'ios/engine/signing-keys.json'), 'utf8'));
-  const pin = createPublicKey({
-    type: 'spki', format: 'der',
-    key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pins[release.keyId], 'base64')]),
-  });
+  const pin = ed25519(pins[release.keyId]);
   expect(verify(null, Buffer.concat([Buffer.from(domain), bytes]), pin, Buffer.from(file('manifest.sig').toString(), 'base64'))).toBe(true);
   const source = file(release.sha256 + '.js');
   expect(source.length).toBe(release.size);
@@ -116,7 +122,7 @@ it.each(folders)('%s verifies with its repository pin', folder => {
 });
 
 it('both ports pin the committed table', () => {
-  const digest = hash(readFileSync(join(__dirname, '__fixtures__/engine-update-cases.json')));
+  const digest = hash(readFileSync(fixture));
   for (const file of [
     'ios/HealthRoadmapTests/EngineUpdateTableTests.swift',
     'android/app/src/test/kotlin/com/drstanfield/healthroadmap/engineupdates/EngineUpdateTest.kt',
