@@ -102,7 +102,7 @@ export function LongitudinalField({
           FIELD_METRIC_MAP[field] ? <span>({getDisplayLabel(FIELD_METRIC_MAP[field]!, fieldUnit(field))})</span> : null
         )}
       </label>
-      <div className="longitudinal-input-row">
+      <div className="longitudinal-input-row" data-field={field}>
         <input
           // A number input cuts pasted words down to their number.
           type="text"

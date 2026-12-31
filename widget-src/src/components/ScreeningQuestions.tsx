@@ -98,7 +98,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
       <div className="health-field">
         <label htmlFor="psa-input">{SCREENING_TEXT.psaLabel}</label>
         {/* Save on row blur so a date picked after the value counts. */}
-        <div className={PSA_ROW} onBlur={(e) => {
+        <div className={PSA_ROW} data-field="psa" onBlur={(e) => {
           if (autoSaveGate && !unreadable.psa && !e.currentTarget.contains(e.relatedTarget as Node | null)) onPsaCommit(false);
         }}>
           <input
