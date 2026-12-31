@@ -887,34 +887,6 @@ REVOKE EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, b
 GRANT EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, boolean) TO service_role;
 NOTIFY pgrst, 'reload schema';
 
--- ===== Lock down SECURITY DEFINER functions (2026-10-21) =====
--- KEEP THIS SECTION LAST. A definer function runs with its owner's rights,
--- and Postgres grants EXECUTE to PUBLIC on every new function; Supabase's
--- default privileges add anon and authenticated. So anyone holding the anon
--- key could call these through PostgREST /rpc. A first run creates each one
--- with those open defaults, so these revokes must run after every CREATE above.
---
--- Callers (repo + claude_business, 2026-10-21): add_message_credits
--- (webhooks.orders-paid -> supabaseAdmin) and youtube_bot_cleanup_skipped
--- (youtube-bot.server cron -> supabaseAdmin), both with the service key.
--- No other function here has a caller. handle_new_user is the
--- on_auth_user_created trigger on auth.users; Postgres checks EXECUTE on a
--- trigger function only at CREATE TRIGGER, never when the trigger fires.
-REVOKE EXECUTE ON FUNCTION public.add_message_credits(uuid, integer, text) FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.deduct_message_credit(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.youtube_bot_cleanup_skipped() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.add_message_credits(uuid, integer, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.youtube_bot_cleanup_skipped() TO service_role;
-ALTER FUNCTION public.youtube_bot_cleanup_skipped() SET search_path = public, pg_temp;
---
--- Rollback (restores the pre-2026-10-21 ACLs of the functions above):
---   GRANT EXECUTE ON FUNCTION public.add_message_credits(uuid, integer, text) TO PUBLIC, anon, authenticated;
---   GRANT EXECUTE ON FUNCTION public.deduct_message_credit(uuid) TO PUBLIC, anon, authenticated;
---   GRANT EXECUTE ON FUNCTION public.handle_new_user() TO PUBLIC, anon, authenticated;
---   GRANT EXECUTE ON FUNCTION public.youtube_bot_cleanup_skipped() TO PUBLIC, anon, authenticated;
---   ALTER FUNCTION public.youtube_bot_cleanup_skipped() RESET search_path;
-
 -- ===== Android chat keys (US-84) =====
 CREATE TABLE IF NOT EXISTS android_attest_keys (
   key_id text PRIMARY KEY,
@@ -954,3 +926,31 @@ $$;
 REVOKE ALL ON FUNCTION android_attest_use(text, bigint, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION android_attest_use(text, bigint, integer) TO service_role;
 NOTIFY pgrst, 'reload schema';
+
+-- ===== Lock down SECURITY DEFINER functions (2026-10-21) =====
+-- KEEP THIS SECTION LAST. A definer function runs with its owner's rights,
+-- and Postgres grants EXECUTE to PUBLIC on every new function; Supabase's
+-- default privileges add anon and authenticated. So anyone holding the anon
+-- key could call these through PostgREST /rpc. A first run creates each one
+-- with those open defaults, so these revokes must run after every CREATE above.
+--
+-- Callers (repo + claude_business, 2026-10-21): add_message_credits
+-- (webhooks.orders-paid -> supabaseAdmin) and youtube_bot_cleanup_skipped
+-- (youtube-bot.server cron -> supabaseAdmin), both with the service key.
+-- No other function here has a caller. handle_new_user is the
+-- on_auth_user_created trigger on auth.users; Postgres checks EXECUTE on a
+-- trigger function only at CREATE TRIGGER, never when the trigger fires.
+REVOKE EXECUTE ON FUNCTION public.add_message_credits(uuid, integer, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.deduct_message_credit(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.youtube_bot_cleanup_skipped() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.add_message_credits(uuid, integer, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.youtube_bot_cleanup_skipped() TO service_role;
+ALTER FUNCTION public.youtube_bot_cleanup_skipped() SET search_path = public, pg_temp;
+--
+-- Rollback (restores the pre-2026-10-21 ACLs of the functions above):
+--   GRANT EXECUTE ON FUNCTION public.add_message_credits(uuid, integer, text) TO PUBLIC, anon, authenticated;
+--   GRANT EXECUTE ON FUNCTION public.deduct_message_credit(uuid) TO PUBLIC, anon, authenticated;
+--   GRANT EXECUTE ON FUNCTION public.handle_new_user() TO PUBLIC, anon, authenticated;
+--   GRANT EXECUTE ON FUNCTION public.youtube_bot_cleanup_skipped() TO PUBLIC, anon, authenticated;
+--   ALTER FUNCTION public.youtube_bot_cleanup_skipped() RESET search_path;

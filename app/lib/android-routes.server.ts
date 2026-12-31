@@ -10,20 +10,30 @@ import { readBody, SMALL_BODY_CAP } from './capped-body.server';
 import { chatDocs } from './chat-system-prompt.server';
 import { clientKey, type IpKey, type PlainKey } from './ip-key.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.server';
-import { createQuotaCounter, DAY_MS, envCap } from './rate-limiter';
+import { boundedMap, createQuotaCounter, DAY_MS, envCap, sweepExpired } from './rate-limiter';
 import { supabaseAdmin } from './supabase-client.server';
 
 const challenge = challengeCodec('android-attest-challenge/v1');
-const quota = <K extends string>(limit: number) => createQuotaCounter<K>(limit, DAY_MS, 60_000, { name: 'android' });
+const spentUntil = new Map<string, number>();
+const untilOf = (until: number) => until;
+const roomForChallenge = boundedMap(spentUntil, untilOf, { name: 'android spent challenges', oneUse: true });
+sweepExpired(spentUntil, untilOf, 60_000);
+/** True once per challenge. A full table refuses, since dropping a live entry would let its challenge in again. */
+function spend(token: string): boolean {
+  const now = Date.now();
+  if ((spentUntil.get(token) ?? 0) > now || !roomForChallenge(token, now)) return false;
+  spentUntil.set(token, now + CHALLENGE_TTL_MS + 60_000);
+  return true;
+}
 
 export const androidLimits = {
-  spent: createQuotaCounter<PlainKey>(1, CHALLENGE_TTL_MS + 60_000, 60_000, { name: 'android', oneUse: true }),
-  attempts: quota<IpKey>(10),
-  registered: quota<IpKey>(50),
-  failures: quota<IpKey>(200),
-  keyFailures: quota<PlainKey>(20),
-  ip: quota<IpKey>(200),
-  machine: quota<PlainKey>(envCap('ANDROID_CHAT_DAILY_CAP', process.env.ANDROID_CHAT_DAILY_CAP, 500, () => console.warn('configuration'))),
+  spent: { take: spend, reset: () => spentUntil.clear() },
+  attempts: createQuotaCounter<IpKey>(10, DAY_MS, 60_000, { name: 'android registration tries per IP' }),
+  registered: createQuotaCounter<IpKey>(50, DAY_MS, 60_000, { name: 'android registrations per IP' }),
+  failures: createQuotaCounter<IpKey>(200, DAY_MS, 60_000, { name: 'android failed turns per IP' }),
+  keyFailures: createQuotaCounter<PlainKey>(20, DAY_MS, 60_000, { name: 'android failed turns per key' }),
+  ip: createQuotaCounter<IpKey>(200, DAY_MS, 60_000, { name: 'android turns per IP' }),
+  machine: createQuotaCounter<PlainKey>(envCap('ANDROID_CHAT_DAILY_CAP', process.env.ANDROID_CHAT_DAILY_CAP, 500, () => console.warn('configuration')), DAY_MS, 60_000, { name: 'android turns per machine' }),
 };
 
 const hex = /^[a-f0-9]{64}$/i;
@@ -55,7 +65,7 @@ async function register(request: Request, signer: Buffer) {
   const parsed = envelope.safeParse(body);
   if (!parsed.success) return refuse(400, 'format');
   const token = parsed.data.challenge;
-  if (!challenge.challengeValid(token) || !androidLimits.spent.take(token, 1)) return refuse(401, 'challenge');
+  if (!challenge.challengeValid(token) || !androidLimits.spent.take(token)) return refuse(401, 'challenge');
   const certificates = chain.safeParse(parsed.data.x5c);
   if (!certificates.success) return refuse(400, 'chain');
   let blocked;

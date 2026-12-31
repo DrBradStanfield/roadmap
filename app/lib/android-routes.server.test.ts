@@ -166,7 +166,7 @@ it('admits a challenge once under contention and refuses at capacity without evi
   const responses = await Promise.all([enroll(c), enroll(c)]);
   expect(responses.map(r => r.status).sort()).toEqual([200,401]);
   expect(mock.insert).toHaveBeenCalledOnce();
-  for (let i = 1; i < MAX_TRACKED_KEYS; i++) limits.spent.take(String(i), 1);
+  for (let i = 1; i < MAX_TRACKED_KEYS; i++) limits.spent.take(String(i));
   expect((await enroll()).status).toBe(401);
   expect((await enroll(c)).status).toBe(401);
   expect(mock.insert).toHaveBeenCalledOnce();
@@ -260,7 +260,9 @@ it('US-84 AC4 a full table of other addresses never locks out a new one', async 
   const alert = vi.spyOn(console, 'error').mockImplementation(() => {});
   await ready();
   await turn(signed(1), 200);
-  expect(alert).toHaveBeenCalledWith('In-memory limit map full: android');
+  for (const name of ['android registration tries per IP', 'android turns per IP']) {
+    expect(alert).toHaveBeenCalledWith(`In-memory limit map full: ${name}`);
+  }
 });
 
 it('US-84 refuses status redirects', async () => {
