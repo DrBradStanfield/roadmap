@@ -1,7 +1,6 @@
 package com.drstanfield.healthroadmap.health
 
 import android.os.Bundle
-import android.os.Parcel
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -40,13 +39,7 @@ class SavedStateTest {
         stage.activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, bundle) }
         // Saving by hand leaves the activity stopped, and Compose draws nothing until it resumes.
         stage.activityRule.scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
-        val parcel = Parcel.obtain()
-        try {
-            bundle.writeToParcel(parcel, 0)
-            return parcel.marshall().run { decodeToString() + String(this, Charsets.UTF_16LE) }
-        } finally {
-            parcel.recycle()
-        }
+        return bytesOf(bundle)
     }
 
     /** Through the app itself. Android recreates the activity in the same way for a new theme, text size or density. */

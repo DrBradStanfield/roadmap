@@ -51,6 +51,7 @@ class HealthStateTest {
             Triple(Shown(old, listOf(unread)), saving(old), Shown(old, listOf(unread))),
             Triple(Shown(old, listOf(unread, guide)), ready(new), Shown(new, listOf(unread, guide))),
             Triple(Shown(old, listOf(unread, guide)), ready(none), Shown(none, listOf(guide))),
+            Triple(Shown(old, listOf(Page.AboutYou)), ready(none), Shown(none, listOf(Page.AboutYou))),
             Triple(Shown(old, listOf(weight)), Stored(closed), Closed(closed)),
         )
         for ((state, event, next) in table) assertEquals("$state on $event", next, state.on(event))

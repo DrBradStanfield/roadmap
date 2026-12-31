@@ -13,7 +13,7 @@ const block = swift.slice(swift.indexOf('static let contextKeys'), swift.indexOf
 // The app filters only top-level keys. A mismatch can silently drop data or let extra keys through.
 const allowed = new Set([...block.matchAll(/"(\w+)"/g)].map((m) => m[1]));
 
-// chatContextOf drops this key and sends labEgfrOutdated for it (US-07 AC39).
+// chatContextForServer drops this key and sends labEgfrOutdated for it (US-07 AC39).
 const NEVER_SENT = 'highPotassium';
 
 function producible(): Set<string> {

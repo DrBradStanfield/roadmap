@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. No screen makes or changes a record yet, and the app sends nothing.
+health over the record on this phone. The first run makes that record and About you changes it. The app sends nothing.
 
 ## Run it
 
@@ -12,7 +12,7 @@ android/scripts/shot.sh /tmp/android.png
 HR_SHOT_NIGHT=yes android/scripts/shot.sh /tmp/scrolled.png "input swipe 540 1900 540 900 600"
 ```
 
-The app opens the person's record, and with none shows only its name. For the iPhone's made-up `--demo-sample` record, in a
+The app opens the person's record, and with none starts the first run. For the iPhone's made-up `--demo-sample` record, in a
 folder of its own and made fresh each time the app starts, launch a debug build with
 `adb shell am start -n com.drstanfield.healthroadmap/.MainActivity --ez sample true`, as `shot.sh` does. A release build ignores the flag.
 
@@ -38,6 +38,14 @@ writer can share the file without a save being lost; the cloud session's `phoneW
 comes back in front. Android's saved state goes outside the app, so Compose's is kept in `RecordModel` in memory instead
 (`kept`); a draft that must outlive a screen goes in a ViewModel.
 
+## The first run and About you
+
+`onboarding/` holds both. A `Question` is one page's draft and the engine's answer to it (`onboardingAnswerJson`), changed only by its `on`.
+`FirstRun` and `AboutYou` each hold one, and each has its own `transition`. Every change to a draft is a new `revision`:
+an engine answer or a Continue that names another one does nothing. The engine plans the steps (`onboardingPlanJson`).
+A file named `first-run` beside the record says the questions are under way. It is written before the record and removed
+after the last answer, and at launch the saved answers decide what is left to ask.
+
 ## The screens
 
 `health/` holds what is on screen and `ui/` draws it. `RecordReader` reads one record's pages off the main thread. The engine
@@ -45,10 +53,11 @@ sends My health's layout (`health-layout.ts`): its topics, cards, lines and thei
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
 `HealthState.on(event)` is the only place the screen changes. Controls that write are drawn grey and off.
 
-Kotlin holds one rule, one check and four words of health-core's: the trend's range, which addresses are links, and
-`SharedWords`, which also holds the iPhone's words for a record that will not open. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
-title My health, Loading, and the sentence for when nothing can be shown. Chart colours are read from the packed
-`shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery is our own.
+Kotlin holds two rules, one check and four words of health-core's: the trend's range, the latest month a birth can have,
+which addresses are links, and `SharedWords`, which also holds the iPhone's words for a record that will not open, the
+welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours and the words of the questions
+are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
 
 `HealthSpeedTest` logs its times under `HealthSpeed`.
 
@@ -88,4 +97,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and every screen that writes.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and every screen that adds a value.
