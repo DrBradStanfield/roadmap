@@ -15,6 +15,8 @@ import { DOCUMENT_TYPES, type DocumentType } from './validation';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import type { MetricType } from './units';
 
+export { IMPORT_REVIEW_TEXT, KIND_WORDS } from './upload-text';
+
 export interface ImportFile {
   result: Pick<UnifiedExtractionResult, 'classification'> & Partial<Pick<UnifiedExtractionResult, 'values' | 'additionalValues' | 'refusedValues' | 'unreadValues' | 'droppedValueCount' | 'document'>>;
   rows: Readonly<Record<string, BulkRow>>;
@@ -261,17 +263,6 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
 
 export const documentKind = (t: string): DocumentType => ((DOCUMENT_TYPES as readonly string[]).includes(t) ? t as DocumentType : 'other');
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-export const KIND_WORDS: Record<DocumentType, [string, string]> = {
-  scan_result: ['scan result', 'scan results'],
-  clinic_letter: ['clinic letter', 'clinic letters'],
-  discharge_summary: ['discharge summary', 'discharge summaries'],
-  pathology_report: ['pathology report', 'pathology reports'],
-  vaccination_record: ['vaccination record', 'vaccination records'],
-  other: ['other document', 'other documents'],
-};
-
 export const NOT_SAVED_TEXT: Record<NotSavedReason, string> = {
   unit: 'this unit is not one we know for this test',
   noUnit: 'no unit was printed',
@@ -297,16 +288,3 @@ export function notSavedGroups(values: readonly ClassifiedValue[]): { total: num
   const other = unnamed > 0 ? `${unnamed} ${lines.length ? 'other ' : ''}${unnamed === 1 ? 'value' : 'values'} could not be read` : null;
   return { total: notSaved.length, lines, other };
 }
-
-export const IMPORT_REVIEW_TEXT = {
-  checkTitle: (k: number) => (k === 1 ? 'Check this value' : `Check these ${plural(k, 'value')}`),
-  checkFooter: 'We were not sure about these. Check each against the report.',
-  conflictKept: 'Your record already has a different value for this day. It stays as it is.',
-  willSave: (n: number) => `${plural(n, 'value')} will be saved`,
-  showAll: (n: number) => `Show all ${n}`,
-  hide: 'Hide',
-  alreadySaved: (n: number) => `${n} already in your record`,
-  save: (n: number) => `Save ${plural(n, 'value')}`,
-  notSavedTitle: (n: number) => `${plural(n, 'value')} not saved`,
-  notSavedFooter: 'To add one, use + Add a blood test after saving.',
-} as const;
