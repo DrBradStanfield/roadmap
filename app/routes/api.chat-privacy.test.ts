@@ -27,7 +27,7 @@ vi.mock('../lib/chat.server', async () => (await import('../lib/chat-server.test
   getChatCompletion: async () => ({ content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 }, isFallback: false }),
 }));
 vi.mock('../lib/chat-router.server', () => ({ sanitizeForRouter: (text: string) => text, reportRouterFailure: vi.fn(), ROUTER_VERSION: 'test' }));
-vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
+vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false }));
 
 import { action, loader } from './api.chat';
 import { proxyPairs, signedQuery, TEST_PROXY_SECRET } from '../lib/app-proxy.test-helpers';
