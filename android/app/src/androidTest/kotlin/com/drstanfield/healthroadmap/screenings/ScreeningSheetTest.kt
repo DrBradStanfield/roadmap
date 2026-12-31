@@ -89,6 +89,8 @@ class ScreeningSheetTest : ScreeningPages() {
         stage.waitUntil(20_000) { count(choice) > 0 }
         stage.onNode(choice).performClick()
         waitUntil("it is saving") { held.screenings.state is Screenings.Saving }
+        stage.waitUntil(20_000) { count(isPopup()) == 0 } // a menu still closing takes the swipe
+        stage.waitForIdle()
         swipeDown()
         isGone()
         assertTrue(held.screenings.state is Screenings.Saving)
