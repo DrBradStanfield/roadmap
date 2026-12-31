@@ -100,7 +100,7 @@ class RemovalTest {
         run.eraseElsewhere()
         confirm()
         assertEquals(changedWords, said)
-        assertEquals(StoreStage.sample.let { rows("weight").count { row -> row.status == "active" } }, rows("weight").count { it.status == "active" })
+        assertEquals(stored(StoreStage.sample, "weight").count { it.status == "active" }, rows("weight").count { it.status == "active" })
 
         run.open()
         val old = run.remove("weight", day("weight")).removal

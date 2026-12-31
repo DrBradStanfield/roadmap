@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
@@ -48,8 +50,8 @@ abstract class ValuePages(name: String) {
     }
 
     /** The app's screens over the test's own record. */
-    protected fun show(record: String = StoreStage.sample, fontScale: Float = 1f, dark: Boolean = false) {
-        run.open(record)
+    protected fun show(record: String = StoreStage.sample, fontScale: Float = 1f, dark: Boolean = false, judge: ValueJudge? = null) {
+        run.open(record, judge)
         stage.activityRule.scenario.onActivity { activity ->
             val model = RecordModel(activity.application, run.store)
             activity.setContent {
@@ -103,5 +105,12 @@ abstract class ValuePages(name: String) {
         stage.waitUntil(20_000) { stage.activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
         stage.waitForIdle()
         stage.assertNothingIsCut()
+    }
+
+    protected fun askToRemove(value: String) {
+        val row = hasText(value) and hasClickAction()
+        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(row)
+        stage.onNode(row).performTouchInput { swipeLeft() }
+        waitFor(hasText("Remove this value?"))
     }
 }

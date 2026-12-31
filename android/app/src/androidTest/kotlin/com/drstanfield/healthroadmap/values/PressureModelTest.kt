@@ -206,6 +206,6 @@ internal fun withoutDiastolic(record: String, day: String): String =
         JsonArray(rows.jsonArray.filterNot { it.jsonObject["metricType"] == JsonPrimitive("diastolic_bp") && it.jsonObject.getValue("recordedAt").jsonPrimitive.content.startsWith(day) })
     }
 
-/** The record with one field of one measurement changed, as another phone would leave it. */
-internal fun rowChanged(record: String, id: String?, key: String, to: JsonPrimitive): String =
-    changed(record, "measurements") { rows -> JsonArray(rows.jsonArray.map { row -> if (row.jsonObject["id"] == JsonPrimitive(id)) JsonObject(row.jsonObject + (key to to)) else row }) }
+/** The record with one field of one row changed, as another phone would leave it. */
+internal fun rowChanged(record: String, id: String?, key: String, to: JsonPrimitive, table: String = "measurements"): String =
+    changed(record, table) { rows -> JsonArray(rows.jsonArray.map { row -> if (row.jsonObject["id"] == JsonPrimitive(id)) JsonObject(row.jsonObject + (key to to)) else row }) }

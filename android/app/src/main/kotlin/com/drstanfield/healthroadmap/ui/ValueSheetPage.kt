@@ -39,11 +39,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
+import com.drstanfield.healthroadmap.entry.TypedNumber
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.values.ValueEvent
 import com.drstanfield.healthroadmap.values.ValueSheet
@@ -110,7 +110,7 @@ private fun Number(sheet: ValueSheet, zero: String, type: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val box = @Composable { modifier: Modifier ->
-        NumberBox(sheet.text, sheet.shown.row.label, null, sheet.shown.now ?: zero, KeyboardType.Decimal, modifier.focusRequester(focus), type)
+        NumberBox(sheet.text, sheet.shown.row.label, null, sheet.shown.now ?: zero, TypedNumber.VALUE, modifier.focusRequester(focus), type)
     }
     val unit = @Composable { Text(sheet.shown.unit, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (largeText()) {

@@ -8,6 +8,7 @@ import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -88,6 +89,7 @@ class SharedRulesTest {
         fun row(metric: String) = json.decodeFromString<MyDataRow>("""{"metric":"$metric","label":"","unit":""}""")
         val pressure = source("record-pressure-history.ts").substringAfter("BLOOD_PRESSURE = '").substringBefore("'")
         assertEquals(listOf(true, false), listOf(pressure, "weight").map { row(it).isPressure })
+        assertFalse("a lab's own test under that name takes one number", row(pressure).copy(series = "lab").isPressure)
         val lpa = source("record-rows.ts").substringAfter("(metric === '").substringBefore("' ? LPA_UNITS")
         assertEquals(listOf(true, false), listOf(lpa, "weight").map { row(it).hasOwnUnit })
     }

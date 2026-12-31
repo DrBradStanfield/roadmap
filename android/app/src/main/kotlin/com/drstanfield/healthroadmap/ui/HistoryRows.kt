@@ -89,7 +89,7 @@ fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Un
     }
 }
 
-/** The row slides back at once: it goes only when the question is answered. */
+/** A slow drag past half the row, or any quick one, asks. The row slides back at once: it goes only when the question is answered. */
 @Composable
 private fun Swiped(remove: Remove?, row: @Composable () -> Unit) {
     if (remove == null) return row()

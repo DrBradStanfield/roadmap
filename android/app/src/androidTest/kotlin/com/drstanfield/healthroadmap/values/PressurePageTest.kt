@@ -1,10 +1,11 @@
 package com.drstanfield.healthroadmap.values
 
 import android.os.Bundle
-import androidx.compose.ui.semantics.SemanticsActions
+import android.view.WindowInsets
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -17,8 +18,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
@@ -27,8 +26,10 @@ import com.drstanfield.healthroadmap.health.composeKeeps
 import com.drstanfield.healthroadmap.health.empty
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
-import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,13 +68,6 @@ class PressurePageTest : ValuePages("pressure-page") {
         stage.waitForIdle()
         stage.assertNothingIsCut()
         tap("Keep it")
-    }
-
-    private fun askToRemove(value: String) {
-        val row = hasText(value) and hasClickAction()
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(row)
-        stage.onNode(row).performTouchInput { swipeLeft() }
-        waitFor(hasText("Remove this value?"))
     }
 
     @Test
@@ -121,6 +115,136 @@ class PressurePageTest : ValuePages("pressure-page") {
         if (whenLeft) stage.onNode(top).assertIsFocused()
     }
 
+    /** The pause runs on the test's clock. The window and the keyboard change in real time, once their frames are drawn. */
+    private fun staysWhen(typed: String, away: () -> Unit) {
+        stage.mainClock.autoAdvance = false
+        stage.onNode(top).performTextReplacement(typed)
+        stage.mainClock.advanceTimeBy(50)
+        away()
+        stage.mainClock.advanceTimeBy(100)
+        Thread.sleep(1_000)
+        stage.mainClock.advanceTimeBy(2_000)
+        stage.mainClock.autoAdvance = true
+        stage.waitForIdle()
+        assertTrue(typed, stage.onAllNodes(bottom and isFocused).fetchSemanticsNodes().isEmpty())
+    }
+
+    private val keyboardShows get() = stage.activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+    private fun hideKeyboard() = stage.runOnUiThread { stage.activity.window.insetsController?.hide(WindowInsets.Type.ime()) }
+
+    /** Its animation moves the insets after it says it is gone. */
+    private fun closeKeyboard() {
+        assertSheetIsWhole()
+        hideKeyboard()
+        stage.waitUntil(20_000) { !keyboardShows }
+        Thread.sleep(1_000)
+        stage.waitForIdle()
+    }
+
+    private fun judged() {
+        stage.waitUntil(20_000) { run.shown.turn.entry is Entry.Judged }
+        stage.mainClock.advanceTimeBy(50)
+    }
+
+    @Test
+    fun theDayOpenedDuringThePauseKeepsTheFocus() {
+        show()
+        startReading()
+        closeKeyboard()
+        staysWhen("95") {
+            judged()
+            tap("Day")
+        }
+        waitFor(hasText("OK"))
+    }
+
+    @Test
+    fun aKeyboardClosedDuringThePauseStaysClosed() {
+        show()
+        startReading()
+        assertSheetIsWhole()
+        staysWhen("95") {
+            judged()
+            hideKeyboard()
+        }
+        assertFalse(keyboardShows)
+    }
+
+    /** As with a keyboard of the person's own, a number typed without the phone's still moves on. */
+    @Test
+    fun aNumberTypedWithNoKeyboardOnScreenMovesOn() {
+        show()
+        startReading()
+        closeKeyboard()
+        stage.onNode(top).performTextInput("95")
+        waitFor(bottom and isFocused)
+    }
+
+    @Test
+    fun focusThatLeftTheBoxesIsNotTakenBack() {
+        show()
+        startReading()
+        closeKeyboard()
+        staysWhen("95") {
+            judged()
+            stage.runOnUiThread { stage.activity.currentFocus?.clearFocus() }
+        }
+    }
+
+    @Test
+    fun theDayOpenedBeforeTheEngineAnswersKeepsTheFocus() {
+        val answer = CompletableDeferred<Unit>()
+        show(judge = { sheet, editing ->
+            if (sheet.text == "128") answer.await()
+            run.store.values.judge(sheet, editing)
+        })
+        startReading()
+        staysWhen("128") {
+            tap("Day")
+            stage.mainClock.advanceTimeBy(100)
+            Thread.sleep(1_000)
+            answer.complete(Unit)
+            judged()
+        }
+        waitFor(hasText("OK"))
+    }
+
+    @Test
+    fun textABoxCanNeverTakeIsRefusedAsItIsTyped() {
+        show()
+        startReading()
+        stage.onNode(top).performTextInput("128")
+        waitFor(bottom and isFocused)
+        stage.onNode(bottom).performTextInput("82")
+        for (never in listOf("82 ", "82.5", "0082", "120/80")) {
+            stage.onNode(bottom).performTextReplacement(never)
+            stage.onNode(bottom).assert(hasText("82"))
+        }
+        canSave()
+        tap("Cancel")
+        closes()
+        goBack()
+        startAdding("Weight")
+        stage.onNode(box).performTextInput("80.5")
+        for (never in listOf("80.5 ", "1,234.5", "80.5555")) {
+            stage.onNode(box).performTextReplacement(never)
+            stage.onNode(box).assert(hasText("80.5"))
+        }
+        canSave()
+    }
+
+    /** A lab may name a test of its own that way. */
+    @Test
+    fun aLabsOwnTestUnderTheSameNameTakesOneNumber() {
+        show()
+        val row = run.page("weight").row.copy(metric = BLOOD_PRESSURE, series = "lab", unit = "u")
+        run.send(ValuesEvent.Opened(Shown(row, null, run.page("weight").seen), LocalDate.now()))
+        waitFor(box)
+        assertEquals(1, stage.onAllNodes(box).fetchSemanticsNodes().size)
+        stage.onNode(box).performTextInput("7.5")
+        canSave()
+    }
+
     @Test
     fun aDayThatHoldsAReadingIsAskedAboutInTheIPhonesWords() {
         show()
@@ -135,29 +259,6 @@ class PressurePageTest : ValuePages("pressure-page") {
         tap("Replace it")
         closes()
         waitFor(hasText("131/84 mmHg"))
-    }
-
-    @Test
-    fun aValueSwipedAwayIsAskedAboutFirstAndThenKeptAsAMistake() {
-        show()
-        openPage("Blood pressure")
-        val held = run.page(BLOOD_PRESSURE).history.rows.first { it.status == "active" }
-        val value = "${held.value} mmHg"
-        askToRemove(value)
-        assertEquals(StoreStage.sample, run.text)
-        tap("Keep it")
-        closes()
-        // TalkBack's own way, named with its day.
-        val row = stage.onNode(hasText(value) and hasClickAction())
-        val action = checkNotNull(row.fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)).single()
-        assertTrue(action.label, action.label.startsWith("Remove, ") && action.label.length > "Remove, ".length)
-        stage.runOnIdle { action.action() }
-        waitFor(hasText("Remove this value?"))
-        tap("Remove this value")
-        closes()
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText("Kept as a mistake"))
-        val gone = stage.onNode(hasText("Kept as a mistake")).fetchSemanticsNode().config
-        assertTrue("a mistake is neither corrected nor removed", SemanticsActions.OnClick !in gone && SemanticsActions.CustomActions !in gone)
     }
 
     /** Through the app itself. */

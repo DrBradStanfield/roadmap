@@ -98,9 +98,9 @@ val HealthState.pages: List<Page> get() = (this as? HealthState.Shown)?.pages.or
 private fun HealthState.pages(change: HealthState.Shown.(List<Page>) -> List<Page>): HealthState =
     if (this is HealthState.Shown) copy(pages = change(pages)) else this
 
-/** The page over a newly drawn record: what it showed stays until it is read again. Null when the record no longer has it. */
+/** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question. */
 private fun Page.on(health: Health): Page? = when (this) {
-    is Page.Measure -> health.screen.myData.rows.find { it.id == row.id }?.let { copy(row = it) }
+    is Page.Measure -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
     is Page.Guide, Page.AboutYou -> this
 }

@@ -51,7 +51,7 @@ private fun ValueSheet.changedBy(event: ValueEvent): Pair<ValueSheet, EntryEffec
         else -> copy(text = event.text, at = Place.TOP_TYPED, turn = turn.changed()) to EntryEffect.Judge
     }
     is ValueEvent.Focused -> if (event.bottom == (at == Place.BOTTOM)) this to null else copy(at = if (event.bottom) Place.BOTTOM else Place.TOP, turn = turn.changed(turn.words)) to EntryEffect.Judge
-    is ValueEvent.DayPicked -> copy(day = event.day, at = Place.TOP, turn = turn.changed()) to EntryEffect.Judge
+    is ValueEvent.DayPicked -> copy(day = event.day, at = if (at == Place.TOP_TYPED) Place.TOP else at, turn = turn.changed()) to EntryEffect.Judge
     is ValueEvent.UnitTapped -> copy(turn = turn.saving()) to EntryEffect.SwitchUnits(event.to)
     is ValueEvent.UnitLanded -> this to null
 }

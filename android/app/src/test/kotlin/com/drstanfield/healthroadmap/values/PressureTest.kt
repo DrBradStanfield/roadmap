@@ -36,7 +36,7 @@ class PressureTest {
                 stays,
                 if (from == Place.BOTTOM) sheet(Place.TOP, revision = 6) to EntryEffect.Judge else stays,
                 if (from == Place.BOTTOM) stays else sheet(Place.BOTTOM, revision = 6) to EntryEffect.Judge,
-                sheet(Place.TOP, revision = 6, day = today.minusDays(1)) to EntryEffect.Judge,
+                sheet(if (from == Place.BOTTOM) from else Place.TOP, revision = 6, day = today.minusDays(1)) to EntryEffect.Judge,
             )
             events.zip(expected).forEach { (event, next) -> assertEquals("$from on ${event::class.simpleName}", next, sheet(from).on(event)) }
             for (event in events) assertEquals("$from while saving", sheet(from, Entry.Saving) to null, sheet(from, Entry.Saving).on(event))
