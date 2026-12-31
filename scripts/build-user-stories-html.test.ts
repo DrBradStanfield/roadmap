@@ -111,6 +111,14 @@ describe('build-user-stories-html.ts — the build', () => {
     }
   });
 
+  it('a link that is no relative path follows safeHref, the rule of the guides and topic masters (US-64 AC11, US-38 AC7)', () => {
+    const md = `${spec(1)}\n[a](/\\other.example/x) [b](\\\\other.example/x) [c](//other.example/x) [d](https:x) [e](/abs/x) [f](stories/US-01.md#ac1) [g](../README.md)\n`;
+    const line = (html: string | null) => html!.match(/<p>a .*<\/p>/)?.[0];
+    expect(line(build(md).html)).toBe('<p>a b c d <a href="/abs/x">e</a> <a href="stories/US-01.md#ac1">f</a> <a href="../README.md">g</a></p>');
+    expect(line(run(md, ['--link-base', 'https://github.com/o/r/blob/main/docs/']).html))
+      .toBe('<p>a b c d <a href="/abs/x">e</a> <a href="https://github.com/o/r/blob/main/docs/stories/US-01.md#ac1">f</a> <a href="https://github.com/o/r/blob/main/docs/../README.md">g</a></p>');
+  });
+
   it('runs the build when invoked through a symlink, rather than silently doing nothing', () => {
     // Node resolves the entry module's real path. `argv[1]` may be a symlink.
     const dir = mkdtempSync(join(tmpdir(), 'stories-link-'));
