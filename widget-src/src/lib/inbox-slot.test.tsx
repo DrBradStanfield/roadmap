@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { InboxSlot } from './inbox-slot';
 import { BACKEND_KEY } from './storage';
@@ -13,6 +13,7 @@ import { RoadmapStore } from '../storage/roadmap-store';
 const flags = vi.hoisted(() => ({ SHOPIFY_SURFACE: true, LOCAL_FIRST: true }));
 vi.mock('./build-flags', () => flags);
 vi.mock('./upload-loader', () => ({ useUploadCode: () => null, sendUploadLoad: vi.fn() }));
+beforeEach(() => { flags.SHOPIFY_SURFACE = true; localStorage.clear(); setInboxSource(null); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it.each([

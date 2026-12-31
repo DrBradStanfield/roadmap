@@ -14,6 +14,8 @@ enum CloudConnection: Equatable {
         var attempt: Int
         /// The attempt this connection began at. Drop sign-ins begun before it.
         var connectedAt: Int
+        /// The first open has not landed, so the next one merges the phone's record into the cloud's first (US-25 AC85).
+        var firstConnect = false
         var problem: SyncProblem?
     }
 
@@ -40,6 +42,8 @@ enum CloudConnection: Equatable {
     struct Closing: Equatable {
         var provider: CloudProvider
         var attempt: Int
+        /// Kept for a Disconnect that fails.
+        var firstConnect = false
     }
 
     enum Save: Equatable {
@@ -62,7 +66,8 @@ enum CloudConnection: Equatable {
     }
 
     enum Event: Equatable {
-        case launched(CloudProvider?)
+        /// `firstConnect` is the phone's stored fact (`SyncFiles.firstConnect`).
+        case launched(CloudProvider?, firstConnect: Bool = false)
         case signInStarted(CloudProvider)
         /// `key` is `signInKey` when sign-in began.
         /// `otherAccount` means the account on file differs from the one signed in.
@@ -97,7 +102,8 @@ enum CloudConnection: Equatable {
         /// The record was synced with this cloud.
         case remember(CloudProvider)
         /// Open only if still at this attempt. A later step may have moved on.
-        case open(attempt: Int)
+        /// `mergePhone` merges the phone's record in whatever its pending marker says.
+        case open(attempt: Int, firstConnect: Bool = false, mergePhone: Bool = false)
         /// Close without a copy down only if still at this attempt.
         case closeSession(attempt: Int)
     }
@@ -125,6 +131,16 @@ enum CloudConnection: Equatable {
         case .opening(let state): state.attempt
         case .open(let state): state.attempt
         case .closing(let state): state.attempt
+        }
+    }
+
+    /// A cloud is connected and its first open has not landed.
+    var firstConnect: Bool {
+        switch self {
+        case .phone, .open: false
+        case .closed(let state): state.firstConnect
+        case .opening(let state): state.firstConnect
+        case .closing(let state): state.firstConnect
         }
     }
 
@@ -187,9 +203,9 @@ enum CloudConnection: Equatable {
     static func transition(_ state: CloudConnection, _ event: Event) -> Step {
         let stay = Step(next: state)
         switch event {
-        case .launched(let provider):
+        case let .launched(provider, firstConnect):
             switch state {
-            case .phone(attempt: 0, copiedFrom: _): return Step(next: provider.map { .closed(Closed(provider: $0, attempt: 0, connectedAt: 0)) } ?? state)
+            case .phone(attempt: 0, copiedFrom: _): return Step(next: provider.map { .closed(Closed(provider: $0, attempt: 0, connectedAt: 0, firstConnect: firstConnect)) } ?? state)
             // Sent once by init.
             case .phone, .closed, .opening, .open, .closing: return stay
             }
@@ -206,16 +222,16 @@ enum CloudConnection: Equatable {
             case .phone(let attempt, _):
                 guard key == attempt else { return Step(next: state, effects: [.cancel]) }
                 return Step(next: .opening(Opening(provider: provider, attempt: attempt + 1, connectedAt: attempt + 1, firstConnect: true)),
-                            effects: [.keep, .open(attempt: attempt + 1)])
+                            effects: [.keep, .open(attempt: attempt + 1, firstConnect: true)])
             case .closed(let now):
                 if let refused = refuse(state, key: key, provider: provider, otherAccount: otherAccount) { return refused }
-                return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: false)),
-                            effects: [.keep, .open(attempt: now.attempt + 1)])
+                return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: now.firstConnect)),
+                            effects: [.keep, .open(attempt: now.attempt + 1, firstConnect: now.firstConnect)])
             // The open in flight may have used the old grant. Restart under the new tokens.
             case .opening(let now):
                 if let refused = refuse(state, key: key, provider: provider, otherAccount: otherAccount) { return refused }
                 return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: now.firstConnect)),
-                            effects: [.keep, .open(attempt: now.attempt + 1)])
+                            effects: [.keep, .open(attempt: now.attempt + 1, firstConnect: now.firstConnect)])
             case .open(let now):
                 if let refused = refuse(state, key: key, provider: provider, otherAccount: otherAccount) { return refused }
                 return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: false)),
@@ -227,15 +243,17 @@ enum CloudConnection: Equatable {
             switch state {
             case .opening, .open:
                 guard state.attempt == attempt else { return stay }
-                return keepFailed(state.provider!, attempt: attempt, connectedAt: state.signInKey, problem, onFile: onFile)
+                guard onFile else { return Step(next: .phone(attempt: attempt), effects: [.unkeep]) }
+                return Step(next: .closed(Closed(provider: state.provider!, attempt: attempt, connectedAt: state.signInKey, firstConnect: state.firstConnect, problem: problem)),
+                            effects: [.closeSession(attempt: attempt), .showPhone])
             case .phone, .closed, .closing: return stay
             }
 
         case .openStarted:
             switch state {
             case .closed(let now):
-                return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: false)),
-                            effects: [.open(attempt: now.attempt + 1)])
+                return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: now.firstConnect)),
+                            effects: [.open(attempt: now.attempt + 1, firstConnect: now.firstConnect)])
             case .phone, .opening, .open, .closing: return stay
             }
 
@@ -262,7 +280,7 @@ enum CloudConnection: Equatable {
         case let .openFailed(attempt, problem):
             switch state {
             case .opening(let now) where now.attempt == attempt:
-                return Step(next: .closed(Closed(provider: now.provider, attempt: attempt, connectedAt: now.connectedAt, problem: problem)))
+                return Step(next: .closed(Closed(provider: now.provider, attempt: attempt, connectedAt: now.connectedAt, firstConnect: now.firstConnect, problem: problem)))
             case .phone, .closed, .opening, .open, .closing: return stay
             }
 
@@ -324,7 +342,7 @@ enum CloudConnection: Equatable {
         case .disconnectStarted:
             switch state {
             case .closed, .opening, .open:
-                return Step(next: .closing(Closing(provider: state.provider!, attempt: state.attempt + 1)))
+                return Step(next: .closing(Closing(provider: state.provider!, attempt: state.attempt + 1, firstConnect: state.firstConnect)))
             case .closing: return Step(next: state, effects: [.cancel])
             case .phone: return stay
             }
@@ -340,7 +358,7 @@ enum CloudConnection: Equatable {
             switch state {
             // Even if Disconnect fails, drop sign-ins begun before it.
             case .closing(let now) where now.attempt == attempt:
-                return Step(next: .closed(Closed(provider: now.provider, attempt: attempt, connectedAt: attempt)), effects: [.showPhone])
+                return Step(next: .closed(Closed(provider: now.provider, attempt: attempt, connectedAt: attempt, firstConnect: now.firstConnect)), effects: [.showPhone])
             case .phone, .closed, .opening, .open, .closing: return stay
             }
         }
@@ -366,12 +384,6 @@ enum CloudConnection: Equatable {
         return nil
     }
 
-    private static func keepFailed(_ provider: CloudProvider, attempt: Int, connectedAt: Int, _ problem: SyncProblem, onFile: Bool) -> Step {
-        guard onFile else { return Step(next: .phone(attempt: attempt), effects: [.unkeep]) }
-        return Step(next: .closed(Closed(provider: provider, attempt: attempt, connectedAt: connectedAt, problem: problem)),
-                    effects: [.closeSession(attempt: attempt), .showPhone])
-    }
-
     private static func opened(_ now: Opening, session: Int, at: Date) -> Step {
         if now.editsSince == 0 {
             let save = now.held.failures[session].map { Save.failed($0) } ?? .clean(at)
@@ -391,6 +403,6 @@ enum CloudConnection: Equatable {
         again.tries += 1
         again.editsSince = 0
         again.firstConnect = false
-        return Step(next: .opening(again), effects: [.open(attempt: again.attempt)])
+        return Step(next: .opening(again), effects: [.open(attempt: again.attempt, mergePhone: true)])
     }
 }

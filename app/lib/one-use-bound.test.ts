@@ -22,7 +22,7 @@ import * as Sentry from '@sentry/react-router';
 import { claimProposal, resetMcpMemory } from './mcp-grants.server';
 import { createQuotaCounter, createRateLimiter, MAX_TRACKED_KEYS } from './rate-limiter';
 
-const T0 = 1_000_000;
+let T0 = 1_000_000;
 
 interface OneUseSet { name: string; lifeMs: number; maxKeys: number; take: (id: string) => boolean; reset: () => void }
 
@@ -41,6 +41,7 @@ const SETS: OneUseSet[] = [
 
 beforeEach(() => {
   vi.useFakeTimers();
+  T0 += 2 * 60 * 60_000; // resetMcpMemory keeps the hour of the last "map full" warning, so each test has its own.
   vi.setSystemTime(T0);
   vi.mocked(Sentry.captureMessage).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => {});

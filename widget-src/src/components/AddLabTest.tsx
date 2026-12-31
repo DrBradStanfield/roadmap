@@ -18,6 +18,7 @@ import { SAVE_ERRORS, saveErrorText } from './MatrixSavedCells';
 import { addLabValue, getEraseIdentity, getShownErase } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { focusDropped } from '../lib/dropped-focus';
+import { useUnfinished } from '../lib/unfinished';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import type { ApiLabValue } from '../lib/api-types';
 
@@ -89,7 +90,9 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
   const [customUnit, setCustomUnit] = useState(presetKey === 'custom' ? preset!.unit : '');
   const [valueStr, setValueStr] = useState('');
   const [date, setDate] = useState(() => localDay(new Date()));
-  if (dirtyRef) dirtyRef.current = mode.kind !== 'closed' && valueStr.trim() !== '';
+  const dirty = mode.kind !== 'closed' && valueStr.trim() !== '';
+  if (dirtyRef) dirtyRef.current = dirty;
+  useUnfinished(() => dirty);
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, []);
 
   const addRef = useRef<HTMLButtonElement>(null);

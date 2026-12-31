@@ -13,6 +13,12 @@ extension XCTestCase {
         keepScreenshot(app.screenshot(), named: name)
     }
 
+    /// The row that opens the sheet. The due line above it starts with the same word and only scrolls (US-73 AC30).
+    @MainActor
+    func colorectalRow(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "Colorectal", "is due")).firstMatch
+    }
+
     /// Allow up to 30 swipes because the page is several times longer at the largest text size.
     @MainActor
     func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {

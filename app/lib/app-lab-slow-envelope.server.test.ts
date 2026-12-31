@@ -179,6 +179,7 @@ describe('US-52 AC7d: the slow-import envelope, header and body, field by field'
       expect(sessions[0].attrs).toEqual({ release: 'health-tool-app@0000000', environment: 'production', user_agent: expect.stringMatching(/^Node\.js\//) });
     } finally {
       await initWith({});
+      Sentry.startSession(); // The old session keeps the release it was sent with, and a later event would send it again.
     }
   });
 });

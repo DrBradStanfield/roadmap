@@ -199,19 +199,19 @@ describe('US-09 AC13c: a GitHub file over 1 MB is read', () => {
 
 /** Every way the second request can fail, with the start of the record read's error. */
 const OTHER = Buffer.from(JSON.stringify({ hello: 'other' }));
-const TOO_LARGE = 'GitHub read failed: the file is larger than the 1 MB the Contents API returns inline.';
+const NO_FILE = 'GitHub read failed: the answer did not hold the file.';
 const FAILURES: [string, (sha: string) => Response, string, number | undefined][] = [
   ['no such blob', () => reply(404, { message: 'Not Found' }), 'GitHub read failed (404).', 404],
   ['a refused token', () => reply(401, { message: 'Bad credentials' }), 'GitHub read failed (401).', 401],
   ['over 100 MB, or a rate limit', () => reply(403, { message: 'too large' }), 'GitHub read failed (403).', 403],
   ['a server error', () => reply(502, 'Bad gateway'), 'GitHub read failed (502).', 502],
   ['no network', () => { throw new TypeError('Failed to fetch'); }, 'GitHub did not answer', undefined],
-  ['a 200 with no body', () => new Response(null), TOO_LARGE, undefined],
-  ['a 200 that is not JSON', () => reply(200, '<html>'), TOO_LARGE, undefined],
-  ['a 200 of null', () => reply(200, 'null'), TOO_LARGE, undefined],
-  ['a 200 with empty content', (sha) => reply(200, { sha, size: 1_200_000, content: '', encoding: 'none' }), TOO_LARGE, undefined],
-  ['a 200 with no content field', (sha) => reply(200, { sha, size: 1_200_000 }), TOO_LARGE, undefined],
-  ['another blob', () => reply(200, { sha: shaOf(OTHER), size: OTHER.length, content: OTHER.toString('base64'), encoding: 'base64' }), TOO_LARGE, undefined],
+  ['a 200 with no body', () => new Response(null), NO_FILE, undefined],
+  ['a 200 that is not JSON', () => reply(200, '<html>'), NO_FILE, undefined],
+  ['a 200 of null', () => reply(200, 'null'), NO_FILE, undefined],
+  ['a 200 with empty content', (sha) => reply(200, { sha, size: 1_200_000, content: '', encoding: 'none' }), NO_FILE, undefined],
+  ['a 200 with no content field', (sha) => reply(200, { sha, size: 1_200_000 }), NO_FILE, undefined],
+  ['another blob', () => reply(200, { sha: shaOf(OTHER), size: OTHER.length, content: OTHER.toString('base64'), encoding: 'base64' }), NO_FILE, undefined],
 ];
 const FULL_ONLY: typeof FAILURES = [
   ['content cut short', (sha) => reply(200, { sha, content: btoa('{"hello":"syn'), encoding: 'base64' }), 'GitHub read failed: file is not valid JSON', undefined],
@@ -238,7 +238,7 @@ describe('US-09 AC13c: a large file GitHub does not hand over is never an empty 
   it.each(FAILURES)('%s: a document read fails', async (_name, answer, _message, status) => {
     const hub = gitHub({ 'documents/lab.pdf': Buffer.alloc(INLINE_LIMIT + 1) });
     hub.onBlob = answer;
-    const words = status ? new RegExp(`^GitHub document read failed \\(${status}\\)\\.$`) : /GitHub (document empty or too large \(>1 MB\)\.|did not answer)/;
+    const words = status ? new RegExp(`^GitHub document read failed \\(${status}\\)\\.$`) : /GitHub (document read failed: the file is empty or did not arrive whole\.|did not answer)/;
     await expect(adapter().readDocument('documents/lab.pdf')).rejects.toMatchObject({ name: 'StorageError', status, message: expect.stringMatching(words) as string });
   });
 
@@ -279,7 +279,7 @@ describe('US-09 AC13c: a file of 1 MB or less makes the same single request', ()
   it('a small document reads in one request, and an empty one still fails', async () => {
     const hub = gitHub({ 'documents/a.pdf': 'synthetic', 'documents/empty.pdf': '' });
     expect(await (await adapter().readDocument('documents/a.pdf')).text()).toBe('synthetic');
-    await expect(adapter().readDocument('documents/empty.pdf')).rejects.toThrow('GitHub document empty or too large (>1 MB).');
+    await expect(adapter().readDocument('documents/empty.pdf')).rejects.toThrow('GitHub document read failed: the file is empty or did not arrive whole.');
     expect(hub.calls).toHaveLength(2);
   });
 });

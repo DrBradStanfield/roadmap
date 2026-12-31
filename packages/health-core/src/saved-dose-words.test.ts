@@ -44,12 +44,24 @@ describe('US-67 AC11: the saved words', () => {
     for (const medications of readers([key, drug, dose, unit])) expect(medications.dosesAsSaved).toEqual({ [key]: words });
   });
 
+  it.each(['mg twice daily', 'mg bid'])('US-67 AC11: "%s" keeps the frequency in every reader', unit => {
+    for (const medications of readers(['statin', 'atorvastatin', 20000, unit]))
+      expect(medications).toEqual({ statin: { drug: 'atorvastatin', dose: null }, dosesAsSaved: { statin: `20000 ${unit}` } });
+  });
+
+  it('US-67 AC11: a metformin option alone cannot establish a total against repeated directions', () => {
+    for (const medications of readers(['metformin', 'ir_500', null, 'mg bid']))
+      expect(medications).toEqual({ dosesAsSaved: { metformin: 'multiple doses per day' } });
+    for (const medications of readers(['metformin', 'ir_1000', null, null]))
+      expect(medications).toEqual({ metformin: 'ir_1000' });
+  });
+
   it('two medicines: only the one that is not daily has words', () => {
     for (const medications of readers(['statin', 'atorvastatin', 80, 'mg weekly'], EZETIMIBE))
       expect(medications).toEqual({ statin: { drug: 'atorvastatin', dose: null }, ezetimibe: 'yes', dosesAsSaved: { statin: '80 mg weekly' } });
   });
 
-  it.each(['mg', 'MG', 'mg daily', 'mg/day', 'mg nightly', 'mg every day', 'mg twice daily', 'mg bid', 'mcg', '  ', null])('a dose saved as "%s" sends and reads as before', (unit) => {
+  it.each(['mg', 'MG', 'mg daily', 'mg/day', 'mg nightly', 'mg every day', 'mcg', '  ', null])('a dose saved as "%s" sends and reads as before', (unit) => {
     const med: Med = ['statin', 'atorvastatin', 20000, unit];
     expect(savedDoseWords({ medicationKey: med[0], drugName: med[1], doseValue: med[2], doseUnit: unit })).toBeNull();
     expect(Object.keys(sent(med).medications[0])).toEqual(['medicationKey', 'drugName', 'doseValue']);

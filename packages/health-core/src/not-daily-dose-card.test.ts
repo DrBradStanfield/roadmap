@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { chatContextOf } from './chat-payload';
 import { buildChatContextJson, buildRecordChatContextJson } from './chat-context';
 import { callTool } from './mcp-tools';
+import { recordMedicineRows, recordMedicineWrite } from './record-medicine-rows';
+import { medicineSheetSave, sheetStart } from './record-medicine-sheet';
+import { saveRecordMedication } from './record-writes';
 import { computePlan } from './plan';
 import { createCoreRow } from './blood-tests';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
@@ -96,5 +99,46 @@ describe('US-06 AC42: what stays', () => {
       expect(cards('weight-med-', 3, ['glp1', drug, dose, unit])).toEqual(cards('weight-med-', 3, ['glp1', drug, dose, 'mg']));
       expect(computePlan(fileWith(3, ['glp1', drug, dose, unit]), new Date(NOW)).medications.glp1).toEqual({ drug, dose });
     }
+  });
+});
+
+describe('US-06 AC42 and US-67 AC2b: the total for one day', () => {
+  const total = 'Your statin is saved as more than one dose a day. Add the total for one day to see this suggestion.';
+  it.each([
+    ...['mg once daily', 'mg daily', 'mg by mouth daily'].map(unit => [unit, 'known']),
+    ...['mg weekly', 'mg twice weekly', 'mg 2 tablets daily', 'mg with food'].map(unit => [unit, 'unknown']),
+    ...['mg twice daily', 'mg 2 times a day', 'mg bid', 'mg tds', 'mg three times daily', 'mg every 12 hours',
+      'mg by mouth twice daily', 'mg B.I.D.', 'mg q8h', 'mg 2x/day', 'mg 2× daily', 'mg twice a day with food',
+      'mg morning and evening', 'mg 3 times per day', 'mg every 12 h', 'mg t.i.d.', 'mg twice-daily',
+      'mg twice daily with words outside the chat vocabulary'].map(unit => [unit, 'multiple']),
+  ])('%s is %s', (unit, kind) => {
+    const statin: Med = ['statin', 'atorvastatin', 40, unit];
+    expect(computePlan(fileWith(3, statin), new Date(NOW)).medications.statin?.dose).toBe(kind === 'known' ? 40 : null);
+    const result = cards('med-', 3, statin, EZETIMIBE);
+    if (kind === 'known') expect(result[0].id).toBe('med-statin-increase');
+    else expect(result).toEqual([kind === 'unknown' ? STATIN_CARD : { ...STATIN_CARD, description: `${LDL} ${total} ${PREGNANCY}` }]);
+  });
+
+  it('the total the person supplies determines the next step', () => {
+    const file = fileWith(3, ['statin', 'atorvastatin', 40, 'mg bid'], EZETIMIBE);
+    const save = recordMedicineWrite({ key: 'statin', status: 'taking', drug: 'atorvastatin', dose: 80 })!;
+    const updated = saveRecordMedication(file, save, NOW).file;
+    expect(computePlan(updated, new Date(NOW))).toEqual(computePlan(fileWith(3, ['statin', 'atorvastatin', 80, 'mg'], EZETIMIBE), new Date(NOW)));
+  });
+
+  it.each(['statin', 'metformin'])('a confirmed %s total replaces the directions even for the same number', key => {
+    const statin = key === 'statin';
+    const file = fileWith(3, [key, statin ? 'atorvastatin' : 'ir_500', statin ? 40 : null, 'mg twice daily'], EZETIMIBE);
+    const before = computePlan(file, new Date(NOW));
+    if (statin) expect(before.medications.statin?.dose).toBeNull();
+    else expect(before.medications.metformin).toBeUndefined();
+    const row = recordMedicineRows(file.medications).find(r => r.key === key)!;
+    const save = medicineSheetSave(row, { ...sheetStart(row), drug: statin ? 'atorvastatin' : 'ir_500', dose: statin ? { kind: 'listed', mg: 40 } : null });
+    if (save.kind !== 'write') throw Error(save.kind);
+    const updated = saveRecordMedication(file, recordMedicineWrite(save.answer)!, NOW).file;
+    expect(updated.medications[0].doseUnit).toBe(statin ? 'mg' : null);
+    const after = computePlan(updated, new Date(NOW));
+    if (statin) expect(after.results.suggestions.map(s => s.id)).toContain('med-statin-increase');
+    else expect(after.medications.metformin).toBe('ir_500');
   });
 });
