@@ -6,6 +6,7 @@ import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.open
+import com.drstanfield.healthroadmap.record.problem
 import kotlinx.serialization.json.Json
 
 /** Does what the answer of `revision` asked for, and says what came of it. A save reads the number in `seen`. */
@@ -26,10 +27,11 @@ suspend fun RecordStore.carryOut(
 }
 
 /** With no edit the record holds the answer already. */
-private suspend fun RecordStore.put(edit: EngineEdit?, seen: Seen): EntryEvent = when (val result = if (edit == null) SaveResult.Saved else save(edit, seen)) {
-    SaveResult.Saved -> EntryEvent.Saved(open)
-    is SaveResult.Refused -> EntryEvent.Failed(result.words, open, result.existingId?.let { replacing(edit, it) })
-    else -> EntryEvent.Failed(SharedWords.NOT_SAVED, open)
+suspend fun RecordStore.saveOrConfirm(edit: EngineEdit?, seen: Seen): SaveResult = if (edit == null) confirm(seen) else save(edit, seen)
+
+private suspend fun RecordStore.put(edit: EngineEdit?, seen: Seen): EntryEvent {
+    val result = saveOrConfirm(edit, seen)
+    return result.problem?.let { EntryEvent.Failed(it, open, (result as? SaveResult.Refused)?.existingId?.let { id -> replacing(edit, id) }) } ?: EntryEvent.Saved(open)
 }
 
 /** The number typed, put in place of the day's own. */

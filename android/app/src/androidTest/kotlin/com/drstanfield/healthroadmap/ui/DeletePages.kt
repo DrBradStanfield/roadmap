@@ -38,6 +38,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 
+internal const val MAYBE_SAVED = "This phone could not confirm that this was saved. Check it before you try again."
 internal const val DELETED = "Your health record is deleted."
 internal const val NOT_CONFIRMED = "Your record looks empty, but the app could not confirm the deletion. Try again."
 internal const val NOT_SAVED = "Your health record was not deleted: the erase could not be saved. Try again."

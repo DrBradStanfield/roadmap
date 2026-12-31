@@ -90,7 +90,7 @@ abstract class SupplementPages : DeletePages() {
         toList(add)
         stage.onNode(add).performClick()
         rests()
-        waitFor("Search or type a name")
+        stage.waitUntil(20_000) { count(hasContentDescription("Search or type a name")) > 0 }
     }
 
     protected fun typeDose(text: String) = type(hasContentDescription("Dose") and hasSetTextAction(), text)

@@ -15,6 +15,7 @@ import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.OnFile
 import com.drstanfield.healthroadmap.record.erases
+import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -180,6 +181,37 @@ class ScreeningTestsTest : ScreeningPages() {
         waitFor("There is no such test to change.")
         assertEquals("abnormal", (held.screenings.state as Screenings.Testing).entry.draft.result)
         assertEquals("2025-08" to "normal", active().last().run { date to result })
+    }
+
+    /** The old row is a mistake already, so the engine knows no test to correct. */
+    @Test
+    fun aCorrectionThatIsNotConfirmedSaysSoAndIsNotMadeTwice() {
+        show()
+        openLatest()
+        tap("Abnormal")
+        files.disk.folderSyncFails = true
+        saveTest()
+        waitFor(MAYBE_SAVED)
+        files.disk.folderSyncFails = false
+        val after = rows
+        saveTest()
+        waitFor("There is no such test to change.")
+        assertEquals(after to "abnormal", rows to active().last().result)
+    }
+
+    @Test
+    fun aTestThatIsNotConfirmedIsAddedOnce() {
+        show(person())
+        openScreening("colorectal")
+        files.disk.folderSyncFails = true
+        addTest(FIT, "2026", "February", "Normal")
+        waitFor(MAYBE_SAVED)
+        saveTest()
+        waitFor(MAYBE_SAVED)
+        files.disk.folderSyncFails = false
+        saveTest()
+        assertEquals(Screenings.Idle(), held.screenings.state)
+        assertEquals(listOf("2026-02" to "active"), rows.map { it.date to it.status })
     }
 
     @Test

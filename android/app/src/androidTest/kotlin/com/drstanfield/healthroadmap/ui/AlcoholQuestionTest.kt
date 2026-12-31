@@ -120,6 +120,33 @@ class AlcoholQuestionTest : DeletePages() {
     }
 
     @Test
+    fun anAnswerThatIsNotConfirmedSaysSoAndIsSavedByTheSameAnswerAgain() {
+        show()
+        openAboutYou()
+        files.disk.folderSyncFails = true
+        repeat(2) {
+            choose("I drink")
+            waitFor(MAYBE_SAVED)
+        }
+        files.disk.folderSyncFails = false
+        choose("I drink")
+        assertEquals(AboutYou.Showing(), held.aboutYou.state)
+        val before = files.disk.recordsWritten
+        choose("I drink")
+        assertEquals("a saved answer chosen again writes nothing", AboutYou.Showing() to before, held.aboutYou.state to files.disk.recordsWritten)
+        goBack()
+        openCard()
+        files.disk.folderSyncFails = true
+        ask(ASKS_AGAIN)
+        tapInDialog("I've stopped")
+        waitFor(MAYBE_SAVED)
+        assertEquals("it may be saved, so nothing says it is not", 0, count(hasText("Not saved")))
+        tapInDialog("OK")
+        files.disk.folderSyncFails = false
+        assertEquals("none", saved)
+    }
+
+    @Test
     fun aFullPhoneKeepsTheOldAnswerAndSaysSo() {
         show()
         openAboutYou()

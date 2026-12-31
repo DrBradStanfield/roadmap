@@ -28,6 +28,7 @@ import com.drstanfield.healthroadmap.health.Line
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.values.ValuesEvent
+import com.drstanfield.healthroadmap.values.isPressure
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,7 +62,7 @@ private const val ADD_SUPPLEMENT = "addSupplement"
 @Composable
 private fun Over(line: Line) {
     line.label?.let { CardLabel(it) }
-    line.badge?.let { Badge(it, (line.content as? Content.Card)?.suggestion?.priority) }
+    line.badge?.let { Badge(line.category, it, (line.content as? Content.Card)?.suggestion?.priority) }
 }
 
 @Composable
@@ -71,11 +72,18 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
     is Content.Notice -> NoticeCard(content.notice) { open(Page.AboutYou) }
     is Content.Heading -> TopicHeading(content.topic)
-    is Content.Value -> ValueRow(content.reading, tintOf(tints, content.opens)) { open(Page.Measure(content.opens)) }
+    is Content.Value -> {
+        val open = { open(Page.Measure(content.opens)) }
+        val tint = tintOf(tints, content.tinted)
+        if (content.opens.isPressure && content.reading.value != null) LargeValue(content.reading, content.reading.value, tint, values.words.chartWords, open) else ValueRow(content.reading, tint, open)
+    }
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
-    is Content.Medicine -> Beside(content.row.label, content.row.summary, Modifier.clickable(role = Role.Button) { medicines.open(content.row.key) }, opens = R.drawable.chevron_right, add = content.add)
+    is Content.Medicine -> {
+        val does = medicines.words.medicineWords.run { if (content.row.summary == null) record else change }
+        Beside(content.row.label, content.row.summary, Modifier.clickable(onClickLabel = does, role = Role.Button) { medicines.open(content.row.key) }, opens = R.drawable.chevron_right, add = content.add)
+    }
     is Content.Supplement -> SupplementRow(content, supplements)
     is Content.OtherSupplement -> OwnSupplementRow(content, supplements)
     is Content.Stopped -> StoppedRow(content, supplements)
@@ -89,4 +97,4 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
 }
 
 @Composable
-fun tintOf(tints: RowTints, row: MyDataRow) = colourOf(tints.of(row)) ?: MaterialTheme.colorScheme.primary
+fun tintOf(tints: RowTints, row: MyDataRow) = colourOf(tints.of(row, LocalDark.current)) ?: MaterialTheme.colorScheme.primary
