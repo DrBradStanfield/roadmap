@@ -15,7 +15,7 @@ import type { UploadEffect, UploadEvent, UploadState } from './upload-flow';
 
 const text = z.string();
 export const maybeText = z.nullable(z.string());
-const count = z.number().check(z.int(), z.nonnegative());
+export const count = z.number().check(z.int(), z.nonnegative());
 export const platform = z.enum(['web', 'phone']);
 const reader = z.optional(z.enum(UPLOAD_READERS));
 const comparator = z.optional(z.enum(COMPARATORS));
@@ -23,15 +23,15 @@ const day = { recordedAt: z.optional(text), printedMonth: z.optional(text) };
 const confidence = z.enum(['high', 'medium', 'low']);
 
 // The server may add fields. Keep them, but validate every field the review, plan or save reads.
-const VALUE = z.object({
+export const VALUE = z.object({
   metric: text, valueSI: z.number(), displayValue: z.number(), displayUnit: text, displaySystem: z.enum(UNIT_SYSTEMS),
   confidence, question: z.optional(text), printedName: z.optional(text), ...day, unitGuessed: z.optional(z.literal(true)), comparator,
 });
-const ADDITIONAL = z.object({
+export const ADDITIONAL = z.object({
   name: text, value: z.number(), unit: text, referenceLow: z.optional(z.nullable(z.number())), referenceHigh: z.optional(z.nullable(z.number())),
   printedName: z.optional(text), ...day, comparator, confidence: z.optional(confidence), question: z.optional(text),
 });
-const REFUSED = z.object({ metric: text, value: z.number(), unit: text, reason: text, ...day });
+export const REFUSED = z.object({ metric: text, value: z.number(), unit: text, reason: text, ...day });
 const DOCUMENT = z.object({
   classification: text, title: text, documentDate: maybeText, contentMarkdown: text, summary: z.optional(text), metadata: z.record(z.string(), z.unknown()),
 });
