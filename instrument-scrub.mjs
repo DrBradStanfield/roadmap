@@ -1067,16 +1067,18 @@ var NORMALISER_SPELLINGS = {
 var unitPattern = (unit) => escapeRe(unit.toLowerCase()).replace(
   /×10[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\/µl|µ|m²|^u(?=\/)|^g(?=\/dl)/g,
   (part) => NORMALISER_SPELLINGS[part.startsWith("×") ? "×10" : part]
-).replace(/\//g, "\\s{0,3}/\\s{0,3}");
+);
 var INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 var PLAIN_UNITS = SCRUB_UNITS.filter((u) => u !== "in" && u !== '"');
-var SCRUB_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
+var TIGHT_UNIT_PATTERN = alternation(PLAIN_UNITS, unitPattern);
+var SCRUB_UNIT_PATTERN = TIGHT_UNIT_PATTERN.replace(/\//g, "\\s{0,3}/\\s{0,3}");
 var EMAIL_SOURCE = String.raw`[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}`;
 var EMAIL_RE = new RegExp(EMAIL_SOURCE, "g");
 var UNIT_VALUE_RE = new RegExp(
-  `\\b${NUMBER}\\s*(?:(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z])|${INCH_UNIT})`,
+  `\\b${NUMBER}\\s*(?:(?:${TIGHT_UNIT_PATTERN})(?![A-Za-z])|${INCH_UNIT})`,
   "gi"
 );
+var SPACED_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z]))`, "gi");
 var METRIC_NAME = `(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS)})(?![a-z])`;
 var NAME_GAP = `(?:(?!${METRIC_NAME})[^\\d\\n]){0,20}?`;
 var METRIC_THEN_VALUE_RE = new RegExp(
@@ -1112,7 +1114,8 @@ var asValue = (number) => "[value]".repeat(Math.ceil(number.length / 7));
 var FINAL_PASSES = [
   [NAME_BREAK_VALUE_RE, (_, name, gap, number) => name + gap + asValue(number), "\n"],
   [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, "\n"],
-  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), "["]
+  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), "["],
+  [SPACED_UNIT_VALUE_RE, (_, number, unit) => asValue(number) + unit, "/"]
 ];
 
 // packages/health-core/src/parseNumber.ts
@@ -1131,7 +1134,7 @@ function decodePath(path) {
 function scrubUrl(url) {
   try {
     const parsed = new URL(url, "https://placeholder.invalid");
-    const path = scrubAscii(decodePath(parsed.pathname));
+    const path = scrubText(decodePath(parsed.pathname));
     return url.startsWith("http") ? parsed.origin + path : path;
   } catch {
     return REDACTED;
@@ -1154,10 +1157,6 @@ function scrubBreadcrumbData(data) {
   return kept;
 }
 function scrubText(text) {
-  const asWritten = scrubAscii(text);
-  return asciiDigits(asWritten) === asWritten ? asWritten : scrubAscii(asciiDigits(finalPasses(asWritten)));
-}
-function scrubAscii(text) {
   return text.replace(EMAIL_RE, "[email]").replace(UNIT_VALUE_RE, "[value]").replace(METRIC_THEN_VALUE_RE, "$1$2[value]").replace(VALUE_THEN_METRIC_RE, "[value]$2$3");
 }
 function scrubStrings(input, maxDepth = 10, currentDepth = 0) {
@@ -1171,9 +1170,12 @@ function scrubStrings(input, maxDepth = 10, currentDepth = 0) {
   }
   return out;
 }
+var runPasses = (scrubbed) => FINAL_PASSES.reduce((text, [re, to, needs]) => needs && !text.includes(needs) ? text : text.replace(re, to), scrubbed);
 function finalPasses(scrubbed, maxDepth = 10, currentDepth = 0) {
   if (typeof scrubbed === "string") {
-    return FINAL_PASSES.reduce((text, [re, to, needs]) => needs && !text.includes(needs) ? text : text.replace(re, to), scrubbed);
+    const asWritten = runPasses(scrubbed);
+    const ascii = asciiDigits(asWritten);
+    return ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
   }
   if (scrubbed === null || typeof scrubbed !== "object" || currentDepth >= maxDepth) return scrubbed;
   if (Array.isArray(scrubbed)) return scrubbed.map((v) => finalPasses(v, maxDepth, currentDepth + 1));
