@@ -14,6 +14,8 @@ import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
 import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.SupplementDoseSave
+import com.drstanfield.healthroadmap.bridge.SupplementSearch
 import com.drstanfield.healthroadmap.bridge.TypedEntryResult
 import com.drstanfield.healthroadmap.bridge.UnitConversion
 import com.drstanfield.healthroadmap.record.Seen
@@ -84,6 +86,11 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     /** `units` is "si" or "conventional". */
     suspend fun otherUnit(metric: String, typed: String, units: String): OtherUnitOffer? =
         optional(EngineDoor.OTHER_UNIT_JSON, listOf(metric, typed, units), OtherUnitOffer.serializer())
+
+    /** The dose a typed one saves, or the engine's words for why it does not. The asks are `contract-supplement-dose.ts`'s, as JSON. */
+    suspend fun supplementDose(ask: String): EngineResult<SupplementDoseSave> = host.call(EngineDoor.SUPPLEMENT_DOSE_SAVE_JSON, listOf(ask)).read(SupplementDoseSave.serializer())
+
+    suspend fun supplementSearch(ask: String): SupplementSearch? = optional(EngineDoor.SUPPLEMENT_SEARCH_JSON, listOf(ask), SupplementSearch.serializer())
 
     /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
     suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =

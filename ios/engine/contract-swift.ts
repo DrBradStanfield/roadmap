@@ -228,8 +228,8 @@ const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', '
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
-    'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem', 'ScreeningPage', 'SheetTest', 'SheetChoices'].includes(name);
-  const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem', 'RecordMedicineChoice', 'RecordMedicineRow', 'LibraryLink', 'ScreeningPage', 'SheetTest', 'SheetChoices'].includes(name) ? 'Codable' : 'Decodable',
+    'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem', 'ScreeningPage', 'SheetTest', 'SheetChoices', 'SupplementSaved'].includes(name);
+  const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem', 'RecordMedicineChoice', 'RecordMedicineRow', 'LibraryLink', 'ScreeningPage', 'SheetTest', 'SheetChoices', 'SupplementSaved'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
     // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.

@@ -36,7 +36,9 @@ import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.ui.ScreeningControls
+import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
 import java.time.Instant
@@ -74,7 +76,7 @@ internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Fl
     activityRule.scenario.onActivity { activity ->
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
+                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
             }
         }
     }

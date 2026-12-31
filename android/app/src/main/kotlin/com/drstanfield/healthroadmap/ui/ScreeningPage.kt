@@ -20,6 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.FormField
 import com.drstanfield.healthroadmap.bridge.ScreeningPage
@@ -117,7 +118,7 @@ private fun QuestionRow(field: FormField, page: Page.Screening, sheet: Screening
     val sends = { event: (Seen) -> ScreeningsEvent -> page.seen?.let { controls.send(event(it)) } }
     val opens = @Composable { offered: List<String>, hint: String? ->
         val tap = Modifier.clickable(ready, role = Role.Button) { sends { ScreeningsEvent.FieldOpened(OpenField(page.content.line.id, field, offered, sheet.seen, it)) } }
-        Beside(field.label, answer ?: controls.words.screeningWords.add, tap, under = hint, opens = true)
+        Beside(field.label, answer ?: controls.words.screeningWords.add, tap, under = hint, opens = R.drawable.chevron_down)
     }
     when (field) {
         // An open menu goes with the test it asks about. An answer that is recorded but no longer offered shows, and cannot be picked.

@@ -34,7 +34,7 @@ fun UnitRow(unit: String, menu: UnitMenu?, ready: Boolean, choose: (String) -> U
 fun <T> MenuRow(name: String, answer: String?, choices: Map<T, String>, chosen: T, ready: Boolean, choose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
-        Beside(name, answer, Modifier.clickable(ready, role = Role.DropdownList) { open = true }, opens = true)
+        Beside(name, answer, Modifier.clickable(ready, role = Role.DropdownList) { open = true }, opens = R.drawable.chevron_down)
         Box(Modifier.align(Alignment.BottomEnd).wrapContentSize()) {
             DropdownMenu(open, { open = false }) {
                 for ((choice, words) in choices) {

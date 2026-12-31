@@ -1,0 +1,316 @@
+{
+  "ticks": [
+    {
+      "name": "a new one takes the usual dose, and the list's name",
+      "row": {
+        "key": "creatine",
+        "name": "Creatine",
+        "title": "Take creatine",
+        "line": "Words.",
+        "card": null,
+        "dose": true,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "creatine",
+        "name": "Creatine",
+        "dose": 5,
+        "unit": "g"
+      }
+    },
+    {
+      "name": "one with a usual unit and no dose",
+      "row": {
+        "key": "omega3",
+        "name": "Omega-3 (EPA/DHA)",
+        "title": "Omega-3",
+        "line": "Words.",
+        "card": null,
+        "dose": true,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "omega3",
+        "name": "Omega-3 (EPA/DHA)",
+        "dose": null,
+        "unit": "mg"
+      }
+    },
+    {
+      "name": "one the search does not list takes no dose, and its title",
+      "row": {
+        "key": "invented",
+        "name": "Invented",
+        "title": "Invented",
+        "line": "Words.",
+        "card": null,
+        "dose": true,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "invented",
+        "name": "Invented",
+        "dose": null,
+        "unit": null
+      }
+    },
+    {
+      "name": "a row that offers no dose takes none",
+      "row": {
+        "key": "creatine",
+        "name": "Creatine",
+        "title": "Creatine",
+        "line": "Words.",
+        "card": null,
+        "dose": false,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "creatine",
+        "name": "Creatine",
+        "dose": null,
+        "unit": null
+      }
+    },
+    {
+      "name": "a stopped one comes back with its name, dose and unit",
+      "row": {
+        "key": "creatine",
+        "name": "Creatine",
+        "title": "Creatine",
+        "line": "Words.",
+        "card": null,
+        "dose": true,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [
+        {
+          "key": "creatine",
+          "name": "Brand X",
+          "dose": 3.125,
+          "unit": "scoops"
+        }
+      ],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "creatine",
+        "name": "Brand X",
+        "dose": 3.125,
+        "unit": "scoops"
+      }
+    },
+    {
+      "name": "a stopped one with no dose comes back with none",
+      "row": {
+        "key": "creatine",
+        "name": "Creatine",
+        "title": "Creatine",
+        "line": "Words.",
+        "card": null,
+        "dose": true,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": null,
+          "unit": null
+        }
+      ],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "creatine",
+        "name": "Creatine",
+        "dose": null,
+        "unit": null
+      }
+    },
+    {
+      "name": "a stopped one under another key is not it",
+      "row": {
+        "key": "creatine",
+        "name": "Creatine",
+        "title": "Creatine",
+        "line": "Words.",
+        "card": null,
+        "dose": true,
+        "product": null,
+        "confirmInCard": false,
+        "ticked": false,
+        "savedName": null,
+        "savedKey": null
+      },
+      "stopped": [
+        {
+          "key": "custom_creatine",
+          "name": "Creatine",
+          "dose": 3,
+          "unit": "g"
+        }
+      ],
+      "choices": [
+        {
+          "key": "creatine",
+          "name": "Creatine",
+          "dose": 5,
+          "unit": "g"
+        },
+        {
+          "key": "omega3",
+          "name": "Omega-3 (EPA/DHA)",
+          "dose": null,
+          "unit": "mg"
+        }
+      ],
+      "saves": {
+        "key": "creatine",
+        "name": "Creatine",
+        "dose": 5,
+        "unit": "g"
+      }
+    }
+  ],
+  "names": [
+    {
+      "typed": "Brand X",
+      "own": "Creatine",
+      "named": "Brand X"
+    },
+    {
+      "typed": "  Brand X ",
+      "own": "Creatine",
+      "named": "Brand X"
+    },
+    {
+      "typed": "",
+      "own": "Creatine",
+      "named": "Creatine"
+    },
+    {
+      "typed": " \t",
+      "own": "Creatine",
+      "named": "Creatine"
+    },
+    {
+      "typed": "creatine",
+      "own": "Creatine",
+      "named": "creatine"
+    },
+    {
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "own": "Creatine",
+      "named": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

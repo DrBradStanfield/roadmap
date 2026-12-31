@@ -22,6 +22,7 @@ struct SupplementDoseSave: Codable, Equatable, Hashable, Sendable {
 struct SupplementSearch: Codable, Equatable, Hashable, Sendable {
     let state: String
     let options: [SupplementSearchOption]
+    let named: String?
 }
 
 struct SupplementSearchOption: Codable, Equatable, Hashable, Sendable {

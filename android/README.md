@@ -65,6 +65,11 @@ number being asked, a test open, or its removal being asked about. `TestEntry` s
 question's choices; both are held to health-core's tables. The page, `ScreeningPage`, comes with the layout: health-core says which question stands under which test.
 A question keeps the test it is about (`OpenField.about`), sends it with the answer, and closes when that test leaves the page.
 
+`supplements/` holds what a person does with their supplements. `Supplements` says whether a tick is being saved, a page is open, or stopping is being
+asked about. A `SupplementPage` is one supplement's page or the search, each with its `Turn`. The engine's `supplement` edit writes the name, dose, unit and
+status together, so a `SupplementChange` says only what the person changed, and `editOf` makes the edit inside the save's own turn (`RecordStore.save(seen, edit)`)
+from the entry as it then stands. What a tick saves comes with the layout.
+
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
 `on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. `AboutYou` also holds the alcohol suggestion's question, which `AlcoholOver` draws over My health,
 so every pick, the record's units too, takes one path to the record. The engine plans the steps (`onboardingPlanJson`).
@@ -123,4 +128,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines and files.

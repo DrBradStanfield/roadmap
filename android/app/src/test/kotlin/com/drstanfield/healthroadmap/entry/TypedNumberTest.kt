@@ -14,7 +14,7 @@ import org.junit.Test
 /** US-83 AC5. The table health-core writes and the iPhone replays too. */
 class TypedNumberTest {
     private val table = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/typed-number-cases.json")).readText()).jsonObject
-    private val shared = mapOf("pressure" to TypedNumber.PRESSURE, "value" to TypedNumber.VALUE)
+    private val shared = mapOf("pressure" to TypedNumber.PRESSURE, "value" to TypedNumber.VALUE, "dose" to TypedNumber.DOSE)
 
     @Test
     fun everyTextIsTakenOrRefusedAsHealthCoreSays() {
@@ -22,14 +22,15 @@ class TypedNumberTest {
         assertTrue(cases.size >= 110)
         for (case in cases) for ((name, kind) in shared) {
             val text = case.getValue("text").jsonPrimitive.content
-            assertEquals("$name: \"$text\"", case.getValue("accepts").jsonObject.getValue(name).jsonPrimitive.boolean, kind.accepts(text))
+            val taken = case.getValue("accepts").jsonObject.getValue(name).jsonPrimitive.boolean
+            assertEquals("$name: \"$text\"", taken, kind.accepts(text))
         }
     }
 
     @Test
     fun theWidthsAreHealthCoresAndTheIPhones() {
         for ((name, kind) in shared) table.getValue("fields").jsonObject.getValue(name).jsonObject.let { field ->
-            assertEquals(name, listOf("whole", "decimals").map { field.getValue(it).jsonPrimitive.int }, listOf(kind.whole, kind.decimals))
+            assertEquals(name, listOf("whole", "decimals", "limit").map { field[it]?.jsonPrimitive?.int }, listOf(kind.whole, kind.decimals, kind.limit))
         }
         val firstRun = File("../../ios/HealthRoadmap/Onboarding/OnboardingView.swift").readText()
         for ((name, kind) in listOf("wholeFeet" to TypedNumber.FEET, "wholeInches" to TypedNumber.INCHES)) {

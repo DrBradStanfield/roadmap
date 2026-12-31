@@ -22,6 +22,12 @@ export const QUESTION_WORDS = {
   replaceWeight: "Replace today's weight with this one? The old value stays in your history, marked as replaced.",
 };
 
+export const SUPPLEMENT_WORDS = {
+  dose: 'Dose', stop: 'Stop taking {name}', stopDetail: 'It stays in your record as stopped, and you can take it again.',
+  stopTitle: 'Stop taking {name}?', stopNow: 'Stop taking',
+  addTitle: 'Add a supplement', search: 'Search or type a name', addName: 'Add \u201C{name}\u201D', featured: 'Featured',
+};
+
 export const SCREENING_WORDS = {
   add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
   next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',
