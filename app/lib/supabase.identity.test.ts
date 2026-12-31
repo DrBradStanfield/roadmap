@@ -121,6 +121,12 @@ describe('Shopify principal reuse', () => {
     expect(state.create).not.toHaveBeenCalled();
     expect(state.getById).toHaveBeenCalledTimes(1);
   });
+  it('writes a changed name on the customer\'s own profile', async () => {
+    const customer = identity();
+    profiles.push({ id: 'other', first_name: 'Other' }, { id: 'own', email, shopify_customer_id: customer, first_name: 'Old' }); addAuth('own', customer);
+    expect(await mapUser(customer, email, 'New')).toBe('own');
+    expect(profiles.map(p => p.first_name)).toEqual(['Other', 'New']);
+  });
   it('accepts a concurrent same-customer profile only with matching admin proof', async () => {
     const customer = identity();
     state.create.mockImplementationOnce(async () => {
