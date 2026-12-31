@@ -135,6 +135,20 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(listConversations).toHaveBeenCalledTimes(3);
   });
 
+  it('while the list is being read it says neither line; the answer decides (US-15 AC84a)', async () => {
+    const lands: Array<(r: unknown) => void> = [];
+    vi.mocked(listConversations).mockImplementation(() => new Promise((r) => { lands.push(r); }) as never);
+    render(<ChatEmbed isLoggedIn />);
+    await settle();
+    expect(historyText()).toBe('Delete conversation+ New Chat');
+    await act(async () => { lands[0](null); });
+    expect(historyText()).toContain(HISTORY_UNAVAILABLE);
+    await reenter();
+    expect(historyText()).toBe('Delete conversation+ New Chat');
+    await act(async () => { lands[1]({ conversations: [] }); });
+    expect(historyText()).toContain('No conversations yet');
+  });
+
   it('control: a list read and truly empty still says "No conversations yet"', async () => {
     vi.mocked(listConversations).mockResolvedValueOnce({ conversations: [] } as never);
     render(<ChatEmbed isLoggedIn />);
