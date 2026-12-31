@@ -25,47 +25,6 @@ export function isImported(row: object): boolean {
   return metricType !== undefined && healthStoreName(source) !== undefined;
 }
 
-const pairOf = (row: FileMeasurement) => [row.source, row.createdAt, row.recordedAt].join();
-
-export function pressureKey(source: string, recordedAt: string, top: number, bottom: number) {
-  return [source, Math.floor(Date.parse(recordedAt) / 60_000), top, bottom].join();
-}
-
-function pressurePairs(halves: readonly FileMeasurement[], visit: (top: FileMeasurement, bottom: FileMeasurement) => void) {
-  const bottoms = new Map(halves.filter(row => row.metricType === 'diastolic_bp').map(row => [pairOf(row), row]));
-  for (const top of halves) {
-    if (top.metricType !== 'systolic_bp') continue;
-    const bottom = bottoms.get(pairOf(top));
-    if (bottom) visit(top, bottom);
-  }
-}
-
-const eitherStore = (row: FileMeasurement) => row.source === 'apple_health' || row.source === 'health_connect';
-
-export function inactivePressureCopies(rows: readonly FileMeasurement[], copies = new Set<string>()) {
-  pressurePairs(rows.filter(row => eitherStore(row) && !isActive(row)), (top, bottom) => {
-    const other = top.source === 'apple_health' ? 'health_connect' : 'apple_health';
-    copies.add(pressureKey(other, top.recordedAt, top.value, bottom.value));
-  });
-  return copies;
-}
-
-export function incomingMeasurements(incoming: FileMeasurement[], held: FileMeasurement[]): FileMeasurement[] {
-  const copies = inactivePressureCopies(held);
-  if (!copies.size) return incoming;
-  // An active winner already here can have its own merge loser in history.
-  const present = new Set(held.map(row => row.id));
-  const skip = new Set<FileMeasurement>();
-  pressurePairs(incoming.filter(row => eitherStore(row) && isActive(row)), (top, bottom) => {
-    if (present.has(top.id) || present.has(bottom.id)) return;
-    if (copies.has(pressureKey(top.source, top.recordedAt, top.value, bottom.value))) {
-      skip.add(top);
-      skip.add(bottom);
-    }
-  });
-  return incoming.map(row => skip.has(row) ? { ...row, status: 'entered-in-error' } : row);
-}
-
 // Both halves of an imported pair in the crisis range. One import gives them one stamp and one time.
 // Not one that a person corrected: told by the link, and for another phone's copy by the store's id.
 function crisisHalves(rows: readonly FileMeasurement[]): Set<string> {
@@ -73,11 +32,12 @@ function crisisHalves(rows: readonly FileMeasurement[]): Set<string> {
   const reading = (row: FileMeasurement) => JSON.stringify([row.source, row.externalId ?? row.id]);
   const corrected = new Set(rows.filter((row) => byPerson.has(row.id)).map(reading));
   const halves = rows.filter((row) => isActive(row) && isImported(row) && !corrected.has(reading(row)));
-  const crisis = new Set<string>();
-  pressurePairs(halves, (top, bottom) => {
-    if (isBpCrisis(top.value, bottom.value)) crisis.add(top.id).add(bottom.id);
-  });
-  return crisis;
+  const pairOf = (row: FileMeasurement) => [row.source, row.createdAt, row.recordedAt].join();
+  const bottoms = new Map(halves.filter((row) => row.metricType === 'diastolic_bp').map((row) => [pairOf(row), row]));
+  return new Set(halves.filter((row) => row.metricType === 'systolic_bp').flatMap((top) => {
+    const bottom = bottoms.get(pairOf(top));
+    return bottom && isBpCrisis(top.value, bottom.value) ? [top.id, bottom.id] : [];
+  }));
 }
 
 // The order of a day's values: an imported blood pressure in the crisis range, then what a person,
