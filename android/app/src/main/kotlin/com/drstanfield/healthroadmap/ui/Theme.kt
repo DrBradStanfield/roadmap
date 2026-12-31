@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.ui
 
+import android.app.UiModeManager
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -13,10 +15,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.drstanfield.healthroadmap.bridge.TopicBand
+import com.drstanfield.healthroadmap.figures.Shade
 
 /** The iPhone app's own colours: its accent, and the system's grouped page and card. */
 private val light = lightColorScheme(
@@ -47,11 +51,22 @@ private val sizes = Typography(
 )
 
 val LocalDark = compositionLocalOf { false }
+private val LocalStrong = compositionLocalOf { false }
 
 @Composable
-fun RoadmapTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+@ReadOnlyComposable
+fun shade() = Shade(LocalDark.current, LocalStrong.current)
+
+/** Android's contrast setting: 0 is standard, 0.5 medium and 1 high. */
+@Composable
+@ReadOnlyComposable
+private fun asksForContrast(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && LocalContext.current.getSystemService(UiModeManager::class.java).contrast >= 0.5f
+
+@Composable
+fun RoadmapTheme(dark: Boolean = isSystemInDarkTheme(), strong: Boolean = asksForContrast(), content: @Composable () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    CompositionLocalProvider(LocalDark provides dark, LocalDates provides remember(locale) { Dates(locale) }) {
+    CompositionLocalProvider(LocalDark provides dark, LocalStrong provides strong, LocalDates provides remember(locale) { Dates(locale) }) {
         MaterialTheme(colorScheme = colours(dark), typography = sizes, content = content)
     }
 }

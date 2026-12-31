@@ -3,6 +3,8 @@ package com.drstanfield.healthroadmap
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
+import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
@@ -62,6 +64,8 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         send(HealthEvent.Opened(page))
         read(page)
     }
+
+    suspend fun figure(key: LibraryFigureKey): Figure? = (store.state.value as? StoreState.Open)?.record?.let { store.reader(it).figure(key) }
 
     private fun read(page: Page) {
         val record = (store.state.value as? StoreState.Open)?.record ?: return

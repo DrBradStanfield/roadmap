@@ -5,7 +5,7 @@
 **Merge by hand with `sh tools/merge-gated.sh <pr> <full sha>`**, never a scratch script of your own (US-64
    AC32): in one run it checks the sha is 40 hex, the PR is open at exactly that head, the newest `ci.yml` run on
    that sha ended success, every rollup check finished green with a `test` check SUCCESS (except an advisory
-   `ios-compile`, which only prints a note; on a PR that changes what it builds it must be
+   `ios-compile` or `android-compile`, which only prints a note; on a PR that changes what it builds it must be
    there, finished and green, or the merge is refused, US-64 AC43; if it never started, re-run or dispatch it as
    the refusal says; a PR that changes `.github/workflows/ios-compile.yml` always refuses (19): the owner merges
    it by hand), no generated file is out of step with main (below),

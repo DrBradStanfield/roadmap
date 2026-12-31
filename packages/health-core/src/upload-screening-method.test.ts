@@ -85,10 +85,10 @@ it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annua
     const record = chain(bad, status, done), f = await web([{ type, scan, fix: { result } }], record);
     expect.soft([plan(f), box({ type, scan }, record), page({ type, scan }, record).line, f.screenings], `${status} ${done}, ${result}`).toEqual([plan(record), undefined, KEPT + FOLLOWUP + NEWER, record.screenings]);
   }
-  // Next due Oct 2026 on the card, whether or not the reminder is on, and though the last test alone would make it September.
+  // Brad, 2027-01-01: mammograms are due in September even with reminders off. Other cards keep October.
   const start = method === 'biennial' ? '2024' : '2025', chainOf = (done: string, status = 'completed') => answers(type, method, `${start}-09-20`, { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' ? { colorectal_followup_interval_years: '1' } : {}) }), due = { ...chainOf(`${start}-10`), reminderPreferences: [{ category: `screening_${type}`, enabled: false, updatedAt: NOW }] } as RoadmapFile, unborn = { ...due, profile: { ...due.profile, birthYear: undefined } } as unknown as RoadmapFile, late = { type, scan, day: '2026-10-28' }, restarts = ['breast', 'lung'].includes(type);
   for (const [name, record, letters, want] of [
-    ['due month', due, [{ type, scan }], 'normal'], ['a finding, and a later normal letter', due, [late, { type, scan, fix: { result: bad } }], bad], ['a month early', due, [{ type, scan, day: '2026-09-30' }], null], ['no month in the plan', unborn, [{ type, scan }], null], ['a scan of another kind', due, [{ type, scan: 'xray' }], null],
+    ['due month', due, [{ type, scan }], 'normal'], ['a finding, and a later normal letter', due, [late, { type, scan, fix: { result: bad } }], bad], ['before either month', due, [{ type, scan, day: '2026-08-31' }], null], ['routine month', due, [{ type, scan, day: '2026-09-30' }], type === 'breast' ? 'normal' : null], ['no month in the plan', unborn, [{ type, scan }], null], ['a scan of another kind', due, [{ type, scan: 'xray' }], null],
     ['no line: a letter no later than the stored test', due, [{ type, scan, day: `${start}-09-01` }], null], ['no line: another kind of scan, nothing abnormal stored', chain('normal', ''), [{ type, scan: 'xray' }], null], ...['', 'not_organized', 'scheduled', 'a_later_status'].map((status) => [`follow-up "${status}"`, chainOf(`${start}-10`, status), [{ type, scan }], null]),
     ...['', `${start}-13`].map((done) => [`follow-up date "${done}"`, chainOf(done), [{ type, scan }], null]),
     ['a follow-up in the month of the test', chainOf(`${start}-09`), [{ type, scan }], 'normal'], ['no step: an abnormal test after the follow-up', chainOf(`${start}-08`), [{ type, scan }], null], ['a month with no day', due, [{ type, scan, day: '2026-10' }], 'normal'], ['no line: no letter date', due, [{ type, scan, day: 'junk' }], null]] as Array<[string, RoadmapFile, Letter[], string | null]>) {
@@ -108,7 +108,7 @@ it('US-13 AC6a: over an abnormal result with no last date a letter writes its da
     ['colorectal', 'fit_annual', 'other', 62, 'male', '30', 'urgent Organize colonoscopy', 'info Colorectal screening up to date', 'attention Add your colonoscopy date'], ['colorectal', 'colonoscopy_10yr', 'colonoscopy', 76, 'male', '30'],
     ['breast', 'annual', 'mammogram', 62, 'female', '30', 'urgent Organize diagnostic imaging/biopsy', 'urgent Organize diagnostic imaging/biopsy', 'urgent Organize diagnostic imaging/biopsy'], ['cervical', 'hpv_every_5yr', 'other', 62, 'female', '30', 'urgent Organize colposcopy', 'urgent Organize colposcopy', 'urgent Organize colposcopy'],
     ['cervical', 'pap_every_3yr', undefined, 66, 'female', '30'], ['lung', 'annual_ldct', 'ct', 62, 'male', '30', 'urgent Organize follow-up imaging', 'urgent Organize follow-up imaging', 'urgent Organize follow-up imaging'], ['lung', 'annual_ldct', 'ct', 81, 'male', '30', 'urgent Organize follow-up imaging'],
-    ['lung', 'annual_ldct', 'ct', 62, 'female', '19', 'urgent Organize follow-up imaging'], ['dexa', 'dexa_scan', 'dexa', 62, 'female', '30', 'urgent Organize treatment review', 'attention DEXA screening overdue', 'info Bone density scan up to date'], ['dexa', 'dexa_scan', 'dexa', 59, 'male', '30', '', '', ''],
+    ['lung', 'annual_ldct', 'ct', 62, 'female', '19', 'urgent Organize follow-up imaging'], ['dexa', 'dexa_scan', 'dexa', 62, 'female', '30', 'urgent Organize treatment review', 'info DEXA screening up to date', 'info Bone density scan up to date'], ['dexa', 'dexa_scan', 'dexa', 59, 'male', '30', '', '', ''],
   ] as Array<[ScreeningId, string, string | undefined, number, 'male' | 'female', string, ...string[]]>) for (const [i, status, done] of [[0, '', ''], [0, 'not_organized', ''], [1, 'completed', '2025-10'], [2, 'completed', '']] as const) for (const stored of ['', ...ruleOf(type).choice.options.map((o) => o.value)]) for (const none of ['', '2026-02-30', '2027-03']) {
     const bad = ruleOf(type).result!.options.find((o) => o.followup)!.value, record = { ...answers(type, stored, none, { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, lung_pack_years: packs }), profile: { ...RECORD.profile, sex, birthYear: 2026 - age } } as RoadmapFile;
     for (const scan of [own, 'xray']) for (const result of ['', 'normal', bad]) {
@@ -214,12 +214,27 @@ const rows = (files: UploadFile[], age?: number, record = RECORD) => {
 };
 it('US-13 AC30: age boundaries, symptoms, collection day only and unclear cells', () => {
   for (const age of [undefined, 34, 76]) expect(rows([fit()], age)).toEqual([]);
-  for (const age of [35, 44, 45, 75]) expect(rows([fit()], age)[0]).toMatchObject({ day: DAY, screening: { checked: age >= 45, tail: ' Negative' } });
+  for (const age of [35, 44, 45, 75]) expect(rows([fit()], age)[0]).toMatchObject({ day: DAY, ready: true, screening: { checked: true, tail: ' Negative' } });
   expect(rows([fit('Negative', '')], 60)[0]).toMatchObject({ day: null, screening: { checked: false, disabled: true } });
   expect(rows([fit('Negative', DAY, {}, 'symptoms')], 60)[0]).toMatchObject({ screening: { checked: false }, line: expect.stringContaining('symptoms') });
   expect(rows([fit('Negative', DAY, { screening: true }, 'symptoms')], 60)[0].screening?.result?.value).toBe('');
   expect(rows([fit('borderline')], 60)).toEqual([{ fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', line: expect.stringContaining('screening questions') }]);
   expect(rows([fit('pending')], 60)).toEqual([]);
+});
+it('US-13 AC30: saving a FIT as the review first drew it updates colorectal screening at 38, as at 60', async () => {
+  for (const age of [38, 60]) {
+    const files = [fit()], drawn = rows(files, age).filter((row) => row.ready).map((row) => row.fileId);
+    const saved = await uploadSave({ ...saving(files), reviewedFits: drawn } as UploadState, RECORD, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {} }, { age });
+    expect(saved.ok && held(saved.commit(RECORD).file, 'colorectal'), `age ${age}`).toEqual(['fit_annual', DAY, 'normal']);
+  }
+});
+it("US-13 AC30: a lab's general advice about symptoms is not a reason the test was ordered", () => {
+  const advice = 'If you do not have any bowel symptoms, this result is reassuring. If you have ongoing symptoms such as bleeding, see your doctor.';
+  expect(rows([fit('Negative', DAY, {}, advice)], 60)[0]).toMatchObject({ ready: true, screening: { checked: true } });
+  expect(rows([fit('Negative', DAY, {}, advice)], 60)[0].line).toBeUndefined();
+  for (const reason of ['Rectal bleeding. ' + advice, 'Rectal bleeding, please advise if symptoms need referral', 'Bleeding 3 weeks - refer if symptoms persist',
+    'Change in bowel habit, ?if symptoms due to IBS', 'Rectal bleeding: if you have ongoing bleeding see your doctor', 'Symptoms: Yes (if yes, specify symptoms: bleeding)'])
+    expect(rows([fit('Negative', DAY, {}, reason)], 60)[0], reason).toMatchObject({ ready: false, screening: { checked: false }, line: expect.stringContaining('ordered for symptoms') });
 });
 it('US-13 AC30: stored and live gates protect all three answers and an agreed follow-up', async () => {
   for (const method of ['', 'fit_annual', 'not_yet_started', 'other', 'colonoscopy_10yr', 'unknown']) {
