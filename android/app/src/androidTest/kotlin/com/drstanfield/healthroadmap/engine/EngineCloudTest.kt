@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,13 +75,14 @@ class EngineCloudTest {
 
     @Test
     fun aPortThatThrowsIsAFailureAndTheEngineGoesOn() = runBlocking {
-        val offline = HttpSender { throw IOException("offline") }
+        val private = "made-up-path"
+        val offline = HttpSender { throw IOException(private) }
         val lockedOut = object : CloudPort by SignedIn {
-            override suspend fun accessToken(provider: String, force: Boolean): TokenAnswer = throw IllegalStateException("locked")
+            override suspend fun accessToken(provider: String, force: Boolean): TokenAnswer = throw IllegalStateException(private)
         }
         val fullPhone = object : PhoneFiles by MemoryPhone() {
-            override fun write(text: String): Reason? = throw IOException("")
-            override fun pending(op: String): Int = throw IllegalStateException("unreadable")
+            override fun write(text: String): Reason? = throw IOException(private)
+            override fun pending(op: String): Int = throw IllegalStateException(private)
         }
         for (ports in listOf(EnginePorts(offline, SignedIn), EnginePorts(offline, lockedOut), EnginePorts(offline, SignedIn, fullPhone))) {
             EngineHost.open(instrumentation.targetContext.assets, ports).use { host ->
@@ -88,6 +90,7 @@ class EngineCloudTest {
                 assertTrue(opened.toString(), opened !is EngineResult.Answer)
                 val after = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf("d1"))
                 assertTrue(after.toString(), after is EngineResult.Failure)
+                for (answer in listOf(opened, after)) assertFalse("$answer", private in "$answer")
             }
         }
     }

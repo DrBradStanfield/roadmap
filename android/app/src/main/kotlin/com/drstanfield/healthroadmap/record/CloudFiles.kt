@@ -115,9 +115,12 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
 
     fun endFirstConnect(): Boolean = file.drop(SyncFile.FIRST_CONNECT)
 
-    /** What a connect or a disconnect that stopped left behind. For a launch only: a sign-in under way has no provider yet. */
+    /**
+     * What a connect or a disconnect that stopped left behind. For a launch only: a sign-in under way has no provider yet.
+     * Its attempt stays, because the browser can come back to an app that Android closed.
+     */
     fun clearLeftovers() = file.holding {
-        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER).forEach { file.drop(it) }
+        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT).forEach { file.drop(it) }
     }
 
     private fun text(small: SyncFile): String? = (file.read(small) as? Record)?.text

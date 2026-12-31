@@ -9,7 +9,14 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.drstanfield.healthroadmap.cloud.DropboxSignIn
+import com.drstanfield.healthroadmap.cloud.DropboxTokens
+import com.drstanfield.healthroadmap.cloud.DropboxWeb
+import com.drstanfield.healthroadmap.cloud.SealedFiles
+import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.HttpReply
+import com.drstanfield.healthroadmap.engine.HttpSender
 import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
@@ -25,6 +32,7 @@ class StoppedSaveService : Service() {
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
         if (message.arg1 == StoppedSave.PORT) port(place, StoppingDisk(message.what))
+        if (message.arg1 == StoppedSave.SIGN_IN) signIn(place, StoppingDisk(message.what))
         val file = RecordFile(place.folder, StoppingDisk(message.what))
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
@@ -48,6 +56,22 @@ class StoppedSaveService : Service() {
         die()
     }
 
+    /** A whole sign-in, with a made-up Dropbox that notes whether the attempt was still on file when its code was used. */
+    private fun signIn(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val file = RecordFile(place.folder, disk)
+        val http = HttpSender {
+            if (File(place.folder, SyncFile.ATTEMPT.fileName).exists()) place.usedTwice.writeText("yes")
+            HttpReply.Answered(200, "", emptyMap(), """{"access_token":"test-token-good","refresh_token":"test-refresh-good","expires_in":14400,"account_id":"dbid:made-up"}""".encodeToByteArray())
+        }
+        val sealed = SealedFiles(file, "StoppedSave")
+        val signIn = DropboxSignIn(sealed, CloudFiles(file), DropboxTokens(sealed, http), http)
+        val state = signIn.begin()!!.substringAfter("&state=").substringBefore("&")
+        signIn.returned("${DropboxWeb.REDIRECT}?code=made-up&state=$state")
+        val done = signIn.state.first { it is SignInState.Done } as SignInState.Done
+        if (signIn.keep(done.signedIn, firstConnect = true) == Kept.YES) place.finished.writeText("signed in")
+        die()
+    }
+
     /** Only the erase's own steps count, once the store has opened the record. */
     private fun erase(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
         val store = RecordStore(RecordFile(place.folder, disk)) { EngineHost.open(assets) }
@@ -65,6 +89,7 @@ internal class StoppedSave(context: Context) {
     private val root = File(context.noBackupFilesDir, "StoppedSave")
     val folder = File(root, "Record")
     val finished = File(root, "finished")
+    val usedTwice = File(root, "used-twice")
 
     fun reset() {
         root.deleteRecursively()
@@ -75,6 +100,7 @@ internal class StoppedSave(context: Context) {
         const val ERASE = 2
         const val CONNECT = 3
         const val PORT = 4
+        const val SIGN_IN = 5
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

@@ -1,9 +1,14 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.cloud.DropboxTokens
+import com.drstanfield.healthroadmap.cloud.SealedFiles
+import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.instrumentation
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,6 +48,21 @@ class StoppedPortTest {
                 assertEquals(at, emptyList<String>(), place.folder.list().orEmpty().filter { "sync" in it })
             }
             link is Link.Connected
+        }
+    }
+
+    @Test
+    fun aStoppedSignInIsNoneOrOneWithTokensThatOpen() {
+        stopAtEveryStep(StoppedSave.SIGN_IN) { at, file ->
+            val port = CloudFiles(file)
+            val connected = port.link() is Link.Connected
+            val tokens = DropboxTokens(SealedFiles(file, "StoppedSave"), { throw AssertionError("a request was sent") })
+            if (connected) assertEquals(at, "test-token-good", (runBlocking { tokens.accessToken(force = false) } as TokenAnswer.Token).value)
+            assertFalse("$at: the code could be used again", place.usedTwice.exists())
+            file.cleanUp()
+            port.clearLeftovers()
+            if (!connected) assertEquals(at, emptyList<String>(), place.folder.list().orEmpty().filter { "sync" in it } - "sync-attempt")
+            connected
         }
     }
 

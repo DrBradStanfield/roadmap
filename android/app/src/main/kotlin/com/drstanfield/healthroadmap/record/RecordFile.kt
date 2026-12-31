@@ -38,7 +38,7 @@ sealed interface RecordResult {
     enum class Reason { Full, Other }
 }
 
-/** The small files beside the record that say which cloud it syncs with. They hold no health values. */
+/** The small files beside the record that say which cloud it syncs with, and hold its sign-in. They hold no health values. */
 internal enum class SyncFile(val fileName: String) {
     PROVIDER("sync-provider"),
     ACCOUNT("sync-account"),
@@ -48,6 +48,12 @@ internal enum class SyncFile(val fileName: String) {
 
     /** There while the phone holds changes the cloud lacks. */
     PENDING("sync-pending"),
+
+    /** Sealed. */
+    TOKENS("sync-tokens"),
+
+    /** Sealed. The one sign-in whose browser has not come back. */
+    ATTEMPT("sync-attempt"),
 }
 
 private val saving = Any()
@@ -77,7 +83,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     internal fun read(small: SyncFile): OnDisk = read(small.file)
 
-    internal fun keep(small: SyncFile, text: String): Boolean = keep(small.file, text)
+    /** A sign-in can come before the first record, so the folder may not be there. */
+    internal fun keep(small: SyncFile, text: String): Boolean = holding { runCatching(::makeFolder).isSuccess && keep(small.file, text) }
 
     /** True once it is gone, or when it was never there. */
     internal fun drop(small: SyncFile): Boolean = drop(small.file)

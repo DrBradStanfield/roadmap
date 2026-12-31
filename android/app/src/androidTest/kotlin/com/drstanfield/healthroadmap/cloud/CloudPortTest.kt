@@ -148,7 +148,7 @@ class CloudPortTest {
     fun anUnsentEditAndAnUnsentEraseOutliveTheProcess() = runBlocking {
         val phone = phone("offline").withRecord(80.0, "2026-10-01")
         phone.open(firstConnect = true)
-        dropbox.before = { HttpReply.Unreached(-1009, "") }
+        dropbox.before = { HttpReply.Unreached(-1009) }
         assertTrue(phone.edit(weight(81.0, "2026-10-02")) is EngineResult.Answer)
         phone.relaunch()
         assertTrue(phone.port.pending("get") > 0)
@@ -159,12 +159,12 @@ class CloudPortTest {
         assertEquals(0, phone.port.pending("get"))
 
         phone.port.connect(DROPBOX, "dbid:made-up", firstConnect = false) { true }
-        dropbox.before = { HttpReply.Unreached(-1009, "") }
+        dropbox.before = { HttpReply.Unreached(-1009) }
         val whole = phone.record
         val refused = phone.ask(EngineDoor.CLOUD_ERASE, null, NOW)
         assertTrue("$refused", "\"unreachable\"" in "$refused")
         assertEquals("an erase that cannot read the cloud changes nothing", whole, phone.record)
-        dropbox.before = { if (it.url.endsWith("/upload")) HttpReply.Unreached(-1009, "") else null }
+        dropbox.before = { if (it.url.endsWith("/upload")) HttpReply.Unreached(-1009) else null }
         val erase = phone.ask(EngineDoor.CLOUD_ERASE, null, NOW)
         assertTrue("$erase", "\"erased\":true" in "$erase")
         assertNull(valueOn(phone.record, "weight", "2026-10-02"))

@@ -69,13 +69,13 @@ internal class FakeDropbox : HttpSender {
     private fun refused(why: String) = HttpReply.Answered(409, "Conflict", emptyMap(), """{"error_summary":"$why"}""".encodeToByteArray())
 }
 
-internal object SignedIn : CloudPort {
+internal object GoodToken : CloudPort {
     override suspend fun accessToken(provider: String, force: Boolean) = TokenAnswer.Token("test-token-good")
     override fun notify(event: String, payload: String, session: Int) = Unit
 }
 
 /** One phone: its own folder, its own engine, and the port between them. */
-internal class CloudPhone(private val name: String, private val http: HttpSender, private val disk: Disk = PhoneDisk, private val cloud: CloudPort = SignedIn) : AutoCloseable {
+internal class CloudPhone(private val name: String, private val http: HttpSender, private val disk: Disk = PhoneDisk, private val cloud: CloudPort = GoodToken) : AutoCloseable {
     private val root = File(instrumentation.targetContext.noBackupFilesDir, name)
     private val folder = File(root, "Record").apply { root.deleteRecursively(); mkdirs() }
     val file = RecordFile(folder, disk)

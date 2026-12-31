@@ -215,8 +215,10 @@ class CloudFilesTest {
         port.clearLeftovers()
         assertEquals(all + RECORD, disk.files.keys)
         disk.files.remove("sync-provider")
+        put("sync-tokens", "sealed")
+        put("sync-attempt", "sealed")
         port.clearLeftovers()
-        assertEquals(setOf(RECORD), disk.files.keys)
+        assertEquals("a browser may still come back", setOf(RECORD, "sync-attempt"), disk.files.keys)
         assertEquals(OLD, (file.read() as Record).text)
     }
 

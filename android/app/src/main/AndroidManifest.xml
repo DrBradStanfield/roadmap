@@ -3,6 +3,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Which browsers can open a tab over the app. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -21,7 +28,27 @@
             </intent-filter>
         </activity>
 
-        <!-- Compose brings this exported receiver. Only the launcher may be exported. -->
+        <!-- Dropbox comes back here. The address is DropboxWeb.REDIRECT. It has a task of its own (the empty affinity):
+             as the root of the app's task it would hide the app from Recents and leave the address, with its code, in the task. -->
+        <activity
+            android:name=".cloud.SignInReturnActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="2"
+                    android:path="/token"
+                    android:scheme="db-xf96vqvjotm5xhx" />
+            </intent-filter>
+        </activity>
+
+        <!-- Compose brings this exported receiver. Only the two activities above may be exported. -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:ignore="MissingClass"

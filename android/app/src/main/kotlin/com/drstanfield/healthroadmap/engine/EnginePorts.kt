@@ -20,7 +20,7 @@ sealed interface HttpReply {
     class Answered(val status: Int, val statusText: String, val headers: Map<String, String>, val body: ByteArray) : HttpReply
 
     /** `code` is an NSURLErrorDomain code on every platform (ios/engine/shim.ts). */
-    data class Unreached(val code: Int, val message: String) : HttpReply
+    data class Unreached(val code: Int) : HttpReply
 }
 
 interface CloudPort {
@@ -32,7 +32,7 @@ interface CloudPort {
 
 sealed interface TokenAnswer {
     class Token(val value: String) : TokenAnswer
-    data class Failed(val message: String, val cause: TokenCause) : TokenAnswer
+    data class Failed(val cause: TokenCause) : TokenAnswer
 }
 
 enum class TokenCause(val wireName: String) { SIGN_IN("sign-in"), NO_ANSWER("no-answer"), OTHER("other") }

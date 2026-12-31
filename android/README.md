@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. No button connects a cloud yet, so the app sends nothing.
 
 ## Run it
 
@@ -24,7 +24,7 @@ door to the answer Node gives for the same bundle (`android/scripts/engine-answe
 
 `EngineHost` owns one thread and one QuickJS context. `engine-host.js` loads first: it keeps JavaScript's callbacks under
 an id, because the library cannot pass a function to Kotlin, and turns bytes into the arrays it can pass. `EngineNatives`
-answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests, and `EngineClient` types the doors.
+answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests without the Dropbox Inbox, and `EngineClient` types the doors.
 With no `HttpSender` given, as in the app today, every request is refused.
 
 ## The record
@@ -46,6 +46,12 @@ provider, the account, the first-connect mark, and the mark that a change waits.
 while the engine or the network works. There must be one `CloudFiles` for a folder, because it remembers the last read. A launch reads `link` first and calls
 `clearLeftovers` when no provider is on file. The rules of connecting and leaving are health-core's, stepped by `EngineClient.cloudStep`: keep each answer's
 `state` as text, run its `effects` in order, and never read the state.
+
+`cloud/` holds the network. `dropbox(app)` gives the app's one `Dropbox`. `PhoneSender` sends each request once. `DropboxSignIn` holds the one sign-in
+(`SignInState`, changed only by its `transition`): `begin` gives the address, `signInTab` the browser tab for it, and `SignInReturnActivity` hands the
+return to `returned`. A `Done` holds tokens that are not on the phone yet; `keep` puts them there with the account. `DropboxTokens` answers the
+engine's `accessToken`. Take tokens off the phone only while nothing else writes them: `keep` and a refresh share its lock. `SealedFiles`
+seals the tokens and the attempt with a Keystore key. The tests' servers need cleartext on 127.0.0.1, which only a debug build allows.
 
 ## Deleting everything
 
