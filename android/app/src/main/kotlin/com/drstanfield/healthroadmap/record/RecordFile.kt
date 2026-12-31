@@ -91,6 +91,25 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     fun keepUnitChoices(json: String): Boolean = keep(choices, json)
 
+    private val reminders = File(folder, "reminders")
+
+    internal fun reminders() = (read(reminders) as? Record)?.text
+
+    internal fun keepReminders(text: String): Boolean = synchronized(saving) {
+        runCatching { disk.lock(lockFile()).use { put(reminders, text) } == Saved }.getOrDefault(false)
+    }
+
+    internal fun clearReminders(): Boolean = synchronized(saving) {
+        runCatching {
+            disk.lock(lockFile()).use {
+                val parts = listOf(reminders, temporary(reminders)).filter { read(it) != Absent }
+                if (parts.isEmpty()) return true
+                parts.forEach(disk::remove)
+            }
+            synced() || synced()
+        }.getOrDefault(false)
+    }
+
     /** A mark beside the record says its first questions are not all answered. One that cannot be read counts as there. */
     fun firstRunUnderWay(): Boolean = read(firstRun) != Absent
 
@@ -112,7 +131,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun, reminders).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }

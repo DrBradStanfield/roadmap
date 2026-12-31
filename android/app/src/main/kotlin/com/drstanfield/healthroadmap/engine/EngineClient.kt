@@ -15,6 +15,7 @@ import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
 import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
+import com.drstanfield.healthroadmap.bridge.PhoneReminders
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.SupplementDoseSave
@@ -36,6 +37,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
+
+    suspend fun reminders(record: String, now: Instant): EngineResult<PhoneReminders> =
+        host.call(EngineDoor.REMINDERS_JSON, listOf(record, now.wire(), deviceId)).read(PhoneReminders.serializer())
 
     /** Asked with My health's layout. */
     suspend fun screen(record: String, now: Instant, choices: Map<String, String> = emptyMap(), market: String? = null): EngineResult<ScreenAnswer> =

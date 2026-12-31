@@ -5,10 +5,13 @@ import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
 import com.drstanfield.healthroadmap.record.Seen
+import com.drstanfield.healthroadmap.record.changed
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,6 +33,15 @@ class EngineClientTest {
         Place.HOME.moveIn()
         Locale.setDefault(spoken)
         host.close()
+    }
+
+    @Test
+    fun onlyTheCheckedHeaderSurvivesANewerRecord() = runBlocking {
+        val version = changed(sample, "schemaVersion") { JsonPrimitive(99) }
+        val newer = changed(version, "meta") { JsonObject(it.jsonObject + ("eraseEpoch" to JsonPrimitive(4))) }
+        val result = client.reminders(newer, now) as EngineResult.Failure
+        assertEquals(RefusalReason.RECORD_TOO_NEW, (result.failure as EngineFailure.Refused).reason)
+        assertEquals(4L, result.reminderEpoch)
     }
 
     @Test
