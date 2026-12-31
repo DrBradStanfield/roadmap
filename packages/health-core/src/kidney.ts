@@ -31,7 +31,7 @@ export function getProteinRate(eGFR?: number): number {
 }
 
 /** Never calculate eGFR from creatinine if either result was printed as a limit. */
-export function egfrResult(inputs: SuggestionInputs, ageToday: number | undefined, now: Date): Pick<HealthResults, 'eGFR' | 'eGFRFromLab'> {
+export function egfrResult(inputs: Partial<SuggestionInputs>, ageToday: number | undefined, now: Date): Pick<HealthResults, 'eGFR' | 'eGFRFromLab'> {
   const results: Pick<HealthResults, 'eGFR' | 'eGFRFromLab'> = {};
   if (inputs.labEgfr !== undefined) {
     results.eGFR = Math.round(inputs.labEgfr);

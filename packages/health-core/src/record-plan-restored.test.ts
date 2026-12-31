@@ -12,8 +12,8 @@ import { derivePlanInputs } from './plan-inputs';
 import { rawDose } from './mappings';
 import { recordAlerts } from './record-alerts';
 import { computeRecordPlan } from './record-plan';
-import { baseRecord, recordGoldenRecords, recordGrid, withBp } from './record-plan.fixtures';
-import { createMeasurement, type RoadmapFile } from './roadmap-file';
+import { addLabEgfr, baseRecord, recordGoldenRecords, recordGrid, withBp } from './record-plan.fixtures';
+import { createLabValue, createMeasurement, type RoadmapFile } from './roadmap-file';
 import type { Suggestion } from './types';
 
 const RESTORED = /^(bp-crisis|screening-(colorectal|breast|cervical|lung|dexa)-followup|screening-prostate-(repeat|elevated)|screening-endometrial-bleeding)$/;
@@ -130,19 +130,23 @@ describe('US-77 AC15, AC16: the record shows none of the full plan\'s raised car
   });
 });
 
-describe('US-73 AC31: My health\'s safety cards are the full plan\'s two, word for word and under its conditions', () => {
-  const SAFETY = ['bp-crisis', 'screening-endometrial-bleeding'];
+describe('US-73 AC31: My health uses the full plan\'s safety cards, word for word and under its conditions', () => {
+  const SAFETY = ['bp-crisis', 'egfr-low', 'potassium-alert', 'screening-endometrial-bleeding'];
   const planned = (file: RoadmapFile) => { try { return computePlan(file, GOLDEN_NOW).results.suggestions; } catch { return undefined; } };
   const alerts = (file: RoadmapFile) => recordAlerts(derivePlanInputs(file, rawDose, GOLDEN_NOW), GOLDEN_NOW);
 
   it('across every record with a height', () => {
     const seen = new Set<string>();
-    for (const [name, file] of CASES) {
+    const labs = addLabEgfr(baseRecord(), 20);
+    labs.labValues.push(createLabValue({ id: 'k', metricName: 'Potassium', value: 6.5, unit: 'mmol/L',
+      recordedAt: '2026-09-01', createdAt: GOLDEN_NOW.toISOString() }));
+    const cases: typeof CASES = [...CASES, ['both lab alerts', labs]];
+    for (const [name, file] of cases) {
       const plan = planned(file);
       if (!plan) continue;
       const shown = alerts(file);
       expect(shown, name).toEqual(plan.filter((s) => SAFETY.includes(s.id)).map((s) =>
-        s.id === 'bp-crisis' ? { ...s, readingDate: expect.stringMatching(/^Reading from /) } : s));
+        s.id !== 'screening-endometrial-bleeding' ? { ...s, readingDate: expect.stringMatching(/^Reading from /) } : s));
       shown.forEach((s) => seen.add(s.id));
     }
     expect([...seen].sort()).toEqual(SAFETY);

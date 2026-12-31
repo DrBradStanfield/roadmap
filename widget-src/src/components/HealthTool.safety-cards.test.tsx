@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// US-73 AC31: the two safety cards, above every topic of My health. Synthetic records only.
+// US-73 AC31: the safety cards, above every topic of My health. Synthetic records only.
 import { useLayoutEffect } from 'react';
 import { SafetyCards } from './SafetyCards';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -122,4 +122,15 @@ it.each([false, true])('US-73 AC31 blocks a late start with a pending loader %s'
   pendingCommands.forEach(late);
   page.clarity('start');
   expect(late).not.toHaveBeenCalled();
+});
+
+it('US-73 AC31: Next step has its own tint and no name of its topic in the markup', () => {
+  const view = render(<SafetyCards cards={[{ ...card, priority: 'attention' }]}/>);
+  expect(view.getByText('Next step')).toBeTruthy();
+  const region = view.getByRole('region');
+  expect(region.className).toContain('mh-lead-second');
+  const names = [region, ...region.querySelectorAll('*')].map((el) => el.getAttribute('class') ?? '').join(' ');
+  expect(names).not.toMatch(/kidney|egfr|attention|warn/i);
+  view.rerender(<SafetyCards cards={[card]}/>);
+  expect(view.getByRole('region').className).not.toContain('mh-lead-second');
 });

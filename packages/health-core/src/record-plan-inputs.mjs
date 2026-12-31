@@ -10,7 +10,7 @@
  *  see them: the output tests hold that no card is driven by a result value and no medicine card, and no id outside
  *  the record screening set, ever shows (record-plan.test.ts, record-screening.test.ts). The full plan's crisis,
  *  follow-up, raised-PSA and bleeding cards stay out (US-77 AC15, AC16): their files are excluded below. The screen,
- *  not the record plan, shows the crisis and bleeding cards (record-alerts.ts, SCREEN_ALERT_INPUTS). */
+ *  not the record plan, shows the pressure, potassium, kidney and bleeding cards (record-alerts.ts, SCREEN_ALERT_INPUTS). */
 export const RECORD_PLAN_INPUTS = [
   'blood-tests.ts',
   'calc-basic.ts',
@@ -69,7 +69,7 @@ export const RECORD_PLAN_EXCLUDED = [
   'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
   // Keep medication-form.ts on the list to catch its reintroduction into the bundle.
   'medication-cascades.ts', 'medication-form.ts', 'row-target.ts', 'psa-schedule.ts',
-  'bp-crisis.ts', 'screening-followups.ts', 'screening-bleeding.ts', 'evidence-screening.ts',
+  'bp-crisis.ts', 'kidney-cards.ts', 'screening-followups.ts', 'screening-bleeding.ts', 'evidence-screening.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
   'reminder-schedule.ts', 'chat-context.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts',
   'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts',
@@ -80,7 +80,7 @@ export const RECORD_PLAN_EXCLUDED = [
  *  (evidence-general.ts), so they ride in the bundle as keys. */
 export const EXCLUDED_TEXT = [
   '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-crisis"', '"bp-stage2"', '"lpa-elevated"',
-  '"screening-endometrial-bleeding"', '"screening-prostate-elevated"',
+  '"potassium-alert"', '"egfr-low"', '"screening-endometrial-bleeding"', '"screening-prostate-elevated"',
   '"weight-glp1"', '"med-statin"',
   'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',
@@ -92,9 +92,9 @@ export const EXCLUDED_TEXT = [
  *  words is also in screening-rules.ts, which stays. */
 export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dulaglutide'];
 
-/** The two safety cards My health shows above its topics (Brad, 2026-12-31), and their ids in the bundle's text. */
-export const SCREEN_ALERT_INPUTS = ['bp-crisis.ts', 'month-label.ts', 'record-alerts.ts', 'screening-bleeding.ts'];
-export const SCREEN_ALERT_TEXT = ['"bp-crisis"', '"screening-endometrial-bleeding"'];
+/** The safety cards My health shows above its topics (Brad, 2027-01-01), and their ids in the bundle's text. */
+export const SCREEN_ALERT_INPUTS = ['bp-crisis.ts', 'kidney-cards.ts', 'month-label.ts', 'record-alerts.ts', 'screening-bleeding.ts'];
+export const SCREEN_ALERT_TEXT = ['"bp-crisis"', '"potassium-alert"', '"egfr-low"', '"screening-endometrial-bleeding"'];
 
 /** Shared screen reads used by the iPhone in addition to the record plan itself. */
 export const RECORD_SCREEN_INPUTS = [

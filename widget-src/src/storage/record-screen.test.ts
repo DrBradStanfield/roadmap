@@ -296,3 +296,17 @@ it.each([[5.4, true], [5.5, false]])('US-07 AC39: a potassium of %s shows the fo
     market.SHOPIFY_SURFACE = false;
   }
 });
+
+it('US-73 AC31: the web record shows saved potassium and kidney alerts without height', async () => {
+  const file = sample();
+  delete file.profile.heightCm;
+  const createdAt = now.toISOString();
+  file.labValues = [
+    createLabValue({ id: 'k', metricName: 'Potassium', value: 6.4, unit: 'mmol/L', recordedAt: '2026-10-19', createdAt }),
+    createLabValue({ id: 'g', metricName: 'egfr', value: 29, unit: 'mL/min/1.73m²', recordedAt: '2026-10-18', createdAt }),
+  ];
+  expect((await open(file)).recordScreen(now, {}).alerts).toMatchObject([
+    { id: 'potassium-alert', readingDate: 'Reading from 19 October 2026' },
+    { id: 'egfr-low', readingDate: 'Reading from 18 October 2026' },
+  ]);
+});

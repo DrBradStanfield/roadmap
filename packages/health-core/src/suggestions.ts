@@ -1,5 +1,6 @@
 import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs } from './types';
 import { kidneyCards, potassiumCards } from './kidney-cards';
+import { STAGE1_POTASSIUM } from './evidence-flags';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { adultsOnlyCard, attachEvidence, bareReading, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
@@ -9,7 +10,7 @@ import { buildLipidSuggestions, lipidMarkerFor } from './suggestions-lipids';
 import { buildScreeningSuggestions } from './suggestions-screening';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import { LIMIT_NOT_GRADED, limitOf, type LimitField } from './lab-limits';
-import { type UnitSystem, type MetricType } from './units';
+import { EGFR_THRESHOLDS, type UnitSystem, type MetricType } from './units';
 import { formatGradedReading, getDisplayLabel } from './units-display';
 
 export { joinWithAnd, medicinesShown } from './suggestions-context';
@@ -70,8 +71,10 @@ export function generateSuggestions(
   ];
 
   const cards = withEvidence(applyUnknownAgeMedicineGate(suggestions, results));
-  const stage1 = inputs.highPotassium && cards.find(card => card.id === 'bp-stage1');
-  if (stage1 && stage1.reason) stage1.reason = stage1.reason.replace(', increase potassium-rich foods', '');
+  // Unlike the food card, the stage 1 reason keeps the phrase for unknown eGFR (Brad, 2027-01-01).
+  const lowEgfr = results.eGFR !== undefined && results.eGFR < EGFR_THRESHOLDS.mildlyDecreased;
+  const stage1 = (inputs.highPotassium || lowEgfr) && cards.find(card => card.id === 'bp-stage1');
+  if (stage1 && stage1.reason) stage1.reason = stage1.reason.replace(STAGE1_POTASSIUM, '');
   return cards;
 }
 

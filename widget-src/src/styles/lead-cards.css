@@ -1,4 +1,4 @@
-/* The two safety cards above My health's topics (US-73 AC31): a topic card's shape and type, edged and tinted red.
+/* Safety cards above My health's topics (US-73 AC31).
    The class names stay neutral: Clarity records them, even on masked text. */
 .mh-lead {
   display: flex;
@@ -8,9 +8,12 @@
 }
 .mh-lead .suggestion-card {
   padding: 14px 16px 2px;
-  border: 1px solid var(--color-grade-bad-text);
+  border: 1px solid var(--lead-ink, var(--color-grade-bad-text));
   border-radius: 12px;
-  background: color-mix(in srgb, var(--color-error) 6%, #fff);
+  background: color-mix(in srgb, var(--lead-ink, var(--color-error)) 6%, #fff);
+}
+.mh-lead .mh-lead-second {
+  --lead-ink: var(--color-grade-warn-text);
 }
 .mh-lead-mark {
   display: flex;
@@ -20,7 +23,7 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--color-grade-bad-text);
+  color: var(--lead-ink, var(--color-grade-bad-text));
 }
 .health-tool .mh-lead .suggestion-title {
   margin: 6px 0 4px;

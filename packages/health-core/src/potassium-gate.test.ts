@@ -100,7 +100,7 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
   });
 });
 
-describe('US-07 AC39 and US-77 AC15: full plan only', () => {
+describe('US-07 AC39 and US-77 AC15: full plan and separate record alerts', () => {
   const warnings = (file: RoadmapFile) => {
     const record = recordPlanWithKidney(file, NOW, {}, derivePlanInputs(file, rawDose, NOW))!;
     expect(record.plan.suggestions.filter(c => c.id === 'potassium-alert' || c.id === 'egfr-low')).toEqual([]);
@@ -108,6 +108,7 @@ describe('US-07 AC39 and US-77 AC15: full plan only', () => {
   };
 
   it.each([
+    [potassium(20), '20', true],
     [potassium(6), '6', false],
     [potassium(6.4), '6.4', false],
     [potassium(6, undefined, { comparator: '>' }), '> 6', false],
@@ -117,8 +118,8 @@ describe('US-07 AC39 and US-77 AC15: full plan only', () => {
     expect(warnings(fileWith(row))).toMatchObject([{
       priority: 'urgent', title: severe ? 'Your potassium is very high' : 'Your potassium is high',
       description: `Your saved result is ${shown} mmol/L. ` + (severe
-        ? "A potassium of 6.5 or more can affect the heart's rhythm. If this result is new, get medical care today. Go to an emergency department now if you have chest pain, a fluttering or irregular heartbeat, muscle weakness or feel faint. A blood sample can read high by mistake, so doctors usually repeat it at once."
-        : 'If this result is new, call your doctor today. A repeat test is usually done within a day.'),
+        ? "A potassium of 6.5 or more can affect the heart's rhythm. If this result is new, go to an emergency department now, even if you feel well. A blood sample can read high by mistake, so doctors usually repeat it at once."
+        : 'If this result is new, call your doctor today. A repeat test is usually done within a day. If you feel unwell, have chest pain, a fluttering or irregular heartbeat or muscle weakness, go to an emergency department now.'),
       references: [{ url: expect.stringContaining('guidelines.ukkidney.org') }],
     }]);
   });
@@ -219,4 +220,32 @@ it('US-77 AC12 question and both guides', async () => {
   for (const text of [QUESTION_CARDS, BLOOD_PRESSURE_PAGE, KIDNEY_PAGE]) {
     expect(JSON.stringify(text)).toContain('eGFR of 45 or more and a potassium below 5.5 mmol/L');
   }
+});
+
+describe('US-07 AC7/AC39: kidney and potassium exclusions', () => {
+  it('an impossible newest value still hides advice and never revives an older warning', () => {
+    const file = fileWith(potassium(7, '2026-07-01'), potassium(20.1));
+    expect(advice(file)).toEqual(all(false));
+    expect(computePlan(file, NOW).results.suggestions.some(c => c.id === 'potassium-alert')).toBe(false);
+  });
+
+  it('a newer creatinine without sex outdates the lab result', () => {
+    const file = fileWith();
+    delete file.profile.sex;
+    file.labValues[0].value = 20;
+    file.measurements.push(createMeasurement({ id: 'cr', metricType: 'creatinine', value: 100, ...at('2026-08-02') }));
+    const plan = computePlan(file, NOW);
+    expect(plan.inputs.labEgfrOutdated).toBe(true);
+    expect(plan.results.suggestions.some(c => c.id === 'egfr-low')).toBe(false);
+  });
+
+  it.each([undefined, 44, 45])('stage 1 reason with eGFR %s', value => {
+    const file = fileWith();
+    if (value === undefined) file.labValues = [];
+    else file.labValues[0].value = value;
+    file.measurements[0].value = 135;
+    file.measurements[1].value = 85;
+    const reason = computePlan(file, NOW).results.suggestions.find(c => c.id === 'bp-stage1')!.reason!;
+    expect(reason.includes(', increase potassium-rich foods')).toBe(value !== 44);
+  });
 });

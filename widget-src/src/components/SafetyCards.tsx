@@ -30,7 +30,7 @@ function SafetyCard({ card }: { card: Suggestion }) {
   const [open, toggle] = useOpenEvidence(`alert:${card.id}`);
   const id = useId();
   return (
-    <section className="suggestion-card suggestion-card--calm" aria-labelledby={id}>
+    <section className={`suggestion-card suggestion-card--calm${card.priority === 'attention' ? ' mh-lead-second' : ''}`} aria-labelledby={id}>
       <p className="mh-lead-mark">
         <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
           <path fillRule="evenodd" clipRule="evenodd" d="M8.6 2.8a1.6 1.6 0 0 1 2.8 0l7 12.4a1.6 1.6 0 0 1-1.4 2.4H3a1.6 1.6 0 0 1-1.4-2.4l7-12.4ZM9.1 7v5h1.8V7H9.1Zm0 6.4v1.8h1.8v-1.8H9.1Z"/>

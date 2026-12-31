@@ -1,8 +1,8 @@
 // US-73 AC31: the record screen's `alerts`, on both the direct builder and the iPhone's door. Synthetic data only.
 import { describe, expect, it } from 'vitest';
-import { baseRecord, withBp } from '../src/record-plan.fixtures';
+import { addCreatinine, addLabEgfr, baseRecord, withBp } from '../src/record-plan.fixtures';
 import { correctValue } from '../src/record-edits';
-import type { RoadmapFile } from '../src/roadmap-file';
+import { createLabValue, type RoadmapFile } from '../src/roadmap-file';
 import { screenCallers } from './record-screen.test-helpers';
 
 const NOW = '2026-09-20T01:00:00.000Z';
@@ -75,5 +75,38 @@ describe.each(screenCallers(NOW, 'alerts'))('$name (US-73 AC31)', ({ draw }) => 
       expect(card.reason).toBeTruthy();
       expect(card.references!.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe.each(screenCallers(NOW, 'kidney'))('$name (US-73 AC31, US-77 AC15)', ({ draw }) => {
+  const screen = (file: RoadmapFile) => draw(JSON.stringify(file));
+  function labs(file: RoadmapFile, value = 20) {
+    file = addLabEgfr(file, 20);
+    file.labValues.push(createLabValue({ id: 'k', metricName: 'Potassium', value, unit: 'mmol/L',
+      recordedAt: '2026-09-03T22:00:00Z', createdAt: NOW }));
+    return file;
+  }
+
+  it('orders and dates all four cards once, even without height', () => {
+    const file = labs(bleeding(withBp(woman(), 186, 122)));
+    const planned = screen(file);
+    expect(planned.alerts).toMatchObject([
+      { id: CRISIS },
+      { id: 'potassium-alert', priority: 'urgent', readingDate: 'Reading from 3 September 2026' },
+      { id: 'egfr-low', priority: 'attention', readingDate: 'Reading from 1 July 2026' },
+      { id: BLEEDING },
+    ]);
+    expect(JSON.stringify(planned.plan)).not.toMatch(/potassium-alert|egfr-low/);
+    delete file.profile.heightCm;
+    expect(screen(file)).toMatchObject({ plan: { planError: true }, alerts: planned.alerts });
+    file.profile.birthYear = 2014;
+    expect(screen(file).alerts).toBeUndefined();
+  });
+
+  it('dates a calculated result from creatinine and rejects outdated labs and impossible potassium', () => {
+    const file = addCreatinine(labs(woman({ heightCm: undefined }), 20.1), 600);
+    expect(screen(file).alerts).toMatchObject([{ id: 'egfr-low', readingDate: 'Reading from 15 August 2026' }]);
+    delete file.profile.sex;
+    expect(screen(file).alerts).toBeUndefined();
   });
 });
