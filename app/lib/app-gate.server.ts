@@ -81,10 +81,11 @@ export const appLimits = {
 const refuse = (status: number, reason: string, error: string) =>
   Response.json({ success: false, error, reason }, { status, headers: { 'Cache-Control': 'no-store' } });
 
+export const bodyReadFailed = () => refuse(400, 'body_read_failed', 'The request did not arrive whole. Please try again.');
 const unauthorized = (reason: string) => refuse(401, reason, 'This request was not signed by the app.');
 const unavailable = () => refuse(503, 'unavailable', 'This is not available right now. Please try again later.');
-function inboxLimit(kind: AppUseKind) {
-  logRefusal(kind, INBOX_LIMIT);
+export function inboxLimit(kind: AppUseKind, log = logRefusal) {
+  log(kind, INBOX_LIMIT);
   return Response.json({ success: false, code: INBOX_LIMIT, error: INBOX_LIMIT_TEXT },
     { status: 429, headers: { 'Cache-Control': 'no-store' } });
 }
@@ -177,7 +178,7 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
       return refuse(413, 'too_large', 'Request too large');
     }
     // A dropped upload is not charged as abuse.
-    if (!got) { logRefusal(kind, 'body_read_failed'); return refuse(400, 'body_read_failed', 'The request did not arrive whole. Please try again.'); }
+    if (!got) { logRefusal(kind, 'body_read_failed'); return bodyReadFailed(); }
     const { body } = got;
     release = got.release;
     if (!assertionSignatureValid(assertion, requestClientData(request.method, path, body), key.publicKey)) return failed('bad_signature');
@@ -188,7 +189,7 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
     // A shared refusal must advance the counter without spending the key's daily allowance.
     const inbox = opts.isInbox?.(body);
     const shared = reserveShared(kind, ip, inbox ? keyId : undefined);
-    const cap = PER_KEY_DAILY[kind] - (inbox ? 1 : 0);
+    const cap = dailyKeyCap(kind, inbox);
     const outcome: UseOutcome | null = await store.use(keyId, assertion.counter, kind, shared ? cap : 0).catch(() => null);
     if (outcome !== 'ok') shared?.();
     if (outcome === 'unknown') return keyFailed('unknown_key');
@@ -208,15 +209,19 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
   }
 }
 
-function reserveShared(kind: AppUseKind, ip: IpKey, inboxKey?: string): (() => void) | null {
+export function dailyKeyCap(kind: AppUseKind, inbox = false) {
+  return PER_KEY_DAILY[kind] - (inbox ? 1 : 0);
+}
+
+export function reserveShared(kind: AppUseKind, ip: IpKey, inboxKey?: string, log = logRefusal): (() => void) | null {
   if (inboxKey && (appLimits.ip[kind].remaining(ip) < 2 || appLimits.machine[kind].remaining('machine') < 2 ||
     machineFiles.remaining('machine') < 2)) return null;
   const ipBack = appLimits.ip[kind].reserve(ip, 1);
-  if (!ipBack) { logRefusal(kind, 'ip_limit'); return null; }
+  if (!ipBack) { log(kind, 'ip_limit'); return null; }
   const machineBack = appLimits.machine[kind].reserve('machine', 1);
-  if (!machineBack) { ipBack(); logRefusal(kind, 'machine_limit'); return null; }
+  if (!machineBack) { ipBack(); log(kind, 'machine_limit'); return null; }
   const fileBack = kind === 'lab' ? machineFiles.reserve('machine', 1) : () => {};
-  if (!fileBack) { ipBack(); machineBack(); logRefusal(kind, 'file_limit'); return null; }
+  if (!fileBack) { ipBack(); machineBack(); log(kind, 'file_limit'); return null; }
   const refund = () => { ipBack(); machineBack(); fileBack(); };
   if (!inboxKey) return refund;
   const inboxBack = appLimits.inbox.reserve(inboxKey, 1);
