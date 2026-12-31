@@ -43,6 +43,7 @@ const OTHER_SECRET_SOURCES = ['~/.fly/config.yml', '~/Documents/claude_business.
 const PAIR = /(?<![\w.-])(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*("(?:[^"\\]|\\.)*"?|'[^']*'?|[^\s,{}[\]]+)/g;
 // `.` stops at a lone CR, U+2028 and U+2029, which a line here can hold. `[^]` does not.
 const MAPPING = /^(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*([^]+?),?$/;
+const NOTE = /(?<!\s)\s+#[^]*$/;
 const TOKEN = /("(?:[^"\\]|\\.)*"|[^\s,:{}[\]"]+)(\s*:)?/g;
 
 function jsonValues(text) {
@@ -60,10 +61,12 @@ function jsonValues(text) {
 function lineValues(line) {
   if (/^(#|-----)/.test(line) || !/[\p{L}\p{N}]/u.test(line)) return [];
   const found = [...line.matchAll(PAIR), MAPPING.exec(line)].flatMap((m) => m?.[2] ?? []);
-  return [...found, line.replace(/^- |,$/g, '')].flatMap((raw) => [raw, raw.replace(/(?<!\s)\s+#[^]*$/, '')].flatMap((v) => {
-    const value = v.replace(/^(["'`])([^]*?)\1?$/, '$2');
-    return [{ value }, { value: value.replace(/\\"/g, '"') }];
-  }));
+  return [...found, line.replace(/^- |,$/g, '')].flatMap((raw) => {
+    // With a lone CR, U+2028 or U+2029: also cut at the first note after the last of them, and with the opening quote mark kept.
+    const at = raw.search(/[\r\u2028\u2029][^\r\u2028\u2029]*$/);
+    const cuts = [raw, raw.replace(NOTE, ''), ...(at < 0 ? [] : [(raw.slice(0, at) + raw.slice(at).replace(NOTE, '')).trimEnd()])];
+    return cuts.flatMap((v) => [v.replace(/^(["'`])([^]*?)\1?$/, '$2'), ...(at < 0 ? [] : [v])]).flatMap((value) => [{ value }, { value: value.replace(/\\"/g, '"') }]);
+  });
 }
 
 // `=` can be the padding of a base64 line, not the end of a name.
@@ -94,7 +97,8 @@ function envValues(text, yaml) {
   }
   // Last, because Node's parser can take the value of `a b= ` from the next line, which has its own number above.
   const parsed = Object.entries(yaml ? {} : parseEnv(text)).map(([name, value]) => ({ name, value, line: lineOf.get(name) }));
-  return [...out, ...parsed].map((v) => ({ ...v, key: keys[v.line - 1] }));
+  // A value over several lines first, so that a line inside it does not lend its name.
+  return [...parsed.filter((v) => v.value.includes('\n')), ...out, ...parsed].map((v) => ({ ...v, key: keys[v.line - 1] }));
 }
 
 const fold = (s) => s.normalize('NFKC').replace(/[\p{Cf}\s]/gu, '').toLowerCase();

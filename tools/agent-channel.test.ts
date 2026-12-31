@@ -454,6 +454,17 @@ describe('US-63 AC6: nothing private is posted', () => {
       await refusedClean(`see ${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, made);
     }
   });
+  it.each([['CR', '\r'], ['U+2028', '\u2028'], ['U+2029', '\u2029']])('US-63 AC6a: a line holding %s also counts cut at the first note after it, and with its opening quote mark', async (_name, mark) => {
+    for (const [line, post] of [[`ab #${made}${mark}# note`, `ab #${made}`], [`k: ab #${made}${mark}x # note`, `ab #${made} x`], [`"12${mark}4567`, '"124567']]) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see ${post} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, post);
+    }
+  });
+  it('US-63 AC6a: a value over several lines is named by its own key', async () => {
+    const inner = ['Fixture', '19', 'Name'].join('');
+    writeFileSync(join(root, '.env.local'), `MULTI="one\n${inner}=${made}\n"\n`);
+    await refusedClean(`see one\n${inner}=${made} ok`, 'text holds the value of MULTI\n', inner);
+  });
   it('US-63 AC6a: a base64 line with its padding and a note is not named', async () => {
     const bytes = ['Fixture', '17', 'Bytes'].join('');
     for (const [line, post] of [[`${bytes}= #my-note-12`, 'see #my-note-12'], [`${bytes}= # note`, `see ${bytes}=`], [`${bytes}= #my-note-1\u2028more`, 'see #my-note-1 more'], [`${bytes}==\u2028next-line-12`, 'see ==next-line-12']]) {
