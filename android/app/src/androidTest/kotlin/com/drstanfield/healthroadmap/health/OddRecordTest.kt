@@ -16,9 +16,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import com.drstanfield.healthroadmap.ui.MEASURE_LIST
 import com.drstanfield.healthroadmap.ui.colours
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,15 +42,16 @@ class OddRecordTest {
     @After
     fun leave() = reader.close()
 
-    private fun openPage(metric: String): MeasureRead {
+    /** Every value of a measure, or its page. */
+    private fun openPage(metric: String, page: (MyDataRow, Load<MeasureRead>) -> Page = Page::AllData): MeasureRead {
         val row = health.screen.myData.rows.first { it.metric == metric }
         val read = checkNotNull(runBlocking { reader.measure(row) })
-        stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))))
+        stage.show(HealthState.Shown(health, listOf(page(row, Load.Shown(read)))))
         return read
     }
 
-    private fun styleOf(words: String): TextStyle {
-        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText(words))
+    private fun styleOf(words: String, list: String = HISTORY_LIST): TextStyle {
+        stage.onNodeWithTag(list).performScrollToNode(hasText(words))
         val laid = mutableListOf<TextLayoutResult>()
         stage.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(laid)
         return laid.single().layoutInput.style
@@ -71,9 +74,10 @@ class OddRecordTest {
 
     @Test
     fun aValueThePlanDoesNotUseIsQuietAndOnTheChart() {
-        val read = openPage("waist")
+        val read = openPage("waist", Page::Measure)
         assertTrue(read.history.excluded)
-        assertEquals(quiet, styleOf("900").color)
+        assertEquals(quiet, styleOf("900", MEASURE_LIST).color)
+        openPage("waist")
         assertEquals(quiet, styleOf("900 cm").color)
         assertEquals(FontWeight.Normal, styleOf("900 cm").fontWeight)
         assertEquals(FontWeight.SemiBold, styleOf("92 cm").fontWeight)

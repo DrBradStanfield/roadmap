@@ -54,7 +54,8 @@ class RemovalPageTest : ValuePages("removal-page") {
         tap("Remove this value")
         closes()
         waitFor(hasText("Kept as a mistake"))
-        stage.onNode(hasText("Ferritin")).fetchSemanticsNode()
+        goBack()
+        waitFor(hasText("Ferritin") and !hasClickAction())
     }
 
     @Test
@@ -72,6 +73,7 @@ class RemovalPageTest : ValuePages("removal-page") {
     @Test
     fun aSlowDragShortOfHalfTheRowAsksNothing() {
         val row = hasText(onlyValue()) and hasClickAction()
+        showAll()
         stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(row)
         stage.onNode(row).performTouchInput {
             down(center)
