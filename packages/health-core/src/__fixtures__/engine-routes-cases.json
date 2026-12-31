@@ -238,7 +238,6 @@
         "GET www.googleapis.com/drive/v3/files/*?alt",
         "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
         "GET www.googleapis.com/drive/v3/files/*?fields",
-        "GET www.googleapis.com/drive/v3/files/*?fields",
         "PATCH www.googleapis.com/upload/drive/v3/files/*?fields&uploadType",
         "GET www.googleapis.com/drive/v3/files/*?alt"
       ]
@@ -256,7 +255,6 @@
         "GET www.googleapis.com/drive/v3/files/*?fields",
         "GET www.googleapis.com/drive/v3/files/*?alt",
         "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
-        "GET www.googleapis.com/drive/v3/files/*?fields",
         "GET www.googleapis.com/drive/v3/files/*?fields",
         "PATCH www.googleapis.com/upload/drive/v3/files/*?fields&uploadType",
         "GET www.googleapis.com/drive/v3/files/*?alt"
