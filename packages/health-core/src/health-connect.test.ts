@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { deviceWrites } from './device-export';
 import { importDeviceSamples } from './device-import';
@@ -75,20 +76,76 @@ function topId(file: RoadmapFile) {
   return file.measurements.find(row => row.metricType === 'systolic_bp')!.id;
 }
 
-it.each(stores)('US-72 AC24 a corrected crisis from %s cannot suppress the other store’s identical reading', source => {
-  const samples = pair(earlier, true, 'same');
-  const read = (file: RoadmapFile, store: DeviceSource) => importDeviceSamples(file, samples, { now, source: store }).file;
-  const first = read(empty, source);
-  const corrected = saved(correctValue(first, { id: topId(first), newValue: 125, now }));
-  expect(active(corrected).map(row => row.source)).toEqual(['manual_correction', 'manual_correction']);
+for (const source of stores) {
   const other = source === 'apple_health' ? 'health_connect' : 'apple_health';
-  const second = read(empty, other);
-  for (const file of [read(corrected, other), merge(corrected, second), merge(second, corrected)]) {
-    expect(active(file).map(row => row.source)).toEqual([other, other]);
-    expect(file.measurements).toHaveLength(6);
-  }
-  expect(ids(merge(corrected, read(empty, source)))).toEqual(ids(corrected));
-});
+  const first = importDeviceSamples(empty, pair(earlier, true, 'first'), { now: earlier, source }).file;
+  const copy = pair('2026-12-30T09:00:59+01:00', true, 'copy').reverse();
+  const read = (file: RoadmapFile, samples = copy, store: DeviceSource = other) =>
+    importDeviceSamples(file, samples, { now, source: store });
+  const second = read(empty).file;
+  const corrected = saved(correctValue(first, { id: topId(first), newValue: 125, now }));
+  const removed = saved(removeValues(first, ids(first), now));
+  const later = pair(now, false, 'later');
+  const replaced = read(first, later, source).file;
+  const loser = merge(first, read(empty, pair(now, true, 'winner'), source).file);
+
+  it.each([
+    ['corrected', corrected], ['removed', removed], ['replaced', replaced], ['merge loser', loser],
+  ] as const)(`US-72 AC24 ${source} %s leaves out the other store’s pair`, (_, file) => {
+    expect(read(file).file === file).toBe(true);
+    for (const merged of [merge(file, second), merge(second, file)]) {
+      expect(ids(merged)).toEqual(ids(file));
+      expect(merged.measurements).toHaveLength(file.measurements.length + 2);
+      expect(merge(merged, second).measurements).toEqual(merged.measurements);
+      expect(read(merged).file).toBe(merged);
+    }
+  });
+
+  it(`US-72 AC24 ${source} keeps the active rules and a different crisis pair`, () => {
+    expect(active(corrected).map(row => row.source)).toEqual(['manual_correction', 'manual_correction']);
+    expect(ids(merge(corrected, read(empty, pair(earlier, true, 'first'), source).file))).toEqual(ids(corrected));
+    expect(read(first).replaced).toBe(2);
+    const both = merge(first, second);
+    expect(ids(both)).toEqual(ids(second));
+    expect(ids(merge(both, second))).toEqual(ids(second));
+    expect(read(removed, copy, source).added).toBe(2);
+    expect(read(removed, copy, 'fitbit').added).toBe(2);
+    for (const samples of [pair('2026-12-30T08:01:00Z', true, 'next'),
+      ...copy.map(half => copy.map(row => row === half ? { ...row, value: row.value + 1 } : row))]) {
+      expect(read(corrected, samples).replaced).toBe(2);
+      const fresh = read(empty, samples).file;
+      expect(ids(merge(corrected, fresh))).toEqual(ids(fresh));
+      expect(ids(merge(fresh, corrected))).toEqual(ids(fresh));
+    }
+  });
+
+  it(`US-72 AC24 ${source} replaced earlier in the batch stays out`, () => {
+    const fresh = pair('2026-12-30T07:59:59Z', true, 'fresh');
+    const result = read(first, [...copy, ...fresh]);
+    expect(result.replaced).toBe(2);
+    expect(active(result.file).map(row => row.externalId)).toEqual(fresh.map(row => row.externalId));
+  });
+
+  it(`US-72 AC24 ${source} never combines halves of different inactive pairs`, () => {
+    const next = pair('2026-12-30T08:00:30Z', true, 'next');
+    next[0].value++;
+    next[1].value++;
+    const history = read(empty, [...pair(earlier, true, 'first'), ...next], source).file;
+    const deleted = saved(removeValues(history, ids(history), now));
+    const distinct = pair(earlier, true, 'distinct');
+    distinct[1].value++;
+    expect(read(deleted, distinct).added).toBe(2);
+    expect(ids(merge(deleted, read(empty, distinct).file))).toHaveLength(2);
+  });
+
+  it(`US-72 AC24 ${source} removed non-crisis pair stays out on replay`, () => {
+    const original = read(empty, pair(earlier, false, 'first'), source).file;
+    const deleted = saved(removeValues(original, ids(original), now));
+    const samples = pair(earlier, false, 'copy');
+    expect(read(deleted, samples).added).toBe(0);
+    expect(ids(merge(deleted, read(empty, samples).file))).toEqual([]);
+  });
+}
 
 it.each(stores)('US-72 AC24 %s and its correction chain never go to Apple Health', source => {
   const sample = { measuredAt: earlier, metricType: 'weight', externalId: 'one', value: 80 };
@@ -120,4 +177,9 @@ it('US-72 AC24 names the store in version 5', () => {
   expect(healthStoreName('health_connect')).toBe('Health Connect');
   expect(healthStoreName('apple_health')).toBe('Apple Health');
   expect(healthStoreName('toString')).toBeUndefined();
+});
+
+it('US-72 AC24 names all three stores in the blood pressure rule', () => {
+  const algorithm = readFileSync(new URL('../../../health_roadmap_algorithm.md', import.meta.url), 'utf8');
+  expect(algorithm.includes('Apple Health, Health Connect or Fitbit brought another')).toBe(true);
 });

@@ -1,7 +1,7 @@
 // Never let a re-sync undo a person's correction. Across devices the merge holds the same rule.
 import { isActive } from './blood-tests';
 import { fieldWrittenAt, fillFields, mergeFields } from './merge-fields';
-import { slotKeeps } from './merge-rows';
+import { inactivePressureCopies, pressureKey, slotKeeps } from './merge-rows';
 import { isBpCrisis } from './units';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
@@ -38,7 +38,7 @@ export interface DeviceImportResult {
   heightSet: boolean;
   // A skipped pair counts both halves.
   skipped: {
-    /** Already in the record, by `externalId`. */
+    /** Already in the record. */
     known: number;
     // A different source holds the slot, or the profile height cannot be filled.
     held: number;
@@ -95,6 +95,7 @@ export function importDeviceSamples(
   };
   // Include entered-in-error rows. A corrected sample must never come back.
   const known = new Set(file.measurements.flatMap((row) => (row.source === source && row.externalId ? [row.externalId] : [])));
+  const copies = inactivePressureCopies(file.measurements);
   const measurements = [...file.measurements];
   const activeAt = new Map<string, number>();
   // For two active rows in one slot, use the one merge keeps.
@@ -137,11 +138,16 @@ export function importDeviceSamples(
       ?? measurements[activeAt.get(slotKey('measurement', metric, places[0].recordedAt)) ?? -1]?.value;
     const pressure = places.some(({ sample }) => sample.metricType.endsWith('_bp'));
     if (pressure && pressureInverted(leaves('systolic_bp'), leaves('diastolic_bp'))) { skip('invalid'); continue; }
+    if (pressure && copies.has(pressureKey(source, places[0].recordedAt, leaves('systolic_bp')!, leaves('diastolic_bp')!))) {
+      skip('known');
+      continue;
+    }
     // A crisis-range pair stands above another source's value, as in the merge. A corrected one is known by its id.
     const crisis = pressure && isBpCrisis(leaves('systolic_bp') as number, leaves('diastolic_bp') as number);
     if (!crisis && places.some(({ held }) => held && held.source !== source)) { skip('held'); continue; }
     if (places.some(({ held, recordedAt }) => held?.source === source && Date.parse(held.recordedAt) >= Date.parse(recordedAt))) { skip('earlier'); continue; }
 
+    const retired: FileMeasurement[] = [];
     for (const { sample, recordedAt, key, heldAt, held } of places) {
       const row: FileMeasurement = createMeasurement({
         id: newId(), metricType: sample.metricType, value: sample.value, recordedAt, createdAt: now,
@@ -149,6 +155,7 @@ export function importDeviceSamples(
       });
       if (held && heldAt !== undefined) {
         measurements[heldAt] = { ...held, status: 'entered-in-error' };
+        retired.push(measurements[heldAt]);
         result.replaced++;
       } else {
         result.added++;
@@ -157,6 +164,7 @@ export function importDeviceSamples(
       measurements.push(row);
       known.add(sample.externalId);
     }
+    if (pressure && retired.length) inactivePressureCopies(retired, copies);
   }
 
   if (result.added + result.replaced > 0) {

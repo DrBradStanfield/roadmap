@@ -17,7 +17,7 @@ import {
 import { isFoldRow, labRowSlot } from './core-rows';
 import { cmpStr, latestStamp, mergeByKey, stampInstant } from './record-time';
 import { mergeOptIn } from './reminder-rows';
-import { dayValueRank, mergeMedicationRecords, mergeDocuments, mergeScreeningHistory, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
+import { dayValueRank, incomingMeasurements, mergeMedicationRecords, mergeDocuments, mergeScreeningHistory, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
 import { mergeFields } from './merge-fields';
 export { cmpStr, dayOf, daysBetween, laterStamp, latestDayOnEarth, latestStamp, localDay, stampInstant } from './record-time';
 
@@ -210,8 +210,8 @@ export function mergeFiles(
     reminderOptIn: mergeOptIn(local.reminderOptIn, remote.reminderOptIn),
 
     measurements: mergeSlotted<FileMeasurement>(
-      local.measurements,
-      remote.measurements,
+      incomingMeasurements(local.measurements, remote.measurements),
+      incomingMeasurements(remote.measurements, local.measurements),
       (r) => r.metricType,
       dayValueRank,
     ),
