@@ -48,6 +48,9 @@ internal class ValuesStage(name: String) {
 
     private fun OpenRecord.row(metric: String): MyDataRow = health.screen.myData.rows.first { it.metric == metric }
 
+    /** The tap on Remove for the value on `day`, as its page read it. */
+    fun remove(metric: String, day: String) = page(metric).run { ValuesEvent.RemoveTapped(removals.getValue(history.rows.first { it.day == day && it.status == "active" }.id)) }
+
     /** A sheet to add a value, or to correct the one on `correcting`. */
     fun sheet(metric: String, correcting: String? = null) {
         val read = page(metric)
@@ -69,7 +72,8 @@ internal class ValuesStage(name: String) {
     fun rests() = waitUntil("rest") {
         when (val now = model.state) {
             is Values.Idle -> true
-            is Values.Switching -> false
+            is Values.Removing -> true
+            is Values.Changing -> false
             is Values.Open -> now.sheet.turn.entry !is Entry.Waiting && !now.sheet.turn.busy
         }
     }
@@ -82,10 +86,12 @@ internal class ValuesStage(name: String) {
     val words: String? get() = (shown.turn.entry as? Entry.Judged)?.run { words ?: answer?.message }
 
     /** Another phone erased the record. This one finds it as it next saves. */
-    fun eraseElsewhere() {
+    fun eraseElsewhere() = changeElsewhere { record -> changed(record, "meta") { JsonObject(it.jsonObject + ("eraseEpoch" to JsonPrimitive(1))) } }
+
+    fun changeElsewhere(change: (String) -> String) {
         disk.otherWriter = {
             disk.otherWriter = {}
-            stage.record.writeText(changed(text, "meta") { JsonObject(it.jsonObject + ("eraseEpoch" to JsonPrimitive(1))) })
+            stage.record.writeText(change(text))
         }
     }
 }

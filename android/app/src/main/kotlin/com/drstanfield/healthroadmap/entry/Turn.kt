@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.entry
 
+import com.drstanfield.healthroadmap.bridge.BpAdvance
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
 import com.drstanfield.healthroadmap.record.OpenRecord
@@ -10,12 +11,15 @@ abstract class Unprinted {
 }
 
 /** What the engine says of a typed answer: its words, and the edit that saves it. With no edit the record holds the answer already. */
-data class Verdict(val message: String?, val canSave: Boolean, val editJson: String?, val offer: OtherUnitOffer? = null) : Unprinted()
+data class Verdict(val message: String?, val canSave: Boolean, val editJson: String?, val offer: OtherUnitOffer? = null, val advance: BpAdvance? = null) : Unprinted()
 
 /** One typed answer on its way to the record. Any change to what is typed is a new `revision`, and an engine answer or a tap that names another does nothing. */
 data class Turn(val revision: Int = 0, val entry: Entry = Entry.Waiting()) {
     val busy: Boolean get() = entry == Entry.Saving
     val canSave: Boolean get() = (entry as? Entry.Judged)?.answer?.canSave == true
+
+    /** Why the last save failed. */
+    val words: String? get() = (entry as? Entry.Waiting)?.words ?: (entry as? Entry.Judged)?.words
 
     /** What is typed can change now. */
     val open: Boolean get() = entry is Entry.Waiting || entry is Entry.Judged
@@ -35,7 +39,7 @@ sealed interface Entry {
     data object Saving : Entry
 
     /** The day holds a value already. `replace` corrects it to the one typed. */
-    data class Occupied(val replace: EngineEdit.Correct) : Unprinted(), Entry
+    data class Occupied(val replace: EngineEdit) : Unprinted(), Entry
 }
 
 sealed interface EntryEvent {
@@ -49,7 +53,7 @@ sealed interface EntryEvent {
 
     /** `record` is the one now open, if one is. */
     data class Saved(val record: OpenRecord?) : EntryEvent
-    data class Failed(val words: String, val record: OpenRecord?, val replace: EngineEdit.Correct? = null) : Unprinted(), EntryEvent
+    data class Failed(val words: String, val record: OpenRecord?, val replace: EngineEdit? = null) : Unprinted(), EntryEvent
 }
 
 sealed interface EntryEffect {
@@ -58,7 +62,7 @@ sealed interface EntryEffect {
     /** What is typed is judged once more as it is saved, so what is saved is what the engine says of it then. */
     data object SaveAnswer : EntryEffect
     data class SwitchUnits(val to: String) : EntryEffect
-    data class Replace(val edit: EngineEdit.Correct) : Unprinted(), EntryEffect
+    data class Replace(val edit: EngineEdit) : Unprinted(), EntryEffect
 }
 
 fun Turn.on(event: EntryEvent): Pair<Turn, EntryEffect?> = when (entry) {

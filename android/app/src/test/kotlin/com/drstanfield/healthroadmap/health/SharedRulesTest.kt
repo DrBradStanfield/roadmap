@@ -2,7 +2,7 @@ package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.values.hasOwnUnit
-import com.drstanfield.healthroadmap.values.takesOneNumber
+import com.drstanfield.healthroadmap.values.isPressure
 import java.io.File
 import java.time.Instant
 import kotlinx.serialization.Serializable
@@ -78,7 +78,7 @@ class SharedRulesTest {
     fun theWordsOfATestsPageAreTheIPhones() {
         fun phone(vararg names: String) = names.joinToString("\n") { File("../../ios/HealthRoadmap/MyData/$it.swift").readText() }
         val page = phone("MetricDetailView", "HistoryRow", "ValueRow", "SheetSave")
-        val words = ValueWords.run { listOf(ADD, ADD_SPOKEN, ADD_DATA, NO_DATA, ADD_FIRST, UNIT, METRIC, US, HOW_TO_CORRECT, MISTAKE, NOT_USED, IN_USE, CORRECTED, NOT_SAVED) }
+        val words = ValueWords.run { listOf(ADD, ADD_SPOKEN, ADD_DATA, NO_DATA, ADD_FIRST, UNIT, METRIC, US, HOW_TO_CORRECT, HOW_TO_REMOVE, MISTAKE, NOT_USED, IN_USE, CORRECTED, NOT_SAVED) }
         for (word in words) assertTrue(word, page.contains("\"$word\""))
         assertTrue(File("../../ios/HealthRoadmap/App/MessageAlert.swift").readText().contains("Button(\"${ValueWords.OK}\""))
     }
@@ -87,7 +87,7 @@ class SharedRulesTest {
     fun theTwoTestsWithRulesOfTheirOwnAreHealthCores() {
         fun row(metric: String) = json.decodeFromString<MyDataRow>("""{"metric":"$metric","label":"","unit":""}""")
         val pressure = source("record-pressure-history.ts").substringAfter("BLOOD_PRESSURE = '").substringBefore("'")
-        assertEquals(listOf(false, true), listOf(pressure, "weight").map { row(it).takesOneNumber })
+        assertEquals(listOf(true, false), listOf(pressure, "weight").map { row(it).isPressure })
         val lpa = source("record-rows.ts").substringAfter("(metric === '").substringBefore("' ? LPA_UNITS")
         assertEquals(listOf(true, false), listOf(lpa, "weight").map { row(it).hasOwnUnit })
     }

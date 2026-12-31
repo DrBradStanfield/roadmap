@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.bridge.BpAdvance
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
@@ -10,6 +11,7 @@ import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
+import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.TypedEntryResult
 import com.drstanfield.healthroadmap.bridge.UnitConversion
@@ -21,6 +23,9 @@ import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
@@ -76,6 +81,20 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     /** `units` is "si" or "conventional". */
     suspend fun otherUnit(metric: String, typed: String, units: String): OtherUnitOffer? =
         optional(EngineDoor.OTHER_UNIT_JSON, listOf(metric, typed, units), OtherUnitOffer.serializer())
+
+    /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
+    suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {
+        val request = buildJsonObject {
+            put("record", record)
+            put("deviceId", deviceId)
+            put("now", Instant.now().wire())
+            ask()
+        }
+        return optional(EngineDoor.REMOVE_VALUE_JSON, listOf("$request"), RemoveValueAnswer.serializer())
+    }
+
+    /** What the top number of a blood pressure, as typed, says of moving on to the bottom one. */
+    suspend fun advance(systolic: String, diastolic: String): BpAdvance? = text(EngineDoor.BP_SYS_ADVANCE, systolic, diastolic)?.let(::BpAdvance)
 
     /** `from` and `to` are "si" or "conventional". */
     suspend fun convert(metric: String, value: Double, from: String, to: String): UnitConversion? =

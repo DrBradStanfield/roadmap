@@ -46,8 +46,10 @@ nothing. `carryOut` judges the answer once more, saves it in the units its page 
 A class that holds what was typed extends `Unprinted`, so it never reaches a log or an error's text.
 
 `values/` holds a test's values. A `ValueSheet` adds or corrects one (`typedEntryJson`) over `Shown`, which is frozen when
-the sheet opens and changes only with a unit chosen in the sheet, never to a later erase. `Values` says whether a sheet is
-open or a unit is changing, by its own `transition`. The sheet is drawn over the pages, in the app's own window.
+the sheet opens and changes only with a unit chosen in the sheet, never to a later erase. A blood pressure is the same sheet with a
+second number, saved as one edit. `Place` says which box the person is in, and whether a key put them there: only a key moves them on
+(`bpSysAdvance`). `Values` says whether a sheet is open, a removal is being asked about, or a change is under way, by its own `transition`.
+The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
 
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
 `on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. The engine plans the steps (`onboardingPlanJson`).
@@ -106,4 +108,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add blood pressure, medicines, supplements, screenings and files.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screens that add medicines, supplements, screenings and files.
