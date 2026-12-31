@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCoreRow } from './blood-tests';
 import { buildChatContextJson, buildRecordChatContextJson } from './chat-context';
-import { NOT_DAILY_ASK } from './chat-edit-dose';
+import { NOT_DAILY_ASK, TOTAL_ASK } from './chat-edit-dose';
 import { medicationDoseAsk, parseProposedEdit, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
 import { chatContextOf } from './chat-payload';
 import { callTool } from './mcp-tools';
@@ -60,12 +60,12 @@ describe('US-67 AC2b: what stays not every-day', () => {
     'mg daily 2 tablets', 'mg daily (2 tablets)', 'mg daily 2x tablets', 'mg daily two caps', 'mg tablets 2 daily', 'mg 2 po daily', '2 po daily', 'po daily', 'mg/tablet daily',
     // The rule is for mg only.
     'mcg po daily', 'mcg daily by mouth', 'micrograms orally daily', 'g po daily',
-  ])('"%s": the dose is not known, and the chat asks about every day', (unit) => {
+  ])('"%s": the dose is not known, and the chat asks before saving', (unit) => {
     const { medicines, cards } = readers(unit);
     for (const m of medicines) expect(m).toMatchObject({ statin: { drug: 'atorvastatin', dose: null }, dosesAsSaved: { statin: expect.stringMatching(/^10 /) } });
     expect(cards).toEqual([['med-statin-dose'], ['med-statin-dose']]);
     expect(parseProposedEdit(EDIT, said(unit))).toBeNull();
-    expect(medicationDoseAsk(EDIT, said(unit))).toBe(NOT_DAILY_ASK);
+    expect(medicationDoseAsk(EDIT, said(unit))).toBe(/twice daily|bid|tid|q12h/.test(unit) ? TOTAL_ASK : NOT_DAILY_ASK);
   });
   it('My health prints the saved words', () => {
     expect(recordMedicineRows(rows('mg by mouth daily')).find((r) => r.key === 'statin')?.summary).toBe('Atorvastatin 10 mg by mouth daily');
