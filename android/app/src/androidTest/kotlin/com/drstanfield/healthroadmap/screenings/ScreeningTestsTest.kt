@@ -330,7 +330,7 @@ class ScreeningTestsTest : ScreeningPages() {
             stage.assertNothingIsCut()
             tap("Remove this test")
             waitFor("Remove this test?")
-            assertEquals(1, count(isDialog()))
+            assertEquals("the sheet, and the question over it", 2, count(isDialog()))
             stage.assertNothingIsCut()
         } finally {
             shell("settings put system font_scale 1.0")

@@ -43,7 +43,7 @@ export const MEDICINE_WORDS = {
 /** A value's card on My health and its chart. `ranges` are said, by the letters on the picker. */
 export const CHART_WORDS = {
   previous: 'previous {value}', today: 'Today', yesterday: 'Yesterday',
-  latest: 'Latest', none: 'None', empty: 'No values to draw yet.', changes: 'Recorded medication changes',
+  latest: 'Latest', none: 'None', empty: 'No values to draw yet.', all: 'Show All Data', allTitle: 'All Recorded Data', changes: 'Recorded medication changes',
   ranges: Object.fromEntries(CHART_RANGES.map(({ range, spoken }) => [range, spoken])),
 };
 
@@ -53,8 +53,11 @@ export const FIGURE_WORDS = { step: 'Step {number}', showStep: 'Show this step i
 export const SCREENING_WORDS = {
   add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
   next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',
-  removeTest: 'Remove this test', removeTitle: 'Remove this test?', remove: 'Remove',
+  removeTest: 'Remove this test', removeTitle: 'Remove this test?', remove: 'Remove', done: 'Done',
 };
+
+/** The uploaded documents at the foot of My health. */
+export const DOCUMENT_WORDS = { scans: 'Scan results', others: 'Documents', noDate: 'Date unknown' };
 
 /** Android alone says these: where the record is kept, `SyncStatusText.swift`'s words with "phone" for "iPhone", and what a save that reached the file but not surely the disk says. */
 export const PHONE_WORDS = {
@@ -87,3 +90,15 @@ export const ERASE_WORDS = {
   notRead: 'Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.',
   notSaved: eraseOutcomeWords({ record: 'not-saved', chat: null }),
 };
+
+export const PAGE_WORDS = {
+  exportTitle: 'Export my record',
+  exportFailed: 'Your record could not be exported.',
+  fileName: 'health-roadmap.json',
+  warning: 'Export shares {file}, the same file the website keeps. Anyone you give it to can read your health record.',
+  retry: 'Try again',
+  failed: 'Your {label} values could not be read.',
+  held: ' They are still in your record.',
+  lab: 'Lab eGFR results',
+  unavailable: 'The library could not be opened',
+} as const;

@@ -1,0 +1,14 @@
+{
+  "parent": "creatinine",
+  "derived": "egfr",
+  "results": "lab:egfr",
+  "exportTitle": "Export my record",
+  "exportFailed": "Your record could not be exported.",
+  "fileName": "health-roadmap.json",
+  "warning": "Export shares {file}, the same file the website keeps. Anyone you give it to can read your health record.",
+  "retry": "Try again",
+  "failed": "Your {label} values could not be read.",
+  "held": " They are still in your record.",
+  "lab": "Lab eGFR results",
+  "unavailable": "The library could not be opened"
+}

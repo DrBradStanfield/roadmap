@@ -5,9 +5,13 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
+import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.drstanfield.healthroadmap.reminders.ReminderReceiver
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppShapeTest {
@@ -22,6 +26,20 @@ class AppShapeTest {
     fun onlyTheLauncherIsExported() {
         val parts = listOf<Array<out ComponentInfo>?>(app.activities, app.services, app.receivers, app.providers).flatMap { it.orEmpty().toList() }
         assertEquals(listOf(MainActivity::class.java.name), parts.filter { it.exported }.map { it.name })
+    }
+
+    @Test
+    fun onlyTheExportFolderCanBeShared() {
+        val authority = "${context.packageName}.export"
+        val provider = app.providers.orEmpty().single { it.authority == authority }
+        assertEquals(FileProvider::class.java.name, provider.name)
+        assertFalse(provider.exported)
+        assertTrue(provider.grantUriPermissions)
+        fun accepts(file: File) = runCatching { FileProvider.getUriForFile(context, authority, file) }.isSuccess
+        assertTrue(accepts(File(context.cacheDir, "exports/example/item")))
+        assertFalse(accepts(File(context.cacheDir, "other")))
+        assertFalse(accepts(File(context.filesDir, "record")))
+        assertFalse(accepts(File(context.noBackupFilesDir, "record")))
     }
 
     @Test

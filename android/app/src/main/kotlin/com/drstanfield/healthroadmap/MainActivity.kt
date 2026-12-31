@@ -1,6 +1,10 @@
 package com.drstanfield.healthroadmap
 
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
@@ -75,8 +80,21 @@ class MainActivity : ComponentActivity() {
         repeat(model.state.value.pages.size) { model.send(HealthEvent.Back) }
     }
 
+    internal val dayChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action in calendarChanges) model.resume()
+        }
+    }
+
+    override fun onPause() {
+        unregisterReceiver(dayChanged)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        val filter = IntentFilter().apply { calendarChanges.forEach { addAction(it) } }
+        ContextCompat.registerReceiver(this, dayChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         model.resume()
     }
 
@@ -96,13 +114,14 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
+    ShareRecord(model)
     RoadmapApp(
         state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
         ScreeningControls(screenings.state, model.words, screenings::send),
         SupplementControls(supplements.state, model.words, supplements),
         MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
         aboutYou = { health ->
-            AboutYouPage(health, aboutYou, model.words, { model.open(Page.Delete) }) {
+            AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
                 model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
             }
         },
@@ -111,3 +130,5 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     ) { model.send(HealthEvent.Back) }
     AlcoholOver(aboutYou.state, model.words, aboutYou::send)
 }
+
+internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
