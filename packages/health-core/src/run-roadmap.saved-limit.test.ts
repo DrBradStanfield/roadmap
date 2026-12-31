@@ -40,13 +40,13 @@ describe('US-15 AC33a: a stated value stands in for a saved value printed as a l
     ['apoB', 0.3, 1.6, 'g/L'],
   ])('saved %s limit: the output is exactly buildChatContextJson on the saved profile plus the stated value', (field, bound, value, unit) => {
     const run = runRoadmap(limitOn(field, '<', bound), { values: [{ field, value, unit }] }, NOW);
-    expect(run.contextJson).toBe(buildChatContextJson({ ...without(field), [field]: value }, '2026-11-20'));
+    expect(run.contextJson).toBe(buildChatContextJson({ ...without(field), [field]: value }, '2026-11-20', { now: NOW }));
   });
 
   it('saved creatinine limit "< 10", stated creatinine 20 µmol/L: the output is exactly buildChatContextJson on the saved profile plus the stated value', () => {
     const run = runRoadmap(limitOn('creatinine', '<', 10), { values: [{ field: 'creatinine', value: 20, unit: 'µmol/L' }] }, NOW);
     expect(run.applied).toEqual(['creatinine']);
-    expect(run.contextJson).toBe(buildChatContextJson({ ...BASE, creatinine: 20 }, '2026-11-20'));
+    expect(run.contextJson).toBe(buildChatContextJson({ ...BASE, creatinine: 20 }, '2026-11-20', { now: NOW }));
   });
 
   it('saved LDL limit with its dated point: the plan\'s cards are those for the stated LDL over an exact saved one', () => {
@@ -118,7 +118,7 @@ describe('US-15 AC33a: a stated value stands in for a saved value printed as a l
   it('control: saved exact LDL: the output is exactly buildChatContextJson on the saved profile plus the stated value', () => {
     const run = runRoadmap({ ...BASE, ldlC: 1.0 }, LDL, NOW);
     expect(ctx(run.contextJson).latestValues.ldlC).toBe('5.2');
-    expect(run.contextJson).toBe(buildChatContextJson({ ...BASE, ldlC: 5.2 }, '2026-11-20'));
+    expect(run.contextJson).toBe(buildChatContextJson({ ...BASE, ldlC: 5.2 }, '2026-11-20', { now: NOW }));
   });
 
   it('control: the caller\'s saved limits are not changed', () => {
