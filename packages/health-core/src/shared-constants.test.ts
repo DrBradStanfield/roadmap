@@ -383,7 +383,7 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
     const found = source.split('"').find(text => text.startsWith(prefix));
     if (!found) throw new Error(prefix);
-    return found.replaceAll('\\(provider.label)', provider).replaceAll('this iPhone', PLACE.android)
+    return found.split('\\(provider.label)').join(provider).replaceAll('this iPhone', PLACE.android)
       .replaceAll('This iPhone', 'This phone').replaceAll(' or Google Drive', '');
   };
   const page = (prefix: string) => line('SyncView', prefix);
