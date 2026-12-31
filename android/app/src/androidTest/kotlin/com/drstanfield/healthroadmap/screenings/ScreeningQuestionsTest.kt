@@ -335,6 +335,25 @@ class ScreeningQuestionsTest : ScreeningPages() {
     }
 
     @Test
+    fun aDateThatCouldNotBeClearedStaysPickedAndSaveKeepsIt() {
+        show(person(answers = abnormal + ("colorectalFollowupDate" to "2027-01")))
+        openScreening("colorectal")
+        tap(label("colorectal", "colorectal_followup_date"))
+        waitFor("Clear this date")
+        rests()
+        files.disk.isFull = true
+        tapInDialog("Clear this date")
+        rests()
+        waitFor("That could not be saved.")
+        stage.onNode(hasText("Year") and hasText("2027") and hasAnyAncestor(isDialog())).fetchSemanticsNode()
+        stage.onNode(hasText("Month") and hasText("January") and hasAnyAncestor(isDialog())).fetchSemanticsNode()
+        files.disk.isFull = false
+        tapInDialog("Save")
+        rests()
+        assertEquals(Screenings.Idle() to "2027-01", held.screenings.state to answer("colorectalFollowupDate"))
+    }
+
+    @Test
     fun aSecondTapSavesNothingMoreAndALateAnswerTouchesNothing() {
         show(person(answers = abnormal))
         openScreening("colorectal")

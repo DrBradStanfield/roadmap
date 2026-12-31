@@ -176,6 +176,7 @@ struct ScreeningPage: Codable, Hashable, Sendable {
     let asked: [String]
     let past: [SheetTest]
     var methodQuestion: String?
+    let adds: Bool
     var tests: SheetChoices?
     var seen: ScreeningSeen?
     var guide: LibraryLink?

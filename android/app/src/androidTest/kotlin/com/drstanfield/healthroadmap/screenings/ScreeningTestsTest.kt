@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.ScreeningSeen
 import com.drstanfield.healthroadmap.engine.shell
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.onboarding.onMain
@@ -111,6 +112,33 @@ class ScreeningTestsTest : ScreeningPages() {
         assertEquals("entered-in-error", rows.single { it.id == old.id }.status)
         assertEquals("the test before it stands", "2024-09", answer("colorectalLastDate"))
         assertEquals(Screenings.Idle(), held.screenings.state)
+    }
+
+    /** The form asks someone who never smoked for no scan, so none can be added. The ones they had are still theirs to put right. */
+    @Test
+    fun aTestTheFormNoLongerAsksAboutIsCorrectedAndRemoved() {
+        show(person(answers = arrayOf("lungSmokingHistory" to "former_smoker", "lungPackYears" to "30")))
+        save(EngineEdit.ScreeningTest("lung", "annual_ldct", "2024-06", "normal"), EngineEdit.ScreeningTest("lung", "annual_ldct", "2025-06", "normal"), EngineEdit.Screening("lung_smoking_history", "never_smoked", ScreeningSeen("annual_ldct", "2025-06", "normal")))
+        openScreening("lung")
+        waitFor("Jun 2024 · Normal")
+        assertEquals(0, count(hasText("Add a test")) + count(hasText("Edit")))
+        tap("Jun 2025 · Normal")
+        waitFor("Edit test")
+        tap("Abnormal")
+        saveTest()
+        assertEquals(listOf("2024-06" to "normal", "2025-06" to "abnormal"), active("lung").map { it.date to it.result })
+        waitFor("Jun 2025 · Abnormal")
+        assertEquals(0, count(hasText("Add a test")))
+        repeat(2) {
+            tap("Edit")
+            waitFor("Edit test")
+            tap("Remove this test")
+            waitFor("Remove this test?")
+            tapInDialog("Remove")
+            rests()
+        }
+        assertEquals(emptyList<TestRow>(), active("lung"))
+        assertEquals("never_smoked", answer("lungSmokingHistory"))
     }
 
     /** Answers with no test row of their own. The first correction makes one. */

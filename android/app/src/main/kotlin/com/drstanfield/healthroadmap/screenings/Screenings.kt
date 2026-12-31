@@ -39,7 +39,7 @@ fun FieldQuestion.on(event: EntryEvent): Pair<FieldQuestion, EntryEffect?> = whe
     event !is FieldEvent -> turn.on(event).let { (next, effect) -> copy(turn = next) to effect }
     !turn.open -> this to null
     event is FieldEvent.TextChanged -> if (event.text == text) this to null else copy(text = event.text, turn = turn.changed()) to EntryEffect.Judge
-    else -> copy(text = "", turn = turn.saving()) to EntryEffect.SaveAnswer
+    else -> copy(turn = turn.saving()) to EntryEffect.SaveAnswer
 }
 
 /** A test as its page was opened. `editing` is the one to correct, or null to add one. */
@@ -127,7 +127,10 @@ private fun Screenings.Asking.on(event: ScreeningsEvent): Pair<Screenings, Scree
         event is ScreeningsEvent.Redrawn -> (if (busy || question.open.isAskedIn(event.health)) this else Screenings.Idle()) to null
         told is EntryEvent.Saved -> (if (busy) Screenings.Idle() else this) to null
         busy && failed?.record != null && !question.open.isAskedIn(failed.record.health) -> Screenings.Idle(failed.words) to null
-        told != null -> question.on(told).let { (next, effect) -> Screenings.Asking(next) to effect?.let { ScreeningsEffect.Ask(it, next) } }
+        told != null -> question.on(told).let { (next, effect) ->
+            // The empty answer goes to the save alone. If that fails, the month is still picked, so Save cannot clear it.
+            Screenings.Asking(next) to effect?.let { ScreeningsEffect.Ask(it, if (told == FieldEvent.Cleared) next.copy(text = "") else next) }
+        }
         else -> this to null
     }
 }

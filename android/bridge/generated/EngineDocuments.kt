@@ -204,6 +204,7 @@ data class ScreeningPage(
     val asked: kotlin.collections.List<String>,
     val past: kotlin.collections.List<SheetTest>,
     val methodQuestion: String? = null,
+    val adds: Boolean,
     val tests: SheetChoices? = null,
     val seen: ScreeningSeen? = null,
     val guide: LibraryLink? = null

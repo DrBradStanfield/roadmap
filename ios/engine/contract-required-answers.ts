@@ -147,7 +147,7 @@ const plan = z.object({
 export const screeningSeen = z.object({ method: text, date: text, result: text }).check(z.meta({ id: 'ScreeningSeen' }));
 const sheetTest = z.object({ id: word, method: text, date: text, result: word, line: word }).check(z.meta({ id: 'SheetTest' }));
 const screeningPage = z.object({
-  latest: maybe(sheetTest), shown: strings, followup: strings, asked: strings, past: z.array(sheetTest), methodQuestion: word,
+  latest: maybe(sheetTest), shown: strings, followup: strings, asked: strings, past: z.array(sheetTest), methodQuestion: word, adds: flag,
   tests: maybe(z.object({ methods: z.array(option), results: z.array(option), resultQuestion: text }).check(z.meta({ id: 'SheetChoices' }))),
   seen: maybe(screeningSeen),
   guide: maybe(libraryLink),
