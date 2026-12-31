@@ -7,7 +7,6 @@ import { ruleOf } from './screening-rules';
 // Raw answers, '' for none.
 export type TestDraft = { method: string; month: string; result: string };
 export type ShownStep = 'method' | 'month' | 'result';
-// `removing.from` is the step where removal began.
 export type TestStep = { kind: ShownStep } | { kind: 'saving' } | { kind: 'removing'; from: ShownStep } | { kind: 'done' };
 export interface TestEntry { step: TestStep; draft: TestDraft; message: string | null }
 export type Landing = { ok: true } | { ok: false; message: string };
@@ -64,7 +63,6 @@ export function transitionTestEntry(s: TestEntry, e: TestEvent): TestEntry {
   }
 }
 
-// Write a new test once, on Save.
 export function screeningResults(): Record<ScreeningTestId, Array<{ value: string; label: string }>> {
   return Object.fromEntries(SCREENING_TEST_IDS.map((id) => [id, ((ruleOf(id).result?.options ?? []) as ReadonlyArray<{ value: string; label: string }>)
     .filter((o) => o.value !== '').map(({ value, label }) => ({ value, label }))])) as Record<ScreeningTestId, Array<{ value: string; label: string }>>;

@@ -1,7 +1,7 @@
 import { CORE_SUFFIX, isBloodTestKey, isCoreRow, isFoldRow, labRowSlot, v2FormOf } from './core-rows';
 import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf } from './merge';
-import { rowIsNewer } from './merge-rows';
+import { isActive, rowIsNewer } from './merge-rows';
 import { measurementValueFault } from './record-edit-rules';
 import { CORE_BLOOD_UNITS, createLabValue, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { type MetricType } from './units';
@@ -93,7 +93,7 @@ export function foldLegacyCoreRows(rows: FileLabValue[]): FileLabValue[] {
   });
 }
 
-export const isActive = (row: { status?: string }) => row.status === undefined || row.status === 'active';
+export { isActive };
 
 // After migration, readers count only active core lab rows in their core unit.
 export function bloodTestRows(file: Pick<RoadmapFile, 'labValues'>): Array<FileLabValue & { metricType: string }> {
@@ -121,7 +121,6 @@ export function toOldShape(file: RoadmapFile): RoadmapFile {
 /** Cap usage counts. Never report a name or a value. */
 const REPORT_CAP = 1000;
 
-// `before` is the record as read, `after` the migrated record.
 // `keptApart` counts active rows with core names that remain non-core.
 export function bloodTableReport(
   before: Pick<RoadmapFile, 'measurements' | 'labValues'>, after: Pick<RoadmapFile, 'labValues'>,

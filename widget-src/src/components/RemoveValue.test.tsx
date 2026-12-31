@@ -165,6 +165,7 @@ it('US-04 AC12 refuses a lone half because a fresh read added its other half', a
 it('US-04 AC12 a racing correction survives because removal marks only the original pressure rows', async () => {
   await open('Blood pressure');
   const id = fileRows('diastolic_bp').find(r => r.value === 80)!.id;
+  const top = fileRows('systolic_bp').find(r => r.value === 126)!.id;
   const other = new LocalStorageAdapter();
   vi.spyOn(LocalStorageAdapter.prototype, 'write').mockImplementationOnce(async (name, body, version) => {
     const stored = other.readSync(name);
@@ -176,9 +177,11 @@ it('US-04 AC12 a racing correction survives because removal marks only the origi
   confirm();
   await waitFor(() => expect(events()).toEqual([['value_removed']]));
   await flushRoadmapStore();
-  expect(fileRows('systolic_bp').find(r => r.value === 126)?.status).toBe('entered-in-error');
-  expect(fileRows('diastolic_bp').find(r => r.id === id)?.status).toBe('entered-in-error');
-  expect(fileRows('diastolic_bp').find(r => r.correctsId === id)?.status).toBe('active');
+  // The correction saved both numbers again (US-03 AC13), so the corrected pair stays whole.
+  for (const [metric, original] of [['systolic_bp', top], ['diastolic_bp', id]] as const) {
+    expect(fileRows(metric).find(r => r.id === original)?.status).toBe('entered-in-error');
+    expect(fileRows(metric).find(r => r.correctsId === original)?.status).toBe('active');
+  }
 });
 
 it('US-04 AC12 a lone half can leave history without changing the latest complete reading', async () => {

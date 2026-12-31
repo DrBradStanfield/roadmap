@@ -298,7 +298,7 @@ const MICRO_CASE: Record<string, string> = { iu: 'IU', u: 'U' };
 export function normalizeLabUnit(raw: string): string {
   let u = raw.trim();
   if (!u) return u;
-  // Greek small mu (U+03BC) -> micro sign (U+00B5) so LLM variants do not trigger mixedUnits.
+  // Normalize Greek mu to the micro sign so spelling variants do not trigger mixedUnits.
   u = u.replace(/μ/g, 'µ');
   u = u.replace(/(?:[x×]\s*)?10\s*(?:(?:e|\^|\*{1,2})\s*(\d+)|(?:\^|\*{1,2})?\(\s*(\d+)\s*\)|([⁰¹²³⁴⁵⁶⁷⁸⁹]+))/i,
     (_, d?: string, b?: string, sup?: string) => `×10${sup ?? (d ?? b)!.split('').map((c) => SUPERSCRIPT_DIGITS[c]).join('')}`);
@@ -381,7 +381,7 @@ export function canonicalLabValue(
   return { value: scaleBy(value, factor), unit: entry.unit, factor };
 }
 
-/** Checks own properties of `conversions` only to avoid prototype keys like `constructor`. */
+/** Ignore inherited keys such as `constructor`. */
 function factorOf(entry: LabCatalogEntry, spelling: string): number | undefined {
   if (!spelling) return entry.unit === 'ratio' ? 1 : undefined; // A ratio can print without a unit.
   return spelling === entry.unit.toLowerCase() || entry.unitAliases?.includes(spelling) ? 1 : entry.conversions && Object.prototype.hasOwnProperty.call(entry.conversions, spelling) ? entry.conversions[spelling] : undefined;
@@ -446,7 +446,6 @@ export function canonicalLabRow(
 export interface LabConversionRow {
   key: string;
   canonical: string;
-  /** Lowercase after `normalizeLabUnit`. */
   spelling: string;
   /** Multiply a value in `spelling` by this to reach `canonical`. */
   factor: number;

@@ -31,7 +31,6 @@ export interface LibrarySource {
 export interface LibraryPage {
   readonly id: LibraryPageId;
   readonly title: string;
-  /** One or two lines for the list. */
   readonly summary: string;
   readonly group: LibraryGroup;
   readonly sections: readonly LibrarySection[];

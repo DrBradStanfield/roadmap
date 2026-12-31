@@ -8,7 +8,6 @@ import { METRIC_LABELS } from './mappings';
 import { shortDay } from './chart-days';
 
 export interface HealthRecordsSummary {
-  // Whether any active Health Records lab row remains after the save.
   held: boolean;
   // Active Health Records rows added by the save, in record order.
   lines: string[];

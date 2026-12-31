@@ -4,7 +4,7 @@ import type { ChatHistoryFile } from './chat-history';
 export type HeldReply = { conversationId: string };
 export type SaveChange = { id: string; state: 'saved' | 'held' | 'lost' | 'unknown' };
 
-/** Keyed by reply id. Held includes replies still waiting for their first write. */
+/** Held includes replies awaiting their first write. */
 export type HeldReplies = ReadonlyMap<string, HeldReply>;
 
 /** Snapshot what the write sent at merge time, before later edits reach the working copy. */

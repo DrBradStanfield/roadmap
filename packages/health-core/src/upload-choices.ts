@@ -14,7 +14,6 @@ export interface DocumentFix { title?: string; kind?: string; date?: string | nu
 export interface FileChoices {
   ticks: Record<string, boolean>;
   testDay: string | null;
-  /** Day picked for the undated previous column. */
   previousDay: string | null;
   replace: Record<string, string>;
   edits: Record<string, number>;

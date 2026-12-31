@@ -90,7 +90,6 @@ export function recordMedicineRows(medications: readonly MedicineFields[]): Medi
 /** Dose in mg, or null for "not sure". A one-medicine class ignores drug. */
 export interface MedicineAnswer { key: string; status: MedicineStatus; drug: string | null; dose: number | null }
 
-/** Said when recordMedicineWrite refuses an answer. */
 export const MEDICINE_ANSWER_REFUSED = 'That is not an answer this medicine offers.';
 
 export function recordMedicineWrite(answer: MedicineAnswer): MedicationSave & { medicationKey: RecordDrugKey } | null {

@@ -6,7 +6,6 @@ type Route = (u: number) => Point;
 // Cube the integer step before division. Engine-specific pow rounding can flip a six-place coordinate.
 const cubicWeight = (step: number) => step * step * step / (12 * 12 * 12);
 
-/** Even speed along a smooth line through the points. */
 export function route(...points: Point[]): Route {
   const dots: Point[] = [points[0]], lengths = [0];
   let from = points[0];
@@ -30,7 +29,6 @@ export function route(...points: Point[]): Route {
 }
 
 export type Leg = { from: number; to: number; at: Route; frames?: number };
-/** Moves along each leg in turn and rests between them. */
 export function travel(...legs: Leg[]) {
   const frames = legs.flatMap(({ from, to, at, frames: n = 16 }) => Array.from({ length: n + 1 }, (_, k) =>
     ({ at: fine(from + (to - from) * k / n), value: at(ease(k / n, 0, 1)) })));

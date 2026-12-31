@@ -215,7 +215,6 @@ export const APP_CHAT_EDIT_TOOLS = [
   },
 ];
 
-// `refused` counts medication answers that were not saved.
 export function toolOnlyAck(edits: ProposedEdit[], app = false, refused = 0): string {
   const refusal = refused === 0 ? ''
     : refused === 1 ? 'One medication change was not saved, as its answer is not one of the listed answers. Tell me which one applies, or choose it yourself.'

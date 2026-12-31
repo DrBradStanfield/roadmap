@@ -1,22 +1,5 @@
-/**
- * Self-host (WebDAV) storage adapter — the privacy-maximalist / own-server
- * backend (implementation plan §4.1). The user points it at any WebDAV directory
- * they control (Nextcloud, ownCloud, Apache mod_dav, …) with Basic-auth
- * credentials. Folder-scoped by construction: every path is relative to the one
- * directory URL the user supplies.
- *
- * Optimistic concurrency uses the WebDAV ETag (mirrors Dropbox `rev` / GitHub
- * `sha`): read returns the ETag, write uses `If-None-Match: *` on create and
- * `If-Match` on update; 412 → ConflictError → SyncManager re-reads, merges, retries.
- *
- * SELF-HOST REQUIREMENTS (the user configures these on their server):
- *   - CORS: allow the app origin for GET/PUT/PROPFIND/MKCOL and the HEAD ETag
- *     fallback; allow Authorization, Content-Type, Depth, If-Match and
- *     If-None-Match request headers; expose ETag (Access-Control-Expose-Headers).
- *   - A server that returns ETags (Nextcloud/ownCloud/mod_dav do). Without them
- *     writes degrade to last-write-wins — see the implementation build log.
- * iOS note: WebDAV is the only self-host path on iOS (no File System Access API).
- */
+/** Scope Basic auth paths to the supplied directory. Allow the app origin, GET/PUT/PROPFIND/MKCOL/HEAD and Authorization, Content-Type, Depth, If-Match and If-None-Match through CORS.
+ * Expose ETag for conditional writes or updates become last-write-wins. iOS lacks the File System Access API. */
 import { WEBDAV_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS } from '@roadmap/health-core/transfer-deadline';
@@ -89,7 +72,6 @@ export class WebDavAdapter implements SignInAdapter {
     safeRemoveItem(CONFIG_KEY);
   }
 
-  // --- file ops -------------------------------------------------------------
 
   async read(fileName: string): Promise<ReadResult> {
     // Last-Modified with no Cache-Control lets a browser reuse this answer. A reused one carries an old ETag (US-09 AC13j).
@@ -154,7 +136,6 @@ export class WebDavAdapter implements SignInAdapter {
     if (!res.ok) throw new StorageError(`Self-host document write failed (${res.status}).`, undefined, undefined, res.status, undefined, answerOutcome(res.status, true));
   }
 
-  // --- helpers --------------------------------------------------------------
 
   /** MKCOL the parent collection of `ref` (e.g. 'documents/'). Ignores "exists". */
   private async ensureCollection(ref: string): Promise<void> {

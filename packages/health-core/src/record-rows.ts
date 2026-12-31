@@ -27,7 +27,6 @@ export interface MyDataRow {
   latest: { id: string; value: string; day: string } | null;
   /** Recent exact values, oldest first, in display units (limits omitted; systolic only for BP). */
   trend: number[];
-  /** True when this metric has a per-row Metric/US toggle. */
   switchable: boolean;
   /** Printed reference range. Null on core rows or when none was reported. */
   target: string | null;
@@ -133,7 +132,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
 
 export const refusesTypedRange = (metric: string): metric is MetricType => metric !== 'psa' && isCellMetric(metric);
 
-function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; below: string } | null {
+export function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; below: string } | null {
   return metric !== 'height' && refusesTypedRange(metric) ? { above: rangeMessage(metric, unit, 'above'), below: rangeMessage(metric, unit, 'below') } : null;
 }
 

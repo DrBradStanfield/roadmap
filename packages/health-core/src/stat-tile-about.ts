@@ -11,11 +11,9 @@ export interface StatTile {
   key: StatTileKey;
   label: string;
   value: string;
-  // Empty when the value has no unit.
   unit: string;
   // Absent for a known minor or BMI 25-29.9 with no waist.
   status?: StatTileStatus;
-  // What a tap opens.
   evidence?: SuggestionEvidence;
   about: string;
 }
