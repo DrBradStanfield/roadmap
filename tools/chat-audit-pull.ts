@@ -279,6 +279,7 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
         <select id="platform-filter" aria-label="Platform filter">
           <option value="all">All platforms</option>
           <option value="shopify">Shopify</option>
+          <option value="widget">Widget</option>
           <option value="discord">Discord</option>
           <option value="youtube">YouTube</option>
         </select>

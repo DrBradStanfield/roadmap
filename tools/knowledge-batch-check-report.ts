@@ -195,6 +195,7 @@ export function validateReport(o: unknown): string[] {
   strArr("headings_before"); strArr("headings_after");
   objArr("changed_tokens", ["body_line", "raw_quote"]);
   objArr("deleted_sentences", ["sentence", "justification"]);
+  if (r.current_view_basis !== undefined) objArr("current_view_basis", ["sentence", "quote"]);
   if (Array.isArray(r.deleted_sentences)) (r.deleted_sentences as { pattern?: unknown }[]).forEach((x, i) => {
     if (x && x.pattern !== undefined && typeof x.pattern !== "boolean") e.push(`deleted_sentences[${i}].pattern: boolean expected`);
   });

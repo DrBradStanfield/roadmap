@@ -161,6 +161,15 @@ describe('youtube-comment-dryrun pins (US-64 AC23)', () => {
     expect(fetchCalls).toEqual([]);
   });
 
+  it.each([
+    ['--concurrency', 'x'], ['--concurrency', '0'], ['--limit', 'x'], ['--limit', undefined],
+  ])('US-27 AC9: %s %s is refused before any request', async (flag, value) => {
+    process.env.ANTHROPIC_TEST_API_KEY = 'stub';
+    await expect(run(VIDEO_ID, flag, ...(value ? [value] : []))).rejects.toThrow('exit 1');
+    expect(out).toEqual([`error: Error: ${flag} must be a whole number of 1 or more`]);
+    expect([fetchCalls, spawnCalls]).toEqual([[], []]);
+  });
+
   it('an unreadable video id throws before the key check; a flag value counts as the video', async () => {
     await expect(run('not a video')).rejects.toThrow('Could not extract video ID from: not a video');
     expect(out).toEqual([]);
