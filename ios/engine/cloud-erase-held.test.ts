@@ -7,7 +7,7 @@ import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { eraseFailure, nativeOutcome } from './cloud-adapters';
 import { NativeError, type NativeFailure } from './shim';
 import { certainlyRefused, transition } from './owed-erase';
-import { HOLD_MS, holdsStill } from './cloud';
+import { HOLD_MS, holdsStill } from '../../packages/health-core/src/cloud-leave';
 import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
 interface Erased { success: boolean; erased: boolean; view: { erase: string } | null }

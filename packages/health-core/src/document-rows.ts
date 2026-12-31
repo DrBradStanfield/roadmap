@@ -9,7 +9,6 @@ import type { DocumentType } from './validation';
 // Real biopsy and histology reports are never flagged.
 export const LAB_ARCHIVE_FLAG = 'labArchive';
 
-// Ids of the lab rows this import wrote.
 export const LAB_ARCHIVE_ROWS = 'rows';
 
 export interface DocumentFields {
@@ -33,7 +32,6 @@ export interface DocumentView {
   metadata: Record<string, unknown>;
   sourceFileName: string | null;
   createdAt: string;
-  // Path of the archived original in the user's cloud.
   fileRef: string | null;
   // 'sha256-<hex>' of the original's bytes.
   contentHash: string | null;
@@ -64,7 +62,6 @@ export function isLabArchiveDocument(doc: {
   contentMd: string;
   metadata: Record<string, unknown>;
 }): boolean {
-  // Must handle any stored shape.
   if (typeof doc !== 'object' || doc === null) return false;
   const { metadata, contentMd } = doc as { metadata?: unknown; contentMd?: unknown };
   if (typeof metadata === 'object' && metadata !== null && (metadata as Record<string, unknown>)[LAB_ARCHIVE_FLAG] === true) return true;

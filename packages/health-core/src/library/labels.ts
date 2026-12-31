@@ -1,4 +1,3 @@
-/** Library controls, independent of the lazy page data. */
 export const libraryLabels = {
   guides: 'Guides',
   back: 'Back',

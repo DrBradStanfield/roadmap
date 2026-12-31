@@ -244,7 +244,8 @@ data class MyData(
     val documents: ShelfDocuments? = null,
     val alcoholAnswers: AlcoholAnswers? = null,
     val planRows: PhonePlanRows? = null,
-    val topicLabels: kotlin.collections.List<TopicLabel>? = null
+    val topicLabels: kotlin.collections.List<TopicLabel>? = null,
+    val whtr: MyDataRow? = null
 )
 
 @Serializable
@@ -270,19 +271,6 @@ data class MyDataRow(
     val target: String? = null,
     val previous: String? = null,
     val series: String? = null
-)
-
-@Serializable
-data class PhonePlanRows(
-    val weightTarget: String? = null,
-    val cholesterol: kotlin.collections.List<String>,
-    val nonHdlOpens: String? = null,
-    val egfrOpens: String? = null,
-    val egfrHides: String? = null,
-    val egfrOnPage: String? = null,
-    val tilePages: kotlin.collections.Map<String, kotlin.collections.List<String>>,
-    val listsPsa: Boolean? = null,
-    val offersPsa: Boolean? = null
 )
 
 @Serializable
@@ -364,7 +352,8 @@ data class ScreenAnswer(
     val myData: MyData,
     val plan: ScreenPlan,
     val movedRecord: String? = null,
-    val erase: String? = null
+    val erase: String? = null,
+    val layout: HealthLayout? = null
 )
 
 @Serializable

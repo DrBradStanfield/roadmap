@@ -1,7 +1,4 @@
-// The form: the onboarding's questions and About you, the vitals, the blood-test
-// grids, the medicine, screening and supplement questions, and the value pages'
-// state. My health (MyHealth.tsx, US-62 phase 5) lays its parts out by topic,
-// through the slots this hands its `children`.
+// InputPanel owns form state. MyHealth arranges the slots by topic (US-62).
 import { SectionIcon } from './icons';
 import { sheetTransition } from './RecordSheets';
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
@@ -55,7 +52,6 @@ import { useAboutCardMove } from '../hooks/useAboutCardMove';
 
 
 export interface InputPanelProps {
-  /** My health, laid out from the form's parts (US-62 phase 5). */
   children: (form: FormSlots) => ReactNode;
   inputs: Partial<HealthInputs>;
   /** One field's new value; `unit`: the unit a weight or waist was typed in. */
@@ -72,10 +68,7 @@ export interface InputPanelProps {
   /** Full vitals history (weight / waist / sys-BP / dia-BP). Same source
    *  as bloodTestHistory — just a different filter. */
   vitalsHistory: ApiMeasurement[];
-  /** Stored additional lab values (beyond the core 8) — read-only surfacing
-   *  beneath the matrix (US-21 phase 1). */
   labValues: ApiLabValue[];
-  /** US-21 phase 2: present = manual add enabled; called after a saved add. */
   offersPsa?: boolean;
   onLabValueAdded?: () => void;
   /** `erase`: the erase the values were typed under (US-16 AC2a); the page's shown one by default. */
@@ -198,16 +191,8 @@ export function InputPanel({
   const aboutCardProps = useAboutCardMove(aboutYouLow, onProfileLeft, panelRef);
   // Something is on record (height and weight, or more): the sex question and the storage notice (US-09 AC5).
   const valueShown = fullForm || reached >= 2;
-  // The onboarding asks the weight beside the height (US-62 AC13). A weight
-  // typed there stays there for this visit, so the whole form opening, or the
-  // weight cleared to retype, never moves the field being typed in; the
-  // vitals then leave it out. Otherwise it joins the vitals' rows when the
-  // whole form opens, shown once, and sex sits beside the height.
-  // The birth year's field, once shown, stays while the birth question does:
-  // a year cleared to retype keeps its field, whatever the stage. The
-  // question going (an erase) starts it again. Both are one state (health-core
-  // form-places), moved here in render: each place is decided from this
-  // render's values, as the fields draw.
+  // Choose placement during render so the form opening or a cleared weight cannot move the active field (US-62 AC13).
+  // Keep the birth year visible during retyping until the question disappears.
   const birthShown = fullForm || reached >= 3;
   const places = useRef(FORM_PLACES_START);
   places.current = placeFields(places.current, {
@@ -299,7 +284,7 @@ export function InputPanel({
   const sexField = <SexField form={form} aboutYouLow={aboutYouLow}/>;
   const birthFields = (
     <BirthFields form={form} yearShown={places.current.year.phase === 'shown'}
-      // The year's answer, leaving and rest, for the landing (Brad 2026-11-02, US-62 AC25b).
+      // The year's answer, leaving and rest, for the landing (US-62 AC25b).
       onYearAnswered={answered && (() => answered('birthYear'))} onYearLeft={left}
       onYearComplete={rested && (() => requestAnimationFrame(rested))}/>
   );

@@ -127,7 +127,7 @@ export function correctValueTool(
     text: describe('Corrected', [row], result.file),
     data: {
       id: row.id,
-      correctsId: request.id,
+      correctsId: row.correctsId ?? request.id,
       metric: asText('metricType' in row ? row.metricType : row.metricName),
       ...rowValue(row),
     },

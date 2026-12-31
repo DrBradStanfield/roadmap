@@ -8,7 +8,7 @@ protocol LiveHealthStore: Sendable {
     /// False where the device has no Health database (an iPad without Health, AC13).
     var isAvailable: Bool { get }
     /// Whether Apple's sheet would still show for the four types (AC4). Throws when iOS
-    /// cannot say (a locked phone, an error): the caller keeps what it knew (adversary R4).
+    /// cannot say (a locked phone, an error): the caller keeps what it knew.
     func needsRequest() async throws -> Bool
     /// One point per `component` (an hour or a day) from `start` to `end`, HealthKit's own
     /// statistics: steps summed; resting heart rate and VO2 max averaged. Not sleep.
@@ -16,7 +16,7 @@ protocol LiveHealthStore: Sendable {
     /// `points` by day, counted from the midnight `anchor`, of the samples that start from `start` until `end` (US-81).
     func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint]
     /// The metric's newest sample, however old: its value and when it ended. Each card
-    /// starts from it, so a reading older than a card's trend still shows (Codex R2).
+    /// starts from it, so a reading older than a card's trend still shows.
     /// Sleep has no value, only a date.
     func latest(_ metric: LiveMetric) async throws -> (value: Double?, date: Date)?
     /// Sleep samples overlapping `start` to `end`.
@@ -83,7 +83,7 @@ struct GatedLiveStore: LiveHealthStore {
 
 /// The real `LiveHealthStore`, on the app's one `HKHealthStore.app`, read off the main thread. Its calendar
 /// anchors the statistics' days and hours: the same one `LiveHealth` buckets and labels
-/// with, following the phone's zone as it travels (adversary R2).
+/// with, following the phone's zone as it travels.
 final class LiveHealthKitStore: LiveHealthStore {
     private let store = HKHealthStore.app
     let calendar: Calendar
@@ -203,7 +203,6 @@ final class LiveHealthKitStore: LiveHealthStore {
         stage(sample.value).map { SleepSegment(stage: $0, start: sample.startDate, end: sample.endDate, source: sample.sourceRevision.source.bundleIdentifier, uuid: sample.uuid.uuidString) }
     }
 
-    // MARK: Pure parts
 
     static func stage(_ value: Int) -> SleepStage? {
         switch HKCategoryValueSleepAnalysis(rawValue: value) {

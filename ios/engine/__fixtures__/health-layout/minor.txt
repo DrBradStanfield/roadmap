@@ -1,0 +1,52 @@
+Blood tests / Screening / Supplements
+
+Weight & blood sugar
+  • derived whtr opens=waist | row weight target=BMI 22.4 | row hba1c
+  • suggestion adults-only
+  • question protein
+  • Medications | medicine glp1 add=Add | medicine sglt2i add=Add
+
+Sleep
+  • slot liveMetrics
+
+Fitness
+  • slot liveMetrics
+
+Blood pressure
+  • row blood_pressure
+  • row creatinine
+
+Cholesterol
+  • row apob
+    row ldl
+    row total_cholesterol
+    row hdl
+    derived nonHdl opens=total_cholesterol
+    row triglycerides
+    row lpa
+  • Medications | medicine statin | medicine ezetimibe add=Add | medicine pcsk9i add=Add | medicine bempedoic_acid add=Add
+  • slot providerMedicines
+
+Screening
+  • slot screeningNote
+
+Blood tests
+  • row hba1c
+    row creatinine
+    row apob
+    row ldl
+    row total_cholesterol
+    row hdl
+    row triglycerides
+    row lpa
+    row psa
+    row lab:ferritin
+    action addBloodTest label=Add blood test
+
+Supplements
+  • supplement other source=active day=Since 18 Oct 2026 addDose=Add dose
+    action addSupplement label=Add another supplement
+    stopped omega3 heading=Stopped day=Stopped 21 Oct 2026 action=Taking again addDose=Add dose
+    Kept in your record with the day you stopped.
+
+**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.

@@ -141,6 +141,7 @@ struct MedicationReviewResult: Codable, Equatable, Hashable, Sendable {
 }
 
 struct OnboardingPlanAnswer: Codable, Equatable, Hashable, Sendable {
+    let needsFlow: Bool?
     let supplied: [OnboardingPlanPage]
     let first: OnboardingPlanPage
     let steps: [OnboardingPlanStep]

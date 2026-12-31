@@ -41,8 +41,7 @@ const STATIN_DOSE_TITLE = 'Consider discussing your statin dose with your doctor
 
 const capitalised = (drug: string) => drug.charAt(0).toUpperCase() + drug.slice(1);
 
-// Pass the pregnancy sentences through unchanged.
-export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop: boolean, notDaily: boolean,
+export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop: boolean, frequency: 'multiple' | 'unknown' | 'daily',
   pregnancy: { onStatin: string; unstudied: string }): [title: string, text: string] {
   const { onStatin, unstudied } = pregnancy;
   switch (step) {
@@ -53,8 +52,10 @@ export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop
       : `Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. ${unstudied}`];
     case 'bempedoic-acid': return ['Consider discussing Bempedoic acid with your doctor',
       'Bempedoic acid lowers cholesterol by a different pathway than statins. Consider discussing it with your doctor. Not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be.'];
-    case 'statin-dose': return notDaily ? [STATIN_DOSE_TITLE, `${notDailyDoseText('statin')} ${onStatin}`]
-      : ['Add your statin dose', `${doseCardText('statin', switchesAtTop ? 'a more potent statin' : null)} ${onStatin}`];
+    case 'statin-dose':
+      if (frequency === 'multiple') return [STATIN_DOSE_TITLE, `Your statin is saved as more than one dose a day. Add the total for one day to see this suggestion. ${onStatin}`];
+      return frequency === 'unknown' ? [STATIN_DOSE_TITLE, `${notDailyDoseText('statin')} ${onStatin}`]
+        : ['Add your statin dose', `${doseCardText('statin', switchesAtTop ? 'a more potent statin' : null)} ${onStatin}`];
     case 'statin-increase': return [STATIN_DOSE_TITLE, `Consider discussing a higher statin dose with your doctor. ${onStatin}`];
     case 'statin-switch': return ['Consider discussing a more potent statin with your doctor',
       `You take the highest dose of ${capitalised(statinDrug)} this plan lists, or close to it. Consider discussing a more potent statin, such as Rosuvastatin, with your doctor. ${onStatin}`];
@@ -73,7 +74,6 @@ const weightBand = (bmi: number, reasons: string[]): WeightBand =>
   reasons.includes(HBA1C_DIABETES_REASON) ? 'diabetes'
     : bmi >= BMI_THRESHOLDS.obese ? 'from30' : bmi >= BMI_LICENSED_WITH_CONDITION ? 'from27' : 'from25';
 
-/** `who` reads "a BMI of {bmi}{ and {reasons}}". */
 export function glp1CardText(bmi: number, reasons: string[], who: string): string {
   switch (weightBand(bmi, reasons)) {
     case 'diabetes': return `With ${who}: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.`;
