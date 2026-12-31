@@ -5,8 +5,9 @@ import com.drstanfield.healthroadmap.bridge.ChatMessage
 import com.drstanfield.healthroadmap.entry.Unprinted
 import com.drstanfield.healthroadmap.record.Eraser
 import com.drstanfield.healthroadmap.record.RecordStore
-import com.drstanfield.healthroadmap.record.erasures
+import com.drstanfield.healthroadmap.record.changedErase
 import com.drstanfield.healthroadmap.record.open
+import com.drstanfield.healthroadmap.record.replacements
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -17,9 +18,29 @@ import kotlinx.coroutines.launch
 
 internal sealed class HistoryList : Unprinted() {
     object Unavailable : HistoryList()
-    class Loaded(val rows: List<ChatConversation>) : HistoryList()
+    class Loaded(rows: List<ChatConversation>, val deleting: Set<String> = emptySet()) : HistoryList() {
+        val all = rows
+        val rows = rows.filterNot { it.id in deleting }
+    }
 
-    fun transition(rows: List<ChatConversation>?) = rows?.let(::Loaded) ?: Unavailable
+    sealed interface Event {
+        class Read(val rows: List<ChatConversation>?) : Event
+        class Delete(val id: String) : Event
+        class Deleted(val id: String) : Event
+        class Refused(val id: String) : Event
+        object Interrupted : Event
+    }
+
+    fun transition(event: Event): HistoryList = when (this) {
+        Unavailable -> if (event is Event.Read && event.rows != null) Loaded(event.rows) else this
+        is Loaded -> when (event) {
+            is Event.Read -> event.rows?.let { Loaded(it, deleting) } ?: Unavailable
+            is Event.Delete -> Loaded(all, deleting + event.id)
+            is Event.Deleted -> Loaded(all.filterNot { it.id == event.id }, deleting - event.id)
+            is Event.Refused -> Loaded(all, deleting - event.id)
+            Event.Interrupted -> Loaded(all)
+        }
+    }
 }
 
 internal data class Exchange(
@@ -79,6 +100,12 @@ internal data class ChatState(
             draft = if (draft.text.isEmpty()) ChatLimits.edit(restore) else draft)
     }
 
+    fun interrupted(at: Long): ChatState {
+        val stopped = if (turn.phase == ChatTurn.Phase.Answered) settled(turn.turn, false) else stop()
+        return stopped.copy(generation = at, history = history.transition(HistoryList.Event.Interrupted),
+            thread = if (thread is ChatThreadRead.Loading) thread.transition(ChatThreadRead.Event.Leave) else thread)
+    }
+
     fun erased(at: Long, next: UUID) = ChatState(at, next, turn = turn.transition(ChatTurn.Event.Erase).transition(ChatTurn.Event.Stop),
         thread = thread.transition(ChatThreadRead.Event.Leave))
 
@@ -121,7 +148,7 @@ internal class ChatModel(
 ) {
     constructor(scope: CoroutineScope, store: RecordStore, line: ChatLine) : this(scope, store.eraser, StoredChats(store),
         { question, show -> store.open?.let { line.ask(question, it.text, show) } ?: ChatReply.Failed(null, false) }) {
-        scope.launch { store.erasures.collect { clear(eraser.generation.value) } }
+        scope.launch { store.changedErase.collect { clear(eraser.generation.value) } }
     }
 
     private val held = MutableStateFlow(ChatState(eraser.generation.value, UUID.randomUUID()))
@@ -130,9 +157,14 @@ internal class ChatModel(
     private var refresh = 0L
 
     init {
+        scope.launch { eraser.replacements.collect { clear(eraser.generation.value) } }
         scope.launch {
             eraser.generation.collect { at ->
-                if (held.value.generation != at) clear(at)
+                if (held.value.generation != at) {
+                    request.cancel()
+                    refresh++
+                    held.value = held.value.interrupted(at)
+                }
             }
         }
     }
@@ -182,12 +214,15 @@ internal class ChatModel(
             if (result !is ChatReply.Done) return@launch
             val last = answered.messages.last()
             val saved = book.record(at, question, result, last.content)
-            if (live(at)) held.value = held.value.settled(number, saved)
+            if (live(at)) {
+                held.value = held.value.settled(number, saved)
+                if (saved) history()
+            }
         }
     }
 
     fun newChat() {
-        if (!held.value.turn.busy) held.value = held.value.leave(UUID.randomUUID())
+        if (live(held.value.generation) && !held.value.turn.busy) held.value = held.value.leave(UUID.randomUUID())
     }
 
     fun open(id: String) {
@@ -208,23 +243,28 @@ internal class ChatModel(
 
     fun history() {
         val at = held.value.generation
-        if (!live(at) || held.value.turn.busy) return
+        if (!live(at)) return
         val mine = ++refresh
         scope.launch {
             val rows = book.list(at)
-            if (live(at) && refresh == mine) held.value = held.value.run { copy(history = history.transition(rows)) }
+            if (live(at) && refresh == mine) held.value = held.value.run { copy(history = history.transition(HistoryList.Event.Read(rows))) }
         }
     }
 
     fun delete(id: String) {
         val now = held.value
         if (!live(now.generation) || now.turn.busy) return
+        if (id in (now.history as? HistoryList.Loaded)?.deleting.orEmpty()) return
         if (now.id.toString() == id || (now.thread as? ChatThreadRead.Loading)?.id == id) newChat()
         refresh++
+        held.value = held.value.run { copy(history = history.transition(HistoryList.Event.Delete(id)), undeleted = undeleted - id) }
         scope.launch {
             val deleted = book.delete(now.generation, id)
             if (!live(now.generation)) return@launch
-            held.value = held.value.run { copy(undeleted = if (deleted) undeleted - id else undeleted + id) }
+            val event = if (deleted) HistoryList.Event.Deleted(id) else HistoryList.Event.Refused(id)
+            held.value = held.value.run {
+                copy(history = history.transition(event), undeleted = if (deleted) undeleted else undeleted + id)
+            }
             history()
         }
     }

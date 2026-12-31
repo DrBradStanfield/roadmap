@@ -96,12 +96,17 @@ class Eraser(private val erase: suspend (RunErase) -> EraseEvent) {
     }
 }
 
+internal val RecordStore.changedErase
+    get() = state.mapNotNull { (it as? StoreState.Open)?.record?.health?.erase }.distinctUntilChanged().drop(1)
+
+internal val Eraser.replacements
+    get() = state.filter { it is Erase.Finished && it.outcome in setOf(
+        EraseOutcome.Deleted, EraseOutcome.NotConfirmed, EraseOutcome.ChatPending, EraseOutcome.BothPending,
+    ) }
+
 /**
  * Each time what was opened or typed over the record must go: it was erased, here or from elsewhere.
  * A damaged file's new record can have the erase identity of the one before it, so an erase of this app's own counts too.
  */
 val RecordStore.erasures: Flow<Unit>
-    get() = merge(
-        state.mapNotNull { (it as? StoreState.Open)?.record?.health?.erase }.distinctUntilChanged().drop(1),
-        eraser.state.filter { it is Erase.Finished && it.outcome in setOf(EraseOutcome.Deleted, EraseOutcome.NotConfirmed, EraseOutcome.ChatPending, EraseOutcome.BothPending) },
-    ).map {}
+    get() = merge(changedErase, eraser.replacements).map {}
