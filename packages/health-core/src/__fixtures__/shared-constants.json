@@ -223,6 +223,18 @@
     "addName": "Add “{name}”",
     "featured": "Featured"
   },
+  "medicineWords": {
+    "status": "Status",
+    "medicine": "Medicine",
+    "dose": "Dose",
+    "other": "Other",
+    "notSure": "Not sure",
+    "statuses": {
+      "notTaking": "Not taking",
+      "taking": "Taking",
+      "notTolerated": "Not tolerated"
+    }
+  },
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
   "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {
