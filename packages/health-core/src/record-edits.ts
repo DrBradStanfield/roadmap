@@ -259,6 +259,7 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
   if (!Number.isFinite(request.newValue)) return reject('invalid-value', 'A value must be a finite number');
 
   if (measurement) {
+    if (!(METRIC_TYPES as readonly string[]).includes(measurement.metricType)) return reject('unknown-metric', 'Unknown core metric');
     const newValue = toCanonicalUnit(measurement.metricType, request.newValue, request.unit);
     if (typeof newValue !== 'number') return newValue;
     const invalid = checkMeasurementValue(measurement.metricType, newValue) ?? pressureFault(file, measurement.metricType, newValue, measurement.recordedAt);
