@@ -6,11 +6,13 @@ import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.rows
 import com.drstanfield.healthroadmap.onboarding.onMain
+import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.changed
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -231,25 +233,34 @@ class AddBloodTestTest {
         }
     }
 
-    /** The save goes on without its sheet, and what it says closes nothing else. */
+    /** An erase closes a sheet whose save is still being judged. What that save says then is not the next sheet's. */
     @Test
-    fun aSheetOpenedAfterAnEraseIsNotClosedByTheSaveBefore() {
-        run.open()
+    fun aSheetOpenedAfterAnEraseIsNotTouchedByTheSaveBefore() {
+        val saves = mutableListOf<CompletableDeferred<Unit>>()
+        run.open { sheet, editing ->
+            if (!editing) CompletableDeferred<Unit>().also { saves += it }.await()
+            run.store.values.judge(sheet, editing)
+        }
+        fun startSaving() = onMain { run.model.send(ValuesEvent.Asked(EntryEvent.Continued((run.model.state as Values.Open).sheet.turn.revision))) }
         run.find("Ferritin")
         run.type("150")
-        val old = run.shown.turn.revision
+        startSaving()
+        waitUntil("the first is saving") { saves.size == 1 }
         runBlocking { run.store.erases() }
         run.isDropped()
         run.addNew("Zeta marker")
         run.type("7")
         run.ask(ValueEvent.UnitNamed("zu/L"))
-        onMain {
-            run.model.send(ValuesEvent.Asked(EntryEvent.Continued((run.model.state as Values.Open).sheet.turn.revision)))
-            run.model.send(ValuesEvent.Asked(EntryEvent.Saved(null), old + 1))
-            assertTrue("still saving", run.model.state is Values.Open)
-        }
+        startSaving()
+        waitUntil("the second is saving") { saves.size == 2 }
+        val before = onMain { run.model.state }
+        onMain { saves[0].complete(Unit) }
+        // Long enough for the first to be refused over the empty record.
+        Thread.sleep(1_000)
+        assertEquals(before, onMain { run.model.state })
+        onMain { saves[1].complete(Unit) }
         run.rests()
         assertTrue(run.isClosed)
-        assertEquals(listOf("7"), listed().filter { it.label == "Zeta Marker" }.map { it.latest?.value })
+        assertEquals(listOf("Zeta Marker" to "7"), listed().filter { it.latest != null }.map { it.label to it.latest?.value })
     }
 }
