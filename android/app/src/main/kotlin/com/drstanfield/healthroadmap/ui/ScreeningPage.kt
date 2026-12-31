@@ -125,7 +125,7 @@ private fun QuestionRow(field: FormField, page: Page.Screening, sheet: Screening
         is FormField.Choice -> key(sheet.seen) {
             val offered = field.options.filter { it.disabled != true }.associate { it.value to it.label }
             MenuRow(field.label, answer ?: offered[""], offered, field.value, ready) { chosen ->
-                sends { ScreeningsEvent.Picked(Pick(EngineEdit.Screening(field.key, chosen, sheet.seen), it)) }
+                sends { ScreeningsEvent.Picked(Pick(EngineEdit.Screening(field.key, chosen, sheet.seen).takeIf { chosen != field.value }, it)) }
             }
         }
         is FormField.Month -> opens(data.months.offered(field), null)

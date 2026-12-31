@@ -54,7 +54,7 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         if (drawn.isEmpty()) return emptyList()
         return drawn.mapIndexed { place, (line, content) ->
             val first = place == 0
-            Line(content, label, Part.of(place, drawn.size), line.heading ?: group.heading.takeIf { first }, group.badge.takeIf { first })
+            Line(content, label, Part.of(place, drawn.size), line.heading ?: group.heading.takeIf { first }, group.badge.takeIf { first }, group.category.takeIf { first })
         } + listOfNotNull(group.foot?.let { bare(Content.Note("under.$index", it), label) })
     }
 
@@ -68,7 +68,7 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
     /** Null for what this app has nothing to draw for: a kind a later engine added, and the slots for live and hospital data. */
     private fun content(line: HealthLayoutLine): Content? = when (line) {
         is HealthLayoutLine.Row -> rows.getValue(line.id).let { Content.Value(line.id, Reading.of(it, line.target), it) }
-        is HealthLayoutLine.Derived -> Content.Value(line.id, derived(line), rows.getValue(line.opens))
+        is HealthLayoutLine.Derived -> Content.Value(line.id, derived(line), rows.getValue(line.opens), rows.getValue(if (line.id == "egfr") "creatinine" else line.opens))
         is HealthLayoutLine.Suggestion -> Content.Card(suggestions.getValue(line.id), line.question?.let(questions::getValue))
         is HealthLayoutLine.Question -> Content.Question(questions.getValue(line.id))
         is HealthLayoutLine.Screening -> Content.Screening(

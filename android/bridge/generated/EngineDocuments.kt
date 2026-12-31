@@ -48,6 +48,7 @@ data class HealthLayout(
 data class HealthLayoutGroup(
     val heading: String? = null,
     val badge: String? = null,
+    val category: String? = null,
     val lines: kotlin.collections.List<HealthLayoutLine>,
     val foot: String? = null
 )

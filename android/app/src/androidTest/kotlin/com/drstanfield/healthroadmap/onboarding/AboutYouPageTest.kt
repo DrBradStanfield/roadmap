@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.onboarding
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.engine.shell
 import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.SharedWords
@@ -58,6 +60,7 @@ class AboutYouPageTest {
         val before = runBlocking { store.opened() }
         try {
             stage.assertNothingIsCut()
+            assertSaysWhereTheRecordIs()
             stage.onNodeWithText("Female").performClick()
             stage.waitUntil(20_000) { profile.sex == "female" }
             stage.onNodeWithText("Male").performClick()
@@ -87,6 +90,23 @@ class AboutYouPageTest {
         } finally {
             val old = before.profile
             runBlocking { store.save(EngineEdit.Profile(old.sex, old.birthYear?.toDouble(), old.birthMonth?.toDouble(), old.height?.toDouble()), before.seen) }
+        }
+    }
+
+    private fun assertSaysWhereTheRecordIs() {
+        stage.onNode(hasText("On this phone only") and hasText("Saved only on this phone and left out of its backups.")).performScrollTo().assertIsDisplayed()
+        stage.assertNothingIsCut()
+    }
+
+    @Test
+    fun whereTheRecordIsKeptIsWholeAtTwiceTheTextSize() {
+        shell("settings put system font_scale 2.0")
+        try {
+            waitUntil("the text is large") { stage.activity.resources.configuration.fontScale == 2f }
+            open()
+            assertSaysWhereTheRecordIs()
+        } finally {
+            shell("settings put system font_scale 1.0")
         }
     }
 

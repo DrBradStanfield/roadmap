@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -23,9 +24,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.ValueWords
+import com.drstanfield.healthroadmap.health.whenOf
+import java.time.LocalDate
 
 private fun Reading.under(dates: Dates): String? = listOfNotNull(target, day?.let(dates::month)).joinToString(" · ").ifEmpty { null }
 
@@ -57,6 +62,37 @@ fun ValueRow(reading: Reading, tint: Color, open: () -> Unit) {
             Name(reading, Modifier.weight(1f))
             Trend(reading.trend, tint, Modifier.size(width = 56.dp, height = 28.dp))
             Amount(reading, Alignment.End, Modifier.widthIn(min = scaled(108)))
+        }
+    }
+}
+
+/** The iPhone's large card, for a blood pressure with a value. */
+@Composable
+fun LargeValue(reading: Reading, value: String, tint: Color, words: QuestionWords.Chart, open: () -> Unit) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val small = MaterialTheme.typography.bodyMedium
+    val dates = LocalDates.current
+    val day = reading.day?.let { words.whenOf(it, LocalDate.now()) ?: dates.day(it) }
+    val spoken = listOfNotNull(reading.label, day, value, reading.previous?.let { words.previous.replace("{value}", it) }, reading.unit).joinToString(", ")
+    val large = largeText()
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = open).semantics(mergeDescendants = true) { contentDescription = spoken }.padding(16.dp),
+        Arrangement.spacedBy(10.dp),
+    ) {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Text(reading.label, style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.then(if (large) Modifier.fillMaxWidth() else Modifier), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                day?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
+                Symbol(R.drawable.chevron_right, quiet, 18.dp)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+            FlowRow(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text(reading.unit, Modifier.alignByBaseline(), quiet, style = small.copy(fontWeight = FontWeight.Medium))
+                reading.previous?.let { Text("($it)", Modifier.alignByBaseline(), quiet, style = small) }
+            }
+            if (!large) Trend(reading.trend, tint, Modifier.size(width = 110.dp, height = 40.dp))
         }
     }
 }
