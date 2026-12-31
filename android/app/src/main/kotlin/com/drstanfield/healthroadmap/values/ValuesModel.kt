@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.bridge.EngineEdit
-import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEffect
 import com.drstanfield.healthroadmap.entry.Verdict
 import com.drstanfield.healthroadmap.entry.carryOut
@@ -33,10 +32,11 @@ class ValuesModel(private val store: RecordStore, private val judge: ValueJudge 
     }
 
     private suspend fun carryOut(effect: ValuesEffect): ValuesEvent = when (effect) {
-        is ValuesEffect.SwitchUnits -> ValuesEvent.UnitLanded(store.switchUnits(effect.shown, effect.to))
+        is ValuesEffect.SwitchUnits -> ValuesEvent.Landed(store.switchUnits(effect.shown, effect.to))
+        is ValuesEffect.Remove -> ValuesEvent.Landed(store.remove(effect.removal).problem)
         is ValuesEffect.Ask -> effect.sheet.let { sheet ->
             // A refused save ends the typing, so its number is judged whole until the next key.
-            val editing = effect.effect == EntryEffect.Judge && (sheet.turn.entry as? Entry.Waiting)?.words == null
+            val editing = effect.effect == EntryEffect.Judge && sheet.turn.words == null
             val judged = suspend { judge(sheet, editing) }
             ValuesEvent.Asked(store.carryOut(effect.effect, sheet.turn.revision, sheet.shown.seen, judged) { switched(sheet.shown, it) })
         }

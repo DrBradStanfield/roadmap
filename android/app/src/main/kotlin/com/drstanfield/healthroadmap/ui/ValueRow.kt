@@ -34,17 +34,17 @@ private fun Reading.under(dates: Dates): String? = listOfNotNull(target, day?.le
 fun Reading.short(dates: Dates): String = listOfNotNull("$label ${value.orEmpty()} $unit".trim(), under(dates)).joinToString(" · ")
 
 /** The row as one sentence for TalkBack. */
-private fun Reading.spoken(dates: Dates, adds: Boolean): String = listOfNotNull(
+private fun Reading.spoken(dates: Dates): String = listOfNotNull(
     label,
     under(dates),
-    value?.let { "$it $unit".trim() } ?: ValueWords.ADD_SPOKEN.takeIf { adds },
+    value?.let { "$it $unit".trim() } ?: ValueWords.ADD_SPOKEN,
     previous?.let { "${SharedWords.PREVIOUS} $it" },
 ).joinToString(", ")
 
-/** With `adds`, a row with no value offers to add one on its page. */
+/** A row with no value offers to add one on its page. */
 @Composable
-fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, adds: Boolean = false, open: () -> Unit) {
-    val spoken = reading.spoken(LocalDates.current, adds)
+fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, open: () -> Unit) {
+    val spoken = reading.spoken(LocalDates.current)
     val row = Modifier
         .fillMaxWidth()
         .clickable(onClick = open)
@@ -54,13 +54,13 @@ fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, adds: Boolean = f
     if (largeText()) {
         Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Name(reading, Modifier)
-            Amount(reading, adds, Alignment.Start)
+            Amount(reading, Alignment.Start)
         }
     } else {
         Row(row, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Name(reading, Modifier.weight(1f))
             Trend(reading.trend, tint, Modifier.size(width = 56.dp, height = 28.dp))
-            Amount(reading, adds, Alignment.End, Modifier.widthIn(min = scaled(108)))
+            Amount(reading, Alignment.End, Modifier.widthIn(min = scaled(108)))
         }
     }
 }
@@ -74,11 +74,11 @@ private fun Name(reading: Reading, modifier: Modifier) {
 }
 
 @Composable
-private fun Amount(reading: Reading, adds: Boolean, side: Alignment.Horizontal, modifier: Modifier = Modifier) {
+private fun Amount(reading: Reading, side: Alignment.Horizontal, modifier: Modifier = Modifier) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodySmall
     Column(modifier, horizontalAlignment = side) {
-        if (reading.value == null && adds) Text(ValueWords.ADD, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        if (reading.value == null) Text(ValueWords.ADD, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         reading.value?.let { value ->
             Text(
                 buildAnnotatedString {

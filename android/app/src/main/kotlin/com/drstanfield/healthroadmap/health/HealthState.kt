@@ -6,6 +6,8 @@ import com.drstanfield.healthroadmap.bridge.LibraryReading
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
+import com.drstanfield.healthroadmap.bridge.RemovableValue
+import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.StatTile
 import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.StoreState
@@ -52,7 +54,10 @@ sealed interface Page {
     }
 }
 
-/** A measure's page. `due` and `tiles` are the screen's own, for this row. A sheet opened over it shows this same `row` and `seen`. */
+/** One value a page can remove, with the question that asks first. `page` is its test's row, and `seen` what that page showed. */
+class Removal(val page: String, val value: RemovableValue, val words: RemoveValueAnswer.Offer, val seen: Seen)
+
+/** A measure's page. `removals` are by history row. `due` and `tiles` are the screen's own, for this row. A sheet opened over it shows this same `row` and `seen`. */
 class MeasureRead(
     val row: MyDataRow,
     val seen: Seen,
@@ -61,6 +66,7 @@ class MeasureRead(
     val due: String?,
     val tiles: List<StatTile>,
     val guides: List<LibraryLink>,
+    val removals: Map<String, Removal>,
 )
 
 class GuideRead(val page: LibraryPage, val reading: LibraryReading)
@@ -92,9 +98,9 @@ val HealthState.pages: List<Page> get() = (this as? HealthState.Shown)?.pages.or
 private fun HealthState.pages(change: HealthState.Shown.(List<Page>) -> List<Page>): HealthState =
     if (this is HealthState.Shown) copy(pages = change(pages)) else this
 
-/** The page over a newly drawn record: what it showed stays until it is read again. Null when the record no longer has it. */
+/** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question. */
 private fun Page.on(health: Health): Page? = when (this) {
-    is Page.Measure -> health.screen.myData.rows.find { it.id == row.id }?.let { copy(row = it) }
+    is Page.Measure -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
     is Page.Guide, Page.AboutYou -> this
 }

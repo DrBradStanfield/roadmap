@@ -3,7 +3,7 @@ import XCTest
 @testable import HealthRoadmap
 
 final class EngineFailureTableTests: XCTestCase {
-    static let tableSHA256 = "684a1fc866d1058d6794a29417ccef8c19f5cee3e3249a442feba1ec4a85ef96"
+    static let tableSHA256 = "06e556a283d97a27cbe8546d705793fe5bd3725d8870a7b0e25d43f4ba24f4f8"
 
     private struct Table: Decodable {
         struct Reasons: Decodable {
@@ -71,6 +71,9 @@ final class EngineFailureTableTests: XCTestCase {
             case .failed(.invalidRecord, _):
                 XCTAssertEqual(error.localizedDescription, "Something went wrong inside the app.", producer)
                 XCTAssertTrue(RecordProblem.refuses(error), producer)
+            case .cloud(.differentRecord, let message):
+                XCTAssertEqual(error.localizedDescription, message, producer)
+                XCTAssertFalse(RecordProblem.refuses(error), producer)
             case .cloud, .failed:
                 XCTAssertEqual(error.localizedDescription, "Something went wrong inside the app.", producer)
                 XCTAssertFalse(RecordProblem.refuses(error), producer)

@@ -1424,13 +1424,11 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
     expect(reportFeedback({ ...GOOD, detail: 'the line-height is set to 1.5' }, NOW).status).toBe('rejected');
   });
 
-  // US-32 AC9a names this gap: the guard reads ASCII digits only (full-width
-  // ones fold to ASCII first, AC9c), and a whole number typed onto the front of
-  // a name is one word. These still file; the Sentry scrub leaves most of them
-  // as written, and the two below with another name near them are redacted.
-  it('still files a number in non-ASCII digits, or a whole number glued in front of a name', () => {
+  // US-32 AC9a names this gap: a whole number typed onto the front of a name is
+  // one word. These still file; the Sentry scrub leaves most of them as written,
+  // and the two below with another name near them are redacted.
+  it('still files a whole number glued in front of a name', () => {
     for (const detail of [
-      'my bmi ٣١ is wrong', // Arabic-Indic digits
       'my 140ldl is wrong',
       'my 31bmi is wrong',
       'my .5ldl is wrong', // starts with its point: read as "5ldl"

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
 import com.drstanfield.healthroadmap.entry.EntryEvent
+import com.drstanfield.healthroadmap.entry.TypedNumber
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.onboarding.Box
 import com.drstanfield.healthroadmap.onboarding.Question
@@ -80,32 +81,34 @@ fun TypedBoxes(question: Question, words: QuestionWords, modifier: Modifier, sen
     LaunchedEffect(box.us) { first.requestFocus() }
     if (question.step == OnboardingPlanPage.HEIGHT && box.us) {
         Row(modifier, Arrangement.spacedBy(8.dp)) {
-            NumberBox(box.feet, w.feet, w.ft, zero, KeyboardType.Number, Modifier.weight(1f).focusRequester(first)) { change(box.copy(feet = it)) }
-            NumberBox(box.inches, w.inches, w.inch, zero, KeyboardType.Number, Modifier.weight(1f)) { change(box.copy(inches = it)) }
+            NumberBox(box.feet, w.feet, w.ft, zero, TypedNumber.FEET, Modifier.weight(1f).focusRequester(first)) { change(box.copy(feet = it)) }
+            NumberBox(box.inches, w.inches, w.inch, zero, TypedNumber.INCHES, Modifier.weight(1f)) { change(box.copy(inches = it)) }
         }
     } else {
         val label = if (question.step == OnboardingPlanPage.HEIGHT) w.centimetres else if (box.us) w.pounds else w.kilograms
-        NumberBox(box.text, label, null, zero, KeyboardType.Decimal, modifier.focusRequester(first)) { change(box.copy(text = it)) }
+        NumberBox(box.text, label, null, zero, TypedNumber.VALUE, modifier.focusRequester(first)) { change(box.copy(text = it)) }
     }
 }
 
 @Composable
-fun NumberBox(text: String, label: String, unit: String?, zero: String, keyboard: KeyboardType, modifier: Modifier, type: (String) -> Unit) {
+fun NumberBox(text: String, label: String, unit: String?, zero: String, kind: TypedNumber, modifier: Modifier, type: (String) -> Unit) {
     val large = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center)
     var typed by remember { mutableStateOf(atEnd(text)) }
     // Never off while a save runs, or the keyboard would go. What is typed then is not taken, and the box shows its own text again.
     OutlinedTextField(
         if (typed.text == text) typed else atEnd(text),
         {
-            typed = it
-            if (it.text != text) type(it.text)
+            if (kind.revert(text, it.text) == null) {
+                typed = it
+                if (it.text != text) type(it.text)
+            }
         },
         modifier.semantics { contentDescription = label },
         singleLine = true,
         textStyle = large,
         placeholder = { Text(zero, Modifier.fillMaxWidth(), style = large) },
         suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        keyboardOptions = KeyboardOptions(keyboardType = if (kind.decimals > 0) KeyboardType.Decimal else KeyboardType.Number),
         shape = RoundedCornerShape(14.dp),
     )
 }

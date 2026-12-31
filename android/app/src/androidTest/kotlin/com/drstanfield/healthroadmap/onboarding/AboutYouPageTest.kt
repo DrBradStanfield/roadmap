@@ -75,6 +75,8 @@ class AboutYouPageTest {
             stage.waitUntil(20_000) { ((stage.activity.aboutYou.state as AboutYou.Height).question.entry as? Entry.Judged)?.words != null }
             stage.onNode(box and hasText("999")).fetchSemanticsNode()
             stage.onNode(box).performTextReplacement("1,,")
+            stage.onNode(box and hasText("999")).fetchSemanticsNode()
+            stage.onNode(box).performTextReplacement("")
             stage.waitForIdle()
             stage.onNodeWithText("Save").assertIsNotEnabled()
             stage.onNode(box).performTextReplacement("171")

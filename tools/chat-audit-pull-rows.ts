@@ -68,7 +68,7 @@ export interface RoutingEvent {
   router_raw: unknown;
   // Pre-router classifier output. Null on pre-classifier rows.
   classification: string | null;
-  // True only when the classifier said SKIP and HONOR_SKIP was on.
+  // True when there is no router result.
   router_skipped: boolean | null;
 }
 
