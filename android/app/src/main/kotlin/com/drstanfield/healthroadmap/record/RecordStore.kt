@@ -73,7 +73,12 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     suspend fun number(typed: String): Double? = engine.number(typed)
 
     /** `seen` is what the sheet showed as it opened. */
-    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch -> made(record, edit, seen, epoch) }
+    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
+        if (seen.erase == record.seen.erase && record.shows(edit)) Made(record.text) else made(record, edit, seen, epoch)
+    }
+
+    /** A unit the record shows already may only be the default. Saved, it would stop following the record's units. */
+    private fun OpenRecord.shows(edit: EngineEdit) = edit == EngineEdit.Units(seen.units) || edit == EngineEdit.LpaUnit(seen.lpaUnit)
 
     /** The edit is worked out in its own turn, from the record as it then stands. With none the record holds the change already, and a failure saves nothing. */
     suspend fun save(seen: Seen, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
@@ -135,6 +140,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     /** Shows one test in `system`, "si" or "conventional", on this phone only. The record's own is no choice, so the test follows the record again. */
     suspend fun chooseUnits(metric: String, system: String): SaveResult = change { record ->
         val choices = if (system == record.health.screen.myData.unitSystem) record.choices - metric else record.choices + (metric to system)
+        if (choices == record.choices) return@change SaveResult.Saved
         val drawn = draw(record.text, choices)
         if (drawn !is Landed || !file.keepUnitChoices(Json.encodeToString(choices))) return@change SaveResult.NotSaved()
         send(drawn)

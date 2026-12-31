@@ -82,6 +82,25 @@ class NotConfirmedTest {
         assertEquals(before, disk.recordsWritten to disk.folderSyncs)
     }
 
+    /** With neither unit in the record, it shows its defaults. */
+    @Test
+    fun theUnitShownChosenAgainIsNotSavedAsAChoice() = runBlocking {
+        stage.record.writeText(changed(StoreStage.sample, "profile") { JsonObject(it.jsonObject - "unitSystem" - "lpaUnit") })
+        val store = stage.store()
+        assertEquals(Saved, store.chooseUnits("weight", "conventional"))
+        val (seen, text) = store.opened().let { it.seen to it.text }
+        val before = disk.recordsWritten to disk.folderSyncs
+        assertEquals(Saved, store.save(EngineEdit.LpaUnit(seen.lpaUnit), seen))
+        assertEquals(Saved, store.save(EngineEdit.Units(seen.units), seen))
+        assertEquals(Saved, store.chooseUnits("weight", "conventional"))
+        assertEquals(before, disk.recordsWritten to disk.folderSyncs)
+        assertEquals(text, stage.record.readText())
+        assertEquals("a test's own unit stays", mapOf("weight" to "conventional"), store.opened().choices)
+
+        val conventional = store.save(EngineEdit.Units("conventional"), seen)
+        assertEquals("Lp(a) still follows the record", Saved to "mg/dL", conventional to store.opened().seen.lpaUnit)
+    }
+
     @Test
     fun anotherConfirmedSaveConfirmsTheOneBeforeIt() = runBlocking {
         val store = stage.store()
