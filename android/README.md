@@ -155,4 +155,7 @@ What Android still needs: a reader for each untyped door answer, and the screen 
 ## Chat
 
 Chat is not offered yet. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
-The question limit, reply parser and gate outcomes are local rules only. Nothing sends or saves a question.
+No screen calls `ChatLine`. Its only network entry is an agreed question. `ChatFiles` keeps consent and the signing counter
+in the no-backup folder. The process shares one queue, including registration. OkHttp provides cancellable, one-shot
+POSTs that follow no redirect and are never sent twice. The shared chat table beside `shared-constants.json` holds the request
+limits, allowed fields and words. Only a returned `ChatReply.Done` can finish an exchange. Nothing saves one yet.

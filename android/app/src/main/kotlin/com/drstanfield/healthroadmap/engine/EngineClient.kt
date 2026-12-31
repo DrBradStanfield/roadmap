@@ -57,6 +57,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
         text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
 
+    internal suspend fun chatContext(record: String, now: Instant): String? =
+        text(EngineDoor.CHAT_CONTEXT_JSON, record, now.wire(), deviceId)
+
     /** "si" or "conventional". */
     suspend fun phoneUnitSystem(locale: Locale, zone: String): String? =
         text(EngineDoor.PHONE_UNIT_SYSTEM, locale.toLanguageTag(), zone, locale.measurement(), locale.regionMeasurement())
