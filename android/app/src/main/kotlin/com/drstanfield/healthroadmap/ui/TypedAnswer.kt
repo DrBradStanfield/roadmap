@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.onboarding.Box
 import com.drstanfield.healthroadmap.onboarding.Question
@@ -39,7 +40,7 @@ import com.drstanfield.healthroadmap.onboarding.QuestionEvent
 
 /** A height or weight, with the units it is typed in. They never change the record's. */
 @Composable
-fun TypedAnswer(question: Question, words: QuestionWords, send: (QuestionEvent) -> Unit) {
+fun TypedAnswer(question: Question, words: QuestionWords, send: (EntryEvent) -> Unit) {
     val w = words.questionWords
     val names = if (question.step == OnboardingPlanPage.HEIGHT) listOf(w.cm, w.ftIn) else listOf(w.kg, w.lb)
     val units = @Composable { modifier: Modifier ->
@@ -70,7 +71,7 @@ fun TypedAnswer(question: Question, words: QuestionWords, send: (QuestionEvent) 
 }
 
 @Composable
-fun TypedBoxes(question: Question, words: QuestionWords, modifier: Modifier, send: (QuestionEvent) -> Unit) {
+fun TypedBoxes(question: Question, words: QuestionWords, modifier: Modifier, send: (EntryEvent) -> Unit) {
     val w = words.questionWords
     val box = question.typed.box
     val zero = words.entryWords.placeholder
@@ -89,7 +90,7 @@ fun TypedBoxes(question: Question, words: QuestionWords, modifier: Modifier, sen
 }
 
 @Composable
-private fun NumberBox(text: String, label: String, unit: String?, zero: String, keyboard: KeyboardType, modifier: Modifier, type: (String) -> Unit) {
+fun NumberBox(text: String, label: String, unit: String?, zero: String, keyboard: KeyboardType, modifier: Modifier, type: (String) -> Unit) {
     val large = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center)
     var typed by remember { mutableStateOf(atEnd(text)) }
     // Never off while a save runs, or the keyboard would go. What is typed then is not taken, and the box shows its own text again.

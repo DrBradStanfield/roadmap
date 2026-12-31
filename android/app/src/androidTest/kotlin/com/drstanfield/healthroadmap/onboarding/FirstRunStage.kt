@@ -2,6 +2,8 @@ package com.drstanfield.healthroadmap.onboarding
 
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreStage
 import java.io.File
@@ -68,11 +70,11 @@ internal fun FirstRunModel.tell(event: FirstRunEvent) {
 
 internal val FirstRunModel.question: Question get() = onMain { (state as FirstRun.Asking).question }
 
-internal fun FirstRunModel.ask(event: QuestionEvent) = tell(FirstRunEvent.Asked(event))
+internal fun FirstRunModel.ask(event: EntryEvent) = tell(FirstRunEvent.Asked(event))
 
 internal fun FirstRunModel.type(text: String) = question.run { ask(QuestionEvent.BoxChanged(step, typed.box.copy(text = text))) }
 
-internal fun FirstRunModel.goOn() = ask(QuestionEvent.Continued(question.revision))
+internal fun FirstRunModel.goOn() = ask(EntryEvent.Continued(question.revision))
 
 /** An invented person: male, March 1985, 178 cm, 81.5 kg, typed in metric. */
 internal fun FirstRunModel.answer(step: OnboardingPlanPage) {

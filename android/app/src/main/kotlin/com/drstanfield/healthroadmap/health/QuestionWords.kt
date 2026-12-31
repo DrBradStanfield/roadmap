@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /** The words both phones ask in, from health-core's `shared-constants.json`, which the app packs. */
 @Serializable
-class QuestionWords(val questionWords: Questions, val entryWords: Entry, val birthYearMin: Int) {
+class QuestionWords(val questionWords: Questions, val entryWords: Entry, val birthYearMin: Int, val lpaUnits: List<String>) {
     @Serializable
     class Questions(
         val `continue`: String,
@@ -41,7 +41,18 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val bir
     )
 
     @Serializable
-    class Entry(val save: String, val cancel: String, val now: String, val placeholder: String, val replace: String)
+    class Entry(
+        val save: String,
+        val cancel: String,
+        val day: String,
+        val unit: String,
+        val now: String,
+        val correct: String,
+        val placeholder: String,
+        val occupied: String,
+        val replace: String,
+        val kept: String,
+    )
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
