@@ -24,9 +24,11 @@ export const alcoholQuestionMessage = (drinks: boolean, { inCloud, aboutYouRow }
 
 export const stillDrinkLine = (aboutYouRow?: boolean) => `This stays on your plan because the advice applies to anyone who drinks.${aboutYouRow ? ' You can change your answer in About you.' : ''}`;
 
-export const appAlcoholQuestion = (answer: AlcoholAnswer | undefined, inCloud: boolean) => {
+/** `aboutYouRow`: My health opens About you itself, as on Android. The iPhone keeps it in Settings. */
+export const appAlcoholQuestion = (answer: AlcoholAnswer | undefined, inCloud: boolean, aboutYouRow = false) => {
   const drinks = answer === 'drinks';
-  const message = drinks ? alcoholQuestionMessage(true, { inCloud }) : `${alcoholQuestionMessage(false, { inCloud })} You can change it in Settings, under About you.`;
+  const inSettings = drinks || aboutYouRow ? '' : ' You can change it in Settings, under About you.';
+  const message = alcoholQuestionMessage(drinks, { inCloud, aboutYouRow }) + inSettings;
   return { title: alcoholQuestionTitle(drinks), message, stillDrinks: stillDrinkLine(true), choices: alcoholChoices(drinks), dismiss: ALCOHOL_DISMISS };
 };
 

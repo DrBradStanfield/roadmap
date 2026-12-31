@@ -17,6 +17,7 @@ import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.ui.AboutYouPage
+import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
 import com.drstanfield.healthroadmap.ui.RoadmapApp
@@ -66,6 +67,8 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     RoadmapApp(
         state, model.tints, ValueControls(values.state, model.words, values::send), EraseControls(erase, model.words, model.store.eraser::send), model::open, kept,
         aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
+        dismiss = aboutYou::askAboutAlcohol,
         cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
     ) { model.send(HealthEvent.Back) }
+    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
 }
