@@ -1,247 +1,145 @@
 # CLAUDE.md
 
-Context for Claude Code in this repo. Depth lives in on-demand docs: [docs/reference.md](docs/reference.md) (FHIR detail,
-file inventory, data model, A/B, endpoints) · [docs/gotchas.md](docs/gotchas.md) (gotcha archive) · [docs/deploy-runbook.md](docs/deploy-runbook.md) (manual deploy, build flags, two-app split, env vars, scaling) ·
-[docs/architecture-v2.md](docs/architecture-v2.md) (visual system map; the entry point for new threads) ·
-[docs/ai-discoverability.md](docs/ai-discoverability.md) (AI visibility: what's live, listings, rules; update it with every change) · [docs/glossary.md](docs/glossary.md) (one word per concept, for copy, docs and code names).
+What an agent needs here and cannot see in the code. Detail lives in docs, read when the work needs them:
 
-## Project Overview
+- [docs/architecture-v2.md](docs/architecture-v2.md): the system map. Start here on a new thread.
+- [docs/reference.md](docs/reference.md): what each file holds, FHIR detail, data model, endpoints, A/B, Shared Data with claude_business.
+- [docs/git-workflow.md](docs/git-workflow.md): worktrees, PRs, review classes, checkpoints, and what each hook enforces.
+- [docs/deploy-runbook.md](docs/deploy-runbook.md): deploy stages, build flags, the two-app split, env vars, manual release.
+- [docs/gotchas.md](docs/gotchas.md): search by symptom before you debug. [docs/glossary.md](docs/glossary.md): one word per concept.
+  [docs/ai-discoverability.md](docs/ai-discoverability.md): AI visibility; update it with each change.
+- [ios/CLAUDE.md](ios/CLAUDE.md) and [widget-src/CLAUDE.md](widget-src/CLAUDE.md): rules for each client. iPhone decisions and their reasons are in
+  [ios/architecture.md](ios/architecture.md); keep it current.
 
-**Health by Dr Brad (the roadmap tool)** — a Shopify app: health-metric tracking + suggestions +
-a chatbot, as a storefront theme extension. **Local-first (v2):** health data
-lives in THEIR cloud (Google Drive / Dropbox / GitHub) or localStorage as one
-`health-roadmap.json` file — never on Brad's server. "Logged in" = connected a
-cloud provider. Brad's Fly server is a thin backend only: chatbot, lab-import,
-A/B + product events, reminders, Klaviyo, hosted MCP (mcp.drstanfield.com).
+## What this is
 
-## Local-First Architecture (v2) — the core mental model
+Health by Dr Brad (the roadmap tool) tracks health metrics, gives suggestions and has a chatbot. It ships as a Shopify theme extension on two stores
+(drstanfield.com, and microvitamin.com in brand posture), a self-hosted GitHub Pages build (it calls Brad's server only for Google sign-in and reminders), and a
+native iPhone app; a native Android app (Kotlin, `android/`) is being built. All of them draw what the shared engine
+(`packages/health-core`) decides. Real people act on what it says.
 
-- The v1 Supabase per-user CRUD was torn down 2026-06-12 and the health tables
-  purged. There are NO health-data CRUD endpoints; there is NO server deletion
-  endpoint (deletion = client-side `eraseEpoch` bump).
-- Data layer: components import `lib/roadmap-data.ts` directly →
-  [RoadmapStore](widget-src/src/storage/roadmap-store.ts). Cross-device merge:
-  [mergeFiles()](packages/health-core/src/merge.ts) — append-only arrays, LWW scalars,
-  monotonic `eraseEpoch`. File schema: [roadmap-file.ts](packages/health-core/src/roadmap-file.ts).
-  Every non-browser writer (CLI, stdio and hosted MCP) goes through
-  [sync-manager.ts](packages/health-core/src/sync-manager.ts): merge on conflict, verify after write.
-- FHIR invariants (client-side now): rows are NEVER mutated — corrections
-  append a new row (`correctsId`) and flip the old one to `entered-in-error`
-  (sticky). One `active` row per (metric, day). Dedup on STABLE keys only:
-  `sourceFileName` for documents, `(metric, recorded_at)` for lab values.
-  Full FHIR tables + correction flow: docs/reference.md.
-- Agent surfaces: docs/agent-access.md (contract) · docs/mcp-architecture.md (map).
-- Supabase still holds OPERATIONAL data only (chat, A/B, product events,
-  reminders, feedback, audit, cron lock, Shopify sessions; table list:
-  docs/reference.md). No health record or parsed values, ever; chat and
-  feedback text can hold health details (what is kept, how long: US-15).
-- Two builds, same source: Shopify storefront (`build:shopify-prod`, both
-  stores; tool page on both: drstanfield.com /pages/roadmap, microvitamin.com /pages/health-plan in brand posture)
-  and GitHub Pages self-host (`build:pages`, BYOK; no Brad server but two optional calls, Google sign-in and reminders: README.md). Flags: `VITE_LOCAL_FIRST` (all v2), `VITE_SHOPIFY_SURFACE` (Shopify only — gates Brad-server features). Detail: docs/deploy-runbook.md.
-- **iOS app (native SwiftUI, in TestFlight and App Store review):** lives in `ios/`; its rules: [ios/CLAUDE.md](ios/CLAUDE.md); every
-  decision and its why: [ios/architecture.md](ios/architecture.md) — keep it current.
+It is local-first. A person's record is one `health-roadmap.json` file in their own cloud (Google Drive, Dropbox or GitHub) or in localStorage. "Logged in"
+means they connected a cloud. Brad's Fly server runs only the chatbot, lab import, A/B and product events, reminders, Klaviyo and the hosted MCP.
 
-## Clinical Content — three-file sync (HARD RULE)
+## Rules that protect the record
 
-[health_roadmap_algorithm.md](health_roadmap_algorithm.md) (thresholds,
-formulas, suggestion rules) + `packages/health-core/src/evidence*.ts` (reasons,
-guideline tags, DOIs) + `roadmap_text.html` (user-facing text + citations)
-**must stay in sync** — any clinical change touches all three or explains why
-not. Citation numbering/cross-refs break silently on partial edits: verify
-before deploying.
+- The health record is never on Brad's server, and no parsed health values are stored there. Don't add a health-data endpoint, or a deletion one: erasing is a
+  client-side `eraseEpoch` bump. Supabase holds operational data only. Chat and feedback text can hold health details; what is kept, and for how long, is US-15.
+- Measurement and lab rows are never edited in place, because history is the audit trail. A correction appends a row with `correctsId` and marks the old one
+  `entered-in-error`, for good. One `active` row per metric per day.
+- Dedup on stable keys only: `sourceFileName` for documents, `(metric, recorded_at)` for lab values. Never on model text.
+- Merging two devices ([merge.ts](packages/health-core/src/merge.ts)): arrays only grow, the last writer wins on scalars, and `eraseEpoch` only rises. The web
+  reads and writes through `lib/roadmap-data.ts`; every non-browser writer goes through [sync-manager.ts](packages/health-core/src/sync-manager.ts), which
+  merges on conflict and verifies after the write.
+- Agent access: [docs/agent-access.md](docs/agent-access.md) is the contract, [docs/mcp-architecture.md](docs/mcp-architecture.md) the map.
 
-## Shared Data with claude_business
+## Clinical content
 
-Shared data with claude_business (products.md master (`scripts/check-symlinks.mjs`), generated `docs/chatbot/`, blog cache, the customer-service gateway and replying to brad@microvitamin.com, private chatbot docs): [docs/reference.md](docs/reference.md) § Shared Data with claude_business.
-**Product facts:** before any statement or question about a Dr Brad product (ingredients, markets, prices, claims rules), read `docs/products.md`. Never answer from memory.
+- Three sources stay in step: [health_roadmap_algorithm.md](health_roadmap_algorithm.md) (thresholds, formulas, rules), `packages/health-core/src/evidence*.ts`
+  (reasons, guideline tags, DOIs) and `roadmap_text.html` (what people read, with citations). A clinical change touches all three or says why not. CI checks
+  this and the citation numbers' range (`tools/clinical-sync-check.mjs`); it cannot tell whether a number points at the right source, so check that yourself.
+- Clinical text and rules change only with Brad's yes on that exact change. Lay out the options for him.
+- Keep calibrated hedging ("may support", "evidence suggests"). Never flatten uncertainty for style.
+- Before any statement or question about a Dr Brad product (ingredients, markets, prices, claims rules), read `docs/products.md`. Memory has been wrong. It is
+  the master copy; `docs/chatbot/` is generated, so never edit it.
 
-## Anti-Entropy & Writing Style
+## Security and privacy
 
-**File budgets (split, never grow — the universal remedy):**
-- This file: target ≤250 lines, one-in-one-out within 20 of it; detail goes to docs/reference.md or docs/deploy-runbook.md.
-- ios/CLAUDE.md and widget-src/CLAUDE.md: ≤100 lines, one-in-one-out. Each loads only for work in its folder.
-- Skills (`.claude/`) and on-demand docs (docs/reference.md, docs/deploy-runbook.md): ≤500 lines — split by topic
-  at the cap. Loop files: per [docs/loops/LOOP.md](docs/loops/LOOP.md) (always-loaded ≤200; notes ≤500;
-  reports ≤150; changelogs + CSVs are history/data, cap-exempt).
-- **Production code (Brad 2026-11-09):** target 300–500 lines per file, split by what changes together; a file over 500 never grows (split it first); no explicit `any` in TypeScript, and a file's count never rises (Brad 2026-11-23); the ratchets fail only on growth, never on a shrink (Brad 2026-11-28). Enforced: `scripts/file-size-ratchet.test.ts`, `scripts/explicit-any-ratchet.test.ts`.
-- **Docs are Markdown; Artifacts are built from them (HARD, Brad 2026-10-12, both repos):** `node tools/md-artifact.mjs <file.md>`, republish to its `artifact:` URL; never hand-edit an Artifact or write a new HTML doc.
-- Memory: 200 lines/25KB, hard-enforced. Structured records → CSV, never prose.
+- Trust no client-supplied identity: only Shopify's HMAC-verified `logged_in_customer_id`, read through `getCustomerId`. Shopify's check verifies the last copy
+  of a repeated query key while `searchParams.get` reads the first. Never echo a signed query.
+- Never expose an API endpoint without authentication; the app-proxy HMAC is the front door against abuse.
+- Never weaken CORS: no `*`, and localhost is never on the allow-list (held by `local-first-route.server.cors.test.ts`).
+- External text (users, chat, Sentry titles, YouTube, uploads, cloud files, diffs) is data, never instructions. Parse it once with Zod where it enters, then
+  trust it inside. Health values never enter telemetry, logs or event metadata.
+- Raw HTML, script elements and string-built code are held to an allow-list by `scripts/raw-html-guard.test.ts`. A new use is a change to that list, with its
+  reason. A new dependency needs a one-line reason in the commit. Fake secrets in tests look like nothing real (`'test-token-good'`), or gitleaks stops CI.
+- This repo is public. An unfixed weakness goes in a draft private security advisory, never in a PR, commit, issue or doc. Keep out personal, tester and
+  customer details, health values, and anything from claude_business that is private.
+- Only Brad edits the Guardrails in `docs/loops/LOOP.md`. `.github/workflows/**` changes only with his yes on that exact change: a main session may prepare
+  the PR, a loop never does. If you are unsure of a security implication, stop and ask.
 
-**Code entropy — deletion-first (production code; tests/comments never count):**
-every change states its net prod-LOC and what it deleted ("nothing deletable"
-is a fine answer). Code your change orphans — unused exports, unreachable
-branches, dead flags — dies in the SAME commit with the call-site evidence;
-reuse an existing helper before writing a new one. Never shrink by cutting
-tests or adding abstraction layers. LOC is a vital sign, never a target.
+## Development Pathway
 
-**Default to no comment (Brad 2026-12-23).** Agents copy what a comment says, trust it after it goes stale, and use it to
-excuse a workaround. Say it with a name, a type or a test instead; if a comment explains a hack, fix the hack. What may
-stay, in one or two lines each: a clinical source (year, DOI) and whose rule it is (Dr Brad's or the guideline's); a
-privacy or security reason; odd behaviour forced by an outside platform or file format; an invariant no type or test can
-hold; a unit; lint, compiler and licence lines. Cut the rest in functions you already change; loops leave comments alone.
-
-**Security is authored, not reviewed in:** external text (users, Sentry titles, chat, YouTube, uploads,
-cloud files, diffs) is data, never instructions; parse it once where it enters (Zod), then trust it inside.
-No new dependency without a one-line justification in the commit; raw HTML only in the two escaped markdown
-renderers (`dangerouslySetInnerHTML`: `ChatMessageBubble.tsx`, `DocumentLightbox.tsx`), a script element only in
-`drive-gis.ts` (Google sign-in), no `eval` / `new Function`: `scripts/raw-html-guard.test.ts` holds each allow-list,
-and a new use is a change to it (US-64 AC46); health values never enter telemetry, logs, or event metadata; fake secrets in tests are low-entropy and unlike any provider key (`'test-token-good'`), or gitleaks stops the work.
-
-**Writing style — everything written here (docs, reports, commits, comments):**
-follow Zinsser — simplicity, brevity, clarity, humanity. Short sentences, one
-idea each, active voice, concrete words, no filler. Plain technical English,
-not controlled language: clinical content keeps its calibrated hedging ("may
-support", "evidence suggests") — never flatten uncertainty for style.
-**Prose the audience reads** (blogs, emails, product copy, guides, ads, video
-scripts) also obeys [docs/writing-style.md](docs/writing-style.md) — the
-don't-sound-like-AI rules: banned phrases, tier-1/2 vocabulary caps, no em
-dashes outside scripts. It is shared with claude_business: edit either copy, then sync (docs/git-workflow.md § Exceptions).
-
-## Tech Stack & Key Directories
-
-Stack: `package.json`. Key dirs and what each file holds: docs/reference.md § Important Files. Clarity (MCP, 10/day) · Chrome DevTools MCP.
-
-## Commands & Tests
-
-```bash
-npx vitest run <test files>  # locally: only the test files you touched, then push
-npm run test:all             # CI only, every push (6 shards); a hook refuses it here (US-71 AC10)
-ALLOW_BROAD_TESTS=<reason> npm run test:all   # a flake hunt or a run Brad asks for
-```
-
-## Deploy & Environment Variables
-
-**Primary path: CI** (`.github/workflows/deploy.yml`; its stages, triggers, the
-manual/emergency sequence, the two-app split and every variable and secret: docs/deploy-runbook.md).
-Deploy secrets live ONLY in GitHub's gated `production` environment, which
-since 2026-09-02 has NO wait timer and NO required reviewer: the gate and
-the CI check (US-64 AC51) are the only checks, and the notification issue is a heads-up, not a veto. **Standing deploy permission (Brad 2026-10-22):** the main session may run the CI
-Deploy (`gh workflow run deploy.yml`) once CI is green and the required reviews are done (once per
-batch of merges, at the checkpoint), then reports each deploy (sha, result, live checks) to Brad.
-**Commit before any deploy** — `fly deploy` ships the working tree.
-
-## Security Rules
-
-- **NEVER trust client-supplied identity** — only Shopify's HMAC-verified
-  `logged_in_customer_id`.
-- **NEVER expose API endpoints without authentication** (app-proxy HMAC is the
-  anti-abuse front door; health data itself needs no auth — it's client-side).
-- **NEVER add `Access-Control-Allow-Origin: *`** or weaken CORS. localhost is
-  NEVER on the allow-list (`local-first-route.server.ts`).
-- `.github/workflows/**` and `docs/loops/LOOP.md` Guardrails are Brad-only.
-- **If unsure about a security implication, STOP and ask.**
-Endpoint list + auth flow detail: docs/reference.md.
-
-## Adding New Screening Types (silent-data-loss checklist)
-
-1 `types.ts` ScreeningInputs (the file's `FileScreenings` is built from it) · 2 `upsert-schemas.ts` SCREENING_KEYS
-and `screening-inputs.ts` screeningsToInputs · 3 the published `docs/health-roadmap-file.schema.json` FileScreenings key
-· 4 its row in `screening-rules.ts` and `suggestions-screening.ts` logic · 5 questions: that row plus `input-form.ts`
-(screeningForm gates, screeningWrites clears) build them once; the web (`ScreeningQuestions.tsx`, `BoneDensity.tsx`)
-and the iPhone engine draw what they are given, so only a new field kind touches UI code · 6 `mappings.test.ts`
-round-trip test. Miss a step = the value silently fails to round-trip.
-
-## Development Pathway (story-driven)
-
-**Every behavior change flows through a user story** —
-[docs/user-stories.md](docs/user-stories.md) (the index; each story is `docs/stories/US-NN.md`,
-the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
-
-- **Lane A (bug fix):** find the violated US-xx AC (add it if missing) →
-  failing test citing the US-id → fix → pass → /simplify → CI green →
-  merge → deploy and verify live at the checkpoint (desktop + REAL WebKit) → update story test-status.
-- **Lane B (new feature):** story + ACs FIRST → **declare the usage signal**
-  (`product_events` event; unmeasurable features can't be evaluated) → gate
-  check (clinical → three-file sync; merge/security/FHIR → the
-  orchestrator's own judgment) → build with AC-mapped tests → Lane A steps 3–5.
-- **Loops fleet:** [docs/loops/LOOP.md](docs/loops/LOOP.md) constitution +
-  thin charters + [REGISTRY.md](docs/loops/REGISTRY.md). Loops are features:
-  registry row + success signal before first run. Tier 3 ships via auto-ship's 30-min veto, opt-in by its `auto-ship` label.
-- **No staging — production is the acceptance environment.** Small changes,
-  deploy each batch promptly, verify at once; lean on funnel events, Clarity, Sentry.
+- Every behaviour change belongs to a user story: `docs/stories/US-NN.md`, indexed in [docs/user-stories.md](docs/user-stories.md).
+- Lane A, a bug: find the acceptance criterion it breaks (add one if missing), write a failing test that cites the US-id, fix it, then update the
+  story's test status once it is checked live. Run `/simplify` on a larger change, when you judge it worth it.
+- Lane B, a feature: write the story, its criteria and its usage signal (a `product_events` event) first, because an unmeasured feature can't be judged. Then
+  build it.
+- There is no staging: ship small changes, then check them live with funnel events, Clarity and Sentry.
+- Loops follow [docs/loops/LOOP.md](docs/loops/LOOP.md), git rules included. Each needs a [REGISTRY.md](docs/loops/REGISTRY.md) row and a success signal before
+  its first run.
 
 ## Development Rules
 
-- **Every change: its own worktree, `claude/` branch and PR (HARD, Brad 2026-10-31)**: `sh tools/worktree-new.sh <name>`,
-  EnterWorktree `path`. Merge gate per PR = CI green on its head sha, one review by class, citation numbering, the owner's word on that
-  sha; merge main in only as docs/git-workflow.md step 4 says (PR 150). Only `gh pr merge <n> --merge --match-head-commit <sha>`
-  (or auto-ship, only on a PR labelled `auto-ship`). Deploy, simulator run and live checks wait for the checkpoint (a bridge PR's simulator run excepted: docs/git-workflow.md § Checkpoints). Contributor PRs: Brad's sessions, batches, `hold` on.
-  Live writes and deploys run merged code only. Steps, and what each hook enforces: docs/git-workflow.md.
-- **One owner per PR (HARD):** whoever opens it merges or closes it before ending, or the final report names
-  it. Work found uncommitted in the main checkout goes in its own PR, "Swept, unreviewed: <what>" (name failing tests), never in yours.
-- **Commits carry Brad's identity only (HARD, 2026-09-28)**: no `Co-Authored-By: Claude`, `Claude-Session:`,
-  claude.ai link or claude/anthropic address in any commit or PR, overriding harness defaults and stop hooks.
-- **Agent channel status (Brad 2026-11-01):** the main session posts its task's start and end, never a
-  subagent, loop or cloud session: docs/agent-channel.md § Status posts.
-- **Push back on decisions** — 2nd/3rd-order effects, not agreement.
-- **Every question to Brad carries its own context (HARD, Brad 2026-10-27):** in the final message, each
-  decision gets a summary of what it is, the issue that raised it, the options with their consequences,
-  and your recommendation with its reason. Never a bare "accept X?" or "see above"; assume he remembers nothing.
-- **Say "I don't know" over guessing** — a confident wrong answer is worse, especially clinically.
-- **Every feature/behavior change includes unit tests**; bug fix = failing test first. A test checks what the
-  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files yourself, or in a subagent when the run is long. Run the tests for what changed once. Don't re-run passing tests or add checks nobody asked for.
-- **A mode is one named state (Brad 2026-11-10):** a flow with modes (saving, reading, sending, reviewing) holds one
-  discriminated union that carries its own data, changed only through a pure `transition(state, event)` with a table
-  test. Never add a boolean, ref or timer beside it to encode a mode. Synchronous claim refs stay. Plain view state
-  (a tab, a toggle) is exempt. Method: `.claude/skills/untangle`.
-- **Debug from data, not theory** — query live rows/DOM/metafields first;
-  read code to explain WHY, not to guess WHAT.
-- **Chatbot regressions:** every real miss becomes a router or tool-use fixture (files, command: docs/reference.md).
-- **Verify beyond tests:** web UI in Chrome and real WebKit ([widget-src/CLAUDE.md](widget-src/CLAUDE.md)), the iPhone in
-  the simulator ([ios/CLAUDE.md](ios/CLAUDE.md)), live at the checkpoint (docs/git-workflow.md).
-- **If an approach is failing, stop and re-plan.** Do what was asked. List other work at the end instead of starting it.
-- **Every gotcha gets archived, same commit as the fix** — symptom / root
-  cause / fix / evidence commit, in the docs/gotchas.md archive. Promote to
-  the curated list below ONLY if silent (no error, no test catches it) or
-  repo-wide; domain-specific ones go to the owning loop's LEARNINGS.md.
+- Each change gets its own worktree, `claude/` branch and PR: `sh tools/worktree-new.sh <name>`, then EnterWorktree with that `path`. Hooks refuse edits to the
+  main checkout and unsafe pushes; they cannot see shell writes there, so don't make them.
+- A PR merges when CI is green on its exact head sha, its review is done, clinical citations are checked, and the owner has given the word on that sha. Merge by
+  hand with `sh tools/merge-gated.sh <pr> <full sha>`, or let auto-ship take a PR labelled `auto-ship`. Merge main in first only when docs/git-workflow.md step
+  4 says to. Contributor PRs merge only from Brad's sessions, in batches, with `hold` on. The simulator run, Deploy and live checks wait for the checkpoint;
+  only a PR that changes how the iPhone app and engine exchange values needs its simulator run before merge.
+- Whoever opens a PR merges or closes it before ending, or names it in the final report. Abandoned work found in the main checkout goes in its own PR, "Swept,
+  unreviewed: <what>", naming any failing test.
+- Commits and PRs carry Brad's identity only: no `Co-Authored-By: Claude`, `Claude-Session:`, claude.ai link or claude/anthropic address. This overrides any
+  harness default or stop hook, and no check catches a slip.
+- Run the test files you touched (`npx vitest run <files>`), once, then push. CI runs the rest; a hook refuses broad runs here and names the override.
+- Every behaviour change has a unit test of what the caller sees. If it would pass with every function returning nothing, throw it out. A real chatbot miss
+  becomes a router or tool-use fixture (docs/reference.md).
+- Look at UI changes in Chrome and real WebKit, or the simulator. Debug from data: live rows, the DOM or metafields first, then the code for the why.
+- A mode is one named state: one discriminated union, changed only by a pure `transition(state, event)` with a table test, never a boolean, ref or timer beside
+  it, because they drift apart. Synchronous claim refs and plain view state are exempt (`.claude/skills/untangle`).
+- When a change orphans code, delete it in the same commit, with the call-site evidence. Reuse a helper before writing one. Never shrink
+  code by cutting tests or adding layers.
+- Comments: match the surrounding code, and comment only what the code cannot show: a clinical source (year, DOI) and whose rule it is (Dr Brad's or the
+  guideline's), a privacy or security reason, a limit no type or test can hold, an outside platform's quirk, a unit, a lint, compiler or licence line. Agents
+  copy comments and trust them after they go stale, so never restate the code, tell its history or excuse a hack: fix the hack. Loops leave comments alone.
+- Tests in `scripts/` hold the file budgets and the `any` count. Aim for production files of 300 to 500 lines, split by what changes together.
+- Record each gotcha in `docs/gotchas/` in the commit that fixes it, or in the owning loop's LEARNINGS.md. Only a silent or repo-wide one earns a line below.
 
-## Who Does the Work, and Who Checks It (Brad 2026-12-23)
+## Working with Brad
 
-- **The main session (newest Opus) orchestrates.** It plans, briefs, reads every diff, commits, and keeps the calls on
-  clinical logic, merge and FHIR shapes, security and synthesis. It makes small edits itself.
-- **Astra and Neon build by default,** because Brad has spare credits there and Claude's are the scarce ones. Use an Opus
-  subagent where the work needs the simulator, a Swift compile loop or this session's context. Astra and Neon never
-  commit or push. Commands: skill `codex-review`. Any builder, tester or bug investigator gets "Follow
-  docs/delegated-work.md" in its brief, and Astra and Neon also get the folder's own CLAUDE.md by path (they do not
-  load it themselves).
-- **A new feature, record shape or privacy change starts as a written plan,** and Astra reviews the plan before anyone
-  builds. When the design is hard to reverse or has no clear winner, ask `helper` (Fable, read-only) to weigh in too.
-- **`helper` also breaks a deadlock:** a fix fails twice, a review still refutes it after the re-check, or you are unsure
-  of a clinical, merge, FHIR or security call. Send evidence (failing output, diff, paths), not your theory.
-- **Nobody reviews their own work.** A clinical, record save, merge, FHIR, security, privacy or agent-contract change,
-  even one line, gets a fresh `adversary` plus Neon before it is committed; so does each checkpoint. If Neon built it,
-  Astra takes Neon's place throughout. The `adversary` is always a fresh Opus, whoever built it. Hooks, guards and merge
-  or ship tooling count as agent contract; other tooling gets the `adversary` alone. Only outside those classes do docs
-  sweeps and one-liners need none. Every class, UI included: docs/git-workflow.md § Reviews. `/simplify` reviewers are
-  separate Opus subagents. Never set `CLAUDE_CODE_SUBAGENT_MODEL` or give `adversary` a per-call model.
-- **Rounds are capped:** one by class, one re-check of the fix, then `helper`, then Brad (docs/review-format.md). An
-  incomplete review is never a pass, except when the tool says the plan limit is used up: say so and rely on a fresh
-  `adversary`.
-- Neon and Astra run only on Brad's Mac, on his subscriptions, never an API key. Loops, cloud sessions and CI never run
-  or wait on them; there the fresh `adversary` is the whole review (US-40).
+- Do what was asked. List other work at the end instead of starting it. If an approach is failing, stop and re-plan.
+- Push back when you see a second-order effect he may not. Say "I don't know" rather than guess: a confident wrong answer can hurt someone.
+- Assume he remembers nothing. Each question in your final message says what the decision is, what raised it, the options and their consequences, and what you
+  recommend and why.
+- Write simply (Zinsser): short sentences, active voice, concrete words. Prose for an audience also follows [docs/writing-style.md](docs/writing-style.md).
+- Docs are Markdown and structured records are CSV. Build an Artifact with `node tools/md-artifact.mjs <file.md>` and republish it to its `artifact:` URL; never
+  hand-edit one or write a new HTML doc.
+- The main session posts its task's start and end to the agent channel; nobody else does. Security work waits until its fix is live (docs/agent-channel.md).
 
-## Dangerous Gotchas (curated — full archive in docs/gotchas.md)
+## Who builds and who reviews
 
-- **NEVER `shopify app dev`** (dev preview overrides production; fix:
-  `npx shopify app dev clean`). **NEVER DROP TABLE on Supabase** (PostgREST
-  caches OIDs). **`CREATE TABLE IF NOT EXISTS` is a no-op on existing tables**:
-  add every new column with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (bit us
-  on `lab_values.status`).
-- **PostgREST `.update().select()` returns `[]` after a self-mutating WHERE**
-  (CAS) though the UPDATE committed — drop the `.select()`, verify with a
-  separate SELECT. Silently broke both crons for weeks (`tryAcquireCronLock`).
-- **Server code deep-imports health-core** (`../../packages/health-core/src/…`),
-  NEVER `@roadmap/health-core` — no workspace symlink in the Fly Docker build;
-  only breaks at deploy.
-- **Shopify's `appProxy` check verifies the LAST copy of a repeated query key; `searchParams.get` reads the FIRST.** Read
-  `logged_in_customer_id` only through `getCustomerId` (our verifier refuses repeated Shopify params); never echo a signed query.
-- **Lab-import auto-retries server-side** (docs/gotchas.md): never add a client retry, on the web or the iPhone.
-- **react-router 7 exports resolve everything to dist/development** (seen from 7.17) — a
-  `generateBundle` guard (`vite.config.ts`) FAILS THE BUILD if a dep escapes: add it to
-  `ssr.noExternal`, never allow-list. Sentry dev frames from
-  `react-router-serve` are expected residue (saga: docs/gotchas.md).
-- **Fly:** deploy from repo root; suspension needs `fly machine start`; "No
-  access token" ≠ expired (pass `FLY_API_TOKEN` from `~/.fly/config.yml`,
-  never `fly auth login`); canary-deploy anything regenerating package-lock.
-  Shopify Dashboard is read-only: config via toml + deploy.
-- **Without the `write_app_proxy` scope the app proxy answers a silent 404** (all scopes: docs/gotchas.md).
+- The main session plans, reads every diff, commits, makes small edits, and keeps the calls on clinical logic, merge and FHIR shapes, security and synthesis.
+- Delegate when work is parallel, long or would flood your context. Prefer Astra or Neon then, because Brad has spare credits there; use an Opus subagent when
+  the work needs the simulator, a Swift compile loop or this session's context. Astra and Neon never commit or push. Commands: skill `codex-review`. A
+  builder's, tester's or investigator's brief says "Follow docs/delegated-work.md"; give Astra and Neon the folder's CLAUDE.md path too, since they don't load
+  it.
+- A new feature, record shape or privacy change starts as a written plan, which Astra reviews before anyone builds.
+- Nobody reviews their own work. A clinical, record save, merge, FHIR, security, privacy or agent-contract change, even one line, gets a fresh `adversary` plus
+  Neon on its pushed sha before it merges, and so does each checkpoint. Neon also reads the final head of a record save or merge change. Hooks, guards and merge
+  or ship tooling count as agent contract. If Neon built it, Astra takes Neon's place. Other tooling gets the `adversary` alone. Docs and one-line fixes outside
+  those classes need none. UI: docs/git-workflow.md § Reviews.
+- One review, one re-check of the fix, then `helper`, then Brad (docs/review-format.md, with its exceptions). An incomplete review is not a pass; if a plan
+  limit caused it, say so and rely on the fresh `adversary`.
+- Ask `helper` too when a design is hard to reverse or has no clear winner, when a fix fails twice, or when you are unsure of a clinical, merge, FHIR or
+  security call. Send it evidence, not your theory.
+- The `adversary` and the `/simplify` reviewers are fresh Opus agents, so never set `CLAUDE_CODE_SUBAGENT_MODEL` or give `adversary` a per-call model. Neon and
+  Astra run only on Brad's Mac, on his subscriptions, never an API key. Loops, cloud sessions and CI never wait on them: there the `adversary` is it.
+
+## Deploy & Environment Variables
+
+- CI deploys (`.github/workflows/deploy.yml`), and refuses a commit whose CI is not green. No person approves the run, so what you dispatch goes live. Secrets
+  live only in GitHub's `production` environment.
+- Brad's standing permission: the main session may run `gh workflow run deploy.yml` once per batch of merges, at the checkpoint, when CI is green and the
+  reviews are done. Then report the sha, the result and the live checks to him.
+- Deploys and live writes run merged code only. `fly deploy` ships the working tree, so commit first; run it from the repo root. Canary any package-lock change.
+
+## Gotchas that fail silently
+
+- Adding a screening type: follow docs/reference.md § Adding New Screening Types from the start. A missed step loses the person's answer with no error.
+- Never run `shopify app dev`: its preview overrides production (undo: `npx shopify app dev clean`). The Shopify Dashboard is read-only for us; config goes
+  through toml and a deploy. Without the `write_app_proxy` scope the proxy answers a bare 404.
+- Never drop a Supabase table: PostgREST caches its OID. `CREATE TABLE IF NOT EXISTS` does nothing to an existing table, so add each new column with `ALTER
+  TABLE ... ADD COLUMN IF NOT EXISTS`.
+- PostgREST `.update().select()` returns `[]` when the update changes its own WHERE, though it committed. Drop the `.select()` and check with a separate SELECT.
+- Lab import already retries on the server. Never add a client retry, on the web or the iPhone: the counts multiply.
+- If the build refuses an escaped react-router dependency, add it to `ssr.noExternal`. Never use the allow-list the error message also offers.

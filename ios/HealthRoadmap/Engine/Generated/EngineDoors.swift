@@ -215,10 +215,17 @@ extension HealthEngine {
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil) throws -> ScreenAnswer {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil, includeLayout: Bool? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
-        if let market { arguments.append(market) }
+        if let market {
+            while arguments.count < 5 { arguments.append(undefinedArgument) }
+            arguments.append(market)
+        }
+        if let includeLayout {
+            while arguments.count < 6 { arguments.append(undefinedArgument) }
+            arguments.append(includeLayout)
+        }
         return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 

@@ -6,7 +6,6 @@ struct BigNumberField<Focus: Hashable>: View {
     var unit: String?
     var kind: TypedNumber = .value
     let focus: FocusState<Focus>.Binding
-    /// The focus value for this box.
     let field: Focus
     /// What VoiceOver reads.
     let label: String

@@ -16,7 +16,6 @@ export interface SuggestionContext {
   readonly screenings?: DeepReadonly<ScreeningInputs>;
   /** Screening due dates are measured against this time. */
   readonly now: Date;
-  /** Effective unit system for a metric (per-field override or global default). */
   readonly us: (metric: MetricType) => UnitSystem;
   /** A result printed as a limit shows its bound. */
   readonly shown: (field: LimitField, metric: MetricType, value: number) => string;

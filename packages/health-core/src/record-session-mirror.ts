@@ -51,7 +51,6 @@ export function mirrorNowSession(s: RecordSession, mirror: DeviceMirror): void {
     mirror.pending.set();
     s.deviceCopySeen = mirror.sync.writeSync(ROADMAP_FILE_NAME, merged, version).version;
   } catch (error) {
-    // Only the async save is left.
     reportDeparture(s, error);
   }
 }

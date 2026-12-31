@@ -1,4 +1,4 @@
-// US-78. Provider versions and review choices stay separate from plan answers.
+// Provider versions and review choices stay separate from plan answers.
 type Coding = { system: string | null, code: string | null, display: string | null };
 type Detail = { path: string, value: string | number | boolean };
 

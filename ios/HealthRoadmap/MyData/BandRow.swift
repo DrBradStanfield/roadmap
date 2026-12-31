@@ -8,7 +8,6 @@ enum BandRow: Equatable {
     /// Half the gap between two cards: each card brings its own half.
     static let halfGap: CGFloat = 6
 
-    /// A card row's part, from its place in the card.
     init(_ index: Int, of count: Int) {
         self = switch (index == 0, index >= count - 1) {
         case (true, true): .whole
@@ -115,7 +114,6 @@ struct BandNote<Words: View>: View {
     }
 }
 
-/// A card's last row, which adds to it.
 struct AddRow: View {
     @ScaledMetric(relativeTo: .title2) private var side: CGFloat = 44
     let title: String

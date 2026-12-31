@@ -340,6 +340,9 @@ export const BP_THRESHOLDS = {
   crisisDia: 120,
 } as const;
 
+// The crisis card and the order of a day's values both ask this.
+export const isBpCrisis = (sys: number, dia: number): boolean => sys >= BP_THRESHOLDS.crisisSys || dia >= BP_THRESHOLDS.crisisDia;
+
 /** mL/min/1.73m² */
 export const EGFR_THRESHOLDS = {
   normal: 70,
@@ -348,6 +351,9 @@ export const EGFR_THRESHOLDS = {
   moderatelyDecreased: 30, // G3b, moderately to severely decreased
   severelyDecreased: 15, // G4
 } as const;
+
+/** mmol/L. Dr Brad's rule (2026-12-31): from here up the plan gives no potassium advice. */
+export const HIGH_POTASSIUM = 5.5;
 
 /** g/L */
 export const APOB_THRESHOLDS = {

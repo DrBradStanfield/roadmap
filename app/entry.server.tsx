@@ -15,8 +15,12 @@ import { chatDocs } from './lib/chat-system-prompt.server';
 
 // instrument.server.mjs initializes Sentry before this bundle to scrub PII/PHI before sending.
 
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully...');
+let stopping = false;
+// Fly sends SIGINT, then SIGTERM about 5 s later. Exiting 5 s after the SIGTERM leaves a request in progress all the time Fly gives.
+function shutDown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, shutting down gracefully...`);
   stopReminderV2Cron();
   stopTrendingCron();
   stopDiscordBot();
@@ -25,8 +29,10 @@ process.on('SIGTERM', () => {
   setTimeout(() => {
     console.log('Graceful shutdown complete');
     process.exit(0);
-  }, 5_000);
-});
+  }, signal === 'SIGINT' ? 10_000 : 5_000);
+}
+process.on('SIGINT', shutDown);
+process.on('SIGTERM', shutDown);
 
 // Load chat docs at startup so a missing file raises an error on deploy.
 chatDocs();

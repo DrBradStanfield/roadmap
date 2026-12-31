@@ -19,7 +19,7 @@ export type FailReason = 'unreadable' | 'bytesUnreadable' | 'zipUnreadable' | 'z
 export type RunRefusal = Extract<FailReason, 'dailyLimit' | 'noKey' | 'server'>;
 
 export type FileStatus =
-  | { s: 'unlisted' }                                      // a picked ZIP waiting for a list slot
+  | { s: 'unlisted' }
   | { s: 'listing' }
   | { s: 'waiting' }                                       // Waiting for a hash slot.
   | { s: 'hashing' }
@@ -30,7 +30,7 @@ export type FileStatus =
   | { s: 'ready'; attempt: number }                        // Pages held for a send slot.
   | { s: 'sending'; attempt: number }
   | { s: 'read'; extraction: UnifiedExtractionResult; choices: FileChoices }
-  | { s: 'failed'; reason: FailReason; attempt: number; detail?: FailDetail } // attempt counts sends tried.
+  | { s: 'failed'; reason: FailReason; attempt: number; detail?: FailDetail }
   | { s: 'stopped' };
 export type FileStage = FileStatus['s'];
 
@@ -56,7 +56,7 @@ export type RefusedCode =
 // The web sets reader once at upload start to word a failed read.
 export interface Pick { inbox?: { account: string; erase: string }; platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
 export type UploadState =
-  | { phase: 'choosing'; platform: UploadPlatform; reader?: UploadReader; run: number } // Last run number.
+  | { phase: 'choosing'; platform: UploadPlatform; reader?: UploadReader; run: number }
   | (Pick & { phase: 'consent' })
   | (Pick & { phase: 'open' })                                      // Reading and review at once.
   // reviewed is what the page would write when Save was pressed.
@@ -83,7 +83,7 @@ export type UploadEvent =
   | { type: 'convertFailed'; run: number; id: string; reason: 'unreadable' | 'timeout' }
   | { type: 'answered'; run: number; id: string; extraction: UnifiedExtractionResult; legacy: boolean; now: string } // legacy means legacyMatch said known.
   | { type: 'sendFailed'; run: number; id: string; failure: UploadFailure; detail?: FailDetail }
-  | { type: 'runRefused'; run: number; reason: RunRefusal } // Before any send.
+  | { type: 'runRefused'; run: number; reason: RunRefusal }
   | { type: 'retry'; id: string | 'all' }
   | { type: 'stop' }
   | { type: 'chose'; id: string; change: ChoiceChange; now: string }
@@ -92,7 +92,7 @@ export type UploadEvent =
   | { type: 'saved'; run: number; attempt: number; outcome: SaveOutcome }
   | { type: 'saveFailed'; run: number; attempt: number; message: string }
   | { type: 'close' }    // leaves only when nothing read would be lost
-  | { type: 'discard' }; // leaves, dropping what was read
+  | { type: 'discard' };
 
 // Answer with the effect's run. For forget, drop the held bytes and pages.
 export type UploadEffect =

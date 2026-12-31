@@ -7,7 +7,6 @@ export interface LibraryIndex {
   }>;
 }
 
-/** Every page by group, in the library's order: groups as LIBRARY_GROUPS lists them, pages as LIBRARY_PAGES does. */
 export function libraryIndex(): LibraryIndex {
   return {
     groups: LIBRARY_GROUPS.map((title) => ({
@@ -18,7 +17,6 @@ export function libraryIndex(): LibraryIndex {
   };
 }
 
-/** The page with `id`, whole; null for an id the library does not hold. */
 export function libraryPageOf(id: string) {
   return libraryPage(id) ?? null;
 }

@@ -47,6 +47,7 @@ export default defineConfig({
     // spawnSync-driven tool suites take 5-45 s when the full suite loads
     // every core, so the default 5 s would fail them by machine load alone.
     testTimeout: 60_000,
+    hookTimeout: 60_000,
     exclude: [
       "**/node_modules/**",
       "**/dist/**",

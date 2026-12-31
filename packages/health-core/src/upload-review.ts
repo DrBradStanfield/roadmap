@@ -17,11 +17,8 @@ export interface UploadReview {
     replacing: string[];
     // While the report needs a day, none of it saves.
     needsDay: boolean; needsTestDay: boolean; needsPreviousDay: boolean; needsColumnDay: boolean;
-    // Day by ref, null while it has none.
     days: Readonly<Record<string, string | null>>;
-    // Refs whose dated previous column is waiting for a valid pick.
     waits: string[];
-    /** The month an undated previous column printed (YYYY-MM), if any. */
     previousMonth: string | null;
   }>;
   classification: ImportClassification;

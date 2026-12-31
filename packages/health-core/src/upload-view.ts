@@ -30,7 +30,7 @@ export interface ValueRow {
   // held shows the existing reading for that day.
   value?: string; unit?: string; question?: string | null; unitNote?: string | null; day?: string | null; dayLine?: string | null;
   replace?: string | null; replaceLabel?: string | null; held?: string | null;
-  // Caption for a duplicate reading in this upload; this row is not saved and cannot replace.
+  // Duplicates cannot replace a reading or be saved separately.
   copy?: string | null;
   // During a save, only rows in the review snapshot qualify when one is present.
   saves: boolean;
@@ -48,13 +48,10 @@ export type UploadSection =
   | { kind: 'notSaved'; title: string; lines: string[]; footer: string };
 
 export interface UploadView {
-  // zip is the progress message for the active archive.
   progress: { done: number; total: number; line: string; zip: string | null } | null;
   summary: string;
   sections: UploadSection[];
-  // Show these rows only after Show all.
   sure: { line: string; showAll: string; rows: ValueRow[]; hide?: string } | null;
-  // day is YYYY-MM-DD or null when unknown.
   documents: {
     line: string; rows: Array<{ fileId: string; title: string; kind: string; date: string; dateKnown: boolean; kindKey?: DocumentType; day?: string | null }>;
     kinds?: Array<{ key: DocumentType; word: string }>; setDate?: string; removeDate?: string;

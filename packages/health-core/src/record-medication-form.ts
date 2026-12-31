@@ -45,8 +45,7 @@ export function recordMedicationForm(meds: MedicationInputs): FormSection[] {
 
 export type RecordMedicationSave = MedicationSave & { medicationKey: RecordDrugKey };
 
-/** Use a field key from recordMedicationForm. Picking a drug on the dose table selects its first dose.
- *  Save through saveRecordMedication to apply the escalation resets. */
+/** Save through saveRecordMedication so escalation answers reset. */
 export function recordMedicationWrite(meds: MedicationInputs, field: string, value: string): RecordMedicationSave | null {
   const save = (medicationKey: RecordDrugKey, drugName: string, doseValue: number | null = null, doseUnit: string | null = null): RecordMedicationSave =>
     ({ medicationKey, drugName, doseValue, doseUnit });

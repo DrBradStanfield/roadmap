@@ -7,7 +7,6 @@ import type { SaveRetry } from './save-retry-words';
 export const SAVE_RETRY_MS = 60_000;
 
 export interface LiveRefreshOptions {
-  // Re-read the record and merge it in.
   reread(): Promise<unknown>;
   // Check visibility at each decision. Never cache it.
   isVisible(): boolean;
@@ -18,7 +17,7 @@ type ReadState =
   | { kind: 'quiet' }
   | { kind: 'waiting'; wait: number; attempt: number }
   | { kind: 'reading'; attempt: number }
-  | { kind: 'owed' } // Still reading. One more read follows.
+  | { kind: 'owed' }
   | { kind: 'draining' }; // Hidden or stopped. The read still has to finish.
 type ReadEvent = { wait: number } | { remaining: number; retry?: boolean } | 'due' | 'clear' | 'discard';
 const quiet: ReadState = { kind: 'quiet' };
