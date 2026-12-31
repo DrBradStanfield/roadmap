@@ -1,6 +1,7 @@
 import * as z from './zod';
 import type { UnifiedExtractionResult, UnreadLabValue } from './lab-extraction';
-import { unreadValue } from './lab-extraction-parse';
+import { stoolTests, unreadValue, type StoolTest } from './lab-extraction-parse';
+import { readStoolTest } from './stool-test';
 import { ADDITIONAL, count, REFUSED, UPLOAD_EXTRACTION, VALUE } from './upload-schema';
 
 // A word this build does not know asks for a check. An unknown comparator still refuses the row: its limit would be saved as the result.
@@ -10,14 +11,31 @@ const bound = z.catch(ADDITIONAL.shape.referenceLow, null);
 const CORE_ROW = z.object({ ...VALUE.shape, confidence, displaySystem: z.catch(VALUE.shape.displaySystem, 'si'), unitGuessed: z.catch(VALUE.shape.unitGuessed, true) });
 const LAB_ROW = z.object({ ...ADDITIONAL.shape, confidence: z.optional(confidence), referenceLow: bound, referenceHigh: bound });
 
-// Null means missing, except a value's own day: without it the value would be saved on the report's day.
+// Null means missing, except a value's own day: without it the value would be saved on the report's day. An empty limit sign has no sign to lose, and nothing saves a summary.
+const missing = (key: string, v: unknown) => key !== 'recordedAt' && (v === null || (key === 'unitGuessed' && v === false) || (key === 'comparator' && v === '') || (key === 'summary' && typeof v !== 'string'));
 const filled = (blank: object, x: unknown): Record<string, unknown> | null =>
-  (typeof x === 'object' && x && !Array.isArray(x) ? { ...blank, ...Object.fromEntries(Object.entries(x).filter(([key, v]) => (v !== null && v !== false) || key === 'recordedAt')) } : null);
+  (typeof x === 'object' && x && !Array.isArray(x) ? { ...blank, ...Object.fromEntries(Object.entries(x).filter(([key, v]) => !missing(key, v))) } : null);
 
-/** The website's check. An older answer's missing fields are filled, and a row that cannot be read counts as dropped. Null refuses the file. */
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+/** A stool row the schema refuses. A positive stays positive. `previous: null` reads as unclear: for a result that is no text, and for a normal one unless each cell it rests on is text. */
+function stoolRow(raw: unknown, alone: boolean): StoolTest {
+  const r = Object(raw) as Record<string, unknown>;
+  const row = { name: text(r.name), result: text(r.result), unit: text(r.unit), flag: [r.flag].flat().filter((v) => typeof v === 'string').join(), range: String(r.range ?? ''), day: text(r.day), symptoms: r.symptoms ? 'yes' : '' };
+  if (r.previous) return { ...row, previous: r.previous === true || !alone || null };
+  const read = readStoolTest([{ ...row, previous: false }]);
+  const sure = r.previous === false && [r.name, r.unit, r.flag].every((v) => typeof v === 'string') && (typeof r.range === 'string' || !/\d/.test(row.result));
+  return { ...row, previous: typeof r.result === 'string' && r.previous !== null && read.kind === 'clear' && (read.result === 'abnormal' || sure) ? false : null };
+}
+
+/** The website's check. Null refuses the file. The schema drops the whole stool list for one bad row, so that list is read row by row. */
 export function webExtraction(raw: unknown): UnifiedExtractionResult | null {
-  const checked = UPLOAD_EXTRACTION.safeParse(raw);
-  if (checked.success) return checked.data;
+  const read = UPLOAD_EXTRACTION.safeParse(raw).data ?? readByRow(raw);
+  const rows = read && !read.stoolTests && (raw as { stoolTests?: unknown }).stoolTests;
+  return rows ? { ...read, stoolTests: [rows].flat().flatMap((row, _i, all) => stoolTests.parse([row]) ?? [stoolRow(row, all.length === 1)]) } : read;
+}
+
+/** An older answer's missing fields are filled, and a row that cannot be read counts as dropped. */
+function readByRow(raw: unknown): UnifiedExtractionResult | null {
   const x = filled({ reportDate: null, document: null, additionalValues: [] }, raw);
   if (!x) return null;
   const unread: UnreadLabValue[] = [];
@@ -31,7 +49,7 @@ export function webExtraction(raw: unknown): UnifiedExtractionResult | null {
     values: readable(CORE_ROW, { displayUnit: '' }, x.values),
     additionalValues: readable(LAB_ROW, { unit: '' }, x.additionalValues),
     refusedValues: readable(REFUSED, { unit: '', reason: '' }, x.refusedValues),
-    unrecognized: [],
+    unrecognized: Array.isArray(x.unrecognized) ? x.unrecognized.filter((v) => typeof v === 'string') : [],
     document: x.classification === 'lab_report' ? null : filled({ classification: x.classification, title: '', documentDate: null, contentMarkdown: '', metadata: {} }, x.document),
     unreadValues: [...(Array.isArray(x.unreadValues) ? x.unreadValues.map(unreadValue) : []), ...unread],
     droppedValueCount: (count.safeParse(Number(x.droppedValueCount)).data ?? 0) + unread.length,

@@ -8,6 +8,7 @@ import { parseUnifiedResult, toUnifiedResult } from '@roadmap/health-core/lab-ex
 import { inFlight, transition } from '@roadmap/health-core/upload-flow';
 import { reviewedWrites, uploadReview } from '@roadmap/health-core/upload-review';
 import { uploadSave } from '@roadmap/health-core/upload-save';
+import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import { drive } from '../testing/upload-driver';
 import type { HealthUploadAPI } from '../upload-entry';
 import { uploadScreens } from './upload-screens';
@@ -29,7 +30,7 @@ const lab = (over: object) => ({ ...REPORT, additionalValues: [SODIUM, { ...FERR
 const server = (raw: object) => toUnifiedResult(parseUnifiedResult({ classification: 'lab_report', reportDate: DAY, ...raw }), 'full');
 
 /** The upload of one file whose answer is `data`: its state, what the review lists and what Save writes. */
-async function uploaded(data: unknown) {
+async function uploaded(data: unknown, person?: ScreeningPerson) {
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ success: true, data }), { headers: { 'content-type': 'application/json' } }));
   const run = drive(upload, [new File(['x'], 'a.pdf')]);
   await vi.waitFor(() => expect(inFlight(run.state())).toBe(0));
@@ -37,16 +38,17 @@ async function uploaded(data: unknown) {
   const status = s.phase === 'open' ? s.files[0].status : undefined;
   if (status?.s !== 'read') return { status };
   run.outcome();
-  const { list, view } = uploadScreens({ uploadReview }, s, EMPTY, NOW, false, () => 'si');
-  const saving = transition(s, { type: 'saveStarted', reviewed: reviewedWrites(uploadReview(s, EMPTY, NOW)) }).state;
+  const { list, view, page } = uploadScreens({ uploadReview }, s, EMPTY, NOW, false, () => 'si', person);
+  const saving = transition(s, { type: 'saveStarted', reviewed: reviewedWrites(uploadReview(s, EMPTY, NOW)), reviewedFits: page.fits?.filter((row) => row.ready).map((row) => row.fileId) }).state;
   const io = { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {} };
-  const save = await uploadSave(saving, EMPTY, NOW, false, io);
+  const save = await uploadSave(saving, EMPTY, NOW, false, io, person);
   const file = save.ok ? save.commit(EMPTY).file : EMPTY;
   return {
     status, rows: list.rows.map((r) => `${r.label} ${r.shown.text} ${r.status.kind}`),
     notSaved: view.sections.flatMap((x) => (x.kind === 'notSaved' ? x.lines : [])),
     saved: [...file.measurements.map((r) => [r.metricType, r.value]), ...file.labValues.map((r) => [r.metricName, r.value])],
     documents: file.documents.filter((d) => d.type === 'clinic_letter').length,
+    fits: page.fits, screenings: file.screenings,
   };
 }
 const GOOD = [['ldl', 2.8], ['sodium', 139]];
@@ -88,6 +90,8 @@ describe('US-12 AC41: one odd row among good ones never costs the file', () => {
     ['a new unit system word', core({ displaySystem: 'other' }), 'HDL cholesterol 1.4 saves'],
     ['nulls for what is missing', core({ displayUnit: null, comparator: null, question: null, printedName: null, printedMonth: null, unitGuessed: false }), 'HDL cholesterol 1.4 saves'],
     ['a range that is no number', lab({ referenceLow: '30' }), 'Ferritin 80 saves'],
+    ['an empty limit sign', core({ comparator: '' }), 'HDL cholesterol 1.4 saves'],
+    ['the same on another test', lab({ comparator: '' }), 'Ferritin 80 saves'],
   ])('kept: %s', async (_name, answer, row) => {
     const got = await uploaded(answer);
     expect(got.rows).toContain(row);
@@ -106,9 +110,18 @@ describe('US-12 AC41: one odd row among good ones never costs the file', () => {
     ['no name', lab({ name: null }), '1 value could not be read'],
     ['no unit', lab({ unit: null }), 'Ferritin: no unit was printed'],
     ['no row at all', { ...REPORT, values: [LDL, null] }, '1 value could not be read'],
+    ...['displayUnit', 'recordedAt', 'printedMonth', 'question', 'printedName'].map((key): [string, object, string] => [`a core row whose ${key} is not text`, core({ [key]: 5 }), 'HDL cholesterol: could not be read']),
+    ...['unit', 'recordedAt', 'printedMonth', 'question', 'printedName'].map((key): [string, object, string] => [`another test whose ${key} is not text`, lab({ [key]: 5 }), 'Ferritin: could not be read']),
+    ['false for a unit', lab({ unit: false }), 'Ferritin: could not be read'],
+    ['a refused row with text for its value', { ...REPORT, refusedValues: [{ metric: 'creatinine', value: '3', unit: 'mg/mmol', reason: 'unit' }] }, 'Creatinine: could not be read'],
     ['a refused row with no unit', { ...REPORT, refusedValues: [{ metric: 'creatinine', value: 3, unit: null }] }, 'Creatinine: no unit was printed'],
   ])('named, not saved: %s', async (_name, answer, line) => {
     expect(await uploaded(answer)).toMatchObject({ notSaved: [line], saved: GOOD });
+  });
+
+  it('the names the server did not know stay, where they are text', async () => {
+    const { status } = await uploaded({ ...without(REPORT, 'document'), unrecognized: ['Odd test', 5, null] });
+    expect(status?.s === 'read' && status.extraction.unrecognized).toEqual(['Odd test']);
   });
 
   it('the server\'s own dropped rows stay counted beside it', async () => {
@@ -117,8 +130,88 @@ describe('US-12 AC41: one odd row among good ones never costs the file', () => {
   });
 });
 
+describe('US-12 AC41: a stool list with a row that does not fit is read row by row', () => {
+  const FIT = { name: 'FIT', result: 'Positive', unit: '', flag: '', range: '', day: DAY, symptoms: '', previous: false };
+  const NEGATIVE = { ...FIT, result: 'Negative' };
+  const POSITIVE_LINE = 'This FIT was positive. If you have not followed it up yet, talk to your doctor.';
+  const UNCLEAR = [expect.objectContaining({ line: expect.stringMatching(/^If it is a newer screening test .* was abnormal, talk to your doctor\.$/), printed: undefined, ready: false })];
+  /** What the review shows for these rows, the same whether or not the rest of the answer passes the schema. */
+  const shown = async (stoolTests: unknown, age?: number) => {
+    const [passing, older] = [await uploaded({ ...REPORT, stoolTests }, { age }), await uploaded({ ...without(REPORT, 'document'), stoolTests }, { age })];
+    expect(passing).toMatchObject({ saved: GOOD, notSaved: [] });
+    expect(older).toMatchObject({ saved: GOOD, notSaved: [], screenings: passing.screenings });
+    expect(Object.keys(passing.screenings ?? {}).length > Object.keys(EMPTY.screenings).length).toBe(!!passing.fits?.some((row) => row.ready));
+    const fits = passing.fits?.map((row) => ({ ...row, fileId: '' }));
+    expect(older.fits?.map((row) => ({ ...row, fileId: '' }))).toEqual(fits);
+    return fits;
+  };
+
+  it.each<[string, object]>([
+    ['a number for its range', { range: 10 }], ['a number for its day', { day: 20261101 }], ['a number for its unit', { unit: 5 }], ['no word on "previous"', { previous: undefined }],
+    ['no flag and a number for its range', { flag: null, range: 10 }], ['a number for its flag', { flag: 5 }],
+  ])('a positive with %s keeps its line at every age', async (_name, over) => {
+    for (const age of [undefined, 20, 34, 76]) expect(await shown([{ ...FIT, ...over }], age)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+    for (const age of [35, 60, 75]) expect(await shown([{ ...FIT, ...over }], age)).toEqual([expect.objectContaining({ printed: expect.stringMatching(/^Positive/) })]);
+  });
+
+  it('a high number is positive with a number for its range, or its flag in a list', async () => {
+    for (const over of [{ range: 10, flag: 'H' }, { range: '<10', flag: ['H'] }]) expect(await shown([{ ...FIT, result: '50', unit: 'ug/g', ...over }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+  });
+
+  it('a bad previous row does not hide the positive one', async () => {
+    for (const over of [{ range: 10 }, { result: 5 }, { previous: 'yes' }]) expect(await shown([FIT, { ...NEGATIVE, previous: true, ...over }], 34)).toEqual([expect.objectContaining({ line: POSITIVE_LINE })]);
+  });
+
+  it('a mark for symptoms still leaves the result to the person', async () => {
+    for (const symptoms of [1, true, ['x'], []]) {
+      expect(await shown([{ ...NEGATIVE, symptoms }], 60)).toEqual([expect.objectContaining({ ready: false, line: expect.stringContaining('ordered for symptoms') })]);
+    }
+  });
+
+  it('a negative word beside a bad range is read as today', async () => {
+    expect(await shown([{ ...NEGATIVE, range: 10 }], 60)).toEqual([expect.objectContaining({ printed: 'Negative', ready: true })]);
+  });
+
+  it('a day that is no text is asked for', async () => {
+    for (const day of [20261101, [DAY]]) expect(await shown([{ ...FIT, day }], 60)).toEqual([expect.objectContaining({ printed: 'Positive', day: null, ready: false })]);
+  });
+
+  it.each<[string, unknown]>([
+    ['a result that is a number', [{ ...FIT, result: 5 }]], ['a result that is missing', [{ ...FIT, result: undefined, range: 10 }]],
+    ['a flag alone, with a result that is a number', [{ ...FIT, result: 5, flag: 'Negative' }]],
+    ['a negative with no word on "previous"', [without(NEGATIVE, 'previous')]], ['a negative with a flag that is a number', [{ ...NEGATIVE, flag: 5 }]],
+    ['a negative with no unit and a bad day', [{ ...NEGATIVE, unit: null, day: 5 }]],
+    ['a number read against a range that is no text', [{ ...FIT, result: '5', unit: 'ug/g', range: 10 }]],
+    ['a word for "previous"', [{ ...FIT, previous: 'false' }]], ['null for "previous" and a bad range', [{ ...FIT, previous: null, range: 10 }]], ['a row that is text', ['FIT positive']],
+    ['two current rows', [NEGATIVE, { ...FIT, range: 10 }]],
+  ])('unclear, never normal: %s', async (_name, stoolTests) => {
+    expect(await shown(stoolTests, 60)).toEqual(UNCLEAR);
+  });
+
+  it('nothing is made up: no list, or another stool test', async () => {
+    for (const none of [undefined, null, [], [{ ...FIT, name: 'Calprotectin', result: 50 }]]) expect(await shown(none, 60)).toBeUndefined();
+  });
+});
+
+describe('US-12 AC41: a letter', () => {
+  it.each([5, null, ['x']])('is kept without a summary that is no text: %j', async (summary) => {
+    const got = await uploaded({ ...LETTER, document: { ...LETTER.document, summary } });
+    expect(got).toMatchObject({ documents: 1 });
+    expect(got.status?.s === 'read' && got.status.extraction.document).toEqual(LETTER.document);
+  });
+  it.each(['text', ['x']])('that is %j gives no document', async (document) => {
+    expect(await uploaded({ ...LETTER, document })).toMatchObject({ status: { s: 'read' }, documents: 0 });
+  });
+  it.each<[string, object]>([
+    ['a kind', { ...LETTER, document: { ...LETTER.document, classification: 5 } }], ['a text', { ...LETTER, document: { ...LETTER.document, contentMarkdown: 5 } }],
+    ['a report date', { ...LETTER, reportDate: 5 }], ['a title', { ...LETTER, document: { ...LETTER.document, title: 5 } }],
+  ])('with %s that is no text fails the file', async (_name, answer) => {
+    expect((await uploaded(answer)).status).toMatchObject({ s: 'failed', reason: 'server' });
+  });
+});
+
 describe('US-12 AC41: an answer that holds no report fails the file', () => {
-  it.each([['{}', {}], ['a list', []], ['no list of values', { ...REPORT, values: null }], ['a date that is no text', { ...REPORT, reportDate: 20261101 }]])('%s', async (_name, answer) => {
+  it.each([['{}', {}], ['a list', []], ['no list of values', { ...REPORT, values: null }], ['a date that is no text', { ...REPORT, reportDate: 20261101 }], ['false for its date', { ...REPORT, reportDate: false }]])('%s', async (_name, answer) => {
     expect((await uploaded(answer)).status).toMatchObject({ s: 'failed', reason: 'server' });
   });
 });
