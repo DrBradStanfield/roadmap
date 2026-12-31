@@ -305,12 +305,14 @@ export class FileAdapter implements StorageAdapter {
     return readdirSync(dirname(this.path)).filter((name) => name.startsWith(own) && kind.test(name.slice(own.length)));
   }
 
-  // Check every .bak- sibling with an object-valued meta. A missing erase epoch counts as zero.
+  // Rotation alone can leave erased data on disk forever. Check every .bak- sibling with an object-valued meta.
+  // A missing erase epoch counts as zero. One that cannot be removed does not keep the others.
   // Only a temp file last written before this write took the lock can have no writer.
   private pruneErased(body: object, lock: number): void {
     const epoch = epochOf(body);
     if (epoch <= 0) return;
     const locked = fstatSync(lock).mtimeMs;
+    let failed: unknown;
     for (const name of this.siblings(/^\.(bak-|tmp-[0-9a-f]{16}$)/)) {
       const file = join(dirname(this.path), name);
       const temp = name.startsWith('.tmp-', basename(this.path).length);
@@ -327,8 +329,14 @@ export class FileAdapter implements StorageAdapter {
       }
       if (typeof meta !== 'object' || meta === null) continue;
       const was = (meta as { eraseEpoch?: unknown }).eraseEpoch;
-      if ((typeof was === 'number' ? was : 0) < epoch) rmSync(file, { force: true });
+      if ((typeof was === 'number' ? was : 0) >= epoch) continue;
+      try {
+        rmSync(file, { force: true });
+      } catch (error) {
+        failed = error;
+      }
     }
+    if (failed) throw failed;
   }
 
   private tempPath(): string {
