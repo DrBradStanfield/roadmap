@@ -17,8 +17,13 @@ export type LeaveAsk =
 export type LeaveOutcome =
   /** On the phone. `copied` means the cloud record was merged down first. */
   | { kind: 'done'; copied: boolean }
-  /** `refused`: an erase or another Disconnect is running. `failed`: the provider file stayed. Nothing changed in either. */
-  | { kind: 'refused' | 'failed' }
+  /** An erase or another Disconnect is running. Nothing changed. */
+  | { kind: 'refused' }
+  /**
+   * The provider file stayed, so the phone is still connected and must open the record again: by now the session has
+   * closed, waiting edits were flushed and the cloud record may have been merged down.
+   */
+  | { kind: 'failed' }
   /** Still connected. A switch's copy down could not read the cloud. */
   | { kind: 'unreachable' }
   /** Still open. The erase is unsent over a failure that may pass. */

@@ -539,6 +539,16 @@
     {"held":"none","acknowledging":false,"close":"unreachable","forSwitch":false,"outcome":{"kind":"done","copied":false}},
     {"held":"none","acknowledging":false,"close":"unreachable","forSwitch":true,"outcome":{"kind":"unreachable"}},
     {"held":"none","acknowledging":false,"close":"later","forSwitch":false,"outcome":{"kind":"done","copied":false}},
-    {"held":"none","acknowledging":false,"close":"later","forSwitch":true,"outcome":{"kind":"unreachable"}}
+    {"held":"none","acknowledging":false,"close":"later","forSwitch":true,"outcome":{"kind":"unreachable"}},
+    {"held":"definite","acknowledging":true,"close":null,"forSwitch":false,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":null,"forSwitch":true,"outcome":{"kind":"unreachable"}},
+    {"held":"definite","acknowledging":true,"close":"none","forSwitch":false,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":"none","forSwitch":true,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":"closed","forSwitch":false,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":"closed","forSwitch":true,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":"unreachable","forSwitch":false,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":"unreachable","forSwitch":true,"outcome":{"kind":"unreachable"}},
+    {"held":"definite","acknowledging":true,"close":"later","forSwitch":false,"outcome":{"kind":"done","copied":false}},
+    {"held":"definite","acknowledging":true,"close":"later","forSwitch":true,"outcome":{"kind":"unreachable"}}
   ]
 }

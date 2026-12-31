@@ -73,7 +73,8 @@ const presses = Object.entries(STATES).flatMap(([state, from]) => ([p, q, null] 
 /** 'later' is a word from an engine newer than the app. */
 const words = [
   ...[...HELD, 'later'].flatMap((held) => [false, true].map((acknowledging) => ({ held, acknowledging, close: 'copied' as string | null }))),
-  ...[null, 'none', 'closed', 'unreachable', 'later'].map((close) => ({ held: 'none' as string | null, acknowledging: false, close })),
+  ...[{ held: 'none', acknowledging: false }, { held: 'definite', acknowledging: true }].flatMap((leave) =>
+    [null, 'none', 'closed', 'unreachable', 'later'].map((close) => ({ ...leave, close }))),
 ];
 const leaves = words.flatMap((row) => [false, true].map((forSwitch) => ({
   ...row, forSwitch, outcome: heldBack(row.held, row.acknowledging) ?? afterClose(row.close, forSwitch),

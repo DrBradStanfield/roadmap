@@ -7,8 +7,8 @@ final class CloudLeaveTableTests: XCTestCase, CloudFixtures {
     private typealias Ask = DisconnectAsk
     private typealias Row = [String: Any]
     /// Check the port against each changed row before updating these pins.
-    static let tableSHA256 = "0ef431ea1e3496ef71c0587e34ea0c3f45c0c364d0cb62464ffe32070a313a8b"
-    private let ported = (cases: 385, presses: 99, leaves: 38)
+    static let tableSHA256 = "a0f9c43dd6d0c2e0b89b60b197a80e5ae41042dd32d44b982fc91b5ac8b498c0"
+    private let ported = (cases: 385, presses: 99, leaves: 48)
 
     private enum Unknown: Error { case name(String), fields(String) }
 
