@@ -49,7 +49,7 @@ export const SCREENING_WORDS = {
 export const PHONE_WORDS = {
   place: 'On this phone only',
   placeDetail: 'Saved only on this phone and left out of its backups.',
-  notConfirmed: 'This phone could not confirm that this was saved. Try again.',
+  notConfirmed: 'This phone could not confirm that this was saved. Check it before you try again.',
 };
 
 /** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
