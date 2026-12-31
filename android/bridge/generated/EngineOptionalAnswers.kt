@@ -126,6 +126,7 @@ data class MedicationReviewResult(
 
 @Serializable
 data class OnboardingPlanAnswer(
+    val needsFlow: Boolean? = null,
     val supplied: kotlin.collections.List<OnboardingPlanPage>,
     val first: OnboardingPlanPage,
     val steps: kotlin.collections.List<OnboardingPlanStep>

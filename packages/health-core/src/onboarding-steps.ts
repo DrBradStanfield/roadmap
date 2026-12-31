@@ -25,12 +25,14 @@ export interface WebRecord {
 // weightDay is the newest weight’s local Gregorian day. onlyMissing applies after cloud connect.
 // With onlyMissing, the first page falls back to weight if nothing is missing.
 export interface PhonePlanAsk {
+  healthPage?: boolean;
   profile: PhoneProfile; hasWeight: boolean; weightDay: string | null; today: string;
   healthAsked: boolean; onlyMissing: boolean; fromHealth: PhoneQuestion[];
 }
 // supplied lists Apple Health answers still held, excluding stale weight.
 // Forward navigation skips these questions. Steps follow PHONE_STEPS order.
 export interface PhonePlan {
+  needsFlow?: boolean;
   supplied: PhoneQuestion[]; first: PhoneStep;
   steps: { step: PhoneStep; next: PhoneStep | null; previous: PhoneStep | null }[];
 }
@@ -65,12 +67,14 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
     case 'phone.supplied': return supplied(ask);
     case 'phone.birthFault': return birthFault(ask.birthYear, ask.birthMonth, ask.today);
     case 'phone.plan': {
-      const skip = supplied(ask);
+      const noHealth = ask.healthPage === false;
+      const skip = noHealth ? [] : supplied(ask);
       return {
         supplied: skip,
-        first: first(ask, skip),
+        ...(noHealth && { needsFlow: needsFlow(ask.profile) }),
+        first: first(noHealth ? { ...ask, healthAsked: true } : ask, skip),
         steps: PHONE_STEPS.map((step) => ({
-          step, next: next(step, ask.profile, ask.hasWeight, ask.onlyMissing, skip), previous: previous(step, ask.onlyMissing, skip),
+          step, next: next(step, ask.profile, ask.hasWeight, ask.onlyMissing, skip), previous: previous(step, noHealth || ask.onlyMissing, skip),
         })),
       };
     }

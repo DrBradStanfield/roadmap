@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "97d6939415fefa3788e1170fe27d7c19995d83d029912ae4b77636b5897776c6"
+    static let tableSHA256 = "46faf4d1528d3de070f4136e8fb30030301be585d6f01fb6e9cb6cd18d5303bd"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -101,6 +101,14 @@ final class SharedConstantsTableTests: XCTestCase {
         let line = " " + (try XCTUnwrap(table["chatDeleted"] as? String))
         XCTAssertTrue(EraseText.failed("Reason.", chatErased: true, cloudChatErased: false, provider: .dropbox).hasSuffix(line))
         XCTAssertTrue(EraseText.notWritten("Reason.", chatErased: true).hasSuffix(line))
+    }
+
+    func testEntryQuestions_US83_AC5() throws {
+        let words = try XCTUnwrap(try table()["questionWords"] as? [String: String])
+        for step in OnboardingStep.questions {
+            XCTAssertEqual(step.name, words[String(describing: step)])
+        }
+        for sex in ["female", "male"] { XCTAssertEqual(MyData.sexLabel(sex), words[sex]) }
     }
 
     func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {

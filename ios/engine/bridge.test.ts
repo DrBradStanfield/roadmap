@@ -33,9 +33,9 @@ const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'library.ts', 'inbox.ts', 'value-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts, inbox.ts or value-doors.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts, inbox.ts, value-doors.ts or typed-doors.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -117,6 +117,9 @@ describe('bridge contract (US-25 AC18)', () => {
       shape: { kind: 'string', values: [{ rowId: 'string', ids: ['string'], body: 'string' }], action: 'string', title: 'string',
         remove: 'string', keep: 'string', changed: 'string' },
     },
+    // US-83 AC5
+    typedEntryJson: { args: ['ask'], envelope: true, call: [JSON.stringify({ kind: 'add', text: '72', metric: 'weight', editing: false, day: '2026-10-20', epoch: 0, units: 'si', lpaUnit: 'nmol/L', choices: {} })], shape: { canSave: 'boolean', message: 'string?', editJson: 'string?' } },
+    onboardingAnswerJson: { args: ['ask'], envelope: true, call: [JSON.stringify({ step: 'sex', sex: 'male', saved: null })], shape: { canContinue: 'boolean', message: 'string?', editJson: 'string?' } },
     otherUnitJson: { args: ['metric', 'typed', 'unit'], call: ['ldl', '130', 'si'], shape: { unit: 'string', question: 'string', action: 'string' }, envelope: true },
     // With no cloud open every other request answers not-open; its answers are pinned in apple-health-days.test.ts.
     appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },

@@ -27,6 +27,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ENTRY_WORDS, QUESTION_WORDS } from './entry-words';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
 import { cutText, MAX_HISTORY_MESSAGES } from './chat-history';
@@ -83,6 +84,7 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
+    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
     chat: {
@@ -214,6 +216,15 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('Chat/ChatLimits.swift', /^\s*static let maxHistoryMessages = (\d+)$/m)[1]).toBe(String(table.chat.historyMessages));
       expect(match('Chat/ChatLimits.swift', /^\s*static let cutNotice = "(.*)"$/m)[1]).toBe(table.chat.cutNotice);
       expect(table.chat.cuts.map((c) => c.kept)).toEqual(['abc', 'abc', 'ab', 'ab', 'ab\u{1F600}', '', 'e', '']);
+    });
+
+    it('US-83 AC5 pins the entry sheets and questions to the Swift literals', () => {
+      const sheets = ['ValueEntrySheet', 'BloodPressureSheet'].map(name => swiftSource(name + '.swift')).join('\n')
+        .replace('\\(current) \\(unit)', '{value} {unit}').replace('\\(DayText.short($0.day))', '{day}');
+      const questions = ['OnboardingView', 'OnboardingPage', 'OnboardingSteps'].map(name => swiftSource('Onboarding/' + name + '.swift')).join('\n')
+        .replace('\\(index + 1) of \\(OnboardingStep.questions.count)', '{index} of {count}') + swiftSource('MyData.swift');
+      for (const word of Object.values(table.entryWords)) expect(sheets.includes('"' + word + '"'), word).toBe(true);
+      for (const word of Object.values(table.questionWords)) expect(questions.includes('"' + word + '"'), word).toBe(true);
     });
 
     it('US-03 AC14: BloodPressureSheet.pressureOrder is PRESSURE_ORDER', () => {
