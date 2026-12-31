@@ -42,7 +42,7 @@ export const isPageDrop = (event: PopStateEvent) => droppedEntries.has(event);
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>,
   sendSheet: Send, shownErase?: string) {
   const [view, send] = useReducer(transition, ROWS);
-  // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
+  // A chat reveal closes the value page; only a filled grid cell opens the table.
   const { revealing, reading, page: pageShown, table: tableShown } = shown(view, revealCell);
   const open = view.kind === 'rows' ? null : view;
   const level = depth(view);

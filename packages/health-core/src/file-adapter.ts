@@ -174,7 +174,7 @@ export class FileAdapter implements StorageAdapter {
       }
       this.replace(next, mode);
       version = stampOf(next);
-      // Trimmed only now: a replace that failed leaves every old copy in place.
+      // Trim only after replacement succeeds so a failure leaves every backup intact.
       if (!erasing) step('prune old backups', () => this.trim(this.lastBackup));
       step(ERASE_STEP, () => this.pruneErased(body));
     } finally {

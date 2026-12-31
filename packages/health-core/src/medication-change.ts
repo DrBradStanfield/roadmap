@@ -13,9 +13,7 @@ export interface ChatMedicationRow {
 export function chatMedicationChange(
   edit: ProposedMedicationEdit,
   saved: readonly ChatMedicationRow[],
-  // Every key the reply names.
   stated: ReadonlySet<string>,
-  // The form's unsaved row for this key.
   onForm?: { drugName: string; doseValue: number | null },
 ): { undo: ChatMedicationRow[]; reset: string | null } {
   const prior = saved.find(m => m.medicationKey === edit.medicationKey);

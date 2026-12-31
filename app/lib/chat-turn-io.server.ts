@@ -26,6 +26,10 @@ export function readClientHistory(value: unknown): Turn[] {
   return turns.slice(Math.max(0, turns.findIndex((t) => t.role === 'user')));
 }
 
+// The iPhone also ends a line at U+0085, U+2028 and U+2029, which JSON leaves as they are.
+export const jsonLine = (line: object): string =>
+  JSON.stringify(line).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 // The status is already sent when `run` fails, so the error goes in the final `done` line.
 // A disconnected reader must not stop the turn from finishing and persisting.
 export function streamTurn(run: (write: (line: object) => void) => Promise<void>): Response {
@@ -33,7 +37,7 @@ export function streamTurn(run: (write: (line: object) => void) => Promise<void>
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       const write = (line: object) => {
-        try { controller.enqueue(encoder.encode(JSON.stringify(line) + '\n')); } catch { }
+        try { controller.enqueue(encoder.encode(jsonLine(line) + '\n')); } catch { }
       };
       void run(write)
         .catch(() => {

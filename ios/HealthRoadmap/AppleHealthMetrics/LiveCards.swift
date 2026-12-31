@@ -6,7 +6,6 @@ import SwiftUI
 /// `LiveHealth` from the environment, so My health adds one line for each place.
 
 extension LiveMetric {
-    /// Its graph colour.
     var tint: Color { MetricChart.colors(for: paletteKey)[0] }
 }
 
@@ -24,13 +23,11 @@ extension SleepStage {
     }
 }
 
-/// The footer under the new cards (AC6, AC4; AC2 since Brad 2026-10-27).
+/// Footer for AC6, AC4 and AC2.
 enum LiveFooter {
     static let shownOnly = "From Apple Health. Kept on this iPhone only, so the cards show at once: not in your record or on the website."
-    /// Where Apple Health's settings for this app are (AC5c). iOS 18 moved Health under
-    /// Settings › Apps; the app runs from iOS 17. The iOS 27 path was checked on the simulator
-    /// 2026-11-01 (the app's own Settings page has no Health row); iOS 17's is Apple's known
-    /// layout, not seen on a simulator.
+    /// Health is under Settings on iOS 17 and Settings › Apps from iOS 18 (AC5c).
+    /// The app’s own Settings page has no Health row.
     static func healthPath(appsMenu: Bool) -> String {
         "Settings › \(appsMenu ? "Apps › " : "")Health › Data Access & Devices › \(HealthRecordsText.appName)"
     }
@@ -41,7 +38,7 @@ enum LiveFooter {
     static var access: String { "To change what \(HealthRecordsText.appName) can read: \(healthPath)." }
     /// The settings sheet's line on the cards: kept on this iPhone, and where to change access.
     static var cards: String { "\(shownOnly) \(access)" }
-    /// The line under the Open Settings button: these are Apple Health's settings, and where (AC5c, Brad 2026-11-01).
+    /// Point to Apple Health’s settings (AC5c).
     static var healthSettings: String { "The Apple Health settings for this app are in \(healthPath)." }
 }
 
@@ -102,14 +99,8 @@ enum LiveShown: Equatable {
     /// The metrics with a reading, in order.
     case cards([LiveMetric])
 
-    /// The place that keeps the reconnect row shows the Turn On row until Apple's sheet is done
-    /// (AC4, AC5), only to a person who connected Apple Health: otherwise the settings sheet's
-    /// Apple Health row is the way in. After it, the cards with a reading. With none anywhere,
-    /// after a "Don't Allow" or with an empty Health (iOS cannot tell them apart), it shows one
-    /// calm Open Settings row, never an error or a greyed line (AC5b, Brad 2026-10-25). A place
-    /// with none of its own metrics shows nothing, so its heading hides (US-73 AC2). Nothing
-    /// while the answer is unknown or unread: granted with no read landed shows nothing, never
-    /// Open Settings (AC5d).
+    /// iOS cannot distinguish refusal from empty Health. Offer Settings once after a confirmed empty read, never while unknown (AC5b, AC5d).
+    /// Only connected users get the Turn On row here (AC4, AC5). Hide sections with no applicable metrics (US-73 AC2).
     static func shown(_ metrics: [LiveMetric], connected: Bool, access: LiveAccess, keepsReconnect: Bool) -> LiveShown {
         switch access {
         case .needsAccess: return keepsReconnect && connected ? .turnOn : .nothing
@@ -133,12 +124,10 @@ enum LiveShown: Equatable {
 /// The Turn On and Open Settings button's words and action (AC5, AC5b, AC5c), which `HealthConnectCard` draws.
 /// Either runs the app's one Health connect while iOS would still show the sheet, else opens Settings.
 @MainActor enum LiveReconnectRow {
-    /// The button's words. iOS asks only once, so after the sheet the button almost always
-    /// opens Settings, and says so (AC5c, Brad 2026-11-01: "Reconnect" reconnected nothing).
-    /// While the sheet would still show (a stale answer), the same tap shows it instead.
+    /// iOS asks once, so later taps usually open Settings (AC5c).
+    /// If the sheet is still due despite a stale answer, the same tap shows it.
     static func title(turnOn: Bool) -> String { turnOn ? "Turn On" : "Open Settings" }
 
-    /// What the button does: the one connect, or Settings.
     enum Action { case connect, settings }
 
     /// Turn On acts on the known answer (the sheet is due). Open Settings checks afresh, since

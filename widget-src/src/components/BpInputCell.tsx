@@ -19,7 +19,6 @@ export function BpInputCell({
   onEnter: () => void;
   /** 2nd-from-right column highlight. */
   pinned?: boolean;
-  /** Style as an empty-slot backfill cell. */
   backfill?: boolean;
   /** Flash the filled BP cell on chatbot prefill. */
   active?: boolean;

@@ -9,6 +9,151 @@ struct DocumentFile: Decodable, Hashable, Sendable {
     var previewName: String?
 }
 
+struct HealthLayout: Decodable, Equatable, Sendable {
+    let topics: [HealthLayoutTopic]
+    let shortcuts: [String]
+    var notice: HealthLayoutNotice?
+    let disclaimer: String
+    var fdaLine: String?
+}
+
+struct HealthLayoutGroup: Decodable, Equatable, Sendable {
+    var heading: String?
+    var badge: String?
+    let lines: [HealthLayoutLine]
+    var foot: String?
+}
+
+enum HealthLayoutLine: Codable, Equatable, Hashable, Sendable {
+    case row(id: String, target: String? = nil)
+    case derived(id: String, opens: String, label: String? = nil, target: String? = nil)
+    case suggestion(id: String, question: String? = nil)
+    case screening(id: String, title: String, summary: String? = nil, due: String? = nil, line: String? = nil, suggestions: [String], row: String? = nil, add: String? = nil)
+    case question(id: String)
+    case medicine(id: String, add: String? = nil)
+    case supplement(id: String, source: String, heading: String? = nil, day: String? = nil, addDose: String? = nil)
+    case stopped(id: String, heading: String? = nil, day: String, action: String, addDose: String? = nil)
+    case action(id: String, label: String)
+    case slot(id: String)
+    /// A case this build does not list (a later engine added it), by its tag.
+    case unknown(String)
+
+    private enum Key: String, CodingKey {
+        case kind, id, target, opens, label, question, title, summary, due, line, suggestions, row, add, source, heading, day, addDose, action
+    }
+
+    init(from decoder: Decoder) throws {
+        let json = try decoder.container(keyedBy: Key.self)
+        switch try json.decode(String.self, forKey: .kind) {
+        case "row":
+            self = try .row(id: json.decode(String.self, forKey: .id), target: json.decodeIfPresent(String.self, forKey: .target))
+        case "derived":
+            self = try .derived(id: json.decode(String.self, forKey: .id), opens: json.decode(String.self, forKey: .opens), label: json.decodeIfPresent(String.self, forKey: .label), target: json.decodeIfPresent(String.self, forKey: .target))
+        case "suggestion":
+            self = try .suggestion(id: json.decode(String.self, forKey: .id), question: json.decodeIfPresent(String.self, forKey: .question))
+        case "screening":
+            self = try .screening(id: json.decode(String.self, forKey: .id), title: json.decode(String.self, forKey: .title), summary: json.decodeIfPresent(String.self, forKey: .summary), due: json.decodeIfPresent(String.self, forKey: .due), line: json.decodeIfPresent(String.self, forKey: .line), suggestions: json.decode([String].self, forKey: .suggestions), row: json.decodeIfPresent(String.self, forKey: .row), add: json.decodeIfPresent(String.self, forKey: .add))
+        case "question":
+            self = try .question(id: json.decode(String.self, forKey: .id))
+        case "medicine":
+            self = try .medicine(id: json.decode(String.self, forKey: .id), add: json.decodeIfPresent(String.self, forKey: .add))
+        case "supplement":
+            self = try .supplement(id: json.decode(String.self, forKey: .id), source: json.decode(String.self, forKey: .source), heading: json.decodeIfPresent(String.self, forKey: .heading), day: json.decodeIfPresent(String.self, forKey: .day), addDose: json.decodeIfPresent(String.self, forKey: .addDose))
+        case "stopped":
+            self = try .stopped(id: json.decode(String.self, forKey: .id), heading: json.decodeIfPresent(String.self, forKey: .heading), day: json.decode(String.self, forKey: .day), action: json.decode(String.self, forKey: .action), addDose: json.decodeIfPresent(String.self, forKey: .addDose))
+        case "action":
+            self = try .action(id: json.decode(String.self, forKey: .id), label: json.decode(String.self, forKey: .label))
+        case "slot":
+            self = try .slot(id: json.decode(String.self, forKey: .id))
+        case let tag:
+            self = .unknown(tag)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.container(keyedBy: Key.self)
+        switch self {
+        case .row(let id, let target):
+            try json.encode("row", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(target, forKey: .target)
+        case .derived(let id, let opens, let label, let target):
+            try json.encode("derived", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(opens, forKey: .opens)
+            try json.encode(label, forKey: .label)
+            try json.encode(target, forKey: .target)
+        case .suggestion(let id, let question):
+            try json.encode("suggestion", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(question, forKey: .question)
+        case .screening(let id, let title, let summary, let due, let line, let suggestions, let row, let add):
+            try json.encode("screening", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(title, forKey: .title)
+            try json.encode(summary, forKey: .summary)
+            try json.encode(due, forKey: .due)
+            try json.encode(line, forKey: .line)
+            try json.encode(suggestions, forKey: .suggestions)
+            try json.encode(row, forKey: .row)
+            try json.encode(add, forKey: .add)
+        case .question(let id):
+            try json.encode("question", forKey: .kind)
+            try json.encode(id, forKey: .id)
+        case .medicine(let id, let add):
+            try json.encode("medicine", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(add, forKey: .add)
+        case .supplement(let id, let source, let heading, let day, let addDose):
+            try json.encode("supplement", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(source, forKey: .source)
+            try json.encode(heading, forKey: .heading)
+            try json.encode(day, forKey: .day)
+            try json.encode(addDose, forKey: .addDose)
+        case .stopped(let id, let heading, let day, let action, let addDose):
+            try json.encode("stopped", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(heading, forKey: .heading)
+            try json.encode(day, forKey: .day)
+            try json.encode(action, forKey: .action)
+            try json.encode(addDose, forKey: .addDose)
+        case .action(let id, let label):
+            try json.encode("action", forKey: .kind)
+            try json.encode(id, forKey: .id)
+            try json.encode(label, forKey: .label)
+        case .slot(let id):
+            try json.encode("slot", forKey: .kind)
+            try json.encode(id, forKey: .id)
+        case .unknown(let tag):
+            try json.encode(tag, forKey: .kind)
+        }
+    }
+}
+
+struct HealthLayoutNotice: Decodable, Equatable, Sendable {
+    let title: String
+    let text: String
+    var action: String?
+}
+
+struct HealthLayoutTopic: Decodable, Equatable, Sendable {
+    let id: String
+    let groups: [HealthLayoutGroup]
+}
+
+struct PhonePlanRows: Decodable, Equatable, Sendable {
+    var weightTarget: String?
+    let cholesterol: [String]
+    var nonHdlOpens: String?
+    var egfrOpens: String?
+    var egfrHides: String?
+    var egfrOnPage: Lenient<String>?
+    let tilePages: [String: [String]]
+    var listsPsa: Lenient<Bool>?
+    var offersPsa: Lenient<Bool>?
+}
+
 enum ShelfBlock: Codable, Equatable, Hashable, Sendable {
     case heading(level: Int, text: String)
     case paragraph(text: String)

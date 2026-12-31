@@ -40,7 +40,7 @@ function subscribe(onChange: () => void): () => void {
 
 function chooseLpaUnit(unit: LpaUnit, from: LpaUnit): void {
   if (unit !== from) trackProductEvent('lpa_unit_selected', { unit, from }); // the labels, never a value
-  setLpaUnit(unit, getShownErase()); // Use the erase shown at the choice.
+  setLpaUnit(unit, getShownErase());
   for (const onChange of listeners) onChange();
 }
 

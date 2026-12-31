@@ -21,7 +21,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineDocuments.swift': answerFile('documents'),
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
-    'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
+    'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest') + doorsSwift(TYPED_DOORS),
     'HealthRoadmap/Engine/Generated/EngineAppleHealthDays.swift': answerFile('appleHealthDays'),
     'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + doorsSwift(LIBRARY_DOORS),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
@@ -50,7 +50,6 @@ export const contractSchemaJson = () => groupedJson(contractSchema());
 export const contractHash = () => createHash('sha256').update(contractSchemaJson()).digest('hex').slice(0, 16);
 export const bridgeId = () => createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16);
 
-// --- Swift -----------------------------------------------------------------------------------
 
 const HEADER = `// Generated from ios/engine/contract.ts by \`npx tsx ios/scripts/gen-contract.ts\`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
@@ -149,12 +148,12 @@ export function typeGroup(schema: Schema) {
   const core = reached(['EngineEdit', 'EngineFailure', 'EditOutcome', 'UnitConversion'], schema.types);
   const screen = reached(['ScreenAnswer'], schema.types);
   const optional = optionalOnly(schema);
-  const move = reached(['MoveTestAnswer', 'RemoveValueAnswer', 'OtherUnitOffer'], schema.types);
+  const move = reached(['MoveTestAnswer', 'RemoveValueAnswer', 'OtherUnitOffer', 'TypedEntryResult', 'OnboardingAnswerResult'], schema.types);
   const days = reached(['AppleHealthDaysAnswer'], schema.types);
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
-  const documents = reached(['ShelfDocuments', 'TopicLabel'], schema.types);
+  const documents = reached(['ShelfDocuments', 'TopicLabel', 'PhonePlanRows', 'HealthLayout'], schema.types);
   const figures = reached(['CardFigure'], schema.types);
   // US-06 AC36, US-79 AC29a: the supplement and medicine sheets' answers in a file of their own, so the optional answers stay under the size cap.
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave'], schema.types);
@@ -225,7 +224,7 @@ const native: Record<string, string> = {
   // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.
   'HealthRecordCounts.held': 'Lenient<Bool>', 'HealthRecordCounts.lines': 'Lenient<[String]>',
 };
-const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels']);
+const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels', 'whtr']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
@@ -234,7 +233,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
     // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.
-    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'figure'].includes(field.name)
+    const lenient = name === 'ScreenAnswer' && field.name === 'layout' || name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'figure'].includes(field.name)
       || name === 'SupplementsView' && ['layout', 'list'].includes(field.name) || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';
@@ -342,7 +341,8 @@ const LIBRARY_DOORS: readonly string[] = ['libraryReadingJson', 'libraryFigureJs
 const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
 // The upload's doors that take `fits`, beside the FIT row's types.
 const UPLOAD_DOORS: readonly string[] = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
-const APART = [...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
+const TYPED_DOORS = ['typedEntryJson', 'onboardingAnswerJson'];
+const APART = [...TYPED_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
 
 function doorsSwift(names: readonly string[], schema = contractSchema()): string {
   return ['', 'extension HealthEngine {', ...names.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';
@@ -383,10 +383,17 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   const body: string[] = [];
   let args = fixed;
   if (door.optionalArgs?.length) {
-    body.push(`        var arguments: [Any] = ${fixed}`, ...door.optionalArgs.map((a) => `        if let ${a.name} { arguments.append(${value({ ...a, nullable: undefined })}) }`));
+    body.push(`        var arguments: [Any] = ${fixed}`);
+    door.optionalArgs.forEach((a, index) => {
+      const append = `arguments.append(${value({ ...a, nullable: undefined })})`;
+      if (!index) body.push(`        if let ${a.name} { ${append} }`);
+      else body.push(`        if let ${a.name} {`,
+        `            while arguments.count < ${door.args.length + index} { arguments.append(undefinedArgument) }`,
+        `            ${append}`, '        }');
+    });
     args = 'arguments';
   }
-  // One expression is its own answer; after the argument lines, Swift needs `return` (review R1).
+  // One expression is its own answer; after the argument lines, Swift needs `return`.
   const ret = body.length ? 'return ' : '';
   const call = door.optionalDoor ? 'optionalCall' : door.kind === 'promise' ? 'callAsync' : 'call';
   const answer = door.optionalDoor ? '?' : '';

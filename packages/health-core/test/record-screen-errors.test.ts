@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as layout from '../src/health-layout';
+import { buildRecordScreen } from '../src/record-screen';
 import * as inputs from '../src/plan-inputs';
 import { eraseIdentityOf } from '../src/erase-identity';
 import { createEmptyFile } from '../src/roadmap-file';
@@ -15,6 +17,15 @@ import { screenCallers } from './record-screen.test-helpers';
 const now = '2026-11-01T01:00:00.000Z';
 const device = 'screen-errors';
 afterEach(() => vi.restoreAllMocks());
+
+it('US-83 AC7 returns the original screen when layout construction throws', () => {
+  const file = createEmptyFile({ deviceId: device, now });
+  const options = { idOf, documentShelf };
+  const original = buildRecordScreen(file, now, {}, options);
+  const draw = vi.spyOn(layout, 'healthLayout').mockImplementation(() => { throw new Error('forced'); });
+  expect(buildRecordScreen(file, now, {}, { ...options, includeLayout: true })).toStrictEqual(original);
+  expect(draw).toHaveBeenCalledOnce();
+});
 
 describe.each(screenCallers(now, device))('$name', ({ name, draw }) => {
   it.each(['derivePlanInputs', 'derivePlanLabs'] as const)('keeps My data when %s throws', (step) => {

@@ -42,8 +42,7 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   for (const index of order) {
     const metricType = HALVES[index];
     const old = held[index];
-    // Only a changed half is corrected. Re-correcting an unchanged one would join
-    // merge's last-writer-wins and could undo another device's fix of that half.
+    // correctValue saves the other half again and follows an id from before that.
     if (unchanged(old, values[index])) continue;
     const result = old
       ? correctValue(next, { id: old.id, newValue: values[index], unit: UNIT, now })

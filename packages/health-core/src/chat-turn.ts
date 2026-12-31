@@ -13,7 +13,8 @@ export const REPLY_LEFT_NOT_SAVED = 'Not saved: you opened another conversation 
 
 // 'left' means the reply was stored but its edits applied nowhere.
 export interface Msg { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; isFallback?: boolean; notSaved?: string }
-export interface Conv { id: string; title: string; updatedAt?: string; createdAt?: string }
+// `started`: a reply on this page made it. A list asked for earlier may lack it.
+export interface Conv { id: string; title: string; updatedAt?: string; createdAt?: string; started?: true }
 export interface Approach { thinking: string; sources: string[] }
 export interface Pending extends Approach { text: string; status: string }
 export type Delta = { type: 'thinking' | 'text' | 'status'; text: string } | { type: 'sources'; titles: string[] };
@@ -54,7 +55,7 @@ export interface ChatState {
 }
 
 export type ChatEvent =
-  | { type: 'send'; text: string; online: boolean; othersBusy: boolean; now: string; nonce: string } // now is an ISO timestamp.
+  | { type: 'send'; text: string; online: boolean; othersBusy: boolean; now: string; nonce: string }
   | { type: 'delta'; turn: number; delta: Delta }
   | { type: 'done'; turn: number; result: SendResult; now: string }
   | { type: 'failed'; turn: number; message: string; boxEmpty: boolean }
@@ -108,7 +109,6 @@ export function isLocalSender(s: ChatState): boolean {
 export function showsPending(s: ChatState): Pending | null {
   return s.turn.phase === 'streaming' && s.turn.asked.key === s.shown.key ? s.turn.pending : null;
 }
-// Save marks are for display only.
 export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves']): Array<M & { historySave?: 'held' | 'lost' | 'unknown' }> {
   if (Object.keys(saves).length === 0) return messages;
   return messages.map((m) => (m.role === 'assistant' && saves[m.id] ? { ...m, historySave: saves[m.id] } : m));
@@ -193,9 +193,9 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   // End the wait before posting or an older tab can count this tab as busy.
   const ended: Effect[] = [{ type: 'own-ended' }, { type: 'post-state' }];
   const restarted = t.convId !== null && r.conversationId !== t.convId;
-  const saved = t.convId === null || restarted; // A new thread on the server.
+  const saved = t.convId === null || restarted;
   const conversations = saved
-    ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
+    ? [{ id: r.conversationId, title: cutText(t.question.content, 80), started: true as const }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;
   if (leftItsThread(s, t)) {
     return relist({ state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] });
@@ -252,7 +252,8 @@ function eraseShown(s: ChatState, e: Extract<ChatEvent, { type: 'erase-shown' }>
 function listLanded(s: ChatState, e: Extract<ChatEvent, { type: 'list-landed' }>): Step {
   if (s.list.phase !== 'reading' || s.list.read !== e.read) return same(s);
   if (!e.conversations) return same({ ...s, list: { phase: 'failed' } });
-  const next: ChatState = { ...s, list: { phase: 'read' }, conversations: e.conversations };
+  const listed = new Set(e.conversations.map((c) => c.id));
+  const next: ChatState = { ...s, list: { phase: 'read' }, conversations: [...s.conversations.filter((c) => c.started && !listed.has(c.id)), ...e.conversations] };
   const latest = e.conversations[0];
   if (!s.list.autoOpen || !latest) return same(next);
   const opened = openThread(next, latest.id);
