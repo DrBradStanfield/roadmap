@@ -134,6 +134,17 @@ describe('US-09 AC45: the Drive reconnect is a move, one at a time with the pick
     expect(reconnectButton().textContent).toBe('Reconnect Google Drive');
   });
 
+  it('US-09 AC89a: the panel\'s log off, pressed while the popup is open, shows the picker with its Stop; then log off is free', () => {
+    mount();
+    fireEvent.click(reconnectButton());
+    fireEvent.click(button('Log off this device')!);
+    fireEvent.click(button('Stop reconnecting')!);
+    fireEvent.click([...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((b) => b.textContent === 'Log off this device')!);
+    expect(button('Log off')!.disabled).toBe(false);
+    fireEvent.click(button('← Back')!);
+    expect(option('Dropbox')).toBeTruthy(); // Back to the list it came from
+  });
+
   it.each([
     ['a picker move to Dropbox', () => dispatch({ type: 'start', to: 'dropbox', step: 'list' })],
     ['"Use this browser only"', () => dispatch({ type: 'start', to: 'local', step: 'list' })],

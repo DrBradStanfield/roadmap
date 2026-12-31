@@ -931,10 +931,11 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // cache-prefix change to explain. US-15 AC110 (2026-12-18) moved the web's: its live chat lost run_roadmap;
   // CHAT_TOOLS includes run_roadmap for Pages. US-06 AC38: both tool lists specify that the Metformin option includes its dose.
   // US-67 AC2b (2026-12-29): both lists say a daily medicine taken less often than daily keeps that frequency in doseUnit.
+  // US-67 AC2b (2026-12-31): both lists ask for one day's total when a medicine is taken more than once a day.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('d39162c296b883ee541c1d3efd91ddc0d992005cb5b809edfc36465c2ed06131');
-    expect(sha(chatEditToolsFor())).toBe('ce9dc7efba4a6701730b1bee4982fc52c450690c050cb876cf6a100060da3b89');
+    expect(sha(CHAT_TOOLS)).toBe('d9b3a930b3b8a11d1b5d0c105557850b063e642b80cb2d8c1ce5a5f180cee504');
+    expect(sha(chatEditToolsFor())).toBe('e308cbe09f62526f5a0b4f994f8d32bc79cb30a58f5528db5d9cdf886670374a');
     expect(chatEditToolsFor(true, false)).toEqual(CHAT_TOOLS.filter(t => t.name !== 'run_roadmap'));
   });
 

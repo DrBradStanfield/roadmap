@@ -29,28 +29,39 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
+import com.drstanfield.healthroadmap.health.SharedWords
 
+/** `cover` stands over everything but a record that will not open. */
 @Composable
-fun RoadmapApp(state: HealthState, tints: RowTints, open: (Page) -> Unit, kept: SaveableStateRegistry? = null, back: () -> Unit) {
+fun RoadmapApp(
+    state: HealthState,
+    tints: RowTints,
+    open: (Page) -> Unit,
+    kept: SaveableStateRegistry? = null,
+    aboutYou: @Composable (Health) -> Unit = {},
+    cover: (@Composable () -> Unit)? = null,
+    back: () -> Unit,
+) {
     // Never Compose's own registry: Android keeps that one outside the app, and it would name each open test and guide.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-            when (state) {
-                HealthState.Loading -> Waiting()
-                HealthState.Start -> Message(stringResource(R.string.app_name))
-                is HealthState.Closed -> Message(state.record.heading, state.record.words)
-                is HealthState.Shown -> Pages(state, tints, open, back)
+            when {
+                state is HealthState.Closed -> Message(state.record.heading, state.record.words)
+                cover != null -> cover()
+                state is HealthState.Shown -> Pages(state, tints, open, aboutYou, back)
+                else -> Waiting()
             }
         }
     }
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, open: (Page) -> Unit, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -63,6 +74,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, open: (Page) -> Uni
                 null -> HealthList(state.health, tints, open)
                 is Page.Measure -> PageFrame(page.row.label, leave) { page.read.Shown { MeasurePage(page.row, it, tints, open) } }
                 is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
+                Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
                 is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
             }
         }
@@ -85,13 +97,13 @@ private fun <T> Load<T>.Shown(content: @Composable (T) -> Unit) = when (this) {
 }
 
 @Composable
-private fun Waiting() {
+internal fun Waiting() {
     val words = stringResource(R.string.loading)
     Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(Modifier.semantics { contentDescription = words }) }
 }
 
 @Composable
-private fun Unavailable() = Message(null, stringResource(R.string.failed))
+internal fun Unavailable() = Message(null, stringResource(R.string.failed))
 
 @Composable
 private fun Message(heading: String?, words: String? = null) {

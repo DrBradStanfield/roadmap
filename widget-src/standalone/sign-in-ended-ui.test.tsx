@@ -192,7 +192,7 @@ describe('US-09 AC50 (lead A30, Brad 13 Nov 2026): the question before an exit o
     const shown = [...document.querySelectorAll('.hr-sync-detail')].map((el) => el.textContent);
     expect(shown).toContain(text);
     expect(shown.some((line) => line?.startsWith('This browser has no copy'))).toBe(false);
-    expect([...document.querySelectorAll('.hr-sync-more button')].map((b) => b.textContent)).toEqual(['Use this browser only', 'Cancel']);
+    expect([...document.querySelectorAll('.hr-sync-more button')].map((b) => b.textContent)).toEqual(['Use this browser only', 'Cancel', 'Log off this device']);
     expect(reload).not.toHaveBeenCalled();
   });
 });
