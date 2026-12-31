@@ -132,7 +132,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
 
 export const refusesTypedRange = (metric: string): metric is MetricType => metric !== 'psa' && isCellMetric(metric);
 
-function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; below: string } | null {
+export function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; below: string } | null {
   return metric !== 'height' && refusesTypedRange(metric) ? { above: rangeMessage(metric, unit, 'above'), below: rangeMessage(metric, unit, 'below') } : null;
 }
 

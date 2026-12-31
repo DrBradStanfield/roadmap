@@ -81,6 +81,8 @@ enum class EngineDoor(
     LIBRARY_FIGURE_JSON("libraryFigureJson", DoorKind.SYNC, true, true, false, listOf("id"), listOf(), "LibraryFigureArt?"),
     GUIDE_LINK_FOR("guideLinkFor", DoorKind.SYNC, true, true, false, listOf("place", "key"), listOf(), "LibraryLink?"),
     LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "ClinicalRulesVersion"),
+    TYPED_ENTRY_JSON("typedEntryJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "TypedEntryResult"),
+    ONBOARDING_ANSWER_JSON("onboardingAnswerJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "OnboardingAnswerResult"),
     ONBOARDING_PLAN_JSON("onboardingPlanJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "OnboardingPlanAnswer"),
     SUPPLEMENT_DOSE_SAVE_JSON("supplementDoseSaveJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "SupplementDoseSave"),
     SUPPLEMENT_SEARCH_JSON("supplementSearchJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "SupplementSearch"),
