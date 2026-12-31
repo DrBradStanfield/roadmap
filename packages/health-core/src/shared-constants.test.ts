@@ -403,7 +403,7 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   const swift = swiftSource('Chat/AIConsent.swift');
   const lab = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
   expect(uploadConsent.paragraphs).toHaveLength(5);
-  expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].replaceAll('this iPhone', 'this phone')));
+  expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
   expect(swift).toContain(` : "${uploadConsent.title}"`);
   expect(swift).toContain(`Text("${uploadConsent.agree}")`);
 });
