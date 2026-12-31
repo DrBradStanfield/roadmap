@@ -1,0 +1,81 @@
+package com.drstanfield.healthroadmap.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.MyDataProfile
+import com.drstanfield.healthroadmap.health.Health
+import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.health.latestBirthMonth
+import com.drstanfield.healthroadmap.onboarding.AboutYou
+import com.drstanfield.healthroadmap.onboarding.AboutYouEvent
+import com.drstanfield.healthroadmap.onboarding.AboutYouModel
+import com.drstanfield.healthroadmap.onboarding.Question
+import com.drstanfield.healthroadmap.onboarding.QuestionEvent
+import java.time.Instant
+
+@Composable
+fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords) {
+    val profile = health.screen.myData.profile
+    val state = model.state
+    val ready = state is AboutYou.Showing
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
+        Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp)) {
+                    Text(words.questionWords.sex, style = MaterialTheme.typography.bodyLarge)
+                    SexChoice(profile.sex, words.questionWords, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Profile(sex = it))) }
+                    val latest = latestBirthMonth(profile.birthYear ?: 0, Instant.now())
+                    SideBySide(
+                        { YearPicker(SharedWords.BIRTH_YEAR, profile.birthYear, words.birthYearMin, ready, it, SharedWords.NOT_SET) { year -> model.pickYear(year, Instant.now()) } },
+                        {
+                            MonthPicker(SharedWords.BIRTH_MONTH, profile.birthMonth, latest, ready, it, SharedWords.NOT_SET) { month ->
+                                model.send(AboutYouEvent.Picked(EngineEdit.Profile(birthMonth = month.toDouble())))
+                            }
+                        },
+                    )
+                }
+                Box(Modifier.clickable(ready, onClick = model::openHeight)) { Beside(words.questionWords.height, profile.heightText) }
+            }
+        }
+        Problem((state as? AboutYou.Showing)?.words)
+    }
+    if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
+}
+
+@Composable
+private fun HeightDialog(question: Question, profile: MyDataProfile, words: QuestionWords, send: (AboutYouEvent) -> Unit) {
+    val ask = { event: QuestionEvent -> send(AboutYouEvent.Asked(event)) }
+    val problem = question.problem()
+    AlertDialog(
+        onDismissRequest = { send(AboutYouEvent.HeightClosed) },
+        confirmButton = { TextButton({ ask(QuestionEvent.Continued(question.revision)) }, enabled = question.canContinue) { Text(words.entryWords.save) } },
+        dismissButton = { TextButton({ send(AboutYouEvent.HeightClosed) }, enabled = !question.busy) { Text(words.entryWords.cancel) } },
+        title = { Text(words.questionWords.height) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                TypedBoxes(question, words, Modifier.fillMaxWidth(), ask)
+                if (problem == null) profile.heightText?.let { Quiet(words.entryWords.now.replace("{value} {unit}", it)) }
+                Problem(problem)
+            }
+        },
+    )
+}

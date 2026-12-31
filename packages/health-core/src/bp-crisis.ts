@@ -6,8 +6,6 @@ import { BP_THRESHOLDS } from './units';
 export const BP_CRISIS_ID = 'bp-crisis';
 export const BP_CRISIS_TITLE = 'Blood pressure in the crisis range';
 
-export const isBpCrisis = (sys: number, dia: number): boolean => sys >= BP_THRESHOLDS.crisisSys || dia >= BP_THRESHOLDS.crisisDia;
-
 export const bpCrisisCard = (sys: number, dia: number, bare: (field: 'systolicBp' | 'diastolicBp', value: number) => string): Suggestion => ({
   id: BP_CRISIS_ID,
   category: 'blood_pressure',

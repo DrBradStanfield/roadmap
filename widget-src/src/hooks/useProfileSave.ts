@@ -8,6 +8,7 @@ import { getBackendKind, getShownErase, saveChangedMeasurements } from '../lib/r
 import { healthWritesAllowed } from '../lib/storage';
 import { writeMirror } from '../lib/chat-mirror';
 import { useDebouncedSave } from '../lib/useDebouncedSave';
+import { useUnfinished } from '../lib/unfinished';
 
 const PROFILE_FIELDS: ReadonlyArray<keyof HealthInputs> = [...PREFILL_FIELDS, 'unitSystem'];
 
@@ -84,6 +85,9 @@ export function useProfileSave(args: {
     return true;
   }
 
+  // Weight and PSA leave `inputs` once saved, so a value still there is not in the record.
+  useUnfinished(() => [...PROFILE_FIELDS, ...(Object.keys(inputs) as Array<keyof HealthInputs>)]
+    .some(f => f !== 'unitSystem' && inputs[f] !== saved.current[f]));
   const profileTimer = useDebouncedSave(500);
   useEffect(() => {
     // End any pending unit switch before load so it never drops the record's units or holds a remote change.

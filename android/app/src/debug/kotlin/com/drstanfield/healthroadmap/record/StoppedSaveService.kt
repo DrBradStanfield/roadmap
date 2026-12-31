@@ -21,7 +21,7 @@ class StoppedSaveService : Service() {
         val place = StoppedSave(this)
         val file = RecordFile(place.folder, StoppingDisk(message.what))
         val next = StoppedSave.record("new", large = message.arg2 == 1)
-        val result = if (message.arg1 == 1) file.create(next) else file.replace(next)
+        val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
         die()
     }

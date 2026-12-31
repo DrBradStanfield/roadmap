@@ -157,6 +157,7 @@ export const PROPOSE_MEDICATION_EDIT_TOOL = {
       doseUnit: {
         type: 'string' as const,
         description: "Dose unit, usually 'mg'. Omit for metformin or when there is no dose. " +
+          "If they take a medicine more than once a day, including metformin, ask for the total for one day before proposing a save. Never calculate it yourself. " +
           "A daily medicine taken less often than daily, metformin too, keeps that frequency here (e.g. 'mg weekly', 'mg every other day'): never reduce it to 'mg'.",
       },
     },
