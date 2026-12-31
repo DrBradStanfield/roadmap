@@ -11,7 +11,7 @@ import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.serv
 import { clientKey } from './ip-key.server';
 import { chatDocs } from './chat-system-prompt.server';
 
-const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;
+export const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;
 
 const json = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const unavailable = () => json(503, { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' });
@@ -71,8 +71,12 @@ export async function appChat(request: Request, store?: KeyStore): Promise<Respo
   if (appRoutesOff() || chatDocs().kind === 'missing' || process.env.CHAT_ENABLED === 'false') return unavailable();
   const gate = await appGate(request, { kind: 'chat', read: readUpTo(APP_CHAT_BODY_CAP), store });
   if (gate instanceof Response) return gate;
-  const inner = new Request(request.url, { method: 'POST', body: new Uint8Array(gate.body), headers: { 'Content-Type': 'application/json' } });
-  // Only the server-built context may signal that App Attest passed.
+  return attestedChat(request.url, gate.body);
+}
+
+export function attestedChat(url: string, body: Buffer) {
+  const inner = new Request(url, { method: 'POST', body: new Uint8Array(body), headers: { 'Content-Type': 'application/json' } });
+  // Only the server-built context may signal that the app gate passed.
   const context = { [Symbol.for('roadmap.us52.app-attested')]: true };
   return webChatAction({ request: inner, params: {}, context } as unknown as Parameters<typeof webChatAction>[0]);
 }

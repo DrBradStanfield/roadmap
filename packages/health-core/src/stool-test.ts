@@ -114,6 +114,11 @@ function verdict(row: StoolTest) {
   return numeric(row, flag);
 }
 
+/** Labs print the same advice on every report ("If you have ongoing symptoms, see your doctor"). It is not why this test was ordered.
+ *  Only a sentence that opens by addressing the reader goes: a referrer's note ("Bleeding, refer if symptoms persist") must stay. */
+const advice = /^\s*if you\b/i;
+const orderedFor = (symptoms: string) => (symptoms.match(/[^.;\n]+[.;]*/g) ?? []).filter(part => !advice.test(part)).join('').trim();
+
 export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
   const current = rows.filter(row => !row.previous);
   const kinds = current.map(identify);
@@ -125,6 +130,6 @@ export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
   if (!result) return { kind: 'unclear' };
   return {
     kind: 'clear', result, day: isCalendarDay(row.day) ? row.day : null,
-    printed: [row.result, row.result.includes(row.unit) ? '' : row.unit, row.flag].filter(Boolean).join(' '), symptoms: row.symptoms,
+    printed: [row.result, row.result.includes(row.unit) ? '' : row.unit, row.flag].filter(Boolean).join(' '), symptoms: orderedFor(row.symptoms),
   };
 }
