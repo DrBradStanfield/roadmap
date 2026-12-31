@@ -30,7 +30,6 @@ import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.reminders.OPEN_HEALTH
-import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.supplements.SupplementsModel
@@ -49,7 +48,6 @@ import com.drstanfield.healthroadmap.ui.TourControls
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.ui.reminderSwitch
-import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.values.ValuesModel
 
 class MainActivity : ComponentActivity() {
