@@ -24,33 +24,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.SharedWords
 
-data class Reading(
-    val label: String,
-    val under: String?,
-    val value: String?,
-    val unit: String,
-    val previous: String?,
-    val trend: List<Double>,
-) {
-    val short: String get() = listOfNotNull(listOfNotNull(label, value, unit).joinToString(" ").trim(), under).joinToString(" · ")
+private fun Reading.under(dates: Dates): String? = listOfNotNull(target, day?.let(dates::month)).joinToString(" · ").ifEmpty { null }
 
-    /** The row as one sentence for TalkBack. */
-    val spoken: String get() = listOfNotNull(
-        label,
-        under,
-        value?.let { "$it $unit".trim() },
-        previous?.let { "${SharedWords.PREVIOUS} $it" },
-    ).joinToString(", ")
-}
+/** Everything but the trend and the previous value, on one line. */
+fun Reading.short(dates: Dates): String = listOfNotNull("$label ${value.orEmpty()} $unit".trim(), under(dates)).joinToString(" · ")
+
+/** The row as one sentence for TalkBack. */
+private fun Reading.spoken(dates: Dates): String = listOfNotNull(
+    label,
+    under(dates),
+    value?.let { "$it $unit".trim() },
+    previous?.let { "${SharedWords.PREVIOUS} $it" },
+).joinToString(", ")
 
 @Composable
 fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, open: () -> Unit) {
+    val spoken = reading.spoken(LocalDates.current)
     val row = Modifier
         .fillMaxWidth()
         .clickable(onClick = open)
-        .semantics(mergeDescendants = true) { contentDescription = reading.spoken }
+        .semantics(mergeDescendants = true) { contentDescription = spoken }
         .heightIn(min = 60.dp)
         .padding(horizontal = inset, vertical = 11.dp)
     if (largeText()) {
@@ -71,7 +67,7 @@ fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, open: () -> Unit)
 private fun Name(reading: Reading, modifier: Modifier) {
     Column(modifier) {
         Text(reading.label, style = MaterialTheme.typography.bodyLarge)
-        reading.under?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        reading.under(LocalDates.current)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

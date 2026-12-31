@@ -1,13 +1,15 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.bridge.FirstDue
 import com.drstanfield.healthroadmap.bridge.FormGroup
+import com.drstanfield.healthroadmap.bridge.HealthLayoutLine
+import com.drstanfield.healthroadmap.bridge.HealthLayoutNotice
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RecordMedicineRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.ScreeningHistoryEntry
-import com.drstanfield.healthroadmap.bridge.StatTile
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.SupplementListRow
@@ -15,11 +17,12 @@ import com.drstanfield.healthroadmap.bridge.TopicLabel
 
 /** My health as drawn, top to bottom. */
 class Health(val screen: ScreenAnswer, val lines: List<Line>) {
-    fun lineOf(key: String): Int = lines.indexOfFirst { it.key == key }
+    fun heading(topic: String): Int = lines.indexOfFirst { (it.content as? Content.Heading)?.topic?.topic == topic }
+    fun screening(id: String): Int = lines.indexOfFirst { (it.content as? Content.Screening)?.line?.id == id }
 }
 
-data class Line(val content: Content, val topic: TopicLabel?, val part: Part) {
-    val key: String get() = content.key
+data class Line(val content: Content, val topic: TopicLabel?, val part: Part, val label: String? = null, val badge: String? = null) {
+    val key: String get() = "${topic?.topic.orEmpty()}.${content.key}"
 }
 
 enum class Part {
@@ -38,6 +41,22 @@ enum class Part {
     }
 }
 
+/** A measure as My health lists it, in the engine's words. `day` is YYYY-MM-DD. */
+data class Reading(
+    val label: String,
+    val target: String?,
+    val value: String?,
+    val unit: String,
+    val day: String?,
+    val previous: String? = null,
+    val trend: List<Double> = emptyList(),
+) {
+    companion object {
+        fun of(row: MyDataRow, target: String? = null) =
+            Reading(row.label, target ?: row.target, row.latest?.value, row.unit, row.latest?.day, row.previous, row.trend.orEmpty())
+    }
+}
+
 sealed interface Content {
     val key: String
 
@@ -45,7 +64,7 @@ sealed interface Content {
         override val key = "title"
     }
 
-    data class Due(val screening: String, val text: String) : Content {
+    data class Due(val due: FirstDue) : Content {
         override val key get() = "due"
     }
 
@@ -53,18 +72,17 @@ sealed interface Content {
         override val key get() = "shortcuts"
     }
 
+    data class Notice(val notice: HealthLayoutNotice) : Content {
+        override val key get() = "notice"
+    }
+
     data class Heading(val topic: TopicLabel) : Content {
-        override val key get() = headingKey(topic.topic)
+        override val key get() = "heading"
     }
 
-    /** `under` is the engine's line below the name. */
-    data class Value(val place: String, val row: MyDataRow, val under: String?) : Content {
-        override val key get() = "$place.${row.id}"
-    }
-
-    /** A number the plan worked out, which opens the row it came from. */
-    data class Derived(val tile: StatTile, val opens: MyDataRow) : Content {
-        override val key get() = "tile.${tile.key}"
+    /** `opens` is the row whose page a tap shows, which for a worked-out number is not its own. */
+    data class Value(val id: String, val reading: Reading, val opens: MyDataRow) : Content {
+        override val key get() = "value.$id"
     }
 
     data class Card(val suggestion: Suggestion, val question: QuestionCard?) : Content {
@@ -76,43 +94,42 @@ sealed interface Content {
     }
 
     data class Screening(
+        val line: HealthLayoutLine.Screening,
         val group: FormGroup,
-        val title: String,
         val tests: List<ScreeningHistoryEntry>,
-        val due: String?,
         val suggestions: List<Suggestion>,
-        val measures: List<MyDataRow>,
+        val measure: MyDataRow?,
     ) : Content {
-        override val key get() = screeningKey(group.id)
+        override val key get() = "screening.${line.id}"
     }
 
-    data class Medicine(val row: RecordMedicineRow) : Content {
+    data class Medicine(val row: RecordMedicineRow, val add: String?) : Content {
         override val key get() = "medicine.${row.key}"
     }
 
-    data class Supplement(val row: SupplementListRow, val taken: SupplementEntry?) : Content {
+    /** `taken` is the person's own entry, where the engine shows since when. */
+    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?) : Content {
         override val key get() = "supplement.${row.key}"
     }
 
-    data class OtherSupplement(val entry: SupplementEntry) : Content {
+    data class OtherSupplement(val entry: SupplementEntry, val day: String?, val addDose: String?) : Content {
         override val key get() = "taken.${entry.key}"
     }
 
-    data class GroupTitle(val text: String) : Content {
-        override val key get() = "group.$text"
+    data class Stopped(val entry: SupplementEntry, val line: HealthLayoutLine.Stopped) : Content {
+        override val key get() = "stopped.${entry.key}"
+    }
+
+    data class Action(val line: HealthLayoutLine.Action) : Content {
+        override val key get() = "action.${line.id}"
     }
 
     data class Note(val place: String, val text: String) : Content {
         override val key get() = "note.$place"
     }
 
-    data class Foot(val topic: String) : Content {
-        override val key get() = "foot.$topic"
-    }
-
-    companion object {
-        fun headingKey(topic: String) = "topic.$topic"
-        fun screeningKey(screening: String) = "screening.$screening"
+    data object Foot : Content {
+        override val key = "foot"
     }
 }
 

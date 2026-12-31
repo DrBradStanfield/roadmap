@@ -18,10 +18,11 @@ import kotlinx.serialization.json.Json
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
+    /** Asked with My health's layout. */
     suspend fun screen(record: String, now: Instant, units: String = NO_UNITS, market: String? = null): EngineResult<ScreenAnswer> =
         host.call(
             EngineDoor.SCREEN_JSON,
-            listOf(record, now.wire(), deviceId, units, market == US) + listOfNotNull(market),
+            listOf(record, now.wire(), deviceId, units, market == US, market.orEmpty(), true),
         ).read(ScreenAnswer.serializer())
 
     suspend fun edit(record: String, edit: EngineEdit, now: Instant, units: String = NO_UNITS): EngineResult<EditOutcome> =

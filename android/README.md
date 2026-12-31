@@ -25,9 +25,10 @@ With no `HttpSender` given, as in the app today, every request is refused.
 
 ## The screens
 
-`health/` holds what is on screen and `ui/` draws it. `RecordReader` asks the engine off the main thread. `HealthLines`
-lays the answer out as one flat list in the engine's order, and `HealthState.on(event)` is the only place the screen
-changes. The debug build takes its record from `ios/HealthRoadmap/App/DemoSample.swift`; a release build has none yet
+`health/` holds what is on screen and `ui/` draws it. `RecordReader` asks the engine off the main thread. The engine
+sends My health's layout (`health-layout.ts`): its topics, cards, lines and their words. `HealthLines` finds what each
+line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
+`HealthState.on(event)` is the only place the screen changes. Controls that write are drawn grey and off. The debug build takes its record from `ios/HealthRoadmap/App/DemoSample.swift`; a release build has none yet
 and says so.
 
 Kotlin holds one rule, one check and four words of health-core's: the trend's range, which addresses are links, and

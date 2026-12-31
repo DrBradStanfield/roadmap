@@ -56,6 +56,15 @@ fun RoadmapTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () 
 
 fun colours(isDark: Boolean): ColorScheme = if (isDark) dark else light
 
+/** The iPhone's colour for a priority. */
+@Composable
+@ReadOnlyComposable
+fun tone(priority: String?): Color = when (priority) {
+    "attention" -> if (LocalDark.current) Color(0xFFFB923C) else Color(0xFFB43C00)
+    "urgent" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
 /** Null unless the engine sent "#RRGGBB". */
 fun colourOf(hex: String?): Color? =
     hex?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }?.let { Color(0xFF000000 or it.drop(1).toLong(16)) }
