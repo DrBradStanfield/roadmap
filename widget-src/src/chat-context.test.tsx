@@ -9,9 +9,10 @@
  * `inputs` hold only the profile and the numbers sit in `previousMeasurements`.
  */
 import { saveGuestMirror } from './testing/guest-mirror';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
+import type { Root } from 'react-dom/client';
 import { buildChatContextJson, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import {
@@ -32,6 +33,13 @@ vi.mock('./lib/chat-api', () => ({
 vi.mock('./lib/chat-sync', () => ({
   postSync: vi.fn(), postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test',
 }));
+
+// Each chat the bundle mounts, so a test can unmount it: a chat left mounted still hears the next test's saves.
+const roots = vi.hoisted(() => [] as Root[]);
+vi.mock('react-dom/client', async (real) => {
+  const client = await real<typeof import('react-dom/client')>();
+  return { ...client, createRoot: (...args: Parameters<typeof client.createRoot>) => { const root = client.createRoot(...args); roots.push(root); return root; } };
+});
 
 const captured: { embed?: Record<string, unknown>; section?: Record<string, unknown> } = {};
 vi.mock('./components/ChatEmbed', () => ({
@@ -73,6 +81,7 @@ beforeEach(() => {
   delete captured.section;
   vi.resetModules();
 });
+afterEach(() => { act(() => { for (const root of roots.splice(0)) root.unmount(); }); });
 
 describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
   it('US-15 AC10: loadGuestInputs fills the empty fields from the saved values', () => {

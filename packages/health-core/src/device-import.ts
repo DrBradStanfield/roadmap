@@ -1,8 +1,8 @@
-// Never let a re-sync undo a person's correction. Across devices, merge can still
-// undo it by keeping the newest-written row in a slot.
+// Never let a re-sync undo a person's correction. Across devices the merge holds the same rule.
 import { isActive } from './blood-tests';
 import { fieldWrittenAt, fillFields, mergeFields } from './merge-fields';
 import { slotKeeps } from './merge-rows';
+import { isBpCrisis } from './units';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
 import { measurementValueFault, newId, stampUpdatedAt } from './record-edits';
@@ -25,12 +25,15 @@ export interface DeviceSample {
   pairId?: string;
 }
 
+// The iPhone's Settings say this rule (US-25 AC13j).
+export const TYPED_VALUE_KEPT = 'A value you typed is kept, unless Apple Health has a very high blood pressure for that day.';
+
 export interface DeviceImportResult {
   /** The record with the readings in; the SAME object when nothing changed. */
   file: RoadmapFile;
   /** Rows that filled an empty day. */
   added: number;
-  /** Rows that replaced an earlier reading of the same day from the store. */
+  /** Rows that took a day over from an earlier reading of the store, or from another source's value. */
   replaced: number;
   heightSet: boolean;
   // A skipped pair counts both halves.
@@ -95,7 +98,8 @@ export function importDeviceSamples(
   const measurements = [...file.measurements];
   const activeAt = new Map<string, number>();
   // For two active rows in one slot, use the one merge keeps.
-  measurements.forEach((row, i) => { const key = slotKey('measurement', row.metricType, row.recordedAt); if (isActive(row) && slotKeeps(measurements[activeAt.get(key) ?? -1], row) === row) activeAt.set(key, i); });
+  const keeps = slotKeeps(measurements);
+  measurements.forEach((row, i) => { const key = slotKey('measurement', row.metricType, row.recordedAt); if (isActive(row) && keeps(measurements[activeAt.get(key) ?? -1], row) === row) activeAt.set(key, i); });
   let height: DeviceSample | null = null;
 
   for (const reading of readingsOf(samples)) {
@@ -133,13 +137,15 @@ export function importDeviceSamples(
       ?? measurements[activeAt.get(slotKey('measurement', metric, places[0].recordedAt)) ?? -1]?.value;
     const pressure = places.some(({ sample }) => sample.metricType.endsWith('_bp'));
     if (pressure && pressureInverted(leaves('systolic_bp'), leaves('diastolic_bp'))) { skip('invalid'); continue; }
-    if (places.some(({ held }) => held && held.source !== source)) { skip('held'); continue; }
-    if (places.some(({ held, recordedAt }) => held && Date.parse(held.recordedAt) >= Date.parse(recordedAt))) { skip('earlier'); continue; }
+    // A crisis-range pair stands above another source's value, as in the merge. A corrected one is known by its id.
+    const crisis = pressure && isBpCrisis(leaves('systolic_bp') as number, leaves('diastolic_bp') as number);
+    if (!crisis && places.some(({ held }) => held && held.source !== source)) { skip('held'); continue; }
+    if (places.some(({ held, recordedAt }) => held?.source === source && Date.parse(held.recordedAt) >= Date.parse(recordedAt))) { skip('earlier'); continue; }
 
     for (const { sample, recordedAt, key, heldAt, held } of places) {
       const row: FileMeasurement = createMeasurement({
         id: newId(), metricType: sample.metricType, value: sample.value, recordedAt, createdAt: now,
-        source, externalId: sample.externalId, ...(held ? { correctsId: held.id } : null),
+        source, externalId: sample.externalId, ...(held?.source === source ? { correctsId: held.id } : null),
       });
       if (held && heldAt !== undefined) {
         measurements[heldAt] = { ...held, status: 'entered-in-error' };

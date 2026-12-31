@@ -15,6 +15,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { recordOnDisk, seedGuest, settle, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
+import { disableDialogs, enableDialogs } from '../testing/record-sheet';
 import { initRoadmapStore } from '../lib/roadmap-data';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { ChatHistoryStore } from '../storage/chat-history-store';
@@ -60,7 +61,7 @@ import { Sentry } from '../lib/sentry';
 import { StorageBar, SyncControl } from '../../standalone/sync-control';
 
 useHealthToolLifecycle();
-afterEach(() => { chatRead.override = null; });
+afterEach(() => { chatRead.override = null; disableDialogs(); });
 
 const deleteButton = (root: HTMLElement) => within(root.querySelector<HTMLElement>('.mh-settings')!).queryByRole('button', { name: 'Delete all my data' });
 const loaded = (root: HTMLElement) => waitFor(() => expect(root.querySelector('.mh-header')).not.toBeNull());
@@ -183,8 +184,7 @@ it('US-11 AC2e: after an erase that could not reach the chat history, the same p
 });
 
 it('US-09 (H114 pin): with a cloud connected, Log off is reachable from the same Settings that hold Delete', async () => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+  enableDialogs();
   await seedGuest({ sex: 'female' }, [['weight', 70], ['ldl', 3.1]]); // no height: no plan (US-07 AC8)
   const view = render(
     <HealthTool

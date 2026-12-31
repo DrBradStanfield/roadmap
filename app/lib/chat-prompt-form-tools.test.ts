@@ -51,3 +51,10 @@ describe('US-67 AC2b: the unit keeps how often a daily medicine is taken', () =>
     expect(PROPOSE_MEDICATION_EDIT_TOOL.input_schema.properties.doseUnit.description).toMatch(RULE);
   });
 });
+
+it('US-67 AC2b: ask for the total before proposing a medicine taken several times a day', () => {
+  for (const text of [system.split('\n').find(line => line.startsWith('- **`propose_medication_edit`**')),
+    PROPOSE_MEDICATION_EDIT_TOOL.input_schema.properties.doseUnit.description]) {
+    expect(text).toMatch(/more than once a day.*metformin.*ask for the total.*before proposing.*never calculate/i);
+  }
+});

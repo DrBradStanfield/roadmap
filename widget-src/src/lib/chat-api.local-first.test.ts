@@ -42,7 +42,7 @@ describe('chat-api on the local-first widget (US-15 AC7)', () => {
       { id: 'm1', role: 'user' as const, content: 'first', createdAt: 't1' },
       { id: 'm2', role: 'assistant' as const, content: 'reply', createdAt: 't2' },
     ];
-    await sendMessage('next', 'c1', { unitSystem: 'si' }, history);
+    await sendMessage('next', 'c1', { unitSystem: 'si', highPotassium: true }, history);
     const body = sentBody();
     expect(body.localFirst).toBe(true);
     expect(body.history).toEqual([{ role: 'user', content: 'first' }, { role: 'assistant', content: 'reply' }]);
