@@ -1128,7 +1128,7 @@ The same trigger drives the cascade (medications tracked), the standalone `weigh
 
 **No dose recorded (`weight-med-glp1-dose`, US-06 AC8, Brad 2026-09-28):** on a listed GLP-1 (tirzepatide, semaglutide injection or oral, dulaglutide) whose dose is not recorded, the next step depends on the dose, so the plan asks for it, whatever `glp1Escalation` says, and holds the later steps. `'other'` keeps its switch card, and an unlisted name, which the form cannot give a dose, moves on as before. Title "Add your GLP-1 dose"; text: "Your GLP-1 dose isn't recorded. The next option to discuss with your doctor, a higher dose or Tirzepatide, depends on it. Add your dose to see which." On tirzepatide, whose highest dose moves on to the SGLT2 inhibitor, it reads "Your GLP-1 dose isn't recorded. Add it to see whether a higher dose is an option to discuss with your doctor."
 
-**Not an every-day dose (`weight-med-glp1-dose`, US-06 AC42, Brad 2026-12-29 and 2026-12-30):** oral semaglutide, the one listed GLP-1 taken every day, follows the statin's rule above. Title "Consider discussing your GLP-1 dose with your doctor"; text: "Your oral semaglutide isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." The weekly injections keep their dose unless the saved words say more than once a day. Only the statin card uses the new message.
+**Not an every-day dose (`weight-med-glp1-dose`, US-06 AC42, Brad 2026-12-29 and 2026-12-30):** oral semaglutide, the one listed GLP-1 taken every day, follows the statin's rule above. Title "Consider discussing your GLP-1 dose with your doctor"; text: "Your oral semaglutide isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." For listed medicines (US-67 AC9, Brad 2027-01-01), a bare number or frequency alone (“daily”, “once daily”, “weekly”) reads as mg. US-06 AC42 still leaves the dose unknown when a medicine kept per day says “weekly”. “Mgs” alone means mg. A weekly injection keeps its mg dose with known frequency or route words, including “mg daily”, “mg every Monday” and “mg sc weekly”. An unknown unit, a strength such as “mg/mL”, an unrecognised microgram wording such as “mcg every Monday”, or more than one dose a day leaves the dose unknown. Only the statin card uses the new message.
 
 ### Step 3: SGLT2i (`weight-med-sglt2i`)
 
@@ -1237,6 +1237,8 @@ The website's My health, an abnormal result with no counted follow-up answer, or
 
 Follow-up at any age (Brad 2026-11-12; replaces the 2026-11-03 lung rule): for colorectal, cervical and lung, an abnormal result keeps its whole follow-up chain whatever the age, and for lung whatever the pack-years: organize, scheduled, and after completion the post-follow-up repeat (36 months colorectal, 12 cervical, 12 lung), each with its card and its reminder on the follow-up dates in section 11. The lung exception still needs age 50 or over, a former or current smoking history, a last CT date and the abnormal result. A later normal result ends the chain, and the routine age rules apply again. Within routine ages nothing changes.
 
+Lung timing (Brad, 2027-01-01). Inside and outside the routine ages and regardless of pack-years, count 12 months from the follow-up CT for the next yearly lung scan. A newer routine scan starts its own 12 months. The full plan, My health, reminders, email and the upload check use the same month. [ACR Lung-RADS v2022, note 2](https://www.acr.org/Clinical-Resources/Clinical-Tools-and-Reference/Reporting-and-Data-Systems/Lung-RADS) states “The timing of follow-up imaging is from the date of the exam being interpreted.”
+
 ### Screening Intervals (months)
 
 | Method Key | Months |
@@ -1276,7 +1278,7 @@ After abnormal result + completed follow-up investigation:
 For abnormal results, the follow-up status progresses through:
 1. `not_organized` -> **urgent**: organize follow-up
 2. `scheduled` -> **info**: keep appointment
-3. `completed` + follow-up date -> check post-follow-up interval for overdue/upcoming
+3. `completed` + follow-up date -> check post-follow-up interval for overdue/upcoming. For mammograms, use whichever date comes first: the routine date, or the follow-up date plus the interval. The next yearly lung scan is due 12 months after the follow-up CT. (Brad, 2027-01-01)
 4. Colorectal, completed with no follow-up date: the 'Add your colonoscopy date' card (attention); no reminder until the date is added (Brad 2026-11-12).
 5. Colorectal, a last screening later (by month) than the follow-up date: the form asks the result again; once abnormal is written for it, back to step 1. "The old follow-up answers are cleared" by that result write alone (Brad 2026-11-12). Breast, cervical and lung: nothing is asked again and nothing is cleared; the earlier follow-up is not read for the later test, so step 1 shows. Colorectal and bone density: an earlier `scheduled` is not read for the later test either; `completed` stays as stored for bone density.
    Cervical: 'Discuss your new cervical result' (attention) in place of step 1 when the record proves a separate, later abnormal test (section 8).
@@ -1321,7 +1323,7 @@ overdue = now > nextDue
 Result-based intervals:
 - Normal -> 5 years (`dexa_normal`)
 - Osteopenia -> 2 years (`dexa_osteopenia`)
-- Osteoporosis -> uses follow-up pattern (post-follow-up = 12 months)
+- Osteoporosis -> uses follow-up pattern (post-follow-up = 12 months). If the treatment review was in a month before the newest scan, the bone density card counts 24 months from that scan. Otherwise it counts 12 months from the review. See section 11.
 - Awaiting -> no action
 
 ---
@@ -1474,12 +1476,12 @@ One aggregate reminder (not per-medication), with the same label and opt-out whi
 
 Same eligibility criteria as the suggestion algorithm (section 8). Checks both initial screening overdue and post-follow-up overdue. Only triggers for screenings the user has started (not `'not_yet_started'`), except prostate: a PSA at or above his line, or the 3-month rule held through a vague newer PSA (US-06 AC21 item 6), gives the `screening_prostate` reminder whatever the answer, through 79; from 80 there is no prostate reminder (Brad 2026-11-13, 2026-11-14).
 
-**Follow-up reminders (US-17 AC15, Brad 2026-11-05).** After an abnormal result (osteoporosis for bone density) with a last screening date, the reminder follows the follow-up card, except for the bone density review older than the scan, below. Inside the routine ages and, for lung, the routine pack-years, it is never later than the routine date, with two exceptions: the colonoscopy schedule (US-07 AC1j) and a completed, dated bone density follow-up:
+**Follow-up reminders (US-17 AC15, Brad 2026-11-05).** After an abnormal result (osteoporosis for bone density) with a last screening date, the reminder follows the follow-up card. Inside the routine ages and, for lung, the routine pack-years, it is never later than the routine date, except for the colonoscopy schedule (US-07 AC1j) and completed, dated bone density or lung follow-ups (Brad, 2027-01-01):
 - Follow-up to organize (no status, or `not_organized`): due at the last screening's month, which has passed, so the next daily email carries it.
 - Cervical, a new abnormal result to discuss (section 8): due at the last screening's month too, then every 90 days (counted from the last cervical email, if one went out before it) until the status or the result changes, or the person records that they agreed with their doctor not to have the follow-up (Brad 2026-12-25).
 - Follow-up scheduled: a check-in due 3 months after the last screening date, to record the follow-up result. The date stays put once it has passed.
 - Follow-up not being had, agreed with the doctor (`agreed_not_having`): no organize or check-in reminder. Inside the routine ages and pack-years the routine date, unchanged; outside them no reminder.
-- Follow-up completed with a date: the post-follow-up interval, unchanged. For bone density, a treatment review from a month before the newest scan sets no date: the reminder counts 24 months from that scan (Brad 2026-12-31). Outside the routine ages or pack-years (section 8, "Follow-up at any age") that date alone, as on the card, even when later than the routine date. Completed with no date: 12 months after the test for breast, cervical and lung, at any age and pack-years the card shows for; the routine date for bone density. Colorectal is the exception: no reminder; the card asks for the date (Brad 2026-11-12).
+- Follow-up completed with a date: for lung screening, 12 months after the follow-up CT (Brad, 2027-01-01). For mammograms, use whichever date comes first: the routine date, or the follow-up date plus the interval. For bone density, a treatment review from a month before the newest scan sets no date: the reminder counts 24 months from that scan (Brad 2026-12-31). Outside the routine ages or pack-years (section 8, "Follow-up at any age") that date alone, as on the card, even when later than the routine date. Completed with no date: 12 months after the test for breast, cervical and lung, at any age and pack-years the card shows for; the routine date for bone density. Colorectal is the exception: no reminder; the card asks for the date (Brad 2026-11-12).
 
 Neither date depends on today's date, so it never moves. Organize and check-in reminders repeat every 90 days (the screening cooldown) until the status changes. The cooldown is per category and spans follow-up states, so the first organize email can wait up to 90 days after a routine send for the same screening, and a check-in can arrive up to 90 days after the organize email. This covers colorectal, breast, cervical, lung (with the AC1f and AC1g follow-up exception) and bone density. Prostate and endometrial have no follow-up states.
 
@@ -1602,7 +1604,7 @@ as equal options). Breast: ACS, from 40. Cervical: ACS, 25 to 65. Lung: ACS 2023
 Prostate: ACS 2026, 45 to 69. Endometrial: ACS, information at menopause. Bone density: USPSTF 2025 for women from 65;
 Bone Health and Osteoporosis Foundation 2022 for men from 70. A result that opens a follow-up withholds the routine
 due card while the follow-up is open; once it is completed the due card shows again, dated as the schedule dates its
-reminder (section 11: the colonoscopy schedule, else the earlier of the routine and post-follow-up dates). A chosen test with
+reminder (section 11, including 12 months from the follow-up CT for lung screening, Brad 2027-01-01). A chosen test with
 no last date shows section 8's card asking for it where a date gives a due card, so not for another method, bone density
 or a result that opens a follow-up (US-07 AC1m). Dr Brad's view, where his rule differs (colorectal,
 bone density), is shown to everyone as a fixed note, never chosen by age, sex or a value

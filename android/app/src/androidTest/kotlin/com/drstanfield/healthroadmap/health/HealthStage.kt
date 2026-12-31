@@ -24,12 +24,16 @@ import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
+import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.OpenRecord
@@ -51,6 +55,10 @@ internal typealias Stage = AndroidComposeTestRule<ActivityScenarioRule<MainActiv
 
 internal suspend fun openSample(record: String = appText("sample-record.json")) = Sample(EngineHost.open(instrumentation.targetContext.assets), record)
 
+/** The packed engine with one of its doors answering as `change`, a JavaScript function of the answer, makes it. */
+internal suspend fun openChanged(door: String, change: String, record: String = appText("sample-record.json")) =
+    Sample(EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + ";(()=>{const real=HealthEngine.$door;HealthEngine.$door=(...a)=>{const sent=real(...a),o=JSON.parse(sent.value);return {...sent,value:JSON.stringify(($change)(o)??o)}}})();", EnginePorts()), record)
+
 /** A record and an engine of the test's own. Ask for `health` first. */
 internal class Sample(host: EngineHost, private val text: String) : AutoCloseable by host {
     private val engine = EngineClient(host, "test")
@@ -59,6 +67,8 @@ internal class Sample(host: EngineHost, private val text: String) : AutoCloseabl
     suspend fun health(): Health? = engine.screen(text, Instant.now()).valueOrNull()?.let(::healthOf)?.also { reader = RecordReader(engine, OpenRecord(text, it, emptyMap())) }
 
     suspend fun measure(row: MyDataRow): MeasureRead? = reader.measure(row)
+    suspend fun guide(link: LibraryLink): GuideRead? = reader.guide(link)
+    suspend fun figure(key: LibraryFigureKey): Figure? = reader.figure(key)
 }
 
 /** The app itself, launched over the made-up record. */
@@ -73,15 +83,15 @@ internal fun activityOf(rule: ActivityScenarioRule<MainActivity>): MainActivity 
 internal val tints get() = RowTints.read(appText("shared-constants.json"))
 
 /** The app's screens over a state the test chooses, in the app's own window. Answers the state as it is after any taps. */
-internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState = activityRule.scenario.draw(state, dark, fontScale).also { waitForIdle() }
+internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f, figure: suspend (LibraryFigureKey) -> Figure? = { null }): () -> HealthState = activityRule.scenario.draw(state, dark, fontScale, figure).also { waitForIdle() }
 
-internal fun ActivityScenario<MainActivity>.draw(state: HealthState, dark: Boolean = false, fontScale: Float = 1f): () -> HealthState {
+internal fun ActivityScenario<MainActivity>.draw(state: HealthState, dark: Boolean = false, fontScale: Float = 1f, figure: suspend (LibraryFigureKey) -> Figure? = { null }): () -> HealthState {
     val values = ValueControls(Values.Idle(), QuestionWords.read(appText("shared-constants.json"))) {}
     var shown by mutableStateOf(state)
     onActivity { activity ->
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), MedicineControls(Medicines.Idle, values.words, null), { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
+                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), MedicineControls(Medicines.Idle, values.words, null), figure, { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
             }
         }
     }

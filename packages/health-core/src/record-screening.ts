@@ -1,6 +1,6 @@
 // No record card is raised by a result or a symptom answer.
 import { monthLabel, nextColonoscopyDue, onColonoscopySchedule } from './colonoscopy-schedule';
-import { followupMonthCard, getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';
+import { followupMonthCard, followupCardDue, getScreeningNextDueDate } from './followup-due';
 import { ACS, WOLF_2018, COLORECTAL_NOTE, WOLF_2023, ACS_PROSTATE, USPSTF_2025, USPSTF_SCREENING, LEBOFF_2022, BONE_DENSITY_NOTE } from './library/screening-shared';
 import { VIEW_LABEL } from './library/types';
 import {
@@ -150,8 +150,9 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
   const done = answer(s, `${row.id}_followup_date`);
   const asks = routine && followupMonthCard(row.id, result, status, done);
   if (asks) return [{ ...asks, ...named }];
-  const after = raised && routine ? getPostFollowupDueDate(row.id, method, result, status, done) : null;
-  const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s) : after && routine && after < routine ? after : routine;
+  const after = raised && routine ? followupCardDue(row.id, method, result, status, done, s) : null;
+  const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s)
+    : row.id === 'cervical' && routine && after && routine < after ? routine : after ?? routine;
   // Ask for a date only where one gives a due card.
   if (!due) return raised || !months ? [] : addDateCards(rule, method).map((card) => ({ ...card, ...named }));
   const overdue = now > due;

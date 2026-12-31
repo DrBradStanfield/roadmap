@@ -9,6 +9,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
+import com.drstanfield.healthroadmap.bridge.LibraryFigurePlace
+import com.drstanfield.healthroadmap.bridge.LibraryLink
+import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.bridge.LibraryReadingPiece
+import com.drstanfield.healthroadmap.bridge.LibraryReadingSection
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.engine.longer
@@ -64,14 +70,44 @@ class ChartSpeedTest {
     }
 }
 
+/** Every drawing while it plays, and while its page moves under a finger. */
+class FigureSpeedTest {
+    @get:Rule
+    val stage = ActivityScenarioRule(MainActivity::class.java)
+
+    @Test
+    fun everyDrawing() = runBlocking<Unit> {
+        openSample().use { sample ->
+            val health = checkNotNull(sample.health())
+            val page = checkNotNull(sample.guide(LibraryLink(id = "weight-waist", title = "")))
+            for (key in listOf(null) + LibraryFigureKey.KNOWN) {
+                val section = LibraryReadingSection(key?.value ?: "No drawing", List(12) { LibraryReadingPiece.Paragraph("Words under the drawing, to scroll past.") }, key, LibraryFigurePlace.LEADS)
+                val read = GuideRead(page.page, LibraryReading(listOf(section)), key?.let { mapOf(it to checkNotNull(sample.figure(it))) }.orEmpty())
+                stage.scenario.draw(HealthState.Shown(health, listOf(Page.Guide(LibraryLink(id = "${key?.value}", title = ""), read = Load.Shown(read)))))
+                instrumentation.waitForIdleSync()
+                log("${key?.value} plays: ${stage.scenario.frames(listOf("sleep 4"))}")
+                log("${key?.value} scrolls: ${stage.scenario.frames(List(3) { listOf("input swipe 500 1500 500 1200 200", "input swipe 500 1200 500 1500 200") }.flatten())}")
+            }
+        }
+    }
+}
+
+/** Each frame whole, and this app's own share of it: what the phone's main thread did. The rest is the emulator's software GPU. */
 private fun ActivityScenario<MainActivity>.frames(steps: List<String>): String {
-    val frames = mutableListOf<Long>()
-    val heard = Window.OnFrameMetricsAvailableListener { _, metrics, _ -> frames += FrameMetrics(metrics).getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000 }
+    val whole = mutableListOf<Long>()
+    val ours = mutableListOf<Long>()
+    val parts = listOf(FrameMetrics.INPUT_HANDLING_DURATION, FrameMetrics.ANIMATION_DURATION, FrameMetrics.LAYOUT_MEASURE_DURATION, FrameMetrics.DRAW_DURATION)
+    val heard = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+        val frame = FrameMetrics(metrics)
+        whole += frame.getMetric(FrameMetrics.TOTAL_DURATION)
+        ours += parts.sumOf(frame::getMetric)
+    }
     onActivity { it.window.addOnFrameMetricsAvailableListener(heard, Handler(Looper.getMainLooper())) }
     steps.forEach(::shell)
     onActivity { it.window.removeOnFrameMetricsAvailableListener(heard) }
-    val sorted = frames.sorted()
-    return "${sorted.size} frames, median ${sorted[sorted.size / 2]} ms, 95th ${sorted[sorted.size * 95 / 100]} ms, worst ${sorted.last()} ms"
+    return "${whole.size} frames, whole ${whole.inWords()}, ours ${ours.inWords()}"
 }
+
+private fun List<Long>.inWords(): String = if (isEmpty()) "none" else sorted().let { all -> listOf(all[size / 2], all[size * 95 / 100], all.last()).joinToString(" / ") { "%.1f".format(it / 1e6) } + " ms (median, 95th, worst)" }
 
 private fun log(words: String) = Log.i("HealthSpeed", words)

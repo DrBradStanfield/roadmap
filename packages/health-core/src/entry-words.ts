@@ -47,6 +47,9 @@ export const CHART_WORDS = {
   ranges: Object.fromEntries(CHART_RANGES.map(({ range, spoken }) => [range, spoken])),
 };
 
+/** A library drawing and its steps. `showStep` is an order, not the iPhone's "Shows": TalkBack says "Double tap to" first. */
+export const FIGURE_WORDS = { step: 'Step {number}', showStep: 'Show this step in the illustration', paused: 'Paused' };
+
 export const SCREENING_WORDS = {
   add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
   next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',
