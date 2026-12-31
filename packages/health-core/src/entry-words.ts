@@ -22,6 +22,12 @@ export const QUESTION_WORDS = {
   replaceWeight: "Replace today's weight with this one? The old value stays in your history, marked as replaced.",
 };
 
+export const SCREENING_WORDS = {
+  add: 'Add', addTest: 'Add a test', edit: 'Edit', editTest: 'Edit test', past: 'Past tests', latest: 'Latest test',
+  next: 'Next', when: 'When was the test?', clearDate: 'Clear this date',
+  removeTest: 'Remove this test', removeTitle: 'Remove this test?', remove: 'Remove',
+};
+
 /** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
 export const ERASE_WORDS = {
   title: 'Delete all my data',

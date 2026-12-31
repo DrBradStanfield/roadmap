@@ -1,0 +1,4377 @@
+[
+  {
+    "name": "woman 55, nothing answered: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 55, nothing answered: breast",
+    "group": {
+      "id": "breast",
+      "title": "Breast",
+      "notes": [
+        "Annual or biennial mammograms are recommended at your age (55+)."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "breast_frequency",
+          "label": "Screening frequency",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual",
+              "label": "Annual"
+            },
+            {
+              "value": "biennial",
+              "label": "Every 2 years"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "breast_frequency"
+      ],
+      "past": [],
+      "methodQuestion": "Screening frequency",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-breast",
+        "title": "Breast cancer screening",
+        "label": "When should I be screened for breast cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 55, nothing answered: cervical",
+    "group": {
+      "id": "cervical",
+      "title": "Cervical",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "cervical_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "hpv_every_5yr",
+              "label": "HPV test every 5 years (preferred)"
+            },
+            {
+              "value": "pap_every_3yr",
+              "label": "Pap test every 3 years"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "cervical_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-cervical",
+        "title": "Cervical cancer screening",
+        "label": "When should I be screened for cervical cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 55, nothing answered: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 55, nothing answered: endometrial",
+    "group": {
+      "id": "endometrial",
+      "title": "Endometrial",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "endometrial_discussion",
+          "label": "Discussed endometrial cancer risk at menopause?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "discussed",
+              "label": "Yes, discussed"
+            }
+          ],
+          "value": ""
+        },
+        {
+          "kind": "choice",
+          "key": "endometrial_abnormal_bleeding",
+          "label": "Any abnormal uterine bleeding?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "no",
+              "label": "No"
+            },
+            {
+              "value": "yes_reported",
+              "label": "Yes, reported to doctor"
+            },
+            {
+              "value": "yes_need_to_report",
+              "label": "Yes, need to report to doctor"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "endometrial_discussion",
+        "endometrial_abnormal_bleeding"
+      ],
+      "past": []
+    }
+  },
+  {
+    "name": "woman 55, nothing answered: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, nothing answered: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, nothing answered: breast",
+    "group": {
+      "id": "breast",
+      "title": "Breast",
+      "notes": [
+        "Annual or biennial mammograms are recommended at your age (55+)."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "breast_frequency",
+          "label": "Screening frequency",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual",
+              "label": "Annual"
+            },
+            {
+              "value": "biennial",
+              "label": "Every 2 years"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "breast_frequency"
+      ],
+      "past": [],
+      "methodQuestion": "Screening frequency",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-breast",
+        "title": "Breast cancer screening",
+        "label": "When should I be screened for breast cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, nothing answered: cervical",
+    "group": {
+      "id": "cervical",
+      "title": "Cervical",
+      "notes": [
+        "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
+      ],
+      "fields": []
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-cervical",
+        "title": "Cervical cancer screening",
+        "label": "When should I be screened for cervical cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, nothing answered: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, nothing answered: endometrial",
+    "group": {
+      "id": "endometrial",
+      "title": "Endometrial",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "endometrial_discussion",
+          "label": "Discussed endometrial cancer risk at menopause?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "discussed",
+              "label": "Yes, discussed"
+            }
+          ],
+          "value": ""
+        },
+        {
+          "kind": "choice",
+          "key": "endometrial_abnormal_bleeding",
+          "label": "Any abnormal uterine bleeding?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "no",
+              "label": "No"
+            },
+            {
+              "value": "yes_reported",
+              "label": "Yes, reported to doctor"
+            },
+            {
+              "value": "yes_need_to_report",
+              "label": "Yes, need to report to doctor"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "endometrial_discussion",
+        "endometrial_abnormal_bleeding"
+      ],
+      "past": []
+    }
+  },
+  {
+    "name": "woman 66, nothing answered: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "man 55, wants PSA: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 55, wants PSA: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 55, wants PSA: prostate",
+    "group": {
+      "id": "prostate",
+      "title": "Prostate",
+      "notes": [
+        "PSA testing is an option after an informed discussion with your doctor."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "prostate_discussion",
+          "label": "Discussed prostate screening with your doctor?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "elected_not_to",
+              "label": "Yes, and I've elected not to screen"
+            },
+            {
+              "value": "will_screen",
+              "label": "Yes, and I will screen"
+            }
+          ],
+          "value": "will_screen"
+        },
+        {
+          "kind": "measurement",
+          "metric": "psa",
+          "label": "PSA (ng/mL)"
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "prostate_discussion",
+        "psa"
+      ],
+      "past": [],
+      "guide": {
+        "id": "screening-prostate",
+        "title": "Prostate cancer screening (PSA)",
+        "label": "Should I be screened for prostate cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, no scan: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, no scan: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": "former_smoker"
+        },
+        {
+          "kind": "number",
+          "key": "lung_pack_years",
+          "label": "Pack-years (packs/day \u00d7 years smoked)",
+          "hint": "Screening recommended if \u226520 pack-years",
+          "value": "30",
+          "min": 0,
+          "max": 200
+        },
+        {
+          "kind": "choice",
+          "key": "lung_screening",
+          "label": "Screening status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual_ldct",
+              "label": "Annual low-dose CT"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history",
+        "lung_pack_years",
+        "lung_screening"
+      ],
+      "past": [],
+      "methodQuestion": "Screening status",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual_ldct",
+            "label": "Annual low-dose CT"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, no scan: prostate",
+    "group": {
+      "id": "prostate",
+      "title": "Prostate",
+      "notes": [
+        "PSA testing is an option after an informed discussion with your doctor."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "prostate_discussion",
+          "label": "Discussed prostate screening with your doctor?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "elected_not_to",
+              "label": "Yes, and I've elected not to screen"
+            },
+            {
+              "value": "will_screen",
+              "label": "Yes, and I will screen"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "prostate_discussion"
+      ],
+      "past": [],
+      "guide": {
+        "id": "screening-prostate",
+        "title": "Prostate cancer screening (PSA)",
+        "label": "Should I be screened for prostate cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, no scan: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, methods without a month: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "fit_annual"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_last_date",
+          "label": "Date of last screening",
+          "value": "",
+          "when": "past"
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method",
+        "colorectal_last_date"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "fit_annual",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, methods without a month: breast",
+    "group": {
+      "id": "breast",
+      "title": "Breast",
+      "notes": [
+        "Annual or biennial mammograms are recommended at your age (55+)."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "breast_frequency",
+          "label": "Screening frequency",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual",
+              "label": "Annual"
+            },
+            {
+              "value": "biennial",
+              "label": "Every 2 years"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "biennial"
+        },
+        {
+          "kind": "month",
+          "key": "breast_last_date",
+          "label": "Date of last mammogram",
+          "value": "",
+          "when": "past"
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "breast_frequency",
+        "breast_last_date"
+      ],
+      "past": [],
+      "methodQuestion": "Screening frequency",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "biennial",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-breast",
+        "title": "Breast cancer screening",
+        "label": "When should I be screened for breast cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, methods without a month: cervical",
+    "group": {
+      "id": "cervical",
+      "title": "Cervical",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "cervical_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "hpv_every_5yr",
+              "label": "HPV test every 5 years (preferred)"
+            },
+            {
+              "value": "pap_every_3yr",
+              "label": "Pap test every 3 years"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "not_yet_started"
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "cervical_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "not_yet_started",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-cervical",
+        "title": "Cervical cancer screening",
+        "label": "When should I be screened for cervical cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, methods without a month: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, methods without a month: endometrial",
+    "group": {
+      "id": "endometrial",
+      "title": "Endometrial",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "endometrial_discussion",
+          "label": "Discussed endometrial cancer risk at menopause?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "discussed",
+              "label": "Yes, discussed"
+            }
+          ],
+          "value": ""
+        },
+        {
+          "kind": "choice",
+          "key": "endometrial_abnormal_bleeding",
+          "label": "Any abnormal uterine bleeding?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "no",
+              "label": "No"
+            },
+            {
+              "value": "yes_reported",
+              "label": "Yes, reported to doctor"
+            },
+            {
+              "value": "yes_need_to_report",
+              "label": "Yes, need to report to doctor"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "endometrial_discussion",
+        "endometrial_abnormal_bleeding"
+      ],
+      "past": []
+    }
+  },
+  {
+    "name": "woman 60, methods without a month: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "not_yet_started"
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "not_yet_started",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, months and no result: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "fit_annual"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_last_date",
+          "label": "Date of last screening",
+          "value": "2025-09",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": null,
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2025-09",
+        "dateLabel": "Sep 2025",
+        "result": null,
+        "resultLabel": null,
+        "derived": true,
+        "current": true
+      }
+    ],
+    "page": {
+      "latest": {
+        "method": "fit_annual",
+        "date": "2025-09"
+      },
+      "shown": [
+        "colorectal_method",
+        "colorectal_last_date",
+        "colorectal_result"
+      ],
+      "followup": [],
+      "asked": [],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "fit_annual",
+        "date": "2025-09",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, months and no result: breast",
+    "group": {
+      "id": "breast",
+      "title": "Breast",
+      "notes": [
+        "Annual or biennial mammograms are recommended at your age (55+)."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "breast_frequency",
+          "label": "Screening frequency",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual",
+              "label": "Annual"
+            },
+            {
+              "value": "biennial",
+              "label": "Every 2 years"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "annual"
+        },
+        {
+          "kind": "month",
+          "key": "breast_last_date",
+          "label": "Date of last mammogram",
+          "value": "2025-05-14",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "breast_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": null,
+        "method": "annual",
+        "methodLabel": "Annual",
+        "date": "2025-05",
+        "dateLabel": "May 2025",
+        "result": null,
+        "resultLabel": null,
+        "derived": true,
+        "current": true
+      }
+    ],
+    "page": {
+      "latest": {
+        "method": "annual",
+        "date": "2025-05"
+      },
+      "shown": [
+        "breast_frequency",
+        "breast_last_date",
+        "breast_result"
+      ],
+      "followup": [],
+      "asked": [],
+      "past": [],
+      "methodQuestion": "Screening frequency",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "annual",
+        "date": "2025-05-14",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-breast",
+        "title": "Breast cancer screening",
+        "label": "When should I be screened for breast cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, months and no result: cervical",
+    "group": {
+      "id": "cervical",
+      "title": "Cervical",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "cervical_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "hpv_every_5yr",
+              "label": "HPV test every 5 years (preferred)"
+            },
+            {
+              "value": "pap_every_3yr",
+              "label": "Pap test every 3 years"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "cervical_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-cervical",
+        "title": "Cervical cancer screening",
+        "label": "When should I be screened for cervical cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, months and no result: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 60, months and no result: endometrial",
+    "group": {
+      "id": "endometrial",
+      "title": "Endometrial",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "endometrial_discussion",
+          "label": "Discussed endometrial cancer risk at menopause?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "discussed",
+              "label": "Yes, discussed"
+            }
+          ],
+          "value": ""
+        },
+        {
+          "kind": "choice",
+          "key": "endometrial_abnormal_bleeding",
+          "label": "Any abnormal uterine bleeding?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "no",
+              "label": "No"
+            },
+            {
+              "value": "yes_reported",
+              "label": "Yes, reported to doctor"
+            },
+            {
+              "value": "yes_need_to_report",
+              "label": "Yes, need to report to doctor"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "endometrial_discussion",
+        "endometrial_abnormal_bleeding"
+      ],
+      "past": []
+    }
+  },
+  {
+    "name": "woman 60, months and no result: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, abnormal and booked: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "fit_annual"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_last_date",
+          "label": "Date of last screening",
+          "value": "2026-05",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "abnormal"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_followup_status",
+          "label": "Colonoscopy status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_organized",
+              "label": "Not yet organized"
+            },
+            {
+              "value": "scheduled",
+              "label": "Scheduled"
+            },
+            {
+              "value": "completed",
+              "label": "Completed"
+            },
+            {
+              "value": "agreed_not_having",
+              "label": "Not having it (agreed with my doctor)"
+            }
+          ],
+          "value": "scheduled"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_followup_date",
+          "label": "When is the colonoscopy scheduled?",
+          "value": "2027-01",
+          "when": "future",
+          "min": "2026-05"
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "r0",
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2026-05",
+        "dateLabel": "May 2026",
+        "result": "abnormal",
+        "resultLabel": "Abnormal",
+        "derived": false,
+        "current": true
+      },
+      {
+        "id": "r1",
+        "method": "colonoscopy_10yr",
+        "methodLabel": "Colonoscopy (every 10 years)",
+        "date": "2014-03",
+        "dateLabel": "Mar 2014",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      }
+    ],
+    "page": {
+      "latest": {
+        "id": "r0",
+        "method": "fit_annual",
+        "date": "2026-05",
+        "result": "abnormal"
+      },
+      "shown": [
+        "colorectal_method",
+        "colorectal_last_date",
+        "colorectal_result"
+      ],
+      "followup": [
+        "colorectal_followup_status",
+        "colorectal_followup_date"
+      ],
+      "asked": [],
+      "past": [
+        {
+          "id": "r1",
+          "method": "colonoscopy_10yr",
+          "date": "2014-03",
+          "result": "normal",
+          "line": "Mar 2014 \u00b7 Colonoscopy (every 10 years) \u00b7 Normal"
+        }
+      ],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "fit_annual",
+        "date": "2026-05",
+        "result": "abnormal"
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, abnormal and booked: breast",
+    "group": {
+      "id": "breast",
+      "title": "Breast",
+      "notes": [
+        "Annual or biennial mammograms are recommended at your age (55+)."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "breast_frequency",
+          "label": "Screening frequency",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual",
+              "label": "Annual"
+            },
+            {
+              "value": "biennial",
+              "label": "Every 2 years"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "breast_frequency"
+      ],
+      "past": [],
+      "methodQuestion": "Screening frequency",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-breast",
+        "title": "Breast cancer screening",
+        "label": "When should I be screened for breast cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, abnormal and booked: cervical",
+    "group": {
+      "id": "cervical",
+      "title": "Cervical",
+      "notes": [
+        "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
+      ],
+      "fields": []
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-cervical",
+        "title": "Cervical cancer screening",
+        "label": "When should I be screened for cervical cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, abnormal and booked: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 66, abnormal and booked: endometrial",
+    "group": {
+      "id": "endometrial",
+      "title": "Endometrial",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "endometrial_discussion",
+          "label": "Discussed endometrial cancer risk at menopause?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "discussed",
+              "label": "Yes, discussed"
+            }
+          ],
+          "value": ""
+        },
+        {
+          "kind": "choice",
+          "key": "endometrial_abnormal_bleeding",
+          "label": "Any abnormal uterine bleeding?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "no",
+              "label": "No"
+            },
+            {
+              "value": "yes_reported",
+              "label": "Yes, reported to doctor"
+            },
+            {
+              "value": "yes_need_to_report",
+              "label": "Yes, need to report to doctor"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "endometrial_discussion",
+        "endometrial_abnormal_bleeding"
+      ],
+      "past": []
+    }
+  },
+  {
+    "name": "woman 66, abnormal and booked: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "dexa_scan"
+        },
+        {
+          "kind": "month",
+          "key": "dexa_last_date",
+          "label": "Date of last DEXA scan",
+          "value": "2026-02",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "dexa_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "osteopenia",
+              "label": "Osteopenia"
+            },
+            {
+              "value": "osteoporosis",
+              "label": "Osteoporosis"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "osteoporosis"
+        },
+        {
+          "kind": "choice",
+          "key": "dexa_followup_status",
+          "label": "Treatment review status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_organized",
+              "label": "Not yet organized"
+            },
+            {
+              "value": "scheduled",
+              "label": "Scheduled"
+            },
+            {
+              "value": "completed",
+              "label": "Completed"
+            },
+            {
+              "value": "agreed_not_having",
+              "label": "Not having it (agreed with my doctor)"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "r0",
+        "method": "dexa_scan",
+        "methodLabel": "Had a DEXA scan",
+        "date": "2026-02",
+        "dateLabel": "Feb 2026",
+        "result": "osteoporosis",
+        "resultLabel": "Osteoporosis",
+        "derived": false,
+        "current": true
+      }
+    ],
+    "page": {
+      "latest": {
+        "id": "r0",
+        "method": "dexa_scan",
+        "date": "2026-02",
+        "result": "osteoporosis"
+      },
+      "shown": [
+        "dexa_last_date",
+        "dexa_result"
+      ],
+      "followup": [
+        "dexa_followup_status"
+      ],
+      "asked": [],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "dexa_scan",
+        "date": "2026-02",
+        "result": "osteoporosis"
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, two scans: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method"
+      ],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, two scans: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": "current_smoker"
+        },
+        {
+          "kind": "number",
+          "key": "lung_pack_years",
+          "label": "Pack-years (packs/day \u00d7 years smoked)",
+          "hint": "Screening recommended if \u226520 pack-years",
+          "value": "30",
+          "min": 0,
+          "max": 200
+        },
+        {
+          "kind": "choice",
+          "key": "lung_screening",
+          "label": "Screening status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual_ldct",
+              "label": "Annual low-dose CT"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "annual_ldct"
+        },
+        {
+          "kind": "month",
+          "key": "lung_last_date",
+          "label": "Date of last low-dose CT",
+          "value": "2025-06",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "lung_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "normal"
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "r0",
+        "method": "annual_ldct",
+        "methodLabel": "Annual low-dose CT",
+        "date": "2025-06",
+        "dateLabel": "Jun 2025",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": true
+      },
+      {
+        "id": "r1",
+        "method": "annual_ldct",
+        "methodLabel": "Annual low-dose CT",
+        "date": "2024-06",
+        "dateLabel": "Jun 2024",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      }
+    ],
+    "page": {
+      "latest": {
+        "id": "r0",
+        "method": "annual_ldct",
+        "date": "2025-06",
+        "result": "normal"
+      },
+      "shown": [
+        "lung_last_date",
+        "lung_result"
+      ],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history",
+        "lung_pack_years"
+      ],
+      "past": [
+        {
+          "id": "r1",
+          "method": "annual_ldct",
+          "date": "2024-06",
+          "result": "normal",
+          "line": "Jun 2024 \u00b7 Normal"
+        }
+      ],
+      "methodQuestion": "Screening status",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual_ldct",
+            "label": "Annual low-dose CT"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "annual_ldct",
+        "date": "2025-06",
+        "result": "normal"
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, two scans: prostate",
+    "group": {
+      "id": "prostate",
+      "title": "Prostate",
+      "notes": [
+        "PSA testing is an option after an informed discussion with your doctor."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "prostate_discussion",
+          "label": "Discussed prostate screening with your doctor?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "elected_not_to",
+              "label": "Yes, and I've elected not to screen"
+            },
+            {
+              "value": "will_screen",
+              "label": "Yes, and I will screen"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "prostate_discussion"
+      ],
+      "past": [],
+      "guide": {
+        "id": "screening-prostate",
+        "title": "Prostate cancer screening (PSA)",
+        "label": "Should I be screened for prostate cancer?"
+      }
+    }
+  },
+  {
+    "name": "man 65, smoker, two scans: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "woman 78, a test the form no longer asks about: colorectal",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [
+        "Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate."
+      ],
+      "fields": []
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 78, a test the form no longer asks about: breast",
+    "group": {
+      "id": "breast",
+      "title": "Breast",
+      "notes": [
+        "Annual or biennial mammograms are recommended at your age (55+)."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "breast_frequency",
+          "label": "Screening frequency",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "annual",
+              "label": "Annual"
+            },
+            {
+              "value": "biennial",
+              "label": "Every 2 years"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "breast_frequency"
+      ],
+      "past": [],
+      "methodQuestion": "Screening frequency",
+      "tests": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-breast",
+        "title": "Breast cancer screening",
+        "label": "When should I be screened for breast cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 78, a test the form no longer asks about: cervical",
+    "group": {
+      "id": "cervical",
+      "title": "Cervical",
+      "notes": [
+        "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
+      ],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "cervical_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "hpv_every_5yr",
+              "label": "HPV test every 5 years (preferred)"
+            },
+            {
+              "value": "pap_every_3yr",
+              "label": "Pap test every 3 years"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "hpv_every_5yr"
+        },
+        {
+          "kind": "month",
+          "key": "cervical_last_date",
+          "label": "Date of last screening",
+          "value": "2024-12",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "cervical_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "normal"
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "r0",
+        "method": "hpv_every_5yr",
+        "methodLabel": "HPV test every 5 years (preferred)",
+        "date": "2024-12",
+        "dateLabel": "Dec 2024",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": true
+      }
+    ],
+    "page": {
+      "latest": {
+        "id": "r0",
+        "method": "hpv_every_5yr",
+        "date": "2024-12",
+        "result": "normal"
+      },
+      "shown": [
+        "cervical_method",
+        "cervical_last_date",
+        "cervical_result"
+      ],
+      "followup": [],
+      "asked": [],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "hpv_every_5yr",
+        "date": "2024-12",
+        "result": "normal"
+      },
+      "guide": {
+        "id": "screening-cervical",
+        "title": "Cervical cancer screening",
+        "label": "When should I be screened for cervical cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 78, a test the form no longer asks about: lung",
+    "group": {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "lung_smoking_history",
+          "label": "Smoking history",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "never_smoked",
+              "label": "Never smoked"
+            },
+            {
+              "value": "former_smoker",
+              "label": "Former smoker"
+            },
+            {
+              "value": "current_smoker",
+              "label": "Current smoker"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "lung_smoking_history"
+      ],
+      "past": [],
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-lung",
+        "title": "Lung cancer screening",
+        "label": "When should I be screened for lung cancer?"
+      }
+    }
+  },
+  {
+    "name": "woman 78, a test the form no longer asks about: endometrial",
+    "group": {
+      "id": "endometrial",
+      "title": "Endometrial",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "endometrial_discussion",
+          "label": "Discussed endometrial cancer risk at menopause?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_yet",
+              "label": "Not yet"
+            },
+            {
+              "value": "discussed",
+              "label": "Yes, discussed"
+            }
+          ],
+          "value": ""
+        },
+        {
+          "kind": "choice",
+          "key": "endometrial_abnormal_bleeding",
+          "label": "Any abnormal uterine bleeding?",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "no",
+              "label": "No"
+            },
+            {
+              "value": "yes_reported",
+              "label": "Yes, reported to doctor"
+            },
+            {
+              "value": "yes_need_to_report",
+              "label": "Yes, need to report to doctor"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "endometrial_discussion",
+        "endometrial_abnormal_bleeding"
+      ],
+      "past": []
+    }
+  },
+  {
+    "name": "woman 78, a test the form no longer asks about: dexa",
+    "group": {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "dexa_screening",
+          "label": "DEXA scan status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "dexa_scan",
+              "label": "Had a DEXA scan"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": ""
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "dexa_screening"
+      ],
+      "past": [],
+      "methodQuestion": "DEXA scan status",
+      "tests": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "",
+        "date": "",
+        "result": ""
+      },
+      "guide": {
+        "id": "screening-bone-density",
+        "title": "Bone density (DEXA) scans",
+        "label": "When should I have a bone density scan?"
+      }
+    }
+  },
+  {
+    "name": "the form holds a test the history does not",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "fit_annual"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_last_date",
+          "label": "Date of last screening",
+          "value": "2026-05",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "abnormal"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_followup_status",
+          "label": "Colonoscopy status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_organized",
+              "label": "Not yet organized"
+            },
+            {
+              "value": "scheduled",
+              "label": "Scheduled"
+            },
+            {
+              "value": "completed",
+              "label": "Completed"
+            },
+            {
+              "value": "agreed_not_having",
+              "label": "Not having it (agreed with my doctor)"
+            }
+          ],
+          "value": "scheduled"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_followup_date",
+          "label": "When is the colonoscopy scheduled?",
+          "value": "2027-01",
+          "when": "future",
+          "min": "2026-05"
+        }
+      ]
+    },
+    "history": [],
+    "page": {
+      "latest": {
+        "method": "fit_annual",
+        "date": "2026-05",
+        "result": "abnormal"
+      },
+      "shown": [
+        "colorectal_method",
+        "colorectal_last_date",
+        "colorectal_result"
+      ],
+      "followup": [
+        "colorectal_followup_status",
+        "colorectal_followup_date"
+      ],
+      "asked": [],
+      "past": [],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "fit_annual",
+        "date": "2026-05",
+        "result": "abnormal"
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "no test is current",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "fit_annual"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_last_date",
+          "label": "Date of last screening",
+          "value": "2026-05",
+          "when": "past"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "abnormal"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_followup_status",
+          "label": "Colonoscopy status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_organized",
+              "label": "Not yet organized"
+            },
+            {
+              "value": "scheduled",
+              "label": "Scheduled"
+            },
+            {
+              "value": "completed",
+              "label": "Completed"
+            },
+            {
+              "value": "agreed_not_having",
+              "label": "Not having it (agreed with my doctor)"
+            }
+          ],
+          "value": "scheduled"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_followup_date",
+          "label": "When is the colonoscopy scheduled?",
+          "value": "2027-01",
+          "when": "future",
+          "min": "2026-05"
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "r0",
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2026-05",
+        "dateLabel": "May 2026",
+        "result": "abnormal",
+        "resultLabel": "Abnormal",
+        "derived": false,
+        "current": false
+      },
+      {
+        "id": "r1",
+        "method": "colonoscopy_10yr",
+        "methodLabel": "Colonoscopy (every 10 years)",
+        "date": "2014-03",
+        "dateLabel": "Mar 2014",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      }
+    ],
+    "page": {
+      "shown": [],
+      "followup": [],
+      "asked": [
+        "colorectal_method",
+        "colorectal_last_date",
+        "colorectal_result",
+        "colorectal_followup_status",
+        "colorectal_followup_date"
+      ],
+      "past": [
+        {
+          "id": "r0",
+          "method": "fit_annual",
+          "date": "2026-05",
+          "result": "abnormal",
+          "line": "May 2026 \u00b7 FIT test (annual) \u00b7 Abnormal"
+        },
+        {
+          "id": "r1",
+          "method": "colonoscopy_10yr",
+          "date": "2014-03",
+          "result": "normal",
+          "line": "Mar 2014 \u00b7 Colonoscopy (every 10 years) \u00b7 Normal"
+        }
+      ],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "fit_annual",
+        "date": "2026-05",
+        "result": "abnormal"
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  },
+  {
+    "name": "the form asks no month",
+    "group": {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [],
+      "fields": [
+        {
+          "kind": "choice",
+          "key": "colorectal_method",
+          "label": "Screening method",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "fit_annual",
+              "label": "FIT test (annual)"
+            },
+            {
+              "value": "colonoscopy_10yr",
+              "label": "Colonoscopy (every 10 years)"
+            },
+            {
+              "value": "other",
+              "label": "Other method"
+            },
+            {
+              "value": "not_yet_started",
+              "label": "Not yet started"
+            }
+          ],
+          "value": "fit_annual"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_result",
+          "label": "Result",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "abnormal",
+              "label": "Abnormal"
+            },
+            {
+              "value": "awaiting",
+              "label": "Awaiting results"
+            }
+          ],
+          "value": "abnormal"
+        },
+        {
+          "kind": "choice",
+          "key": "colorectal_followup_status",
+          "label": "Colonoscopy status",
+          "options": [
+            {
+              "value": "",
+              "label": "Select..."
+            },
+            {
+              "value": "not_organized",
+              "label": "Not yet organized"
+            },
+            {
+              "value": "scheduled",
+              "label": "Scheduled"
+            },
+            {
+              "value": "completed",
+              "label": "Completed"
+            },
+            {
+              "value": "agreed_not_having",
+              "label": "Not having it (agreed with my doctor)"
+            }
+          ],
+          "value": "scheduled"
+        },
+        {
+          "kind": "month",
+          "key": "colorectal_followup_date",
+          "label": "When is the colonoscopy scheduled?",
+          "value": "2027-01",
+          "when": "future",
+          "min": "2026-05"
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "r0",
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2026-05",
+        "dateLabel": "May 2026",
+        "result": "abnormal",
+        "resultLabel": "Abnormal",
+        "derived": false,
+        "current": true
+      },
+      {
+        "id": "r1",
+        "method": "colonoscopy_10yr",
+        "methodLabel": "Colonoscopy (every 10 years)",
+        "date": "2014-03",
+        "dateLabel": "Mar 2014",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      }
+    ],
+    "page": {
+      "latest": {
+        "id": "r0",
+        "method": "fit_annual",
+        "date": "2026-05",
+        "result": "abnormal",
+        "line": "May 2026 \u00b7 FIT test (annual) \u00b7 Abnormal"
+      },
+      "shown": [],
+      "followup": [
+        "colorectal_followup_status",
+        "colorectal_followup_date"
+      ],
+      "asked": [],
+      "past": [
+        {
+          "id": "r1",
+          "method": "colonoscopy_10yr",
+          "date": "2014-03",
+          "result": "normal",
+          "line": "Mar 2014 \u00b7 Colonoscopy (every 10 years) \u00b7 Normal"
+        }
+      ],
+      "methodQuestion": "Screening method",
+      "tests": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      },
+      "seen": {
+        "method": "fit_annual",
+        "date": "",
+        "result": "abnormal"
+      },
+      "guide": {
+        "id": "screening-colorectal",
+        "title": "Colorectal (bowel) cancer screening",
+        "label": "When should I be screened for colorectal cancer?"
+      }
+    }
+  }
+]
