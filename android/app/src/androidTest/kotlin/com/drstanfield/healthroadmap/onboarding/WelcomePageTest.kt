@@ -48,12 +48,13 @@ private fun Stage.checkStill(scale: Float) {
     onAllNodes(hasClickAction()).assertCountEquals(1)
     onNodeWithText(story.start).assertIsDisplayed()
     for (example in story.conventional) {
-        onNodeWithText(example.value).performScrollTo().assertIsDisplayed()
-        onNodeWithText(example.unit).assertIsDisplayed()
+        onNodeWithText(example.value).assertDoesNotExist()
+        onNodeWithText(example.value, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText(example.unit, useUnmergedTree = true).assertIsDisplayed()
     }
-    onAllNodesWithText(story.recorded).assertCountEquals(3)
+    onAllNodesWithText(story.recorded, useUnmergedTree = true).assertCountEquals(3)
     for (text in listOf(story.numbers, story.record, story.privacy, words.phoneWords.place, story.never, story.education)) {
-        onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
     assertNothingIsCut()
     val before = onRoot().captureToImage().asAndroidBitmap()
@@ -70,8 +71,8 @@ class WelcomePageTest {
 
     @Test
     fun examplesThenTicksThenPrivacyThenExamplesAgain() = with(stage) {
+        mainClock.autoAdvance = false // before drawing: the test clock cancels an endless animation otherwise
         welcome(1f, "si")
-        mainClock.autoAdvance = false
         mainClock.advanceTimeBy(1800)
         for (row in story.si) onNodeWithText(row.value, useUnmergedTree = true).assertIsDisplayed()
         mainClock.advanceTimeBy(3600)

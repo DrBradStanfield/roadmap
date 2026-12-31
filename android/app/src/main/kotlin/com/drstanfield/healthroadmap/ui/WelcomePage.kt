@@ -137,18 +137,19 @@ private fun Story(frame: WelcomeFrame, words: WelcomeWords, place: String, examp
     val tint = MaterialTheme.colorScheme.primary
     val panel = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
         .background(Brush.verticalGradient(listOf(tint.copy(alpha = .10f), tint.copy(alpha = .03f))))
+    // One stable description, moving or still, so nothing reads out the made-up measurements as the person's own.
+    val told = Modifier.clearAndSetSemantics {
+        contentDescription = listOf(words.numbers, words.record, words.privacy, place, words.never).joinToString(". ")
+    }
     if (frame == WelcomeFrame.Still) {
-        Column(panel.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(panel.then(told).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Readings(words, examples, wide, WelcomeFrame.Numbers(SCENE_MS))
             Readings(words, examples, wide, WelcomeFrame.Record(SCENE_MS))
             Privacy(words, place, SCENE_MS)
         }
         return
     }
-    // One stable description keeps the loop from reading out fictional measurements.
-    Box(panel.heightIn(min = (236 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp).clearAndSetSemantics {
-        contentDescription = listOf(words.numbers, words.record, words.privacy, place, words.never).joinToString(". ")
-    }) {
+    Box(panel.heightIn(min = (236 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp).then(told)) {
         when (frame) {
             is WelcomeFrame.Numbers -> Scene(frame.ms) { Readings(words, examples, wide, frame) }
             is WelcomeFrame.Record -> Scene(frame.ms) { Readings(words, examples, wide, frame) }
