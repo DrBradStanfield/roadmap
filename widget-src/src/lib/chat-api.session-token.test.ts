@@ -170,3 +170,39 @@ describe('US-09 AC68: a reply that lands after a log-off keeps no guest session'
     expect(stored.has(KEY)).toBe(false);
   });
 });
+
+describe('US-15 AC7f: a history read carries the session token in its body', () => {
+  const asked = (call: number) => {
+    const [url, init] = fetchMock.mock.calls[call] as [string, RequestInit | undefined];
+    return { url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined };
+  };
+  beforeEach(() => { fetchMock.mockImplementation(async () => json(200, { success: true, conversations: [], messages: [] })); });
+
+  it('a guest with a session: POST, and the address names nothing', async () => {
+    await listConversations();
+    await loadConversation('c1');
+    expect(asked(0)).toEqual({ url: '/apps/health-tool-1/api/chat', method: 'POST', body: { read: true, sessionToken: 'old-tok' } });
+    expect(asked(1)).toEqual({ url: '/apps/health-tool-1/api/chat', method: 'POST', body: { read: true, conversationId: 'c1', sessionToken: 'old-tok' } });
+  });
+
+  it('a visitor with no session: the plain GET', async () => {
+    stored.clear();
+    await listConversations();
+    await loadConversation('c 1');
+    expect(asked(0)).toEqual({ url: '/apps/health-tool-1/api/chat', method: 'GET', body: undefined });
+    expect(asked(1)).toEqual({ url: '/apps/health-tool-1/api/chat?conversationId=c+1', method: 'GET', body: undefined });
+  });
+
+  it('a read the page retries carries it in the body again', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce(new Response('upstream', { status: 502, headers: { 'Content-Type': 'text/html' } }));
+      const list = listConversations();
+      await vi.runAllTimersAsync();
+      expect(await list).toMatchObject({ conversations: [] });
+      expect(asked(1)).toEqual(asked(0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

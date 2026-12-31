@@ -35,7 +35,7 @@ function builder(client: 'admin' | 'user', table: string) {
   let op = 'select';
   let one = false;
   const q: any = {};
-  for (const m of ['order', 'limit', 'select']) q[m] = () => q;
+  for (const m of ['order', 'limit', 'range', 'select']) q[m] = () => q;
   for (const m of ['single', 'maybeSingle']) q[m] = () => { one = true; return q; };
   for (const m of ['insert', 'upsert', 'update', 'delete']) q[m] = () => { op = m; return q; };
   q.eq = (k: string, v: unknown) => { filters.push([k, v]); return q; };
@@ -313,5 +313,49 @@ describe('US-15 AC9a: a history read with no session token', () => {
   it('a session token still opens its chats on the tool page', async () => {
     const body = await (await read('localFirst=1&sessionToken=tok-old')).json();
     expect(body.conversations.map((c: { id: string }) => c.id)).toEqual([GUEST]);
+  });
+});
+
+describe('US-15 AC7f: a history read with its session token in the body', () => {
+  const list = async (res: Response) => ((await res.json()).conversations as { id: string }[]).map((c) => c.id);
+  const get = async (query: string) => {
+    const { loader } = await import('./api.chat');
+    return loader({ request: new Request(`https://drstanfield.com/api/chat?${query}`, { headers: { 'x-forwarded-for': `203.0.113.${ipSeq}` } }), params: {} } as unknown as Parameters<typeof loader>[0]);
+  };
+
+  it.each([[true], [false]])('answers as the GET does (localFirst: %s), and counts no turn', async (localFirst) => {
+    const read = (extra: object) => send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old', localFirst, ...extra });
+    const query = `sessionToken=tok-old${localFirst ? '&localFirst=1' : ''}`;
+    const body = await read({});
+    expect(body.status).toBe(200);
+    expect(await list(body)).toEqual([GUEST]);
+    expect(await list(await get(query))).toEqual([GUEST]);
+    for (const [id, status] of [[GUEST, 200], [FOREIGN, 404], ['not-an-id', 400]] as const) {
+      const [post, plain] = [await read({ conversationId: id }), await get(`${query}&conversationId=${id}`)];
+      expect(post.status, id).toBe(status);
+      expect(plain.status, id).toBe(status);
+      expect(await post.json(), id).toEqual(await plain.json());
+    }
+    const { webChatTurns } = await import('../lib/rate-limiter');
+    expect(webChatTurns.machine.remaining('machine')).toBe(10_000);
+    expect(h.classify).not.toHaveBeenCalled();
+  });
+
+  it('works while chat turns are off, as the GET does', async () => {
+    expect(await list(await send(absent, 'POST', { read: true, sessionToken: 'tok-old' }))).toEqual([GUEST]);
+    vi.stubEnv('CHAT_ENABLED', 'false');
+    try {
+      expect(await list(await send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old' }))).toEqual([GUEST]);
+      expect((await send(() => 'synthetic prompt', 'POST', { message: 'hi' })).status).toBe(503);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('checks the signature first', async () => {
+    const refusal = new Response(null, { status: 400 });
+    h.getAuthenticatedUser.mockRejectedValueOnce(refusal);
+    await expect(send(() => 'synthetic prompt', 'POST', { read: true, sessionToken: 'tok-old' })).rejects.toBe(refusal);
+    expect(h.queries).toEqual([]);
   });
 });
