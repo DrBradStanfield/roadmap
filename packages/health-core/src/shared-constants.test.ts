@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BLOOD_TEST_WORDS, CHART_WORDS, ENTRY_WORDS, ERASE_WORDS, MEDICINE_WORDS, PHONE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { BLOOD_TEST_WORDS, CHART_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PHONE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import { SCREENING_GUIDES } from './screening-page';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
@@ -91,7 +91,7 @@ function generate() {
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
-    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, phoneWords: PHONE_WORDS,
+    entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
     chat: {
@@ -267,6 +267,13 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     it('US-83 AC4: a grouped card names its category in the iPhone\'s words', () => {
       expect(swiftSource('Plan/PlanCardView.swift')).toContain('Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized)');
       expect(['blood_pressure', 'nutrition'].map(categoryWords)).toEqual(['Blood Pressure', 'Nutrition']);
+    });
+
+    it('US-83 AC4: a drawing and its steps are spoken as on the iPhone', () => {
+      const { step, showStep, paused } = table.figureWords;
+      expect(match('Library/LibraryBlocks.swift', /accessibilityLabel\("(Step .*)"\)/)[1].replace('\\(index + 1)', '{number}')).toBe(step);
+      expect(match('Library/LibraryBlocks.swift', /accessibilityHint\("(.*illustration)"\)/)[1]).toBe(showStep.replace(' ', 's '));
+      expect(match('Library/FigurePlayback.swift', /accessibilityValue\(playback == \.paused\(run: playback\.run\) \? "(.*)" : ""\)/)[1]).toBe(paused);
     });
 
     it('US-83 AC5: the medicine words are the iPhone\'s', () => {

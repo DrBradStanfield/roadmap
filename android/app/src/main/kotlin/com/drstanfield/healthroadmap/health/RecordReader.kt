@@ -1,8 +1,13 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.bridge.LibraryBlock
+import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
 import com.drstanfield.healthroadmap.bridge.LibraryLink
+import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
+import com.drstanfield.healthroadmap.bridge.LibraryReadingItem
 import com.drstanfield.healthroadmap.bridge.LibraryReadingPiece
+import com.drstanfield.healthroadmap.bridge.LibraryReadingSection
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
@@ -10,6 +15,7 @@ import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreeningView
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.record.OpenRecord
 import com.drstanfield.healthroadmap.ui.Dates
 import com.drstanfield.healthroadmap.values.BLOOD_PRESSURE
@@ -64,11 +70,28 @@ class RecordReader(private val engine: EngineClient, private val record: OpenRec
     /** `view` replaces the page's own, which is not written for one person's age or sex. */
     suspend fun guide(link: LibraryLink, view: ScreeningView? = null): GuideRead? = off {
         val page = engine.libraryPage(link.id)
-        val reading = engine.libraryReading(link.id)
-        if (page == null || reading == null) null else GuideRead(page, view?.let(reading::with) ?: reading)
+        val reading = engine.libraryReading(link.id) ?: page?.plain()
+        if (page == null || reading == null) return@off null
+        val figures = reading.sections.mapNotNull { it.figure }.distinct().mapNotNull { key -> figure(key)?.let { key to it } }
+        GuideRead(page, view?.let(reading::with) ?: reading, figures.toMap())
     }
 
+    suspend fun figure(key: LibraryFigureKey): Figure? = off { engine.libraryFigure(key.value)?.let(Figure::of) }
+
     private suspend fun <T> off(read: suspend () -> T): T = withContext(Dispatchers.Default) { read() }
+}
+
+/** The page's own words, when how to lay them out cannot be read. */
+private fun LibraryPage.plain() = LibraryReading(sections.map { section -> LibraryReadingSection(section.heading, section.blocks.mapNotNull { it.piece() }) })
+
+/** Null for a kind this app does not know. */
+fun LibraryBlock.piece(): LibraryReadingPiece? = when (this) {
+    is LibraryBlock.Paragraph -> LibraryReadingPiece.Paragraph(text)
+    is LibraryBlock.Bullets -> LibraryReadingPiece.List(ordered = false, items = items.map { LibraryReadingItem(text = it) })
+    is LibraryBlock.Steps -> LibraryReadingPiece.List(ordered = true, items = items.map { LibraryReadingItem(text = it) })
+    is LibraryBlock.View -> LibraryReadingPiece.View(label, paragraphs)
+    is LibraryBlock.Note -> LibraryReadingPiece.Note(text)
+    is LibraryBlock.Unknown -> null
 }
 
 private fun LibraryReading.with(view: ScreeningView) = copy(

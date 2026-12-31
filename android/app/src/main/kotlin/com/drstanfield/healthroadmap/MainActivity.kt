@@ -81,7 +81,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
         ScreeningControls(screenings.state, model.words, screenings::send),
         SupplementControls(supplements.state, model.words, supplements),
-        MedicineControls(medicines.state, model.words, medicines), model::open, kept,
+        MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
         aboutYou = { AboutYouPage(it, aboutYou, model.words) { model.open(Page.Delete) } },
         dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
         cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
