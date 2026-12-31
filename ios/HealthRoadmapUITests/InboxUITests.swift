@@ -28,9 +28,9 @@ final class InboxUITests: XCTestCase {
         for _ in 0..<3 {
             let app = launch(reports: 1, ["--demo-inbox-slow"])
             app.buttons["Settings"].firstMatch.tap()
-            if app.navigationBars["Settings"].waitForExistence(timeout: 20) { return app }
-            XCTAssertTrue(app.buttons["inbox.accept"].exists, "Settings or the question is up")
-            app.terminate()
+            if app.buttons["inbox.accept"].exists { app.terminate(); continue }
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings opens when the question is not up")
+            return app
         }
         XCTFail("the question came before Settings three times")
         return XCUIApplication()
