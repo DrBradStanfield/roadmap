@@ -1,0 +1,107 @@
+import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+
+const repo = join(__dirname, '../../..');
+const hash = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
+const domain = 'health-roadmap-engine-manifest/v1\n';
+const bridge = hash(readFileSync(join(repo, 'ios/engine/bridge-contract.json'))).slice(0, 16);
+const bundle = 'test';
+const version = 202701010000;
+const now = '2027-01-01T00:00:00Z';
+const manifest = {
+  appId: 'com.drstanfield.healthroadmap', bridge, channel: 'production', format: 1, issuedAt: now,
+  keyId: 'test', minAppBuild: 22, minVersion: 202612312359, notAfter: '2027-01-31T00:00:00Z',
+  schemaVersion: 5, sha256: hash(bundle), size: bundle.length, version,
+};
+
+// A reproducible test seed. Only the public half goes in the table.
+const key = createPrivateKey({
+  format: 'der', type: 'pkcs8',
+  key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, 7)]),
+});
+const publicKey = createPublicKey(key).export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
+
+function vector(edit: Partial<typeof manifest>, accepted = false, change = (s: string) => s, prefix = domain) {
+  const bytes = change(JSON.stringify({ ...manifest, ...edit }));
+  return { bytes, signature: sign(null, Buffer.from(prefix + bytes), key).toString('base64'), accepted };
+}
+
+const vectors = [
+  vector({}, true), vector({ format: 2 }), vector({ appId: 'other' }), vector({ bridge: 'other' }),
+  vector({ channel: 'other' }), vector({ keyId: 'daily' }), vector({ minAppBuild: 23 }),
+  vector({ schemaVersion: 6 }), vector({ minVersion: version + 1 }), vector({ notAfter: now }),
+  vector({ issuedAt: '2027-01-03T00:00:01Z' }), vector({ version: 202701030001 }),
+  vector({ version: 202701030000 }, true), vector({ version: 202701012400 }),
+  vector({ size: 0 }), vector({ size: 8388609 }), vector({ size: 8388608 }, true),
+  vector({ sha256: manifest.sha256.toUpperCase() }), vector({}, false, s => s + ' '),
+  vector({}, false, s => s.replace('{', '{"format":1,')), vector({}, false, s => s.replace('{', '{"extra":1,')),
+  vector({}, false, s => s, ''),
+];
+
+const stages = [
+  [0, 0, 0], [version, 0, 0], [0, version, 0], [0, 0, version + 1], [0, 0, version],
+].map(([bundled, high, floor]) => {
+  const stage = version > Math.max(bundled, high) && version >= floor;
+  return { bundled, high, floor, stage, nextFloor: stage ? Math.max(floor, manifest.minVersion) : floor };
+});
+
+// Launch versions are offsets in days from the bundled engine.
+function launch(event: string, proven: number[], trying = 0, bad: number[] = [], floor = 0) {
+  const staged = [4, 3, 2, 1, 0];
+  let kept = staged, chosen = 0, next = trying, failed = bad, passed = proven;
+  if (event === 'confirm') {
+    next = 0;
+    passed = [...proven, trying];
+    const fallback = staged.find(v => v < trying && proven.includes(v) && !bad.includes(v));
+    if (fallback) kept = staged.filter(v => v >= fallback);
+  } else {
+    if (event === 'foreground' && trying) {
+      failed = [...bad, trying];
+      next = 0;
+    }
+    kept = staged.filter(v => v > 0 && v >= floor && !failed.includes(v));
+    chosen = kept.find(v => event === 'foreground' || proven.includes(v)) ?? 0;
+    if (chosen && !proven.includes(chosen)) next = chosen;
+  }
+  return { event, staged, proven, trying, bad, floor, kept, chosen, next, failed, passed };
+}
+
+const launches = [
+  launch('foreground', []), launch('foreground', [3], 4), launch('background', [2], 4),
+  launch('background', []), launch('foreground', [3], 0, [4], 4), launch('foreground', [4]),
+  launch('confirm', [1, 2], 3), launch('confirm', [], 2), launch('confirm', [1, 2, 3], 4, [3]),
+];
+const checks = [-1, 0, 21599, 21600].map(elapsed => ({ elapsed, failed: false, due: elapsed < 0 || elapsed >= 21600 }));
+checks.push({ elapsed: 1, failed: true, due: true });
+
+it('US-83 AC12 shares signed decisions with both phones', async () => {
+  const table = { now, publicKey, bundle, vectors, stages, launches, checks };
+  await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/engine-update-cases.json');
+});
+
+it('the current bridge release verifies with its repository pin', () => {
+  const file = (name: string) => readFileSync(join(repo, 'ios/engine-release/bridge-' + bridge, name));
+  const bytes = file('manifest.json');
+  const release = JSON.parse(bytes.toString());
+  const pins = JSON.parse(readFileSync(join(repo, 'ios/engine/signing-keys.json'), 'utf8'));
+  const pin = createPublicKey({
+    type: 'spki', format: 'der',
+    key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pins[release.keyId], 'base64')]),
+  });
+  expect(verify(null, Buffer.concat([Buffer.from(domain), bytes]), pin, Buffer.from(file('manifest.sig').toString(), 'base64'))).toBe(true);
+  const source = file(release.sha256 + '.js');
+  expect(source.length).toBe(release.size);
+  expect(hash(source)).toBe(release.sha256);
+});
+
+it('both ports pin the committed table', () => {
+  const digest = hash(readFileSync(join(__dirname, '__fixtures__/engine-update-cases.json')));
+  for (const file of [
+    'ios/HealthRoadmapTests/EngineUpdateTableTests.swift',
+    'android/app/src/test/kotlin/com/drstanfield/healthroadmap/engineupdates/EngineUpdateTest.kt',
+  ]) {
+    expect(readFileSync(join(repo, file), 'utf8')).toContain(`tableSHA256 = "${digest}"`);
+  }
+});
