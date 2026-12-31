@@ -72,6 +72,25 @@ describe.each(COPIES)('US-09 AC7n: the text scrub reads Arabic and Persian digit
     }
   });
 
+  const POWERS = ['×10⁹', 'x10^9', 'x 10^9', '10^9', '10e9', 'x10e9', '10*9', '10**9', '10(9)', '10^(9)', '×10³', 'x10^3', 'x 10 ^ 3'];
+  it.each([
+    ...POWERS.flatMap((power) => [`${power}/L`, `${power}/µl`, `${power}/uL`, `${power}/mm3`]), 'cells/mm3', 'cells/cu mm',
+  ])('a number before %s with a space or a line break beside its slash, and a test name after it, is scrubbed', (unit) => {
+    for (const slash of [' / ', '/ ', ' /', '  /  ', '\n/ ', '/\n']) {
+      for (const name of ['WBC', 'platelets', 'lymphocytes']) {
+        const text = `result 4.2 ${unit.replace('/', slash)} ${name}`;
+        expect(lastScrub(text), text).toMatch(/^result \[value\] /);
+        expect(lastScrub(text), text).toMatch(new RegExp(`${name}$`));
+      }
+    }
+  });
+
+  it('a number beside a power-of-ten unit is scrubbed whole, with the Arabic decimal mark, on two keypads or after a name', () => {
+    for (const text of ['result 5\u066B3 ×10⁹ / L WBC', 'result \u06652 ×10⁹ / L WBC', 'result_4.2 ×10⁹ / L WBC, \u0663 rows', 'igf-1 ×10⁹ / L, \u06F2\u06F0\u06F7']) {
+      expect(lastScrub(text), text).not.toMatch(/\d/);
+    }
+  });
+
   it('a text read again in ASCII digits is no shorter', () => {
     for (const long of ['\u0669\u0663\u0663 mg/L then', '\u0669 mg/g creatinine then'].map((head) => head.padEnd(204, 'x'))) {
       expect(lastScrub(long)).not.toMatch(/9/);

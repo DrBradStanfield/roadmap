@@ -1079,6 +1079,8 @@ var UNIT_VALUE_RE = new RegExp(
   "gi"
 );
 var SPACED_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${SCRUB_UNIT_PATTERN})(?![A-Za-z]))`, "gi");
+var TAKEN_UNIT_PATTERN = SCRUB_UNIT_PATTERN.replace(/10(?=\\s)|\\d\+|\[3³\]/g, (digits) => `(?:${digits}|\\[value\\])`);
+var TAKEN_UNIT_VALUE_RE = new RegExp(`\\b(${NUMBER})(\\s*(?:${TAKEN_UNIT_PATTERN})(?![A-Za-z]))`, "gi");
 var METRIC_NAME = `(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS)})(?![a-z])`;
 var NAME_GAP = `(?:(?!${METRIC_NAME})[^\\d\\n]){0,20}?`;
 var METRIC_THEN_VALUE_RE = new RegExp(
@@ -1175,7 +1177,8 @@ function finalPasses(scrubbed, maxDepth = 10, currentDepth = 0) {
   if (typeof scrubbed === "string") {
     const asWritten = runPasses(scrubbed);
     const ascii = asciiDigits(asWritten);
-    return ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
+    const read = ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
+    return read.includes("[value]") ? read.replace(TAKEN_UNIT_VALUE_RE, (_, number, unit) => asValue(number) + unit) : read;
   }
   if (scrubbed === null || typeof scrubbed !== "object" || currentDepth >= maxDepth) return scrubbed;
   if (Array.isArray(scrubbed)) return scrubbed.map((v) => finalPasses(v, maxDepth, currentDepth + 1));
