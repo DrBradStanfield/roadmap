@@ -176,10 +176,11 @@ class ScreeningQuestionsTest : ScreeningPages() {
             openScreening("colorectal")
             tap(label("colorectal", if (month) "colorectal_followup_date" else "colorectal_followup_status"))
             waitFor(if (month) "Year" else "Completed")
-            assertTrue(count(isDialog()) + count(isPopup()) > 0)
+            // The screening's own sheet is one.
+            assertTrue(count(isDialog()) + count(isPopup()) > 1)
             save(EngineEdit.ScreeningTest("colorectal", "fit_annual", "2026-11", "abnormal"))
             waitUntil("the question goes") { held.screenings.state == Screenings.Idle() }
-            stage.waitUntil(20_000) { count(isDialog()) + count(isPopup()) == 0 }
+            stage.waitUntil(20_000) { count(isDialog()) + count(isPopup()) == 1 }
             assertEquals("2026-11", answer("colorectalLastDate"))
         }
     }
@@ -423,7 +424,7 @@ class ScreeningQuestionsTest : ScreeningPages() {
         val open = (held.screenings.state as Screenings.Asking).question.open
         assertEquals(Erase.Finished(EraseOutcome.Deleted), runBlocking { store.erases() })
         waitUntil("the question goes") { held.screenings.state == Screenings.Idle() }
-        waitFor("Your health record is deleted.")
+        waitFor("Your health record and reminders are deleted.")
         val after = files.record.readText()
         send(ScreeningsEvent.Answered(open, FieldEvent.Cleared))
         send(ScreeningsEvent.FieldOpened(open))

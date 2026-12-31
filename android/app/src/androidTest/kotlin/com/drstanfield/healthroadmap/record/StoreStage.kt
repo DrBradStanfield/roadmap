@@ -53,6 +53,7 @@ internal class CountingDisk : Disk by PhoneDisk {
     var folderSyncs = 0
     var choicesFail = false
     var markFails = false
+    var chatFails = false
     var tokensFail = false
 
     /** Neither kept nor removed. */
@@ -66,6 +67,7 @@ internal class CountingDisk : Disk by PhoneDisk {
     var readFails = false
 
     override fun rename(from: File, to: File) {
+        if (chatFails && to.name == "chat-history.json") throw IOException()
         PhoneDisk.rename(from, to)
         if (to.name == "health-roadmap.json") recordsWritten++
     }

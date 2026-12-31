@@ -65,6 +65,8 @@ final class Launch {
         LaunchClock.mark("app init")
         LiveHealthSeed.runIfAsked()
         #endif
+        // Before the first scene, so its first notification is heard (US-25 AC88).
+        SwitcherCover.shared.start()
         // TipKit before any view asks for a tip (US-57 AC10).
         TourSetup.configure()
         // A document's original copied for Quick Look never outlives the app's run (US-73 AC12).

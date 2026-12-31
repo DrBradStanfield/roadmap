@@ -8,17 +8,26 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordResult
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SyncFile
+import com.drstanfield.healthroadmap.reminders.PhoneDelivery
+import com.drstanfield.healthroadmap.reminders.Reminders
 import java.io.File
 
-private val stores = mutableMapOf<Boolean, RecordStore>()
+private val appStores = AppStores()
 
 /** One store for every screen of the app. `sample` asks for the made-up record in its own folder, which only a debug build gives. */
-fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
-    val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    stores.getOrPut(sample && debug) {
-        if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
-        else if (!BuildConfig.DROPBOX_SYNC) localStore(app)
-        else RecordStore(dropbox(app)) { EngineHost.open(app.assets, it) }
+fun recordStore(app: Application, sample: Boolean): RecordStore = appStores.recordStore(app, sample)
+
+internal class AppStores {
+    private val stores = mutableMapOf<Boolean, RecordStore>()
+
+    fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
+        if (stores.isEmpty()) app.exports.deleteRecursively()
+        val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        stores.getOrPut(sample && debug) {
+            if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
+            else if (!BuildConfig.DROPBOX_SYNC) localStore(app)
+        else RecordStore(dropbox(app), Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
+        }
     }
 }
 
@@ -34,7 +43,7 @@ private fun localStore(app: Application): RecordStore {
 private var dropbox: Dropbox? = null
 
 /** The person's own Dropbox, one for the app. The made-up record has none. */
-internal fun dropbox(app: Application): Dropbox = synchronized(stores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
+internal fun dropbox(app: Application): Dropbox = synchronized(appStores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
 
 private fun sampleFile(app: Application): RecordFile {
     val folder = File(app.noBackupFilesDir, "Sample").apply { deleteRecursively() }

@@ -30,7 +30,7 @@ struct SyncProblem: Equatable {
     init(_ error: Error) {
         switch error {
         case HealthEngine.EngineError.cloud(let reason): self.init(kind: Kind(reason))
-        case HealthEngine.EngineError.differentRecord(let words):
+        case HealthEngine.EngineError.differentRecord(let words, _):
             self.init(kind: .differentRecord)
             differentRecordWords = words
         default: self.init(kind: .unreachable)

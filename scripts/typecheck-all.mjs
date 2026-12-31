@@ -10,6 +10,7 @@ export const checks = {
   'health-core': [tsc, '--noEmit', '-p', 'packages/health-core/tsconfig.json'],
   server: [tsc, '--noEmit', '-p', 'tsconfig.server.json'],
   engine: [tsc, '--noEmit', '-p', 'tsconfig.engine.json'],
+  tools: [tsc, '--noEmit', '-p', 'tsconfig.tools.json'],
 };
 
 export async function runChecks(commands, log = console.log) {

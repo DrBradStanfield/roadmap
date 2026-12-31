@@ -35,3 +35,13 @@ it('US-23 keeps an unconfirmed unsubscribe retryable', async () => {
   expect(response.status).toBe(503);
   expect(await response.text()).toContain('We could not confirm that you are unsubscribed. Please try again in a minute.');
 });
+
+it('US-23: opening the link changes nothing; the button ends the reminders of the token in the link', async () => {
+  vi.mocked(unsubscribeByToken).mockReset().mockResolvedValue('typed');
+  expect(await confirmPage()).toMatch(/<form\b[^>]*\bmethod="post"/);
+  expect(unsubscribeByToken).not.toHaveBeenCalled();
+  const request = new Request('https://example.invalid/?token=abc', { method: 'POST' });
+  const response = await action({ request } as Parameters<typeof action>[0]);
+  expect(unsubscribeByToken).toHaveBeenCalledExactlyOnceWith('abc');
+  expect(await response.text()).toContain("You're unsubscribed");
+});

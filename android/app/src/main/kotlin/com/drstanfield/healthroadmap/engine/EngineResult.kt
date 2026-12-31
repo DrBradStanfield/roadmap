@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.bridge.ReminderRefusal
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -8,7 +9,7 @@ import kotlinx.serialization.json.Json
 sealed interface EngineResult<out T> {
     data class Answer<T>(val value: T) : EngineResult<T>
 
-    data class Failure(val failure: EngineFailure) : EngineResult<Nothing>
+    data class Failure(val failure: EngineFailure, val reminderEpoch: Long? = null) : EngineResult<Nothing>
 
     /** An optional door this engine does not have. */
     data class Missing(val door: String) : EngineResult<Nothing>
@@ -33,8 +34,11 @@ sealed interface DoorAnswer {
 
 private val reader = Json { ignoreUnknownKeys = true }
 
-internal fun failure(json: String): EngineResult<Nothing> = runCatching { reader.decodeFromString<EngineFailure>(json) }
-    .fold(onSuccess = { EngineResult.Failure(it) }, onFailure = { EngineResult.Broken("an unreadable failure") })
+internal fun failure(json: String): EngineResult<Nothing> = runCatching {
+    val failure = reader.decodeFromString<EngineFailure>(json)
+    val header = reader.decodeFromString<ReminderRefusal>(json).reminderHeader
+    EngineResult.Failure(failure, header?.eraseEpoch)
+}.getOrElse { EngineResult.Broken("an unreadable failure") }
 
 /** What settledJson holds: the work's own envelope, whose fields beside `value` some answers need, so it is kept whole. */
 internal fun settled(result: EngineResult<DoorAnswer>): EngineResult<DoorAnswer> {

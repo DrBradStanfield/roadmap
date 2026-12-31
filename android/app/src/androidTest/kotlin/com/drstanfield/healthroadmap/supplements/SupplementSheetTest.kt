@@ -238,7 +238,7 @@ class SupplementSheetTest : SupplementPages() {
             }
             assertEquals(Erase.Finished(EraseOutcome.Deleted), runBlocking { store.erases() })
             waitUntil("$which goes") { held.supplements.state == Supplements.Idle() }
-            waitFor("Your health record is deleted.")
+            waitFor("Your health record and reminders are deleted.")
             val after = files.record.readText()
             assertEquals(0, count(hasText("Dose")) + count(hasText("Stop taking Creatine?")) + count(hasText("Add a supplement")))
             send(SupplementsEvent.Confirmed)

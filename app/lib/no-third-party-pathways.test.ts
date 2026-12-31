@@ -99,7 +99,7 @@ describe('US-15 AC39 — no third-party pathway content', () => {
 
   it('a health question with no loaded content gets brief hedged education, never a diagnosis', () => {
     const text = buildSystemBlocks('{}')[0].text;
-    expect(text).toContain('**When no content is loaded for a health question**');
+    expect(text).toMatch(/\*\*When no content is loaded for a health question\*\*.*hedged education.*never a diagnosis.*their doctor/);
   });
 
   it('YouTube: a current emergency or suicidal comment gets a short reply with the number and crisis line, never the skip (review R5)', () => {

@@ -27,6 +27,22 @@ an id, because the library cannot pass a function to Kotlin, and turns bytes int
 answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests without the Dropbox Inbox, and `EngineClient` types the doors.
 The sample has no sender. The app’s Dropbox port refuses tokens without a matching provider on file.
 
+## Signed engine updates
+
+Nothing calls `engineupdates/EngineDownloader` or opens a download. The build packs the engine's
+`health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
+`nativeCompatBuild` in `engineupdates/EngineManifest.kt` is independent of `versionCode`. Level 22
+uses the 252 parity cases recorded in US-83 AC1 and the supplement list that `ios/engine-floor.json`
+requires. `HealthLines` reads that list and `SupplementListTest` exercises it. Rerun those tests and
+`EngineAssetsTest` with the bundled engine before relying on the level.
+
+Tink 1.7.0 (Apache 2.0, 1.73 MiB jar, already in the Gradle build tools) supplies Ed25519 on
+API 28 through 32 as well as later versions. OkHttp 4.12.0 (Apache 2.0, about 772 KiB jar)
+gives the release client its own cookie and redirect settings and a whole-call timeout.
+These are library sizes before dependencies and packaging. Run the check off the main thread.
+It fetches and verifies outside the lock, then reads the ledger again under the lock before staging.
+Only versions in the ledger count as staged, so a download stopped before that is fetched again.
+
 ## The record
 
 `recordStore()` gives every screen the app's one `RecordStore`, which holds the one engine and the record's state
@@ -70,9 +86,12 @@ holds a page, a draft or a value must collect it. The words are `eraseWords` in 
 
 ## Reminder rules
 
-`ReminderMode` follows the same consent table as the iPhone. `nextReminder` takes the engine's local
-`notifications[].fireDay` dates and the last day posted. It says whether to post today and gives the
-next local 9 am alarm. Nothing is shown or scheduled yet.
+`ReminderMode` follows the same consent table as the iPhone. About you turns reminders on for this phone.
+The store checks the engine's dates and hours against the last day posted. One private file beside the record
+keeps consent, the schedule and that day. Erase removes it before replacing the record. The `asked` preference in `reminders` survives
+an erase because Android remembers the notification permission decision. It lets the app offer Settings
+instead of repeating a question Android may no longer show. The receiver uses the same store turn to
+catch up once and replace the one inexact alarm. The debug sample does not schedule reminders.
 
 ## What a person types
 
@@ -176,4 +195,8 @@ What Android still needs: a reader for each untyped door answer, and the screen 
 ## Chat
 
 Chat is not offered yet. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
-The question limit, reply parser and gate outcomes are local rules only. Nothing sends or saves a question.
+No screen calls `ChatLine`. Its only network entry is an agreed question. `ChatFiles` keeps consent and the signing counter
+in the no-backup folder. The process shares one queue, including registration. OkHttp provides cancellable, one-shot
+POSTs that follow no redirect and are never sent twice. The shared chat table beside `shared-constants.json` holds the request
+limits, allowed fields and words. Only a returned `ChatReply.Done` can finish an exchange. `ChatModel` holds the draft and transcript in memory.
+`StoredChats` queues history turns with record writes. A pending chat erase blocks history until `RecordFile` finishes it on restart or retry.

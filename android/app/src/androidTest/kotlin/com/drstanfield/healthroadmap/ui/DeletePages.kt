@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +18,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.Screens
+import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.pages
@@ -27,9 +30,11 @@ import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.question
 import com.drstanfield.healthroadmap.onboarding.rests
 import com.drstanfield.healthroadmap.onboarding.waitUntil
+import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.settled
+import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
 import com.drstanfield.healthroadmap.supplements.SupplementsModel
 import com.drstanfield.healthroadmap.values.ValuesModel
@@ -39,7 +44,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 
 internal const val MAYBE_SAVED = "This phone could not confirm that this was saved. Check it before you try again."
-internal const val DELETED = "Your health record is deleted."
+internal const val DELETED = "Your health record and reminders are deleted."
 internal const val NOT_CONFIRMED = "Your record looks empty, but the app could not confirm the deletion. Try again."
 internal const val NOT_SAVED = "Your health record was not deleted: the erase could not be saved. Try again."
 internal const val NOT_READ = "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone."
@@ -70,9 +75,9 @@ abstract class DeletePages {
         files.clear()
     }
 
-    protected fun show(record: ByteArray = StoreStage.sample.encodeToByteArray(), dark: Boolean = false) {
+    protected fun show(record: ByteArray = StoreStage.sample.encodeToByteArray(), dark: Boolean = false, reminders: Reminders? = null) {
         files.record.writeBytes(record)
-        store = files.store()
+        store = RecordStore(RecordFile(files.folder, files.disk), reminders) { StoreStage.engine }
         runBlocking { store.settled() }
         held = onMain { Held() }
         draw(dark)
@@ -90,7 +95,8 @@ abstract class DeletePages {
     protected fun count(what: SemanticsMatcher) = stage.onAllNodes(what).fetchSemanticsNodes().size
     protected fun waitFor(words: String) = stage.waitUntil(20_000) { count(hasText(words)) > 0 }
     protected fun tap(words: String) = stage.onNode(hasText(words) and hasClickAction()).performScrollTo().performClick()
-    protected fun tapInDialog(words: String) = stage.onNode(hasText(words) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+    /** In the window in front. */
+    protected fun tapInDialog(words: String) = stage.onAllNodes(hasText(words) and hasClickAction() and hasAnyAncestor(isDialog())).onLast().performClick()
 
     /** From the menu that is open. The row that opened it can hold the same words, and comes first. */
     protected fun pick(words: String) {
@@ -100,14 +106,14 @@ abstract class DeletePages {
         stage.waitForIdle()
     }
 
-    protected fun goBack() = stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    protected fun goBack() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 
     protected fun openDelete() {
         waitFor("My health")
         stage.onNodeWithContentDescription("About you").performClick()
         waitFor("Birth year")
         tap("Delete all my data")
-        waitFor("This deletes your health record on this phone.")
+        waitFor("This deletes your health record and reminders on this phone.")
     }
 
     protected fun askTwice() {

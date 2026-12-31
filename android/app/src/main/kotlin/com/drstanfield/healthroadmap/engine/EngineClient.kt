@@ -17,7 +17,7 @@ import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
-import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
+import com.drstanfield.healthroadmap.bridge.PhoneReminders
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.SupplementDoseSave
@@ -39,6 +39,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
+
+    suspend fun reminders(record: String, now: Instant): EngineResult<PhoneReminders> =
+        host.call(EngineDoor.REMINDERS_JSON, listOf(record, now.wire(), deviceId)).read(PhoneReminders.serializer())
 
     /** Asked with My health's layout. */
     suspend fun screen(record: String, now: Instant, choices: Map<String, String> = emptyMap(), market: String? = null): EngineResult<ScreenAnswer> =
@@ -89,6 +92,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
         text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
 
+    internal suspend fun chatContext(record: String, now: Instant): String? =
+        text(EngineDoor.CHAT_CONTEXT_JSON, record, now.wire(), deviceId)
+
     /** "si" or "conventional". */
     suspend fun phoneUnitSystem(locale: Locale, zone: String): String? =
         text(EngineDoor.PHONE_UNIT_SYSTEM, locale.toLanguageTag(), zone, locale.measurement(), locale.regionMeasurement())
@@ -134,15 +140,23 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     /** What Save does on a medicine's sheet. The ask is `contract-medicine-sheet.ts`'s, as JSON. */
     suspend fun medicineSave(ask: String): MedicineSheetSave? = optional(EngineDoor.MEDICINE_SHEET_SAVE_JSON, listOf(ask), MedicineSheetSave.serializer())
 
+    internal suspend fun chat(door: EngineDoor, history: String?, arg: String?): String? {
+        val args = listOf(history) + listOfNotNull(arg) + listOf(Instant.now().wire(), deviceId)
+        return (host.call(door, args).valueOrNull() as? DoorAnswer.Text)?.text
+    }
+
     /** One step of the cloud connection, or of leaving it. The ask is `contract-cloud-step.ts`'s, as JSON. */
     suspend fun cloudStep(ask: String): CloudStep? = optional(EngineDoor.CLOUD_STEP_JSON, listOf(ask), CloudStep.serializer())
 
-    /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
-    suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =
-        host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, null, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
+    suspend fun erase(record: String, now: Instant, history: String? = null): EngineResult<PhoneErase> =
+        host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, history, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
+
+    // The generated phone answer omits chatErased.
+    @Serializable
+    class PhoneErase(val record: String, val chatHistory: String?, val chatErased: Boolean)
 
     @Serializable
-    private class EraseEnvelope(val value: PhoneEraseAnswer)
+    private class EraseEnvelope(val value: PhoneErase)
 
     /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
     suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {

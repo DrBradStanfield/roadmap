@@ -258,6 +258,7 @@ class PressurePageTest : ValuePages("pressure-page") {
         for (words in listOf("This day already has a blood pressure", "The old value stays in your record, kept as a mistake.")) waitFor(hasText(words))
         tap("Replace it")
         closes()
+        showAll()
         waitFor(hasText("131/84 mmHg"))
     }
 
@@ -283,7 +284,7 @@ class PressurePageTest : ValuePages("pressure-page") {
         stage.onNode(hasText("113")).fetchSemanticsNode()
         tap("Cancel")
         waitFor(hasContentDescription("Add Data"))
-        stage.waitForIdle()
+        showAll()
         val value = checkNotNull(Regex("\\d+/\\d+ mmHg").find(allText())).value
         askToRemove(value)
         kept().let { assertEquals(emptyList<String>(), listOf(value, "Remove this value", "Blood pressure").filter { word -> word in it }) }

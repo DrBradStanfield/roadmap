@@ -6,6 +6,7 @@ import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
@@ -26,6 +27,8 @@ import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
+import com.drstanfield.healthroadmap.reminders.ReminderEvent
+import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
@@ -51,15 +54,18 @@ import kotlinx.serialization.json.put
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
  */
-class RecordStore private constructor(private val file: RecordFile, box: Dropbox?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
-    constructor(file: RecordFile, open: suspend () -> EngineHost) : this(file, null, { open() })
-    internal constructor(box: Dropbox, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, open)
+class RecordStore private constructor(private val file: RecordFile, box: Dropbox?, internal val reminders: Reminders?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
+    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, null, reminders, { open() })
+    internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, open)
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
     val state: StateFlow<StoreState> = shown.asStateFlow()
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
+
+    internal var eraseCount = 0L
+        private set
 
     val eraser = Eraser(::erase)
     private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::showPhone) }
@@ -75,7 +81,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     }
 
     private fun enqueue(work: suspend () -> Unit) {
-        turns.trySend { attempt(work) }
+        turns.trySend { watched { attempt(work) } }
     }
 
     internal fun hidden() = enqueue { cloud?.hidden() }
@@ -83,9 +89,16 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     init {
         scope.launch {
             open()
+            reminders?.restore(file)
             for (turn in turns) turn()
         }
     }
+
+    internal suspend fun <T : Any> history(at: Long, work: suspend ChatHistory.() -> T?): T? = turn {
+        if (!eraser.accepts(at) || open == null) null else attempt {
+            checkNotNull(ChatHistory(file, eraser, engine::chat).work())
+        }
+    }?.takeIf { eraser.accepts(at) }
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
 
@@ -214,18 +227,40 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     /** Every save asked for before it lands first and is erased with the rest. One asked for after it names the older erase, and is refused. */
     private suspend fun erase(ask: RunErase): EraseEvent = turn {
-        if (cloud != null && attempt { cloud.prepareLocalChange() } != true) return@turn EraseEvent.Ended(EraseOutcome.NotSaved)
         if (!::engine.isInitialized) return@turn EraseEvent.Ended(EraseOutcome.NotRead)
+        if (cloud != null && attempt { cloud.prepareLocalChange() } != true) return@turn EraseEvent.Ended(EraseOutcome.NotSaved)
         val before = open
         send(SaveBegan)
         val erased = attempt {
-            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         when {
-            erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = erased.answer == EraseEvent.Ended(EraseOutcome.Deleted)))
+            erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = (erased.answer as? EraseEvent.Ended)?.outcome in setOf(EraseOutcome.Deleted, EraseOutcome.ChatPending)))
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
         }
         erased.answer
+    }
+
+    private fun clearReminders(): Boolean {
+        if (!file.clearReminders()) return false
+        eraseCount++
+        reminders?.erase(eraseCount)
+        return true
+    }
+
+    internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
+        refreshReminders(event, restore)
+    }
+
+    private suspend fun refreshReminders(event: ReminderEvent? = null, restore: Boolean = false) {
+        val target = reminders ?: return
+        attempt {
+            val text = (file.read() as? RecordResult.Record)?.text
+            val newer = (shown.value as? Closed)?.why == Why.Newer
+            val answer = if (text != null && (newer || text == open?.text)) engine.reminders(text, Instant.now()) else null
+            target.refresh(file, eraseCount, event, if (newer) null else answer?.valueOrNull(),
+                (answer as? EngineResult.Failure)?.reminderEpoch, text, restore)
+        } ?: target.cancel()
     }
 
     /** Answered after every save asked for before it. */
@@ -243,19 +278,20 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         when (state.value) {
             is Closed -> inTurn {
                 send(RetryBegan)
-                if (shown.value == StoreState.Opening) open()
+                if (shown.value == StoreState.Opening) open() else refreshReminders()
                 SaveResult.Saved
             }
             is StoreState.Open -> change { record ->
                 (draw(record.text, record.choices) as? Landed)?.let(::send)
                 SaveResult.Saved
             }
-            else -> Unit
+            else -> remind()
         }
     }
 
     private suspend fun open() {
         file.cleanUp()
+        file.finishChatErase()
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
         if (!::engine.isInitialized) engine = EngineClient(openedEngine() ?: return send(DID_NOT_LOAD), id)
         if (cloud != null && attempt { cloud.start(engine) } != true) return send(DID_NOT_LOAD)
@@ -301,8 +337,16 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     /** `work` must not throw: that would end every later turn. */
     private suspend fun <T> turn(work: suspend () -> T): T {
         val answer = CompletableDeferred<T>()
-        turns.trySend { answer.complete(work()) }
+        turns.trySend { answer.complete(watched(work)) }
         return answer.await()
+    }
+
+    /** Reminders follow every change of what is shown, one the cloud brought included. */
+    private suspend fun <T> watched(work: suspend () -> T): T {
+        val before = shown.value
+        val result = work()
+        if (before !== shown.value) refreshReminders()
+        return result
     }
 
     /** `work` sends what it saved. When it sends nothing, the record it had is Ready again. */
@@ -340,7 +384,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         }
         val moved = drawn.record.health.screen.movedRecord ?: return drawn
         val result = file.replace(moved, over = text)
-        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices), confirmed = result == RecordResult.Saved)
+        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices, drawn.record.session), confirmed = result == RecordResult.Saved)
     }
 
     private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {

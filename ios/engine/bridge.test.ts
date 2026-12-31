@@ -345,7 +345,7 @@ describe('bridge contract (US-25 AC18)', () => {
       '{"name":"erase","type":"string","optional":true}',
       '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
     ],
-    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
+    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}', '{"case":"cloud","name":"switchMessage","type":"string","optional":true}'],
     HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}', '{"name":"held","type":"bool","optional":true}',
       '{"name":"lines","type":"array","items":{"type":"string"},"optional":true}'],
   };
