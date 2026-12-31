@@ -12,19 +12,19 @@ export type Units =
 
 /** `system` undefined means the record has no unit system. */
 export type UnitsEvent =
-  | { type: 'offered'; system?: UnitSystem; typing: boolean } // re-read of the record shown
+  | { type: 'offered'; system?: UnitSystem; typing: boolean }
   | { type: 'shown'; system?: UnitSystem } // initial load, or a re-read after another erase
   | { type: 'left'; typing: boolean } // A frame after focus leaves, or when the focused field unmounts.
-  | { type: 'pointed' } // pointer down on a unit control
+  | { type: 'pointed' }
   | { type: 'clicked'; control: 'all' | 'row' } // 'all' means the Units or Height pill.
   | { type: 'cancelled'; typing: boolean } // pointercancel, or press/focus/click outside unit controls
-  | { type: 'saved'; system?: UnitSystem } // The profile save wrote this system.
-  | { type: 'erased' }; // This tab's "Delete all my data".
+  | { type: 'saved'; system?: UnitSystem }
+  | { type: 'erased' };
 
 export type UnitsEffect =
   | { type: 'apply'; system: UnitSystem } // save as device preference (state already shows it)
   | { type: 'switch'; from: UnitSystem; to: UnitSystem } // save `to`, clear chip overrides, re-read cells typed in `from`
-  | { type: 'leaveNextFrame' }; // dispatch `left` on the next animation frame
+  | { type: 'leaveNextFrame' };
 
 export interface Step { state: Units; effects: UnitsEffect[] }
 

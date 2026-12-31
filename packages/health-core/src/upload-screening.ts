@@ -84,8 +84,8 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
 
 const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings, file.screeningHistory).find((r) => r.screeningKey === key)?.value ?? '';
 
-// After a completed follow-up: is the letter from the month the card gives for the next test, or later? Never for colorectal, whose next test is a colonoscopy at the report's interval.
-// It reads the stored answers: a "Completed" that no longer counts still says how a letter is taken. Nor after a follow-up in a month before the stored test's, which is not that test's own. With no month the next test is due by the method alone. The reminder can be off or name an earlier month.
+// Use the card's due month even when reminders differ. Check hidden completions too, except those
+// before the test. Without a month use the method alone. Colorectal follows the report's interval.
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => readScreening(file.screenings, key));
   if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
@@ -94,14 +94,14 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
   return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
 }
 
-// While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing (US-07 AC1n).
+// While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing.
 function onlyAbnormal(file: RoadmapFile, r: ScreeningRule): boolean {
   const [result, status, done] = chainKeys(r).map((key) => readScreening(file.screenings, key));
   return !!r.newAbnormalRestarts && !r.followupInterval && opensFollowup(r, result) && status === 'completed' && !screeningDate(done);
 }
 
-// With an abnormal result and no last date, as the plan reads it, a letter gives its date and nothing else, so the follow-up card can show.
-// So does a letter of the same test from a later month than the stored test's, beside an answer "Not having it": the plan then asks again. A letter has a day and the form a month, so one of the same month may be that test's own.
+// An undated abnormal test needs only a date so the follow-up card can appear. After an opt-out, a later
+// month also reopens the question. A letter in the same month may describe the same test.
 const agreed = (file: RoadmapFile, r: ScreeningRule): boolean => answerIn(file, chainKeys(r)[1]) === AGREED_NOT_HAVING;
 function dateOnly(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   if (scan === FIT) return false;
@@ -129,8 +129,8 @@ function fillFit(before: RoadmapFile['screenings'], changes: Partial<RoadmapFile
 
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
-// Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
-// A finding goes first so no other letter hides it, then a letter that sets a method, then the latest, then on one day any result but normal.
+// Save screening fields atomically with the letter. Prefer findings so other letters cannot hide them, then
+// methods, later dates and non-normal results. dateOnly ignores result and method.
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number; labScreenings?: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
@@ -208,7 +208,6 @@ export function screeningBox(
     : onlyAbnormal(record, rule) && !opensFollowup(rule, result) ? SCREENING_BOX_TEXT.notTaken(formAsks(record, chainKeys(rule)[1], person, now), inForm) : '' };
 }
 
-/** The form's own result question, only beside a ticked and dated box. */
 export interface ResultQuestion { label: string; options: FormOption[]; value: string; hint?: string }
 export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox): ResultQuestion | null {
   if (!ticked || date === null || result === null) return null;

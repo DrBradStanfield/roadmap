@@ -2,31 +2,8 @@ import Foundation
 import Observation
 import UIKit
 
-/// Apple Health in and out (US-25 AC13–AC15, ios/architecture.md D6).
-///
-/// In: new readings since each kind's anchor go to the engine as one edit
-/// (`appleHealth`), whose rules decide what lands; the anchor moves only after
-/// the record is on disk, so a refused or failed save reads them again later.
-/// Lab results (US-72) and medicines (US-78) share a query turn and the ordered
-/// save line. Each clinical type keeps its own anchor and permission history.
-/// Out: the engine lists the values a person entered (`healthWritesJson`); each
-/// is written once per version.
-///
-/// Its state is on the main actor; HealthKit and the engine are awaited. An import
-/// goes through the store's one ordered line, so an import
-/// and a typed save never overlap: each edit reads the record as it is at its turn.
-/// Its run state is one mode, `Run` (lead H27, AppleHealthRun.swift): a run asked for while one
-/// is going queues one more, and the running one loops.
-///
-/// An erase disconnects Apple Health (US-72 AC10): automatic reads stop and every anchor resets.
-/// A tap can still import one clinical type alone. Each pass first
-/// asks `EraseGate` about the record's erase, and every batch is saved on the record's mark
-/// taken before it was read, so a batch read before an erase never lands after it.
-///
-/// The one rule: no HealthKit read or write proceeds unless the connection generation it
-/// started under is still current, checked at entry and after every suspension. Every erase
-/// disconnect moves the generation (`disconnect`). A pass checks it with the record's mark
-/// (`still`); the live cards and pages check it through `LiveHealth.ticket` (`connection`).
+/// Advance each anchor only after the ordered save reaches disk (US-25 AC13–AC15). Lab results and medicines share the queue but keep separate permissions and anchors (US-72, US-78).
+/// Erase resets anchors and disconnects (US-72 AC10). Check the generation after every suspension and save against the pre-read mark to reject stale batches.
 @MainActor
 @Observable
 final class AppleHealthSync {
@@ -43,7 +20,7 @@ final class AppleHealthSync {
         case notAllowed
     }
 
-    /// The one run state (lead H27), changed only by `send`.
+    /// The one run state, changed only by `send`.
     private(set) var run: Run
     var status: Status { run.status }
     /// Settings' Apple Health footer says the owed delete is stuck (US-72 AC16, `Owed.showsFooter`).
@@ -181,25 +158,15 @@ final class AppleHealthSync {
     /// Health Records works on this phone, connected or not: every place that names it reads this (US-72 AC20).
     var offersHealthRecords: Bool { client.isAvailable && client.supportsHealthRecords }
 
-    /// Apple asks for HealthKit's observer queries and background delivery to be set up
-    /// as the process starts, before `application(_:didFinishLaunchingWithOptions:)`
-    /// returns: when iOS wakes the app for new Health data, a query registered later may
-    /// miss that delivery (adversary R1). So the app's `Launch` calls this from its init,
-    /// synchronously, while its parts are still being built off the main thread. A
-    /// delivery then waits for the parts (`sync`) and refreshes; the handler returns, and
-    /// HealthKit's completion is called, only after that refresh, or at once if the parts
-    /// never come (nil: the launch failed).
+    /// Register HealthKit observers and background delivery before launch returns or iOS may miss a wake.
+    /// Call completion after the refresh, or immediately if launch failed.
     static func observeAtLaunch(client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
                                 sync: @escaping @MainActor () async -> AppleHealthSync?) {
         guard memory.connected, client.isAvailable else { return }
         client.observe(HealthKind.allCases) { await sync()?.delivered() }
     }
 
-    /// At launch and on connect: refresh when Health has new data (in the background
-    /// too), when the phone unlocks, and when a typed value changes the record. The
-    /// app's `follow` refreshes when it comes forward. Health's observers on each connect
-    /// (an erase stopped them); at launch they are already in place (`observeAtLaunch`),
-    /// so the client keeps those. The unlock and record watchers once per launch.
+    /// Erase stops Health observers, so reconnect must restore them. Keep the launch observers and install unlock and record watchers only once.
     func start() {
         guard memory.connected, client.isAvailable else { return }
         client.observe(HealthKind.allCases) { [weak self] in await self?.delivered() }
@@ -304,13 +271,8 @@ final class AppleHealthSync {
         client.stopObserving()
     }
 
-    /// "Delete all my data" (US-25 AC16, US-72 AC10), once the record's erase has landed:
-    /// disconnects Apple Health, then pays what it owes (`OwedPay.deleteAll`). `wasConnected`:
-    /// Health was connected as the erase began (a pass that saw the erase first may have
-    /// disconnected it already); a delete still owed (`HealthSyncMemory.owed`) is made either way.
-    /// False when Health refused the delete or left an id. Neither: nothing to delete.
-    /// The erase is seen at the higher of `epoch`, the eraseEpoch the erase's own answer names (DataEraser,
-    /// H130), and the landed record's; 0 when neither is known. Erase epochs only rise.
+    /// Use the connection at erase start because another pass may already have disconnected Health. Retry owed deletes even when disconnected (US-25 AC16, US-72 AC10).
+    /// Epochs only rise. Use the higher of the erase response and landed record epochs, or zero if both are unknown.
     func erased(wasConnected: Bool, epoch: Int? = nil) async -> Bool {
         if let source = store.recordSource {
             memory.eraseSeen = EraseSeen(epoch: [epoch, store.readable?.eraseEpoch].compactMap { $0 }.max() ?? 0, source: source)
@@ -390,7 +352,7 @@ final class AppleHealthSync {
     private func importLabResults(on pass: Pass) async throws {
         guard client.supportsHealthRecords else { return }
         // An engine that reads results the last one refused reads them all again; AC5's dedup keeps that
-        // safe. The version is the engine's (lead M1); an engine without the door moves nothing.
+        // safe. The version is the engine's; an engine without the door moves nothing.
         let rules = try? await engine.labResultsRulesVersion()
         try still(pass)
         if let rules, memory.labResultsRules != rules {
@@ -413,13 +375,8 @@ final class AppleHealthSync {
         memory.labResultsAnchor = batch.anchor
     }
 
-    /// Through the same door as a typed value (in the cloud: the session, the merge and
-    /// the erase guard), checked against the record as it is now: an import is not a
-    /// sheet, so a sheet's pin never refuses it. A refusal reads the record again and
-    /// tries once more; a second refusal keeps the anchor, so the batch comes again.
-    /// On the pass's mark, the record the batch was read from: after an erase it never lands,
-    /// and the pass ends silently (`RecordMoved`) for the next one to meet the erase.
-    /// Returns what a Health Records batch did (nil for any other edit).
+    /// Imports share the typed save queue but ignore sheet pins. Retry a refusal once and retain the anchor on failure.
+    /// Use the pre-read mark so an intervening erase ends the pass without importing stale data.
     @discardableResult
     private func save(_ edit: RecordEdit, on pass: Pass) async throws -> HealthRecordCounts? {
         guard let first = await store.applyNow(edit, on: pass.mark) else { throw RecordMoved() }
@@ -436,11 +393,8 @@ final class AppleHealthSync {
         }
     }
 
-    /// Each value once per version. One Health refuses does not hold back the rest:
-    /// it is tried again next time, and the first refusal is reported after the others.
-    /// Each save starts only while the pass holds. One that lands is listed at once: as written,
-    /// or, once an erase has disconnected Health, as owed, so the delete covers it (`deleteOwed`).
-    /// A pass never writes an owed id; it is written again once its delete is paid.
+    /// Write each version once. Retry refusals next pass and report the first only after trying the rest.
+    /// Track writes that land after disconnect as owed deletions. Never rewrite an owed id until deletion succeeds.
     private func writeTyped(on pass: Pass) async throws {
         guard let json = store.readable?.json else { return }
         let writes = try await engine.healthWrites(recordJSON: json, now: .now, deviceId: store.deviceId)

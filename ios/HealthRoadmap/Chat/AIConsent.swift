@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Consent to send data through Dr Brad's server to Anthropic (App Review 5.1.2(i)).
-/// Change the on-device key version when the wording changes to ask again. labUpload stayed v1 when its words
-/// gained the Inbox (Brad 2026-12-24): an earlier yes covers it.
+/// Version the consent key when wording changes so users can reconsider sending data via Dr Brad’s server to Anthropic (App Review 5.1.2(i)).
+/// Keep labUpload v1 because existing consent covers the Inbox.
 enum AIConsent: String {
     case chat = "consent.chat.v2"
     case labUpload = "consent.labUpload.v1"

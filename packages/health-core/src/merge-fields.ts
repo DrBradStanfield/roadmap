@@ -89,9 +89,8 @@ export function fieldsBehind<T extends FieldStamped>(ours: T, stored: T): string
   });
 }
 
-// Pass only the fields that changed. Every field passed takes the new stamp.
-// `about`: the fields an answer was given for. Its counter is one above theirs. It is always later in time than the
-// answer it replaces, by 1 ms on a clock that is behind, so its counter never has to settle a tie with that one.
+// Every supplied field gets stamped. An answer's counter is one above the fields in `about`. Advance its
+// time at least 1 ms past the previous answer so a slow clock cannot force a tie.
 export function stampFields<T extends FieldStamped>(obj: T, changes: Partial<T>, now: string, about?: readonly string[]): T {
   const at = fieldClock(obj);
   const kept = fieldNames(obj).flatMap((field): Array<[string, Clock]> => {

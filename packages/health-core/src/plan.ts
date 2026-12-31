@@ -95,8 +95,7 @@ export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?
 }
 
 
-/** excludedReason explains exclusions other than range errors.
- * A lab limit’s value may already include its comparator. */
+/** A lab limit's value may already include its comparator. */
 export type DisplayRow = { id: string; label: string; value: unknown; unit: string; date: string; excluded?: boolean; excludedReason?: string; comparator?: Comparator; notGraded?: string };
 
 export function shownValue(row: DisplayRow): string {

@@ -121,7 +121,6 @@ export function toOldShape(file: RoadmapFile): RoadmapFile {
 /** Cap usage counts. Never report a name or a value. */
 const REPORT_CAP = 1000;
 
-// `before` is the record as read, `after` the migrated record.
 // `keptApart` counts active rows with core names that remain non-core.
 export function bloodTableReport(
   before: Pick<RoadmapFile, 'measurements' | 'labValues'>, after: Pick<RoadmapFile, 'labValues'>,
