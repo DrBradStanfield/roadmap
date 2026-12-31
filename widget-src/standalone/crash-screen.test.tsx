@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { enableDialogs } from '../src/testing/record-sheet';
+import { disableDialogs, enableDialogs } from '../src/testing/record-sheet';
 import { answerErase } from '../src/testing/erase-dialog';
 
 // The answer's shape is deleteUserData's (`chat`, PR 2148); `chatErased` until that lands.
@@ -254,6 +254,7 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
 
 describe('US-11 AC14 and US-16 AC2a: the erase dialog', () => {
   beforeEach(enableDialogs);
+  afterEach(disableDialogs);
 
   it('shows Deleting... only after Delete, and a double press erases once', async () => {
     const erase = held<Record<string, unknown>>();

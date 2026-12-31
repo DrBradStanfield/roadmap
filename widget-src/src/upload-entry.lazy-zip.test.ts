@@ -5,18 +5,23 @@
  * ZIP of photos imports no PDF reader. Each mock's factory runs when its module is first imported, so `loads`
  * counts the dynamic imports. Synthetic files.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 import { readPages } from './lib/upload-pipeline';
 
-const loads = vi.hoisted(() => ({ zip: 0, pdf: 0 }));
-vi.mock('./lib/jszip', async (original) => {
-  loads.zip++;
-  return original();
-});
-vi.mock('./lib/pdf-extract', () => {
-  loads.pdf++;
-  return { extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })) };
+const loads = { zip: 0, pdf: 0 };
+// Registered afresh for each test: a fresh page has loaded neither.
+beforeEach(() => {
+  vi.resetModules();
+  Object.assign(loads, { zip: 0, pdf: 0 });
+  vi.doMock('./lib/jszip', async (original) => {
+    loads.zip++;
+    return original();
+  });
+  vi.doMock('./lib/pdf-extract', () => {
+    loads.pdf++;
+    return { extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })) };
+  });
 });
 vi.mock('./lib/image-resize', async (original) => ({
   ...await original<typeof import('./lib/image-resize')>(),
