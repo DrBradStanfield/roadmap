@@ -40,14 +40,11 @@ const SHAPES = Object.entries({ ...PATTERNS, ...LOCAL_PATTERNS }).map(([name, re
 // A folder means its .env* files.
 const OTHER_SECRET_SOURCES = ['~/.fly/config.yml', '~/Documents/claude_business.nosync', '~/Documents/claude_business.nosync/claude-integration'];
 
-const NAME = /^[A-Za-z_][\w.-]*$/;
 const PAIR = /(?<![\w.-])(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*("(?:[^"\\]|\\.)*"?|'[^']*'?|[^\s,{}[\]]+)/g;
 // `.` stops at a lone CR, U+2028 and U+2029, which a line here can hold. `[^]` does not.
 const MAPPING = /^(["']?)[A-Za-z_][\w.-]*\1\s*:(?!\/\/)\s*([^]+?),?$/;
 const TOKEN = /("(?:[^"\\]|\\.)*"|[^\s,:{}[\]"]+)(\s*:)?/g;
 
-// Privacy: outside KEY=value, what looks like a key can be part of a secret (`user:password`).
-// These values carry no key, and the refusal names the file and the line.
 function jsonValues(text) {
   JSON.parse(text);
   let [line, at] = [1, 0];
@@ -79,25 +76,25 @@ function envValues(text, yaml) {
     try { return jsonValues(text); } catch { /* read it by lines */ }
   }
   const lines = text.split(/\r?\n/);
+  const sep = yaml ? ':(?=\\s)' : '=';
+  // Privacy: outside a plain KEY=value line, what looks like a key can be part of a secret (`user:password`).
+  const keys = lines.map((l) => new RegExp(`^(?=.*$)(?:#+\\s*)?(?:export\\s+)?([A-Za-z_][\\w.-]*)${sep}${yaml ? ' +' : ''}[^=#\\s]`).exec(l.trim())?.[1]);
   // Node's parser reads an indented comment as a key when the line before it is a comment, so give each line one.
   const lineOf = new Map(yaml ? [] : lines.flatMap((l, i) => Object.keys(parseEnv(`#\n${l}`)).map((key) => [key, i + 1])));
-  const parsed = yaml ? [] : Object.entries(parseEnv(text));
-  // A value that starts with `=` can follow base64 padding, so its key is not named here.
-  const named = ([key, value]) => NAME.test(key) && !value.startsWith('=');
-  const out = parsed.filter(named).map(([key, value]) => ({ key, value }));
-  const sep = yaml ? ':(?=\\s)' : '=';
+  const out = [];
   for (const [i, raw] of lines.entries()) {
     const m = new RegExp(`^(?:export\\s+)?([A-Za-z_][\\w.-]*)\\s*${sep}\\s*([^]*)$`).exec(raw.trim().replace(/^#+\s*/, ''));
-    // A line that holds a separator can hold several lines: read it both ways, and name no key.
+    // A line that holds a separator can hold several lines: read it both ways.
     const bare = !m || padded(m) || /[\r\u2028\u2029]/.test(raw.trim());
     for (const v of bare && !yaml ? lineValues(raw.trim()) : []) out.push({ ...v, line: i + 1 });
     if (!m || /^=*$/.test(m[2])) continue;
     const q = /^"((?:[^"\\]|\\.)*)"/.exec(m[2]) ?? /^(['`])([^]*?)\1/.exec(m[2])?.slice(1);
     const values = q ? [q.at(-1), q.at(-1).replace(/\\"/g, '"')] : [m[2].trim(), m[2].replace(/(?<!\s)\s*#[^]*$/, '').trim()];
-    for (const value of new Set(values)) out.push(bare ? { value, line: i + 1 } : { key: m[1], value });
+    for (const value of new Set(values)) out.push({ name: m[1], value, line: i + 1 });
   }
   // Last, because Node's parser can take the value of `a b= ` from the next line, which has its own number above.
-  return [...out, ...parsed.filter((e) => !named(e)).map(([key, value]) => ({ value, line: lineOf.get(key) }))];
+  const parsed = Object.entries(yaml ? {} : parseEnv(text)).map(([name, value]) => ({ name, value, line: lineOf.get(name) }));
+  return [...out, ...parsed].map((v) => ({ ...v, key: keys[v.line - 1] }));
 }
 
 const fold = (s) => s.normalize('NFKC').replace(/[\p{Cf}\s]/gu, '').toLowerCase();
@@ -143,7 +140,7 @@ function sourceValues(root, home) {
     if (/\.ya?ml$/.test(path)) { if (absentOr(path, () => statSync(path))) files.push(path); } else envFiles(path);
   }
   return files.flatMap((f) => (absentOr(f, () => envValues(readFileSync(f, 'utf8'), /\.ya?ml$/.test(f))) ?? [])
-    .map(({ key, value, line }) => ({ key: key ?? `a line without KEY= in ${f}${line ? `, line ${line}` : ''}`, value })));
+    .map(({ name, key, value, line }) => ({ name, key: key ?? `a line without KEY= in ${f}${line ? `, line ${line}` : ''}`, value })));
 }
 
 // Trust only the main checkout's .env for the token and IDs. Never print the token.
@@ -158,7 +155,7 @@ function loadConfig(env, root, home) {
   });
   if (!SNOWFLAKE.test(channel)) throw new Refused(`${CHANNEL_KEY} is not a Discord channel id (17 to 20 digits)`);
   const values = sourceValues(root, home);
-  const shared = values.find((v) => /^DISCORD_.*TOKEN$/.test(v.key) && v.key !== TOKEN_KEY && v.value.trim() === token);
+  const shared = values.find((v) => /^DISCORD_[\w.-]*TOKEN$/.test(v.name) && v.name !== TOKEN_KEY && v.value.trim() === token);
   if (shared) throw new Refused(`${TOKEN_KEY} is also ${shared.key}; this tool needs its own bot`);
   const secrets = [{ key: TOKEN_KEY, value: token }, ...values.filter((v) => secretShaped(v.value))].map((v) => ({ ...v, forms: forms(v.value) }));
   const general = (mainEnv[GENERAL_KEY] ?? '').trim();

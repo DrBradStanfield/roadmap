@@ -461,6 +461,25 @@ describe('US-63 AC6: nothing private is posted', () => {
       await refusedClean(post, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, bytes);
     }
   });
+  it('US-63 AC6a: a key is named only when its own line is a plain KEY=value', async () => {
+    const name = ['Fixture', '18', 'Name'].join('');
+    for (const [line, at] of [[`${name}= \n${made}`, 3], [`${name}=\t\n"${made}"`, 3], [`${name}= ${made}`, 2], [`${name} =${made}`, 2], [`# ${name}= ${made}`, 2], [`${name}= "one\n${made}"`, 2]] as const) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see =one\n${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line ${at}\n`, name);
+    }
+    for (const line of [`${name}=${made}`, `  export ${name}=${made} # note`, `#${name}='${made}'`, `${name}="one\n${made}"`]) {
+      writeFileSync(join(root, '.env.local'), `B=1\n${line}\n`);
+      await refusedClean(`see one\n${made} ok`, `text holds the value of ${name}\n`, made);
+    }
+  });
+  it('US-63 AC6a: another bot with the same token is refused however its line is written', async () => {
+    for (const line of [`DISCORD_OTHER_BOT_TOKEN=${TOKEN}`, `DISCORD_OTHER_BOT_TOKEN = ${TOKEN}`]) {
+      writeFileSync(join(root, '.env.local'), `${line}\n`);
+      const r = await go(['read']);
+      expect(r.stderr).toContain('this tool needs its own bot');
+      expect(r.stderr).not.toContain(TOKEN);
+    }
+  });
   it('US-63 AC6a: a line of 50,000 characters is read in under two seconds', async () => {
     const n = 50_000;
     for (const mark of ['', '\r', '\u2028', '\u2029', '\u0085']) {
