@@ -46,7 +46,8 @@ describe('chat-api on the local-first widget (US-15 AC7)', () => {
     const body = sentBody();
     expect(body.localFirst).toBe(true);
     expect(body.history).toEqual([{ role: 'user', content: 'first' }, { role: 'assistant', content: 'reply' }]);
-    expect(body.guestInputs).toEqual({ unitSystem: 'si' });
+    // Installed servers know only the older mark, which hides the same food advice.
+    expect(body.guestInputs).toEqual({ unitSystem: 'si', labEgfrOutdated: true });
   });
 
   it('US-15 AC64a (C26): a history store whose list throws answers null, so the chat can read it again, and the report names no title', async () => {
