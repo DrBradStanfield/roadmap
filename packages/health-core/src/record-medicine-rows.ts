@@ -2,7 +2,7 @@ import type { FileMedication } from './roadmap-file';
 import type { RecordDrugKey } from './record-writes';
 import type { MedicationSave } from './state-edits';
 import { MEDICATION_TEXT as T } from './medication-fields';
-import { savedDoseMg } from './chat-edit-dose';
+import { doseFrequency, savedDoseMg } from './chat-edit-dose';
 import { doseUnitOf } from './units-reported';
 import { BEMPEDOIC_ACID_OPTIONS, GLP1_DRUGS, GLP1_NAMES, METFORMIN_OPTIONS, SGLT2I_DRUGS, SGLT2I_NAMES, STATIN_DRUGS, STATIN_NAMES } from './types';
 
@@ -67,7 +67,7 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   const stored = value === 'yes' && spec.key === 'ezetimibe' ? 'ezetimibe' : value;
   const choice = spec.choices.find((c) => c.value === stored) ?? (spec.key === 'glp1' && value === 'other' ? { value, label: 'Other GLP-1', doses: [] } : undefined);
   if (!choice) return nothing;
-  if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: stored, dose: null };
+  if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: doseFrequency(held?.doseUnit) === 'multiple' ? null : stored, dose: null };
   const saved = held?.doseValue ?? null;
   // An implausible microgram dose reads as null in mg but still shows as saved.
   const dose = held ? savedDoseMg(held) : null;

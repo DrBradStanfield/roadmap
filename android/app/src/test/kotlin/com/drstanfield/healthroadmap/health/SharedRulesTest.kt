@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.health
 
 import java.io.File
+import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -45,5 +46,41 @@ class SharedRulesTest {
         assertTrue(cards.contains("SOURCES_ONLY = '${SharedWords.SOURCES}'"))
         assertTrue(source("library/labels.ts").contains("back: '${SharedWords.BACK}'"))
         assertTrue(source("report-labels.ts").contains("previous: '${SharedWords.PREVIOUS}'"))
+    }
+
+    @Test
+    fun theWordsForARecordThatWillNotOpenAreTheIPhones() {
+        val phone = File("../../ios/HealthRoadmap/MyData/RecordFile.swift").readText()
+        assertTrue(phone.contains("refused ? \"${SharedWords.NOT_OPENED}\" : \"${SharedWords.DID_NOT_LOAD}\""))
+        assertTrue(phone.contains("\"${SharedWords.NOT_OPENED_DETAIL} \\(reason)\""))
+        assertTrue(phone.replace(" \\(reason)", "").contains("\"${SharedWords.DID_NOT_LOAD_DETAIL}\""))
+    }
+
+    @Test
+    fun theWordsOfTheWelcomeAndAboutYouAreTheIPhones() {
+        fun phone(name: String) = File("../../ios/HealthRoadmap/$name").readText()
+        val welcome = phone("App/WelcomeView.swift")
+        assertTrue(welcome.contains("Text(\"${SharedWords.WELCOME}\")"))
+        assertTrue(welcome.contains("Button(\"${SharedWords.START}\")"))
+        assertTrue(phone("App/EducationNote.swift").contains("static let text = \"${SharedWords.EDUCATION}\""))
+        assertTrue(phone("Onboarding/OnboardingFlow.swift").contains("couldNotSave = \"${SharedWords.NOT_SAVED}\""))
+        assertTrue(phone("MyData/SectionTitle.swift").contains("Self(title: \"${SharedWords.ABOUT_YOU}\""))
+        val details = phone("MyData/MyDataView+Settings.swift")
+        for (words in listOf(SharedWords.BIRTH_YEAR, SharedWords.BIRTH_MONTH)) assertTrue(words, details.contains("Picker(\"$words\""))
+        assertTrue(details.contains("Text(\"${SharedWords.NOT_SET}\")"))
+        assertTrue(source("health-layout.ts").contains("in ${SharedWords.ABOUT_YOU}, and your cards"))
+    }
+
+    @Serializable
+    private class Births(val latestBirthMonth: List<Latest>)
+
+    @Serializable
+    private class Latest(val now: String, val year: Long, val month: Int)
+
+    @Test
+    fun theLatestBirthMonthIsHealthCores() {
+        val cases = json.decodeFromString<Births>(fixture("shared-constants.json")).latestBirthMonth
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) assertEquals("${case.year} at ${case.now}", case.month, latestBirthMonth(case.year, Instant.parse(case.now)))
     }
 }

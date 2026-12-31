@@ -2,9 +2,9 @@
  * US-64 AC6: a manual release is cut from the main checkout as exactly origin/main (tools/release-checkout.sh,
  * docs/deploy-runbook.md step 0). A throwaway repo with a local bare remote; a stub `npm` on PATH records that it ran.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +21,6 @@ const release = (cwd: string, dest: string) => spawnSync('bash', [SCRIPT, dest],
 beforeAll(() => {
   S = realpathSync(mkdtempSync(join(tmpdir(), 'release-')));
   mkdirSync(join(S, 'bin'));
-  writeFileSync(join(S, 'bin/npm'), '#!/bin/sh\necho "$*" > npm-ran\n');
-  chmodSync(join(S, 'bin/npm'), 0o755);
   ENV = {
     ...process.env, PATH: `${join(S, 'bin')}:${process.env.PATH}`,
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
@@ -37,6 +35,8 @@ beforeAll(() => {
   sh(MAIN, 'git add -A && git commit -q -m one && git push -q origin main');
   sh(MAIN, 'git commit -q --allow-empty -m unpushed'); // the main checkout's own unpushed commit never ships
 }, 60_000);
+// Before each test: one of them puts a failing npm here.
+beforeEach(() => writeFileSync(join(S, 'bin/npm'), '#!/bin/sh\necho "$*" > npm-ran\n', { mode: 0o755 }));
 afterAll(() => rmSync(S, { recursive: true, force: true }));
 
 describe('tools/release-checkout.sh (US-64 AC6)', () => {

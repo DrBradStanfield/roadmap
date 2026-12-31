@@ -102,7 +102,7 @@ final class CloudSync: CloudPort {
         if onFile == nil { removeLeftovers() }
         syncedBefore = files.read(files.history).flatMap(CloudProvider.init(rawValue:))
         accountEmail = onFile == nil ? nil : files.read(files.email)
-        send(.launched(onFile))
+        send(.launched(onFile, firstConnect: onFile != nil && files.read(files.firstConnect) == onFile?.rawValue))
         // Queued, not waited for: the engine's queue runs it before any call made after this.
         engine.enqueue { [phone] in $0.attach(self, phone: phone) }
         store.onEdit = { [weak self] in _ = self?.send(.edited) }
@@ -291,6 +291,7 @@ final class CloudSync: CloudPort {
     @discardableResult
     private func send(_ event: CloudConnection.Event) -> [CloudConnection.Effect] {
         let step = CloudConnection.transition(connection, event)
+        if connection.firstConnect, !step.next.firstConnect { files.remove(files.firstConnect) }
         if step.next != connection { connection = step.next }
         linkStore()
         return step.effects
@@ -317,7 +318,9 @@ final class CloudSync: CloudPort {
     private func run(_ effects: [CloudConnection.Effect]) async {
         for effect in runNow(effects) {
             // Each runs only while the connection is at the attempt that decided it.
-            if case .open(let attempt) = effect, connection.attempt == attempt { await open() }
+            if case let .open(attempt, firstConnect, mergePhone) = effect, connection.attempt == attempt {
+                await open(firstConnect: firstConnect, mergePhone: mergePhone)
+            }
             if case .closeSession(let attempt) = effect, connection.attempt == attempt { _ = try? await engine.cloudClose(copyDown: false) }
         }
     }
@@ -344,13 +347,15 @@ final class CloudSync: CloudPort {
     }
 
     /// Keeps a sign-in: the account file first, so a launch finding it without a provider file
-    /// knows tokens may be left (`removeLeftovers`), then the tokens, and the provider file
+    /// knows tokens may be left (`removeLeftovers`), then the tokens, then the mark of an unfinished
+    /// first connect, which `send` removes once it ends (US-25 AC85), and the provider file
     /// last, since it is what a relaunch reads. A throw leaves no provider file it wrote, so
     /// the step's `keepFailed` decides.
     private func keep(_ signedIn: OAuthClient.SignedIn) throws {
         try files.write(signedIn.account, to: files.account)
         try oauth.keep(signedIn)
         if let email = signedIn.email { try files.write(email, to: files.email) } else { files.remove(files.email) }
+        if connection.firstConnect { try files.write(signedIn.provider.rawValue, to: files.firstConnect) }
         try files.write(signedIn.provider.rawValue, to: files.provider)
         // One cloud at a time: any other cloud's token is a leftover (a delete the Keychain
         // refused, a reinstall). Best effort, and never the cloud just kept.
@@ -362,14 +367,14 @@ final class CloudSync: CloudPort {
     /// Runs the open the state names. While it opens, edits go to the phone's file, marked
     /// pending; if any landed, the transition opens again so the session merges them in,
     /// rather than showing a record without them.
-    private func open() async {
+    private func open(firstConnect: Bool, mergePhone: Bool) async {
         guard case .opening(let opening) = connection else { return }
         let view: HealthEngine.CloudView
         do {
             // A reopen merges the phone's file in, whatever its marker says: it holds
             // the edits that made this open go round again.
             view = try await engine.cloudOpen(provider: opening.provider, deviceId: store.deviceId,
-                                              firstConnect: opening.firstConnect, mergePhone: opening.tries > 1)
+                                              firstConnect: firstConnect, mergePhone: mergePhone)
         } catch {
             return await run(send(.openFailed(attempt: opening.attempt, SyncProblem(error))))
         }
@@ -409,6 +414,7 @@ final class CloudSync: CloudPort {
     private func removeLeftovers() {
         if files.exists(files.account) { signOutAll() }
         files.remove(files.email)
+        files.remove(files.firstConnect)
         files.remove(files.pending)
         files.remove(files.remindersPaused)
         files.removeInbox()

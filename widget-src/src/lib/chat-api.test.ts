@@ -46,6 +46,8 @@ const jsonError = (status: number, error: string) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+beforeEach(() => { vi.clearAllMocks(); });
+
 describe('chat-api transient upstream retry (US-15 AC3)', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 

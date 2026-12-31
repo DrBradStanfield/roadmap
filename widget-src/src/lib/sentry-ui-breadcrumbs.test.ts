@@ -125,6 +125,7 @@ it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async ()
     [['weight', 100], ['systolic_bp', 162], ['diastolic_bp', 101]], [], '2026-10-12');
   await addMeasurement('hba1c', 50, '2026-10-12', getShownErase());
   await flushRoadmapStore();
+  startSentry([]); // as the page does before it draws, so Sentry hears each press before the page answers it
   const view = render(createElement(HealthTool));
   const root = view.container;
   await waitFor(() => expect(root.querySelector('.mh-card .suggestion-head')).toBeTruthy());

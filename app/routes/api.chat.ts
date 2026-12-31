@@ -177,7 +177,6 @@ async function chatAction(request: Request, app: boolean) {
       const { routerResult } = routed;
       const tAfterContext = routed.routerDoneAt;
 
-      const routerSkipped = classifierResult.routerSkipped;
       const effectiveHandles = routerResult?.handles ?? [];
 
       const opened = await openTurnRows(auth, retention, conversationId, message);
@@ -238,7 +237,6 @@ async function chatAction(request: Request, app: boolean) {
         reduced: articles?.reduced,
         routerResult,
         classification: classifierResult.classification,
-        routerSkipped,
         isFallback: completion.isFallback,
         failureMode: completion.failureMode,
       });
@@ -270,7 +268,7 @@ async function chatAction(request: Request, app: boolean) {
         routerError: !!routerResult?.error,
         classifierMs: classifierResult.latencyMs,
         classification: classifierResult.classification,
-        routerSkipped,
+        routerSkipped: !routerResult,
         classifierError: !!classifierResult.error,
         isGuest: auth.isGuest,
         app,

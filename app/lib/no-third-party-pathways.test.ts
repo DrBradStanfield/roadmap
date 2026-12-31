@@ -236,6 +236,7 @@ describe('US-15 AC39 — no third-party pathway content', () => {
     // Review A3: one definition of a guide; single quotes count (the frontmatter parser strips them).
     for (const k of ["'condition'", '"condition"', 'condition']) expect(isGuide(`---\ntype: guideline\nkind: ${k}\n---\n\nBody.\n`), k).toBe(true);
     const guides = fs.readdirSync(dir).filter(f => f.endsWith('.md') && isGuide(fs.readFileSync(path.join(dir, f), 'utf-8')));
+    expect(guides.length).toBeGreaterThan(0);
     for (const f of guides) {
       expect(LICENSED.test(fs.readFileSync(path.join(dir, f), 'utf-8')), f).toBe(false);
       const entry = loadBlogIndex().find(e => e.handle === f.replace(/\.md$/, ''));
@@ -254,7 +255,9 @@ describe('US-15 AC39 — no third-party pathway content', () => {
       .filter(f => (parseFrontmatter(fs.readFileSync(path.join(dir, f), 'utf-8'))?.type as string | undefined) === 'reference');
     expect(refs.length).toBeGreaterThan(100);
     for (const f of refs) expect(TESTER_RE.test(fs.readFileSync(path.join(dir, f), 'utf-8')), f).toBe(false);
-    for (const e of loadBlogIndex().filter(x => (x.type as string | undefined) === 'reference')) {
+    const entries = loadBlogIndex().filter(x => (x.type as string | undefined) === 'reference');
+    expect(entries.length).toBeGreaterThan(100);
+    for (const e of entries) {
       expect(TESTER_RE.test(`${e.summary ?? ''} ${(e.keywords ?? []).join(' ')}`), `${e.handle} index entry`).toBe(false);
     }
   });

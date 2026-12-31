@@ -13,7 +13,7 @@ vi.mock('./anthropic.server', () => ({ callAnthropicWithUsage: call }));
 vi.mock('@sentry/react-router', () => ({ captureMessage: vi.fn(), captureException: vi.fn() }));
 
 import * as Sentry from '@sentry/react-router';
-import { classifyMessage, isUnreadableAnswer } from './chat-classifier.server';
+import { classifyMessage, isUnreadableAnswer, shouldFireRouter } from './chat-classifier.server';
 
 const usage = { inputTokens: 37, outputTokens: 8, cacheReadTokens: 923, cacheWriteTokens: 0 };
 
@@ -40,7 +40,7 @@ describe('chat classifier request (US-15 AC34)', () => {
     call.mockResolvedValue({ content: '', contentBlocks: [], usage, stopReason: 'refusal', refusalCategory: 'bio' });
     const result = await classifyMessage('a question', undefined, undefined, 'CHAT');
     expect(result.classification).toBe('ERROR');
-    expect(result.routerSkipped).toBe(false);
+    expect(shouldFireRouter(result)).toBe(true);
     expect(result.error).toBe('refusal');
     expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
     expect(Sentry.captureMessage).toHaveBeenCalledWith('Chat classifier: refusal', expect.objectContaining({
@@ -56,7 +56,7 @@ describe('spam label (US-15 AC41)', () => {
     call.mockResolvedValue({ content: 'SPAM', contentBlocks: [], usage, stopReason: 'end_turn' });
     const result = await classifyMessage('Got my Semax from VendorX, real quality.', undefined, undefined, 'CHAT');
     expect(result.classification).toBe('SPAM');
-    expect(result.routerSkipped).toBe(true);
+    expect(shouldFireRouter(result)).toBe(false);
   });
 });
 
@@ -125,7 +125,7 @@ describe('US-15 AC81: the classifier prompt is a chat doc, read once with the ot
     const first = await classifier.classifyMessage('Got my peptides from VendorX', undefined, undefined, 'CHAT');
     const second = await classifier.classifyMessage('a question', undefined, undefined, 'CHAT');
     for (const result of [first, second]) {
-      expect(result).toMatchObject({ classification: 'ERROR', routerSkipped: false, error: 'no prompt' });
+      expect(result).toMatchObject({ classification: 'ERROR', error: 'no prompt' });
       expect(classifier.isUnreadableAnswer(result)).toBe(false);
       expect(classifier.shouldFireRouter(result)).toBe(true);
     }

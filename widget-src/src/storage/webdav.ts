@@ -94,7 +94,8 @@ export class WebDavAdapter implements SignInAdapter {
     const headers: Record<string, string> = { ...this.authHeaders(), 'Content-Type': 'application/json' };
     // Create only if absent; an existing no-ETag resource ('') stays LWW.
     if (expectedVersion === null) headers['If-None-Match'] = '*';
-    else if (expectedVersion) headers['If-Match'] = expectedVersion;
+    // If-Match never matches a weak tag (RFC 9110 13.1.1), and a proxy that compresses marks the server's own tag weak: send both forms.
+    else if (expectedVersion) headers['If-Match'] = expectedVersion.replace(/^W\/(".*")$/, '$1, $&');
     const res = await fetchOrFail('Self-host', this.urlFor(fileName), { method: 'PUT', headers, body: JSON.stringify(body), mayHaveWritten: true });
     if (res.status === 412) {
       throw new ConflictError('Self-host write conflict: the file changed since last read.');
