@@ -83,9 +83,9 @@ Brad's proposal — author loop → PR → reviewer loop → merge → deploy �
 
 | GitHub Actions secret | What it is | Scope | Expiry / rotation |
 |----|----|----|----|
-| `FLY_DEPLOY_TOKEN_PROD` | Fly deploy token `gha-deploy-prod` | app `health-tool-app` only | **\~2027-02** (180d, minted 2026-08-10). Rotate: `fly tokens create deploy -a health-tool-app -x 4320h \| gh secret set FLY_DEPLOY_TOKEN_PROD` |
+| `FLY_DEPLOY_TOKEN_PROD` | Fly deploy token `gha-deploy-prod` | app `health-tool-app` only | **\~2027-02** (180d, minted 2026-08-10). Rotate: `fly tokens create deploy -a health-tool-app -x 4320h \| gh secret set FLY_DEPLOY_TOKEN_PROD --env production` |
 | `FLY_DEPLOY_TOKEN_EDU` | Fly deploy token `gha-deploy-edu` | app `health-tool-edu` only | **\~2027-02**, same rotation with `-a health-tool-edu` |
-| `SHOPIFY_CLI_PARTNERS_TOKEN_PROD` / `_EDU` | Shopify App Automation Tokens (Dev Dashboard), also in `.env` as `SHOPIFY_CLI_PARTNERS_TOKEN_PROD_MICROVITAMIN`/`_PROD_EDU` | one app each (microvitamin org / org 222927919) | **Shopify-forced 1–6 months from 2026-08-10** — the shortest-lived credentials in the pipeline. Rotate: mint in Dev Dashboard → `gh secret set` (+ update `.env`) |
+| `SHOPIFY_CLI_PARTNERS_TOKEN_PROD` / `_EDU` | Shopify App Automation Tokens (Dev Dashboard), also in `.env` as `SHOPIFY_CLI_PARTNERS_TOKEN_PROD_MICROVITAMIN`/`_PROD_EDU` | one app each (microvitamin org / org 222927919) | **Shopify-forced 1–6 months from 2026-08-10** — the shortest-lived credentials in the pipeline. Rotate: mint in Dev Dashboard → `gh secret set <name> --env production` (+ update `.env`) |
 | `SENTRY_AUTH_TOKEN`, `ANTHROPIC_API_KEY` | sourcemap uploads; the PR reviewer's metered API key | — | long-lived; rotate on suspicion |
 
 Kill switches (each deterministic): disable deploy.yml, revoke the tokens above, delete the `production` environment. Graduated autonomy: Brad approves the first \~5 agent-authored merges (a human owner/collaborator approval on the final commit is what the gate counts — see Decision 7); the "Allow GitHub Actions to approve PRs" setting was briefly enabled then **turned OFF after the security audit** (the reviewer is advisory; bot approvals never satisfy the gate).
