@@ -3,7 +3,7 @@ import type { RoadmapFile } from './roadmap-file';
 import { inFlight, type UploadState } from './upload-flow';
 import { planIsEmpty, uploadSavePlan } from './upload-plan';
 import type { UploadReview } from './upload-review';
-import { readyFit, resultQuestion, SCREENING_BOX_TEXT, type ResultQuestion, type ScreeningBox, type ScreeningPerson } from './upload-screening';
+import { readyFit, readyLetter, resultQuestion, SCREENING_BOX_TEXT, type ResultQuestion, type ScreeningBox, type ScreeningPerson } from './upload-screening';
 import { declineLabel, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, saveLabel } from './upload-view';
 
@@ -14,7 +14,8 @@ const screeningLine = (box: ScreeningBox, type: string, lead: string, tail: stri
 });
 
 // Uploaded Markdown in letter text and previews must be shown as text only, never as HTML.
-export interface ListPage { fits?: FitLine[]; save: string; close: string; letters: Array<{ fileId: string; text: string; preview: string; pickerLine: string; screening?: ScreeningLine; line?: string }> }
+/** `letterRows` only for a phone app that draws them (ScreeningPerson `letters`). */
+export interface ListPage { fits?: FitLine[]; letterRows?: FitLine[]; save: string; close: string; letters: Array<{ fileId: string; text: string; preview: string; pickerLine: string; screening?: ScreeningLine; line?: string }> }
 
 export const letterPreview = (text: string): string => (text.length > 300 ? `${text.slice(0, 300)}...` : text);
 
@@ -22,7 +23,14 @@ export const letterPreview = (text: string): string => (text.length > 300 ? `${t
 export function uploadListPage(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, person?: ScreeningPerson): ListPage {
   const plan = uploadSavePlan(s, record, now, review, cloudConnected, person);
   const offered = plan.fits?.some(row => row.screening) || review.classification.values.some((v) => isOfferedRef(v.ref) && (v.group === 'sure' || v.group === 'unsure' || v.group === 'waiting'));
+  const letterRows = person?.letters ? plan.documents.flatMap(({ fileId, fields, screening: box, line }): FitLine[] => {
+    if (!box) return line ? [{ fileId, title: fields.title, line, ready: false }] : [];
+    const screening = screeningLine(box, box.type, SCREENING_BOX_TEXT.lead, SCREENING_BOX_TEXT.tail(box.date));
+    return [{ fileId, title: screening.lead + screening.type + screening.tail, screening, ready: readyLetter(box), day: fields.documentDate, dayLabel: UPLOAD_TEXT.documentDate,
+      pickerLine: UPLOAD_TEXT.setDate, ...(box.result === null && box.hint ? { line: box.hint } : {}) }];
+  }) : [];
   return {
+    ...(letterRows.length ? { letterRows } : {}),
     ...(plan.fits && { fits: plan.fits.map(({ fileId, screening: box, title, printed, line }) => ({
       fileId, title, printed, line, ready: readyFit(box),
       ...(box && { day: box.date, dayLabel: UPLOAD_TEXT.dayOfTest, pickerLine: box.date ? documentDateLine(box.date) : UPLOAD_TEXT.chooseDay,

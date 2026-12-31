@@ -223,13 +223,13 @@ describe('bridge contract (US-25 AC18)', () => {
       key in answer ? shapeFaults(inner, (answer as Record<string, unknown>)[key], `${at}.${key}`) : [`${at}.${key}: missing`]);
   }
 
-  // US-13 AC31: an app built before the FIT row sends no `fits`.
+  // US-13 AC31, AC33: an app built before the FIT row sends no `fits`, and one before a letter's row no `letters`.
   const FITS_DOORS = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
   it('every optional door is frozen, its arguments as they shipped and its answer holding the frozen shape', async () => {
     expect(Object.keys(optional.optionalDoors).sort()).toEqual(Object.keys(FROZEN_OPTIONAL_DOORS).sort());
     for (const [name, frozen] of Object.entries(FROZEN_OPTIONAL_DOORS)) {
       expect(optional.optionalDoors[name].args, name).toEqual(frozen.args);
-      expect(optionalArgs(name), name).toEqual(FITS_DOORS.includes(name) ? ['fits'] : []);
+      expect(optionalArgs(name), name).toEqual(FITS_DOORS.includes(name) ? ['fits', 'letters'] : []);
       expect((DOORS as Record<string, Door>)[name].envelope, name).toBe(frozen.envelope);
       const door = engine[name] as (...a: unknown[]) => unknown;
       const answer = async () => {

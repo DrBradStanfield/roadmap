@@ -2726,7 +2726,9 @@ app" (Brad 2026-11-23). Pinned by
   it can draw it, or an installed app would save a tick its person never saw. The four upload doors take `fits`, listed as
   `optionalArgs` in `bridge-optional.json`. Left out, a state or event holding a FIT choice is refused as before. The
   usage door and the Inbox read a finished review leniently, or the Inbox would offer a saved file again. An older engine
-  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. No new door, bridge id
+  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. A letter's screening row
+  (AC33, 2027-01-01) has its own argument, `letters`, because installed apps already send `fits` and draw no such row;
+  Save writes only `reviewedLetters`, and the row reuses the FIT row's type and views. No new door, bridge id
   unchanged. The four methods and the row's types are generated into `EngineUpload.swift`.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through

@@ -19,7 +19,8 @@ import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
 
-export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
+/** `letters`: a phone app that draws a letter's box. The web always draws it. */
+export interface ScreeningPerson { age?: number; sex?: 'male' | 'female'; letters?: boolean }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
 export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string; disabled?: boolean }
@@ -238,4 +239,5 @@ export function fitReview(rows: StoolTest[], fix: DocumentFix, person: Screening
   return { title, screening: box, printed: read.printed, line: line || undefined };
 }
 
+export const readyLetter = (box?: ScreeningBox) => !!box?.ticked && !!box.date && (box.result === null || resultGiven(box.result));
 export const readyFit = (box?: ScreeningBox) => !!box?.ticked && !!box.date && !!box.result && resultGiven(box.result);

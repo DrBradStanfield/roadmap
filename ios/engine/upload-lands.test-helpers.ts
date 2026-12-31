@@ -104,20 +104,21 @@ async function landPhone(record: RoadmapFile, extraction: UnifiedExtractionResul
   const { engine } = await phone(dropbox);
   const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'phone', false, false)) as { erase: string };
   const text = JSON.stringify(record);
-  type Page = UploadView & { fits?: FitLine[] };
-  const see = (s: UploadState) => JSON.parse(uploadViewJson(JSON.stringify(s), text, NOW, true, 'phone', true)) as Page;
+  type Page = UploadView & { fits?: FitLine[]; letters?: FitLine[] };
+  const see = (s: UploadState) => JSON.parse(uploadViewJson(JSON.stringify(s), text, NOW, true, 'phone', true, true)) as Page;
   const step = (s: UploadState, event: object) => {
-    const answered = JSON.parse(uploadStepJson(JSON.stringify(s), JSON.stringify(event), text, 'phone', true)) as { state?: UploadState; reason?: string };
+    const answered = JSON.parse(uploadStepJson(JSON.stringify(s), JSON.stringify(event), text, 'phone', true, true)) as { state?: UploadState; reason?: string };
     if (!answered.state) throw new Error(answered.reason);
     return answered.state;
   };
+  const ready = (list: FitLine[]) => list.filter((f) => f.ready).map((f) => f.fileId);
   let state = opened('phone', extraction);
   const first = see(state);
   if (answer) state = step(state, { type: 'chose', id: 'f', now: NOW, change: { document: answer } });
   const page = see(state);
-  state = step(state, { type: 'saveStarted', reviewed: page.reviewed, ...(page.fits && { reviewedFits: page.fits.filter((f) => f.ready).map((f) => f.fileId) }) });
+  state = step(state, { type: 'saveStarted', reviewed: page.reviewed, ...(page.fits && { reviewedFits: ready(page.fits) }), ...(page.letters && { reviewedLetters: ready(page.letters) }) });
   const save = (engine as Engine & { uploadSaveJson: typeof uploadSaveJson }).uploadSaveJson;
-  const saved = JSON.parse(await save(JSON.stringify(state), '', erase, NOW, 'phone', '{"f":"application/pdf"}', () => new ArrayBuffer(4), true)) as { ok: boolean; record: string };
+  const saved = JSON.parse(await save(JSON.stringify(state), '', erase, NOW, 'phone', '{"f":"application/pdf"}', () => new ArrayBuffer(4), true, true)) as { ok: boolean; record: string };
   expect(saved.ok, JSON.stringify(saved)).toBe(true);
   type Screen = RecordScreen<{ scans: ShownDocument[]; others: ShownDocument[] }>;
   const screen = JSON.parse(screenJson(saved.record, NOW, 'phone', '{}', false, 'NZ', true)) as Screen;
@@ -135,7 +136,7 @@ async function landPhone(record: RoadmapFile, extraction: UnifiedExtractionResul
   });
   const label = (d: ShownDocument) => ({ title: d.title, label: d.typeLabel });
   return {
-    review: { view: first, fits: first.fits ?? [], letters: [] }, record: JSON.parse(saved.record) as RoadmapFile, originals: [...dropbox.documents.keys()].map((p) => p.replace(/^\//, '')),
+    review: { view: first, fits: first.fits ?? [], letters: first.letters ?? [] }, record: JSON.parse(saved.record) as RoadmapFile, originals: [...dropbox.documents.keys()].map((p) => p.replace(/^\//, '')),
     rows, shelf: { scans: data.documents.scans.map(label), others: data.documents.others.map(label) },
     screening: (id) => lines.flatMap(({ line }) => (line.kind === 'screening' && line.id === id ? [line.summary] : []))[0],
   };

@@ -1,5 +1,5 @@
 // US-13 AC32. Each table is checked against the product's own list, so a new metric, test, document type, scan or screening
-// with no line here fails. `gap` and `iPhone gap` name what is saved and not shown, or not offered: they are not wanted answers.
+// with no line here fails. `gap` names what is saved and not shown: it is not a wanted answer.
 import { describe, expect, it } from 'vitest';
 import { LAB_ARCHIVE_ROWS } from '../../packages/health-core/src/document-rows';
 import { UNIFIED_SYSTEM_PROMPT } from '../../packages/health-core/src/lab-extraction-contract';
@@ -13,7 +13,7 @@ import { SCREENING_BOX_TEXT } from '../../packages/health-core/src/upload-screen
 import { DOCUMENT_TYPES, type DocumentType } from '../../packages/health-core/src/validation';
 import { getDisplayLabel } from '../../packages/health-core/src/units-display';
 import type { MetricType } from '../../packages/health-core/src/units';
-import { CLIENTS, DAY, land, letter, personRecord, report, type Client, type Landed } from './upload-lands.test-helpers';
+import { CLIENTS, DAY, land, letter, personRecord, report, type Landed } from './upload-lands.test-helpers';
 
 const MONTH = 'Oct 2026';
 const sexOf = (id: ScreeningId) => SCREENING_RULES.find((r) => r.id === id)!.sex ?? 'female';
@@ -109,8 +109,6 @@ describe('US-13 AC32: every screening a document can name', () => {
     prostate: 'letter letter letter letter letter letter letter letter letter letter',
     dexa: 'gap gap gap row gap gap gap gap gap gap',
   };
-  const lettersOn = (client: Client) => client === 'web';
-
   it('the table names every dated screening and every scan type the reader may return', () => {
     expect(Object.keys(table)).toEqual(SCREENING_RULES.filter((r) => r.dateKey).map((r) => r.id));
     expect(words(/screeningType \(one of: ([^—]+) —/).sort()).toEqual(Object.keys(table).sort());
@@ -124,7 +122,7 @@ describe('US-13 AC32: every screening a document can name', () => {
     expect(blank.shelf.scans).toHaveLength(1);
     expect(blank.screening(id)).toBeNull();
     const box = blank.review.letters[0]?.screening;
-    if (want === 'letter' || !lettersOn(client)) {
+    if (want === 'letter') {
       expect(box).toBeUndefined();
       expect(answers(blank, id).filter(Boolean)).toEqual([]);
       return;
@@ -149,7 +147,7 @@ describe('US-13 AC32: every screening a document can name', () => {
     const stored = { [rule.choice.key]: method, [rule.dateKey!]: '2020-03', [rule.result!.key]: 'normal' };
     const extraction = letter('scan_result', { screeningType: id, ...(scan === 'none' ? {} : { scanType: scan }) });
     const saved = await land(client, personRecord(sexOf(id), stored), extraction, { result: 'normal' });
-    expect(saved.screening(id)).toContain(`${lettersOn(client) ? MONTH : 'Mar 2020'} · Normal`);
+    expect(saved.screening(id)).toContain(`${MONTH} · Normal`);
     expect(answers(saved, id)[0]).toBe(method);
   });
 

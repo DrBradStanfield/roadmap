@@ -1,6 +1,16 @@
 import XCTest
 @testable import HealthRoadmap
 
+extension CloudFixtures {
+    /// A person of 60.
+    @MainActor func person(_ screenings: [String: String] = [:]) throws -> [String: Any] {
+        var record = try record(days: [], device: "phone")
+        record["profile"] = (record["profile"] as? [String: Any] ?? [:]).merging(["birthYear": 1966, "birthMonth": 1]) { $1 }
+        record["screenings"] = (record["screenings"] as? [String: Any] ?? [:]).merging(screenings) { $1 }
+        return record
+    }
+}
+
 /// US-13 AC31: the FIT row in the upload review and the Inbox review. Synthetic values only.
 @MainActor
 final class UploadFitTests: XCTestCase, CloudFixtures {
@@ -9,14 +19,6 @@ final class UploadFitTests: XCTestCase, CloudFixtures {
 
     nonisolated static func report(_ result: String = "Negative", day: String = "2026-10-02", symptoms: String = "", values: String = "") -> String {
         #"{"classification":"lab_report","reportDate":"2026-10-02","values":[\#(values)],"additionalValues":[],"unrecognized":[],"document":null,"stoolTests":[{"name":"FIT","result":"\#(result)","range":"","flag":"","day":"\#(day)","unit":"","symptoms":"\#(symptoms)","previous":false}]}"#
-    }
-
-    /// A person of 60.
-    private func person(_ screenings: [String: String] = [:]) throws -> [String: Any] {
-        var record = try record(days: [], device: "phone")
-        record["profile"] = (record["profile"] as? [String: Any] ?? [:]).merging(["birthYear": 1966, "birthMonth": 1]) { $1 }
-        record["screenings"] = (record["screenings"] as? [String: Any] ?? [:]).merging(screenings) { $1 }
-        return record
     }
 
     private let colonoscopy = ["colorectalMethod": "colonoscopy_10yr", "colorectalLastDate": "2020-03", "colorectalResult": "normal"]

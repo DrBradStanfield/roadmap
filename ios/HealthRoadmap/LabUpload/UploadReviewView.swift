@@ -19,7 +19,8 @@ struct UploadReviewView: View {
 
     @Environment(\.analytics) private var analytics
     @State private var showAll = false
-    @State private var documentsOpen = false
+    /// Nil until the person opens or closes it: open while a letter has a screening row to answer.
+    @State private var documentsOpen: Bool?
     @State private var openLetters: Set<String> = []
     @State private var notSavedOpen = false
     /// Open date pickers keyed by "day:<fileId>", "date:<fileId>" or "fit:<fileId>".
@@ -38,7 +39,7 @@ struct UploadReviewView: View {
         self.letter = letter
         self.finish = finish
         _showAll = State(initialValue: !letters.isEmpty)
-        _documentsOpen = State(initialValue: !letters.isEmpty)
+        _documentsOpen = State(initialValue: letters.isEmpty ? nil : true)
         _openLetters = State(initialValue: letters)
     }
 
@@ -188,19 +189,24 @@ struct UploadReviewView: View {
         Section {
             Text(verbatim: page.files.rows.first { $0.fileId == fit.fileId }?.name ?? "").foregroundStyle(.secondary)
             if let tick = fit.screening {
-                Toggle(isOn: Binding(get: { tick.checked }, set: { send(.fitTick(fileId: fit.fileId, on: $0)) })) { fitText(fit) }
-                    .disabled(tick.disabled)
-                dayPicker(fit)
-                if let result = tick.result {
-                    Picker(selection: Binding(get: { result.value }, set: { send(.fitResult(fileId: fit.fileId, value: $0)) })) {
-                        ForEach(result.options) { Text(verbatim: $0.label).tag($0.value) }
-                    } label: { Text(verbatim: result.label) }
-                    if let hint = result.hint { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary) }
-                }
+                tickRows(fit, tick)
             } else {
                 fitText(fit)
             }
             if let line = fit.line { Text(verbatim: line).font(.subheadline) }
+        }
+    }
+
+    @ViewBuilder
+    private func tickRows(_ fit: UploadViewFit, _ tick: UploadViewFitTick) -> some View {
+        Toggle(isOn: Binding(get: { tick.checked }, set: { send(.fitTick(fileId: fit.fileId, on: $0)) })) { fitText(fit) }
+            .disabled(tick.disabled)
+        dayPicker(fit)
+        if let result = tick.result {
+            Picker(selection: Binding(get: { result.value }, set: { send(.fitResult(fileId: fit.fileId, value: $0)) })) {
+                ForEach(result.options) { Text(verbatim: $0.label).tag($0.value) }
+            } label: { Text(verbatim: result.label) }
+            if let hint = result.hint { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary) }
         }
     }
 
@@ -242,12 +248,13 @@ struct UploadReviewView: View {
     }
 
     private func documentsRow(_ documents: UploadViewDocuments) -> some View {
-        DisclosureGroup(isExpanded: $documentsOpen) {
+        DisclosureGroup(isExpanded: Binding(get: { documentsOpen ?? (page.letters != nil) }, set: { documentsOpen = $0 })) {
             ForEach(documents.rows) { document in
+                let row = page.letters?.first { $0.fileId == document.fileId }
                 DisclosureGroup(isExpanded: Binding(get: { openLetters.contains(document.fileId) }, set: { open in
                     if open { openLetters.insert(document.fileId) } else { openLetters.remove(document.fileId) }
                 })) {
-                    letterBody(document, documents)
+                    letterBody(document, documents, dated: row?.screening != nil)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: document.title)
@@ -256,12 +263,17 @@ struct UploadReviewView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                if let row {
+                    if let tick = row.screening { tickRows(row, tick) }
+                    if let line = row.line { Text(verbatim: line).font(.subheadline) }
+                }
             }
         } label: { Text(verbatim: documents.line) }
     }
 
+    /// `dated`: the letter's screening row already draws the date.
     @ViewBuilder
-    private func letterBody(_ document: UploadViewDocument, _ documents: UploadViewDocuments) -> some View {
+    private func letterBody(_ document: UploadViewDocument, _ documents: UploadViewDocuments, dated: Bool) -> some View {
         TextField(document.title, text: title(document))
             .onSubmit { commitTitles() }
             .onDisappear { if editable { commitTitles() } }
@@ -275,12 +287,14 @@ struct UploadReviewView: View {
             .labelsHidden()
         }
         if document.dateKnown, let day = document.day {
-            chosenDay(day, label: document.date) { send(.documentDate(fileId: document.fileId, day: $0)) }
-                .labelsHidden()
+            if !dated {
+                chosenDay(day, label: document.date) { send(.documentDate(fileId: document.fileId, day: $0)) }
+                    .labelsHidden()
+            }
             if let remove = documents.removeDate {
                 Button { send(.documentDate(fileId: document.fileId, day: nil)) } label: { Text(verbatim: remove) }
             }
-        } else if let set = documents.setDate {
+        } else if !dated, let set = documents.setDate {
             datePicker(key: "date:\(document.fileId)", label: document.date, opens: set) { send(.documentDate(fileId: document.fileId, day: $0)) }
         }
         if let markdown = letters[document.fileId] {
