@@ -30,13 +30,16 @@ internal class EraseTurn(
     suspend fun run(ask: RunErase, units: String?): Erased {
         val bytes = file.bytes() ?: return Erased(NotRead)
         val text = runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull()
-        val answer = text?.let { engine.erase(it, Instant.now()) }
+        val history = (file.chatOnDisk() as? RecordResult.Record)?.text
+        val answer = text?.let { engine.erase(it, Instant.now(), history) }
         val damaged = answer == null || answer.saysInvalid
         if (damaged && ask.damaged == null) return Erased(EraseEvent.FoundDamaged(bytes))
         if (if (damaged) !bytes.contentEquals(ask.damaged) else ask.damaged != null) return Erased(NotRead)
         val empty = if (damaged) newRecord() else (answer?.valueOrNull() ?: return Erased(NotRead)).record
         val next = empty?.let { inUnits(it, units) } ?: return Erased(NotSaved)
-        return replace(next, bytes)
+        val erased = if (damaged) engine.erase(next.text, Instant.now(), history).valueOrNull() else answer?.valueOrNull()
+        if (erased == null) return Erased(NotRead)
+        return replace(next, bytes, erased.chatHistory.takeIf { erased.chatErased })
     }
 
     private val EngineResult<*>.saysInvalid: Boolean
@@ -53,21 +56,22 @@ internal class EraseTurn(
     }
 
     /** The first run's mark goes first, so a stop at any step never leaves an empty record without its questions. */
-    private fun replace(next: OpenRecord, over: ByteArray): Erased {
+    private fun replace(next: OpenRecord, over: ByteArray, history: String?): Erased {
         val marked = file.firstRunUnderWay()
         val choices = file.unitChoices()
         val ready = (marked || file.beginFirstRun()) && file.keepUnitChoices("{}")
-        val result = if (ready && clearReminders()) written(next.text, over) else null
-        if (result == RecordResult.Saved) return Erased(Deleted, next)
-        if (result == RecordResult.WrittenNotConfirmed) return Erased(NotConfirmed, next)
+        val result = if (ready && clearReminders()) written(next.text, over, history) else null
+        val cleared = file.finishChatErase()
+        if (result == RecordResult.Saved) return Erased(if (cleared) Deleted else EraseOutcome.ChatPending, next)
+        if (result == RecordResult.WrittenNotConfirmed) return Erased(if (cleared) NotConfirmed else EraseOutcome.BothPending, next)
         if (!marked) file.endFirstRun()
         choices?.let(file::keepUnitChoices)
         return Erased(NotSaved, onDisk = (result as? RecordResult.NotSaved)?.onDisk)
     }
 
     /** A throw may come before the write or after it, so the file says which. */
-    private fun written(text: String, over: ByteArray): RecordResult = try {
-        file.replace(text, over)
+    private fun written(text: String, over: ByteArray, history: String?): RecordResult = try {
+        file.replaceForErase(text, over, history)
     } catch (_: Exception) {
         file.read().let { if ((it as? RecordResult.Record)?.text == text) RecordResult.WrittenNotConfirmed else RecordResult.NotSaved(it) }
     }

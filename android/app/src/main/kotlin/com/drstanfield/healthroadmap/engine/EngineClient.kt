@@ -14,7 +14,6 @@ import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
-import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
 import com.drstanfield.healthroadmap.bridge.PhoneReminders
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
@@ -109,12 +108,20 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     /** What Save does on a medicine's sheet. The ask is `contract-medicine-sheet.ts`'s, as JSON. */
     suspend fun medicineSave(ask: String): MedicineSheetSave? = optional(EngineDoor.MEDICINE_SHEET_SAVE_JSON, listOf(ask), MedicineSheetSave.serializer())
 
-    /** The phone's record with everything in it erased. This app keeps no chat history to erase with it. */
-    suspend fun erase(record: String, now: Instant): EngineResult<PhoneEraseAnswer> =
-        host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, null, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
+    internal suspend fun chat(door: EngineDoor, history: String?, arg: String?): String? {
+        val args = listOf(history) + listOfNotNull(arg) + listOf(Instant.now().wire(), deviceId)
+        return (host.call(door, args).valueOrNull() as? DoorAnswer.Text)?.text
+    }
+
+    suspend fun erase(record: String, now: Instant, history: String? = null): EngineResult<PhoneErase> =
+        host.call(EngineDoor.ERASE_PHONE_JSON, listOf(record, history, now.wire(), deviceId)).read(EraseEnvelope.serializer()).map { it.value }
+
+    // The generated phone answer omits chatErased.
+    @Serializable
+    class PhoneErase(val record: String, val chatHistory: String?, val chatErased: Boolean)
 
     @Serializable
-    private class EraseEnvelope(val value: PhoneEraseAnswer)
+    private class EraseEnvelope(val value: PhoneErase)
 
     /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
     suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {

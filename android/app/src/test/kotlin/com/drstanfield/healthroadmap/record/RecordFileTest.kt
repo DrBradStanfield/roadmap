@@ -226,7 +226,7 @@ class RecordFileTest {
         assertEquals((kept + TEMPORARY).toSet(), disk.files.keys)
         disk.file().cleanUp()
         assertEquals(kept.toSet(), disk.files.keys)
-        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "remove .reminders.tmp", "unlock"), disk.log.takeLast(7))
+        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "remove .reminders.tmp", "remove .chat-history.json.tmp", "remove .chat-erase.tmp", "unlock"), disk.log.takeLast(9))
         assertFalse(disk.log.any { it.startsWith("read") })
     }
 

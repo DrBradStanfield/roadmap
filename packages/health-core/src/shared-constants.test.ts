@@ -340,6 +340,7 @@ it('US-84: the shared chat table matches the phone request and refusal words', (
   const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
     swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
   for (const [key, sentence] of Object.entries(table.words)) {
-    if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
+    if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
+    else if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
   }
 });
