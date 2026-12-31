@@ -38,8 +38,8 @@ export function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb, hint?: Sentry.Bre
     // Even a structural breadcrumb could identify a guide by its section styling.
     const target = event?.target ?? event;
     // A safety card shows only for some readings and answers.
-    if (typeof Element !== 'undefined' && target instanceof Element && target.closest('.hr-library, .mh-safety-cards')) return null;
-    if (/\.(hr-library|mh-safety)/.test(breadcrumb.message ?? '')) return null;
+    if (typeof Element !== 'undefined' && target instanceof Element && target.closest('.hr-library, .mh-lead')) return null;
+    if (/\.(hr-library|mh-lead)\b/.test(breadcrumb.message ?? '')) return null;
     breadcrumb.message = elementPath(event?.target ?? event) ?? breadcrumb.message?.split('[')[0].trimEnd()
       .split(' > ').map(part => part.split('.').filter((c, i) => !i || !VALUE_CLASS.test(c)).join('.')).join(' > ');
     delete breadcrumb.data;

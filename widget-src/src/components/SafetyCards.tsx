@@ -5,24 +5,25 @@ import { trackProductEvent } from '../lib/server-api';
 import { Chevron } from './icons';
 import { CardEvidence, useOpenEvidence } from './PlanCards';
 
-/** The screen's `alerts`, above every topic (US-73 AC31). The iPhone's twin is SafetyCard.swift. */
+/** The screen's `alerts`, above every topic (US-73 AC31). The iPhone's twin is SafetyCard.swift.
+ *  Clarity records classes, ids and attributes even on masked text, so none here says what the cards are. */
 export function SafetyCards({ cards }: { cards: readonly Suggestion[] | undefined }) {
   if (!cards?.length) return null;
-  return <div className="mh-safety-cards">{cards.map(card => <SafetyCard key={card.id} card={card}/>)}</div>;
+  return <div className="mh-lead">{cards.map(card => <SafetyCard key={card.id} card={card}/>)}</div>;
 }
 
 function SafetyCard({ card }: { card: Suggestion }) {
   const [open, toggle] = useOpenEvidence(`alert:${card.id}`);
   const id = useId();
   return (
-    <section className="suggestion-card--calm mh-safety" aria-labelledby={id}>
-      <p className="mh-safety-badge">
+    <section className="suggestion-card suggestion-card--calm" aria-labelledby={id}>
+      <p className="mh-lead-mark">
         <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
           <path fillRule="evenodd" clipRule="evenodd" d="M8.6 2.8a1.6 1.6 0 0 1 2.8 0l7 12.4a1.6 1.6 0 0 1-1.4 2.4H3a1.6 1.6 0 0 1-1.4-2.4l7-12.4ZM9.1 7v5h1.8V7H9.1Zm0 6.4v1.8h1.8v-1.8H9.1Z"/>
         </svg>
         {PRIORITY_WORDS[card.priority]}
       </p>
-      <h3 id={id} className="mh-safety-title">{card.title}</h3>
+      <h3 id={id} className="suggestion-title">{card.title}</h3>
       <p className="suggestion-desc">{card.description}</p>
       {/* The event carries its name alone: never which card. */}
       <button type="button" className="suggestion-head" aria-expanded={open} aria-describedby={id}

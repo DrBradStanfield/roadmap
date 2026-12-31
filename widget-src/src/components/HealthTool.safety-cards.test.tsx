@@ -30,7 +30,7 @@ async function show(pressure: [number, number], { bleeding = false, heightCm = 1
   const view = render(<HealthTool/>);
   await waitFor(() => expect(view.container.querySelector('.mh-header')).not.toBeNull());
   await waitFor(() => expect(view.container.querySelector('.md-row')).not.toBeNull());
-  const regions = view.queryAllByRole('region').filter((el) => el.classList.contains('mh-safety'));
+  const regions = view.queryAllByRole('region').filter((el) => !!el.closest('.mh-lead'));
   return { view, regions, titles: regions.map((el) => within(el).getByRole('heading', { level: 3 }).textContent) };
 }
 
@@ -55,7 +55,7 @@ it('draws the crisis card with no height, when there is no plan', async () => {
 it('draws nothing under the threshold, and no empty box', async () => {
   const { view, titles } = await show([179, 119]);
   expect(titles).toEqual([]);
-  expect(view.container.querySelector('.mh-safety-cards')).toBeNull();
+  expect(view.container.querySelector('.mh-lead')).toBeNull();
 });
 
 it('opens to the reason and sources, and the event names no card', async () => {
@@ -67,4 +67,19 @@ it('opens to the reason and sources, and the event names no card', async () => {
   expect(button.getAttribute('aria-expanded')).toBe('true');
   expect(within(regions[0]).getAllByRole('link').length).toBeGreaterThan(0);
   expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['suggestion_opened']]);
+});
+
+it('no class, id or attribute in or around the cards says what they are, because Clarity records those unmasked', async () => {
+  const { view, regions } = await show([186, 122], { bleeding: true });
+  for (const region of regions) fireEvent.click(within(region).getByRole('button'));
+  const lead = view.container.querySelector('.mh-lead')!;
+  const near: Element[] = [lead, ...lead.querySelectorAll('*'), ...lead.parentElement!.children];
+  for (let el = lead.parentElement; el; el = el.parentElement) near.push(el);
+  expect(lead.querySelectorAll('a').length).toBeGreaterThan(0);
+  for (const el of near) {
+    // A source link's address is recorded too (US-73 AC31, limits).
+    for (const { name, value } of [...el.attributes].filter((a) => a.name !== 'href')) {
+      expect(`${name}=${value}`).not.toMatch(/safety|alert|urgent|crisis|bleed|bp-|screening|endometrial|warning|danger|error/i);
+    }
+  }
 });

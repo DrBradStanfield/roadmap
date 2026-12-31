@@ -20,11 +20,10 @@ struct SafetyCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(tint)
                 }
-                SuggestionTitle(title: card.title)
+                SuggestionTitle(title: card.title).accessibilityAddTraits(.isHeader)
                 Text(card.description).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("safetyCard")
             if card.hasEvidence { evidence }
         }
