@@ -229,7 +229,8 @@
     "clearDate": "Clear this date",
     "removeTest": "Remove this test",
     "removeTitle": "Remove this test?",
-    "remove": "Remove"
+    "remove": "Remove",
+    "done": "Done"
   },
   "supplementWords": {
     "dose": "Dose",
@@ -268,6 +269,8 @@
     "latest": "Latest",
     "none": "None",
     "empty": "No values to draw yet.",
+    "all": "Show All Data",
+    "allTitle": "All Recorded Data",
     "changes": "Recorded medication changes",
     "ranges": {
       "W": "Week",
@@ -280,6 +283,11 @@
     "step": "Step {number}",
     "showStep": "Show this step in the illustration",
     "paused": "Paused"
+  },
+  "documentWords": {
+    "scans": "Scan results",
+    "others": "Documents",
+    "noDate": "Date unknown"
   },
   "phoneWords": {
     "place": "On this phone only",

@@ -73,10 +73,11 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         viewModelScope.launch {
             val read = when (page) {
                 is Page.Measure -> page.copy(read = Load.of(reader.measure(page.row)))
+                is Page.AllData -> page.copy(read = Load.of(reader.measure(page.row)))
                 is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link, page.view)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))
                 is Page.Screening -> page.copy(seen = record.seen)
-                Page.AboutYou, Page.Delete -> page
+                is Page.Document, Page.AboutYou, Page.Delete -> page
             }
             send(HealthEvent.PageRead(read, record.health))
         }
