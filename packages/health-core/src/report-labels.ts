@@ -1,4 +1,3 @@
-// Column headings and record labels for the printed screen.
 export const reportLabels = {
   date: 'Date', previous: 'Previous reading', trend: 'Trend', latest: 'Latest',
   sex: 'Sex', height: 'Height', alcohol: 'Alcohol',

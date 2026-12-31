@@ -21,7 +21,7 @@ export function readErase(identity: string): [number, string | null] | null {
   }
 }
 
-// Match merge order. Higher epoch wins, then later erasedAt.
+// Within an epoch, erase lists can make merge prefer an earlier erasedAt.
 // Unreadable `kept` precedes any erase. Unreadable `record` is never later.
 export function eraseLater(record: string, kept: string): boolean {
   const [r, k] = [readErase(record), readErase(kept)];

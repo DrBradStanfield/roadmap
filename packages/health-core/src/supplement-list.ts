@@ -11,14 +11,12 @@ export interface SupplementInsideRow { title: string; card: Suggestion | null; n
 export interface SupplementProductCard {
   /** Product key carried in usage events. */
   product: string;
-  /** Photo file name. */
   image: string | null;
   /** Show the ingredient explainers' safety sentences verbatim, first in the opened card. */
   safety: string[];
   headline: string | null;
   subline: string | null;
   points: SupplementPoint[];
-  /** Lines under the evidence points, in order. */
   lines: string[];
   link: { label: string; url: string } | null;
   /** Amazon commission line, web only. */
@@ -31,9 +29,7 @@ export interface SupplementMenuRow {
   key: string;
   name: string;
   title: string;
-  /** One line under the closed title. */
   line: string | null;
-  /** What the row opens when it is not a product. */
   card: Suggestion | null;
   /** When true, offer the dose box and "Which one?" on ticked rows. Product rows save no dose. */
   dose: boolean;
@@ -46,9 +42,7 @@ export interface SupplementMenu {
   rows: SupplementMenuRow[];
   /** Hide the other row only while exactly one is ticked. Never stop either. */
   exclusive: readonly [string, string] | null;
-  /** Rows shown only while the `when` row is ticked. */
   group: { title: string; when: string; rows: SupplementMenuRow[] } | null;
-  /** Ownership line under the list. */
   lines: string[];
   /** Disclaimer for US adults on the iPhone only. */
   fdaLine: string | null;
@@ -68,7 +62,6 @@ export interface ShownSupplements {
   words: typeof SUPPLEMENT_LIST_WORDS;
   rows: ShownSupplementRow[];
   group: { title: string; rows: ShownSupplementRow[] } | null;
-  /** The person's other active supplements, by key. */
   others: string[];
   lines: string[];
   fdaLine: string | null;

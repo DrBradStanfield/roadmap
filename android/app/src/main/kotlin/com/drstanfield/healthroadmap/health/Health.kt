@@ -21,7 +21,6 @@ class Health(val screen: ScreenAnswer, val lines: List<Line>) {
     fun screening(id: String): Int = lines.indexOfFirst { (it.content as? Content.Screening)?.line?.id == id }
 }
 
-/** One row of the list: its words, the topic whose colour is behind it, its place in a white card, and what stands over it there. */
 data class Line(val content: Content, val topic: TopicLabel?, val part: Part, val label: String? = null, val badge: String? = null) {
     val key: String get() = "${topic?.topic.orEmpty()}.${content.key}"
 }

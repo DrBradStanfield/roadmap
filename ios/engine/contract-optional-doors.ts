@@ -98,12 +98,8 @@ export const OPTIONAL_DOORS = {
     args: [],
     returns: "S50b (US-25 AC16i): a Promise of one word, asked before Disconnect or a switch closes anything. It flushes the open session first, as a close does, then says whether an erase made on this phone is still unsent: 'none' (no session, no such erase, or a save has carried it), 'transient' (its last save failed in a way known to pass: a network call with no answer, a timeout, an abort, 408, 429, a 5xx, or Google's rate or daily limit), 'definite' (the provider refused it: storage full, a refused sign-in, another 4xx) 'unknown' (anything else, a failure no report explained included) or 'expired' (a transient failure 24 hours or more after the erase's first failed send, owner 2026-11-14). Only 'transient' holds the Disconnect; the app runs today's path on every other word and on one it does not know. cloudClose's answers are unchanged. An engine before it has no such door: optionalCall answers nil and Disconnect runs as before, never a crash.",
   },
-  // The shared upload (design PR 12, US-52 AC8c, upload-doors.ts). Every one answers the envelope
-  // (US-25 AC50; the Save, a Promise, AC51): their JSON, or on malformed input refused with reason "invalid-platform",
-  // "invalid-state", "invalid-event", "invalid-record", "record-too-new" or "engine-error"; never a throw. The
-  // state is health-core UploadState, opaque to the app: it stores what a door answered and
-  // sends it back. An engine before them has no such doors: optionalCall answers nil, and the
-  // app says the pick was not read, never a crash.
+  // Return an envelope even for malformed input (US-52 AC8c, US-25 AC50). Save is asynchronous (AC51).
+  // Round-trip UploadState unchanged. Older engines lack these doors, so treat nil as an unread pick.
   uploadStartJson: {
     kind: 'sync',
     envelope: true,

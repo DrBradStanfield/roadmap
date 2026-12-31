@@ -10,7 +10,6 @@ export function chatEditToolsFor(profileEdits = true, app = false) {
   return profileEdits ? tools : tools.filter(t => t.name !== PROPOSE_PROFILE_EDIT_TOOL.name);
 }
 
-/** Describe only edits the client accepts. */
 export function formToolStub({ name, input }: { name?: string; input?: unknown }, app: boolean): string {
   const edit = name ? parseProposedEdit(name, input) : null;
   switch (edit?.kind) {

@@ -54,7 +54,6 @@ const BY_HAND: Record<string, string> = {
   cms: 'cm', centimeter: 'cm', centimetre: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
 };
 
-/** Whether `b`, as a person writes it, is the unit `a` of `metric`, on one scale. */
 export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
   const written = normaliseUnit(b).replace(/\.$/, '');
   const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, Object.prototype.hasOwnProperty.call(BY_HAND, written) ? BY_HAND[written] : written)];

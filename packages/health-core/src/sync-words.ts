@@ -1,4 +1,3 @@
-// `provider` is the provider's full name.
 export const PLACE = { web: 'this browser', phone: 'this iPhone' } as const;
 type Place = (typeof PLACE)[keyof typeof PLACE];
 

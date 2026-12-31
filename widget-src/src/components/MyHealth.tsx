@@ -118,8 +118,7 @@ const shortcutOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.shortcut;
 
 const onBand = ({ light }: TopicBand) => ({ backgroundColor: light });
 
-/** App Review 1.4.1 (US-73 AC13), the iPhone's `EducationNote.myHealth`. Words: Brad, 2026-11-15.
- *  Desktop: on the title's row, after it; a phone: under the (hidden) title. */
+/** Match the iPhone’s EducationNote.myHealth for App Review 1.4.1 (US-73 AC13). */
 const EDUCATION_LINE = 'For education, not medical advice. Always talk to your doctor.';
 
 const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: RowModel[]; onOpen: (s: ValueSubject, from?: Element) => void; extra?: ReactNode }) {
@@ -312,7 +311,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
     ),
   ];
   const title = <h2 ref={titleRef} className="mh-title" tabIndex={-1}>My health</h2>;
-  // Desktop: the doctor line on the title's row (Brad 2026-11-23); a phone: under it, as before (US-73 AC13).
+  // Desktop: the doctor line on the title's row; a phone: under it, as before (US-73 AC13).
   const education = <p className="mh-education">{EDUCATION_LINE}</p>;
   // A modal makes the rest of the document inert. Keep its reader inside it.
   const pageReader = (sheet.kind === 'closed' || form.pageOpen) && form.reading?.reader;
@@ -350,7 +349,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         <div className="mh-sections" ref={sectionsRef}>
           <SectionNav tableShown={form.tableShown} topics={navTopics} onJump={jump}/>
           <div className="mh-topics">
-            {/* The PDF box above the pills (Brad 2026-11-09); on desktop, atop the topics. */}
+            {/* The PDF box above the pills; on desktop, atop the topics. */}
             {plan.pdf}
             <div className="mh-pills no-print">
               {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{shortcutOf(id)}</button>)}

@@ -9,7 +9,6 @@ import androidx.compose.ui.semantics.semantics
 import com.drstanfield.healthroadmap.bridge.FormField
 import com.drstanfield.healthroadmap.bridge.ScreeningHistoryEntry
 
-/** The questions the person has answered, each over its answer. */
 @Composable
 fun Answers(answers: List<Pair<String, String>>) {
     answers.forEach { (question, answer) ->
@@ -27,5 +26,4 @@ fun FormField.answered(dates: Dates): Pair<String, String>? = when (this) {
     is FormField.Measurement, is FormField.Unknown -> null
 }
 
-/** One screening test in the engine's words: how, when, and what it found. */
 fun ScreeningHistoryEntry.line(): String = listOfNotNull(methodLabel, dateLabel, resultLabel).filter { it.isNotEmpty() }.joinToString(" · ")

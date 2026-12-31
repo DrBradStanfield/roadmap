@@ -17,7 +17,6 @@ final class AppleHealthDays {
         case turningOff
 
         var busy: Bool { if case .idle = self { false } else { true } }
-        /// The card shown.
         var offer: Offer? {
             switch self {
             case .asking(let offer), .agreeing(let offer): offer

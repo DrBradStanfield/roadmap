@@ -16,7 +16,6 @@ sealed interface HealthState {
     data class Shown(val health: Health, val pages: List<Page> = emptyList()) : HealthState
 }
 
-/** What a page waits for from the engine. */
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data object Failed : Load<Nothing>

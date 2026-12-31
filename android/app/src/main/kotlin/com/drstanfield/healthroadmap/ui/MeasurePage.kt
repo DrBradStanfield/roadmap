@@ -37,7 +37,6 @@ import com.drstanfield.healthroadmap.health.latest
 import com.drstanfield.healthroadmap.health.struck
 import com.drstanfield.healthroadmap.health.words
 
-/** The chart, what the engine works out from the measure, its guides, then every value. */
 @Composable
 fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, open: (Page) -> Unit) {
     val rows = read.history.rows

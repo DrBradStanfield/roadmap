@@ -77,7 +77,6 @@ function StatCard({ openKey, label, value, status, evidence }: {
 export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onToggle, level = 4, children }: {
   suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; shown?: boolean;
   line?: string | null; lead?: React.ReactNode; openKey?: string; onToggle?: (opening: boolean) => void;
-  /** Title heading level. */
   level?: 4 | 5 | 6; children?: React.ReactNode;
 }) {
   const Heading = `h${level}` as const;

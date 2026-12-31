@@ -60,7 +60,6 @@ fun DueLine(text: String, open: () -> Unit) {
     }
 }
 
-/** The engine's shortcuts, each scrolling the list to its topic. In large text they stack. */
 @Composable
 fun Shortcuts(topics: List<TopicLabel>, jump: (TopicLabel) -> Unit) {
     val room = Modifier.fillMaxWidth().padding(vertical = 6.dp)

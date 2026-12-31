@@ -27,7 +27,6 @@ export interface MyDataRow {
   latest: { id: string; value: string; day: string } | null;
   /** Recent exact values, oldest first, in display units (limits omitted; systolic only for BP). */
   trend: number[];
-  /** True when this metric has a per-row Metric/US toggle. */
   switchable: boolean;
   /** Printed reference range. Null on core rows or when none was reported. */
   target: string | null;

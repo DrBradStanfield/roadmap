@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 class RowTints(private val metricTint: Map<String, String>, private val labTint: String) {
     fun of(row: MyDataRow): String = metricTint[row.metric].takeIf { row.series == null } ?: labTint
 
-    /** Blood pressure's second line. */
     val diastolic: String get() = metricTint["diastolic_bp"] ?: labTint
 
     companion object {
