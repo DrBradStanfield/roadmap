@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as vocabulary from '../packages/health-core/src/scrub-vocabulary';
 import * as browser from '../packages/health-core/src/sentry-scrub';
 // @ts-expect-error -- plain .mjs tool with no declarations.
-import { BANNER, COMMAND, OUT, ROOT, generate } from './generate-instrument-scrub.mjs';
+import { BANNER, COMMAND, OUT, ROOT, SHARED_LEAF, generate } from './generate-instrument-scrub.mjs';
 // @ts-expect-error -- generated plain .mjs with no declarations.
 import * as generated from '../instrument-scrub.mjs';
 
@@ -41,11 +41,13 @@ describe('US-09 AC7j: the generated server scrub', () => {
     expect(committed.startsWith(BANNER)).toBe(true);
   });
 
-  it("metafile: its inputs are the scrub files only, none of lab-catalog's import graph", () => {
+  it("metafile: its inputs are the scrub files and one file that imports nothing, no more of lab-catalog's import graph", () => {
     expect(first.vocabulary.catalogInputs).toContain('packages/health-core/src/lab-catalog.ts');
-    expect(first.inputs.filter((f) => first.vocabulary.catalogInputs.includes(f))).toEqual([]);
+    expect(first.inputs.filter((f) => first.vocabulary.catalogInputs.includes(f))).toEqual([SHARED_LEAF]);
+    expect(readCode(join(ROOT, SHARED_LEAF))).not.toMatch(/\b(import|require|from)\b/);
     expect([...first.inputs].sort()).toEqual([
       'packages/health-core/src/instrument-scrub-entry.js',
+      SHARED_LEAF,
       'packages/health-core/src/scrub-vocabulary.ts',
       'packages/health-core/src/sentry-scrub-server.ts',
       'packages/health-core/src/sentry-scrub.ts',

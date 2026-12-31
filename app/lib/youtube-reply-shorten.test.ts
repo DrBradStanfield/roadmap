@@ -11,7 +11,7 @@ import { join } from 'node:path';
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 vi.mock('./cron-helpers.server', async (orig) => ({ ...(await orig<typeof import('./cron-helpers.server')>()), sleep: async () => {} }));
 vi.mock('./chat-classifier.server', () => ({
-  classifyMessage: async () => ({ classification: 'SKIP', routerSkipped: true, latencyMs: 0, error: null }),
+  classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0, error: null }),
   shouldFireRouter: () => false,
   isUnreadableAnswer: () => false,
 }));

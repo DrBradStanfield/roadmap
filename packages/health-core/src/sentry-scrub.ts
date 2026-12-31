@@ -3,6 +3,7 @@ import {
   EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS, UNIT_VALUE_RE,
   VALUE_THEN_METRIC_RE,
 } from './scrub-vocabulary';
+import { asciiDigits } from './parseNumber';
 
 export { EMAIL_SOURCE, SCRUB_METRIC_WORDS, SCRUB_UNIT_PATTERN, SCRUB_UNITS, SENSITIVE_EXACT_KEYS } from './scrub-vocabulary';
 
@@ -48,7 +49,7 @@ export function scrubUrl(url: string): string {
   try {
     const parsed = new URL(url, 'https://placeholder.invalid');
     // A percent-encoded path hides spacing ("ldl%203.2") and filenames.
-    const path = scrubText(decodePath(parsed.pathname));
+    const path = scrubAscii(decodePath(parsed.pathname));
     return url.startsWith('http') ? parsed.origin + path : path;
   } catch {
     return REDACTED;
@@ -75,7 +76,13 @@ export function scrubBreadcrumbData(
 }
 
 
+// Run every rule on the text as written first: folding a digit early can end a match before a later number.
 export function scrubText(text: string): string {
+  const asWritten = scrubAscii(text);
+  return asciiDigits(asWritten) === asWritten ? asWritten : scrubAscii(asciiDigits(finalPasses(asWritten) as string));
+}
+
+function scrubAscii(text: string): string {
   return text
     .replace(EMAIL_RE, '[email]')
     .replace(UNIT_VALUE_RE, '[value]')

@@ -6,7 +6,8 @@ import { inFlight, type UploadState } from '@roadmap/health-core/upload-flow';
 import type { HealthUploadAPI } from '../upload-entry';
 import type { PageContent } from './api-types';
 import { drive } from '../testing/upload-driver';
-import { progressOf } from './upload-read';
+import { emptyHeld, progressOf } from './upload-read';
+import { webUploadIO } from './upload-save-io';
 import { FAIL_TEXT, OVER_LIMIT_TEXT } from '@roadmap/health-core/upload-text';
 import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 
@@ -237,5 +238,27 @@ describe('US-12 AC17: ZIPs open a few at a time, and a pick stops at 200 files',
     const limited = run.outcome().notices.filter((n) => n.reason === 'limitError');
     expect(limited.filter((n) => n.text === OVER_LIMIT_TEXT)).toHaveLength(50);
     expect(limited.at(-1)).toEqual({ name: '4750 more files', reason: 'limitError', count: 4750, text: 'Not read. One upload takes at most 200 files. Upload them separately.' });
+  });
+});
+
+describe('US-12 AC40: a ZIP member over the size limit once opened', () => {
+  it('gets the size reason and is never read; the ZIP goes on', async () => {
+    vi.mocked(upload.getZipEntries).mockResolvedValueOnce(['big.pdf', 'small.pdf'].map((name) => (
+      { name, entry: { async: async () => (name === 'big.pdf' ? null : new Blob([name])) }, bytes: 6 })));
+    vi.mocked(upload.extractFromPdf).mockClear();
+    const run = drive(upload, [new File(['zip'], 'labs.zip', { type: 'application/zip' })]);
+    await settle(1);
+    pending.get('small.pdf')!(true);
+    await vi.waitFor(() => expect(inFlight(run.state())).toBe(0));
+    const { results, notices } = run.outcome();
+    expect(notices.filter((n) => n.reason !== 'noValues')).toEqual([{ name: 'labs.zip/big.pdf', reason: 'tooLarge' }]);
+    expect(results.map((r) => r.fileName)).toEqual(['labs.zip/small.pdf']);
+    expect(vi.mocked(upload.extractFromPdf).mock.calls.map(([f]) => f.name)).toEqual(['small.pdf']);
+  });
+
+  it('its original is counted as unstored, never written in part', async () => {
+    const held = emptyHeld(1);
+    held.files.set('zip/0', { entry: { async: async () => null } });
+    await expect(webUploadIO(held).original('zip/0')!()).rejects.toThrow('Over the size limit');
   });
 });

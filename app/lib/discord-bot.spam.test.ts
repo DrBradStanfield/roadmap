@@ -64,7 +64,7 @@ beforeEach(async () => {
     DISCORD_DEDICATED_AI_CHANNEL_ID: 'ai', DISCORD_EXCLUDED_CHANNEL_IDS: '',
     DISCORD_DrBradStanfield_USER_ID: '', SHOPIFY_API_SECRET: 'test-secret-good' })) vi.stubEnv(key, value);
   edge.complete.mockResolvedValue({ silent: true, content: '', usage, isFallback: false, turn: { current: '', recent: [] }, routerResult: null, replaced: [],
-    classifier: { classification: 'SPAM', routerSkipped: true, latencyMs: 1, error: null } });
+    classifier: { classification: 'SPAM', latencyMs: 1, error: null } });
   stop = (await import('./discord-bot.server')).stopDiscordBot;
 });
 afterEach(() => { stop(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllEnvs(); });

@@ -19,7 +19,7 @@ object EngineBridge {
     /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */
     const val BRIDGE = "7f19eeb6cad4bb11"
     /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */
-    const val CONTRACT_HASH = "ad0596679cecc641"
+    const val CONTRACT_HASH = "975c511adf1c4bc3"
     /** Every door the engine must have (the contract's doors). */
     val DOORS: kotlin.collections.List<String> = listOf(
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -62,7 +62,8 @@ value class CloudReason(val value: String) {
         val UNREACHABLE = CloudReason("unreachable")
         val NOT_OPEN = CloudReason("not-open")
         val NO_ORIGINAL = CloudReason("no-original")
-        val KNOWN: kotlin.collections.List<CloudReason> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE, NOT_OPEN, NO_ORIGINAL)
+        val DIFFERENT_RECORD = CloudReason("different-record")
+        val KNOWN: kotlin.collections.List<CloudReason> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE, NOT_OPEN, NO_ORIGINAL, DIFFERENT_RECORD)
     }
 }
 

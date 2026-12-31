@@ -299,7 +299,8 @@ value class SyncFailureKind(val value: String) {
         val TOO_NEW = SyncFailureKind("too-new")
         val STORAGE_FULL = SyncFailureKind("storage-full")
         val UNREACHABLE = SyncFailureKind("unreachable")
-        val KNOWN: kotlin.collections.List<SyncFailureKind> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE)
+        val DIFFERENT_RECORD = SyncFailureKind("different-record")
+        val KNOWN: kotlin.collections.List<SyncFailureKind> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE, DIFFERENT_RECORD)
     }
 }
 

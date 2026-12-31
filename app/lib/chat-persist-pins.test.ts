@@ -88,7 +88,7 @@ describe('US-15 AC70: every write a Discord turn makes', () => {
     conversationId: null as string | null, authorId: 'u1', userMessage: 'What is a good ApoB?', userDiscordMessageId: 'm1',
     assistantContent: 'An answer.', silent: false, assistantDiscordMessageIds: ['m2', 'm3'],
     usage: { inputTokens: 11, outputTokens: 22, cacheCreationTokens: 0, cacheReadTokens: 0 },
-    isFallback: false, routerResult: null, classifier: { classification: 'GREETING', routerSkipped: true },
+    isFallback: false, routerResult: null, classifier: { classification: 'GREETING' },
     contextFirst: 'first question', contextRecent: ['earlier'],
   };
   const conv = { op: 'insert', table: 'chat_conversations', row: { user_id: 'bot-profile', title: 'What is a good ApoB?', platform: 'discord', external_id: 'u1' } };
@@ -158,7 +158,7 @@ describe('US-15 AC70: every write a YouTube turn makes', () => {
     content: '  An answer.  ', isFallback: false, stopReason: 'end_turn',
     usage: { inputTokens: 11, outputTokens: 22, cacheCreationTokens: 0, cacheReadTokens: 0 },
   };
-  const answered = { posted: true, replyText: 'An answer.', classification: 'GREETING', routerSkipped: true, completion };
+  const answered = { posted: true, replyText: 'An answer.', classification: 'GREETING', completion };
   const skipped = { posted: false, skipReason: 'classifier=SPAM', classification: 'SPAM', routerHandles: [], routerResult: null };
   const conv = { op: 'insert', table: 'chat_conversations', row: { user_id: 'bot-profile', title: 'Is ApoB better than LDL?', platform: 'youtube', external_id: 'c1' } };
   const user = (c: string) => ({ op: 'insert', table: 'chat_messages', row: { conversation_id: c, user_id: 'bot-profile', role: 'user', content: 'Is ApoB better than LDL?' } });
@@ -230,7 +230,7 @@ describe('US-15 AC73: matchEventRow, the one chat_match_events row', () => {
   const router: RouterResult = { handles: ['apob'], rawJson: null, usage: { inputTokens: 3, outputTokens: 4, cacheCreationTokens: 0, cacheReadTokens: 5 }, latencyMs: 15, cacheHit: true, error: null };
   const base = {
     messageId: 'a1', conversationId: 'c1', userId: 'u1', question: 'Is\u0000ApoB ' + 'x'.repeat(600), platform: 'discord',
-    context: { first: null, recent: [] }, routerResult: router, classification: 'ROUTE', routerSkipped: false, isFallback: false,
+    context: { first: null, recent: [] }, routerResult: router, classification: 'ROUTE', isFallback: false,
   };
 
   it('router_context: platform, then the surface fields, then replaced and reduced when non-empty, in that order', () => {

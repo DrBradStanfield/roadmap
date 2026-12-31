@@ -92,7 +92,7 @@ beforeEach(async () => {
     DISCORD_DEDICATED_AI_CHANNEL_ID: 'ai', DISCORD_EXCLUDED_CHANNEL_IDS: 'blocked' })) vi.stubEnv(key, value);
   edge.sleep.mockResolvedValue(undefined);
   edge.complete.mockResolvedValue({ content: ANSWER, usage: {}, isFallback: false, turn: { current: '', recent: [] }, routerResult: null,
-    classifier: { classification: 'ANSWER', routerSkipped: true } });
+    classifier: { classification: 'ANSWER' } });
   stop = (await import('./discord-bot.server')).stopDiscordBot;
 });
 afterEach(() => { stop(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -208,7 +208,7 @@ describe('US-15 AC62: the outer catch reaches Sentry as fixed words, its own sta
     edge.capture.mockClear();
     // An answer with no content fails where it is split for sending.
     edge.complete.mockResolvedValue({ content: undefined, usage: {}, isFallback: false, turn: { current: '', recent: [] }, routerResult: null,
-      classifier: { classification: 'ANSWER', routerSkipped: true } });
+      classifier: { classification: 'ANSWER' } });
     await deliver(okMessage('u10'));
     expect(captured().options).toMatchObject({ fingerprint: ['discord-handle', 'TypeError', 'send'], tags: { stage: 'send' } });
   });
