@@ -263,6 +263,22 @@ describe('US-09 AC89a: the other screens that offer log off', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('a record that did not load: the step opens with no line from an older failure', async () => {
+    localStorage.setItem('health_roadmap_backend', 'dropbox');
+    const { LoadFailureLogOff } = await import('./crash-screen');
+    const { getSwitchFlow, runMove } = await import('./switch-flow');
+    render(<LoadFailureLogOff />);
+    const fail = () => act(() => runMove({ type: 'start', to: 'local', step: 'list' }, async () => { throw new Error('an older failure, please retry'); }));
+    await fail();
+    await click('Log off this device');
+    expect([button('Log off') !== undefined, document.querySelector('.hr-sync-error')]).toEqual([true, null]);
+    await fail(); // a failure with the step open still shows, until the step is opened again
+    expect(document.querySelector('.hr-sync-error')?.textContent).toBe('an older failure, please retry');
+    await click('← Back');
+    await click('Log off this device');
+    expect([document.querySelector('.hr-sync-error'), getSwitchFlow()]).toEqual([null, expect.objectContaining({ kind: 'idle', error: null })]);
+  });
+
   it('a record with no cloud gets no log off, on any of them', async () => {
     const { LoadFailureLogOff } = await import('./crash-screen');
     const { SyncControl } = await import('./sync-control');

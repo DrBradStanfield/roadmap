@@ -14,7 +14,7 @@ import { LogOffConfirm } from './backend-picker';
 import { logOff, rememberedBackend, type Backend } from './connect';
 import { providerOf } from './providers';
 import { lostSignIn } from '../src/storage/sign-in-state';
-import { getSwitchFlow, runMove, useSwitchFlow } from './switch-flow';
+import { dispatch as dispatchFlow, getSwitchFlow, runMove, useSwitchFlow } from './switch-flow';
 import { useSignIn } from './sync-control';
 
 /** The screen's one mode: the erase and the log-off each lock the other out while it runs. */
@@ -128,7 +128,7 @@ export function LoadFailureLogOff() {
       <LogOffConfirm current={cloud} busy={busy} disabled={busy} onBack={() => setStep('left')} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(cloud))} />
       {flow.kind === 'idle' && flow.error && <span className="hr-sync-error">{flow.error}</span>}
     </>
-  ) : <div className="hr-modal-logoff"><button type="button" className="hr-sync-link" autoFocus={step === 'left'} onClick={() => setStep('open')}>Log off this device</button></div>;
+  ) : <div className="hr-modal-logoff"><button type="button" className="hr-sync-link" autoFocus={step === 'left'} onClick={() => { dispatchFlow({ type: 'clearError' }); setStep('open'); }}>Log off this device</button></div>;
 }
 
 /** The whole app's boundary: a crash shows CrashScreen, and a throw inside CrashScreen shows the static message. */
