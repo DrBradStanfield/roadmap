@@ -232,7 +232,9 @@ it("US-13 AC30: a lab's general advice about symptoms is not a reason the test w
   const advice = 'If you do not have any bowel symptoms, this result is reassuring. If you have ongoing symptoms such as bleeding, see your doctor.';
   expect(rows([fit('Negative', DAY, {}, advice)], 60)[0]).toMatchObject({ ready: true, screening: { checked: true } });
   expect(rows([fit('Negative', DAY, {}, advice)], 60)[0].line).toBeUndefined();
-  expect(rows([fit('Negative', DAY, {}, 'Rectal bleeding. ' + advice)], 60)[0]).toMatchObject({ ready: false, screening: { checked: false } });
+  for (const reason of ['Rectal bleeding. ' + advice, 'Rectal bleeding, please advise if symptoms need referral', 'Bleeding 3 weeks - refer if symptoms persist',
+    'Change in bowel habit, ?if symptoms due to IBS', 'Rectal bleeding: if you have ongoing bleeding see your doctor', 'Symptoms: Yes (if yes, specify symptoms: bleeding)'])
+    expect(rows([fit('Negative', DAY, {}, reason)], 60)[0], reason).toMatchObject({ ready: false, screening: { checked: false }, line: expect.stringContaining('ordered for symptoms') });
 });
 it('US-13 AC30: stored and live gates protect all three answers and an agreed follow-up', async () => {
   for (const method of ['', 'fit_annual', 'not_yet_started', 'other', 'colonoscopy_10yr', 'unknown']) {

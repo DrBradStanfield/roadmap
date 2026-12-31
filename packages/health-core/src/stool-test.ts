@@ -114,8 +114,9 @@ function verdict(row: StoolTest) {
   return numeric(row, flag);
 }
 
-/** Labs print the same advice on every report ("If you have ongoing symptoms, see your doctor"). It is not why this test was ordered. */
-const advice = /\b(?:if|should|unless)\b.*\b(?:you|symptoms?)\b/i;
+/** Labs print the same advice on every report ("If you have ongoing symptoms, see your doctor"). It is not why this test was ordered.
+ *  Only a sentence that opens by addressing the reader goes: a referrer's note ("Bleeding, refer if symptoms persist") must stay. */
+const advice = /^\s*if you\b/i;
 const orderedFor = (symptoms: string) => (symptoms.match(/[^.;\n]+[.;]*/g) ?? []).filter(part => !advice.test(part)).join('').trim();
 
 export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
