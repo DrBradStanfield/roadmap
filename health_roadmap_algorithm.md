@@ -740,7 +740,8 @@ These cards state the published guideline first and label where Dr Brad's view g
 | | non-HDL | "Your non-HDL cholesterol is {value}. That is well above Dr Brad's goal of below {target}, which is lower than standard guidelines." |
 | Dose cards (L5) | a step up or a switch at the top | "Your {statin/GLP-1} dose isn't recorded. The next option to discuss with your doctor, a higher dose or {a more potent statin / Tirzepatide}, depends on it. Add your dose to see which." |
 | | the top moves on | "Your {kind} dose isn't recorded. Add it to see whether a higher dose is an option to discuss with your doctor." |
-| | not saved as an every-day dose (US-06 AC42) | "Your {statin/oral semaglutide} isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." |
+| | statin saved as more than one dose a day (US-06 AC42) | "Your statin is saved as more than one dose a day. Add the total for one day to see this suggestion." |
+| | otherwise not saved as an every-day dose (US-06 AC42) | "Your {statin/oral semaglutide} isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." |
 | `weight-glp1`, `weight-med-glp1` (W1) | HbA1c in the diabetes range, any BMI | "With {who}: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep." |
 | | BMI 30 or more | "Guidelines consider weight medicines from BMI 30, or 27 with a health condition. With {who}, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep." |
 | | BMI 27 to under 30 | "Guidelines consider weight medicines at BMI 27 to 29.9 only with a diagnosed health condition. Dr Brad's plan raises them at this BMI, alongside diet, exercise and sleep. Consider discussing Tirzepatide or Semaglutide with your doctor." |
@@ -1013,7 +1014,9 @@ Taking Nexlizet (`bempedoic_acid_ezetimibe`) counts as ezetimibe 'yes' throughou
 
 **No dose recorded (`med-statin-dose`, US-06 AC8, Brad 2026-09-28):** on a listed statin whose dose is not recorded, the next step depends on the dose, so once ezetimibe is handled the plan asks for it. The dose card takes the slot the escalation or PCSK9 inhibitor card would have taken, whatever `statinEscalation` or `pcsk9i` says. Before ezetimibe is handled nothing changes. Title "Add your statin dose"; text, after the lipid reason sentence: "Your statin dose isn't recorded. The next option to discuss with your doctor, a higher dose or a more potent statin, depends on it. Add your dose to see which." On rosuvastatin, whose highest dose moves on to the PCSK9 inhibitor, it reads "Your statin dose isn't recorded. Add it to see whether a higher dose is an option to discuss with your doctor." Each card names only the steps its drug can take next.
 
-**Not an every-day dose (`med-statin-dose`, US-06 AC42, Brad 2026-12-29 and 2026-12-30):** a listed statin whose saved unit is not a known every-day wording ("mg weekly", "mg every other day", "mg with food") counts as taken, with its dose not known. It takes the path of a dose not recorded: the same place, the same later steps held, the same card id, evidence and pregnancy lines. Title "Consider discussing your statin dose with your doctor"; text, after the lipid reason sentence: "Your statin isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." What counts as every-day is the chat's own dose check (US-67 AC2b).
+**Not an every-day dose (`med-statin-dose`, US-06 AC42, Brad 2026-12-29 and 2026-12-30):** a listed statin whose saved unit is not a known every-day wording ("mg weekly", "mg every other day", "mg with food") counts as taken, with its dose not known. It takes the path of a dose not recorded: the same place, the same later steps held, the same card id, evidence and pregnancy lines. Title "Consider discussing your statin dose with your doctor"; text, after the lipid reason sentence: "Your statin isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." The plan and chat use the same dose check (US-67 AC2b). “Once daily”, “daily” and “by mouth daily” count as one dose a day.
+
+**More than one dose a day (2026-12-31, Brad, US-06 AC42 and US-67 AC2b).** Directions such as “twice daily”, “2 times a day”, “bid”, “tds”, “three times daily” or “every 12 hours” leave the daily total unknown. The statin dose card keeps its title, lipid reason and pregnancy advice. Its dose message reads “Your statin is saved as more than one dose a day. Add the total for one day to see this suggestion.” Chat asks for that total before proposing a save, including for Metformin. The app never calculates it. Entering a total replaces the old directions and restores the usual plan step.
 
 ### Step 4: PCSK9 Inhibitor (`med-pcsk9i`)
 
@@ -1123,7 +1126,7 @@ The same trigger drives the cascade (medications tracked), the standalone `weigh
 
 **No dose recorded (`weight-med-glp1-dose`, US-06 AC8, Brad 2026-09-28):** on a listed GLP-1 (tirzepatide, semaglutide injection or oral, dulaglutide) whose dose is not recorded, the next step depends on the dose, so the plan asks for it, whatever `glp1Escalation` says, and holds the later steps. `'other'` keeps its switch card, and an unlisted name, which the form cannot give a dose, moves on as before. Title "Add your GLP-1 dose"; text: "Your GLP-1 dose isn't recorded. The next option to discuss with your doctor, a higher dose or Tirzepatide, depends on it. Add your dose to see which." On tirzepatide, whose highest dose moves on to the SGLT2 inhibitor, it reads "Your GLP-1 dose isn't recorded. Add it to see whether a higher dose is an option to discuss with your doctor."
 
-**Not an every-day dose (`weight-med-glp1-dose`, US-06 AC42, Brad 2026-12-29 and 2026-12-30):** oral semaglutide, the one listed GLP-1 taken every day, follows the statin's rule above. Title "Consider discussing your GLP-1 dose with your doctor"; text: "Your oral semaglutide isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." The injections are given weekly: their dose stays known, whatever words are saved beside it.
+**Not an every-day dose (`weight-med-glp1-dose`, US-06 AC42, Brad 2026-12-29 and 2026-12-30):** oral semaglutide, the one listed GLP-1 taken every day, follows the statin's rule above. Title "Consider discussing your GLP-1 dose with your doctor"; text: "Your oral semaglutide isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor." The weekly injections keep their dose unless the saved words say more than once a day. Only the statin card uses the new message.
 
 ### Step 3: SGLT2i (`weight-med-sglt2i`)
 
@@ -1552,7 +1555,7 @@ Automatic from `drug_name`:
 
 `statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`, `metformin` (chat and recorded medicine row only, no step, card or hint)
 
-Saved `metformin` rows stay in the record and map as before. They can mark changes on the HbA1c chart and affect no card.
+Saved `metformin` rows stay in the record. If the directions say more than once a day, the plan omits the option until the person confirms a daily total. They can mark changes on the HbA1c chart and affect no card.
 
 ### Database Encoding
 
