@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import { EVIDENCE_OPENING, isScope, validateExceptions } from "./knowledge-master-rules";
 import { normChars, tokenCounts, tokenise, unescapeMd } from "./knowledge-tokenise";
 import { GUIDANCE, HEDGES, VIEW_HEADING, cleanSentence, clip, duplicateKeys, fmValue, guideErrors, jsonOf, keySafetyErrors, masterKeyError, normQuote, productMentions, quoteSource, sentences, sha256, splitFrontmatter, squash, totalIn } from "./knowledge-batch-check-text";
@@ -262,14 +263,12 @@ export function renderReport(batch: string, base: string, baseSha: string, resul
 }
 
 
-function parseArgs(argv: string[]): Record<string, string | true> {
-  const a: Record<string, string | true> = {};
-  for (let i = 0; i < argv.length; i++) {
-    if (!argv[i].startsWith("--")) continue;
-    const k = argv[i].slice(2), v = argv[i + 1];
-    if (v === undefined || v.startsWith("--")) a[k] = true; else { a[k] = v; i++; }
-  }
-  return a;
+function readFlags(argv: string[]) {
+  const text = { type: "string" } as const, on = { type: "boolean" } as const;
+  return parseArgs({ args: argv, options: {
+    batch: text, handles: text, base: text, reports: text, out: text, exceptions: text, "check-ids-cap": text, example: text,
+    "check-ids": on, masters: on, "key-safety-points": on, guides: on, "print-schema": on,
+  } }).values;
 }
 
 function realPath(p: string): string {
@@ -280,10 +279,11 @@ function realPath(p: string): string {
 }
 
 export function main(argv: string[], overrides: Partial<Options> = {}): number {
-  const a = parseArgs(argv);
+  const usage = (msg: string) => { console.error(`${msg}\nusage: knowledge-batch-check.ts --batch <name> --handles <file> --base <git ref> [--reports <dir>] [--out <file>] [--exceptions <file>] [--check-ids [--check-ids-cap <n>]] [--masters] [--key-safety-points] [--guides]`); return 2; };
+  let a: ReturnType<typeof readFlags>;
+  try { a = readFlags(argv); } catch (e) { return usage((e as Error).message); }
   if (a["print-schema"]) { console.log(JSON.stringify(REPORT_SCHEMA, null, 2)); return 0; }
   if (typeof a.example === "string") { console.log(JSON.stringify(exampleReport(a.example), null, 2)); return 0; }
-  const usage = (msg: string) => { console.error(`${msg}\nusage: knowledge-batch-check.ts --batch <name> --handles <file> --base <git ref> [--reports <dir>] [--out <file>] [--exceptions <file>] [--check-ids [--check-ids-cap <n>]] [--masters] [--key-safety-points] [--guides]`); return 2; };
   if (typeof a.batch !== "string" || typeof a.handles !== "string") return usage("--batch and --handles are required");
   if (typeof a.base !== "string") return usage("--base is required (no default)");
   if (a["key-safety-points"] !== undefined && a.masters === undefined) return usage("--key-safety-points needs --masters");
