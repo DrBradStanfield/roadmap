@@ -15,6 +15,7 @@ import { existsSync } from 'node:fs';
 import JSZip from 'jszip';
 import { getZipEntries } from './zip-extract';
 import { isZip } from './file-kinds';
+import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 
 const REAL_ZIP_PATH = '/Users/bradstanfield/Library/CloudStorage/Dropbox/health.zip';
 
@@ -124,8 +125,8 @@ describe.skipIf(!existsSync(REAL_ZIP_PATH))('US-12: getZipEntries — real fixtu
       expect(lower.includes('__macosx')).toBe(false);
       expect(lower.includes('.ds_store')).toBe(false);
       expect(/\.(pdf|jpe?g|png)$/i.test(lower)).toBe(true);
-      const blob = await entry.async('uint8array');
-      expect(blob.length).toBeGreaterThan(0);
+      const blob = await entry.async('blob');
+      expect(blob?.size).toBeGreaterThan(0);
     }
   });
 });
@@ -141,5 +142,26 @@ describe('US-12 AC9: getZipEntries filters on the cleaned name, as the connector
     const blob = await zip.generateAsync({ type: 'blob' });
     const entries = await getZipEntries(new File([blob], 'labs.zip', { type: 'application/zip' }));
     expect(entries.map(e => e.name)).toEqual(['results.pdf']);
+  });
+});
+
+describe('US-12 AC40: a ZIP member is read up to the size limit of one file', () => {
+  const LIMIT = UPLOAD_LIMITS.web.fileBytes;
+  const only = async (bytes: Uint8Array) => {
+    const zip = new JSZip();
+    zip.file('labs.pdf', bytes);
+    const data = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    return (await getZipEntries(new File([data], 'labs.zip', { type: 'application/zip' })))[0].entry;
+  };
+
+  it('a member of exactly the limit opens whole, byte for byte', async () => {
+    const bytes = new Uint8Array(LIMIT).map((_, i) => i % 251);
+    const blob = await (await only(bytes)).async('blob');
+    expect(blob?.size).toBe(LIMIT);
+    expect(Buffer.from(await blob!.arrayBuffer()).equals(Buffer.from(bytes))).toBe(true);
+  });
+
+  it('one byte more gives null', async () => {
+    expect(await (await only(new Uint8Array(LIMIT + 1))).async('blob')).toBeNull();
   });
 });
