@@ -34,6 +34,7 @@ describe('copyCaseTables (US-71 AC14)', () => {
     const copied = copyCaseTables(join(repo, 'packages/health-core/src/__fixtures__'), to);
     for (const table of [
       'apple-health-display-cases.json',
+      'chat-link-cases.json',
       'chat-thread-read-cases.json',
       'chat-turn-cases.json',
       'chat-undo-cases.json',
