@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as z from '../../packages/health-core/src/zod';
 import { StorageError } from '../../packages/health-core/src/adapter';
+import { DifferentRecordError } from '../../packages/health-core/src/record-transfer';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import type { EditRejectionReason } from '../../packages/health-core/src/record-edit-rules';
 import { appendMeasurement, correctValue } from '../../packages/health-core/src/record-edits';
@@ -114,6 +115,7 @@ async function generate() {
     row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new StorageError('storageQuotaExceeded', undefined, undefined, 403, undefined, 'refused')))),
     row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new SchemaTooNewError(9, 3)))),
     row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new Error('no answer')))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new DifferentRecordError()))),
   ];
   const reasons = { refused: REFUSAL_REASON.options, cloud: CLOUD_REASON.options, failed: FAILED_REASON.options };
   // For an unknown reason, the Swift decoder must keep the kind and message.

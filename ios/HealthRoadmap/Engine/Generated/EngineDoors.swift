@@ -99,13 +99,17 @@ extension HealthEngine {
     }
 
     /// `cloudOpen`: answers a Promise.
-    func doorCloudOpen(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool) async throws -> String {
-        try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone])
+    func doorCloudOpen(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil) async throws -> String {
+        var arguments: [Any] = [provider, deviceId, firstConnect, mergePhone]
+        if let sameRecordOnly { arguments.append(sameRecordOnly) }
+        return try await callAsync("cloudOpen", arguments)
     }
 
     /// `cloudOpen`, its settled value read by `read` on the engine's queue.
-    func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, read: @escaping (JSValue) throws -> T) async throws -> T {
-        try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone], read: read)
+    func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil, read: @escaping (JSValue) throws -> T) async throws -> T {
+        var arguments: [Any] = [provider, deviceId, firstConnect, mergePhone]
+        if let sameRecordOnly { arguments.append(sameRecordOnly) }
+        return try await callAsync("cloudOpen", arguments, read: read)
     }
 
     /// Read the JSON reply from `cloudOpen`.

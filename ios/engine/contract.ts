@@ -148,7 +148,7 @@ export const REFUSAL_REASON = z.enum([
   'not-saving', 'not-ready',
 ]).check(z.meta({ id: 'RefusalReason', open: true }));
 // The app says cloud errors in its own words.
-export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original']).check(z.meta({ id: 'CloudReason', open: true }));
+export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original', 'different-record']).check(z.meta({ id: 'CloudReason', open: true }));
 // A fault's `message` is for code, never shown.
 export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).check(z.meta({ id: 'FailedReason', open: true }));
 export const FAILURE = z.discriminatedUnion('kind', [
@@ -279,7 +279,8 @@ export const DOORS = {
     args: [['provider', provider], ['deviceId', text], ['firstConnect', flag], ['mergePhone', flag]],
     returns: "Promise of JSON",
     optionalAt: 4,
-    optionalReturns: "eraseEpoch (lead H200, US-25 AC16j): the record's own meta.eraseEpoch (0 when unset), beside record, erase and session in the view. The same view is the 'changed' news's payload and cloudErase's view, so both carry it too. The app holds a new session's first record undrawn when its eraseEpoch differs from the one the record shown was drawn at, even when it cannot draw it, so the pre-erase copy is never shown over another device's erase. An engine before it sends none, and the app holds only on its other evidence, as before; an app before it ignores the key.",
+    optionalArgs: [['sameRecordOnly', maybeFlag]],
+    optionalReturns: "sameRecordOnly (US-25 AC87), read only with firstConnect: true makes a lift that fails stop the open, and refuses with reason different-record, its message for the person, when the phone and the account hold records that share no row; an app before it sends none and the records merge, and an engine before it ignores it. eraseEpoch (lead H200, US-25 AC16j): the record's own meta.eraseEpoch (0 when unset), beside record, erase and session in the view. The same view is the 'changed' news's payload and cloudErase's view, so both carry it too. The app holds a new session's first record undrawn when its eraseEpoch differs from the one the record shown was drawn at, even when it cannot draw it, so the pre-erase copy is never shown over another device's erase. An engine before it sends none, and the app holds only on its other evidence, as before; an app before it ignores the key.",
   },
   cloudRefresh: {
     kind: 'promise',
