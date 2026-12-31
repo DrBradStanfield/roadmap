@@ -1,5 +1,5 @@
 import { createHash, verify } from 'node:crypto';
-import { z } from 'zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { challengeCodec, CHALLENGE_TTL_MS } from './app-attest.server';
 import { appRoutesOff } from './app-gate.server';
 import { APP_CHAT_BODY_CAP, attestedChat, postOnly, unavailable } from './app-routes.server';

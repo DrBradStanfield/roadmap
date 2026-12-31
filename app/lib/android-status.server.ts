@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { readCapped } from './capped-body.server';
 import { serialKey } from './android-attest.server';
 import { DAY_MS } from './rate-limiter';
