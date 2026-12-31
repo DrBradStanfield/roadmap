@@ -172,3 +172,17 @@ it('US-34 AC3b, US-11 AC6: control, an erase on the other device clears what is 
   await leave(q(view, '#weightKg'));
   expect(active('weight')()).toEqual([]);
 });
+
+it('US-34 AC3b, US-11 AC6: control, an erase on the other device clears the PSA being typed', async () => {
+  const view = await page(record());
+  const box = await BOXES.PSA.open(view);
+  act(() => box.focus());
+  type(box, '4.2');
+  await otherDevice(file => ({ ...record(), meta: { ...file.meta, eraseEpoch: (file.meta.eraseEpoch ?? 0) + 1, erasedAt: new Date().toISOString() } }));
+  await wait(500);
+  const again = q(view, '#psa-input') ?? await BOXES.PSA.open(view);
+  expect(again.value).toBe('');
+  act(() => again.focus());
+  await leave(again);
+  expect(active('psa')()).toEqual([]);
+});
