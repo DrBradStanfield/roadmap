@@ -18,7 +18,6 @@ import { fileNameOf, type Held } from './upload-read';
 import type { HealthUploadAPI } from '../upload-entry';
 
 export interface UploadPort {
-  /** Read the current state synchronously. */
   live: () => UploadState;
   held: () => Held;
   send: (event: UploadEvent) => void;

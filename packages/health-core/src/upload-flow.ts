@@ -46,7 +46,6 @@ const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDet
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
 const dailyLimited = (f: UploadFile) => f.status.s === 'failed' && f.status.reason === 'dailyLimit';
 
-// How many members past the ZIP cap are named.
 const NAMED_PAST_LIMIT = 50;
 export const filesCounted = (files: readonly UploadFile[]): number =>
   files.reduce((n, f) => n + (f.status.s === 'refused' && f.status.more ? f.status.more : 1), 0);

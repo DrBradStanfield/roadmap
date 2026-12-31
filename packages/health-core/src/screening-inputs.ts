@@ -27,8 +27,8 @@ export function screeningDate(value: string, lastDoneBy?: Date): string | undefi
   return now && year * 12 + month > now.getUTCFullYear() * 12 + now.getUTCMonth() + 1 ? undefined : value;
 }
 
-/** Dr Brad's rule: a follow-up from a month before the stored abnormal test is an earlier test's, so no screen reads it as this one's.
- *  So is one with no usable month when this test's date was saved after it (`savedAfter`). A read rule: nothing is written. */
+// Dr Brad excludes follow-ups before the abnormal test's month. Without a usable month,
+// exclude them if the test date was saved later. Leave the record intact.
 export function followupIsEarlier(r: ScreeningRule, value: (key: string) => unknown, savedAfter = () => false): boolean {
   const month = (key: string) => (screeningDate(String(value(key) ?? '')) ?? '').slice(0, 7), done = month(`${r.id}_followup_date`);
   return !!r.result && opensFollowup(r, String(value(r.result.key) ?? '')) && followupPerTest(r, value(followupStatusKey(r))) && (done ? done < month(r.dateKey!) : savedAfter());

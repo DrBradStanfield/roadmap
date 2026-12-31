@@ -1,4 +1,3 @@
-// Sources and fixed notes used by both the record and the longer screening guides.
 export const ACS = { label: 'American Cancer Society – Screening Guidelines', url: 'https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html' };
 export const WOLF_2018 = { label: 'Wolf 2018 – Colorectal cancer screening for average-risk adults: 2018 guideline update from the American Cancer Society (CA Cancer J Clin)', url: 'https://doi.org/10.3322/caac.21457' };
 

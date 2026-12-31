@@ -185,7 +185,7 @@ a parent that draws a section for any truthy slot draws an empty one
 - Git co-change agrees: files that change together in `git log` sit together.
 - Behaviour is unchanged apart from the bugs fixed, checked by the pins.
 
-Line counts are a vital sign, not the goal (CLAUDE.md, Code entropy).
+Line counts are a vital sign, not the goal (Brad).
 
 `node tools/untangle-measures.mjs <files or folders>` counts what a regex
 can: size, mode flags (refs, boolean state, timers), special cases,

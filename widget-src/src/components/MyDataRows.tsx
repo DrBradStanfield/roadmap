@@ -46,7 +46,6 @@ export interface RowModel {
   tint: string;
 }
 
-/** A row or page subject that is the lab's eGFR series. */
 export const isLabEgfr = (s: ValueSubject) => s.kind === 'lab' && s.seriesKey === LAB_EGFR;
 
 /** A value's recent days as a small line, as the iPhone draws it (ValueRow.swift
