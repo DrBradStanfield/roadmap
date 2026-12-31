@@ -58,12 +58,17 @@ find something that contradicts that, it is a security problem even if
 nothing crashed.
 
 What the server does hold is operational, and some of it is free text a person
-typed, so it is worth naming rather than summarising: chat messages on the
-stored surfaces, kept 30 days and then blanked; anonymous product counters with
-no free text; reminder rows tying an email address to screening labels and due
-dates; feedback submissions with an email and a message; guest chat sessions;
-audit logs. A chat message in a health app can be a health value, which is why
-the main widget stores none at all.
+typed, so it is worth naming rather than summarising: the questions and replies
+of the chat bubble, the chatbot embed and the Discord bot, blanked after 30
+days; YouTube bot conversations, which are public comments and have no deletion
+date; for the main widget, one row per answered question with its first 500
+characters, numbers masked to `#` (a name such as HbA1c stays), blanked after 30
+days; a scrubbed copy of some website chat questions, with no account id and no
+end date (US-15 AC44); anonymous product counters with no free text; reminder
+rows tying an email address to screening labels and due dates; feedback
+submissions with an email and a message; guest chat sessions; audit logs. A chat
+message in a health app can be a health value, which is why the main widget
+stores no reply and no conversation, and the iPhone app's chat leaves no row.
 
 Architecture: [CLAUDE.md](CLAUDE.md) and [docs/reference.md](docs/reference.md).
 What is stored and why, in the user's own words:

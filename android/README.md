@@ -47,6 +47,12 @@ first run's mark and the unit choices go before the file is replaced. The bytes 
 `RecordStore.erasures` tells every model that holds something of the record to drop it, whoever erased it. A new model that
 holds a page, a draft or a value must collect it. The words are `eraseWords` in `shared-constants.json`.
 
+## Reminder rules
+
+`ReminderMode` follows the same consent table as the iPhone. `nextReminder` takes the engine's local
+`notifications[].fireDay` dates and the last day posted. It says whether to post today and gives the
+next local 9 am alarm. Nothing is shown or scheduled yet.
+
 ## What a person types
 
 `entry/` holds the one path a typed answer takes to the record. A `Turn` says where it is (`Entry`), and changes only by
@@ -126,7 +132,8 @@ Decode answers with `Json { ignoreUnknownKeys = true }`. An optional field is nu
 default, so an older engine that leaves it out still decodes; an open list of reasons is a string
 value class, so a reason a later engine adds still decodes.
 
-CI does not compile this Kotlin; its test checks structure only.
+CI compiles this Kotlin on a pull request that changes it (`android-compile`, which warns and holds no merge)
+and runs none of its tests.
 The contract types 54 of 68 door answers (25 of 32 required and 29 of 36 optional).
 The client reads the other 14 as JSON text.
 
@@ -144,3 +151,8 @@ forms, and an Android client follows the same three:
    committed fixture, never typed twice.
 
 What Android still needs: a reader for each untyped door answer, and the screen that adds files.
+
+## Chat
+
+Chat is not offered yet. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
+The question limit, reply parser and gate outcomes are local rules only. Nothing sends or saves a question.

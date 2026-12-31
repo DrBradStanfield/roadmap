@@ -39,7 +39,7 @@ export const minorGateDate = (now: Date) => new Date(now.getTime() - 12 * 3_600_
 
 // Use UTC-12 so no one anywhere counts as 18 early.
 // For this gate alone, a missing birth month means a minor until 1 January of birthYear + 19.
-export function isKnownMinor(birthYear: number | undefined, birthMonth: number | undefined, now = new Date()): boolean {
+export function isKnownMinor(birthYear: number | undefined, birthMonth: number | undefined, now: Date): boolean {
   if (!birthYear) return false;
   const behind = minorGateDate(now);
   const year = behind.getUTCFullYear();
@@ -57,6 +57,6 @@ export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }
 
 // Every surface asks this gate, so none calls someone a minor while the plan says unknown age.
 export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number }, now = new Date()): boolean {
-  const { birthYear, birthMonth } = birthInBounds(birth);
+  const { birthYear, birthMonth } = birthInBounds(birth, now);
   return isKnownMinor(birthYear, birthMonth, now);
 }

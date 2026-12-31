@@ -46,6 +46,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
     const pushDue = (r: ScreeningRule, lastDate: string, intervalKey: string) =>
       pushScreeningStatus(r, screeningStatus(lastDate, intervalKey), nextDueStr(lastDate, intervalKey), intervalKey);
 
+    const lungRoutine = ruleTakes(LUNG, LUNG.cardAges, age, sex) && SCREENING_REFS.lungPackYears(screenings);
     const screeningFollowup = (r: ScreeningRule, method: string, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined) =>
       screeningFollowupCard(r, method, result, followupStatus, followupDate, screenings, now);
 
@@ -80,7 +81,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
 
     // ACS 2023 covers current and former smokers aged 50-80 with 20+ pack-years.
     // Dr Brad's rule: below 20 or past 80, an abnormal CT keeps its whole follow-up.
-    if (SCREENING_REFS.lungSmoker(screenings) && ((ruleTakes(LUNG, LUNG.cardAges, age, sex) && SCREENING_REFS.lungPackYears(screenings))
+    if (SCREENING_REFS.lungSmoker(screenings) && (lungRoutine
       || followupRuns(LUNG, age, sex, screenings.lungScreening, screenings.lungLastDate, screenings.lungResult))) {
       if (notStarted(LUNG, screenings.lungScreening)) pushStart(LUNG, 'attention');
       else pushStarted(LUNG, screenings.lungScreening!, screenings.lungLastDate,

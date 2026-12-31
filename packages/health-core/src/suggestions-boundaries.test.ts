@@ -464,17 +464,17 @@ describe('US-06, US-07 AC1: overdue only AFTER the due instant (doc §8: overdue
     expect(family(screening('male', 50, { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-01' }), 'screening-colorectal')).toEqual(['screening-colorectal-overdue']);
   });
 
-  it('post-follow-up interval: breast biennial resumes at 24 months, judged at the exact instant', () => {
+  it('Brad, 2027-01-01: biennial breast screening is due exactly 24 months after the earlier scan', () => {
     const scr: ScreeningInputs = {
       breastFrequency: 'biennial', breastLastDate: '2025-06', breastResult: 'abnormal',
       breastFollowupStatus: 'completed', breastFollowupDate: '2026-01',
     };
-    at(2028, 0);
+    at(2027, 5);
     const up = byId(screening('female', 50, scr), 'screening-breast-followup');
     expect(up?.priority).toBe('info');
     expect(up?.title).toBe('Breast screening up to date');
-    expect(up?.description).toContain('Jan 2028');
-    at(2028, 0, 1);
+    expect(up?.description).toContain('Jun 2027');
+    at(2027, 5, 1);
     const over = byId(screening('female', 50, scr), 'screening-breast-followup');
     expect(over?.priority).toBe('attention');
     expect(over?.title).toBe('Breast screening overdue');

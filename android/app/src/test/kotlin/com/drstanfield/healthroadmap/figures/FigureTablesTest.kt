@@ -37,6 +37,28 @@ class FigureTablesTest {
         }
     }
 
+    /** US-83 AC4: a value of the wrong shape drops the drawing and never the app. */
+    @Test
+    fun aValueOfTheWrongShapeIsNotRead() {
+        val table = table("figure-scene-cases").jsonObject
+        val scenes = table.at("cases").jsonArray.map { it.jsonObject }.filter { it.at("reads").jsonPrimitive.boolean }.map { it.at("scene") }
+        var tried = 0
+        for (key in listOf("value", "fill")) for (wrong in listOf(JsonObject(emptyMap()), JsonArray(emptyList()))) for (scene in scenes) {
+            val broken = scene.with(key, wrong)
+            if (broken == scene) continue
+            tried++
+            val art = JsonObject(listOf("palette", "contrastWeight", "minimumStroke").associateWith { table.at(it) } + ("scene" to broken))
+            assertEquals("$key as $wrong", null, Figure.of(Json.decodeFromJsonElement<LibraryFigureArt>(art)))
+        }
+        assertTrue(tried > 4)
+    }
+
+    private fun JsonElement.with(key: String, wrong: JsonElement): JsonElement = when (this) {
+        is JsonObject -> JsonObject(mapValues { (name, child) -> if (name == key) wrong else child.with(key, wrong) })
+        is JsonArray -> JsonArray(map { it.with(key, wrong) })
+        else -> this
+    }
+
     @Test
     fun aTrackIsWhereHealthCoreSaysAtEveryMoment() {
         val table = table("figure-sample-cases").jsonObject

@@ -75,3 +75,21 @@ describe('US-06 AC41 PSA email schedule and rendered reminder', () => {
     expect(html).not.toMatch(/Repeat PSA|ng\/mL/);
   });
 });
+
+it('US-17 AC15: the lung reminder email falls 12 months after the follow-up CT', async () => {
+  const { buildReminderV2EmailHtml } = await vi.importActual<typeof import('./email.server')>('./email.server');
+  const { createEmptyFile } = await import('../../packages/health-core/src/roadmap-file');
+  const { computeReminderSchedule } = await import('../../packages/health-core/src/reminder-schedule');
+  const now = '2026-12-15T12:00:00Z';
+  const file = createEmptyFile({ deviceId: 'email', now });
+  Object.assign(file.profile, { sex: 'female', birthYear: 1958, birthMonth: 1 });
+  Object.assign(file.screenings, {
+    lungSmokingHistory: 'former_smoker', lungPackYears: 30, lungScreening: 'annual_ldct',
+    lungLastDate: '2025-11', lungResult: 'abnormal', lungFollowupStatus: 'completed', lungFollowupDate: '2026-05',
+  });
+  const schedule = computeReminderSchedule(file, new Date(now));
+  const email = (day: string) => buildReminderV2EmailHtml(dueItemsFor({ ...optin, schedule }, day).due,
+    'https://example.com', { fullSchedule: schedule });
+  expect.soft(email('2027-04-30')).not.toContain('Lung screening (low-dose CT), due');
+  expect(email('2027-05-01')).toContain('Lung screening (low-dose CT), due May 2027');
+});
