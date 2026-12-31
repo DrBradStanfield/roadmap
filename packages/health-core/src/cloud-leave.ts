@@ -3,16 +3,14 @@
  * The web leaves by its own rules. Swift holds `transition`, `press` and the leave decisions by hand (SyncView.swift,
  * CloudSync.disconnectOutcome), held to __fixtures__/cloud-leave-cases.json (US-25 AC35, AC36). The engine runs `heldWord`.
  */
-import type { StorageBackendId } from './adapter';
+import type { CloudProvider } from './cloud-connection';
 
-type Provider = Extract<StorageBackendId, 'dropbox' | 'google-drive'>;
-
-export type LeavePurpose = { kind: 'disconnect' } | { kind: 'switchTo'; provider: Provider };
+export type LeavePurpose = { kind: 'disconnect' } | { kind: 'switchTo'; provider: CloudProvider };
 
 /** `provider` is the connected cloud. */
 export type LeaveAsk =
   | { kind: 'idle' }
-  | { kind: 'checking' | 'confirm' | 'notErased' | 'closing'; provider: Provider; purpose: LeavePurpose };
+  | { kind: 'checking' | 'confirm' | 'notErased' | 'closing'; provider: CloudProvider; purpose: LeavePurpose };
 
 export type LeaveOutcome =
   /** On the phone. `copied` means the cloud record was merged down first. */
@@ -38,14 +36,14 @@ export type LeaveOutcome =
 export type HeldWord = 'none' | 'transient' | 'definite' | 'unknown' | 'expired';
 
 export type LeaveEvent =
-  | { type: 'tapped'; provider: Provider; purpose: LeavePurpose }
+  | { type: 'tapped'; provider: CloudProvider; purpose: LeavePurpose }
   /** `held` is null when the engine gave no word. A later engine may add words. */
-  | { type: 'answered'; held: string | null; connected: Provider | null }
+  | { type: 'answered'; held: string | null; connected: CloudProvider | null }
   | { type: 'confirmed' }
   | { type: 'cancelled' }
   /** A switch finishing late must never reset an ask opened since. */
-  | { type: 'ended'; outcome: LeaveOutcome; from: Provider; purpose: LeavePurpose }
-  | { type: 'providerChanged'; connected: Provider | null };
+  | { type: 'ended'; outcome: LeaveOutcome; from: CloudProvider; purpose: LeavePurpose }
+  | { type: 'providerChanged'; connected: CloudProvider | null };
 
 /** `run` carries `acknowledging`: the person said yes to a refused erase. */
 export type LeavePress = { kind: 'ask' } | { kind: 'run'; acknowledging: boolean } | { kind: 'nothing' };
@@ -66,7 +64,7 @@ export function working(state: LeaveAsk): boolean {
 }
 
 /** What a press on the row for `purpose` does. */
-export function press(state: LeaveAsk, connected: Provider | null, purpose: LeavePurpose): LeavePress {
+export function press(state: LeaveAsk, connected: CloudProvider | null, purpose: LeavePurpose): LeavePress {
   if (!connected) return { kind: 'nothing' };
   if (state.kind === 'idle') return { kind: 'ask' };
   const question = questionOf(state);

@@ -10,38 +10,12 @@ final class CloudLeaveTableTests: XCTestCase, CloudFixtures {
     static let tableSHA256 = "a0f9c43dd6d0c2e0b89b60b197a80e5ae41042dd32d44b982fc91b5ac8b498c0"
     private let ported = (cases: 385, presses: 99, leaves: 48)
 
-    private enum Unknown: Error { case name(String), fields(String) }
+    private typealias Fields = TableFields
+    private typealias Unknown = TableFields.Unknown
 
     private func table() throws -> Fields {
         let data = try RuleTable.data(in: Bundle(for: Self.self), named: "cloud-leave-cases", sha256: Self.tableSHA256)
         return try Fields(JSONSerialization.jsonObject(with: data))
-    }
-
-    /// One object of the table. A field no reader asked for fails, so a field the port lacks cannot pass unseen.
-    private final class Fields {
-        let row: Row
-        private var unread: Set<String>
-
-        init(_ value: Any?) throws {
-            row = try XCTUnwrap(value as? Row, "an object")
-            unread = Set(row.keys)
-        }
-
-        func get<T>(_ name: String, as type: T.Type = T.self) throws -> T {
-            unread.remove(name)
-            guard let value = row[name] as? T else { throw Unknown.fields("\(name) in \(row)") }
-            return value
-        }
-
-        func orNull<T>(_ name: String, _ read: (Any) throws -> T) throws -> T? {
-            let value: Any = try get(name)
-            return value is NSNull ? nil : try read(value)
-        }
-
-        func done<T>(_ made: T) throws -> T {
-            guard unread.isEmpty else { throw Unknown.fields("\(unread.sorted()) in \(row)") }
-            return made
-        }
     }
 
     private func string(_ value: Any) throws -> String { try XCTUnwrap(value as? String, "text") }
