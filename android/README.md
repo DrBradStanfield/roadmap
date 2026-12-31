@@ -139,3 +139,8 @@ forms, and an Android client follows the same three:
    committed fixture, never typed twice.
 
 What Android still needs: a reader for each untyped door answer, the guides' drawings, and the screen that adds files.
+
+## Chat
+
+Chat is not offered yet. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
+The question limit, reply parser and gate outcomes are local rules only. Nothing sends or saves a question.
