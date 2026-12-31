@@ -142,9 +142,13 @@ class ValuesUnitsTest {
         run.ask(ValueEvent.UnitTapped("mg/L"))
         assertEquals("a sheet can change it twice", listOf("mg/L", null), listOf(run.shown.shown.unit, run.words))
         val page = run.page("lpa")
+        val old = run.shown.shown
         run.eraseElsewhere()
         run.ask(ValueEvent.UnitTapped("nmol/L"))
+        run.isDropped()
         val after = run.text
+        run.sheet(old)
+        run.ask(ValueEvent.UnitTapped("nmol/L"))
         assertEquals(listOf(erased, "mg/L"), listOf(run.words, run.page("lpa").row.unit))
         run.ask(ValueEvent.UnitTapped("nmol/L"))
         assertEquals("and again", erased, run.words)

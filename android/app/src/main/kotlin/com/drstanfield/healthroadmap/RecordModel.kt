@@ -11,8 +11,11 @@ import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.on
 import com.drstanfield.healthroadmap.health.pages
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.erasures
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +42,16 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         }
     }
 
+    init {
+        viewModelScope.launch {
+            store.erasures.collect {
+                send(HealthEvent.Erased)
+                kept = emptyMap()
+            }
+        }
+        viewModelScope.launch { store.eraser.state.collect { if (it == Erase.Finished(EraseOutcome.Deleted)) send(HealthEvent.Deleted) } }
+    }
+
     fun send(event: HealthEvent) = shown.update { it.on(event) }
 
     fun resume() {
@@ -58,7 +71,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
                 is Page.Measure -> page.copy(read = Load.of(reader.measure(page.row)))
                 is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))
-                Page.AboutYou -> page
+                Page.AboutYou, Page.Delete -> page
             }
             send(HealthEvent.PageRead(read, record.health))
         }

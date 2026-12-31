@@ -483,6 +483,16 @@ describe('US-63 AC6: nothing private is posted', () => {
       await refusedClean(`see one\n${made} ok`, `text holds the value of ${name}\n`, made);
     }
   });
+  it('US-63 AC6a: a value that starts with # right after the = is given by its line', async () => {
+    const name = ['Fixture', '18', 'Name'].join('');
+    writeFileSync(join(root, '.env.local'), `B=1\n${name}=#${made}\n`);
+    await refusedClean(`see #${made} ok`, `${NO_KEY}${join(root, '.env.local')}, line 2\n`, name);
+  });
+  it('US-63 AC6a: a JSON value also counts as it is written in the file', async () => {
+    const written = made.replaceAll('-', '\\/');
+    writeFileSync(join(root, '.env.local'), `{"k": "${written}"}`);
+    await refusedClean(`see ${written} ok`, `${NO_KEY}${join(root, '.env.local')}, line 1\n`, written);
+  });
   it('US-63 AC6a: another bot with the same token is refused however its line is written', async () => {
     for (const line of [`DISCORD_OTHER_BOT_TOKEN=${TOKEN}`, `DISCORD_OTHER_BOT_TOKEN = ${TOKEN}`]) {
       writeFileSync(join(root, '.env.local'), `${line}\n`);
@@ -491,14 +501,14 @@ describe('US-63 AC6: nothing private is posted', () => {
       expect(r.stderr).not.toContain(TOKEN);
     }
   });
-  it('US-63 AC6a: a line of 50,000 characters is read in under two seconds', async () => {
-    const n = 50_000;
+  it('US-63 AC6a: a line of 200,000 characters is read in under five seconds', { timeout: 60_000 }, async () => {
+    const n = 200_000;
     for (const mark of ['', '\r', '\u2028', '\u2029', '\u0085']) {
       for (const line of [`word${' #'.repeat(n / 2)}${mark}end`, `# K=${' '.repeat(n)}v${mark}end`, `# K=v${' '.repeat(n)}w${mark}end`, `k:${' '.repeat(n)}v${mark}end`]) {
         writeFileSync(join(root, '.env.local'), `${line}\n`);
         const start = performance.now();
         await go(['post', '  ']);
-        expect(performance.now() - start, JSON.stringify([line.slice(0, 6), mark])).toBeLessThan(2000);
+        expect(performance.now() - start, JSON.stringify([line.slice(0, 6), mark])).toBeLessThan(5000);
       }
     }
   });

@@ -19,6 +19,13 @@ sealed interface EngineResult<out T> {
 
 fun <T> EngineResult<T>.valueOrNull(): T? = (this as? EngineResult.Answer)?.value
 
+fun <T, R> EngineResult<T>.map(change: (T) -> R): EngineResult<R> = when (this) {
+    is EngineResult.Answer -> EngineResult.Answer(change(value))
+    is EngineResult.Failure -> this
+    is EngineResult.Missing -> this
+    is EngineResult.Broken -> this
+}
+
 sealed interface DoorAnswer {
     data class Text(val text: String) : DoorAnswer
     class Bytes(val bytes: ByteArray) : DoorAnswer

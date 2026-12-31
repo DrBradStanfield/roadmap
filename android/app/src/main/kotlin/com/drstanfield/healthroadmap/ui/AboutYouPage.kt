@@ -33,7 +33,7 @@ import com.drstanfield.healthroadmap.onboarding.Question
 import java.time.Instant
 
 @Composable
-fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords) {
+fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, delete: () -> Unit) {
     val profile = health.screen.myData.profile
     val state = model.state
     val ready = state is AboutYou.Showing
@@ -57,6 +57,7 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords) {
             }
         }
         Problem((state as? AboutYou.Showing)?.words)
+        DeleteRow(words, ready, delete)
     }
     if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
 }
