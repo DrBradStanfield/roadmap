@@ -10,9 +10,11 @@ import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.health.ReadEvent
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.on
 import com.drstanfield.healthroadmap.health.pages
+import com.drstanfield.healthroadmap.health.transition
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class RecordModel(application: Application, internal val store: RecordStore) : ViewModel() {
+    internal val export = RecordExport(application)
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
     private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
@@ -47,12 +50,15 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     init {
         viewModelScope.launch {
             store.erasures.collect {
+                export.finish()
                 send(HealthEvent.Erased)
                 kept = emptyMap()
             }
         }
         viewModelScope.launch { store.eraser.state.collect { if (it == Erase.Finished(EraseOutcome.Deleted)) send(HealthEvent.Deleted) } }
     }
+
+    override fun onCleared() = export.finish()
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }
 
@@ -61,8 +67,10 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     }
 
     fun open(page: Page) {
+        val before = state.value.pages.lastOrNull()
         send(HealthEvent.Opened(page))
-        read(page)
+        val opened = state.value.pages.lastOrNull()
+        if (opened != null && opened !== before && opened.key == page.key) read(opened)
     }
 
     suspend fun figure(key: LibraryFigureKey): Figure? = (store.state.value as? StoreState.Open)?.record?.let { store.reader(it).figure(key) }
@@ -72,7 +80,15 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         val reader = store.reader(record)
         viewModelScope.launch {
             val read = when (page) {
-                is Page.Measure -> page.copy(read = Load.of(reader.measure(page.row)))
+                is Page.Measure -> {
+                    val details = reader.details(page.row)
+                    val asking = page.copy(read = page.read.transition(ReadEvent.Ask(details)))
+                    if (state.value.pages.none { it === page }) return@launch
+                    send(HealthEvent.PageRead(asking, record.health))
+                    val answer = reader.measure(page.row, details)
+                    if (state.value.pages.none { it === asking }) return@launch
+                    asking.copy(read = asking.read.transition(ReadEvent.Answer(answer)))
+                }
                 is Page.AllData -> page.copy(read = Load.of(reader.measure(page.row)))
                 is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link, page.view)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))

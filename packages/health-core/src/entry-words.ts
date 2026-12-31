@@ -79,3 +79,14 @@ export const ERASE_WORDS = {
   notRead: 'Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.',
   notSaved: eraseOutcomeWords({ record: 'not-saved', chat: null }),
 };
+
+export const PAGE_WORDS = {
+  exportTitle: 'Export my record',
+  fileName: 'health-roadmap.json',
+  warning: 'Export shares {file}, the same file the website keeps. Anyone you give it to can read your health record.',
+  retry: 'Try again',
+  failed: 'Your {label} values could not be read.',
+  held: ' They are still in your record.',
+  lab: 'Lab eGFR results',
+  unavailable: 'The library could not be opened',
+} as const;

@@ -32,6 +32,8 @@ sealed interface HealthState {
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data object Failed : Load<Nothing>
+    data class Reading<T>(val kept: T?, val details: MeasureDetails) : Load<T>
+    data class Unread<T>(val kept: T?, val details: MeasureDetails) : Load<T>
     data class Shown<T>(val value: T) : Load<T>
 
     companion object {
@@ -123,8 +125,14 @@ fun HealthState.on(event: HealthEvent): HealthState = when (event) {
     }
     is HealthEvent.Opened -> pages { open ->
         val cannot = this is HealthState.Closed && event.page != Page.Delete
-        // A measure asked about on a screening's sheet takes the sheet's place.
-        if (cannot || open.any { it.key == event.page.key }) open else (if (event.page is Page.Measure) open.belowSheet else open) + event.page
+        val page = event.page
+        when {
+            page is Page.Measure && page.read is Load.Unread ->
+                if (open.lastOrNull() === page) open.dropLast(1) + page.copy(read = page.read.transition(ReadEvent.Ask(page.read.details))) else open
+            cannot || open.any { it.key == page.key } -> open
+            page is Page.Measure -> open.belowSheet + page
+            else -> open + page
+        }
     }
     is HealthEvent.PageRead -> pages { open -> open.map { if (it.key == event.page.key && (this as? HealthState.Shown)?.health === event.of) event.page else it } }
     HealthEvent.Back -> pages { it.dropLast(1) }
@@ -152,7 +160,7 @@ private fun HealthState.pages(change: (List<Page>) -> List<Page>): HealthState =
 
 /** The page over a newly drawn record: what it showed stays until it is read again. A measure whose last value went keeps the row it had, so what became of the value still shows. Null when the record no longer has the question or screening. */
 private fun Page.on(health: Health): Page? = when (this) {
-    is Page.Measure -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
+    is Page.Measure -> health.screen.myData.rows.find { it.id == row.id && it != row }?.let { copy(row = it) } ?: this
     is Page.AllData -> copy(row = health.screen.myData.rows.find { it.id == row.id } ?: row)
     is Page.Document -> health.screen.myData.documents?.run { scans + others }.orEmpty().find { it.id == document.id }?.let(Page::Document)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }

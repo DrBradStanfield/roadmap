@@ -1,0 +1,28 @@
+package com.drstanfield.healthroadmap.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+internal class PageWords(
+    val exportTitle: String,
+    val fileName: String,
+    val warning: String,
+    val parent: String,
+    val derived: String,
+    val results: String,
+    val retry: String,
+    val failed: String,
+    val held: String,
+    val lab: String,
+    val unavailable: String,
+)
+
+@Composable
+internal fun pageWords(): PageWords {
+    val assets = LocalContext.current.assets
+    return remember(assets) { assets.open("page-words.json").use { Json.decodeFromString<PageWords>(it.readBytes().decodeToString()) } }
+}

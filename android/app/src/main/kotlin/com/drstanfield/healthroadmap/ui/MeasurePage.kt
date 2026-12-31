@@ -32,6 +32,7 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.StatTile
 import com.drstanfield.healthroadmap.health.ChartView
 import com.drstanfield.healthroadmap.health.ChartWindow
+import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.MeasureRead
 import com.drstanfield.healthroadmap.health.Page
@@ -39,7 +40,10 @@ import com.drstanfield.healthroadmap.health.Part
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.ValueWords
+import com.drstanfield.healthroadmap.health.egfrReading
 import com.drstanfield.healthroadmap.health.id
+import com.drstanfield.healthroadmap.health.retained
+import com.drstanfield.healthroadmap.health.rows
 import com.drstanfield.healthroadmap.health.struck
 import com.drstanfield.healthroadmap.health.words
 import com.drstanfield.healthroadmap.values.Shown
@@ -64,14 +68,46 @@ fun AddValue(read: MeasureRead?, values: ValueControls) = IconButton({ read?.let
 }
 
 @Composable
-fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: ValueControls, open: (Page) -> Unit) {
+fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: ValueControls, open: (Page) -> Unit) {
+    val row = page.row
+    val data = health.screen.myData
+    val words = pageWords()
+    val read = (page.read as? Load.Shown)?.value
+    val details = when (val load = page.read) {
+        is Load.Reading -> load.details
+        is Load.Unread -> load.details
+        else -> null
+    }
+    val kept = page.read.retained
+    val held = data.rows.find { it.id == row.id }?.latest != null
     var chart by rememberSaveable(row.id) { mutableStateOf(ChartView()) }
     LazyColumn(Modifier.fillMaxSize().testTag(MEASURE_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
-        read.due?.let { item("due") { BandRow(Part.WHOLE) { Quiet(it, Modifier.padding(16.dp)) } } }
-        if (read.history.rows.isEmpty()) {
-            item("none") { BandRow(Part.WHOLE) { NoValues(values.ready) { values.open(read) } } }
-        } else {
-            item("chart") { BandRow(Part.WHOLE) { ChartCard(read, chart, tints, values.words) { event -> read.chart?.let { chart = ChartWindow(it, chart).on(event) } } } }
+        (details?.due ?: read?.due)?.let { item("due") { BandRow(Part.WHOLE) { Quiet(it, Modifier.padding(16.dp)) } } }
+        if (kept != null && kept.history.rows.isNotEmpty() && (read != null || held)) {
+            item("chart") {
+                BandRow(Part.WHOLE) {
+                    ChartCard(kept, chart, tints, values.words) { event -> kept.chart?.let { chart = ChartWindow(it, chart).on(event) } }
+                }
+            }
+        }
+        if (page.read is Load.Unread || (!held && read?.history?.rows?.isEmpty() == true)) {
+            item("none") {
+                BandRow(Part.WHOLE) {
+                    Column {
+                        if (page.read is Load.Unread && held) {
+                            Quiet(words.failed.replace("{label}", row.label) + words.held, Modifier.padding(16.dp))
+                        } else {
+                            val seen = read?.seen ?: details?.seen
+                            NoValues(values.ready && seen != null) {
+                                seen?.let { values.send(ValuesEvent.Opened(Shown(row, null, it), LocalDate.now())) }
+                            }
+                        }
+                        if (page.read is Load.Unread) TextButton({ open(page) }, Modifier.padding(horizontal = 8.dp)) { Text(words.retry) }
+                    }
+                }
+            }
+        }
+        if (read != null && read.history.rows.isNotEmpty()) {
             item("all") { BandRow(Part.TOP) { OpensPage(values.words.chartWords.all) { open(Page.AllData(row, Load.Shown(read))) } } }
             item("unit") {
                 BandRow(Part.BOTTOM) {
@@ -79,8 +115,16 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: Valu
                 }
             }
         }
-        items(read.tiles, { "tile.${it.key}" }) { BandRow(Part.WHOLE) { TileCard(it) } }
-        items(read.guides, { "guide.${it.id}" }) { BandRow(Part.WHOLE) { OpensPage(it.words) { open(Page.Guide(it)) } } }
+        health.egfrReading(row.id, words.derived)?.let {
+            item("derived") { BandRow(Part.WHOLE) { ValueRow(it, tintOf(tints, row)) } }
+        }
+        if (row.id == words.parent) {
+            data.labTests?.find { it.id == words.results }?.let {
+                item("lab") { BandRow(Part.WHOLE) { OpensPage(words.lab) { open(Page.Measure(it)) } } }
+            }
+        }
+        items(details?.tiles ?: read?.tiles.orEmpty(), { "tile.${it.key}" }) { BandRow(Part.WHOLE) { TileCard(it) } }
+        items(details?.guides ?: read?.guides.orEmpty(), { "guide.${it.id}" }) { BandRow(Part.WHOLE) { OpensPage(it.words) { open(Page.Guide(it)) } } }
     }
     NotSaved(row, values)
 }

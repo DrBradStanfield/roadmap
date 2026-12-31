@@ -11,6 +11,7 @@ private val stores = mutableMapOf<Boolean, RecordStore>()
 
 /** One store for every screen of the app. `sample` asks for the made-up record in its own folder, which only a debug build gives. */
 fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
+    if (stores.isEmpty()) File(app.cacheDir, "exports").deleteRecursively()
     val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     stores.getOrPut(sample && debug) {
         val file = if (sample && debug) sampleFile(app) else RecordFile(app)

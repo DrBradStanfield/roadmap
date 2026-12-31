@@ -29,7 +29,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PHONE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { LAB_EGFR, egfrSubject } from './plan-rows';
+import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PAGE_WORDS, PHONE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import { SCREENING_GUIDES } from './screening-page';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
@@ -105,6 +106,15 @@ const swiftTests = () => readCode(join(__dirname, '../../../ios/HealthRoadmapTes
 const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`));
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
+  it('US-83 AC13–12, AC14: record pages use the words on the iPhone', async () => {
+    const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
+    for (const word of Object.values(PAGE_WORDS)) expect(said).toContain('"' + word + '"');
+    const page = egfrSubject(false, false);
+    if (page.kind !== 'core') throw new Error('Missing calculated result page');
+    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS };
+    await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
+  });
+
   it('equals the committed table', async () => {
     await expect(`${JSON.stringify(generate(), null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/shared-constants.json');
   });

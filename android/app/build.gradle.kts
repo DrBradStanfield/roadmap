@@ -113,6 +113,10 @@ val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
 }
+val pageWords = tasks.register<CopyAsset>("pageWords") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/page-words.json")
+    asset = "page-words.json"
+}
 val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
     repo = rootDir.parentFile
     sources.from(
@@ -128,6 +132,7 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
         if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
