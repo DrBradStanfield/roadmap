@@ -24,9 +24,9 @@ function profileFault(
     }
   }
   if (request.birthYear === undefined && request.birthMonth === undefined) return undefined;
-  const year = (request.birthYear ?? file.profile.birthYear) as number | undefined;
+  const year = (request.birthYear ?? file.profile.birthYear) as number | null | undefined; // null: cleared
   const month = (request.birthMonth ?? file.profile.birthMonth ?? 1) as number;
-  if (year === undefined || !birthInFuture(year, month, now)) return undefined;
+  if (year == null || !birthInFuture(year, month, now)) return undefined;
   return { field: request.birthMonth === undefined ? 'birthYear' : 'birthMonth', message: BIRTH_IN_FUTURE, reason: 'out-of-range' };
 }
 
