@@ -38,6 +38,7 @@
 #      is a gate file: main's copy judges a PR that changes it. A PR that changes .github/workflows/ios-compile.yml
 #      refuses (19) in both modes, with a note: its ios-compile result came from its own workflow, so the owner
 #      reviews that diff and merges by hand.
+#      An entry named exactly `android-compile` is always advisory (US-64 AC55, Brad 2027-01-01).
 #   6. generated files (US-64 AC34; PR 954 went green against an older main, then main went red). Pure git: it runs
 #      nothing but gh, git, jq and perl, never a command from the manifest or the PR (a row's `script` is only a
 #      pathspec). Step 3 fetched main (explicit refspec, so origin/main is fresh in a narrow-refspec clone) and the PR
@@ -224,11 +225,11 @@ nostart="its workflow may not have started (GitHub's path filter is case-sensiti
 if [ "$mode" = rollup ]; then
   # Line 1 is the verdict, from the non-advisory entries only. Any later lines name an advisory check (the literal
   # list below, exact names) that is pending or not green; they go to stderr and never refuse.
-  # The list is empty when $iosreq (AC43).
+  # $iosreq (AC43) takes ios-compile off the list. android-compile is always on it (AC55).
   verdict=$(gh pr view "$pr" --json statusCheckRollup --jq '[.statusCheckRollup[]
       | {n: (.name // .context | if type == "string" then gsub("[\n\r]"; " ") else . end), s: (if .__typename == "StatusContext" then (if .state == "PENDING" or .state == "EXPECTED" then "PENDING" else "COMPLETED" end) else .status end),
          c: (if .__typename == "StatusContext" then .state else .conclusion end)}] as $all
-    | '"$iosreq"' as $req | (if $req then [] else ["ios-compile"] end) as $adv
+    | '"$iosreq"' as $req | ((if $req then [] else ["ios-compile"] end) + ["android-compile"]) as $adv
     | [$all[] | select(.n | IN($adv[]) | not)] as $a
     | (if ($a | length) == 0 then "7 the PR has no checks"
       elif any($a[]; .s != "COMPLETED") then "8 still running: \([$a[] | select(.s != "COMPLETED") | .n] | join(", "))"

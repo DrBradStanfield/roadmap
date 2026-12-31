@@ -224,6 +224,21 @@ describe('wait-run.sh (US-64 AC26)', () => {
       expect(r.stdout).toContain('note: advisory check ios-compile is pending; not counted');
     });
   });
+  describe('US-64 AC55: pr: android-compile only warns', () => {
+    const green = [{ name: 'checks', bucket: 'pass' }, { name: 'test', bucket: 'pass' }];
+    const cr = (name: string, status: string, conclusion = '') => ({ __typename: 'CheckRun', name, workflowName: 'W', status, conclusion });
+    it.each([['pending', 'IN_PROGRESS', ''], ['fail', 'COMPLETED', 'FAILURE']])('a %s one is not waited on or counted: success, with a note', (bucket, state, end) => {
+      const ROLLUP = JSON.stringify([cr('test', 'COMPLETED', 'SUCCESS'), cr('android-compile', state, end)]);
+      const r = run(['pr', '42'], { ROLLUP, CHECKS: JSON.stringify([...green, { name: 'android-compile', bucket }]) });
+      expect(r.sleeps).toEqual([]);
+      expect(status(r.stdout).wait_run).toBe('success');
+      expect(r.stdout).toContain(`note: advisory check android-compile is ${bucket}; not counted`);
+    });
+    it('a name that only contains it still counts', () => {
+      const r = run(['pr', '42'], { CHECKS: JSON.stringify([...green, { name: 'android-compile-extra', bucket: 'fail' }]) });
+      expect(status(r.stdout).wait_run).toBe('checks_failed');
+    });
+  });
   describe('US-64 AC43: pr: ios-compile is required when the PR changes what it builds (2026-11-27)', () => {
     const green = [{ name: 'checks', bucket: 'pass' }, { name: 'test', bucket: 'pass' }];
     const cr = (name: string, status: string, conclusion = '') => ({ __typename: 'CheckRun', name, workflowName: 'W', status, conclusion });

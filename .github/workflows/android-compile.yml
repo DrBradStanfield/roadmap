@@ -1,0 +1,33 @@
+name: Android compile
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'packages/health-core/src/__fixtures__/shared-constants.json'
+      - '.github/workflows/android-compile.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-compile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-compile:
+    name: android-compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node ios/scripts/build-engine.mjs
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./android/gradlew -p android assembleDebug compileDebugAndroidTestKotlin compileDebugUnitTestKotlin
