@@ -77,7 +77,7 @@ it('no class, id or attribute in or around the cards says what they are, because
   for (let el = lead.parentElement; el; el = el.parentElement) near.push(el);
   expect(lead.querySelectorAll('a').length).toBeGreaterThan(0);
   for (const el of near) {
-    // A source link's address is recorded too (US-73 AC31, limits).
+    // A source link's address is recorded when it is tapped (US-73 AC31, limits).
     for (const { name, value } of [...el.attributes].filter((a) => a.name !== 'href')) {
       expect(`${name}=${value}`).not.toMatch(/safety|alert|urgent|crisis|bleed|bp-|screening|endometrial|warning|danger|error/i);
     }
