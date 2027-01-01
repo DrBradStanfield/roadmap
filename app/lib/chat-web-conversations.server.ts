@@ -143,8 +143,8 @@ export async function deleteConversation(auth: AuthResult, conversationId: strin
   return Response.json({ success: true });
 }
 
-/** Run only after the ownership check has passed. */
-export async function readStoredHistory(auth: AuthResult, conversationId: string): Promise<DedupHistoryItem[]> {
+/** Run only after the ownership check has passed. Null = not read, so never answer as if the chat were empty. */
+export async function readStoredHistory(auth: AuthResult, conversationId: string): Promise<DedupHistoryItem[] | null> {
   const stored = () => auth.client!
     .from('chat_messages')
     .select('id, role, content, created_at, is_fallback, failure_mode')
@@ -152,8 +152,11 @@ export async function readStoredHistory(auth: AuthResult, conversationId: string
   const { data: newest, error: historyError } = await stored()
     .order('created_at', { ascending: false }).order('id', { ascending: false })
     .limit(HISTORY_ROWS);
-  if (historyError) reportChatError('Chat: Failed to load conversation history');
-  const rows = [...(newest ?? [])].reverse();
+  if (historyError || !newest) {
+    reportChatError('Chat: Failed to load conversation history');
+    return null;
+  }
+  const rows = [...newest].reverse();
   // The model, the classifier and the router all read the conversation's first question.
   if (rows.length === HISTORY_ROWS) {
     const { data: opener, error: openerError } = await stored()
