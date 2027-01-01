@@ -387,5 +387,8 @@
         "optional": true
       }
     ]
+  },
+  "optionalValues": {
+    "updateCheckMinutes": "number, minutes between checks for a newer engine (US-25 AC93); the app holds it between 5 and 360, and uses 5 without it"
   }
 }

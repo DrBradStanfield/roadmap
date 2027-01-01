@@ -481,8 +481,9 @@ A signature means "the key holder approved this bundle", nothing more.
 - **The bundled engine has a version** (`health-engine.json`, beside the bundle): the
   source commit's UTC minute, not the build time, so a release built later from the same
   source is newer, and an App Store update whose engine is newer deletes older downloads.
-- **The check** (`EngineUpdater`): on coming on screen, launch included, and every 10 minutes in front, at most once an
-  hour; a pull on My health checks at once (US-25 AC93). A check with no answer leaves the hour unused. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
+- **The check** (`EngineUpdater`): five minutes after the last one, on coming on screen and while in front (`Launch.stayCurrent`,
+  the view's one task); a pull on My health checks at once (US-25 AC93). A check with no answer counts. The engine in use may set
+  the minutes (`updateCheckMinutes`, held between 5 and 360). A manifest the server still serves answers 304 (the tag is in memory only). Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
   plain User-Agent, no redirects, 15 s timeouts, no health data, no device id. Only a
   verified manifest leads to the third GET, the bundle, read up to its declared size (8 MiB
   cap) and refused unless its SHA-256 matches. It is staged in `Application

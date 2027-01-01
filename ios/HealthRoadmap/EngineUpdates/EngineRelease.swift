@@ -14,8 +14,13 @@ enum EngineRelease {
     static let maxBundleBytes = 8 * 1024 * 1024
     /// Largest manifest or signature in bytes.
     static let maxSmallBytes = 16 * 1024
-    /// Minimum seconds between checks nobody asked for.
-    static let checkInterval: TimeInterval = 60 * 60
+    /// Seconds between checks nobody asked for (US-25 AC93). The running engine may say how many minutes, so a release
+    /// can change it. A release can never stop the checks that would replace it: 6 hours at most. Checks closer than the
+    /// 5 minutes the server may serve an old copy for (its max-age=300) gain nothing.
+    static func checkInterval(minutes: Double? = nil) -> TimeInterval {
+        guard let minutes, !minutes.isNaN else { return 5 * 60 }
+        return min(max(minutes, 5), 6 * 60) * 60
+    }
     /// Releases dated further ahead of the phone's clock than this are refused.
     static let clockSkew: TimeInterval = 2 * 24 * 60 * 60
 
