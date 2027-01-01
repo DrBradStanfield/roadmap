@@ -19,6 +19,7 @@ import { useUnfinished } from '../lib/unfinished';
 import { createChatStore, joinChats } from './chatStore';
 import { LOAD_TIMEOUT_MS, readThread } from './chatReads';
 import { cutText } from '@roadmap/health-core/chat-history';
+import { timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { busy, CUT_NOTICE, initialChatState, isLocalSender, MAX_CHARS, repliesLeft, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
 import type { ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
@@ -169,7 +170,9 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   };
 
   const readList = async (read: number) => {
-    const result = await listConversations();
+    const limit = timeoutDeadline(LOAD_TIMEOUT_MS);
+    const result = await listConversations(limit.signal);
+    limit.clear();
     await store.dispatch({ type: 'list-landed', read, conversations: result?.conversations ?? null });
   };
 
