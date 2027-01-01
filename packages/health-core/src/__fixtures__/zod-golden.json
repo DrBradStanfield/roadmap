@@ -10466,7 +10466,7 @@
   ],
   "results": [
    "0/ returned #c54b8d3d7d7c0861",
-   "0/:extra threw Cannot read properties of undefined (reading 'safeParse')",
+   "0/:extra threw Measurement needs a field schema",
    "0/weight:delete returned #3241ac32d7b394c2",
    "0/weight:null returned #df7cef56be6cdcab",
    "0/weight:undefined returned #df7cef56be6cdcab",

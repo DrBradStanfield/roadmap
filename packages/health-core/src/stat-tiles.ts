@@ -151,12 +151,15 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
       status: tileStatus('hba1c', results.hba1c, (v) => reading(graded(getHba1cStatus(v)))), evidence: reading(STAT_CARD_EVIDENCE['hba1c']),
     });
   }
-  return tiles.map((t) => ({
-    ...t,
-    ...(t.status && RANGE_WORD[t.status.label] ? { status: { ...t.status, label: RANGE_WORD[t.status.label] } } : {}),
-    about: `${!adult && t.key === 'bmi' ? STAT_TILE_ABOUT_MINOR_BMI
-      : t.key === 'egfr' && (results.eGFRFromLab || results.limits?.labEgfr) ? STAT_TILE_ABOUT_LAB_EGFR : STAT_TILE_ABOUT[t.key]}${t.status === NOT_GRADED ? ` ${LIMIT_NOT_GRADED}` : ''}${rangeShown(t) ? ` ${RANGE_NOT_DIAGNOSIS}` : ''}`,
-  }));
+  return tiles.map((t) => {
+    const label = t.status && RANGE_WORD[t.status.label];
+    return {
+      ...t,
+      ...(t.status && label ? { status: { ...t.status, label } } : {}),
+      about: `${!adult && t.key === 'bmi' ? STAT_TILE_ABOUT_MINOR_BMI
+        : t.key === 'egfr' && (results.eGFRFromLab || results.limits?.labEgfr) ? STAT_TILE_ABOUT_LAB_EGFR : STAT_TILE_ABOUT[t.key]}${t.status === NOT_GRADED ? ` ${LIMIT_NOT_GRADED}` : ''}${rangeShown(t) ? ` ${RANGE_NOT_DIAGNOSIS}` : ''}`,
+    };
+  });
 }
 
 export function statTileText(tile: StatTile): string {

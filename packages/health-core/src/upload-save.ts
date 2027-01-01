@@ -12,7 +12,7 @@ import type { RoadmapFile } from './roadmap-file';
 import type { MetricTypeValue } from './validation';
 import type { RefusedCode, SaveOutcome, UploadState } from './upload-flow';
 import { storedHashes, uploadSavePlan } from './upload-plan';
-import { reviewedWrites, uploadReview } from './upload-review';
+import { reviewAt, reviewedWrites, uploadReview } from './upload-review';
 import { writeScreeningDates, type ScreeningPerson } from './upload-screening';
 import { candidates } from './upload-candidates';
 import { measurementRefusalText } from './upload-text';
@@ -131,7 +131,7 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       // Count each reviewed value left unwritten as skipped unless it was named as refused.
       const settled = new Set([...written.outcomes.flatMap((o, i) => (o === 'skipped' ? [] : [rowKeys[i]])), ...refusedRows.map((c) => `${c.fileId}:${c.ref}`)]);
       const notWritten = s.reviewed?.filter((v) => !settled.has(`${v.file}:${v.ref}`))
-        ?? written.outcomes.flatMap((o, i) => (o === 'skipped' ? [{ lab: rows[i].kind === 'lab' }] : []));
+        ?? written.outcomes.flatMap((o, i) => (o === 'skipped' ? [{ lab: reviewAt(rows, i).kind === 'lab' }] : []));
       const [sv, sl] = [notWritten.filter((v) => !v.lab).length, notWritten.filter((v) => v.lab).length];
       // Never silently drop a value the commit refused after the record changed.
       const refused = [

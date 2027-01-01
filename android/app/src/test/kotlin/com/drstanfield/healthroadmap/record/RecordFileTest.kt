@@ -220,14 +220,15 @@ class RecordFileTest {
     fun cleanUpRemovesOnlyItsOwnTemporaryFilesUnderTheLockUnread() {
         val disk = disk(OLD)
         val kept = listOf("someone-elses.tmp", ".other.json.tmp", RECORD, "device-id")
-        (kept + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp", ".first-run.tmp", ".reminders.tmp") + SyncFile.entries.map { ".${it.fileName}.tmp" }).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
+        val obsolete = listOf("sync-pin", ".sync-pin.tmp", "sync-pin-google-drive", ".sync-pin-google-drive.tmp")
+        (kept + obsolete + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp", ".first-run.tmp", ".reminders.tmp") + SyncFile.entries.map { ".${it.fileName}.tmp" }).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
         disk.failing["remove $TEMPORARY"] = 1
         disk.file().cleanUp()
         assertEquals((kept + TEMPORARY).toSet(), disk.files.keys)
         disk.file().cleanUp()
         assertEquals(kept.toSet(), disk.files.keys)
         val steps = listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "remove .reminders.tmp", "remove .chat-history.json.tmp", "remove .chat-erase.tmp", "remove .tour.tmp") +
-            SyncFile.entries.map { "remove .${it.fileName}.tmp" } + "unlock"
+            SyncFile.entries.map { "remove .${it.fileName}.tmp" } + obsolete.map { "remove $it" } + "unlock"
         assertEquals(steps, disk.log.takeLast(steps.size))
         assertFalse(disk.log.any { it.startsWith("read") })
     }

@@ -6,7 +6,7 @@ import type { FormField, FormSection } from '../../packages/health-core/src/inpu
 import { whtrSeries } from '../../packages/health-core/src/plan-series';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';
 import type { TopicLayout } from '../../packages/health-core/src/plan-sections';
-import type { FileLabValue, FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import type { BloodMetric, FileLabValue, FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import type { Suggestion } from '../../packages/health-core/src/types';
 import { historyJson, labSearchJson, screenJson } from './entry';
 import { applyEdit, newRecord, type Edit } from './my-data';
@@ -23,7 +23,7 @@ const lab = (id: string, metricName: string, value: number, unit: string, day: s
   id, metricName, value, unit, referenceLow: null, referenceHigh: null, recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T09:00:00.000Z`,
   source: 'lab_import', status: 'active', correctsId: null, ...extra,
 });
-const core = (id: string, metric: string, value: number, day: string) =>
+const core = (id: string, metric: BloodMetric, value: number, day: string) =>
   createCoreRow({ id, metric, value, recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T09:00:00.000Z`, source: 'manual' });
 
 function record(fields: Partial<RoadmapFile> = {}, profile: Partial<RoadmapFile['profile']> = {}): RoadmapFile {

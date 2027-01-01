@@ -25,7 +25,9 @@ const HOUR_MS = 60 * 60 * 1000;
 // aliases it to its commerce handle, the edu store keeps it as is.
 function adminFor() {
   return {
-    graphql: vi.fn(async (query: string, opts?: { variables?: any }) => {
+    // The Admin API types a query as a key of its operations, so as any property key.
+    graphql: vi.fn(async (key: PropertyKey, opts?: { variables?: { metafields?: Array<{ value: string }> } }) => {
+      const query = String(key);
       let body: unknown;
       if (query.includes('shopifyqlQuery')) {
         const views = query.includes('SINCE -8d') ? 100 : 74;
@@ -41,7 +43,7 @@ function adminFor() {
           { id: 'gid://shopify/Metafield/1', value, updatedAt: '2026-08-28T00:00:00Z' },
         ] } } };
       }
-      return { json: async () => body };
+      return Response.json(body);
     }),
   };
 }
@@ -69,7 +71,7 @@ async function runOneTick(shopDomain: string | undefined, flyAppName?: string) {
   const { unauthenticated } = await import('../shopify.server');
   const { tryAcquireCronLock } = await import('./supabase-cron-lock.server');
   const admin = adminFor();
-  const adminMock = vi.mocked(unauthenticated.admin).mockReset().mockResolvedValue({ admin } as any);
+  const adminMock = vi.mocked(unauthenticated.admin, { partial: true }).mockReset().mockResolvedValue({ admin });
   const lockMock = vi.mocked(tryAcquireCronLock).mockReset().mockResolvedValue('won');
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   stop = cron.stopTrendingCron;
@@ -77,8 +79,8 @@ async function runOneTick(shopDomain: string | undefined, flyAppName?: string) {
   cron.startTrendingCron();
   await vi.advanceTimersByTimeAsync(HOUR_MS);
 
-  const write = admin.graphql.mock.calls.find(([q]) => q.includes('metafieldsSet'));
-  const payload = write ? JSON.parse(write[1]!.variables.metafields[0].value) : [];
+  const write = admin.graphql.mock.calls.find(([q]) => String(q).includes('metafieldsSet'));
+  const payload = write ? JSON.parse(write[1]!.variables!.metafields![0].value) : [];
   const startLine = log.mock.calls.map(([l]) => String(l)).find(l => l.startsWith('Trending cron started'));
   const lockNames = lockMock.mock.calls.map(c => c[2]);
   const adminShops = adminMock.mock.calls.map(c => c[0]);

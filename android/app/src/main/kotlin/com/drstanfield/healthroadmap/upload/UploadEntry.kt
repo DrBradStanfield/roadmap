@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.upload
 
 import android.app.Application
 import androidx.compose.runtime.*
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.record.*
 import kotlinx.coroutines.*
@@ -17,12 +18,18 @@ internal sealed interface Door {
     data object Sources : Door
     class Picking(val cache: UploadCache, val shot: Capture?) : Door
     class Review(val runner: UploadRunner) : Door { val controls = ReviewControls() }
+    data object Changed : Door
     data object Failed : Door
 }
 
-internal fun transition(from: Door, next: Door): Door = when (next) {
+internal fun transition(from: Door, next: Door, upload: Upload? = null): Door = when (next) {
     Door.Outside -> next
     is Door.Withdrawing -> if (from == Door.Outside || from is Door.Withdrawing) from else next
+    Door.Changed -> when (from) {
+        is Door.Review -> if (upload.keepsResult()) from else next
+        is Door.Busy, Door.Consent, Door.Sources, is Door.Picking -> next
+        else -> from
+    }
     Door.StillSharing -> if (from is Door.Withdrawing) next else from
     is Door.Busy -> when (from) {
         Door.Outside, Door.Consent, Door.Sources, is Door.Picking -> next
@@ -32,11 +39,15 @@ internal fun transition(from: Door, next: Door): Door = when (next) {
     else -> if (from is Door.Busy) next else from
 }
 
+internal fun Door.busy(upload: Upload?) =
+    this is Door.Withdrawing || upload is Upload.Claimed || (upload as? Upload.Running)?.view?.closeEnabled == false
+
 internal class UploadEntry(
     private val app: Application, private val store: RecordStore, private val parent: CoroutineScope, shared: String,
+    connect: () -> ChatLine = { ChatLine(app, store.uploads) },
 ) {
     val topics = Json.parseToJsonElement(shared).jsonObject.getValue("uploadLabsPlacements").jsonArray.map { it.jsonPrimitive.content }
-    private val line by lazy { ChatLine(app, store.uploads) }
+    private val line by lazy(connect)
     fun word(key: String) = line.uploadConsent.getValue(key).jsonPrimitive.content
     val words get() = line.uploadConsent
     var door by mutableStateOf<Door>(Door.Outside)
@@ -49,18 +60,29 @@ internal class UploadEntry(
     val key get() = visit.coroutineContext.job
     private fun valid() = store.uploadRecord(seen, generation) != null
 
+    fun ready(sync: CloudStep.Status?) = store.syncPage == null || (sync != null && sync.status != "connecting")
+
     fun open() {
-        if (door != Door.Outside) return
+        if (door != Door.Outside || !ready(store.latestSync)) return
         seen = store.open?.seen ?: return
         generation = store.eraser.generation.value
         if (!valid()) return
         visit = CoroutineScope(parent.coroutineContext + Job(parent.coroutineContext.job))
         visit.launch {
-            merge(store.erasures, store.eraser.generation.filter { it != generation }.map {},
-                store.state.filter { !valid() }.map {}).first()
-            close()
+            launch { store.erasures.first(); changed() }
+            merge(store.eraser.generation.filter { it != generation }.map {}, store.state.filter { !valid() }.map {})
+                .collect {
+                    val upload = (door as? Door.Review)?.runner?.state?.value
+                    door = transition(door, Door.Changed, upload)
+                    if (door == Door.Changed) visit.cancel()
+                }
         }
         work { if (withContext(Dispatchers.IO) { line.labsAgreed() }) Door.Sources else Door.Consent }
+    }
+
+    private fun changed() {
+        move(Door.Changed)
+        visit.cancel()
     }
 
     fun close() {
@@ -76,13 +98,14 @@ internal class UploadEntry(
         visit.launch {
             val next = runCatching { action() }.getOrDefault(Door.Failed)
             ensureActive()
-            if (valid()) move(next) else close()
+            if (valid()) move(next) else changed()
             if (next == Door.Failed) visit.cancel()
         }
     }
 
     fun withdraw() {
         val runner = (door as? Door.Review)?.runner
+        if (door.busy(runner?.state?.value)) return
         val pending = Door.Withdrawing()
         move(pending)
         if (door !== pending) return
@@ -122,18 +145,23 @@ internal class UploadEntry(
         }
     }
 
-    fun picked(pick: Door.Picking, read: UploadCache.() -> List<HeldFile>) {
+    fun picked(pick: Door.Picking, read: UploadCache.() -> List<HeldFile>) = review(pick) {
+        val files = runInterruptible(Dispatchers.IO) { pick.cache.read() }
+        ensureActive()
+        check(valid() && line.labsAgreed())
+        if (files.isEmpty()) return@review null
+        val held = PhoneUploads(pick.cache, store.uploads, files)
+        seen = checkNotNull(store.uploadRecord(seen, generation)).seen
+        UploadRunner(visit, store, seen, held, line, pick.cache.root, generation)
+    }
+
+    fun review(pick: Door.Picking, prepare: suspend CoroutineScope.() -> UploadRunner?) {
         if (door !== pick || !valid()) return
         work {
-            val files = runInterruptible(Dispatchers.IO) { pick.cache.read() }
-            ensureActive()
-            check(valid() && line.labsAgreed())
-            if (files.isEmpty()) {
+            val runner = visit.prepare() ?: run {
                 close()
                 return@work Door.Outside
             }
-            val held = PhoneUploads(pick.cache, store.uploads, files)
-            val runner = UploadRunner(visit, store, seen, held, line, pick.cache.root, generation)
             runner.pick()
             Door.Review(runner)
         }

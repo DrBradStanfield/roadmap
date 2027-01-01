@@ -8,6 +8,11 @@ import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+@Serializable
+internal class OwedErase(val provider: String, val account: String?, val state: String) {
+    fun belongsTo(link: Link.Connected) = provider == link.provider && account != null && account == link.account
+}
+
 internal sealed interface CloudErase : EraseOutcome {
     fun words(get: (String) -> String): String
 
@@ -95,7 +100,7 @@ internal class FollowErase(
     private val file: RecordFile,
     private val engine: EngineClient,
     private val eraser: Eraser,
-    private val clearReminders: () -> Boolean,
+    private val clearPreferences: suspend () -> Boolean,
 ) {
     suspend fun shown(text: String, now: EraseWatch.Counted, step: ChatStep = ChatStep.Check): Cleanup {
         val last = file.counted()
@@ -103,12 +108,12 @@ internal class FollowErase(
         if (last != null && now.epoch > last.epoch) {
             val marked = file.look(EraseLook.Begin)
             eraser.invalidateChats()
-            val reminders = clearReminders()
+            val preferences = clearPreferences()
             val questions = file.beginFirstRun()
             val units = file.keepUnitChoices("{}")
             val exports = file.clearExports()
             val chat = step == ChatStep.Written || clearChat(text)
-            if (!exports || !marked || !reminders || !questions || !units) return Cleanup.Unconfirmed
+            if (!exports || !marked || !preferences || !questions || !units) return Cleanup.Unconfirmed
             if (!chat) return Cleanup.ChatPending
         }
         return if (file.look(EraseLook.Shown(now))) Cleanup.Done else Cleanup.Unconfirmed

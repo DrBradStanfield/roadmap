@@ -117,7 +117,7 @@ const NORMALISER_SPELLINGS: Record<string, string> = {
 };
 const unitPattern = (unit: string) => escapeRe(unit.toLowerCase())
   .replace(/×10[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\/µl|µ|m²|^u(?=\/)|^g(?=\/dl)/g,
-    (part) => NORMALISER_SPELLINGS[part.startsWith('×') ? '×10' : part]);
+    (part) => String(NORMALISER_SPELLINGS[part.startsWith('×') ? '×10' : part]));
 
 const INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 const PLAIN_UNITS = SCRUB_UNITS.filter(u => u !== 'in' && u !== '"');
@@ -147,7 +147,7 @@ export const VALUE_THEN_METRIC_RE = new RegExp(
 
 const VALUE = '\\[value\\]';
 const NUMBER_END = '(?![\\da-z]|[.,]\\d)';
-const DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.split(' ')[0]]);
+const DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.replace(/ [\s\S]*$/, '')]);
 const DIGIT_NAMES = `(?:${alternation([...new Set(DIGIT_LED.filter((w) => /[a-z]/.test(w)))])})(?![a-z])`;
 const NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
 // A gap must not consume a "[value]" already written.

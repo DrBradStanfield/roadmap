@@ -109,6 +109,31 @@ class UploadFilesTest {
         assertEquals(1, picked.last().stream().use { it.read() })
     }
 
+    /** US-83 AC4 */
+    @Test fun previewIsSeparateFromCameraAndExport() {
+        fun uri(authority: String, folder: String) = androidx.core.content.FileProvider.getUriForFile(
+            context, context.packageName + "." + authority, java.io.File(context.cacheDir, "$folder/test.pdf"))
+        val file = File(context.cacheDir, "originals/one/document.pdf")
+        file.parentFile!!.mkdirs()
+        try {
+            file.writeBytes(byteArrayOf(1))
+            val intent = com.drstanfield.healthroadmap.viewOriginal(context, file)
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals("application/pdf", intent.type)
+            assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags)
+            val uri = checkNotNull(intent.data)
+            assertTrue(runCatching { context.contentResolver.openOutputStream(uri)?.close() }.isFailure)
+            assertEquals(1, context.contentResolver.openInputStream(uri)?.use { it.read() })
+        } finally {
+            file.parentFile!!.deleteRecursively()
+        }
+        val folders = mapOf("original" to "originals", "capture" to "upload-camera", "export" to "exports")
+        for ((authority, own) in folders) {
+            assertEquals(context.packageName + "." + authority, uri(authority, own).authority)
+            for (other in folders.values - own) assertTrue(runCatching { uri(authority, other) }.isFailure)
+        }
+    }
+
     @Test fun privateCameraAndPickers() {
         val picker = UploadPicks.documents.createIntent(context, UploadPicks.types(rules))
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.action)

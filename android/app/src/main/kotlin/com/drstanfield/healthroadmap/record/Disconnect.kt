@@ -1,7 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
 import com.drstanfield.healthroadmap.bridge.CloudStep
-import com.drstanfield.healthroadmap.cloud.DropboxWeb
 import com.drstanfield.healthroadmap.engine.EngineClient
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
@@ -26,24 +25,24 @@ private suspend fun EngineClient.leave(before: CloudStep.Leave?, type: String, f
     return cloudStep(request.toString()) as CloudStep.Leave
 }
 
-internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Question?, close: suspend () -> CloudStep.Outcome): Disconnect {
+internal suspend fun EngineClient.disconnect(provider: String, key: Long, question: Disconnect.Question?, close: suspend () -> CloudStep.Outcome): Disconnect {
     if (question != null && question.key != key) return Disconnect.Failed
     val request = buildJsonObject {
         put("ask", "press")
         question?.let { put("state", it.ask.state) }
-        put("connected", DropboxWeb.ID)
+        put("connected", provider)
         put("purpose", purpose)
     }
     val press = cloudStep(request.toString()) as CloudStep.Press
     val held = eraseHeld()
     if (press.press == "ask") {
         val checking = leave(null, "tapped") {
-            put("provider", DropboxWeb.ID)
+            put("provider", provider)
             put("purpose", purpose)
         }
         return Disconnect.Question(key, leave(checking, "answered") {
             put("held", held)
-            put("connected", DropboxWeb.ID)
+            put("connected", provider)
         })
     }
     if (question == null || press.press != "run") return Disconnect.Failed
@@ -57,7 +56,7 @@ internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Que
     val answer = if (heldBack.outcome == null) close() else heldBack
     val result = answer.outcome ?: return Disconnect.Failed
     val ended = leave(closing, "ended") {
-        put("from", DropboxWeb.ID)
+        put("from", provider)
         put("purpose", purpose)
         put("outcome", buildJsonObject {
             put("kind", result)

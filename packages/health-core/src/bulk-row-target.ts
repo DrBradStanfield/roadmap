@@ -1,6 +1,6 @@
 import { bloodTestKeyOf } from './blood-tests';
 import { labNameForUnit } from './lab-catalog';
-import type { MetricType } from './units';
+import type { BloodMetric } from './roadmap-file';
 
 // Import review and the write must agree on each row's slot and outcome.
 type TargetedRow =
@@ -9,7 +9,7 @@ type TargetedRow =
 
 // Imported lab creatinine may be urine. Manual creatinine is a blood value.
 // A count in a share unit takes the share's key.
-export function bulkRowTarget(row: TargetedRow): { named: MetricType | null; asLab: boolean; metric: string; slot: 'measurement' | 'lab' } {
+export function bulkRowTarget(row: TargetedRow): { named: BloodMetric | null; asLab: boolean; metric: string; slot: 'measurement' | 'lab' } {
   const named = row.kind === 'lab' ? bloodTestKeyOf(row.metricName) : null;
   const asLab = row.kind === 'lab' && (!named || (named === 'creatinine' && row.source !== 'manual'));
   const metric = row.kind === 'measurement' ? row.metricType : asLab ? labNameForUnit(row.metricName, row.unit) : named!;

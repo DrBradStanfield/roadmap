@@ -55,6 +55,12 @@ export type OnboardingAsk =
 
 export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | PhonePlan | boolean | string | null;
 
+function webStep(stage: number): WebStep {
+  const step = WEB_STEPS[stage - 1];
+  if (!step) throw new Error('Form stage needs a web step');
+  return step;
+}
+
 export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
   switch (ask.rule) {
     case 'phone.needsFlow': return needsFlow(ask.profile);
@@ -78,10 +84,10 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
         })),
       };
     }
-    case 'web.step': return WEB_STEPS[webStage(ask) - 1];
+    case 'web.step': return webStep(webStage(ask));
     // Pass null for a new record or erase. The reached stage never goes backward between erases.
     // useOnboarding.ts implements this inline, so cases here do not test the hook.
-    case 'web.reached': return WEB_STEPS[Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0) - 1];
+    case 'web.reached': return webStep(Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0));
     case 'web.fullForm': return opensFullForm((WEB_STEPS.indexOf(ask.reached) + 1) as FormStage, ask.holdings);
   }
 }
@@ -107,8 +113,8 @@ const skipped = (skip: readonly PhoneQuestion[], s: PhoneStep): boolean => (skip
 function fresh(day: string | null, today: string): boolean {
   if (!day) return false;
   const [y, m, d] = today.split('-').map(Number);
-  const last = new Date(Date.UTC(y - 1, m, 0)).getUTCDate();
-  const yearAgo = `${String(y - 1).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+  const last = new Date(Date.UTC(Number(y) - 1, Number(m), 0)).getUTCDate();
+  const yearAgo = `${String(Number(y) - 1).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(Math.min(Number(d), last)).padStart(2, '0')}`;
   return day >= yearAgo;
 }
 

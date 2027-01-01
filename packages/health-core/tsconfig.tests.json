@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": false, "noEmit": true },
+  "exclude": ["node_modules", "dist"]
+}

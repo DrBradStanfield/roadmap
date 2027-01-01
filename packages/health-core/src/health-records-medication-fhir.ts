@@ -107,7 +107,7 @@ export function parseMedication(raw: unknown, now: string, epoch: number): Row |
   const ref = r.medicationReference?.reference;
   const matches = ref?.startsWith('#') && FHIR_ID.test(ref.slice(1))
     ? r.contained?.flatMap((item, index) => item.id === ref.slice(1) ? [{ item, index }] : []) : [];
-  const local = matches?.length === 1 && matches[0].item.resourceType === 'Medication' ? matches[0] : null;
+  const local = matches?.length === 1 && matches[0]?.item.resourceType === 'Medication' ? matches[0] : null;
   const concepts = [r.medicationCodeableConcept, local?.item.code];
   const codes = concepts.flatMap((c) => (c?.coding ?? []).map((v) => ({
     system: clean(v.system), code: clean(v.code), display: clean(v.display),

@@ -13,7 +13,7 @@ import { filesCounted, inFlight, RETRYABLE, saveEnabled, uploadFileName, type Fi
 import { readStoolTest } from './stool-test';
 import type { ScreeningPerson } from './upload-screening';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
-import { readFiles, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
+import { readFiles, reviewAt, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
 import { failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { withComparator } from './lab-limits';
@@ -192,7 +192,7 @@ export function heldSide(row: FileMeasurement | FileLabValue | undefined, record
 const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof readFiles>[number]>, rows: Map<string, FileMeasurement | FileLabValue>, record: RoadmapFile, now: string,
   promised: Set<string> | null, unitOf: ((metric: MetricType) => CellUnit) | undefined) =>
   (v: ClassifiedValue): ValueRow => {
-    const lab = review.labFiles[v.file];
+    const lab = reviewAt(review.labFiles, v.file);
     const read = reads.get(lab.fileId);
     const edit = read?.status.choices.edits[v.ref];
     const facts = printedFacts(read?.status.extraction, v.ref, lab.days[v.ref], lab.day, now, edit);
@@ -215,18 +215,18 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
   };
 
 const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(review)(v)) => ({
-  fileId: review.labFiles[v.file].fileId, ref: v.ref, label: v.label,
+  fileId: reviewAt(review.labFiles, v.file).fileId, ref: v.ref, label: v.label,
   reasons: v.group === 'unsure' ? v.reasons : [],
   // Never tell the user a refused row will replace a saved value.
   conflict: !v.copy && v.group === 'unsure' && v.reasons.includes('conflict') && !refused
     ? (replacingOf(review, v) ? UPLOAD_TEXT.replaces : IMPORT_REVIEW_TEXT.conflictKept) : null,
-  ticked: review.labFiles[v.file].ticked.includes(v.ref),
+  ticked: reviewAt(review.labFiles, v.file).ticked.includes(v.ref),
   replaces: review.held.get(`${v.file}:${v.ref}`) ?? null,
   replacing: replacingOf(review, v),
   error: refused && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
 });
 
-const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && review.labFiles[v.file].replacing.includes(v.ref);
+const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && reviewAt(review.labFiles, v.file).replacing.includes(v.ref);
 
 // A copy shares the winning row's conflict and refusal under Replace.
 const refusedRow = (review: UploadReview) => (v: ClassifiedValue) => isCoreRef(v.ref) && v.sent && !v.writes

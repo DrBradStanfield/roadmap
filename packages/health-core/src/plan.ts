@@ -104,7 +104,7 @@ export function shownValue(row: DisplayRow): string {
 
 /** Keep the row id here. This is where readers find it for correct --id. */
 export function currentValues(plan: Plan) {
-  const excluded = new Set(plan.excluded);
+  const excluded = new Set<string | undefined>(plan.excluded);
   return plan.currentRows
     .filter((row) => row.metricType in UNIT_DEFS)
     .map((row) => {

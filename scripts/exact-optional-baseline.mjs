@@ -9,7 +9,7 @@ function countProject(config, folder, counts) {
       throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'));
     },
   };
-  const project = ts.getParsedCommandLineOfConfigFile(join(ROOT, config), { noEmit: true, noUncheckedIndexedAccess: true }, host);
+  const project = ts.getParsedCommandLineOfConfigFile(join(ROOT, config), { noEmit: true, exactOptionalPropertyTypes: true }, host);
   if (project.errors.length) host.onUnRecoverableConfigFileDiagnostic(project.errors[0]);
   const prefix = join(ROOT, folder) + sep;
   const path = file => relative(ROOT, file).split(sep).join('/');
@@ -24,7 +24,7 @@ function countProject(config, folder, counts) {
   }
 }
 
-export function indexedCounts() {
+export function optionalCounts() {
   const counts = {};
   countProject('packages/health-core/tsconfig.json', 'packages/health-core/src', counts);
   countProject('tsconfig.engine.json', 'ios/engine', counts);

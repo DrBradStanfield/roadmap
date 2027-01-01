@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.*
 import com.drstanfield.healthroadmap.ui.DayDialog
+import com.drstanfield.healthroadmap.ui.LocalSync
 import java.time.LocalDate
 import kotlinx.serialization.json.*
 
@@ -64,6 +65,9 @@ internal fun UploadReview(
             }
         } else item {
             Heading(done.line)
+            LocalSync.current?.let { sync ->
+                if (sync.status.status == "saving" || sync.status.status == "problem") sync.detail?.let { Text(it) }
+            }
             Lines(done.archived, done.unstored)
             for (line in done.skipped.orEmpty() + done.notSaved.orEmpty()) Text(line)
         }

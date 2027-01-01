@@ -26,6 +26,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.OriginalViewer
 import com.drstanfield.healthroadmap.bridge.ShelfBlock
 import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.health.QuestionWords
@@ -35,13 +36,13 @@ import com.drstanfield.healthroadmap.health.inlineRuns
 import com.drstanfield.healthroadmap.health.shown
 import com.drstanfield.healthroadmap.health.stackedRows
 
-/** An uploaded document's words. Its original file is named, and cannot be opened here yet. */
 @Composable
 fun DocumentPage(document: ShelfDocument, words: QuestionWords.Document) = Reader {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(document.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
         Quiet(document.dated(words))
         document.sourceFileName?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        OriginalViewer(document)
     }
     DocumentBody(remember(document) { document.shown })
 }

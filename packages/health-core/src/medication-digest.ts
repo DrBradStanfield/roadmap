@@ -23,20 +23,27 @@ export function medicationDigest(tuple: unknown[]): string {
   view.setUint32(bytes.length - 4, encoded.length * 8);
   const hash = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
   const w = new Uint32Array(64);
+  const word = (words: Uint32Array | number[], index: number) => {
+    const value = words[index];
+    if (value === undefined) throw new Error('Digest word outside block');
+    return value;
+  };
   for (let block = 0; block < bytes.length; block += 64) {
     let [a,b,c,d,e,f,g,h] = hash;
+    if (a === undefined || b === undefined || c === undefined || d === undefined ||
+      e === undefined || f === undefined || g === undefined || h === undefined) throw new Error('Digest needs eight words');
     for (let i = 0; i < 64; i++) {
       if (i < 16) w[i] = view.getUint32(block + i * 4);
       else {
-        const x = w[i - 15], y = w[i - 2];
-        w[i] = w[i - 16] + (rotate(x,7) ^ rotate(x,18) ^ (x >>> 3)) + w[i - 7] + (rotate(y,17) ^ rotate(y,19) ^ (y >>> 10));
+        const x = word(w, i - 15), y = word(w, i - 2);
+        w[i] = word(w, i - 16) + (rotate(x,7) ^ rotate(x,18) ^ (x >>> 3)) + word(w, i - 7) + (rotate(y,17) ^ rotate(y,19) ^ (y >>> 10));
       }
-      const first = h + (rotate(e,6) ^ rotate(e,11) ^ rotate(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i];
-      const second = (rotate(a,2) ^ rotate(a,13) ^ rotate(a,22)) + ((a & b) ^ (a & c) ^ (b & c));
+      const first: number = h + (rotate(e,6) ^ rotate(e,11) ^ rotate(e,25)) + ((e & f) ^ (~e & g)) + word(K, i) + word(w, i);
+      const second: number = (rotate(a,2) ^ rotate(a,13) ^ rotate(a,22)) + ((a & b) ^ (a & c) ^ (b & c));
       h = g; g = f; f = e; e = (d + first) >>> 0;
       d = c; c = b; b = a; a = (first + second) >>> 0;
     }
-    [a,b,c,d,e,f,g,h].forEach((v, i) => { hash[i] += v; });
+    [a,b,c,d,e,f,g,h].forEach((v, i) => { hash[i] = word(hash, i) + v; });
   }
   return Array.from(hash, (v) => v.toString(16).padStart(8, '0')).join('');
 }

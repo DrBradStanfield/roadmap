@@ -189,6 +189,11 @@ export const VALUES: Record<string, string> = {
   schemaVersion: "number, the record schema the engine writes",
 };
 
+/** Values an engine may leave out, so they keep the bridge id. The app reads an absent one as its own default. */
+export const OPTIONAL_VALUES: Record<string, string> = {
+  updateCheckMinutes: "number, minutes between checks for a newer engine (US-25 AC93); the app holds it between 5 and 360, and uses 5 without it",
+};
+
 // Keep contract doors in the hashed file's order, then optional doors.
 export const DOORS = {
   applyEditJson: {

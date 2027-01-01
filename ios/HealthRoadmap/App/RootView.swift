@@ -59,6 +59,7 @@ struct RootView: View {
             analytics.start(in: $0, on: screenName)
             tour.presenting = { [weak window = $0] in TourGuide.presenting(over: window) }
         })
+        .background(TouchReader(open: open))
         .onChange(of: screenName, initial: true) { analytics.screen(screenName) }
         .environment(store)
         .environment(tour)
@@ -67,6 +68,7 @@ struct RootView: View {
         .environment(\.figureEngine, engine)
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
+            open.seen()
             tour.analytics = analytics
             tour.ended = { send(.asked) }
             health?.analytics = analytics
@@ -75,6 +77,8 @@ struct RootView: View {
                 if case .idle = offer, cover == .none, tab == .health { quiet && !tour.state.isRunning && !Self.typing(in: window) } else { false }
             }
         }
+        // VoiceOver reads and scrolls without a touch the window sees.
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.elementFocusedNotification)) { _ in open.touched() }
         .onDisappear {
             open.forget()
             tour.forget()
