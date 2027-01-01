@@ -49,6 +49,8 @@ internal class ChatTable(text: String) {
         }
     }
 
+    val uploadConsent get() = table.getValue("uploadConsent").jsonObject
+
     fun words(key: String) = table.getValue("words").jsonObject.getValue(key).jsonPrimitive.content
 
     fun body(question: Question, summary: String?): ByteArray {

@@ -14,8 +14,10 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
+        buildConfigField("boolean", "DROPBOX_SYNC", "false")
         applicationId = "com.drstanfield.healthroadmap"
         buildConfigField("boolean", "CHAT_ENABLED", "false")
+        buildConfigField("boolean", "UPLOADS_ENABLED", "false")
         minSdk = 28
         targetSdk = 37
         versionCode = 1
@@ -119,6 +121,10 @@ val enginePins = tasks.register<CopyAsset>("enginePins") {
 val sampleAsset = tasks.register<SampleRecord>("sampleAsset") {
     source = repo.resolve("ios/HealthRoadmap/App/DemoSample.swift")
 }
+val syncPage = tasks.register<CopyAsset>("syncPage") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/sync-page.json")
+    asset = "sync-page.json"
+}
 val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
@@ -145,6 +151,7 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(syncPage, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)

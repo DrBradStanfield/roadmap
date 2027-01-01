@@ -28,6 +28,21 @@ class AppShapeTest {
         assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name), parts.filter { it.exported }.map { it.name }.toSet())
     }
 
+    /** US-83 AC20 */
+    @Test fun captureIsPrivateAndSeparate() {
+        val authority = "${context.packageName}.capture"
+        val provider = app.providers.orEmpty().single { it.authority == authority }
+        assertEquals(com.drstanfield.healthroadmap.upload.CaptureProvider::class.java.name, provider.name)
+        assertFalse(provider.exported)
+        assertTrue(provider.grantUriPermissions)
+        fun accepts(path: String) = runCatching {
+            FileProvider.getUriForFile(context, authority, File(context.cacheDir, path))
+        }.isSuccess
+        assertTrue(accepts("upload-camera/example/item"))
+        assertFalse(accepts("exports/example/item"))
+        assertFalse(accepts("uploads/example/item"))
+    }
+
     @Test
     fun onlyTheExportFolderCanBeShared() {
         val authority = "${context.packageName}.export"
@@ -37,6 +52,7 @@ class AppShapeTest {
         assertTrue(provider.grantUriPermissions)
         fun accepts(file: File) = runCatching { FileProvider.getUriForFile(context, authority, file) }.isSuccess
         assertTrue(accepts(File(context.cacheDir, "exports/example/item")))
+        assertFalse(accepts(File(context.cacheDir, "upload-camera/example/item")))
         assertFalse(accepts(File(context.cacheDir, "other")))
         assertFalse(accepts(File(context.filesDir, "record")))
         assertFalse(accepts(File(context.noBackupFilesDir, "record")))
