@@ -435,10 +435,7 @@ class RecordStore internal constructor(
     }
 
     internal suspend fun uploadConsent(seen: Seen, at: Long, write: () -> Unit) = turn {
-        uploadRecord(seen, at) != null && runCatching {
-            write()
-            if (inbox != null && file.inbox.owesOff()) file.inbox.clearOff()
-        }.isSuccess
+        uploadRecord(seen, at) != null && runCatching(write).isSuccess
     }
 
     internal suspend fun withdrawUpload(write: () -> Unit): Boolean {

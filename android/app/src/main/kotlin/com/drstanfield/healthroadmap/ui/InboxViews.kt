@@ -67,7 +67,7 @@ internal fun InboxSheets(entry: UploadEntry, quiet: Boolean, settings: Boolean) 
     }
     if (review != null) key(review) {
         when (review.presentation) {
-            ReviewPresentation.Prepared -> LaunchedEffect(review, clear, focused) {
+            ReviewPresentation.Prepared -> LaunchedEffect(review, clear, settings, focused) {
                 if (clear && !settings && !focused) return@LaunchedEffect
                 review.present(clear && !settings)
                 if (review.presentation == ReviewPresentation.Closed) inbox.finish(review, Inbox.Ending.closed)
