@@ -597,17 +597,32 @@
       "due": false
     },
     {
-      "elapsed": 21599,
+      "elapsed": 299,
       "failed": false,
       "due": false
     },
     {
-      "elapsed": 21600,
+      "elapsed": 300,
       "failed": false,
       "due": true
     },
     {
-      "elapsed": 1,
+      "elapsed": -1,
+      "failed": true,
+      "due": true
+    },
+    {
+      "elapsed": 0,
+      "failed": true,
+      "due": false
+    },
+    {
+      "elapsed": 299,
+      "failed": true,
+      "due": false
+    },
+    {
+      "elapsed": 300,
       "failed": true,
       "due": true
     }

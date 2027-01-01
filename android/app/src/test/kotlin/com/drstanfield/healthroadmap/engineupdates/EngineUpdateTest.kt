@@ -253,7 +253,7 @@ class EngineUpdateTest {
         val folder = temp.newFolder()
         assertEquals(Outcome.Failed, downloader(folder, status = 302).foreground())
         val next = downloader(folder, now.plusSeconds(1))
-        assertEquals(599000L, next.waitMillis())
+        assertEquals(299000L, next.waitMillis())
         assertEquals(Outcome.Staged, next.pull(Job()))
         assertEquals(300000L, next.waitMillis())
     }
@@ -305,7 +305,7 @@ class EngineUpdateTest {
         }
     }
 
-    @Test fun currentStartsTenMinutesEvenWhenInstallWouldFail() {
+    @Test fun currentStartsFiveMinutesEvenWhenInstallWouldFail() {
         val facts = bundled.copy(version = manifest.version)
         for (candidate in listOf(manifest, manifest.copy(minAppBuild = 23), manifest.copy(notAfter = table.now))) {
             val row = table.vectors.first { it.bytes == Json.encodeToString(candidate) }
@@ -314,7 +314,7 @@ class EngineUpdateTest {
             files["manifest.sig"] = row.signature
             paths.clear()
             assertEquals(Outcome.Current, downloader(folder, facts = facts).checkIfDue())
-            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(599), facts = facts).checkIfDue())
+            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(299), facts = facts).checkIfDue())
             assertEquals(listOf("manifest.json", "manifest.sig"), paths)
             store(folder).locked(facts.version) { assertTrue(ledger.staged.isEmpty()) }
             assertEquals(Outcome.Current, downloader(folder, now.plusSeconds(300), facts = facts).checkIfDue())
