@@ -73,9 +73,11 @@ import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.ui.reminderSwitch
 import com.drstanfield.healthroadmap.values.ValuesModel
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
+    internal open fun openStore() = recordStore(application, intent.getBooleanExtra(SAMPLE, false))
+
     internal val model: RecordModel by viewModels {
-        viewModelFactory { initializer { RecordModel(application, recordStore(application, intent.getBooleanExtra(SAMPLE, false))) } }
+        viewModelFactory { initializer { RecordModel(application, openStore()) } }
     }
 
     internal val firstRun: FirstRunModel by viewModels { viewModelFactory { initializer { FirstRunModel(model.store) } } }

@@ -74,10 +74,16 @@ import kotlinx.serialization.json.put
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
  */
-class RecordStore private constructor(private val file: RecordFile, providers: CloudProviders?, internal val reminders: Reminders?, internal val live: LiveAccess?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
+class RecordStore private constructor(
+    private val file: RecordFile, providers: CloudProviders?, internal val reminders: Reminders?, internal val live: LiveAccess?,
+    private val openEngine: suspend (EnginePorts) -> EngineHost, observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
+) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
     internal constructor(file: RecordFile, reminders: Reminders?, live: LiveAccess?, open: suspend () -> EngineHost) : this(file, null, reminders, live, { open() })
-    internal constructor(providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null, open: suspend (EnginePorts) -> EngineHost) : this(providers.file, providers, reminders, live, open)
+    internal constructor(
+        providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null,
+        network: (() -> Unit) -> NetworkReturn = ::NetworkReturn, open: suspend (EnginePorts) -> EngineHost,
+    ) : this(providers.file, providers, reminders, live, open, network)
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
@@ -99,8 +105,15 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
     internal val drive get() = cloud?.drive
-    internal val network by lazy { NetworkReturn(::online) }
-    internal fun online() = enqueue { cloud?.online() }
+    internal val network by lazy { observe(::online) }
+    internal fun online() = enqueue { if (shown.value !is Closed) cloud?.online() }
+
+    internal fun dismissDrive() {
+        val grant = drive ?: return
+        grant.dismiss()
+        // A tap may still be waiting for its turn to claim the attempt.
+        enqueue { grant.dismiss() }
+    }
 
     internal fun consentReturned(consent: SignInState.Consent, data: Intent?) {
         scope.launch { attempt { drive?.returned(consent, data) } }
@@ -119,8 +132,11 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
-        if (eraser.state.value != Erase.Idle || (shown.value is Closed && !file.checking())) return@turn null
-        val work = attempt { cloud?.begin(provider) } ?: return@turn null
+        val work = if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin(provider) } else null
+        if (work == null) {
+            drive?.takeIf { it.provider == provider && latestSync?.provider != provider }?.notKept()
+            return@turn null
+        }
         scope.async { attempt(work) }
     }?.await()
 

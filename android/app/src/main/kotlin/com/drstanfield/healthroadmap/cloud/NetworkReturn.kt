@@ -37,16 +37,13 @@ internal fun transition(state: Reachability, event: NetworkEvent): Reachability 
     }
 }
 
-internal class NetworkReturn(private val online: () -> Unit) : ConnectivityManager.NetworkCallback(), DefaultLifecycleObserver {
+internal open class NetworkReturn(private val online: () -> Unit) : ConnectivityManager.NetworkCallback(), DefaultLifecycleObserver {
     private var state: Reachability = Reachability.Stopped
 
     override fun onStart(owner: LifecycleOwner) {
         if (state != Reachability.Stopped) return send(NetworkEvent.Start)
-        val manager = owner.manager ?: return
         try {
-            val current = manager.activeNetwork?.let { manager.getNetworkCapabilities(it) }
-            manager.registerDefaultNetworkCallback(this, Handler(Looper.getMainLooper()))
-            send(if (current?.validated == true) NetworkEvent.Start else NetworkEvent.StartOffline)
+            send(register(owner.manager ?: return))
         } catch (_: RuntimeException) {
             // A process can exhaust Android's callback quota. Sync now still works.
         }
@@ -55,7 +52,17 @@ internal class NetworkReturn(private val online: () -> Unit) : ConnectivityManag
     override fun onStop(owner: LifecycleOwner) {
         if (state == Reachability.Stopped) return
         send(NetworkEvent.Stop)
-        if (state == Reachability.Stopped) owner.manager?.unregisterNetworkCallback(this)
+        if (state == Reachability.Stopped) owner.manager?.let(::unregister)
+    }
+
+    protected open fun register(manager: ConnectivityManager): NetworkEvent {
+        val current = manager.activeNetwork?.let { manager.getNetworkCapabilities(it) }
+        manager.registerDefaultNetworkCallback(this, Handler(Looper.getMainLooper()))
+        return if (current?.validated == true) NetworkEvent.Start else NetworkEvent.StartOffline
+    }
+
+    protected open fun unregister(manager: ConnectivityManager) {
+        manager.unregisterNetworkCallback(this)
     }
 
     private val LifecycleOwner.manager get() = (this as? Context)?.applicationContext?.getSystemService(ConnectivityManager::class.java)

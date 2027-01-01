@@ -507,20 +507,23 @@ it('US-83 AC6, AC21: both cloud pages use the iPhone’s words', async () => {
   expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);
   const drive = line('CloudProvider', 'Google Drive');
   const driveFolder = line('CloudProvider', 'Google Drive ›');
+  const consent = line('SyncView', 'You sign in', true);
   const variants: Record<string, string> = {
     signingIn: line('ConnectCloudButton', 'Signing in'),
-    unconfigured: page('Not set up in this version'),
     'both.invite': line('SyncStatusText', 'Connect Dropbox', true),
     'both.explanation': line('SyncView', 'Sync keeps', true),
     'both.picture': line('SyncDiagram', 'Your record moves', true),
-    'both.consent': line('SyncView', 'You sign in', true),
+    'both.consent': consent.split(' To add')[0],
+    'both.consentUploads': consent,
   };
   for (const [key, value] of Object.entries(words)) {
     if (!value.includes(provider)) continue;
     variants[`google-drive.${key}`] = key === 'consent'
-      ? variants['both.consent'].split(' To add')[0].replace("Dropbox's or ", '')
-      : value.replaceAll(folder, driveFolder).replaceAll(provider, drive);
+      ? variants['both.consent'].replace("Dropbox's or ", '')
+      : value.split(folder).join(driveFolder).split(provider).join(drive);
   }
+  expect(variants['both.consent']).not.toContain('Upload labs');
+  expect(variants['both.consentUploads']).toContain('Upload labs');
   expect(variants['google-drive.connect']).toBe('Connect Google Drive');
   expect(Object.values(variants).filter(text => text.includes('Dropbox') && !text.includes('Google'))).toEqual([]);
   Object.assign(words, variants);
