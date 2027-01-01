@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 // US-15 AC16/AC17: `stream: true` answers as NDJSON — thinking and text deltas,
 // then one `done` line carrying exactly the JSON the non-stream path returns.
@@ -71,10 +72,10 @@ beforeEach(() => {
   });
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: id, customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
-    const query: any = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'update', 'delete']) query[method] = () => query;
+    const query: FakeQuery = {};
+    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'update', 'delete'] as const) query[method] = () => query;
     query.insert = (row: Record<string, unknown>) => { inserts.push({ table, row }); return query; };
-    query.then = (resolve: any, reject: any) =>
+    query.then = (resolve, reject) =>
       Promise.resolve({ data: table === 'chat_conversations' ? { id } : [], error: null }).then(resolve, reject);
     return query;
   });
@@ -220,9 +221,9 @@ describe('US-15 AC20 — status and sources while the answer is prepared', () =>
 
   it('a stage failure after the stream opened is an error done line, not a 500', async () => {
     mocks.from.mockImplementation((table: string) => {
-      const query: any = {};
-      for (const method of ['select', 'eq', 'order', 'limit', 'single', 'update', 'delete', 'insert']) query[method] = () => query;
-      query.then = (resolve: any, reject: any) =>
+      const query: FakeQuery = {};
+      for (const method of ['select', 'eq', 'order', 'limit', 'single', 'update', 'delete', 'insert'] as const) query[method] = () => query;
+      query.then = (resolve, reject) =>
         Promise.resolve(table === 'chat_conversations' ? { data: null, error: { message: 'db down' } } : { data: [], error: null }).then(resolve, reject);
       return query;
     });
@@ -358,9 +359,9 @@ describe('US-15 AC27 — stored cuts keep surrogate pairs whole', () => {
   it('router_raw and error_detail drop an emoji astride the 500-unit cut', async () => {
     mocks.fireRouter = true;
     vi.mocked(routeQuery).mockResolvedValueOnce({
-      handles: [], latencyMs: 0, cacheHit: false, usage: { inputTokens: 0, cacheReadTokens: 0 },
+      handles: [], latencyMs: 0, cacheHit: false, usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 },
       error: 'parse', rawJson: 'r'.repeat(499) + '😀',
-    } as Awaited<ReturnType<typeof routeQuery>>);
+    });
     Object.assign(mocks.completion, { errorDetail: 'e'.repeat(499) + '😀' });
     await lines(await post({ message: 'hello', stream: true }));
     await new Promise((resolve) => setImmediate(resolve));
