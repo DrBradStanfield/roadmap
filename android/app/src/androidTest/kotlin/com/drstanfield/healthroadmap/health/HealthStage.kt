@@ -162,9 +162,11 @@ internal fun bytesOf(bundle: Bundle): String {
     }
 }
 
-/** What Compose hands Android to keep, for every window. */
+/** What Compose hands Android to keep, for every window, but for the random key a launcher (share sheet, permission) finds its answer by. */
 @Suppress("DEPRECATION")
 fun composeKeeps(bundle: Bundle): List<String> = bundle.keySet().flatMap { key ->
     val inside = bundle.get(key) as? Bundle ?: return@flatMap emptyList()
-    if (key.startsWith("SaveableStateRegistry")) inside.keySet().map { "$key $it ${inside.get(it)}" } else composeKeeps(inside)
+    if (key.startsWith("SaveableStateRegistry")) inside.keySet().filterNot { launcherKey.matches("${inside.get(it)}") }.map { "$key $it ${inside.get(it)}" } else composeKeeps(inside)
 }
+
+private val launcherKey = Regex("\\[[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}]")
