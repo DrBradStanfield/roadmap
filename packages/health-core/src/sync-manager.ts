@@ -86,7 +86,7 @@ export class SyncManager<T extends SyncedFile> {
   }
 
   /** `opts.everyCopy` marks an erase save. */
-  async save(local: T, signal?: AbortSignal, opts: { everyCopy?: boolean; observe?: (read: T, local: T) => void } = {}): Promise<SaveResult<T>> {
+  async save(local: T, signal?: AbortSignal, opts: { everyCopy?: boolean; observe?: ((read: T, local: T) => void) | undefined } = {}): Promise<SaveResult<T>> {
     // Never pass the observer to the adapter.
     const writeOptions: WriteOptions | undefined = opts.everyCopy ? { everyCopy: true } : undefined;
     const { observe: watch } = opts;

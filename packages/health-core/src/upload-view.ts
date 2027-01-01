@@ -14,7 +14,7 @@ import { readStoolTest } from './stool-test';
 import type { ScreeningPerson } from './upload-screening';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
 import { readFiles, reviewAt, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
-import { failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
+import { type PhonePlatform, failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { withComparator } from './lab-limits';
 import { candidates } from './upload-candidates';
@@ -97,10 +97,10 @@ function softReasons(f: UploadFile, screened = false): string[] {
   return [f.pages?.truncated ? partial : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
 }
 
-export function fileReason(f: UploadFile, s: UploadState, screened = false): string | null {
+export function fileReason(f: UploadFile, s: UploadState, screened = false, phone: PhonePlatform = 'ios'): string | null {
   const status = f.status;
   switch (status.s) {
-    case 'refused': case 'failed': case 'stopped': return statusWords(status, s);
+    case 'refused': case 'failed': case 'stopped': return statusWords(status, s, phone);
     case 'read': return softReasons(f, screened).join(' ') || null;
     case 'known': case 'unlisted': case 'listing': case 'waiting': case 'hashing': case 'hashed': case 'converting': case 'ready': case 'sending': return null;
     default: {
@@ -110,12 +110,12 @@ export function fileReason(f: UploadFile, s: UploadState, screened = false): str
   }
 }
 
-function statusWords(status: FileStatus, s: UploadState): string {
+function statusWords(status: FileStatus, s: UploadState, phone: PhonePlatform): string {
   switch (status.s) {
     case 'known': return UPLOAD_TEXT.statusKnown;
     case 'refused': return UPLOAD_TEXT.statusRefused(status.verdict, status.more);
     case 'read': return UPLOAD_TEXT.statusRead;
-    case 'failed': return failLine(status, s.platform, s.reader);
+    case 'failed': return failLine(status, s.platform, s.reader, phone);
     case 'stopped': return UPLOAD_TEXT.stoppedLine;
     default: return READING.includes(status.s) ? UPLOAD_TEXT.statusReading : UPLOAD_TEXT.statusWaiting;
   }
@@ -296,7 +296,7 @@ export const saveBlocked = (review: UploadReview, s: UploadState): string | null
 
 // Use the same review for display and saving so the counts match.
 // Only store and count originals with a cloud connection.
-export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit, person?: ScreeningPerson): UploadView {
+export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit, person?: ScreeningPerson, phone: PhonePlatform = 'ios'): UploadView {
   const plan = uploadSavePlan(s, record, now, review, cloudConnected, person);
   const files = 'files' in s ? s.files : [];
   const values = review.classification.values;
@@ -320,7 +320,7 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
     ...(unsure.length ? [{ kind: 'unsure' as const, title: IMPORT_REVIEW_TEXT.checkTitle(unsure.length), footer: IMPORT_REVIEW_TEXT.checkFooter, rows: unsure.map(row) }] : []),
     ...(failed.length ? [{
       kind: 'failed' as const, title: UPLOAD_TEXT.failedTitle(failed.length),
-      rows: failed.map((f) => ({ fileId: f.id, name: uploadFileName(f), line: failLine(f.status, s.platform, s.reader) })),
+      rows: failed.map((f) => ({ fileId: f.id, name: uploadFileName(f), line: failLine(f.status, s.platform, s.reader, phone) })),
       retry: s.phase === 'open' && failed.some((f) => RETRYABLE[f.status.reason]) ? UPLOAD_TEXT.retryAll : null,
     }] : []),
     ...(groups.total ? [{
@@ -353,8 +353,8 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       setDate: UPLOAD_TEXT.setDate, removeDate: UPLOAD_TEXT.removeDate,
     } : null,
     files: { row: UPLOAD_TEXT.filesRow(filesCounted(files)), rows: files.map((f) => {
-      const reason = fileReason(f, s, screened(f));
-      const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s);
+      const reason = fileReason(f, s, screened(f), phone);
+      const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s, phone);
       return { fileId: f.id, name: uploadFileName(f), status, notFullyRead: reason !== null };
     }) },
     notices: beside ? files.flatMap((f) => softReasons(f, screened(f)).map((line) => ({ fileId: f.id, name: uploadFileName(f), line }))) : [],

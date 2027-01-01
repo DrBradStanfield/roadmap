@@ -33,7 +33,7 @@ internal sealed interface CloudErase : EraseOutcome {
     }
 }
 
-internal fun CloudEraseAnswer.outcome(chat: Boolean): CloudErase {
+internal fun CloudEraseAnswer.outcome(chat: Boolean, emailsStopped: Boolean = false): CloudErase {
     if (!erased) return when {
         reason == EraseReason.UNREACHABLE -> CloudErase.Unreachable
         words != null -> CloudErase.Stopped(checkNotNull(words), cloudChatErased == true)
@@ -45,26 +45,35 @@ internal fun CloudEraseAnswer.outcome(chat: Boolean): CloudErase {
         else -> "waiting"
     }
     val website = if (cloudChatErased == true) "erased" else if (cloudChatProblem == "unreadable") "unreadable" else "unreachable"
-    val notes = if (cancel.isNullOrEmpty()) emptyList() else listOf("emailReminder")
-    return CloudErase.Landed("$record/$chat/$website", warning, notes)
+    return CloudErase.Landed("$record/$chat/$website", warning, emailNotes(emailsStopped))
 }
+
+internal fun CloudEraseAnswer.emailNotes(stopped: Boolean) =
+    if (stopped || cancel.isNullOrEmpty()) emptyList() else listOf("emailReminder")
 
 @Serializable
 internal sealed interface EraseWatch {
     @Serializable data object Unseen : EraseWatch
     @Serializable data class Counted(val epoch: Long, val identity: String) : EraseWatch
+    @Serializable data class ChatPending(val before: Counted, val target: Counted) : EraseWatch
     @Serializable data class Checking(val before: Counted) : EraseWatch
 }
 
 internal sealed interface EraseLook {
     data object Begin : EraseLook
     data object Refused : EraseLook
+    class ChatFailed(val target: EraseWatch.Counted) : EraseLook
     class Shown(val count: EraseWatch.Counted) : EraseLook
 }
 
 internal fun transition(state: EraseWatch, event: EraseLook): EraseWatch = when (event) {
     EraseLook.Begin -> if (state is EraseWatch.Counted) EraseWatch.Checking(state) else state
     EraseLook.Refused -> if (state is EraseWatch.Checking) state.before else state
+    is EraseLook.ChatFailed -> when (state) {
+        is EraseWatch.Checking -> EraseWatch.ChatPending(state.before, event.target)
+        is EraseWatch.ChatPending -> state.copy(target = event.target)
+        else -> state
+    }
     is EraseLook.Shown -> event.count
 }
 
@@ -80,9 +89,10 @@ internal fun RecordFile.look(event: EraseLook): Boolean {
     return next == before || keep(SyncFile.COUNTED, Json.encodeToString<EraseWatch>(next))
 }
 
-internal fun RecordFile.checking() = runCatching { watch() is EraseWatch.Checking }.getOrDefault(true)
+internal fun RecordFile.checking() = runCatching { watch().let { it is EraseWatch.Checking || it is EraseWatch.ChatPending } }.getOrDefault(true)
 
 internal fun RecordFile.counted() = when (val state = watch()) {
+    is EraseWatch.ChatPending -> state.before
     is EraseWatch.Checking -> state.before
     is EraseWatch.Counted -> state
     EraseWatch.Unseen -> null
@@ -103,6 +113,12 @@ internal class FollowErase(
     private val clearPreferences: suspend () -> Boolean,
 ) {
     suspend fun shown(text: String, now: EraseWatch.Counted, step: ChatStep = ChatStep.Check): Cleanup {
+        val pending = file.watch() as? EraseWatch.ChatPending
+        if (pending != null && now.epoch <= pending.target.epoch) {
+            if (now.epoch < pending.target.epoch) return Cleanup.Unconfirmed
+            if (!clearChat(text)) return Cleanup.ChatPending
+            return if (file.look(EraseLook.Shown(now))) Cleanup.Done else Cleanup.Unconfirmed
+        }
         val last = file.counted()
         if (last != null && now.epoch < last.epoch) return Cleanup.Unconfirmed
         if (last != null && now.epoch > last.epoch) {
@@ -114,7 +130,7 @@ internal class FollowErase(
             val exports = file.clearExports()
             val chat = step == ChatStep.Written || clearChat(text)
             if (!exports || !marked || !preferences || !questions || !units) return Cleanup.Unconfirmed
-            if (!chat) return Cleanup.ChatPending
+            if (!chat) return if (file.look(EraseLook.ChatFailed(now))) Cleanup.ChatPending else Cleanup.Unconfirmed
         }
         return if (file.look(EraseLook.Shown(now))) Cleanup.Done else Cleanup.Unconfirmed
     }

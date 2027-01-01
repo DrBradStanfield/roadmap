@@ -12,6 +12,7 @@ import kotlinx.serialization.json.*
 internal class InboxSetup(
     val file: InboxFile, val fence: InboxFence, val account: () -> String?,
     val agreed: () -> Boolean, val reader: InboxReader,
+    val publish: (InboxAnswer?) -> Unit = {},
 )
 
 internal class InboxDelivery(val answer: InboxAnswer, val originals: Map<String, UploadFile>)
@@ -30,6 +31,7 @@ internal class InboxPort(
     fun deliver(result: EngineResult<DoorAnswer>): InboxDelivery? {
         val answer = result.read(InboxAnswer.serializer()).valueOrNull() ?: return null
         val originals = if (answer.review == null) emptyMap() else held.toMap().also { held.clear() }
+        setup.publish(answer)
         return InboxDelivery(answer, originals)
     }
 
@@ -48,10 +50,13 @@ internal class InboxPort(
                 "remove" -> setup.file.remove()
                 "hash" -> put("hash", MessageDigest.getInstance("SHA-256").digest(checkNotNull(bytes)).toHexString())
                 "original" -> hold(request, checkNotNull(bytes))
-                "forget" -> held.clear()
+                "forget" -> {
+                    held.clear()
+                    setup.publish(null)
+                }
                 "read" -> read(request, checkNotNull(bytes), checkNotNull(callback))
                 "cancelRead" -> reads.remove(request.text("id"))?.job?.cancel()
-                "view" -> view = json.decodeFromJsonElement<InboxAnswer>(request.getValue("answer"))
+                "view" -> view = json.decodeFromJsonElement<InboxAnswer>(request.getValue("answer")).also(setup.publish)
                 "usage" -> Unit
                 else -> error("kind")
             }

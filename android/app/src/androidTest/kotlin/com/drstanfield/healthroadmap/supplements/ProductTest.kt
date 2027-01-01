@@ -54,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -347,8 +348,11 @@ class ProductTest : SupplementPages() {
     @Test
     fun doneSavesTheInlineField() {
         inlineField()
+        assertTrue(held.supplements.idle)
         stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz")
+        assertFalse("an engine change waits for a brand being typed", held.supplements.idle)
         stage.onNode(hasSetTextAction()).performImeAction()
         waitUntil("the inline change is saved") { stored.singleOrNull()?.name == "xyz" }
+        waitUntil("the field is at rest") { held.supplements.idle }
     }
 }

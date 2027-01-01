@@ -1,5 +1,12 @@
 package com.drstanfield.healthroadmap.record
 
+import java.net.URLEncoder
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withTimeoutOrNull
+import com.drstanfield.healthroadmap.chat.EDUCATION
+import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudFlushAnswer
 import com.drstanfield.healthroadmap.bridge.CloudReason
@@ -44,6 +51,12 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
+private const val EMAIL_MILLIS = 10_000L
+
+/** The server's own limits (app-reminder-cancel.server.ts). The tokens come from a cloud file. */
+private const val MAX_EMAILS = 8
+private const val MAX_TOKEN = 256
+
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
     private val providers: CloudProviders,
@@ -62,9 +75,11 @@ internal class CloudConnection(
     private val file = providers.file
     private val grants = providers.grants
     override val inbox = reader?.let { InboxFence(::countedScope, ::inboxScope) }
+    var checkInbox: (() -> Unit)? = null
+    var publishInbox: (com.drstanfield.healthroadmap.bridge.InboxAnswer?) -> Unit = {}
     override val inboxSetup by lazy {
         if (reader == null || !launchClean) null
-        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader)
+        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader) { publishInbox(it) }
     }
 
     internal val launchClean by lazy {
@@ -81,7 +96,7 @@ internal class CloudConnection(
 
     internal fun inboxScope() = countedScope()?.takeIf { eraser.accepts(it.generation) && !file.inbox.owesOff() }
 
-    private fun countedScope(): InboxScope? {
+    internal fun countedScope(): InboxScope? {
         if (!launchClean) return null
         val at = eraser.generation.value
         val session = this.session ?: return null
@@ -90,7 +105,11 @@ internal class CloudConnection(
         return InboxScope(session, account, at, count.identity)
     }
 
-    fun inboxView(view: CloudRecordView) {
+    private var notified: CloudRecordView? = null
+
+    @Synchronized
+    fun inboxView(queued: CloudRecordView) {
+        val view = notified?.takeIf { it.session == queued.session } ?: queued
         val fence = inbox ?: return
         if (view.session != session) return
         val current = countedScope()
@@ -126,11 +145,18 @@ internal class CloudConnection(
         return grants[provider]?.accessToken(force) ?: TokenAnswer.Failed(TokenCause.SIGN_IN)
     }
 
+    @Synchronized
+    private fun changed(payload: String, session: Long) {
+        val fence = inbox ?: return
+        if (session != this.session) return
+        val view = runCatching { Json.decodeFromString<CloudRecordView>(payload) }.getOrNull()
+        notified = view?.takeIf { it.session == session }
+        if (view == null || view.session != session) return fence.send(InboxEvent.End)
+        inboxView(view)
+    }
+
     override fun notify(event: String, payload: String, session: Int) {
-        if (inbox != null && event == "changed" && session.toLong() == this.session) {
-            runCatching { inboxView(Json.decodeFromString<CloudRecordView>(payload)) }
-                .onFailure { inbox.send(InboxEvent.End) }
-        }
+        if (event == "changed") changed(payload, session.toLong())
         val order = engine.entryOrder
         enqueue {
             if (event != "changed" || order >= engine.lastEditOrder) news(event, payload, session)
@@ -212,22 +238,42 @@ internal class CloudConnection(
     private suspend fun prepareErase(before: OpenRecord): Boolean = when (file.watch()) {
         EraseWatch.Unseen -> false
         is EraseWatch.Counted -> true
-        is EraseWatch.Checking -> retryCleanup(before) == Cleanup.Done
+        is EraseWatch.Checking, is EraseWatch.ChatPending -> retryCleanup(before) == Cleanup.Done
     }
 
-    private suspend fun finishErase(result: CloudEraseAnswer): CloudErase {
+    private suspend fun finishErase(result: CloudEraseAnswer): CloudErase = coroutineScope {
         if (!result.erased) {
             file.look(EraseLook.Refused)
-            return result.outcome(false)
+            return@coroutineScope result.outcome(false)
         }
+        // The phone clears itself meanwhile, so a stop during the wait leaves nothing half deleted.
+        val emails = async { stopEmails(result.cancel.orEmpty()) }
         val cleared = providers.clearExcept(connection.provider)
-        val view = result.view ?: return CloudErase.Unknown
-        val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
-        if (!cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
-            return CloudErase.Landed("incomplete/erase", result.warning)
+        val view = result.view
+        val cleanup = view?.let {
+            synchronized(this@CloudConnection) { notified = null }
+            show(it, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         }
-        return result.outcome(cleanup == Cleanup.Done)
+        val stopped = emails.await()
+        when {
+            view == null -> CloudErase.Unknown
+            !cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed ->
+                CloudErase.Landed("incomplete/erase", result.warning, result.emailNotes(stopped))
+            else -> result.outcome(cleanup == Cleanup.Done, stopped)
+        }
     }
+
+    /** The address each reminder email carries. The token is the only proof it asks for. Never logged. */
+    private suspend fun stopEmails(tokens: List<String>): Boolean = withTimeoutOrNull(EMAIL_MILLIS) {
+        val sent = tokens.filter { it.length <= MAX_TOKEN }.take(MAX_EMAILS)
+        sent.map { token ->
+            async {
+                val url = "$EDUCATION/reminders-v2/unsubscribe?token=" + URLEncoder.encode(token, "UTF-8")
+                val reply = providers.http.send(HttpRequest("POST", url, emptyMap(), ByteArray(0)))
+                reply is HttpReply.Answered && reply.status == 200
+            }
+        }.awaitAll().all { it } && sent.size == tokens.size
+    } ?: false
 
     suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&
         connection.provider == null && files.link() == Link.None && providers.clearExcept()
@@ -379,8 +425,11 @@ internal class CloudConnection(
             put("event", buildJsonObject { put("type", type); fields() })
         }
         val next = engine.cloudStep(ask.toString()) as CloudStep.Connection
-        if (before?.session != next.session || type == "disconnectStarted") inbox?.send(InboxEvent.End)
-        connection = next
+        synchronized(this) {
+            if (before?.session != next.session) notified = null
+            if (before?.session != next.session || type == "disconnectStarted") inbox?.send(InboxEvent.End)
+            connection = next
+        }
         launchDraft = when {
             next.provider == null || next.firstConnect || type == "disconnectStarted" -> transition(launchDraft, LaunchEvent.End)
             else -> next.session?.let { transition(launchDraft, LaunchEvent.Opened(it)) } ?: launchDraft
@@ -388,7 +437,10 @@ internal class CloudConnection(
         // A first open that landed while the person was editing has joined the two copies too.
         if (before?.firstConnect == true && !next.firstConnect) next.provider?.let(file::remember)
         runEffects(next, returned, view)
-        if (type == "opened" && view != null) inboxView(view)
+        if (type == "opened" && view != null) {
+            inboxView(view)
+            if (next.session == view.session) checkInbox?.invoke()
+        }
         publishStatus()
     }
 

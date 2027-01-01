@@ -4,6 +4,9 @@ import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpReply.Answered
 import com.drstanfield.healthroadmap.engine.HttpReply.Unreached
 import com.drstanfield.healthroadmap.engine.HttpRequest
+import com.drstanfield.healthroadmap.engine.InboxEvent
+import com.drstanfield.healthroadmap.engine.InboxFence
+import com.drstanfield.healthroadmap.engine.InboxScope
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
@@ -149,5 +152,17 @@ class PhoneSenderTest {
             val reply = withContext(Dispatchers.Main) { web.sender().send(post()) }
             assertTrue("$reply", reply is Answered)
         }
+    }
+
+    @Test fun withdrawnInboxTicketStopsBeforeSendingUS83AC40() {
+        val scope = InboxScope(1, "account", 0, "before")
+        val fence = InboxFence { scope }
+        fence.send(InboxEvent.View(scope, null))
+        val ticket = checkNotNull(fence.ticket(false))
+        val request = HttpRequest("POST", upload, emptyMap(), bytes, ticket)
+        fence.send(InboxEvent.End)
+        val (replies, sent) = ask(request) { answer(200, "unexpected") }
+        assertTrue(replies.single() is Unreached)
+        assertTrue(sent.isEmpty())
     }
 }

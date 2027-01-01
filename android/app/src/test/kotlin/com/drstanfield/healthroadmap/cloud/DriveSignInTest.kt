@@ -327,4 +327,13 @@ class DriveSignInTest {
             assertEquals(expected.map(::key), states.map { key(transition(it, event)) })
         }
     }
+
+    @Test fun onlyATapThatSawTheOutstandingPageCanRetryUS83AC21() {
+        val idle = SignInState.None
+        val pending = SignInState.Consent({ error("unused") }, 1)
+        val launched = SignInState.Launched(pending)
+        val states = listOf(idle, SignInState.Failed(SignInFailure.OTHER), SignInState.Exchanging(1), pending, launched)
+        assertEquals(listOf(true, true, false, false, false), states.map { it.canStartDrive(idle) })
+        assertEquals(listOf(true, true, false, false, true), states.map { it.canStartDrive(launched) })
+    }
 }

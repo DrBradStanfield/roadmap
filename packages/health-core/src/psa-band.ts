@@ -5,7 +5,7 @@ import { PSA_LINES } from './units';
 export const PSA_BIENNIAL_BELOW = 2.5;
 export type Birth = { birthYear?: number; birthMonth?: number };
 type Reading = { value: number; comparator?: unknown; raisedBefore?: boolean };
-export type DatedPsa = Reading & { recordedAt?: string | null };
+export type DatedPsa = Reading & { recordedAt?: string | null | undefined };
 export type PsaBand =
   | { kind: 'below-interval' | 'interval' | 'raised'; line: number }
   | { kind: 'undecided'; line: number; raisedBefore: boolean };

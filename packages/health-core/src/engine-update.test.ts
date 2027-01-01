@@ -85,10 +85,12 @@ const launches = [
 ];
 const checkSeconds = 5 * 60;
 const quietMillis = 20_000;
+const maxMinutes = 360;
+const pullMillis = 30_000;
 const checks = [false, true].flatMap(failed => [-1, 0, 299, 300].map(elapsed => ({ elapsed, failed, due: elapsed < 0 || elapsed >= checkSeconds })));
 
 it('US-83 AC12 shares signed decisions with both phones', async () => {
-  await expect(`checkSeconds=${checkSeconds}\nquietMillis=${quietMillis}\n`).toMatchFileSnapshot('./__fixtures__/engine-update.properties');
+  await expect(`checkSeconds=${checkSeconds}\nquietMillis=${quietMillis}\nmaxMinutes=${maxMinutes}\npullMillis=${pullMillis}\n`).toMatchFileSnapshot('./__fixtures__/engine-update.properties');
   const fresh = process.env.RESIGN_ENGINE_CASES === '1' ? generateKeyPairSync('ed25519') : undefined;
   const publicKey = fresh ? fresh.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64') : signed.publicKey;
   const pin = ed25519(publicKey);

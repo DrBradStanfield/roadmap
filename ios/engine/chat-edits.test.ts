@@ -1,3 +1,4 @@
+import { setPlace } from './place';
 import { describe, expect, it } from 'vitest';
 import { applyFormEdit } from './my-data-forms';
 import { applyEdit, newRecord } from './my-data';
@@ -597,4 +598,14 @@ describe("US-67 AC3: the medication banner names each answer in its form's own w
   it('US-06 AC24: a PCSK9 inhibitor dose stated in chat stays, and the banner names it', () => {
     expect(preview(metric(), [med('pcsk9i', 'Praluent', 75)]).medications!.lines).toEqual([{ text: 'PCSK9 inhibitor: Yes 75 mg' }]);
   });
+});
+
+it('US-83 names the phone when the chat edit date is unreadable', () => {
+  setPlace('phone');
+  try {
+    expect(apply(metric(), 'review', [field('weightKg', Math.PI, 'kg')], 'invalid'))
+      .toMatchObject({ ok: false, message: expect.stringContaining("This phone's date") });
+  } finally {
+    setPlace('iPhone');
+  }
 });

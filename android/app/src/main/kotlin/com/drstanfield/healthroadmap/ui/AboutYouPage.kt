@@ -82,6 +82,7 @@ internal fun SettingsList(words: QuestionWords, export: RecordExport?, ready: Bo
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
         sections()
         SectionHeading(pageWords().record, null, MaterialTheme.colorScheme.onSurfaceVariant)
+        InboxSection()
         SyncButton(ready)
         if (export != null) ExportRow(export, ready)
         DeleteRow(words, ready, delete)

@@ -231,9 +231,13 @@ class EngineUpdateTest {
     @Test fun everyUpdateTransition() {
         val idle = Update.Idle
         val check = Update.Checking
-        val pull = Update.Pulling
+        val pull = Update.Pulling(30000)
         val pending = Update.Pending
-        val requested = Update.Requested
+        val requested = Update.Requested(30000)
+        val cover = Update.Restarting(pending)
+        assertSame(cover, pending.transition(Update.Action.Freeze, 0, cover))
+        assertSame(pending, cover.uncovered)
+        assertSame(pending, pending.uncovered)
         val frozen = Update.Frozen
         val retired = Update.Retired
         val rows = mapOf(
@@ -242,10 +246,11 @@ class EngineUpdateTest {
             pull to listOf(pull, pull, requested, pull, pull, idle),
             requested to listOf(check, pull, requested, frozen, requested, idle),
             pending to listOf(check, pull, pending, frozen, pending, idle),
+            cover to listOf(cover, cover, cover, cover, cover, idle),
             frozen to listOf(frozen, frozen, frozen, frozen, retired, idle),
             retired to listOf(retired, retired, retired, retired, retired, idle),
         )
-        for ((state, expected) in rows) assertEquals(expected, Update.Action.entries.map(state::transition))
+        for ((state, expected) in rows) assertEquals(expected + state, Update.Action.entries.map { state.transition(it, 0) })
     }
 
     @Test fun openCards() {
@@ -291,7 +296,7 @@ class EngineUpdateTest {
         val consent = SignInState.Consent({ error("unused") }, 1L)
         val opening = phone.copy(provider = "dropbox")
         val linked = opening.copy(session = 1L)
-        for (update in listOf(Update.Pending, Update.Requested)) {
+        for (update in listOf(Update.Pending, Update.Requested(30001))) {
             fun allowed(work: SwapFacts) = list.quiet(update, 30000, work)
             val free = SwapFacts(connection = phone, chat = chat)
             assertTrue(allowed(free))
@@ -318,6 +323,31 @@ class EngineUpdateTest {
         }
     }
 
+    @Test fun swapDecision() {
+        val session = CloudStep.Connection("", "dropbox", 0, 1L, false, 0, emptyList())
+        val linked = SwapFacts(connection = session, linked = true, counted = true, status = "synced")
+        val rows = listOf(
+            SwapFacts() to Swap.InPlace,
+            linked to Swap.Restart,
+            linked.copy(linked = false) to Swap.Wait,
+            linked.copy(connection = session.copy(session = null)) to Swap.Wait,
+            linked.copy(connection = session.copy(firstConnect = true)) to Swap.Wait,
+            linked.copy(status = "problem") to Swap.Wait,
+            linked.copy(counted = false) to Swap.Wait,
+            linked.copy(firstConnect = true) to Swap.Wait,
+            linked.copy(attempt = true) to Swap.Wait,
+            linked.copy(exported = true) to Swap.Wait,
+            SwapFacts(exported = true) to Swap.InPlace,
+            linked.copy(pending = true) to Swap.Wait,
+            linked.copy(checking = true) to Swap.Wait,
+            linked.copy(chatErase = true) to Swap.Wait,
+            linked.copy(inbox = true) to Swap.Wait,
+            linked.copy(erase = Erase.Erasing) to Swap.Wait,
+            linked.copy(signIns = listOf(SignInState.Away)) to Swap.Wait,
+        )
+        for ((work, expected) in rows) assertEquals(expected, work.decision())
+    }
+
     @Test fun quietList() {
         val still = ListMotion.Still(100)
         val finger = still.transition(Input.Touch, true, 200)
@@ -337,7 +367,7 @@ class EngineUpdateTest {
         for ((facts, automatic) in rows) {
             assertEquals(automatic, facts.quiet(Update.Pending, 20100))
             assertFalse(facts.quiet(Update.Pending, 20099))
-            assertEquals(facts.motion is ListMotion.Still, facts.quiet(Update.Requested, 501))
+            assertEquals(facts.motion is ListMotion.Still, facts.quiet(Update.Requested(30000), 501))
             assertFalse(facts.quiet(Update.Checking, 20100))
         }
     }
@@ -612,5 +642,41 @@ class EngineUpdateTest {
         assertTrue(folder.resolve("ledger.tmp").delete())
         store(folder).locked(0) { assertTrue(ledger.staged.isEmpty()) }
         assertEquals(Outcome.Staged, client.checkIfDue())
+    }
+
+    @Test fun pullDeadlineStartsAtTheGestureUS83AC12() {
+        val pulling = Update.Idle.transition(Update.Action.Pull, 100)
+        val requested = Update.Requested(30100)
+        for ((time, expected) in listOf(30099L to requested, 30100L to Update.Pending)) {
+            assertEquals(expected, pulling.transition(Update.Action.Found, time))
+            assertEquals(expected, requested.transition(Update.Action.Tick, time))
+        }
+    }
+
+    @Test fun engineIntervalBoundsAndWaitUS83AC12() {
+        for ((minutes, seconds) in listOf(null to 300L, Double.NaN to 300L, 1.0 to 300L, 8.5 to 510L, 400.0 to 21600L)) {
+            assertEquals(seconds, checkInterval(minutes))
+        }
+        var time = now
+        val client = downloader(temp.newFolder(), status = 302, clock = { time })
+        assertEquals(Outcome.Failed, client.foreground(interval = 510))
+        time = now.plusSeconds(300)
+        assertEquals(210000L, client.waitMillis(510))
+        assertEquals(Outcome.NotDue, client.foreground(interval = 510))
+    }
+
+    @Test fun failedLedgerClaimWaitsInMemoryUS83AC12() {
+        val folder = temp.newFolder()
+        store(folder).locked(bundled.version) { checked(now.epochSecond - 300) }
+        var time = now
+        val broken = EngineStore(folder, step = { error("write") }, syncFolder = {})
+        val client = downloader(folder, storage = broken, clock = { time })
+        assertEquals(Outcome.Failed, client.foreground())
+        assertEquals(300000L, client.waitMillis())
+        time = now.plusSeconds(299)
+        assertEquals(Outcome.NotDue, client.foreground())
+        assertEquals(1000L, client.waitMillis())
+        time = now.plusSeconds(300)
+        assertEquals(Outcome.Failed, client.foreground())
     }
 }

@@ -1,3 +1,4 @@
+// Both phones run health-core through these JSON doors (ios/architecture.md D2).
 // bundle.ts wraps these plain doors in the failure envelope where the contract requires it.
 import { encodePhoneWords, liveWords } from '../../packages/health-core/src/phone-words';
 import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
@@ -17,6 +18,7 @@ import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/hea
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { productSupplementMenu } from '../../packages/health-core/src/us-products';
+import { phonePlatform } from './place';
 import { editPhoneRecord } from './phone-edit';
 import { appleHealthDays } from './apple-health-days';
 import { moveTestAnswer } from './move-test-door';
@@ -39,7 +41,6 @@ import { documentShelf } from './documents';
 import { fileVerdict, PHONE_FILE_TYPES, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
 import { checkArgs } from './contract';
 import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from './upload-doors';
-import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
 import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
@@ -143,7 +144,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     // while a cloud record is open here (US-60 AC7). An app drawn from the layout has no Settings unless it says so (US-83 AC5, US-73 AC33).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null, includeLayout === true && hasSettings !== true),
     supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
-      results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
+      results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: phonePlatform(),
     }),
     startTimer: () => {
       const start = Date.now();
@@ -473,28 +474,4 @@ export function remindersJson(recordJson: string, nowIso: string, deviceId: stri
   return JSON.stringify(phoneReminders(file, new Date(nowIso), undefined, firstSeenJson !== undefined));
 }
 
-
-export function medicationRecordsRulesJson(): string {
-  checkArgs('medicationRecordsRulesJson', arguments);
-  return JSON.stringify({ version: 1 });
-}
-
-export function medicationListJson(recordJson: string, nowIso: string, deviceId: string): string {
-  checkArgs('medicationListJson', arguments);
-  return medicationView(recordJson, nowIso, deviceId);
-}
-
-export function medicationReviewJson(recordJson: string, recordId: string, incomplete: boolean, nowIso: string, deviceId: string): string {
-  checkArgs('medicationReviewJson', arguments);
-  return medicationView(recordJson, nowIso, deviceId, { recordId, incomplete });
-}
-
-export async function medicationImportJson(recordsJson: string, recordJson: string, recordId: string, erase: string, nowIso: string, deviceId: string): Promise<string> {
-  checkArgs('medicationImportJson', arguments);
-  return medicationEdit({ records: recordsJson }, recordJson, recordId, erase, nowIso, deviceId);
-}
-
-export async function medicationReviewSaveJson(draftJson: string, incomplete: boolean, recordJson: string, recordId: string, erase: string, nowIso: string, deviceId: string): Promise<string> {
-  checkArgs('medicationReviewSaveJson', arguments);
-  return medicationEdit({ draft: draftJson, incomplete }, recordJson, recordId, erase, nowIso, deviceId);
-}
+export { medicationImportJson, medicationListJson, medicationRecordsRulesJson, medicationReviewJson, medicationReviewSaveJson } from './medication-doors';

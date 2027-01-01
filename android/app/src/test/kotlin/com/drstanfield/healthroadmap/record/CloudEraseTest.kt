@@ -22,11 +22,13 @@ class CloudEraseTest {
         val counted = EraseWatch.Counted(1, "first")
         val checking = EraseWatch.Checking(counted)
         val next = EraseWatch.Counted(2, "next")
-        val events = listOf(EraseLook.Begin, EraseLook.Refused, EraseLook.Shown(next))
+        val pending = EraseWatch.ChatPending(counted, next)
+        val events = listOf(EraseLook.Begin, EraseLook.Refused, EraseLook.ChatFailed(next), EraseLook.Shown(next))
         val rows = mapOf(
-            EraseWatch.Unseen to listOf(EraseWatch.Unseen, EraseWatch.Unseen, next),
-            counted to listOf(checking, counted, next),
-            checking to listOf(checking, counted, next),
+            EraseWatch.Unseen to listOf(EraseWatch.Unseen, EraseWatch.Unseen, EraseWatch.Unseen, next),
+            counted to listOf(checking, counted, counted, next),
+            checking to listOf(checking, counted, pending, next),
+            pending to listOf(pending, pending, pending, next),
         )
         for ((state, row) in rows) assertEquals(row, events.map { transition(state, it) })
     }
@@ -38,6 +40,15 @@ class CloudEraseTest {
                     cloudChatProblem = website.takeUnless { it == "erased" }, warning = "warning")
                 assertEquals("done/$chat/$website warning", answer.outcome(chat).words { it })
             }
+        }
+    }
+
+    @Test fun theEmailLineShowsOnlyWhenTheEmailsMayGoOn() {
+        for ((cancel, stopped, line) in listOf(
+            Triple(listOf("test-token"), true, ""), Triple(listOf("test-token"), false, " emailReminder"), Triple(null, false, ""),
+        )) {
+            val answer = CloudEraseAnswer(true, erased = true, cloudChatErased = true, cancel = cancel)
+            assertEquals("done/true/erased$line", answer.outcome(true, stopped).words { it })
         }
     }
 

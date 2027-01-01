@@ -20,6 +20,7 @@ import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.chat.UploadFile
 import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.cloud.canStartDrive
 import com.drstanfield.healthroadmap.cloud.NetworkReturn
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.CloudProviders
@@ -32,9 +33,11 @@ import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
+import com.drstanfield.healthroadmap.engineupdates.Swap
 import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import com.drstanfield.healthroadmap.engineupdates.checkSeconds
 import com.drstanfield.healthroadmap.engineupdates.planned
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.RecordReader
@@ -107,6 +110,7 @@ class RecordStore internal constructor(
     internal val promptRules: PromptRules? = null,
     private val market: Market = Market { null },
     inboxReader: (RecordStore.() -> InboxReader)? = null,
+    inboxEnabled: Boolean = com.drstanfield.healthroadmap.BuildConfig.INBOX_ENABLED,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -139,7 +143,6 @@ class RecordStore internal constructor(
 
     private lateinit var running: Running
 
-    /** The engine the last swap went back from. Only a later one, or the next launch, tries again. */
     private var refused = 0L
 
     private val scope = CoroutineScope(Dispatchers.IO)
@@ -161,8 +164,10 @@ class RecordStore internal constructor(
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
     private val cloud = providers?.let {
-        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, inboxReader?.invoke(this))
+        val reader = if (inboxEnabled) inboxReader?.invoke(this) else null
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, reader)
     }
+    internal val inbox = cloud?.takeIf { it.inbox != null }?.let { Inbox(this, scope, it, file.inbox) }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
@@ -203,7 +208,10 @@ class RecordStore internal constructor(
     }
 
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
-        if (question != null) cloud?.inbox?.send(InboxEvent.End)
+        if (question != null) {
+            cloud?.inbox?.send(InboxEvent.End)
+            inbox?.interrupt()
+        }
         return turn {
             val result = attempt {
                 if (eraser.state.value != Erase.Idle) return@attempt Disconnect.Failed
@@ -222,7 +230,9 @@ class RecordStore internal constructor(
         cloud?.inboxView(CloudRecordView(record.text, record.seen.erase, session))
     }
 
-    internal suspend fun beginSignIn(provider: String): String? = turn {
+    internal suspend fun beginSignIn(provider: String, seen: SignInState = SignInState.None): String? = turn {
+        val current = drive?.takeIf { it.provider == provider }?.state?.value
+        if (current != null && !current.canStartDrive(seen)) return@turn null
         val work = if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin(provider) } else null
         if (work == null) {
             drive?.takeIf { it.provider == provider && latestSync?.provider != provider }?.notKept()
@@ -235,13 +245,14 @@ class RecordStore internal constructor(
         turns.trySend { watched { attempt(work) } }
     }
 
-    internal suspend fun foreground(quiet: (SwapFacts) -> Boolean) {
+    internal suspend fun foreground(restart: (Job) -> Unit, quiet: (SwapFacts) -> Boolean) {
         val loop = updater ?: return
         val boot = attempt { updates()?.foreground() } ?: return
         loop.run(
             newer = { newer(boot) },
+            interval = { turn { if (::running.isInitialized) running.host.updateInterval else checkSeconds } },
             swap = { job ->
-                if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) withContext(NonCancellable) { swap(boot, loop, job, quiet) }
+                if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) swap(boot, loop, job, restart, quiet)
             },
         )
     }
@@ -249,32 +260,100 @@ class RecordStore internal constructor(
     internal suspend fun newer(boot: EngineBoot) =
         turn { ::running.isInitialized && attempt { boot.newer(maxOf(running.version, refused)) } != null }
 
-    internal suspend fun swap(boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: (SwapFacts) -> Boolean) = turn {
-        val ready = shown.value as? StoreState.Ready ?: return@turn
-        if (loop.state.value !is Update.Waiting || !ready.confirmed || running.awaitingFrame()) return@turn
-        if (file.firstRunUnderWay()) return@turn
-        val facts = SwapFacts(
-            connection = cloud?.snapshot,
-            linked = file.read(SyncFile.PROVIDER) != RecordResult.Absent,
+    internal suspend fun swap(
+        boot: EngineBoot, loop: UpdateLoop, job: Job, restart: (Job) -> Unit = {}, quiet: (SwapFacts) -> Boolean,
+    ) {
+        val ready = withContext(NonCancellable) { prepareSwap(boot, loop, job, quiet) } ?: return
+        val cover = loop.state.value as? Update.Restarting ?: return
+        try {
+            cover.drawn.await()
+            turn {
+                if (shown.value !== ready || loop.state.value !== cover) return@turn
+                val version = attempt { boot.newer(maxOf(refused, running.version)) } ?: return@turn
+                val facts = facts(ready) ?: return@turn
+                if (facts.decision() != Swap.Restart) return@turn
+                if (!withContext(Dispatchers.Main) { job.isActive && clear(facts, quiet) }) return@turn
+                val marked = file.markRestart(version)
+                withContext(Dispatchers.Main) {
+                    if (marked && !(job.isActive && clear(facts, quiet))) return@withContext
+                    refused = version
+                    if (marked) runCatching { restart(job) }
+                }
+            }
+        } finally {
+            loop.send(Update.Action.Finish)
+        }
+    }
+
+    private suspend fun prepareSwap(
+        boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: (SwapFacts) -> Boolean,
+    ): StoreState.Ready? = turn {
+        val waiting = loop.state.value as? Update.Waiting ?: return@turn null
+        val ready = shown.value as? StoreState.Ready ?: return@turn null
+        val facts = facts(ready) ?: return@turn null
+        when (facts.decision()) {
+            Swap.Wait -> return@turn null
+            Swap.InPlace -> {
+                inPlace(boot, loop, job, ready, facts, quiet)
+                return@turn null
+            }
+            Swap.Restart -> {
+                attempt { boot.newer(maxOf(refused, running.version)) } ?: return@turn null
+                if (!withContext(Dispatchers.Main) { job.isActive && clear(facts, quiet) }) return@turn null
+                loop.send(Update.Action.Freeze, cover = Update.Restarting(waiting))
+                ready
+            }
+        }
+    }
+
+    private fun facts(ready: StoreState.Ready): SwapFacts? = file.holding {
+        if (!ready.confirmed || running.awaitingFrame() || file.firstRunUnderWay()) return@holding null
+        val link = file.read(SyncFile.PROVIDER)
+        val linked = link != RecordResult.Absent
+        val session = cloud?.snapshot
+        val status = latestSync
+        val seen = ready.record.seen
+        if (linked) {
+            if (link !is RecordResult.Record || session == null || link.text != session.provider) return@holding null
+            if (session.session != ready.record.session || status?.provider != link.text) return@holding null
+        }
+        SwapFacts(
+            inbox = inbox?.atRest == false,
+            connection = session,
+            linked = linked,
+            status = status?.answer?.status,
+            counted = linked && runCatching { file.counted() }.getOrNull() == EraseWatch.Counted(seen.epoch, seen.erase),
+            attempt = linked && file.read(SyncFile.ATTEMPT) != RecordResult.Absent,
+            exported = file.exported(),
+            firstConnect = linked && file.read(SyncFile.FIRST_CONNECT) != RecordResult.Absent,
             pending = file.read(SyncFile.PENDING) != RecordResult.Absent,
             checking = file.checking(),
             chatErase = file.chatErasePending(),
         )
-        if (!facts.quiet()) return@turn
+    }
+
+    private fun clear(facts: SwapFacts, quiet: (SwapFacts) -> Boolean): Boolean {
+        val current = facts.copy(
+            inbox = inbox?.atRest == false,
+            erase = eraser.state.value,
+            signIns = signIns?.values.orEmpty().map { it.value },
+            originals = previews.map { it() },
+        )
+        return current.decision() != Swap.Wait && quiet(current)
+    }
+
+    private suspend fun inPlace(
+        boot: EngineBoot, loop: UpdateLoop, job: Job, ready: StoreState.Ready, facts: SwapFacts, quiet: (SwapFacts) -> Boolean,
+    ) {
         val old = running
-        val id = file.deviceId() ?: return@turn
-        if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return@turn
+        val id = file.deviceId() ?: return
+        if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return
         withContext(Dispatchers.Main) {
-            val current = facts.copy(
-                erase = eraser.state.value,
-                signIns = signIns?.values.orEmpty().map { it.value },
-                originals = previews.map { it() },
-            )
-            if (job.isActive && current.quiet() && quiet(current) && old.host.freeze()) {
+            if (job.isActive && clear(facts, quiet) && old.host.freeze()) {
                 loop.send(Update.Action.Freeze)
             }
         }
-        if (loop.state.value != Update.Frozen) return@turn
+        if (loop.state.value != Update.Frozen) return
         old.host.retire()
         loop.send(Update.Action.Retire)
         replaceHost(boot, old, ready.record, id, job)
@@ -359,10 +438,29 @@ class RecordStore internal constructor(
         uploadRecord(seen, at) != null && runCatching(write).isSuccess
     }
 
-    internal suspend fun withdrawUpload(write: () -> Unit) = turn { runCatching(write).isSuccess }
+    internal suspend fun withdrawUpload(write: () -> Unit): Boolean {
+        suspend fun withdraw() = turn { runCatching(write).isSuccess }
+        val active = inbox ?: return withdraw()
+        val result = CompletableDeferred<Boolean>()
+        active.off {
+            if (runCatching { file.inbox.oweOff() }.isFailure) false
+            else {
+                result.complete(withdraw())
+                true
+            }
+        }.invokeOnCompletion { result.complete(false) }
+        return result.await()
+    }
 
     internal suspend fun saveUpload(
         seen: Seen, state: String, at: Long = eraser.generation.value, originals: Map<String, UploadFile> = emptyMap(),
+    ): Pair<SaveResult, UploadSaveOutcome?> {
+        suspend fun write() = writeUpload(seen, state, at, originals)
+        return inbox?.save { write() } ?: write()
+    }
+
+    private suspend fun writeUpload(
+        seen: Seen, state: String, at: Long, originals: Map<String, UploadFile>,
     ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = change(onThrow = SaveResult.NotConfirmed) { record ->
@@ -690,8 +788,14 @@ class RecordStore internal constructor(
     }
 
     /** The app is back in front: the day may have changed, and a record that did not load may load now. */
-    suspend fun resume() {
-        enqueue { if (shown.value !is Closed) cloud?.visible() }
+    suspend fun resume(checkInbox: Boolean = true) {
+        enqueue {
+            if (shown.value !is Closed) {
+                val session = cloud?.session
+                cloud?.visible()
+                if (checkInbox && session != null) inbox?.run("auto")
+            }
+        }
         when (state.value) {
             is Closed -> inTurn {
                 if ((shown.value as? Closed)?.why == Why.DidNotLoad && cloud?.session != null) {
@@ -721,6 +825,7 @@ class RecordStore internal constructor(
         if (cloud == null && file.read(SyncFile.PROVIDER) != RecordResult.Absent) return send(DID_NOT_LOAD)
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
         val first = if (::running.isInitialized && running.host.active) null else {
+            if (updater != null) refused = maxOf(refused, file.restarted())
             val (selected, drawn) = openedEngine(id) ?: return send(DID_NOT_LOAD)
             running = selected
             if (::engine.isInitialized) engine.replace(running.host) else engine = EngineClient(running.host, id)
@@ -922,7 +1027,9 @@ class RecordStore internal constructor(
         val next = transition(shown.value, event)
         if (::running.isInitialized && (next is Closed || next == StoreState.NoRecord)) running.defer()
         if (event is Landed && next is StoreState.Ready && open != null && open?.text != next.record.text) changed(false)
+        val session = open?.session
         shown.value = next
+        if (session != open?.session) inbox?.reset()
     }
 
     internal fun awaitingFrame(health: Health) =

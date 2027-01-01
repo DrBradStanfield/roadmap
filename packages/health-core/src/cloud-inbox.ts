@@ -39,7 +39,7 @@ type File = z.infer<typeof file>;
 type Entry = z.infer<typeof entry>;
 type Review = Extract<Entry, { status: 'waiting' }>;
 export type Originals = Record<string, Original | false>;
-type Batch = { book: Stored; queue: readonly File[]; refused?: readonly File[]; sent: number; originals?: Originals };
+type Batch = { book: Stored; queue: readonly File[]; refused?: readonly File[] | undefined; sent: number; originals?: Originals | undefined };
 export type Consent = { account: string; erase: string };
 export type Live = { day?: string; account: string; record: RoadmapFile };
 
@@ -65,7 +65,7 @@ export type Action =
   | { type: 'refused'; limitedDay?: string; attempted?: true }
   | { type: 'results'; result: z.infer<typeof result> }
   | { type: 'restore'; stored: unknown }
-  | { type: 'page'; platform?: UploadPlatform; cursor?: string; files: readonly File[]; more: boolean }
+  | { type: 'page'; platform?: UploadPlatform; cursor?: string | undefined; files: readonly File[]; more: boolean }
   | { type: 'downloaded'; id: string; rev: string; sha256: string }
   | { type: 'uploading' | 'failed' | 'unreadable' | 'acknowledge' }
   | { type: 'switch' | 'open' | 'show' };

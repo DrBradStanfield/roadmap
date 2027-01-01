@@ -38,4 +38,13 @@ class EngineAssetsTest {
             assertEquals(row.bytes, row.accepted, result.isSuccess)
         }
     }
+
+    @Test fun onlyNumericEngineMinutesOverrideTheDefaultUS83AC12() = runBlocking {
+        for ((value, seconds) in listOf("undefined" to 300L, "'20'" to 300L, "20" to 1200L)) {
+            val source = appText("health-engine.js") + "\nHealthEngine.updateCheckMinutes = $value; void 0"
+            EngineHost.open(appText("engine-host.js"), source, EnginePorts()).use {
+                assertEquals(seconds, it.updateInterval)
+            }
+        }
+    }
 }

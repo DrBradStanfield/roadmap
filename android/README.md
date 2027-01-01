@@ -30,8 +30,8 @@ The sample has no sender. The app’s Dropbox port refuses tokens without a matc
 ## Signed engine updates
 
 `ENGINE_UPDATES` is false. When enabled, a reminder start can use a proven download and never checks.
-The resumed activity runs one `UpdateLoop` with the app’s release client. It checks every five minutes, failed attempts included.
-Pulling down on My health asks for a check early. A staged engine waits for the list to be quiet and the phone’s record to match.
+The resumed activity runs one `UpdateLoop` with the app’s release client. The engine sets the interval between checks, from five minutes to six hours. The default is five minutes. Failed attempts count too.
+Pulling down on My health asks for a check early. After 30 seconds the automatic swap rules apply again. A staged engine waits for the list to be quiet and the phone’s record to match.
 The store queue drains earlier saves. The old host freezes between calls and retires before the replacement opens the record.
 If that fails, the previous source loads again. The swap waits while a cloud is linked or another window is open.
 

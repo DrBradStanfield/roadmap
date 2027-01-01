@@ -9,8 +9,11 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engine.inboxAnswer
+import com.drstanfield.healthroadmap.upload.UploadFiles
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -41,6 +44,39 @@ class StoppedPortTest {
         assertEquals("what had landed went back", landed.sorted(), landed)
         assertTrue("$landed", landed.last() && landed.count { !it } > 15)
         return landed
+    }
+
+    /** US-83 AC44 */
+    @Test fun restartBetweenInboxWrites() = runBlocking<Unit> {
+        for (choice in 0..2) {
+            var step = 0
+            do {
+                place.reset()
+                val file = RecordFile(place.folder)
+                val text = StoreStage.sample
+                place.cloud.writeText(text)
+                assertEquals(RecordResult.Saved, file.create(text))
+                place.readAnswer.writeText(letterRead().inboxAnswer(UploadFiles.Pages(1, false)).toString())
+                val box = Dropbox(file, place.remote(), "StoppedSave")
+                assertEquals(Kept.YES, box.files.connect("dropbox", "made-up", false) {
+                    box.tokens.keep(SavedTokens("test-token-good", "test-refresh-good", Long.MAX_VALUE))
+                })
+                assertTrue(step < 100)
+                assertTrue(context.startStopped(step++, StoppedSave.INBOX, choice).await(60, TimeUnit.SECONDS))
+                val owed = file.inbox.owesOff()
+                val saved = "## Plan" in (file.read() as RecordResult.Record).text
+                withTimeout(30_000) { place.inbox(context, -1) }
+                val after = (file.read() as RecordResult.Record).text
+                if (owed || choice == 2 && place.finished.exists()) {
+                    assertEquals(kotlinx.serialization.json.JsonPrimitive(false),
+                        kotlinx.serialization.json.Json.parseToJsonElement(after).jsonObject["profile"]?.jsonObject?.get("inbox"))
+                    assertEquals(null, file.inbox.load())
+                }
+                if (saved || place.finished.exists() && choice == 0) assertTrue("## Plan" in after)
+                if (choice != 0) assertFalse("## Plan" in after)
+            } while (!place.finished.exists())
+            assertTrue(step > 3)
+        }
     }
 
     /** US-83 AC40 */

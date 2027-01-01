@@ -9,7 +9,7 @@ import { FDA_LINE } from '../../packages/health-core/src/us-product-cards';
 import { provider } from '../../packages/health-core/src/medication-record.fixtures';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEdit, newRecord } from './my-data';
-import { screenJson } from './entry';
+import { placeName, screenJson } from './entry';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const sample = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
@@ -28,6 +28,16 @@ const listOf = (text: string, ...more: unknown[]) => screenOf(text, ...more).myD
 const cardsOf = (rows: Row[]) => rows.flatMap((row) => [row.card, ...row.product?.inside.map((i) => i.card) ?? []]).filter((c): c is Card => !!c);
 
 describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)', () => {
+  it('US-83 AC5 tags only the Android shop links differently', () => {
+    const ios = JSON.stringify(listOf(sample, true));
+    placeName('phone');
+    try {
+      expect(JSON.stringify(listOf(sample, true))).toBe(ios.split('utm_medium=ios').join('utm_medium=android'));
+    } finally {
+      placeName('iPhone');
+    }
+  });
+
   it('gives a US adult the products, with the ios UTM tag, no Amazon link, the ownership line and the FDA line', () => {
     for (const args of [[true], [false, 'USA'], [undefined, 'USA']]) {
       const list = listOf(sample, ...args);

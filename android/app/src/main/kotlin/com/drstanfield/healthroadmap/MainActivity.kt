@@ -12,6 +12,12 @@ import com.drstanfield.healthroadmap.upload.LocalUploads
 import com.drstanfield.healthroadmap.upload.UploadSheet
 import com.drstanfield.healthroadmap.ui.restoreConsent
 import com.drstanfield.healthroadmap.ui.saveConsent
+import android.content.ComponentName
+import android.os.Process
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import kotlinx.coroutines.Job
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -83,6 +89,8 @@ import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
+import com.drstanfield.healthroadmap.ui.InboxSheets
+import com.drstanfield.healthroadmap.ui.LocalInbox
 import com.drstanfield.healthroadmap.ui.LocalPrompts
 import com.drstanfield.healthroadmap.ui.quietForPrompts
 import com.drstanfield.healthroadmap.ui.LocalTour
@@ -118,12 +126,14 @@ open class MainActivity : ComponentActivity() {
     internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
     private val listWatch = ListWatch()
-    internal val live: LiveModel by viewModels {
+    private val liveModel = viewModels<LiveModel> {
         viewModelFactory { initializer {
             val store = model.store
             LiveModel(checkNotNull(store.live), store.erasures, { store.eraser.generation.value }, store.eraser::accepts)
         } }
     }
+
+    internal val live by liveModel
 
     private fun sheet(ticket: Ticket): ActivityResultLauncher<Set<String>> {
         var registered: ActivityResultLauncher<Set<String>>? = null
@@ -187,7 +197,7 @@ open class MainActivity : ComponentActivity() {
             windows.add(this)
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    withContext(Dispatchers.IO) { model.store.foreground(this@MainActivity::quiet) }
+                    withContext(Dispatchers.IO) { model.store.foreground(this@MainActivity::restart, this@MainActivity::quiet) }
                 }
             }
         }
@@ -212,6 +222,13 @@ open class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun restart(job: Job) {
+        if (lifecycle.currentState != Lifecycle.State.RESUMED || !hasWindowFocus()) return
+        if (windows.singleOrNull() !== this || !job.isActive) return
+        startActivity(Intent.makeRestartActivityTask(ComponentName(this, MainActivity::class.java)))
+        Process.killProcess(Process.myPid())
+    }
+
     private fun quiet(store: SwapFacts): Boolean {
         if (windows.singleOrNull() !== this) return false
         val screen = model.state.value as? HealthState.Shown ?: return false
@@ -220,15 +237,16 @@ open class MainActivity : ComponentActivity() {
         if (!hasWindowFocus() || ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != false) return false
         if (firstRun.state != FirstRun.Done || tour != Tour.New && tour != Tour.Done) return false
         if (idle.words != null || aboutYou.state != AboutYou.Showing() || model.export.state != Export.Idle) return false
-        if (screenings.state != Screenings.Idle() || supplements.state != Supplements.Idle() || medicines.state != Medicines.Idle) return false
+        if (screenings.state != Screenings.Idle() || !supplements.idle || medicines.state != Medicines.Idle) return false
         val work = store.copy(
             pages = screen.pages,
             live = model.store.live?.let { live.state.value },
-            door = model.uploads?.door ?: Door.Outside,
+            door = (model.uploads ?: model.inboxEntry)?.door ?: Door.Outside,
             chat = if (BuildConfig.CHAT_ENABLED) model.chat.state.value else null,
             consent = if (BuildConfig.CHAT_ENABLED) model.consent.state.value else null,
         )
-        return listWatch.quiet(model.store.updater?.state?.value ?: return false, work)
+        val mode = model.store.updater?.state?.value ?: return false
+        return listWatch.quiet(mode.uncovered, work)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -242,7 +260,9 @@ open class MainActivity : ComponentActivity() {
 
     internal val dayChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action in calendarChanges) model.resume()
+            if (intent.action !in calendarChanges) return
+            model.resume(checkInbox = false)
+            if (liveModel.isInitialized() && live.state.value != LiveState.Away) live.refresh()
         }
     }
 
@@ -297,14 +317,15 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val tour by model.store.tour.collectAsState()
     val clear = firstRun.state == FirstRun.Done && erase == Erase.Idle &&
         aboutYou.state is AboutYou.Showing && values.state is Values.Idle && medicines.state == Medicines.Idle &&
-        screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
+        screenings.state == Screenings.Idle() && supplements.idle
     val quiet = clear && quietForPrompts(state.pages, model.sheet, tour, values.state, aboutYou.state) &&
         model.export.state == Export.Idle && (model.uploads?.door ?: Door.Outside) == Door.Outside
     val controls = if (clear && state.pages.isEmpty()) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
         observe()
         CompositionLocalProvider(
-            LocalPrompts provides model.store.takeIf { quiet },
+            LocalInbox provides model.inboxEntry,
+            LocalPrompts provides model.store.takeIf { quiet && model.store.inbox?.review == null && model.store.inbox?.view?.ask != true },
             LocalTour provides controls, LocalUpdates provides loop,
             LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {
@@ -328,9 +349,24 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
     SyncHost(model, firstRun.state) {
-        if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
-            ChatTabs(model.chat, model.consent, kept, health)
-        } else health(kept)
+        val tabs = BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle
+        if (tabs) ChatTabs(model.chat, model.consent, kept, health) else health(kept)
+        model.inboxEntry?.let {
+            val home = !tabs || model.chat.state.collectAsState().value.place == ChatPlace.Health
+            val settings = state.pages.lastOrNull() == Page.AboutYou
+            val ready = clear && quietForPrompts(emptyList(), model.sheet, tour, values.state, aboutYou.state) &&
+                model.export.state == Export.Idle
+            CompositionLocalProvider(LocalSaveableStateRegistry provides kept) {
+                InboxSheets(it, home && state is HealthState.Shown && (quiet || settings && ready), settings)
+            }
+        }
+    }
+    if (mode is Update.Restarting) {
+        val view = LocalView.current
+        Surface(Modifier.drawWithContent {
+            drawContent()
+            view.post { mode.drawn.complete(Unit) }
+        }) { Waiting() }
     }
 }
 

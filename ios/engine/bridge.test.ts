@@ -34,9 +34,9 @@ const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts', 'cloud-step.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts', 'medication-doors.ts', 'cloud-step.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts, typed-doors.ts or cloud-step.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts, typed-doors.ts, medication-doors.ts or cloud-step.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 

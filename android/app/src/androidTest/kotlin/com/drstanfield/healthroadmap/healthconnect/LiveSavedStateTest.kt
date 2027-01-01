@@ -72,4 +72,32 @@ class LiveSavedStateTest {
             mark.delete()
         }
     }
+
+    @Test fun calendarChangesReadAgainOnlyWhileShowingUS83AC22() {
+        val mark = File.createTempFile("live", null, context.cacheDir)
+        val intent = Intent(context, MainActivity::class.java).putExtra(MainActivity.SAMPLE, true)
+        try {
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    val factory = viewModelFactory {
+                        initializer { LiveModel(LiveAccess(mark, reader), emptyFlow(), { 0L }, { true }, Dispatchers.Unconfined, Dispatchers.Unconfined) }
+                    }
+                    val model = ViewModelProvider(activity, factory)[LiveModel::class.java]
+                    assertSame(model, activity.live)
+                    model.resume()
+                    for (action in listOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {
+                        val before = model.state.value
+                        activity.dayChanged.onReceive(activity, Intent(action))
+                        assertNotSame(before, model.state.value)
+                        assertTrue(model.state.value is LiveState.Showing)
+                    }
+                    model.leave()
+                    activity.dayChanged.onReceive(activity, Intent(Intent.ACTION_DATE_CHANGED))
+                    assertSame(LiveState.Away, model.state.value)
+                }
+            }
+        } finally {
+            mark.delete()
+        }
+    }
 }

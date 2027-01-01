@@ -178,6 +178,11 @@ export function measurementRefusalText({ metricType, reason, message }: Pick<Mea
 }
 export const EMPTY_ZIP_TEXT = 'No files we can read inside this ZIP.';
 
+export type PhonePlatform = 'ios' | 'android';
+const ANDROID_FAIL_TEXT = {
+  attestFailed: 'This phone could not prove the app is genuine, so nothing was sent. Please try again.',
+};
+
 export const PHONE_FAIL_TEXT = {
   // A 422 means the reader declined the file or stopped short.
   declined: 'The AI could not read this file.',
@@ -222,10 +227,11 @@ const PHONE_LINE: Partial<Record<FailReason, string>> = {
 // The person's own key read the file, so no server of ours failed.
 const OWN_KEY_LINE: Partial<Record<FailReason, string>> = { server: KEY_TEXT.unread, network: KEY_TEXT.unread };
 
-export function failLine(status: { reason: FailReason; detail?: FailDetail }, platform: UploadPlatform, reader?: UploadReader): string {
+export function failLine(status: { reason: FailReason; detail?: FailDetail }, platform: UploadPlatform, reader?: UploadReader, phone: PhonePlatform = 'ios'): string {
   const { detail, reason } = status;
   if (detail && 'message' in detail) return detail.message;
   if (detail && 'network' in detail) return PHONE_FAIL_TEXT.network[detail.network];
+  if (platform === 'phone' && phone === 'android' && reason === 'attestFailed') return ANDROID_FAIL_TEXT.attestFailed;
   if (detail) return `${PHONE_FAIL_TEXT.attestFailed} (App Attest ${detail.stage} ${detail.code})`;
   return (platform === 'phone' ? PHONE_LINE[reason] : reader === 'ownKey' ? OWN_KEY_LINE[reason] : undefined) ?? FAIL_TEXT[reason];
 }

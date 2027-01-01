@@ -69,6 +69,7 @@ internal class HeldFile(
     override val length: Long = file.length(),
     val scan: List<HeldFile> = emptyList(),
     private val failure: String = "bytesUnreadable",
+    private val sources: List<HeldFile> = emptyList(),
 ) : UploadFile, Unprinted() {
     override fun bytes(): InputStream {
         if (scan.isEmpty()) return stream()
@@ -95,6 +96,7 @@ internal class HeldFile(
 
     fun answer() = File(file.parentFile, "pages").deleteRecursively()
     fun forget() {
+        sources.forEach { it.forget() }
         scan.forEach { it.file.parentFile!!.deleteRecursively() }
         file.parentFile!!.deleteRecursively()
     }

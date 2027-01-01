@@ -6,6 +6,7 @@ import com.dokar.quickjs.binding.define
 import com.drstanfield.healthroadmap.bridge.DoorKind
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import com.drstanfield.healthroadmap.bridge.EngineDoor
+import com.drstanfield.healthroadmap.engineupdates.checkInterval
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import kotlinx.coroutines.CancellationException
@@ -35,6 +36,9 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     internal var inbox: InboxPort? = null
         private set
 
+    internal var updateInterval = checkInterval(null)
+        private set
+
     lateinit var version: String
         private set
 
@@ -53,10 +57,15 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
             else start(door, args, original) { result.complete(it) }
         }
 
-    internal suspend fun inboxRun(request: String): InboxDelivery? {
+    internal suspend fun inboxRun(request: String, stop: Boolean = false, current: () -> Boolean = { true }): InboxDelivery? {
         val port = inbox ?: return null
         return submit<InboxDelivery?>(null) { result ->
+            if (!current()) {
+                result.complete(null)
+                return@submit
+            }
             start(EngineDoor.INBOX_RUN_JSON, listOf(request)) { result.complete(port.deliver(it)) }
+            if (stop) port.hidden()
         }
     }
 
@@ -142,6 +151,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         quickJs.evaluate<Any?>(prelude, "engine-host.js")
         quickJs.evaluate<Any?>(engine, "health-engine.js")
         version = quickJs.evaluate("String(HealthEngine.engineVersion)")
+        val minutes = quickJs.evaluate<String>("typeof HealthEngine.updateCheckMinutes === 'number' ? String(HealthEngine.updateCheckMinutes) : ''")
+        updateInterval = checkInterval(minutes.toDoubleOrNull())
     }
 
     internal suspend fun verifyContract(expected: Long, schema: Int) = withContext(dispatcher) {
