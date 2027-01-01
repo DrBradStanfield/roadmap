@@ -40,9 +40,9 @@ const liver = path([0.085, 0.2], [
   { kind: 'cubic', first: [0.095, 0.385], second: [0.085, 0.29], to: [0.085, 0.2] },
 ]);
 
-const ductLine: Point[] = [[0.33, 0.29], [0.295, 0.36], [0.27, 0.43], [0.27, 0.538]];
-const returnLine: Point[] = [[0.8, 0.54], [0.8, 0.46], [0.775, 0.385], [0.7, 0.335], [0.6, 0.3], [0.5, 0.235]];
-const tubeLine = (points: Point[]) => path(points[0], curve(points), false);
+const ductLine: [Point, ...Point[]] = [[0.33, 0.29], [0.295, 0.36], [0.27, 0.43], [0.27, 0.538]];
+const returnLine: [Point, ...Point[]] = [[0.8, 0.54], [0.8, 0.46], [0.775, 0.385], [0.7, 0.335], [0.6, 0.3], [0.5, 0.235]];
+const tubeLine = (points: [Point, ...Point[]]) => path(points[0], curve(points), false);
 const gallbladder = path([0.385, 0.28], [
   { kind: 'cubic', first: [0.36, 0.31], second: [0.35, 0.375], to: [0.392, 0.38] },
   { kind: 'cubic', first: [0.44, 0.385], second: [0.44, 0.32], to: [0.425, 0.27] },
@@ -93,13 +93,16 @@ function bead({ home, rest, caught, passes }: typeof beads[number], i: number): 
   } else {
     legs.push({ from: 0.21 + i * 0.031, to: 0.34 + i * 0.031, at: back, frames: 28 });
     if (caught) {
-      const { s } = blobs[caught.blob], [along, off] = caught.off, at = inGel(s + along, off);
+      const blob = blobs[caught.blob];
+      if (!blob) throw new Error('Caught bead needs a gel position');
+      const { s } = blob, [along, off] = caught.off, at = inGel(s + along, off);
       const start = fine(0.522 + (4 - caught.blob) * 0.007);
       legs.push({ from: start, to: fine(start + 0.07), at: route(home, ...ductLine, at(0)) }, carried(at));
     } else {
       // Some still go round: the gel never holds them all.
       const n = beads.filter((b, k) => k < i && !b.caught).length, past = gut(0.57 - n * 0.075, 0.05);
       const last = [home, returnLine[3], returnLine[1], gut(0.7, 0.04)][n];
+      if (!last) throw new Error('Return route needs an endpoint');
       legs.push({ from: fine(0.64 + n * 0.025), to: fine(0.76 + n * 0.025), at: route(home, ...ductLine, gut(0.31, 0.035), past) },
         { from: fine(0.77 + n * 0.03), to: fine(0.95 + n * 0.015), frames: 24,
           at: n === 3 ? route(past, last) : route(past, gut(0.75, 0.05), ...returnLine.slice(0, [6, 3, 1][n]), last) });
@@ -159,8 +162,8 @@ const strand = (r: number, flip: number) => path(finePoint([-0.72 * r, flip * 0.
 
 const edge = { colour: 'edge', width: 0.005, round: true } as const;
 
-function flakeMove(i: number): NonNullable<Layer['transform']> {
-  const { s, y, turn } = flakes[i], to = finePoint([gelStart + s, upper - y]);
+function flakeMove({ s, y, turn }: typeof flakes[number]): NonNullable<Layer['transform']> {
+  const to = finePoint([gelStart + s, upper - y]);
   return { rotate: smooth([enters.from, turn - 90], [enters.to, turn]), translate: smooth<Point>([enters.from, finePoint([to[0] - 0.55, to[1]])], [enters.to, to]) };
 }
 function strands({ s, r }: typeof blobs[number], i: number): Layer {
@@ -197,15 +200,15 @@ export const solubleFibre: Scene = {
     { name: 'gel-ground', shapes: rounds(0), fill: 'groundBottom' },
     { name: 'gel', shapes: rounds(0), fill: 'tapeLight', opacity: 0.3 },
     ...blobs.map(strands),
-    ...flakes.map((_, i): Layer => ({
+    ...flakes.map((flake, i): Layer => ({
       name: 'flake-' + i, shapes: [flakePath],
       fill: { kind: 'linear', from: [0, -0.03], to: [0, 0.03], stops: [{ at: 0, colour: 'body' }, { at: 1, colour: 'edge' }] },
       stroke: { colour: 'landmark', width: 0.007, round: true }, opacity: smooth([0.55, 1], [0.62, 0]),
-      transform: flakeMove(i),
+      transform: flakeMove(flake),
     })),
-    ...flakes.map((_, i): Layer => ({
+    ...flakes.map((flake, i): Layer => ({
       name: 'flake-marks-' + i, shapes: flakeMarks, stroke: { colour: 'landmark', width: 0.005, round: true }, opacity: smooth([0.55, 0.7], [0.62, 0]),
-      transform: flakeMove(i),
+      transform: flakeMove(flake),
     })),
     ...beads.map(bead),
     ...ldl.map(particle),

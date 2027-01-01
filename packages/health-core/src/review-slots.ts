@@ -33,9 +33,8 @@ export type SlotPlace = 'saved' | 'free' | 'conflict' | 'duplicate' | 'hidden';
 export function placeReadings(readings: readonly SlotReading[], held: (slot: string) => Quantity | undefined): SlotPlacement[] {
   const claims = new Map<string, { rank: number; index: number; heldEqual: boolean }>();
   const places: SlotPlacement[] = new Array(readings.length);
-  const order = readings.map((_, i) => i).sort((i, j) => readings[i].rank - readings[j].rank || i - j);
-  for (const i of order) {
-    const r = readings[i];
+  const order = [...readings.entries()].sort(([i, a], [j, b]) => a.rank - b.rank || i - j);
+  for (const [i, r] of order) {
     const prev = held(r.slot);
     const equalHeld = !r.edited && !!prev && sameReading(r.quantity, prev);
     const winner = claims.get(r.slot);
@@ -43,7 +42,7 @@ export function placeReadings(readings: readonly SlotReading[], held: (slot: str
     if (!blocked && r.sent) claims.set(r.slot, { rank: r.rank, index: i, heldEqual: equalHeld });
     const w = winner && readings[winner.index];
     places[i] = equalHeld ? { place: 'saved' }
-      : blocked && w ? { place: !r.edited && !w.edited && sameReading(r.quantity, w.quantity) ? 'duplicate' : 'hidden', winner: winner!.index }
+      : blocked && winner && w ? { place: !r.edited && !w.edited && sameReading(r.quantity, w.quantity) ? 'duplicate' : 'hidden', winner: winner.index }
         : { place: prev ? 'conflict' : 'free' };
   }
   return places;

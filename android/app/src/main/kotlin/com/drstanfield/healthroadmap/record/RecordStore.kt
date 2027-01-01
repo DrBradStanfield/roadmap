@@ -130,6 +130,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     internal val uploads get() = engine
 
+    internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()
+
     internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
         it.session == seen.session && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
     }
@@ -151,8 +153,9 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
                 outcome = answer.valueOrNull()?.outcome
                 uploaded(answer, seen)
             }
-            if (saved != SaveResult.Saved || seen.session == null) return@change saved
-            if (attempt { cloud?.confirmUpload() } == true) saved else SaveResult.NotConfirmed
+            // The engine commits to the phone before flushing. Sync reports what Dropbox still owes.
+            if (saved == SaveResult.Saved && seen.session != null) attempt { cloud?.flushUpload() }
+            saved
         }
         // A merge during the flush can queue an erase behind the save turn.
         if (seen.session != null && result == SaveResult.Saved && !turn { uploadRecord(seen, at) != null }) {

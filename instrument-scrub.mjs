@@ -1066,7 +1066,7 @@ var NORMALISER_SPELLINGS = {
 };
 var unitPattern = (unit) => escapeRe(unit.toLowerCase()).replace(
   /×10[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\/µl|µ|m²|^u(?=\/)|^g(?=\/dl)/g,
-  (part) => NORMALISER_SPELLINGS[part.startsWith("×") ? "×10" : part]
+  (part) => String(NORMALISER_SPELLINGS[part.startsWith("×") ? "×10" : part])
 );
 var INCH_UNIT = '(?:in(?=\\s*(?:[^A-Za-z0-9\\s]|$))|")';
 var PLAIN_UNITS = SCRUB_UNITS.filter((u) => u !== "in" && u !== '"');
@@ -1093,7 +1093,7 @@ var VALUE_THEN_METRIC_RE = new RegExp(
 );
 var VALUE = "\\[value\\]";
 var NUMBER_END = "(?![\\da-z]|[.,]\\d)";
-var DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.split(" ")[0]]);
+var DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.replace(/ [\s\S]*$/, "")]);
 var DIGIT_NAMES = `(?:${alternation([...new Set(DIGIT_LED.filter((w) => /[a-z]/.test(w)))])})(?![a-z])`;
 var NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
 var GAP = `(?:(?!${VALUE})\\D)`;
@@ -1268,6 +1268,7 @@ function scrubSpanData(data, urlRule) {
   return out;
 }
 function originOf(url) {
+  if (url === void 0) return void 0;
   try {
     return new URL(url).origin;
   } catch {

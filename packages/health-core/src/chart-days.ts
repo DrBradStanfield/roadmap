@@ -25,8 +25,13 @@ function dayText(options: Intl.DateTimeFormatOptions) {
 export const shortDay = dayText({ month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 export const monthYearOfDay = dayText({ month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+function dayParts(day: string): [number, number, number] {
+  const [y, m, d] = day.split('-');
+  return [Number(y), Number(m), Number(d)];
+}
+
 const dayBefore = (day: string) => {
-  const [y, m, d] = day.split('-').map(Number);
+  const [y, m, d] = dayParts(day);
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 };
 
@@ -55,14 +60,14 @@ function dayOfMonth(year: number, month: number, day: number): string {
 }
 
 export function chartRangeStart(range: ChartRangeKey, last: string): string {
-  const [y, m, d] = last.split('-').map(Number);
+  const [y, m, d] = dayParts(last);
   if (range === 'W') return new Date(Date.UTC(y, m - 1, d - 6)).toISOString().slice(0, 10);
   return range === 'Y' ? dayOfMonth(y - 1, m, d) : dayOfMonth(y, m - (range === 'M' ? 1 : 6), d);
 }
 
 export function chartRangeOpening(days: readonly string[]): ChartRangeKey {
-  if (days.length === 0) return 'Y';
   const sorted = [...days].sort();
   const [first, last] = [sorted[0], sorted[sorted.length - 1]];
+  if (first === undefined || last === undefined) return 'Y';
   return CHART_RANGES.find(({ range }) => chartRangeStart(range, last) <= first)?.range ?? 'Y';
 }

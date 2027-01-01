@@ -109,6 +109,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   const followup = (r: ScreeningRule, method: string): FormField[] => {
     const [, statusKey, dateKey] = chainKeys(r);
     if (!opensFollowup(r, shown(r))) return [];
+    if (!statusKey || !dateKey) throw new Error('Follow-up needs status and date fields');
     const name = followupName(r.id, method);
     const status = str(statusKey);
     // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
@@ -254,8 +255,9 @@ export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop
 export function supplementNameCut(name: string): string {
   const points = Array.from(name);
   let end = Math.min(points.length, 100);
-  if (end < points.length && COMBINING_MARK.test(points[end])) {
-    while (end > 0 && COMBINING_MARK.test(points[end - 1])) end--;
+  const combining = (point: string | undefined) => point !== undefined && COMBINING_MARK.test(point);
+  if (combining(points[end])) {
+    while (end > 0 && combining(points[end - 1])) end--;
     end = Math.max(0, end - 1);
   }
   return points.slice(0, end).join('');

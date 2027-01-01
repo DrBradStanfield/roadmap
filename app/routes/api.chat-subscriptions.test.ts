@@ -5,14 +5,16 @@
  * customer. Nothing typed in the chat can name another customer.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { buildSystemBlocks, getChatCompletion } from '../lib/chat.server';
+import type { ChatCompletionResult } from '../lib/chat-completion-result.server';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
-const mocks = vi.hoisted(() => ({
-  auth: vi.fn(),
-  from: vi.fn(),
-  blocksOpts: [] as any[],
-  completionArgs: [] as any[],
-  completion: {} as any,
-}));
+type BlocksOpts = NonNullable<Parameters<typeof buildSystemBlocks>[1]>;
+type CompletionArgs = Parameters<typeof getChatCompletion>;
+const mocks = vi.hoisted(() => {
+  const completion: ChatCompletionResult = { content: '', usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }, isFallback: false };
+  return { auth: vi.fn(), from: vi.fn(), blocksOpts: [] as BlocksOpts[], completionArgs: [] as CompletionArgs[], completion };
+});
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn(), init: vi.fn(), close: vi.fn() }));
 vi.mock('../lib/route-helpers.server', async (original) => ({
   ...await original<typeof import('../lib/route-helpers.server')>(),
@@ -31,8 +33,8 @@ vi.mock('../lib/supabase-identity.server', async (o) => ({ ...await o<object>(),
 vi.mock('../lib/supabase-guest.server', async (o) => ({ ...await o<object>(), getOrCreateGuestSession: supa.getOrCreateGuestSession, GuestRateLimitError: supa.GuestRateLimitError }));
 vi.mock('../lib/supabase-client.server', async (o) => ({ ...await o<object>(), createUserClient: supa.createUserClient }));
 vi.mock('../lib/chat.server', async (original) => (await import('../lib/chat-server.test-helpers')).chatServerStub(await original<typeof import('../lib/chat.server')>(), {
-  buildSystemBlocks: (_ctx: string, opts: unknown) => { mocks.blocksOpts.push(opts); return []; },
-  getChatCompletion: async (...args: unknown[]) => { mocks.completionArgs.push(args); return { ...mocks.completion }; },
+  buildSystemBlocks: (_ctx: string, opts: BlocksOpts) => { mocks.blocksOpts.push(opts); return []; },
+  getChatCompletion: async (...args: CompletionArgs) => { mocks.completionArgs.push(args); return { ...mocks.completion }; },
 }));
 vi.mock('../lib/chat-router.server', async (original) => ({
   ...await original<typeof import('../lib/chat-router.server')>(),
@@ -60,9 +62,9 @@ beforeEach(() => {
   mocks.completion = { content: 'Press Confirm below to cancel it.', usage, isFallback: false, stopReason: 'tool_use', subscriptionProposal: { ref: 'S1', action: 'cancel', reason: null } };
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: '12345678-1234-4234-8234-123456789abc', customerId: '7001', admin: {} });
   mocks.from.mockReset().mockImplementation(() => {
-    const q: any = {};
-    for (const m of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert']) q[m] = () => q;
-    q.then = (resolve: any, reject: any) => Promise.resolve({ data: { id: '12345678-1234-4234-8234-123456789abc' }, error: null }).then(resolve, reject);
+    const q: FakeQuery = {};
+    for (const m of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert'] as const) q[m] = () => q;
+    q.then = (resolve, reject) => Promise.resolve({ data: { id: '12345678-1234-4234-8234-123456789abc' }, error: null }).then(resolve, reject);
     return q;
   });
   fetchMock = vi.fn().mockResolvedValue(Response.json(SUMMARY));
@@ -109,13 +111,13 @@ describe('US-59 AC6 — the chat turn', () => {
 
   it('Codex C2: a double-sent message is answered again, never replayed as text without its card', async () => {
     mocks.from.mockReset().mockImplementation((table: string) => {
-      const q: any = {};
-      for (const m of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert']) q[m] = () => q;
+      const q: FakeQuery = {};
+      for (const m of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert'] as const) q[m] = () => q;
       const history = [
         { role: 'user', content: 'Please cancel my MicroVitamin subscription', created_at: new Date().toISOString(), is_fallback: false },
         { role: 'assistant', content: 'Press Confirm below to cancel it.', created_at: new Date().toISOString(), is_fallback: false },
       ];
-      q.then = (resolve: any, reject: any) => Promise.resolve({ data: table === 'chat_messages' ? history : { id: 'x' }, error: null }).then(resolve, reject);
+      q.then = (resolve, reject) => Promise.resolve({ data: table === 'chat_messages' ? history : { id: 'x' }, error: null }).then(resolve, reject);
       return q;
     });
     const request = new Request('https://health-tool-app.fly.dev/api/chat?shop=microvitamin.myshopify.com&logged_in_customer_id=7001&timestamp=1&signature=abc', {

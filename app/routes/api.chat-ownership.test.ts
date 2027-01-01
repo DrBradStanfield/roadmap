@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 import * as Sentry from '@sentry/react-router';
 import { MAX_HISTORY_MESSAGES, MAX_HISTORY_TURN_CHARS } from '../../packages/health-core/src/chat-history';
 
@@ -73,14 +74,14 @@ beforeEach(() => {
   mocks.from.mockImplementation((table: string) => {
     const filters: Array<[string, unknown]> = [];
     let operation = 'select'; let payload: Record<string, unknown>; let oneRow = false;
-    const q: any = {};
-    for (const method of ['select', 'order', 'limit', 'range']) q[method] = () => q;
-    for (const method of ['single', 'maybeSingle']) q[method] = () => { oneRow = true; return q; };
+    const q: FakeQuery = {};
+    for (const method of ['select', 'order', 'limit', 'range'] as const) q[method] = () => q;
+    for (const method of ['single', 'maybeSingle'] as const) q[method] = () => { oneRow = true; return q; };
     q.eq = (key: string, value: unknown) => { filters.push([key, value]); return q; };
     q.insert = (row: Record<string, unknown>) => { operation = 'insert'; payload = row; return q; };
     q.update = () => { operation = 'update'; return q; };
     q.delete = () => { operation = 'delete'; return q; };
-    q.then = (resolve: any, reject: any) => Promise.resolve().then(() => {
+    q.then = (resolve, reject) => Promise.resolve().then(() => {
       queries.push({ table, operation, filters: [...filters] });
       if (operation !== 'select') {
         writes.push(table);

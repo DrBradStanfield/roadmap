@@ -8,7 +8,15 @@ const point = z.tuple([z.number(), z.number()]);
 const unit = z.number().check(z.gte(0), z.lte(1));
 const positive = z.number().check(z.positive());
 const colour = z.enum(Object.keys(palette) as Ink[]);
-const ordered = (items: { at: number }[]) => items.every(({ at }, i) => !i || at > items[i - 1].at);
+function increasing<T>(items: T[], value: (item: T) => number, previous?: number) {
+  for (const item of items) {
+    const current = value(item);
+    if (previous !== undefined && !(current > previous)) return false;
+    previous = current;
+  }
+  return true;
+}
+const ordered = (items: { at: number }[]) => increasing(items, item => item.at);
 
 function animated<T extends z.ZodMiniType>(value: T) {
   return z.union([value, z.strictObject({
@@ -62,7 +70,7 @@ const layer = z.strictObject({
   transform: z.optional(z.strictObject({ translate: location, rotate: degrees, scale: z.optional(animated(z.tuple([factor, factor]))) })),
 }).check(
   z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))),
-  z.refine(l => l.stroke?.trim === undefined || (l.shapes.length === 1 && (l.shapes[0].kind === 'path' || l.shapes[0].kind === 'line'))),
+  z.refine(l => l.stroke?.trim === undefined || (l.shapes.length === 1 && l.shapes.some(s => s.kind === 'path' || s.kind === 'line'))),
 );
 const phase = z.strictObject({ from: unit, to: unit }).check(z.refine(w => w.from < w.to));
 function named(value: unknown): string[] {
@@ -73,7 +81,7 @@ function named(value: unknown): string[] {
 const scene = z.strictObject({
   version: z.literal(1), aspect: z.number().check(z.gte(0.25), z.lte(4)),
   duration: z.number().check(z.gte(0.1), z.lte(30)),
-  segmentEnds: z.array(unit).check(z.minLength(1), z.maxLength(32), z.refine(a => a[a.length - 1] === 1 && a.every((v, i) => v > (i ? a[i - 1] : 0)))),
+  segmentEnds: z.array(unit).check(z.minLength(1), z.maxLength(32), z.refine(a => a[a.length - 1] === 1 && increasing(a, v => v, 0))),
   phases: z.optional(z.record(z.string().check(z.maxLength(40)), phase).check(z.refine(p => Object.keys(p).length <= 32))),
   layers: z.array(layer).check(z.minLength(1), z.maxLength(256), z.refine(a => new Set(a.map(l => l.name)).size === a.length)),
 }).check(z.refine(s => named(s.layers).every(name => Object.prototype.hasOwnProperty.call(s.phases ?? {}, name))));

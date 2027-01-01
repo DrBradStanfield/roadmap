@@ -64,9 +64,10 @@ export function buildMeasurementHistory(
     if (r.metricType === 'psa') [newestPsa, anchor] = [r, decides(r, birth) ? r : anchor];
   }
   // The last conclusive PSA may fall outside the cap. Keep a carried answer even when false.
-  if (newestPsa && raisedBeforeOf(newestPsa, birth, anchor, answers, newestPsa.raisedBefore)) out.psa.at(-1)!.raisedBefore = true;
-  for (const k of Object.keys(out)) {
-    if (out[k].length > cap) out[k] = out[k].slice(-cap);
+  const latest = out.psa?.at(-1);
+  if (latest && newestPsa && raisedBeforeOf(newestPsa, birth, anchor, answers, newestPsa.raisedBefore)) latest.raisedBefore = true;
+  for (const [k, readings] of Object.entries(out)) {
+    if (readings.length > cap) out[k] = readings.slice(-cap);
   }
   return out;
 }
