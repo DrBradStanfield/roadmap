@@ -12,6 +12,33 @@ import { describe, expect, it } from 'vitest';
 import { readCode } from '../../../tests/source-code.mjs';
 import { inlineRuns, stackedRows, type InlineRun } from './document-inline';
 
+// The original whole-pattern scan with the US-14 AC19 escape correction.
+const REFERENCE = /\\([!-/:-@[-`{-~])|`([^`]+)`|\[([^\]]+)\]\([^()\s]*\)|~~(?=\S)([\s\S]+?)(?<=\S)~~|(?<!\w)(_{1,3})(?=[^\s_])([\s\S]+?)(?<![\s_])\5(?!\w)|(\*{1,3})(?=[^\s*])([\s\S]+?)(?<![\s*\\])\7(?!\*)/g;
+
+function referenceRuns(text: string, style: Omit<InlineRun, 'text'> = {}): InlineRun[] {
+  const runs: InlineRun[] = [];
+  let at = 0;
+  const plain = (words: string) => { if (words) runs.push({ text: words, ...style }); };
+  for (const match of text.matchAll(REFERENCE)) {
+    plain(text.slice(at, match.index));
+    at = match.index + match[0].length;
+    const [, escaped, code, link, strike, low, lowWords, star, starWords] = match;
+    if (escaped) plain(escaped);
+    else if (code) runs.push({ text: code, ...style, code: true });
+    else if (link) runs.push(...referenceRuns(link, style));
+    else if (strike) runs.push(...referenceRuns(strike, { ...style, strike: true }));
+    else {
+      const marker = low ?? star;
+      const words = lowWords ?? starWords;
+      if (!marker || !words) throw new Error('Emphasis needs a marker and text');
+      const marks = marker.length;
+      runs.push(...referenceRuns(words, { ...style, ...(marks > 1 && { bold: true }), ...(marks !== 2 && { italic: true }) }));
+    }
+  }
+  plain(text.slice(at));
+  return runs;
+}
+
 const INLINE = [
   '', 'Plain words.', '**Patient:** Sample Person\n**Date:** 2026-01-15', 'See [the clinic](https://example.test/x) and **bold**',
   '*slanted* and _slanted_', '__bold__ then ***both***', '**bold with *slanted* inside**', '*slanted with **bold** inside*',
@@ -25,7 +52,7 @@ const TABLES = [
 
 /** Pieces that look alike are one, as the iPhone gives them. */
 const joined = (runs: InlineRun[]) => runs.reduce<InlineRun[]>((all, { text, ...style }) => {
-  const last = all.at(-1);
+  const last = all[all.length - 1];
   if (!last || JSON.stringify({ ...last, text: '' }) !== JSON.stringify({ text: '', ...style })) return [...all, { text, ...style }];
   return [...all.slice(0, -1), { ...last, text: last.text + text }];
 }, []);
@@ -39,6 +66,34 @@ const generate = () => ({
 const TABLE = join(__dirname, '__fixtures__/document-text-cases.json');
 
 describe('US-83 AC4: the words of a document', () => {
+  it('US-14 AC19 keeps escaped stars inside italics', () => {
+    const rows = JSON.parse(readFileSync(join(__dirname, '__fixtures__/document-escapes.json'), 'utf8')) as { text: string; runs: InlineRun[] }[];
+    for (const row of rows) expect(joined(inlineRuns(row.text))).toEqual(row.runs);
+  });
+
+  it('preserves every run on the table and seeded mixtures of marks', () => {
+    let seed = 8314;
+    const pieces = ['a', ' ', '\n', '*', '**', '***', '_', '__', '___', '~~', '~', '\\*', '\\', '`', '[', ']', '](x)', '[]()', '(', '9', '!', 'é'];
+    const pick = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return pieces[seed % pieces.length];
+    };
+    for (const text of INLINE) expect(inlineRuns(text)).toEqual(referenceRuns(text));
+    for (let i = 0; i < 2000; i++) {
+      const text = Array.from({ length: i % 64 }, pick).join('');
+      expect(inlineRuns(text), text).toEqual(referenceRuns(text));
+    }
+  });
+
+  it('searches once per unclosed marker, including nested opening brackets', () => {
+    for (const size of [1, 256, 1024]) {
+      const text = '*a **b ***c _d __e ___f ~~g [h '.repeat(size);
+      let searches = 0;
+      expect(inlineRuns(text, {}, () => searches++)).toEqual([{ text }]);
+      expect(searches).toBe(8);
+    }
+  });
+
   it('equals the committed table', async () => {
     await expect(`${JSON.stringify(generate(), null, 1)}\n`).toMatchFileSnapshot('./__fixtures__/document-text-cases.json');
   });

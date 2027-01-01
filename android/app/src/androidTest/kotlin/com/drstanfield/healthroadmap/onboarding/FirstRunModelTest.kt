@@ -14,6 +14,7 @@ import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.rows
@@ -79,6 +80,22 @@ class FirstRunModelTest {
     private fun waitForDismissal() {
         waitUntil("the result is still open") { run.model.state == FirstRun.WaitingForIdle }
         run.store.seenIt()
+        waitsForFirstQuestion()
+    }
+
+    @Test fun dismissalWaitsForTheRecordToReopenUS54AC7() = runBlocking {
+        finish()
+        assertEquals(Erase.Finished(EraseOutcome.Deleted), run.store.erases())
+        waitUntil("the result is open") { run.model.state == FirstRun.WaitingForIdle }
+        val seen = run.store.opened().seen
+        run.stage.disk.readFails = true
+        run.store.save(EngineEdit.Units(if (seen.units == "si") "conventional" else "si"), seen)
+        assertTrue(run.store.state.value is StoreState.Closed)
+        run.store.seenIt()
+        waitUntil("dismissed") { run.model.state != FirstRun.WaitingForIdle }
+        assertEquals(FirstRun.Deciding, onMain { run.model.state })
+        run.stage.disk.readFails = false
+        run.store.resume()
         waitsForFirstQuestion()
     }
 

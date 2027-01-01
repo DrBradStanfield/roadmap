@@ -2240,6 +2240,19 @@ class DropboxStoreTest {
         assertEquals(SaveResult.NotConfirmed, phone.store.save(EngineEdit.Units(unit), seen))
     }
 
+    @Test fun anUnreadableEraseCountCancelsTheAlarmUS83AC9() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        assertEquals("replace", phone.alarms.last())
+        assertTrue(phone.box.file.keep(SyncFile.COUNTED, "?"))
+        phone.alarms.clear()
+        phone.store.remind()
+        assertEquals(listOf("cancel"), phone.alarms)
+        assertEquals(ReminderMode.On(epoch), checkNotNull(phone.store.reminders).view.value.mode)
+    }
+
     @Test fun onlyAReadOrDisconnectResumesCloudRemindersUS83AC9() = runBlocking {
         val phone = Phone().apply { connect() }
         val store = phone.store
