@@ -44,13 +44,13 @@ function marked() {
 }
 
 /** Wrap the adapter's private `replace` so the test sees the exact bytes it wrote. */
-function recordReplace(adapter: object): { text: string } {
+function recordReplace(adapter: FileAdapter): { text: string } {
   const seen = { text: '' };
-  const original = (adapter as any).replace.bind(adapter);
-  vi.spyOn(adapter as any, 'replace').mockImplementation((...args: unknown[]) => {
-    seen.text = args[0] as string;
+  const original = adapter['replace'].bind(adapter);
+  adapter['replace'] = (...args) => {
+    seen.text = args[0];
     return original(...args);
-  });
+  };
   return seen;
 }
 
@@ -71,9 +71,9 @@ describe('lead T1 — cleanup after a landed replace', () => {
     const adapter = new FileAdapter(path);
     const wrote = recordReplace(adapter);
     const fault = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
-    vi.spyOn(adapter as any, 'pruneErased').mockImplementation(() => {
+    adapter['pruneErased'] = () => {
       throw fault;
-    });
+    };
     try {
       const saved = await recordSync(adapter, CTX.deviceId, NOW).save(marked());
       expect(saved.warning).toBe(
@@ -220,8 +220,8 @@ describe('US-31 AC8a — nothing fails after the rename', () => {
     try {
       const { Isolated, isolatedSync } = await tempRemovalThrows();
       const adapter = new Isolated(path);
-      const temp = (adapter as any).tempPath();
-      vi.spyOn(adapter as any, 'tempPath').mockReturnValue(temp);
+      const temp = adapter['tempPath']();
+      adapter['tempPath'] = () => temp;
       fs.symlinkSync(join(dir, 'elsewhere.txt'), temp);
       const error = await failureOf(isolatedSync(adapter, CTX.deviceId, NOW).save(marked()));
       expect((error as Error).message).toBe(`Cannot write ${ROADMAP_FILE_NAME}`);
@@ -246,8 +246,8 @@ describe('lead T1 — the backup trim runs after the replace', () => {
     const adapter = new FileAdapter(path);
     // A symlink planted at the temp name makes the real `create` refuse it,
     // so replace fails through its own code path.
-    const temp = (adapter as any).tempPath();
-    vi.spyOn(adapter as any, 'tempPath').mockReturnValue(temp);
+    const temp = adapter['tempPath']();
+    adapter['tempPath'] = () => temp;
     fs.symlinkSync(join(dir, 'elsewhere.txt'), temp);
     try {
       const error = await failureOf(recordSync(adapter, CTX.deviceId, NOW).save(createEmptyFile(CTX)));

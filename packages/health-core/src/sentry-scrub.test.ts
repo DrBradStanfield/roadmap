@@ -201,7 +201,7 @@ describe('scrubSensitiveData', () => {
           body: { profile: { firstName: 'John' }, url: '/api/measurements' },
         },
       };
-      const result = scrubSensitiveData(input) as any;
+      const result = scrubSensitiveData(input) as { request: { body: { profile: { firstName: unknown }; url: unknown } } };
       expect(result.request.body.profile.firstName).toBe('[Filtered]');
       expect(result.request.body.url).toBe('/api/measurements');
     });
@@ -213,7 +213,7 @@ describe('scrubSensitiveData', () => {
           { metricType: 'ldl', recordedAt: '2025-01-02' },
         ],
       };
-      const result = scrubSensitiveData(input) as any;
+      const result = scrubSensitiveData(input) as { data: Array<{ metricType: unknown; recordedAt: unknown }> };
       expect(result.data[0].metricType).toBe('[Filtered]');
       // Filtered since US-09 AC7c: the day a value was taken dates the result.
       expect(result.data[0].recordedAt).toBe('[Filtered]');
@@ -229,7 +229,7 @@ describe('scrubSensitiveData', () => {
           doseUnit: 'mg',
         },
       };
-      const result = scrubSensitiveData(body) as any;
+      const result = scrubSensitiveData(body) as { medication: unknown };
       // "medication" matches substring pattern → entire value replaced
       expect(result.medication).toBe('[Filtered]');
     });
@@ -239,7 +239,7 @@ describe('scrubSensitiveData', () => {
         userId: '550e8400-e29b-41d4-a716-446655440000',
         componentStack: '<HealthTool> in div',
       };
-      const result = scrubSensitiveData(extra) as any;
+      const result = scrubSensitiveData(extra) as { userId: unknown; componentStack: unknown };
       expect(result.userId).toBe('[Filtered]');
       expect(result.componentStack).toBe('<HealthTool> in div');
     });
@@ -266,8 +266,8 @@ describe('scrubSensitiveData', () => {
     });
 
     it('respects max depth', () => {
-      const deep: any = { a: { b: { c: { d: { e: { f: 'deep' } } } } } };
-      const result = scrubSensitiveData(deep, 3) as any;
+      const deep = { a: { b: { c: { d: { e: { f: 'deep' } } } } } };
+      const result = scrubSensitiveData(deep, 3) as { a: { b: { c: unknown } } };
       expect(result.a.b.c).toBe('[Filtered]');
     });
   });
