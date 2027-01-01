@@ -40,7 +40,7 @@ class MoveTestSheetTest : ValuePages("move-test") {
         }
         if (clash) {
             run.sheet("ldl")
-            run.type(OTHER)
+            run.type("%.1f".format(Locale.US, page.history.rows.first { it.day == from && it.id in offer.rowIds }.value.toDouble() * 0.9))
             run.day(to.toString())
             run.save()
             assertTrue(run.isClosed)
@@ -104,6 +104,4 @@ class MoveTestSheetTest : ValuePages("move-test") {
             assertTrue(before == run.text)
         }
     }
-
-    private companion object { const val OTHER = "97" }
 }
