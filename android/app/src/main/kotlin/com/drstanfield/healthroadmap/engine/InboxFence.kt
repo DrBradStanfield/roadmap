@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.engine
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -18,25 +20,15 @@ internal sealed interface InboxPermit {
 }
 
 internal sealed interface InboxEvent {
-    class Open(val scope: InboxScope) : InboxEvent
-    class Agree(val scope: InboxScope) : InboxEvent
-    data object Unanswered : InboxEvent
-    data object Off : InboxEvent
+    class View(val scope: InboxScope, val setting: JsonElement?) : InboxEvent
     data object End : InboxEvent
 }
 
 internal fun transition(state: InboxPermit, event: InboxEvent): InboxPermit = when (event) {
-    is InboxEvent.Open -> InboxPermit.Listing(event.scope)
-    is InboxEvent.Agree -> when (state) {
-        is InboxPermit.Off -> if (state.scope == event.scope) InboxPermit.Reading(event.scope) else state
-        is InboxPermit.Listing -> if (state.scope == event.scope) InboxPermit.Reading(event.scope) else state
-        else -> state
-    }
-    InboxEvent.Unanswered -> if (state is InboxPermit.Reading) InboxPermit.Listing(state.scope) else state
-    InboxEvent.Off -> when (state) {
-        is InboxPermit.Listing -> InboxPermit.Off(state.scope)
-        is InboxPermit.Reading -> InboxPermit.Off(state.scope)
-        else -> state
+    is InboxEvent.View -> when (event.setting) {
+        JsonPrimitive(true) -> if (state is InboxPermit.Reading && state.scope == event.scope) state else InboxPermit.Reading(event.scope)
+        null, JsonNull -> if (state is InboxPermit.Listing && state.scope == event.scope) state else InboxPermit.Listing(event.scope)
+        else -> if (state is InboxPermit.Off && state.scope == event.scope) state else InboxPermit.Off(event.scope)
     }
     InboxEvent.End -> InboxPermit.Closed
 }
@@ -75,13 +67,19 @@ internal interface InboxCloud {
     val inboxSetup: InboxSetup? get() = null
 }
 
-internal class InboxFence(private val current: () -> InboxScope?) {
+internal class InboxFence(
+    private val counted: () -> InboxScope?,
+    private val current: () -> InboxScope?,
+) {
+    constructor(current: () -> InboxScope?) : this(current, current)
+
     private var permit: InboxPermit = InboxPermit.Closed
     private val cursors = mutableSetOf<String>()
 
     @Synchronized fun send(event: InboxEvent) {
+        if (event is InboxEvent.View && event.scope != counted()) return
         val next = transition(permit, event)
-        if (next !== permit && event !is InboxEvent.Agree) cursors.clear()
+        if (next !== permit) cursors.clear()
         permit = next
     }
 

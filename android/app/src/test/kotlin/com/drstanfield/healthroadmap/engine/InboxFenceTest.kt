@@ -5,6 +5,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -17,7 +19,7 @@ import org.junit.Test
 class InboxFenceTest {
     private val first = InboxScope(1, "first", 0, "before")
     private var current: InboxScope? = first
-    private val fence = InboxFence { current }.apply { send(InboxEvent.Open(first)) }
+    private val fence = InboxFence { current }.apply { send(InboxEvent.View(first, null)) }
     private val api = "https://api.dropboxapi.com/2/files/"
     private val download = "https://content.dropboxapi.com/2/files/download"
     private val headers = mapOf("Authorization" to "Bearer native-token:dropbox")
@@ -27,23 +29,36 @@ class InboxFenceTest {
     private fun post(route: String, body: String?) =
         EngineHttp.check("POST", api + route, headers, body?.encodeToByteArray(), fence)
 
-    @Test fun onlyAnOpenScopeCanAgree() {
-        val closed = InboxPermit.Closed
-        val listing = InboxPermit.Listing(first)
-        val off = InboxPermit.Off(first)
-        val reading = InboxPermit.Reading(first)
-        for (state in listOf(closed, off, listing, reading)) {
-            assertSame(closed, transition(state, InboxEvent.End))
-            assertSame(state, transition(state, InboxEvent.Agree(first.copy(session = 2))))
-            val opened = transition(state, InboxEvent.Open(first)) as InboxPermit.Listing
-            assertEquals(first, opened.scope)
-            val result = transition(state, InboxEvent.Agree(first))
-            val unanswered = transition(state, InboxEvent.Unanswered)
-            if (state === reading) assertEquals(first, (unanswered as InboxPermit.Listing).scope) else assertSame(state, unanswered)
-            val stopped = transition(state, InboxEvent.Off)
-            if (state === closed) assertSame(closed, stopped) else assertEquals(first, (stopped as InboxPermit.Off).scope)
-            if (state === listing || state === off) assertEquals(first, (result as InboxPermit.Reading).scope)
-            else assertSame(state, result)
+    /** US-83 AC42 */
+    @Test fun enginePublishesViewsAcrossThreads() {
+        assertTrue(java.lang.reflect.Modifier.isVolatile(InboxPort::class.java.getDeclaredField("view").modifiers))
+    }
+
+    @Test fun aCurrentRecordSetsPermissionFromEveryState() {
+        val next = first.copy(generation = 1, erase = "after")
+        for (state in listOf(InboxPermit.Closed, InboxPermit.Off(first), InboxPermit.Listing(first), InboxPermit.Reading(first))) {
+            assertSame(InboxPermit.Closed, transition(state, InboxEvent.End))
+            for (absent in listOf(null, JsonNull)) {
+                assertEquals(next, (transition(state, InboxEvent.View(next, absent)) as InboxPermit.Listing).scope)
+            }
+            for (off in listOf(JsonPrimitive(false), JsonPrimitive("true"))) {
+                assertEquals(next, (transition(state, InboxEvent.View(next, off)) as InboxPermit.Off).scope)
+            }
+            val agreed = InboxEvent.View(next, JsonPrimitive(true))
+            val reading = transition(state, agreed) as InboxPermit.Reading
+            assertEquals(next, reading.scope)
+            assertSame(reading, transition(reading, agreed))
+        }
+    }
+
+    @Test fun aStaleYesCannotAuthorizeALaterScope() {
+        for (other in listOf(first.copy(account = "other"), first.copy(session = 2),
+            first.copy(generation = 1), first.copy(erase = "after"))) {
+            current = first
+            fence.send(InboxEvent.View(first, JsonPrimitive(false)))
+            fence.send(InboxEvent.View(other, JsonPrimitive(true)))
+            current = other
+            assertNull(fence.ticket(true))
         }
     }
 
@@ -87,7 +102,7 @@ class InboxFenceTest {
         assertNull(post("list_folder/continue", """{"cursor":"page-2","path":""}"""))
         val second = first.copy(session = 2)
         current = second
-        fence.send(InboxEvent.Open(second))
+        fence.send(InboxEvent.View(second, null))
         ticket.keep(next.encodeToByteArray())
         assertNull(post("list_folder/continue", next))
     }
@@ -95,7 +110,7 @@ class InboxFenceTest {
     private fun args(path: String) = headers + ("Dropbox-API-Arg" to """{"path":"$path"}""")
 
     @Test fun theSenderKeepsOrdinaryPathsSeparate() {
-        fence.send(InboxEvent.Agree(first))
+        fence.send(InboxEvent.View(first, JsonPrimitive(true)))
         for (path in listOf("/record", "/other", "/Inbox/file", "id:", "rev:../file", "id:abc", "rev:123")) {
             val raw = HttpRequest("POST", download, args(path).mapKeys { it.key.lowercase() }, null)
             assertEquals(path, path == "/record", raw.allowedDownload { it == "/record" })
@@ -109,9 +124,9 @@ class InboxFenceTest {
         assertFalse(BuildConfig.INBOX_ENABLED)
         for (ref in listOf("id:abc", "rev:123")) {
             assertNull(EngineHttp.check("POST", download, args(ref), null))
-            fence.send(InboxEvent.Open(first))
+            fence.send(InboxEvent.View(first, null))
             assertNull(EngineHttp.check("POST", download, args(ref), null, fence))
-            fence.send(InboxEvent.Agree(first))
+            fence.send(InboxEvent.View(first, JsonPrimitive(true)))
             val ticket = checkNotNull(EngineHttp.check("POST", download, args(ref), null, fence)?.ticket)
             assertTrue(ticket.live())
             for (other in listOf(null, first.copy(account = "other"), first.copy(session = 2),
@@ -120,10 +135,10 @@ class InboxFenceTest {
                 assertFalse(ticket.live())
             }
             current = first
-            fence.send(InboxEvent.Off)
+            fence.send(InboxEvent.View(first, JsonPrimitive(false)))
             assertFalse(ticket.live())
             assertNull(post("list_folder", list))
-            fence.send(InboxEvent.Agree(first))
+            fence.send(InboxEvent.View(first, JsonPrimitive(true)))
             assertFalse(ticket.live())
             assertNotNull(fence.ticket(download = true))
             fence.send(InboxEvent.End)
@@ -134,7 +149,7 @@ class InboxFenceTest {
     @Test fun aDifferentAccountAfterTheTokenStopsDispatch() = runBlocking {
         for (url in listOf(api + "list_folder", download)) for (change in listOf(false, true)) {
             current = first
-            fence.send(InboxEvent.Agree(first))
+            fence.send(InboxEvent.View(first, JsonPrimitive(true)))
             val cloud = object : CloudPort, InboxCloud {
                 override val inbox = fence
                 override fun notify(event: String, payload: String, session: Int) = Unit

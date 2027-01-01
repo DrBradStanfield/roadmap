@@ -49,7 +49,7 @@ export class InboxController {
   }
 
   refreshed = () => this.draw();
-  auto = () => this.run('open', true);
+  auto = () => this.io.platform === 'phone' && this.source.setting() === false ? Promise.resolve() : this.run('open', true);
 
   /** The connection went. The list stays for the next one. */
   forget = () => {

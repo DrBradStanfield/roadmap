@@ -52,7 +52,7 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val release by lazy { EngineDownloader.forApp(app) }
     val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
     val reader: (RecordStore.() -> InboxReader)? = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) {
-        { InboxRead(app, file.inbox.cache, { uploads }, { checkNotNull(open).seen.units }) }
+        { InboxRead(app, file.inbox.cache, { uploads }, { open?.seen?.units }) }
     } else null
     return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, inboxReader = reader) {
         EngineHost.open(app.assets, it)

@@ -65,7 +65,6 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -156,14 +155,23 @@ class RecordStore internal constructor(
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
 
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
-        cloud?.inbox?.send(InboxEvent.End)
+        if (question != null) cloud?.inbox?.send(InboxEvent.End)
         return turn {
-            if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
-            attempt { cloud?.disconnect(question) {
-                val copy = draw(it, emptyMap()) as? Landed
-                copy != null && retryCleanup(copy.record) == Cleanup.Done
-            } } ?: Disconnect.Failed
+            val result = attempt {
+                if (eraser.state.value != Erase.Idle) return@attempt Disconnect.Failed
+                cloud?.disconnect(question) {
+                    val copy = draw(it, emptyMap()) as? Landed
+                    copy != null && retryCleanup(copy.record) == Cleanup.Done
+                }
+            } ?: Disconnect.Failed
+            if (question != null && result != Disconnect.Done && result != Disconnect.NothingCopied) refreshInbox(open)
+            result
         }
+    }
+
+    private fun refreshInbox(record: OpenRecord?) {
+        val session = record?.session ?: return
+        cloud?.inboxView(CloudRecordView(record.text, record.seen.erase, session))
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
@@ -249,11 +257,7 @@ class RecordStore internal constructor(
         }
     }
 
-    internal fun hidden() {
-        if (cloud?.inbox != null && cloud.session != null) {
-            scope.launch(start = CoroutineStart.UNDISPATCHED) { cloud.hidden() }
-        } else enqueue { cloud?.hidden() }
-    }
+    internal fun hidden() = enqueue { cloud?.hidden() }
 
     init {
         scope.launch {
@@ -550,6 +554,7 @@ class RecordStore internal constructor(
                 send(DID_NOT_LOAD)
             }
             if (outcome is CloudErase.Landed) attempt { keepUnits(before.seen.units) }
+            else if (outcome != CloudErase.Unknown) refreshInbox(open)
             return@turn EraseEvent.Ended(outcome)
         }
         if (cloud != null && attempt { cloud.prepareLocalChange() } != true) {
@@ -695,6 +700,7 @@ class RecordStore internal constructor(
         val choices = if (last != null && count.epoch > last.epoch) emptyMap() else open?.choices.orEmpty()
         send(if (shown.value == StoreState.NoRecord) CreateBegan else SaveBegan)
         val cleanup = attempt { follow.shown(view.record, count, chat) } ?: Cleanup.Unconfirmed
+        if (cleanup == Cleanup.Done && last != count) cloud?.inboxView(view)
         val drawn = attempt { draw(view.record, choices) } ?: DID_NOT_LOAD
         send(if (drawn is Landed) drawn.copy(confirmed = true) else drawn)
         return cleanup

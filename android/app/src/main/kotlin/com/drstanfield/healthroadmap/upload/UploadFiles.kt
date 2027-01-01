@@ -14,7 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
-internal class ReadFailure(val reason: String) : Exception()
+internal open class ReadFailure(val reason: String) : Exception()
 
 internal inline fun <T> reading(reason: String = "unreadable", read: () -> T): T = try {
     read()

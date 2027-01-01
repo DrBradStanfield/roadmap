@@ -127,3 +127,18 @@ it('US-82 AC14 Agree pressed while a check runs waits its turn', async () => {
   expect(d.io.live()!.record.profile.inbox).toBe(true);
   expect(c.view.ask).toBe(false);
 });
+
+it('US-83 AC42 leaves Dropbox alone on an automatic phone check while off and asks on open', async () => {
+  const d = device();
+  d.io.platform = 'phone';
+  const refresh = vi.fn(async () => true);
+  const c = new InboxController(d.io, {
+    connected: () => true, setting: () => d.record.profile.inbox, identify: async () => d.account, refresh,
+  });
+  await c.end('off');
+  await c.auto();
+  expect(refresh).not.toHaveBeenCalled();
+  await c.run('open');
+  expect(c.view.ask).toBe(true);
+  expect(d.trace).not.toContain('list');
+});
