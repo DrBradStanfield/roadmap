@@ -237,7 +237,7 @@ open class MainActivity : ComponentActivity() {
         if (!hasWindowFocus() || ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != false) return false
         if (firstRun.state != FirstRun.Done || tour != Tour.New && tour != Tour.Done) return false
         if (idle.words != null || aboutYou.state != AboutYou.Showing() || model.export.state != Export.Idle) return false
-        if (screenings.state != Screenings.Idle() || supplements.state != Supplements.Idle() || medicines.state != Medicines.Idle) return false
+        if (screenings.state != Screenings.Idle() || !supplements.idle || medicines.state != Medicines.Idle) return false
         val work = store.copy(
             pages = screen.pages,
             live = model.store.live?.let { live.state.value },
@@ -317,7 +317,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val tour by model.store.tour.collectAsState()
     val clear = firstRun.state == FirstRun.Done && erase == Erase.Idle &&
         aboutYou.state is AboutYou.Showing && values.state is Values.Idle && medicines.state == Medicines.Idle &&
-        screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
+        screenings.state == Screenings.Idle() && supplements.idle
     val quiet = clear && quietForPrompts(state.pages, model.sheet, tour, values.state, aboutYou.state) &&
         model.export.state == Export.Idle && (model.uploads?.door ?: Door.Outside) == Door.Outside
     val controls = if (clear && state.pages.isEmpty()) TourControls(tour, model.store::tip) else LocalTour.current

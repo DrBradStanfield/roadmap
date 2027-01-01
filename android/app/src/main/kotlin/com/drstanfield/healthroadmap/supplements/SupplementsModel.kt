@@ -27,6 +27,9 @@ class SupplementsModel(private val store: RecordStore) : ViewModel() {
 
     private val brands = mutableStateMapOf<String, Brand>()
 
+    /** No sheet, question or save, and no brand half typed. */
+    internal val idle get() = state == Supplements.Idle() && brands.isEmpty()
+
     init {
         viewModelScope.launch { store.erasures.collect { send(SupplementsEvent.Erased) } }
     }
