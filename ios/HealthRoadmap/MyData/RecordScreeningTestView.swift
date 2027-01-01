@@ -47,7 +47,7 @@ struct RecordScreeningTestView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(phoneWords.entry.save) { save() }.disabled(entry?.canSave != true)
+                Button(phoneWords.common.save) { save() }.disabled(entry?.canSave != true)
             }
         }
         .announces(entry?.message)

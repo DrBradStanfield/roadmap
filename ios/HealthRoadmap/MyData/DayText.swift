@@ -33,9 +33,9 @@ enum DayText {
 
     static func when(_ date: Date, time: Bool = false, now: Date, calendar: Calendar, words: ResolvedWords) -> String {
         if calendar.isDate(date, inSameDayAs: now) {
-            return time ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)) : words.history.today
+            return time ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)) : words.common.today
         }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return words.history.yesterday }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return words.common.yesterday }
         return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
     }
 

@@ -35,7 +35,7 @@ struct ChatHistoryList: View {
                 }
             }
             .navigationTitle(phoneWords.chat.history)
-            .toolbar { Button(phoneWords.chat.done) { dismiss() } }
+            .toolbar { Button(phoneWords.common.done) { dismiss() } }
             .onChange(of: history.undeleted.intersection(history.conversations.map(\.id))) { before, now in
                 if !now.isSubset(of: before) { announce(ChatHistoryRow.maybeKept) }
             }

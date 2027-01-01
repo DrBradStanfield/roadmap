@@ -132,7 +132,7 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['ask'], call: [JSON.stringify({ ask: 'connection', event: { type: 'signInReturned', key: 0, provider: 'dropbox', otherAccount: false } })], envelope: true,
       shape: { answer: 'string', state: 'string', provider: 'string', attempt: 'number', firstConnect: 'boolean', signInKey: 'number', effects: [{ type: 'string' }] },
     },
-    phoneWordsJson: { args: [], call: [], shape: { entry: { save: 'string' }, tour: { spoken: 'string' } }, envelope: true },
+    phoneWordsJson: { args: [], call: [], shape: { common: { save: 'string' }, tour: { spoken: 'string' } }, envelope: true },
     placeName: { args: ['name'], call: ['iPhone'], words: [''], envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12

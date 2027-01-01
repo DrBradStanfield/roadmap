@@ -50,8 +50,8 @@ struct SupplementSheet: View {
             .navigationTitle(row.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.entry.save, action: saveDose).disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.save, action: saveDose).disabled(state.busy) }
             }
             .confirmationDialog("Stop taking \(row.name)?", isPresented: $confirmingStop, titleVisibility: .visible) {
                 Button("Stop taking") {
@@ -193,7 +193,7 @@ struct AddSupplementSheet: View {
             .task(id: ask) { await find(ask) }
             .navigationTitle(phoneWords.supplement.addTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) } }
         }
         .announces(state.message)
         .interactiveDismissDisabled(state.busy)

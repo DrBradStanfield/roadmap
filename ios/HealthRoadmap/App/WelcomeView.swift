@@ -124,7 +124,7 @@ struct WelcomeView: View {
                         let failure = WelcomeConnect.failure(problem, provider: provider)
                         Section {
                             Text(failure.words).foregroundStyle(.secondary)
-                            if failure.offersTryAgain { Button("Try again") { apply(.tryAgain) } }
+                            if failure.offersTryAgain { Button(phoneWords.common.retry) { apply(.tryAgain) } }
                         }
                     }
                 case .choosing, .opened:

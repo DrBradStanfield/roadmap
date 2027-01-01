@@ -38,7 +38,7 @@ private struct DoneToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         content.navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(phoneWords.screening.done) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.done) { dismiss() } } }
     }
 }
 

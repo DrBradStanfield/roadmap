@@ -66,7 +66,7 @@ private struct ScreeningRow: View {
                 }
                 Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 12)
                 if summary == nil, !record.fields.isEmpty {
-                    Text(phoneWords.screening.add).foregroundStyle(Color.accentColor)
+                    Text(phoneWords.common.add).foregroundStyle(Color.accentColor)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

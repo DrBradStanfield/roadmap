@@ -65,7 +65,7 @@ struct MetricDetailView: View {
                     } else {
                         Text(MetricRead.couldNotRead(row.label, stillInRecord: failure == .stillInRecord)).foregroundStyle(.secondary)
                     }
-                    Button("Try again", systemImage: "arrow.clockwise") { Task { await readChart() } }
+                    Button(phoneWords.common.retry, systemImage: "arrow.clockwise") { Task { await readChart() } }
                 }
             case .problem(let problem):
                 Section {
