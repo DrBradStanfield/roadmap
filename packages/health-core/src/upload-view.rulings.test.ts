@@ -109,6 +109,11 @@ describe('6. a document date is a real day that has happened', () => {
     const removed = transition(s, { type: 'chose', id: 'l', change: { document: { date: null } }, now: NOW }).state;
     expect(both(removed).plan.documents[0].fields.documentDate).toBeNull();
   });
+  it('US-13 AC6: a change with an undefined date does not remove the date: the letter keeps its printed one', () => {
+    const s = open([read('l', letterX())]);
+    const titled = transition(s, { type: 'chose', id: 'l', change: { document: { title: 'Mine', date: undefined } }, now: NOW }).state;
+    expect(both(titled).plan.documents[0].fields).toMatchObject({ title: 'Mine', documentDate: '2026-10-20' });
+  });
   it('the plan guards it too: a date that slipped in is never planned', () => {
     const plan = both(open([read('l', letterX('2026-10-20'), { document: { date: '2027-01-01' } })])).plan;
     expect(plan.documents[0].fields.documentDate).toBe('2026-10-20');
