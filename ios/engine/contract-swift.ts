@@ -405,11 +405,8 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   if (door.optionalArgs?.length) {
     body.push(`        var arguments: [Any] = ${fixed}`);
     door.optionalArgs.forEach((a, index) => {
-      const append = `arguments.append(${value({ ...a, nullable: undefined })})`;
-      if (!index) body.push(`        if let ${a.name} { ${append} }`);
-      else body.push(`        if let ${a.name} {`,
-        `            while arguments.count < ${door.args.length + index} { arguments.append(undefinedArgument) }`,
-        `            ${append}`, '        }');
+      if (index) body.push(`        while ${a.name} != nil, arguments.count < ${door.args.length + index} { arguments.append(undefinedArgument) }`);
+      body.push(`        if let ${a.name} { arguments.append(${value({ ...a, nullable: undefined })}) }`);
     });
     args = 'arguments';
   }

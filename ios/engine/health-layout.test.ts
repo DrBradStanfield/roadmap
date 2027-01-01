@@ -157,6 +157,11 @@ it('leaves legacy screen bytes alone with a fixed clock', () => {
     const inSettings = 'You can change it in Settings, under About you.';
     expect(legacy).toContain(inSettings);
     expect(JSON.stringify(requested)).toBe(legacy.replaceAll(inSettings, 'You can change it in About you.'));
+    // The iPhone asks for the layout and has Settings, so its words stay (US-73 AC33).
+    const iPhone = JSON.parse(screenJson(...args, true, true));
+    delete iPhone.layout;
+    delete iPhone.myData.whtr;
+    expect(JSON.stringify(iPhone)).toBe(legacy);
   } finally { clock.mockRestore(); }
 });
 

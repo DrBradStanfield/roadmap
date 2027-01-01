@@ -133,15 +133,15 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
  *  `market` (US-80): the App Store storefront code; `myData.supplements.list` is the suggested supplement list,
  *  with Dr Brad's products for a known adult in the US (or `isUS` true with no market), the drink elsewhere but
  *  New Zealand, and the generic list otherwise. The iPhone is the doctor's posture. */
-export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string, includeLayout?: boolean): string {
+export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string, includeLayout?: boolean, hasSettings?: boolean): string {
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
   return JSON.stringify({ erase: eraseIdentityOf(file), ...buildRecordScreen(file, nowIso, choices, {
     idOf, documentShelf, includeLayout,
     // The alcohol card carries its Dismiss question. It mentions every device only
-    // while a cloud record is open here (US-60 AC7). An app drawn from the layout has no Settings (US-83 AC5).
-    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null, includeLayout === true),
+    // while a cloud record is open here (US-60 AC7). An app drawn from the layout has no Settings unless it says so (US-83 AC5, US-73 AC33).
+    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null, includeLayout === true && hasSettings !== true),
     supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
       results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
     }),
