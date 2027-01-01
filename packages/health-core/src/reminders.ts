@@ -46,7 +46,7 @@ export function countsForMedicationReview(m: { medicationKey: string; drugName: 
 
 export interface ReminderProfile {
   // If absent, only the sex-specific screenings drop out.
-  sex?: 'male' | 'female';
+  sex?: 'male' | 'female' | undefined;
   age: number;
 }
 
