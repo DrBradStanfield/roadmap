@@ -142,7 +142,7 @@ interface Copies {
   targets: string[];
   readable: number;
   seen: number;
-  refuse?: number | 'damaged';
+  refuse?: number | 'damaged' | undefined;
 }
 
 /** A copy's erase epoch from its raw JSON, read as migrate reads a counter:
@@ -219,7 +219,7 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
  *  passes from the readable copies' epoch, goes past every epoch seen, and also
  *  goes to every other readable copy, never an unreadable one. At the counter
  *  cap every save refuses. */
-export async function writeDriveRecord(token: string, requested: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, { expectedId, everyCopy = false }: { expectedId?: string; everyCopy?: boolean } = {}): Promise<WriteResult & { fileId: string }> {
+export async function writeDriveRecord(token: string, requested: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, { expectedId, everyCopy = false }: { expectedId?: string; everyCopy?: boolean | undefined } = {}): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
   let body = requested;
   const copies: Copies | null = expected?.startsWith('{') ? JSON.parse(expected) : null;
