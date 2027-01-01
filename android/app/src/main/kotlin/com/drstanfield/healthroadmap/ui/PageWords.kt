@@ -33,6 +33,7 @@ internal class PageWords(
     val moveChanged: String,
     val exportTitle: String,
     val exportFailed: String,
+    val retry: String,
     val fileName: String,
     val warning: String,
     val parent: String,
@@ -52,7 +53,7 @@ internal fun pageWords() = LocalPageWords.current
 @Composable
 internal fun rememberPageWords(): PageWords {
     val assets = LocalContext.current.assets
-    return remember(assets) { assets.open("page-words.json").use { Json { ignoreUnknownKeys = true }.decodeFromString<PageWords>(it.readBytes().decodeToString()) } }
+    return remember(assets) { assets.open("page-words.json").use { Json.decodeFromString<PageWords>(it.readBytes().decodeToString()) } }
 }
 
 internal val LocalPhoneWords = staticCompositionLocalOf<ResolvedWords?> { null }

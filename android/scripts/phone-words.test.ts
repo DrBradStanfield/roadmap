@@ -13,9 +13,11 @@ it('US-83 AC57 keeps BuildWords out of Android live label reads', () => {
   const reads = new Set<string>();
   for (const path of readdirSync(main, { recursive: true, encoding: 'utf8' })) {
     if (!path.endsWith('.kt')) continue;
-    const source = readFileSync(join(main, path), 'utf8')
-      .replace(/fun phoneWord\(key: String\)/g, '')
-      .replace('phoneWords().phoneWord(key)', '');
+    let source = readFileSync(join(main, path), 'utf8');
+    if (/(PageWords|ResolvedWords)\.kt$/.test(path)) {
+      source = source.replace('fun phoneWord(key: String)', '').replace('phoneWords().phoneWord(key)', '');
+    } else expect(source, path).not.toMatch(/::phoneWord\b/);
+    if (/(DeletePage|SyncPage|InboxViews|Consent\w*)\.kt$/.test(path)) expect(source, path).not.toMatch(/\bphoneWord\b/);
     for (const match of source.matchAll(/\bphoneWord\s*\(([^)]*)\)/g)) {
       const key = /^"([a-zA-Z]+\.[a-zA-Z]+)"$/.exec(match[1].trim())?.[1];
       expect(allowed, `${path} ${match[0]}`).toContain(key);
