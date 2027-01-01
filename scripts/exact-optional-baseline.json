@@ -30,7 +30,6 @@
   "packages/health-core/src/plan.ts": 1,
   "packages/health-core/src/record-plan.ts": 1,
   "packages/health-core/src/record-screen.ts": 1,
-  "packages/health-core/src/record-session-mirror.ts": 1,
   "packages/health-core/src/suggestions.ts": 1,
   "packages/health-core/src/whtr-series.ts": 1
 }
