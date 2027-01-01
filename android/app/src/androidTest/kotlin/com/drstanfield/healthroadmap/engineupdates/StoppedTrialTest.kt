@@ -628,7 +628,7 @@ class StoppedTrialTest {
             val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
             val loop = UpdateLoop { error("no network") }
             val record = linkedLaunch(file, boot, loop)
-            assertTrue((file.read() as RecordResult.Record).text == place.phone.readText())
+            assertEquals(place.phone.readText(), (file.read() as RecordResult.Record).text)
             assertTrue(provider == text(SyncFile.PROVIDER) && account == text(SyncFile.ACCOUNT))
             assertTrue(place.count.readText() == text(SyncFile.COUNTED))
             assertEquals(RecordResult.Absent, file.read(SyncFile.PENDING))
