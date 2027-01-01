@@ -26,7 +26,7 @@ function spawnCli(stub: (log: string) => string, argv: string[], key = true) {
     // A killed harness must throw. Missing lines would read as passes.
     const res = spawnSync(bin, args, { cwd: REPO_ROOT, env, encoding: 'utf-8', timeout: 110_000 });
     if (res.error) throw res.error;
-    let calls: any[] = [];
+    let calls: unknown[] = [];
     try { calls = readFileSync(log, 'utf-8').trim().split('\n').map(l => JSON.parse(l)); } catch { }
     return { status: res.status, stderr: res.stderr, out: noColour(res.stdout), calls };
   } finally {
@@ -655,7 +655,7 @@ describe('test-chatbot-matching form tools\' round (US-15 AC110)', () => {
   });
 
   async function run(fx: object, first?: object[]) {
-    const calls: Array<Record<string, any>> = [];
+    const calls: Array<{ tools: Array<{ name: string }>; tool_choice?: object; messages: Array<{ role: string; content: string | unknown[] }> }> = [];
     const res = await runHarness(['--category', 'own-data-analysis', '--fixed-handles-only', '--answer-check-runs', '1'], {
       fixtures: [fx],
       fetch: async (_url, init) => {
