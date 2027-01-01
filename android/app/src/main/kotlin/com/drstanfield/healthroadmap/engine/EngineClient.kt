@@ -49,12 +49,16 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class EngineClient(host: EngineHost, private val deviceId: String) {
-    @Volatile private var host = host
+class EngineClient internal constructor(initial: EngineParts, private val deviceId: String) {
+    constructor(host: EngineHost, deviceId: String) : this(EngineParts(host), deviceId)
 
-    internal fun replace(next: EngineHost) {
+    @Volatile private var parts = initial
+    private val host get() = parts.host
+    internal val words get() = parts.words
+
+    internal fun replace(next: EngineParts) {
         lastEditOrder = 0L
-        host = next
+        parts = next
     }
     internal suspend fun documentOriginal(id: String) = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf(id))
 

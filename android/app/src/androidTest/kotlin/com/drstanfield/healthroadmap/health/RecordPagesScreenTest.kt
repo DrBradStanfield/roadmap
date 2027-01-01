@@ -26,6 +26,7 @@ import com.drstanfield.healthroadmap.bridge.LibraryReading
 import com.drstanfield.healthroadmap.calendarChanges
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
@@ -57,7 +58,7 @@ class RecordPagesScreenTest {
             val page = Page.Measure(row, reading)
             stage.show(HealthState.Shown(health, listOf(page)))
             stage.onNodeWithContentDescription(ValueWords.ADD_DATA).assertIsEnabled()
-            find(ValueWords.UNIT)
+            find(ResolvedWords(appText("phone-words.json")).phoneWord("entry.unit"))
             find("Show All Data")
             stage.onNodeWithText("Show All Data").performClick()
             val value = read.history.rows.first()

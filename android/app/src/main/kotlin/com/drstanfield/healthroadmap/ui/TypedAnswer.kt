@@ -44,8 +44,9 @@ import com.drstanfield.healthroadmap.onboarding.QuestionEvent
 fun TypedAnswer(question: Question, words: QuestionWords, send: (EntryEvent) -> Unit) {
     val w = words.questionWords
     val names = if (question.step == OnboardingPlanPage.HEIGHT) listOf(w.cm, w.ftIn) else listOf(w.kg, w.lb)
+    val label = phoneWord("common.units")
     val units = @Composable { modifier: Modifier ->
-        SingleChoiceSegmentedButtonRow(modifier.semantics { contentDescription = w.units }) {
+        SingleChoiceSegmentedButtonRow(modifier.semantics { contentDescription = label }) {
             names.forEachIndexed { index, name ->
                 SegmentedButton(
                     question.typed.box.us == (index == 1),

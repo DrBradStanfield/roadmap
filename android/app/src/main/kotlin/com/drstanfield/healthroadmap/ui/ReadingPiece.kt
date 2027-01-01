@@ -80,7 +80,7 @@ fun NumberedSteps(items: List<String>, style: TextStyle = MaterialTheme.typograp
     val marked = loop?.now?.markedStep
     Column {
         items.forEachIndexed { index, item ->
-            val spoken = "${words.step.replace("{number}", "${index + 1}")}, $item"
+            val spoken = "${phoneWord("guides.step").replace("{number}", "${index + 1}")}, $item"
             val press = if (loop == null) Modifier else
                 Modifier.clickable(interactionSource = null, indication = null, onClickLabel = words.showStep, role = Role.Button) { loop.send(PlaybackEvent.Tapped(index, still)) }.semantics { selected = marked == index }
             Step(index + 1, item, style, marked == index, last = index == items.lastIndex, press.semantics(mergeDescendants = true) { contentDescription = spoken })

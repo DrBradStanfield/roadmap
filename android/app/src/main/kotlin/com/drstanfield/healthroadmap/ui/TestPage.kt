@@ -36,16 +36,15 @@ import com.drstanfield.healthroadmap.screenings.monthsOffered
 @Composable
 fun TestPage(open: Screenings.Testing, controls: ScreeningControls) {
     val (test, entry) = open
-    val words = controls.words.screeningWords
     val ready = !entry.busy
     val close = { controls.send(ScreeningsEvent.Closed) }
     val send = { event: TestEvent -> controls.send(ScreeningsEvent.Tested(test, event)) }
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
         SheetBar(
-            if (test.editing == null) words.addTest else words.editTest,
-            cancel = { TextButton(close, enabled = ready) { Text(controls.words.entryWords.cancel, style = MaterialTheme.typography.bodyLarge) } },
-            save = { TextButton({ send(TestEvent.Save) }, enabled = entry.canSave) { Text(controls.words.entryWords.save, style = MaterialTheme.typography.titleMedium) } },
+            if (test.editing == null) phoneWord("screening.addTest") else phoneWord("screening.editTest"),
+            cancel = { TextButton(close, enabled = ready) { Text(phoneWord("common.cancel"), style = MaterialTheme.typography.bodyLarge) } },
+            save = { TextButton({ send(TestEvent.Save) }, enabled = entry.canSave) { Text(phoneWord("common.save"), style = MaterialTheme.typography.titleMedium) } },
         )
         val scroll = rememberScrollState()
         val first = remember(test) { entry.shown }
@@ -55,14 +54,14 @@ fun TestPage(open: Screenings.Testing, controls: ScreeningControls) {
             if (test.choices.methods.size > 1) Options(test.question.orEmpty(), test.choices.methods.associate { it.value to it.label }, entry.draft.method, ready) { send(TestEvent.MethodPicked(it)) }
             if (entry.shown == Asked.MONTH) {
                 SheetCard {
-                    Heading(words.`when`)
-                    MonthChoice(entry.draft.month, monthsOffered(test.months, test.editing?.date.orEmpty(), null), controls.words, ready) { send(TestEvent.MonthPicked(it)) }
-                    MainButton(words.next, ready) { send(TestEvent.MonthDone) }
+                    Heading(phoneWord("screening.when"))
+                    MonthChoice(entry.draft.month, monthsOffered(test.months, test.editing?.date.orEmpty(), null), ready) { send(TestEvent.MonthPicked(it)) }
+                    MainButton(phoneWord("screening.next"), ready) { send(TestEvent.MonthDone) }
                 }
             }
             if (entry.shown == Asked.RESULT) {
                 SheetCard {
-                    Heading(words.`when`)
+                    Heading(phoneWord("screening.when"))
                     TextButton({ send(TestEvent.MonthAgain) }, enabled = ready) { Text(LocalDates.current.screening(entry.draft.month), style = MaterialTheme.typography.bodyLarge) }
                 }
                 Options(test.choices.resultQuestion, test.choices.results.associate { it.value to it.label }, entry.draft.result, ready) { send(TestEvent.ResultPicked(it)) }
@@ -70,7 +69,7 @@ fun TestPage(open: Screenings.Testing, controls: ScreeningControls) {
             Problem(entry.message, Modifier.fillMaxWidth())
             if (test.editing != null) {
                 TextButton({ controls.send(ScreeningsEvent.RemoveTapped) }, Modifier.fillMaxWidth(), ready) {
-                    Text(words.removeTest, style = MaterialTheme.typography.bodyLarge, color = if (ready) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(controls.words.screeningWords.removeTest, style = MaterialTheme.typography.bodyLarge, color = if (ready) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

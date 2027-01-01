@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.PlayAuthorization
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.packagedWords
 import com.drstanfield.healthroadmap.engine.InboxRead
 import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.record.open
@@ -41,7 +42,7 @@ internal class AppStores {
         }
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
-            if (sample && debug) RecordStore(sampleFile(app), null, null, null, market = Market { "US" }) { EngineHost.open(app.assets) }
+            if (sample && debug) RecordStore(sampleFile(app), null, null, null, market = Market { "US" }, packagedWords = app.assets::packagedWords) { EngineHost.open(app.assets) }
             else phoneStore(app, launch)
         }
     }
@@ -60,7 +61,7 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
         { InboxRead(app, file.inbox.cache, { uploads }, { open?.seen?.units }) }
     } else null
     return RecordStore(
-        file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules, inboxReader = reader,
+        file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules, inboxReader = reader, packagedWords = app.assets::packagedWords,
     ) {
         EngineHost.open(app.assets, it)
     }

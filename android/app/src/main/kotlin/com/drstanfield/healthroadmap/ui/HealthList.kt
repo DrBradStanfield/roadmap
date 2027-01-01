@@ -98,7 +98,7 @@ private fun ContentRow(content: Content, card: CardOpening, tints: RowTints, toS
     is Content.Value -> {
         val open = { open(Page.Measure(content.opens)) }
         val tint = tintOf(tints, content.tinted)
-        if (content.opens.isPressure && content.reading.value != null) LargeValue(content.reading, content.reading.value, tint, values.words.chartWords, open) else ValueRow(content.reading, tint, open)
+        if (content.opens.isPressure && content.reading.value != null) LargeValue(content.reading, content.reading.value, tint, phoneWords(), open) else ValueRow(content.reading, tint, open)
     }
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss, card)
     is Content.Question -> OpensPage(content.card.label, hint = pageWords().guideHint) { open(Page.Question(content.card)) }

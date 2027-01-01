@@ -27,6 +27,7 @@ import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engine.packagedWords
 import com.drstanfield.healthroadmap.engine.testText
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.HealthState
@@ -359,6 +360,24 @@ class StoppedTrialTest {
             assertTrue(record.open?.text == sample)
             assertSame(client, record.uploads)
             assertNotNull(client.uploadRules())
+        }
+    }
+
+    /** US-83 AC57 */
+    @Test fun aSwapBringsTheNewEnginesLabels() = runBlocking {
+        stage("\nHealthEngine = Object.assign({}, HealthEngine, {phoneWordsJson: () => ({ok:true, value:JSON.stringify({common:{units:'Measures'}})})}); void 0")
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = RecordStore(RecordFile(place.folder), null, null, null, { boot }, loop, packagedWords = context.assets::packagedWords) {
+            EngineHost.open(context.assets, it)
+        }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            assertEquals("Units", record.words?.phoneWord("common.units"))
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            assertEquals("Measures", record.words?.phoneWord("common.units"))
         }
     }
 

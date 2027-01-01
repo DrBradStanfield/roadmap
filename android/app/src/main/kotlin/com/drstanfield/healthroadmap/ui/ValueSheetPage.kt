@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.drstanfield.healthroadmap.engine.filled
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,26 +62,26 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
     val shown = sheet.shown
     val turn = sheet.turn
     val ask = { event: EntryEvent -> send(ValuesEvent.Asked(event)) }
-    val title = shown.correcting?.let { w.correct.replace("{day}", LocalDates.current.day(it.day)) } ?: shown.row.label
+    val title = shown.correcting?.let { phoneWord("entry.correct").replace("{day}", LocalDates.current.day(it.day)) } ?: shown.row.label
     BackHandler { send(ValuesEvent.Closed) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
         SheetBar(
             title,
-            cancel = { TextButton({ send(ValuesEvent.Closed) }, enabled = !turn.busy) { Text(w.cancel, style = MaterialTheme.typography.bodyLarge) } },
-            save = { TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(w.save, style = MaterialTheme.typography.titleMedium) } },
+            cancel = { TextButton({ send(ValuesEvent.Closed) }, enabled = !turn.busy) { Text(phoneWord("common.cancel"), style = MaterialTheme.typography.bodyLarge) } },
+            save = { TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(phoneWord("common.save"), style = MaterialTheme.typography.titleMedium) } },
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SheetCard {
                 if (shown.row.isPressure) PressureBoxes(sheet, words, ask) else Number(sheet, w.placeholder) { ask(ValueEvent.TextChanged(it)) }
-                if (shown.named?.typesUnit == true) WordsBox(shown.unit, w.printedUnit, Modifier.fillMaxWidth(), AS_PRINTED) { ask(ValueEvent.UnitNamed(it)) }
+                if (shown.named?.typesUnit == true) WordsBox(shown.unit, phoneWord("entry.printedUnit"), Modifier.fillMaxWidth(), AS_PRINTED) { ask(ValueEvent.UnitNamed(it)) }
                 if (shown.row.hasOwnUnit) UnitChoice(words, shown.seen.lpaUnit, !turn.busy) { ask(ValueEvent.UnitTapped(it)) }
             }
             shown.named?.units?.takeIf { it.size > 1 }?.let { units ->
                 Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
-                    MenuRow(w.unit, shown.unit, units.associateWith { it }, shown.unit, turn.open) { ask(ValueEvent.UnitNamed(it)) }
+                    MenuRow(phoneWord("entry.unit"), shown.unit, units.associateWith { it }, shown.unit, turn.open) { ask(ValueEvent.UnitNamed(it)) }
                 }
             }
-            val now = shown.now?.let { w.now.replace("{value}", it).replace("{unit}", shown.unit).trim() }
+            val now = shown.now?.let { phoneWord("entry.now").filled("value" to it, "unit" to shown.unit).trim() }
             Problem(turn.entry.problem(), Modifier.padding(horizontal = 16.dp), TextAlign.Start, otherwise = now)
             (turn.entry as? Entry.Judged)?.answer?.offer?.let { offer ->
                 SheetCard {
@@ -88,7 +89,7 @@ fun ValueSheetPage(sheet: ValueSheet, words: QuestionWords, send: (ValuesEvent) 
                     TextButton({ ask(ValueEvent.UnitTapped(offer.unit)) }, contentPadding = PaddingValues(0.dp)) { Text(offer.action, style = MaterialTheme.typography.bodyLarge) }
                 }
             }
-            if (shown.correcting == null) DayCard(sheet, words, ask)
+            if (shown.correcting == null) DayCard(sheet, ask)
         }
     }
     (turn.entry as? Entry.Occupied)?.let { ReplaceDialog(if (shown.row.isPressure) w.pressureOccupied else w.occupied, w.kept, w, ask) }
@@ -140,7 +141,8 @@ private fun Number(sheet: ValueSheet, zero: String, type: (String) -> Unit) {
 
 @Composable
 private fun UnitChoice(words: QuestionWords, chosen: String, ready: Boolean, choose: (String) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = words.entryWords.unit }) {
+    val unit = phoneWord("entry.unit")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = unit }) {
         words.lpaUnits.forEachIndexed { index, unit ->
             SegmentedButton(
                 chosen == unit,
@@ -155,13 +157,13 @@ private fun UnitChoice(words: QuestionWords, chosen: String, ready: Boolean, cho
 }
 
 @Composable
-private fun DayCard(sheet: ValueSheet, words: QuestionWords, ask: (EntryEvent) -> Unit) {
+private fun DayCard(sheet: ValueSheet, ask: (EntryEvent) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
-        Beside(words.entryWords.day, LocalDates.current.day(sheet.day.toString()), Modifier.clickable(!sheet.turn.busy, role = Role.Button) { picking = true }, opens = R.drawable.chevron_down)
+        Beside(phoneWord("entry.day"), LocalDates.current.day(sheet.day.toString()), Modifier.clickable(!sheet.turn.busy, role = Role.Button) { picking = true }, opens = R.drawable.chevron_down)
     }
     if (picking) {
-        DayDialog(sheet.day, words.entryWords.cancel, { picking = false }) {
+        DayDialog(sheet.day, phoneWord("common.cancel"), { picking = false }) {
             picking = false
             ask(ValueEvent.DayPicked(it))
         }

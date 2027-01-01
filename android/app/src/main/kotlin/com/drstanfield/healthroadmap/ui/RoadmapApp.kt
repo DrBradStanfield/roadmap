@@ -87,7 +87,7 @@ fun RoadmapApp(
                     BackHandler(state.pages.isNotEmpty(), back)
                     when (state.pages.lastOrNull()) {
                         Page.Delete -> DeletePage(erase, back)
-                        Page.AboutYou -> SettingsFrame(erase, back) {
+                        Page.AboutYou -> SettingsFrame(back) {
                             SettingsList(erase.words, null, true, { open(Page.Delete) }) {
                                 Text(state.record.heading, style = MaterialTheme.typography.titleMedium)
                                 Quiet(state.record.words)
@@ -166,23 +166,23 @@ private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, va
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
         if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }
-    is Page.AllData -> PageFrame(values.words.chartWords.allTitle, leave) {
+    is Page.AllData -> PageFrame(phoneWord("history.allTitle"), leave) {
         val read = page.read.available
         if (read != null) AllDataPage(page.row, read, values, values.ready && page.read is Load.Shown)
         else if (page.read is Load.Loading || page.read is Load.Reading) Waiting() else Unavailable()
     }
     is Page.Document -> PageFrame(page.document.typeLabel, leave) { DocumentPage(page.document, values.words.documentWords) }
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
-    is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
+    is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(phoneWord("common.done"), style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     is Page.Fitness -> LocalLive.current?.PageFor(page.metric, leave) ?: Unit
-    Page.AboutYou -> SettingsFrame(erase, leave) { aboutYou(state.health) }
+    Page.AboutYou -> SettingsFrame(leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
     is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }
 }
 
 @Composable
-private fun SettingsFrame(erase: EraseControls, done: () -> Unit, content: @Composable () -> Unit) {
-    PageFrame(pageWords().settings, null, { TextButton(done) { Text(erase.words.screeningWords.done) } }, content)
+private fun SettingsFrame(done: () -> Unit, content: @Composable () -> Unit) {
+    PageFrame(pageWords().settings, null, { TextButton(done) { Text(phoneWord("common.done")) } }, content)
 }
 
 @Composable

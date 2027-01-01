@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.ui.around
 import com.drstanfield.healthroadmap.ui.marks
 import com.drstanfield.healthroadmap.ui.stepped
 import com.drstanfield.healthroadmap.ui.ticks
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -21,6 +22,7 @@ import org.junit.Test
 class ChartViewTest {
     private val json = Json { ignoreUnknownKeys = true }
     private fun fixture(name: String) = checkNotNull(javaClass.getResource("/$name")).readText()
+    private val labels = ResolvedWords(fixture("phone-words.json"))
     private val words = QuestionWords.read(fixture("shared-constants.json")).chartWords
 
     @Serializable
@@ -47,7 +49,7 @@ class ChartViewTest {
         for (case in table.openings) assertEquals("${case.days}", range(case.opening), ChartRange.opening(case.days.map(::day)))
         for (case in table.whens) {
             val now = Instant.parse(case.now).atZone(ZoneId.of(case.timeZone)).toLocalDate()
-            assertEquals("${case.day} at ${case.now} in ${case.timeZone}", case.`when`, words.whenOf(case.day, now))
+            assertEquals("${case.day} at ${case.now} in ${case.timeZone}", case.`when`, labels.whenOf(case.day, now))
         }
         assertTrue(table.starts.isNotEmpty() && table.openings.isNotEmpty() && table.whens.isNotEmpty())
     }

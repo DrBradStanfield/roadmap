@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.FormField
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.entry.TypedNumber
-import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.screenings.FieldEvent
 import com.drstanfield.healthroadmap.screenings.FieldQuestion
 import com.drstanfield.healthroadmap.screenings.Screenings
@@ -47,8 +46,8 @@ private fun FieldDialog(question: FieldQuestion, controls: ScreeningControls) {
     val ask = { event: EntryEvent -> controls.send(ScreeningsEvent.Answered(open, event)) }
     AlertDialog(
         onDismissRequest = close,
-        confirmButton = { TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(words.entryWords.save) } },
-        dismissButton = { TextButton(close, enabled = !turn.busy) { Text(words.entryWords.cancel) } },
+        confirmButton = { TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(phoneWord("common.save")) } },
+        dismissButton = { TextButton(close, enabled = !turn.busy) { Text(phoneWord("common.cancel")) } },
         title = { Text(open.field.label) },
         text = {
             // A dialog's window has a registry of its own, which Android would keep outside the app.
@@ -57,7 +56,7 @@ private fun FieldDialog(question: FieldQuestion, controls: ScreeningControls) {
                     if (open.field is FormField.Number) {
                         NumberBox(question.text, open.field.label, null, open.field.value.ifEmpty { words.entryWords.placeholder }, TypedNumber.VALUE, Modifier.fillMaxWidth()) { ask(FieldEvent.TextChanged(it)) }
                     } else {
-                        MonthChoice(question.text, open.offered, words, turn.open) { ask(FieldEvent.TextChanged(it)) }
+                        MonthChoice(question.text, open.offered, turn.open) { ask(FieldEvent.TextChanged(it)) }
                         if (open.field.value.isNotEmpty()) TextButton({ ask(FieldEvent.Cleared) }, enabled = turn.open) { Text(words.screeningWords.clearDate, style = MaterialTheme.typography.bodyLarge) }
                     }
                     Problem(turn.entry.problem(), otherwise = (open.field as? FormField.Number)?.hint)
@@ -69,13 +68,12 @@ private fun FieldDialog(question: FieldQuestion, controls: ScreeningControls) {
 
 /** A month from `offered`, by year and month. One stored outside the list shows whole where the month goes. */
 @Composable
-fun MonthChoice(picked: String, offered: List<String>, words: QuestionWords, ready: Boolean, pick: (String) -> Unit) {
-    val w = words.questionWords
+fun MonthChoice(picked: String, offered: List<String>, ready: Boolean, pick: (String) -> Unit) {
     val dates = LocalDates.current
     val years = offered.map { it.year }.distinct()
     val months = offered.filter { it.year == picked.year }
     SideBySide(
-        { Picker(w.year, picked.year.ifEmpty { null }, years, years.firstOrNull(), { it }, "", ready, it) { year -> pick(inYear(offered, picked, year)) } },
-        { Picker(w.month, picked.takeIf { it in offered }, months, months.firstOrNull(), dates::monthAlone, "", ready && months.isNotEmpty(), it, pick) },
+        { Picker(phoneWord("questions.year"), picked.year.ifEmpty { null }, years, years.firstOrNull(), { it }, "", ready, it) { year -> pick(inYear(offered, picked, year)) } },
+        { Picker(phoneWord("questions.month"), picked.takeIf { it in offered }, months, months.firstOrNull(), dates::monthAlone, "", ready && months.isNotEmpty(), it, pick) },
     )
 }
