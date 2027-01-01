@@ -10,6 +10,9 @@
  * Clicks and scrolls still record, so Clarity stays useful for UX.
  */
 import { readCode } from '../../../tests/source-code.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
 import { describe, it, expect, vi } from 'vitest';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -164,5 +167,73 @@ describe('Clarity masking — health values never reach a session recording', ()
   it('masks the chat banners: the profile proposal names a sex and height (US-16 AC2)', () => {
     // The rendered check is in HealthTool.chat-profile.test.tsx.
     expect(src('./ChatEdits.tsx')).toContain('<div className="chat-banners no-print" data-clarity-mask="true">');
+  });
+});
+
+// Draw a panel with createPortal, or insert it with document.body.append: the test below reads those calls.
+// Places that need no attribute of their own, each with its reason.
+const LISTED: Record<string, string> = {
+  'src/components/MyHealth.tsx draws <SettingsSheet>': "goes into the Account tab's own element, inside the masked root (HealthTool.tab-bar.test.tsx)",
+  'src/components/FloatingChat.tsx draws <button>': 'one fixed label, no personal text, so a recording still shows which button was pressed',
+  'src/components/DocumentLightbox.tsx draws link': 'a link with no text, clicked and removed at once to start a download',
+};
+
+describe('US-09 AC8: every panel drawn into the page body', () => {
+  const ROOT = `${join(__dirname, '../..')}/`;
+  const files = ['src', 'standalone'].flatMap((dir) => readdirSync(ROOT + dir, { recursive: true }).map((file) => `${dir}/${file}`))
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test|\.d\.ts|\/testing\//.test(file))
+    .map((file) => ({ file, tree: ts.createSourceFile(file, readFileSync(ROOT + file, 'utf8'), ts.ScriptTarget.Latest, true) }));
+  const all = (node: ts.Node): ts.Node[] => [node, ...node.getChildren().flatMap(all)];
+  const bare = (node: ts.Node): ts.Node => (ts.isParenthesizedExpression(node) ? bare(node.expression) : node);
+  const tagOf = (node: ts.Node) => (ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : undefined);
+
+  // The element has the mask, or it is a component and each thing it returns has it. A component can drop an attribute put on its own tag.
+  function masked(node: ts.Node): boolean {
+    const tag = tagOf(bare(node));
+    if (!tag) return false;
+    if (/^[a-z]/.test(tag.tagName.getText())) return tag.attributes.properties.some((attribute) => attribute.getText() === 'data-clarity-mask="true"');
+    const component = files.flatMap(({ tree }) => tree.statements).filter(ts.isFunctionDeclaration).find(({ name }) => name?.text === tag.tagName.getText());
+    const inside = (at: ts.Node): ts.Node[] => (ts.isFunctionLike(at) ? [] : [at, ...at.getChildren().flatMap(inside)]);
+    const drawn = (component?.body ? inside(component.body) : []).filter(ts.isReturnStatement).map(({ expression }) => expression)
+      .filter((value) => value && value.kind !== ts.SyntaxKind.NullKeyword);
+    return drawn.length > 0 && drawn.every((value) => masked(value!));
+  }
+
+  const PAGE = /^(\w+\.)?document\.(body|documentElement)!?$/;
+  const INTO = /^(append|appendChild|prepend|insertBefore|replaceChildren)$/;
+  const BESIDE = /^(before|after|insertAdjacent\w+)$/;
+
+  /** What this node draws outside the root with no mask, if anything. */
+  function unmasked(node: ts.Node, tree: ts.SourceFile): string | undefined {
+    if (ts.isIdentifier(node) && node.text === 'createPortal') {
+      const callee = ts.isPropertyAccessExpression(node.parent) ? node.parent : node;
+      if (ts.isImportSpecifier(node.parent) && !node.parent.propertyName) return undefined;
+      const call = callee.parent;
+      if (!ts.isCallExpression(call) || call.expression !== callee) return 'createPortal under another name';
+      const panel = bare(call.arguments[0]!);
+      const tag = tagOf(panel);
+      return masked(panel) ? undefined : tag ? `<${tag.tagName.getText()}>` : panel.getText();
+    }
+    if (ts.isVariableDeclaration(node) && node.initializer && PAGE.test(node.initializer.getText())) return `into ${node.name.getText()}`;
+    if (ts.isCallExpression(node) && !/(createPortal|getComputedStyle|\.observe)$/.test(node.expression.getText()) && node.arguments.some((value) => PAGE.test(value.getText()))) return `into ${node.expression.getText()}`;
+    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return undefined;
+    const { expression: target, name: { text: method } } = node.expression;
+    if (!BESIDE.test(method) && !(INTO.test(method) && PAGE.test(target.getText()))) return undefined;
+    const drawn = method.startsWith('insertAdjacent') ? node.arguments.slice(1) : method === 'insertBefore' ? node.arguments.slice(0, 1) : node.arguments;
+    return drawn.find((part) => !ts.isIdentifier(part) || !tree.text.includes(`${part.text}.setAttribute('data-clarity-mask', 'true')`))?.getText();
+  }
+
+  it('carries the mask', () => {
+    const found = files.flatMap(({ file, tree }) => all(tree).flatMap((node) => {
+      const what = unmasked(node, tree);
+      const repair = ts.isIdentifier(node) ? 'Write data-clarity-mask="true" on the outermost element drawn. If the call draws a component, declare it with function and write it on each element that it returns.'
+        : what?.startsWith('into ') ? 'Insert the element with document.body.append itself, so this test can follow it.'
+          : "Give the element a name, and on that name call setAttribute('data-clarity-mask', 'true') before this line.";
+      return what === undefined ? [] : [{ repair, key: `${file} draws ${what}`, line: tree.getLineAndCharacterOfPosition(node.getStart()).line + 1 }];
+    }));
+    expect(found.filter(({ key }) => !(key in LISTED)).map(({ key, line, repair }) => `widget-src/${key} outside the root, line ${line}.
+  ${repair}
+  If it draws inside the masked root, or draws no text, put it in LISTED with that reason.`)).toEqual([]);
+    expect(Object.keys(LISTED).filter((key) => !found.some((place) => place.key === key)), 'Take these out of LISTED: nothing matches them.').toEqual([]);
   });
 });

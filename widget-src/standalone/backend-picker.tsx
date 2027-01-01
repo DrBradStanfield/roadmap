@@ -247,7 +247,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
   // mid-page and scroll with it. Escaping to body keeps it viewport-centered.
   return createPortal(
     <dialog
-      className="hr-modal"
+      className="hr-modal" data-clarity-mask="true"
       aria-label={PICKER_TITLE}
       ref={dialogRef}
       onCancel={(e) => { e.preventDefault(); onCloseRef.current(); }}
