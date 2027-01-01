@@ -79,9 +79,9 @@ final class Launch {
     private(set) var state = LaunchState<AppParts>.building
     /// The build now running or last run: a Health delivery awaits it.
     @ObservationIgnored private var building: Task<AppParts, Error>?
-    /// The one request for a newer engine, while it waits for a quiet moment.
+    @ObservationIgnored private(set) var request = EngineRequest.none
+    /// Asks while `request` waits.
     @ObservationIgnored private var asking: Task<Void, Never>?
-    @ObservationIgnored private var askedUntil = ContinuousClock.now
     @ObservationIgnored private var leftAt: Date?
     /// Relaunches given up, with the same parts open again.
     private(set) var putBacks = 0
@@ -132,9 +132,10 @@ final class Launch {
     func left(at now: Date = .now) { leftAt = now }
 
     /// Back on screen. After five minutes away the person is not in the middle of something, so a newer engine may run.
-    func returned(at now: Date = .now) -> Bool {
-        defer { leftAt = nil }
-        return leftAt.map { now.timeIntervalSince($0) >= 300 } ?? false
+    func returned(at now: Date = .now) {
+        guard let left = leftAt else { return }
+        leftAt = nil
+        ask(now.timeIntervalSince(left) >= 300 ? .returned : .cameBack)
     }
 
     /// A pull on My health: the cloud and Apple Health are read again, then the newest engine is asked for. Returns once
@@ -144,7 +145,7 @@ final class Launch {
         let end = ContinuousClock.now + limit
         Task {
             await parts.updater?.checkIfDue(asked: true)
-            wantNewest(until: end)
+            ask(.pulled(until: end))
         }
         async let cloud: Void = parts.sync.syncNow()
         async let health: Void = parts.health.refresh()
@@ -153,40 +154,50 @@ final class Launch {
     }
 
     /// The checks nobody asks for (US-25 AC93): now if one is due, then each time one falls due, for as long as the app
-    /// stays in front. The view's task ends it when the phase changes. Every check asks for the newest engine, so one that
-    /// found no quiet moment is asked for again at the next.
-    func stayCurrent(_ parts: AppParts, in phase: ScenePhase, within limit: Duration = .seconds(30),
+    /// stays in front. The view's task ends it when the phase changes. Every check asks for the newest engine.
+    func stayCurrent(_ parts: AppParts, in phase: ScenePhase,
                      wait: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
         guard phase == .active, let updater = parts.updater else { return }
         while !Task.isCancelled {
             let interval = EngineRelease.checkInterval(minutes: await parts.engine.updateCheckMinutes())
-            switch await updater.checkIfDue(every: interval) {
+            let found = await updater.checkIfDue(every: interval)
+            guard !Task.isCancelled else { return }
+            switch found {
             case .notDue, .busy: break
-            case .upToDate, .staged, .refused, .failed: wantNewest(until: .now + limit)
+            case .upToDate, .staged, .refused, .failed: if parts.mayHaveNewer { ask(.checked) }
             }
             guard (try? await wait(updater.untilDue(every: interval))) != nil else { return }
         }
     }
 
-    /// Runs the newest engine on the phone as soon as nothing is in progress: tried each second until `end`. A request made
-    /// while one waits moves its end.
-    func wantNewest(until end: ContinuousClock.Instant) {
-        askedUntil = max(askedUntil, end)
-        guard asking == nil else { return }
-        asking = Task { [weak self] in await self?.relaunchWhenQuiet() }
-    }
-
-    private func relaunchWhenQuiet() async {
-        defer { asking = nil }
-        while ContinuousClock.now < askedUntil {
-            guard case .ready(let parts) = state, parts.mayHaveNewer, !relaunch() else { return }
-            try? await Task.sleep(for: .seconds(1))
+    /// Runs the newest engine on the phone at the first moment that suits who asked, tried each second.
+    func ask(_ event: EngineRequest.Event) {
+        request = .transition(request, event)
+        guard request.asker(at: .now) != nil, asking == nil else { return }
+        asking = Task { [weak self] in
+            while self?.tryNewest() == true { try? await Task.sleep(for: .seconds(1)) }
+            self?.asking = nil
         }
     }
 
+    /// False once nobody asks.
+    private func tryNewest() -> Bool {
+        guard case .ready(let parts) = state, let asker = request.asker(at: .now) else {
+            request = .transition(request, .settled)
+            return false
+        }
+        // The facts come first: looking for an engine reads the disk.
+        guard parts.facts.ready(for: asker) else { return true }
+        guard parts.mayHaveNewer, !relaunch(for: asker) else {
+            request = .transition(request, .settled)
+            return false
+        }
+        return true
+    }
+
     /// The readiness check, the freeze and the task a Health delivery waits for are one turn, so nothing gets in between.
-    func relaunch() -> Bool {
-        guard case .ready(let old) = state, inFront(), old.facts.ready, let updater = old.updater, !updater.running,
+    func relaunch(for asker: EngineAsker = .pull) -> Bool {
+        guard case .ready(let old) = state, inFront(), old.facts.ready(for: asker), let updater = old.updater, !updater.running,
               updater.newer(than: old.version) != nil else { return false }
         old.engine.gate.freeze()
         send(.relaunch)
@@ -197,7 +208,10 @@ final class Launch {
             defer { hold.end() }
             guard let parts = try? await task.value else { return }
             send(.built(parts))
-            if parts.engine === old.engine { putBacks += 1 } else { changes += 1 }
+            guard parts.engine === old.engine else { return changes += 1 }
+            putBacks += 1
+            // An engine that was to blame is marked bad, so it is not the newer one any more.
+            if updater.newer(than: old.version) != nil { request = .transition(request, .gaveUp) }
         }
         return true
     }
@@ -263,7 +277,7 @@ enum LaunchState<Parts> {
 private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
     switch phase {
     case .active:
-        if launch.returned() { launch.wantNewest(until: .now + .seconds(30)) }
+        launch.returned()
         Task {
             await parts.sync.foreground()
             await parts.inbox.run(.auto)
