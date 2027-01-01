@@ -30,9 +30,11 @@ const isGenerated = (f) => readFileSync(join(ROOT, f), 'utf8').startsWith('// GE
 
 export const generatedFiles = () => tracked().filter(isGenerated);
 
+export const isProductionPath = (f) => !NOT_PROD.test(f);
+
 export function productionFiles(count = lineCount) {
   return tracked()
-    .filter((f) => !NOT_PROD.test(f) && !isGenerated(f))
+    .filter((f) => isProductionPath(f) && !isGenerated(f))
     .map((f) => [f, count(f)]);
 }
 

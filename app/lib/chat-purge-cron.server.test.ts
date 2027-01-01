@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { FakeDbError, FakeQuery } from './supabase-query.test-helpers';
 
 // US-15 AC7 (2026-09-10): the question text is kept for 30 days to check
 // article matching, then removed on every platform. The counts the audit runs
@@ -49,7 +50,7 @@ const store = vi.hoisted(() => ({
   chat_question_archive: [] as Record<string, unknown>[],
   /** Every insert into the archive, batch by batch, in the order sent. */
   archiveInserts: [] as Record<string, unknown>[][],
-  insertError: null as Record<string, string> | null,
+  insertError: null as FakeDbError | null,
   selectError: null as { message: string } | null,
   updateError: null as { message: string } | null,
   /** Table whose updates commit nothing, to prove the no-progress guard. */
@@ -79,9 +80,9 @@ const fakeAdmin = vi.hoisted(() => ({
     const rows = (store as unknown as Record<string, unknown[]>)[table];
     if (!Array.isArray(rows)) throw new Error(`unexpected table ${table}`);
     let embedded = false;
-    let matches = () => rows.slice() as Record<string, any>[];
-    const query: any = {
-      select: (cols: string) => {
+    let matches = () => rows.slice() as Record<string, unknown>[];
+    const query: FakeQuery = {
+      select: (cols = '') => {
         embedded = cols.includes('chat_conversations!inner');
         return query;
       },
@@ -102,7 +103,7 @@ const fakeAdmin = vi.hoisted(() => ({
         }
         return query;
       },
-      in: (col: string, values: unknown[]) => {
+      in: (col: string, values: readonly unknown[]) => {
         const prev = matches;
         if (col.includes('.')) {
           const [embed, field] = col.split('.');
@@ -119,23 +120,23 @@ const fakeAdmin = vi.hoisted(() => ({
         }
         return query;
       },
-      lt: (col: string, value: string) => {
+      lt: (col: string, value: unknown) => {
         const prev = matches;
-        matches = () => prev().filter((r) => r[col] < value);
+        matches = () => prev().filter((r) => String(r[col]) < String(value));
         return query;
       },
-      not: (col: string, op: string, value: null | string) => {
+      not: (col: string, op: string, value: unknown) => {
         const prev = matches;
         if (op === 'in') {
           const ids = String(value).slice(1, -1).split(',');
           store.skipCounts.push(ids.length);
-          matches = () => prev().filter((r) => !ids.includes(r[col]));
+          matches = () => prev().filter((r) => !ids.includes(String(r[col])));
         } else {
           matches = () => prev().filter((r) => r[col] !== null);
         }
         return query;
       },
-      is: (col: string, _value: null) => {
+      is: (col: string) => {
         const prev = matches;
         matches = () => prev().filter((r) => r[col] === null);
         return query;
@@ -159,12 +160,12 @@ const fakeAdmin = vi.hoisted(() => ({
       },
       insert: async (batch: Record<string, unknown>[]) => {
         store.archiveInserts.push(batch);
-        if (store.insertError) return { error: store.insertError };
+        if (store.insertError) return { data: null, error: store.insertError };
         rows.push(...batch);
-        return { error: null };
+        return { data: null, error: null };
       },
       update: (patch: Record<string, unknown>) => {
-        const apply = (ids: string[]) => {
+        const apply = (ids: readonly string[]) => {
           if (store.updateError || store.swallowUpdates === table) return;
           for (const id of ids) {
             if (!store.vanishOnUpdate.has(id)) continue;
@@ -176,12 +177,12 @@ const fakeAdmin = vi.hoisted(() => ({
         return {
           eq: async (_col: string, id: string) => {
             apply([id]);
-            return { error: store.updateError };
+            return { data: null, error: store.updateError };
           },
-          in: async (_col: string, ids: string[]) => {
+          in: async (_col: string, ids: readonly string[]) => {
             store.updateIdCounts.push(ids.length);
             apply(ids);
-            return { error: store.updateError };
+            return { data: null, error: store.updateError };
           },
         };
       },

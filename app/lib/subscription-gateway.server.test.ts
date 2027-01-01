@@ -174,7 +174,7 @@ describe('US-59 AC5: a confirm the gateway did not clearly answer is unconfirmed
 // US-59 AC10 (live pilot, 18 Oct): the rules the first pilot test showed were missing.
 describe('formatSubscriptionBlock pilot rules (AC10)', () => {
   it('refuses other frequencies and earlier dates without the account link, never calls a card waiting, and drops the medical line', () => {
-    const block = formatSubscriptionBlock({ enabled: true, subscriptions: [{ ref: 's1', product: 'MicroVitamin', every: '3 months', status: 'active', nextDate: '15 April 2027', actions: { pause: { ok: true }, skip: { ok: true, newDate: '15 July 2027' }, cancel: { ok: true } } } as any] });
+    const block = formatSubscriptionBlock({ enabled: true, subscriptions: [{ ref: 's1', product: 'MicroVitamin', every: '3 months', status: 'active', onPolicy: true, nextDate: '15 April 2027', actions: { pause: { ok: true }, skip: { ok: true, newDate: '15 July 2027' }, cancel: { ok: true } } }] });
     expect(block).toMatch(/monthly deliveries, another frequency or an earlier order date[^\n]*Do not point them to their account/);
     expect(block).toMatch(/Never say an earlier card is still waiting, and never tell them not to press Confirm/);
     expect(block).toMatch(/can lag a change by up to a minute/);

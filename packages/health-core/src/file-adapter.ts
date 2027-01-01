@@ -58,11 +58,17 @@ function lockAge(lockPath: string): string {
   } catch {}
   if (ms < 0) return `The age of the lock file ${name} is unknown.`;
   const units: Array<[string, number]> = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000], ['second', 1_000]];
-  let i = units.findIndex(([, size]) => ms >= size);
-  if (i < 0) i = units.length - 1;
-  let n = Math.round(ms / units[i][1]);
-  if (i > 0 && n * units[i][1] >= units[i - 1][1]) n = Math.round(ms / units[--i][1]);
-  return `The lock file ${name} is about ${n} ${units[i][0]}${n === 1 ? '' : 's'} old.`;
+  let larger: [string, number] | undefined;
+  for (const unit of units) {
+    const [, size] = unit;
+    if (ms >= size || unit[0] === 'second') {
+      const [label, scale] = larger && Math.round(ms / size) * size >= larger[1] ? larger : unit;
+      const n = Math.round(ms / scale);
+      return `The lock file ${name} is about ${n} ${label}${n === 1 ? '' : 's'} old.`;
+    }
+    larger = unit;
+  }
+  throw new Error('Lock age needs a seconds unit');
 }
 
 const refusal = (message: string, hint?: string): StorageError => new StorageError(message, hint, undefined, undefined, undefined, 'refused');

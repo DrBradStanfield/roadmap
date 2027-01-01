@@ -83,7 +83,7 @@ class ShimHeaders {
   constructor(init?: ShimHeaders | Record<string, string> | Array<[string, string]>) {
     if (init instanceof ShimHeaders) init.forEach((value, key) => this.set(key, value));
     else if (Array.isArray(init)) for (const [key, value] of init) this.append(key, value);
-    else if (init) for (const key of Object.keys(init)) this.set(key, init[key]);
+    else if (init) for (const [key, value] of Object.entries(init)) this.set(key, value);
   }
   get(name: string): string | null {
     return this.map.get(name.toLowerCase()) ?? null;
@@ -251,6 +251,7 @@ function shimFetch(url: string | { toString(): string }, init: FetchInit = {}): 
   const ended = tag === undefined ? undefined : owners.get(tag) as unknown as ShimAbortSignal | undefined;
   if (tag !== undefined) {
     if (!ended || ended.aborted) return Promise.reject(new ShimDOMException('The session has ended.', 'AbortError'));
+    if (credential === undefined) throw new Error('Missing authorization segment');
     sent.set('authorization', credential);
   }
   if (signal?.aborted) return Promise.reject(signal.reason);

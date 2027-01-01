@@ -46,6 +46,7 @@ const tokenOf = (text: string) => text.trim().toLowerCase().replace(/['\u2019]/g
 const brandsOf = ({ value, label }: { value: string; label: string }): Array<[string, string]> => {
   const paren = /^.*? \((.*)\)$/.exec(label);
   if (!paren) return [];
+  if (paren[1] === undefined) throw new Error("Missing parenthesised label");
   return paren[1].split('/').filter((w) => /^[A-Za-z]+$/.test(w))
     .map((w) => w.toLowerCase()).filter((w) => !value.split('_').includes(w)).map((w) => [w, value]);
 };
