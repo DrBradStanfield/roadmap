@@ -27,6 +27,12 @@ describe('US-12 AC17e: a request with more parts than a report can have is refus
     expect(parseLabRequest(body(sent))).toEqual(sent);
   });
 
+  it('reads 2,000 parts and refuses 2,001', () => {
+    const extra = (n: number) => Buffer.from(`{"pages":[{"type":"text","content":"a"}],"x":[${Array(n).fill(0).join(',')}]}`);
+    expect(parseLabRequest(extra(1_995))).toEqual({ pages: [{ type: 'text', content: 'a' }] });
+    expect(parseLabRequest(extra(1_996))).toBeNull();
+  });
+
   it.each(['{"pages":["', '{"a":"\\"', '', '"'])('a body cut short (%j) is refused', (cut) => {
     expect(parseLabRequest(Buffer.from(cut))).toBeNull();
   });

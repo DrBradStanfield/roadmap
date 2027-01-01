@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/react-router';
 import { labImportRequestSchema, type LabImportRequest } from '../../packages/health-core/src/validation';
 import { UNDATED_PREVIOUS } from '../../packages/health-core/src/lab-extraction';
 import { extractOrClassify, ExtractionStopError, reportExtractionStop } from './anthropic.server';
+import { partsWithin } from './json-parts.server';
 import { safeErrorFields } from './safe-error-fields.server';
 
 export type LabOutcome = 'success' | ExtractionStopError['code'] | 'timeout' | 'failure';
@@ -12,27 +13,8 @@ const TOO_SLOW = 'The server took too long to read this report. Please try again
 // A full request (100 pages of three fields) has about 400 brackets and commas.
 const MAX_PARTS = 2_000;
 
-// Counts brackets and commas outside strings in the raw bytes, because parsing a list costs far more memory than its text.
-function fewParts(body: Buffer): boolean {
-  let parts = 0;
-  for (let i = 0; i < body.length; i++) {
-    const byte = body[i];
-    if (byte === 0x22) {
-      for (i = body.indexOf(0x22, i + 1); i !== -1 && escaped(body, i); i = body.indexOf(0x22, i + 1));
-      if (i === -1) return true; // an open string: JSON.parse refuses it
-    } else if ((byte === 0x2c || byte === 0x5b || byte === 0x7b) && ++parts > MAX_PARTS) return false;
-  }
-  return true;
-}
-
-function escaped(body: Buffer, quote: number): boolean {
-  let at = quote;
-  while (body[at - 1] === 0x5c) at--;
-  return (quote - at) % 2 === 1;
-}
-
 export function parseLabRequest(body: Buffer): LabImportRequest | null {
-  if (!isUtf8(body) || !fewParts(body)) return null;
+  if (!isUtf8(body) || !partsWithin(body, MAX_PARTS)) return null;
   try { return labImportRequestSchema.safeParse(JSON.parse(body.toString('utf8'))).data ?? null; }
   catch { return null; }
 }
