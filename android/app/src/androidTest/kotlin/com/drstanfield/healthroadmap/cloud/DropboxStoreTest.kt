@@ -1,7 +1,6 @@
 package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
-import androidx.compose.runtime.snapshotFlow
 import com.drstanfield.healthroadmap.upload.Door
 import com.drstanfield.healthroadmap.upload.FileRules
 import com.drstanfield.healthroadmap.upload.UploadCache
@@ -53,6 +52,7 @@ import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -160,7 +160,7 @@ class DropboxStoreTest {
         val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json"))
         try {
             entry.open()
-            withTimeout(20_000) { snapshotFlow { entry.door }.first { it == Door.Consent || it == Door.Sources } }
+            withTimeout(20_000) { while (entry.door != Door.Consent && entry.door != Door.Sources) delay(20) }
         } finally {
             entry.close()
         }
@@ -429,7 +429,7 @@ class DropboxStoreTest {
                 phone.launch()
                 phone.problem("sign-in")
             }
-            assertEquals(Disconnect.Done, phone.disconnect())
+            assertEquals(if (failure == 409) Disconnect.Done else Disconnect.NothingCopied, phone.disconnect())
             assertEquals(Link.None, phone.box.files.link())
             assertEquals(expected, units(phone.text))
             remote.before = { null }
@@ -481,11 +481,12 @@ class DropboxStoreTest {
     @Test
     fun aPhoneThatNeverFinishedConnectingMayJoinItsOwnFilledRecord() = runBlocking {
         val phone = Phone()
+        assertEquals(SaveResult.Saved, phone.store.create())
         phone.save(EngineEdit.LpaUnit("mg/L"))
         remote.before = { HttpReply.Unreached(-1009) }
         phone.signIn()
         phone.status("problem")
-        assertEquals(Disconnect.Done, phone.disconnect())
+        assertEquals(Disconnect.NothingCopied, phone.disconnect())
         remote.before = { null }
         remote.files["/health-roadmap.json"] = FakeDropbox.Kept("own", appText("sample-record.json").encodeToByteArray())
         phone.signIn()
