@@ -60,9 +60,9 @@ class AppShapeTest {
     }
 
     @Test
-    fun onlyInternetAndLocalReminders() {
+    fun onlyInternetNetworkStateAndLocalReminders() {
         val asked = app.requestedPermissions.orEmpty().filterNot { it.startsWith(context.packageName) }
-        assertEquals(setOf("android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"), asked.toSet())
+        assertEquals(setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"), asked.toSet())
         val receiver = listOf(ReminderReceiver::class.java.name)
         assertEquals(receiver, app.receivers.orEmpty().map { it.name })
         for (action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED)) {

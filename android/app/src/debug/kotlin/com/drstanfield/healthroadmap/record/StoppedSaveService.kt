@@ -9,8 +9,10 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.OneDriveRecord
 import com.drstanfield.healthroadmap.cloud.FakeDropbox
 import com.drstanfield.healthroadmap.cloud.DropboxSignIn
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
@@ -32,11 +34,13 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
-        if (message.arg1 == StoppedSave.CLOUD_ERASE) cloudErase(place, StoppingDisk(message.what, counting = false), message.arg2 == 1)
-        if (message.arg1 == StoppedSave.OFFLINE) offline(place, StoppingDisk(message.what, counting = false))
+        if (message.arg1 in StoppedSave.LIFT..StoppedSave.LEAVE) driveStore(place, message.arg1, StoppingDisk(message.what, counting = false))
+        val drive = message.arg2 >= 2
+        if (message.arg1 == StoppedSave.CLOUD_ERASE) cloudErase(place, drive, StoppingDisk(message.what, counting = false), message.arg2 % 2 == 1)
+        if (message.arg1 == StoppedSave.OFFLINE) offline(place, drive, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
-        if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
-        if (message.arg1 == StoppedSave.DISCONNECT) disconnect(place, StoppingDisk(message.what, counting = false))
+        if (message.arg1 == StoppedSave.CONNECT) connect(place, drive, StoppingDisk(message.what))
+        if (message.arg1 == StoppedSave.DISCONNECT) disconnect(place, drive, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.PORT) port(place, StoppingDisk(message.what))
         if (message.arg1 == StoppedSave.SIGN_IN) signIn(place, StoppingDisk(message.what))
         val file = RecordFile(place.folder, StoppingDisk(message.what))
@@ -46,10 +50,12 @@ class StoppedSaveService : Service() {
         die()
     }
 
-    private fun disconnect(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+    private fun disconnect(place: StoppedSave, drive: Boolean, disk: StoppingDisk): Nothing = runBlocking {
         val file = RecordFile(place.folder, disk)
         val port = CloudFiles(file)
-        check(port.connect("dropbox", "made-up", false) { file.keep(SyncFile.TOKENS, "test-token-good") } == Kept.YES)
+        check(port.connect(if (drive) "google-drive" else "dropbox", "made-up", false) {
+            if (drive) file.keep(SyncFile.DRIVE_HINT, "hint") else file.keep(SyncFile.TOKENS, "test-token-good")
+        } == Kept.YES)
         disk.counting = true
         val text = StoppedSave.record("new", large = false)
         val copied = port.copyDown {
@@ -60,9 +66,15 @@ class StoppedSaveService : Service() {
         die()
     }
 
-    private fun connect(place: StoppedSave, disk: StoppingDisk): Nothing {
+    private fun connect(place: StoppedSave, drive: Boolean, disk: StoppingDisk): Nothing {
         val file = RecordFile(place.folder, disk)
-        val kept = CloudFiles(file).connect("dropbox", "dbid:made-up", firstConnect = true) { true }
+        val kept = if (drive) runBlocking {
+            val google = OneDriveRecord("")
+            val grant = checkNotNull(Dropbox(file, google, "StoppedSave", google).drive)
+            grant.begin()
+            grant.returned(grant.state.value as SignInState.Consent, Intent())
+            grant.keep((grant.state.value as SignInState.Done).signedIn, true)
+        } else CloudFiles(file).connect("dropbox", "dbid:made-up", firstConnect = true) { true }
         if (kept == Kept.YES) place.finished.writeText("connected")
         die()
     }
@@ -92,17 +104,56 @@ class StoppedSaveService : Service() {
         die()
     }
 
-    private fun cloudErase(place: StoppedSave, disk: StoppingDisk, offline: Boolean): Nothing = runBlocking {
-        val remote = place.remote()
+    private fun driveStore(place: StoppedSave, work: Int, disk: StoppingDisk): Nothing = runBlocking {
+        val remote = place.drive()
         val http = HttpSender { request ->
             disk.request()
-            val reply = if (offline && request.url.endsWith("/upload")) HttpReply.Unreached(-1009) else remote.send(request)
-            reply.also {
-                place.cloud.writeText(checkNotNull(remote.record))
+            remote.send(request).also {
+                remote.copies["record"]?.let { place.cloud.writeText(it) }
                 disk.request()
             }
         }
-        val box = Dropbox(RecordFile(place.folder, disk), http, "StoppedSave")
+        val box = Dropbox(RecordFile(place.folder, disk), http, "StoppedSave", remote)
+        lateinit var host: EngineHost
+        val store = RecordStore(box.providers) { ports -> EngineHost.open(assets, ports).also { host = it } }
+        val initial = if (work == StoppedSave.LIFT) "onPhone" else "synced"
+        store.syncStatus.first { it.status == initial }
+        disk.counting = true
+        when (work) {
+            StoppedSave.LIFT -> {
+                val grant = checkNotNull(box.drive)
+                store.beginSignIn(grant.provider)
+                grant.returned(grant.state.value as SignInState.Consent, Intent())
+                store.syncStatus.first { it.status == "synced" }
+            }
+            StoppedSave.UPLOAD -> {
+                val seen = checkNotNull(store.open).seen
+                val next = if (seen.units == "si") "conventional" else "si"
+                check(store.save(EngineEdit.Units(next), seen) == SaveResult.Saved)
+                host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+                store.syncStatus.first { it.status == "synced" }
+            }
+            StoppedSave.LEAVE -> {
+                val ask = store.disconnect() as Disconnect.Question
+                check(store.disconnect(ask) == Disconnect.Done)
+            }
+        }
+        place.finished.writeText("done")
+        die()
+    }
+
+    private fun cloudErase(place: StoppedSave, drive: Boolean, disk: StoppingDisk, offline: Boolean): Nothing = runBlocking {
+        val google = if (drive) place.drive() else null
+        val remote = place.remote()
+        val http = HttpSender { request ->
+            disk.request()
+            val reply = if (offline && (request.url.endsWith("/upload") || request.method == "PATCH")) HttpReply.Unreached(-1009) else google?.send(request) ?: remote.send(request)
+            reply.also {
+                place.cloud.writeText(google?.record ?: checkNotNull(remote.record))
+                disk.request()
+            }
+        }
+        val box = Dropbox(RecordFile(place.folder, disk), http, "StoppedSave", google)
         val store = RecordStore(box.providers) { EngineHost.open(assets, it) }
         store.syncStatus.first { it.status == "synced" }
         disk.counting = true
@@ -112,8 +163,8 @@ class StoppedSaveService : Service() {
         die()
     }
 
-    private fun offline(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
-        val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave")
+    private fun offline(place: StoppedSave, drive: Boolean, disk: StoppingDisk): Nothing = runBlocking {
+        val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave", if (drive) OneDriveRecord("") else null)
         val store = RecordStore(box.providers) { EngineHost.open(assets, it) }
         store.syncStatus.first { it.status == "problem" }
         val seen = checkNotNull(store.open).seen
@@ -140,6 +191,7 @@ internal class StoppedSave(context: Context) {
     private val root = File(context.noBackupFilesDir, "StoppedSave")
     val folder = File(root, "Record")
     val cloud = File(root, "cloud")
+    fun drive() = OneDriveRecord(cloud.readText())
     fun remote() = FakeDropbox().apply {
         files["/health-roadmap.json"] = FakeDropbox.Kept("start", cloud.readBytes())
     }
@@ -159,6 +211,9 @@ internal class StoppedSave(context: Context) {
         const val OFFLINE = 6
         const val DISCONNECT = 7
         const val CLOUD_ERASE = 8
+        const val LIFT = 9
+        const val UPLOAD = 10
+        const val LEAVE = 11
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

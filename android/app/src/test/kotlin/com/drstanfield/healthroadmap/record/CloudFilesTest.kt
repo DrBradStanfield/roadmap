@@ -59,8 +59,12 @@ class CloudFilesTest {
             if (stop == "mark") port.pending("set")
             put("sync-drive-hint", "hint")
             if (stop == "hint") disk.failing["remove sync-drive-hint"] = 1
-            assertEquals(stop, stop in listOf("missing", "done"), checked != null && port.disconnect(checked))
-            assertEquals(stop, stop !in listOf("missing", "done"), port.link() is Link.Connected)
+            assertEquals(stop, stop in listOf("missing", "hint", "done"), checked != null && port.disconnect(checked))
+            assertEquals(stop, stop !in listOf("missing", "hint", "done"), port.link() is Link.Connected)
+            if (stop == "hint") {
+                assertEquals("hint", held("sync-drive-hint"))
+                port.clearLeftovers()
+            }
             if (port.link() == Link.None) assertNull(held("sync-drive-hint"))
             else assertEquals("hint", held("sync-drive-hint"))
         }

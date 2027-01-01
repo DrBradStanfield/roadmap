@@ -284,17 +284,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
                 if ((read() as? Record)?.text != checked.text || !unchanged ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
-                val hint = read(SyncFile.DRIVE_HINT)
-                if (hint == DidNotLoad) return@runCatching false
-                if (hint != Absent) disk.remove(SyncFile.DRIVE_HINT.file)
-                try {
-                    disk.remove(SyncFile.PROVIDER.file)
-                } catch (error: Exception) {
-                    if (hint is Record && (read(SyncFile.PROVIDER) as? Record)?.text == provider) {
-                        put(SyncFile.DRIVE_HINT.file, hint.text)
-                    }
-                    throw error
-                }
+                disk.remove(SyncFile.PROVIDER.file)
                 if (!synced()) synced()
                 true
             }

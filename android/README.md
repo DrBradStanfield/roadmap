@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. Every build has Dropbox off by default.
+health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. Every build has Dropbox and Google Drive off by default.
 
 ## Run it
 
@@ -57,9 +57,12 @@ comes back in front. Android's saved state goes outside the app, so Compose's is
 
 ## A connected cloud
 
-With `DROPBOX_SYNC` on, My health and About you open Sync. The welcome opens Connect before making a record.
+With `DROPBOX_SYNC` or `GOOGLE_DRIVE_SYNC` on, My health and About you open Sync. The welcome opens Connect before making a record.
 `SyncSheet` changes through its transition in `SyncPage.kt`. The page reads `sync-page.json`, generated alongside the shared constants from the iPhone and health-core.
-With the flag off the app ignores browser returns and refuses to open a linked file. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
+With both flags off the app ignores browser returns and refuses to open a linked file.
+Each enabled cloud has a row. Drive consent uses one result key per request. Rotation keeps the request in memory. A new process discards the old answer.
+The Drive account hint stays with the link through erase and goes after unlink. The foreground windows share one network callback per store.
+It calls the engine’s `cloudOnline` when the default network regains internet access. The common manifest declares `ACCESS_NETWORK_STATE` in every build. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
 A draft keeps the session it saw. A phone draft can enter the session reopened at launch with the same erase identity.
 Disconnect asks through the engine. The store holds its turn through the copy down and checks the saved file before removing the provider.
 The linked account owns its pending erase. Once a connection has opened a record, sync-history tells the engine to check for the same record on the next one. A phone that never finished connecting is not checked. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through

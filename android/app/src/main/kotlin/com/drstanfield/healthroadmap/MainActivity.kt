@@ -4,6 +4,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import com.drstanfield.healthroadmap.upload.LocalUploads
 import com.drstanfield.healthroadmap.upload.UploadSheet
+import com.drstanfield.healthroadmap.ui.restoreConsent
+import com.drstanfield.healthroadmap.ui.saveConsent
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -80,6 +82,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        if (model.store.signIns != null) {
+            lifecycle.addObserver(model.store.network)
+            restoreConsent(model, savedInstanceState)
+        }
         kept = SaveableStateRegistry(model.kept) { true }
         setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
     }
@@ -118,6 +124,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        model.saveConsent(outState)
         model.kept = kept.performSave()
     }
 

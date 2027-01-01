@@ -29,7 +29,7 @@ internal class AppStores {
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
-            else if (!BuildConfig.DROPBOX_SYNC) localStore(app)
+            else if (!BuildConfig.DROPBOX_SYNC && !BuildConfig.GOOGLE_DRIVE_SYNC) localStore(app)
             else RecordStore(dropbox(app).providers, Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
         }
     }
@@ -48,8 +48,11 @@ private var dropbox: Dropbox? = null
 
 /** The person's own Dropbox, one for the app. The made-up record has none. */
 internal fun dropbox(app: Application): Dropbox = synchronized(appStores) {
-    dropbox ?: Dropbox(RecordFile(app), google = if (BuildConfig.GOOGLE_DRIVE_SYNC) PlayAuthorization(app) else null)
-        .also { dropbox = it }
+    dropbox ?: Dropbox(
+        RecordFile(app),
+        dropboxEnabled = BuildConfig.DROPBOX_SYNC,
+        google = if (BuildConfig.GOOGLE_DRIVE_SYNC) PlayAuthorization(app) else null,
+    ).also { dropbox = it }
 }
 
 private fun sampleFile(app: Application): RecordFile {

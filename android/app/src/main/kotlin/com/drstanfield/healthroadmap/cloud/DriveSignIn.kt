@@ -84,19 +84,26 @@ internal class DriveSignIn(
         val id = claim()
         val account = hint
         return {
-            withContext(Dispatchers.IO) { finish(id, key, initialAccount(google.authorize(account, null), account)) }
+            withContext(Dispatchers.IO) { finish(id, key, authorize(account, null, AuthorizationUse.SignIn)) }
             null
         }
     }
 
+    @Synchronized
+    fun launch(consent: SignInState.Consent): Boolean {
+        if (shown.value !== consent) return false
+        send(SignInEvent.Launch(consent))
+        return true
+    }
+
     suspend fun returned(consent: SignInState.Consent, data: Intent?) = withContext(Dispatchers.IO) {
         val id = synchronized(this@DriveSignIn) {
-            if (shown.value !== consent) return@withContext
+            if (shown.value !== consent && shown.value != SignInState.Launched(consent)) return@withContext
             claim()
         }
         val answer = if (data == null) Authorization.Failed(SignInFailure.DECLINED) else google.returned(data)
         val result = when (consent.attempt) {
-            DriveAttempt.First -> initialAccount(answer, hint)
+            DriveAttempt.First -> initialAccount(answer, hint, AuthorizationUse.SignIn)
             DriveAttempt.Retry -> retryAccount(answer)
         }
         finish(id, consent.key, result)
@@ -122,11 +129,14 @@ internal class DriveSignIn(
         class Grant(val user: User, val token: TokenAnswer.Token) : Checked
     }
 
-    private suspend fun initialAccount(answer: Authorization, account: String?): Checked = when (answer) {
+    private suspend fun authorize(account: String?, rejected: String?, use: AuthorizationUse) =
+        initialAccount(google.authorize(account, rejected, use), account, use)
+
+    private suspend fun initialAccount(answer: Authorization, account: String?, use: AuthorizationUse): Checked = when (answer) {
         is Authorization.Consent -> Checked.Consent(answer, DriveAttempt.First)
         is Authorization.Failed -> Checked.Failed(answer.why)
         is Authorization.Token -> when (val first = checkAccount(answer)) {
-            Checked.Expired -> retryAccount(google.authorize(account, answer.value))
+            Checked.Expired -> retryAccount(google.authorize(account, answer.value, use))
             else -> first
         }
     }
@@ -223,7 +233,7 @@ internal class DriveSignIn(
         val link = files.link() as? Link.Connected ?: return again
         if (link.provider != provider || !files.canUse(link)) return again
         val account = hint
-        return when (val result = initialAccount(google.authorize(account, rejected), account)) {
+        return when (val result = authorize(account, rejected, AuthorizationUse.Renew)) {
             is Checked.Consent, Checked.Expired -> again
             is Checked.Failed -> when (result.why) {
                 SignInFailure.REFUSED -> again

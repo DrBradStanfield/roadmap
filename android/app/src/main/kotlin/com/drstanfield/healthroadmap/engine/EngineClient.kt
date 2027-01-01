@@ -138,6 +138,7 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     internal suspend fun eraseHeld() = (host.call(EngineDoor.CLOUD_ERASE_HELD, emptyList()).valueOrNull() as? DoorAnswer.Text)?.text
 
+    internal suspend fun cloudOnline() = host.call(EngineDoor.CLOUD_ONLINE, emptyList())
     internal suspend fun cloudVisible() = host.call(EngineDoor.CLOUD_VISIBLE, emptyList())
 
     internal suspend fun cloudHidden() = host.call(EngineDoor.CLOUD_HIDDEN, emptyList())

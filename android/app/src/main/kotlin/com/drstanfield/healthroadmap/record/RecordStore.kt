@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
+import android.content.Intent
 import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
@@ -14,6 +15,8 @@ import com.drstanfield.healthroadmap.bridge.UploadSaveResult
 import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.chat.UploadFile
+import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.cloud.NetworkReturn
 import com.drstanfield.healthroadmap.cloud.CloudProviders
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
@@ -89,6 +92,14 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
+
+    internal val drive get() = cloud?.drive
+    internal val network by lazy { NetworkReturn(::online) }
+    internal fun online() = enqueue { cloud?.online() }
+
+    internal fun consentReturned(consent: SignInState.Consent, data: Intent?) {
+        scope.launch { attempt { drive?.returned(consent, data) } }
+    }
 
     internal val signIns get() = cloud?.signIns
 

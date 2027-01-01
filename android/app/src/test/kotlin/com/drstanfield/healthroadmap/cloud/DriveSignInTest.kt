@@ -34,8 +34,10 @@ class DriveSignInTest {
     private val granted = Authorization.Token("short", listOf(BuildConfig.GOOGLE_DRIVE_SCOPE))
     private var reply: suspend () -> Authorization = { granted }
     private val calls = mutableListOf<Pair<String?, String?>>()
+    private val prompts = mutableListOf<AuthorizationUse>()
     private val google = object : GoogleAuthorization {
-        override suspend fun authorize(hint: String?, rejected: String?): Authorization {
+        override suspend fun authorize(hint: String?, rejected: String?, use: AuthorizationUse): Authorization {
+            prompts += use
             calls += hint to rejected
             return reply()
         }
@@ -79,7 +81,17 @@ class DriveSignInTest {
         refused.begin()
         assertEquals(SignInState.Failed(SignInFailure.REFUSED), refused.state.value)
         assertEquals(listOf(null to null, null to "short"), calls)
+        assertEquals(List(2) { AuthorizationUse.SignIn }, prompts)
         assertEquals(Link.None, files.link())
+    }
+
+    @Test fun launchTable() {
+        val pending = SignInState.Consent(consent.sender, 1)
+        val launched = SignInState.Launched(pending)
+        val other = SignInState.Consent(consent.sender, 1)
+        for ((before, after) in listOf(pending to launched, launched to launched, other to other, SignInState.None to SignInState.None)) {
+            assertEquals(after, transition(before, SignInEvent.Launch(pending)))
+        }
     }
 
     @Test fun consentOnTheOneRetryKeepsTheAttempt() = runBlocking {
@@ -115,6 +127,7 @@ class DriveSignInTest {
         reply = { if (calls.size == 1) granted else consent }
         val fresh = DriveSignIn(file, files, HttpSender { HttpReply.Answered(401, "", emptyMap(), byteArrayOf()) }, google)
         assertEquals(TokenAnswer.Failed(TokenCause.SIGN_IN), fresh.accessToken(false))
+        assertEquals(List(2) { AuthorizationUse.Renew }, prompts.takeLast(2))
         assertEquals(SignInState.None, fresh.state.value)
         assertEquals(listOf("hint" to null, "hint" to "short"), calls)
     }
@@ -130,6 +143,8 @@ class DriveSignInTest {
         val current = drive.state.value as SignInState.Consent
         drive.returned(old, null)
         assertEquals(current, drive.state.value)
+        assertTrue(drive.launch(current))
+        assertTrue(!drive.launch(current))
         drive.returned(current, null)
         assertEquals(SignInState.Failed(SignInFailure.DECLINED), drive.state.value)
         assertEquals(Link.None, files.link())

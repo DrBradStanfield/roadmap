@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect as Effect
 import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.cloud.DriveSignIn
 import com.drstanfield.healthroadmap.cloud.CloudGrant
 import com.drstanfield.healthroadmap.cloud.CloudProviders
 import com.drstanfield.healthroadmap.cloud.SignInState
@@ -42,7 +43,7 @@ internal class CloudConnection(
     private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
 ) : CloudPort {
-    class Status(val provider: String?, val answer: CloudStep.Status)
+    class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?)
     private class Returned(val grant: CloudGrant, val done: SignInState.Done)
 
     private val files = providers.files
@@ -55,6 +56,7 @@ internal class CloudConnection(
     fun accepts(seen: Seen, record: OpenRecord) = session == record.session && launchDraft.accepts(seen, record)
 
     val session get() = if (::connection.isInitialized) connection.session else null
+    val drive = grants.values.filterIsInstance<DriveSignIn>().singleOrNull()
     val signIns = grants.mapValues { it.value.state }
     val status = MutableSharedFlow<Status>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val refusals = Channel<String>(Channel.UNLIMITED)
@@ -168,6 +170,10 @@ internal class CloudConnection(
 
     suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&
         connection.provider == null && files.link() == Link.None && providers.clearExcept()
+
+    suspend fun online() {
+        if (session != null) engine.cloudOnline() else visible()
+    }
 
     suspend fun visible() {
         if (!::connection.isInitialized) return
@@ -327,7 +333,8 @@ internal class CloudConnection(
             put("state", connection.state)
             put("pending", files.pending("get") > 0)
         }
-        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status))
+        val hint = drive?.takeIf { it.provider == connection.provider }?.hint
+        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status, hint))
     }
 
     private fun open(effect: Effect.Open) {

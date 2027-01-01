@@ -40,7 +40,11 @@ sealed interface SignInState {
         val sender: () -> android.content.IntentSender,
         internal val key: Long,
         internal val attempt: DriveAttempt = DriveAttempt.First,
-    ) : SignInState
+    ) : SignInState {
+        internal val resultKey = java.util.UUID.randomUUID().toString()
+    }
+
+    data class Launched(val consent: Consent) : SignInState
 
     class Done(val signedIn: SignedIn, val key: Long = 0) : SignInState
 
@@ -56,6 +60,8 @@ internal sealed interface SignInEvent {
     /** The browser came back with the attempt's own state, and the attempt has left the disk. */
     data class Claimed(val attempt: Int) : SignInEvent
 
+    class Launch(val consent: SignInState.Consent) : SignInEvent
+
     class Ended(val attempt: Int, val result: SignInState) : SignInEvent
 
     /** The person gave up, or a page took the answer. */
@@ -67,6 +73,7 @@ internal fun transition(state: SignInState, event: SignInEvent): SignInState = w
     Began -> SignInState.Away
     NotBegun -> SignInState.Failed(SignInFailure.NOT_KEPT)
     is Claimed -> SignInState.Exchanging(event.attempt)
+    is SignInEvent.Launch -> if (state === event.consent) SignInState.Launched(event.consent) else state
     is Ended -> if (state == SignInState.Exchanging(event.attempt)) event.result else state
     Left -> SignInState.None
 }

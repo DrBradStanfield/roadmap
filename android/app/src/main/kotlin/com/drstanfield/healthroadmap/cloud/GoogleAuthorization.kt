@@ -27,17 +27,19 @@ internal sealed interface Authorization {
     class Failed(val why: SignInFailure) : Authorization
 }
 
+internal enum class AuthorizationUse { SignIn, Renew }
+
 internal interface GoogleAuthorization {
-    suspend fun authorize(hint: String?, rejected: String?): Authorization
+    suspend fun authorize(hint: String?, rejected: String?, use: AuthorizationUse): Authorization
     fun returned(data: Intent): Authorization
 }
 
 private const val GOOGLE_TASK_MS = 30_000L
 
-internal fun driveRequest(hint: String?): AuthorizationRequest {
+internal fun driveRequest(hint: String?, use: AuthorizationUse): AuthorizationRequest {
     val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(BuildConfig.GOOGLE_DRIVE_SCOPE)))
-    if (hint == null) request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
-    else request.setAccount(Account(hint, "com.google"))
+    if (hint != null) request.setAccount(Account(hint, "com.google"))
+    else if (use == AuthorizationUse.SignIn) request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
     return request.build()
 }
 
@@ -56,12 +58,12 @@ internal fun playFailure(code: Int?) = when (code) {
 internal class PlayAuthorization(private val context: Context) : GoogleAuthorization {
     private val client by lazy { Identity.getAuthorizationClient(context) }
 
-    override suspend fun authorize(hint: String?, rejected: String?) = answer {
+    override suspend fun authorize(hint: String?, rejected: String?, use: AuthorizationUse) = answer {
         val availability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
         if (availability != ConnectionResult.SUCCESS) return@answer Authorization.Failed(playUnavailable(availability))
         withTimeoutOrNull(GOOGLE_TASK_MS) {
             if (rejected != null) client.clearToken(ClearTokenRequest.builder().setToken(rejected).build()).resultOnce()
-            checkNotNull(client.authorize(driveRequest(hint)).resultOnce()).read()
+            checkNotNull(client.authorize(driveRequest(hint, use)).resultOnce()).read()
         } ?: Authorization.Failed(SignInFailure.NO_ANSWER)
     }
 

@@ -46,7 +46,11 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         val before = sheet
         sheet = transition(before, event)
         if (before != SyncSheet.Disconnecting && sheet == SyncSheet.Disconnecting) {
-            viewModelScope.launch { sync(SyncEvent.Answer(store.disconnect((before as? SyncSheet.Question)?.prompt))) }
+            val provider = store.latestSync?.provider
+            if (provider == null) sync(SyncEvent.Open)
+            else viewModelScope.launch {
+                sync(SyncEvent.Answer(provider, store.disconnect((before as? SyncSheet.Question)?.prompt)))
+            }
         }
     }
 

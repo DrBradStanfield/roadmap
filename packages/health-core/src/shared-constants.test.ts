@@ -410,14 +410,15 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 });
 
 // The Swift table's digest covers its original keys. Pack the additional phone rows separately.
-it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
+it('US-83 AC6, AC21: both cloud pages use the iPhone’s words', async () => {
   const provider = 'Dropbox';
-  const line = (file: string, prefix: string) => {
+  const line = (file: string, prefix: string, both = false) => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
     const found = source.split('"').find(text => text.startsWith(prefix));
     if (!found) throw new Error(prefix);
-    return found.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
-      .split('This iPhone').join('This phone').split(' or Google Drive').join('');
+    const text = both ? found : found.replace(' or Google Drive', '');
+    return text.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
+      .split('This iPhone').join('This phone');
   };
   const page = (prefix: string) => line('SyncView', prefix);
   const status = (prefix: string) => line('SyncStatusText', prefix);
@@ -473,6 +474,25 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
   };
   expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);
+  const drive = line('CloudProvider', 'Google Drive');
+  const driveFolder = line('CloudProvider', 'Google Drive ›');
+  const variants: Record<string, string> = {
+    signingIn: line('ConnectCloudButton', 'Signing in'),
+    unconfigured: page('Not set up in this version'),
+    'both.invite': line('SyncStatusText', 'Connect Dropbox', true),
+    'both.explanation': line('SyncView', 'Sync keeps', true),
+    'both.picture': line('SyncDiagram', 'Your record moves', true),
+    'both.consent': line('SyncView', 'You sign in', true),
+  };
+  for (const [key, value] of Object.entries(words)) {
+    if (!value.includes(provider)) continue;
+    variants[`google-drive.${key}`] = key === 'consent'
+      ? variants['both.consent'].split(' To add')[0].replace("Dropbox's or ", '')
+      : value.replaceAll(folder, driveFolder).replaceAll(provider, drive);
+  }
+  expect(variants['google-drive.connect']).toBe('Connect Google Drive');
+  expect(Object.values(variants).filter(text => text.includes('Dropbox') && !text.includes('Google'))).toEqual([]);
+  Object.assign(words, variants);
   await expect(`${JSON.stringify(words, null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/sync-page.json');
 });
 

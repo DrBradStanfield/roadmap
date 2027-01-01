@@ -448,27 +448,37 @@ class DropboxStoreTest {
     }
 
     @Test fun onlyANewConnectionAsksForTheChooser() {
-        val first = driveRequest(null)
+        val first = driveRequest(null, AuthorizationUse.SignIn)
         assertEquals(AuthorizationRequest.Prompt.SELECT_ACCOUNT, first.prompt)
         assertEquals(null, first.account)
-        val again = driveRequest("hint")
+        assertEquals(AuthorizationRequest.Prompt.NOT_SET, driveRequest(null, AuthorizationUse.Renew).prompt)
+        val again = driveRequest("hint", AuthorizationUse.SignIn)
         assertEquals(AuthorizationRequest.Prompt.NOT_SET, again.prompt)
         assertEquals("hint", again.account?.name)
     }
 
     private suspend fun Phone.connectDrive(): DriveSignIn {
-        status("onPhone")
-        val grant = checkNotNull(box.drive)
-        store.beginSignIn(grant.provider)
-        val consent = withTimeout(10_000) { grant.state.first { it is SignInState.Consent } } as SignInState.Consent
-        grant.returned(consent, Intent())
+        val grant = authorizeDrive()
         status("synced")
         assertTrue(OnFile(text).ids.isNotEmpty())
         assertEquals("hint", grant.hint)
         return grant
     }
 
-    @Test fun driveDeliversAnOwedEraseAfterRestart() = runBlocking<Unit> {
+    private suspend fun Phone.authorizeDrive(): DriveSignIn {
+        status("onPhone")
+        val grant = checkNotNull(box.drive)
+        store.beginSignIn(grant.provider)
+        val consent = withTimeout(10_000) { grant.state.first { it is SignInState.Consent } } as SignInState.Consent
+        grant.returned(consent, Intent())
+        return grant
+    }
+
+    @Test fun driveDeliversAnOwedEraseAfterRestart() = owedErase(true)
+
+    @Test fun driveDeliversAnOwedEraseWhenOnline() = owedErase(false)
+
+    private fun owedErase(restart: Boolean) = runBlocking<Unit> {
         val drive = OneDriveRecord(appText("sample-record.json"))
         val phone = Phone(drive)
         phone.connectDrive()
@@ -477,12 +487,133 @@ class DropboxStoreTest {
         assertTrue(phone.box.files.pendingErase(null, null).isNotEmpty())
         assertFalse(OnFile(drive.record).isEmpty)
         drive.before = { null }
-        phone.launch()
+        if (restart) phone.launch() else phone.store.online()
         phone.status("synced")
-        assertEquals(listOf(null, "hint"), drive.hints)
+        if (restart) assertEquals(listOf(null, "hint"), drive.hints)
         assertTrue(OnFile(drive.record).isEmpty)
         assertEquals(OnFile(phone.text).erasedAt, OnFile(drive.record).erasedAt)
         assertEquals("", phone.box.files.pendingErase(null, null))
+    }
+
+    /** US-83 AC21 */
+    @Test fun offlineEditGoesUpWhenOnline() = runBlocking<Unit> {
+        for (drive in listOf(null, OneDriveRecord(appText("sample-record.json")))) {
+            val phone = Phone(drive)
+            if (drive == null) phone.connect() else phone.connectDrive()
+            if (drive == null) remote.before = { HttpReply.Unreached(-1009) }
+            else drive.before = { HttpReply.Unreached(-1009) }
+            val expected = phone.switch()
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            phone.problem("unreachable")
+            assertTrue(phone.box.files.pending("get") > 0)
+            remote.before = { null }
+            drive?.before = { null }
+            phone.store.online()
+            phone.status("synced")
+            assertEquals(expected, units(drive?.record ?: checkNotNull(remote.record)))
+            assertEquals(0, phone.box.files.pending("get"))
+        }
+    }
+
+    @Test fun simultaneousFirstCreatesKeepBothPhonesRows() = runBlocking<Unit> {
+        val drive = OneDriveRecord("")
+        val pair = List(2) { Phone(drive) }
+        val row = rows(appText("sample-record.json"), "weight").first()
+        for (phone in pair) {
+            assertEquals(SaveResult.Saved, phone.store.create())
+            phone.save(weight(row.getValue("value").jsonPrimitive.double, NOW.take(10)))
+        }
+        val ids = pair.flatMap { OnFile(it.text).ids }.toSet()
+        assertTrue(ids.size >= 2)
+        val arrived = java.util.concurrent.atomic.AtomicInteger()
+        val both = CompletableDeferred<Unit>()
+        drive.before = {
+            if (it.method == "POST" && "uploadType=multipart" in it.url) {
+                if (arrived.incrementAndGet() == 2) both.complete(Unit)
+                both.await()
+            }
+            null
+        }
+        pair.forEach { it.authorizeDrive() }
+        withTimeout(30_000) { both.await() }
+        pair.forEach { it.status("synced") }
+        assertEquals(2, drive.copies.size)
+        assertTrue(OnFile(drive.record).ids.containsAll(ids))
+    }
+
+    @Test fun damagedDuplicateHoldsAnOrdinarySave() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive)
+        phone.connectDrive()
+        val old = drive.record
+        drive.copies["second"] = "{"
+        phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.status("problem")
+        assertTrue(phone.box.files.pending("get") > 0)
+        assertTrue(old == drive.record && drive.copies["second"] == "{")
+    }
+
+    @Test fun driveRefusalsKeepThePhoneEdit() = runBlocking<Unit> {
+        for (code in listOf(401, 403, 429, 503)) {
+            val drive = OneDriveRecord(appText("sample-record.json"))
+            val phone = Phone(drive)
+            phone.connectDrive()
+            val old = drive.record
+            drive.before = { if (it.method == "PATCH") said(code) else null }
+            val expected = phone.switch()
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            phone.status("problem")
+            assertEquals(expected, units(phone.text))
+            assertTrue(old == drive.record && phone.box.files.pending("get") > 0)
+        }
+    }
+
+    @Test fun driveVersionMovesBeforePatch() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive)
+        val other = Phone(drive)
+        phone.connectDrive()
+        other.connectDrive()
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val old = OnFile(drive.record).ids
+        drive.before = { request ->
+            if (request.url.endsWith("?fields=version") && reads.incrementAndGet() == 2) {
+                val row = rows(other.text, "weight").first()
+                other.save(weight(row.getValue("value").jsonPrimitive.double, NOW.take(10)))
+                other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            }
+            null
+        }
+        val expected = phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.status("synced")
+        val added = OnFile(other.text).ids - old
+        assertTrue(added.isNotEmpty())
+        assertTrue(OnFile(drive.record).ids.containsAll(added))
+        assertEquals(expected, units(drive.record))
+    }
+
+    @Test fun lostDriveReplyKeepsTheEditAcrossRestart() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive)
+        phone.connectDrive()
+        val lost = CompletableDeferred<Unit>()
+        drive.before = { request ->
+            if (request.method == "PATCH" && lost.complete(Unit)) {
+                drive.reply(request)
+                HttpReply.Unreached(-1005)
+            } else null
+        }
+        val expected = phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        assertTrue(lost.isCompleted)
+        assertEquals(expected, units(drive.record))
+        assertEquals(expected, units(phone.text))
+        phone.launch()
+        phone.status("synced")
+        assertEquals(expected, phone.store.opened().seen.units)
+        assertEquals(0, phone.box.files.pending("get"))
     }
 
     @Test fun aHungAuthorizationLeavesTheStoreFreeToSaveAValue() = runBlocking<Unit> {
@@ -645,14 +776,19 @@ class DropboxStoreTest {
     }
 
     @Test
-    fun disconnectCopiesDownTheOtherPhonesEditBeforeLeaving() = runBlocking {
-        val first = Phone().apply { connect() }
-        val second = Phone().apply { connect() }
+    fun disconnectCopiesDownTheOtherPhonesEditBeforeLeaving() = copyDown(null)
+
+    @Test fun driveCopiesDownBeforeConnectingDropbox() = copyDown(OneDriveRecord(appText("sample-record.json")))
+
+    private fun copyDown(drive: OneDriveRecord?) = runBlocking<Unit> {
+        suspend fun connected() = Phone(drive).apply { if (drive == null) connect() else connectDrive() }
+        val first = connected()
+        val second = connected()
         val expected = first.switch()
         first.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
-        val before = remote.record
+        val before = drive?.record ?: remote.record
         assertEquals(Disconnect.Done, second.disconnect())
-        assertTrue(remote.record == before && before != null)
+        assertTrue((drive?.record ?: remote.record) == before && before != null)
         assertEquals(Link.None, second.box.files.link())
         assertEquals(expected, second.store.opened().seen.units)
         assertEquals(null, second.store.opened().session)
