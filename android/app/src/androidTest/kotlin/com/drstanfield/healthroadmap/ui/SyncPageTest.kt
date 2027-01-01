@@ -57,6 +57,11 @@ class SyncPageTest {
         stage.onNodeWithContentDescription(words.getValue("picture")).assertExists()
         row("connect").performScrollTo().performClick()
         assertEquals(1, connects)
+        sheet.value = SyncSheet.ConnectFailed(words.getValue("failed"))
+        row("record").assertExists()
+        row("failed").assertExists()
+        row("connect").performScrollTo().performClick()
+        assertEquals(2, connects)
         sheet.value = SyncSheet.Page
         row("invite").assertExists()
         stage.assertNothingIsCut()
@@ -85,6 +90,8 @@ class SyncPageTest {
         row("yes").performScrollTo().performClick()
         assertEquals(SyncEvent.Confirm(prompt), events.last())
         stage.assertNothingIsCut()
+        sheet.value = SyncSheet.Unsent
+        row("unsent").assertExists()
         sheet.value = SyncSheet.DisconnectFailed
         row("disconnectFailed").assertExists()
         status.value = Status("onPhone")

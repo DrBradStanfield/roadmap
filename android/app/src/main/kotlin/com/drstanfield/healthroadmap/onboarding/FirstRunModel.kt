@@ -88,7 +88,7 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         val plan = store.questions.plan(record) ?: return send(FirstRunEvent.NotPlanned)
         val draft = store.questions.draft(record)
         if (store.open?.health?.erase != record.health.erase) return resume()
-        if (plan.needsFlow == false && record.weight != null) {
+        if (plan.needsFlow == false && (record.session != null || record.weight != null)) {
             store.endFirstRun()
             send(FirstRunEvent.NothingToAsk)
         } else {

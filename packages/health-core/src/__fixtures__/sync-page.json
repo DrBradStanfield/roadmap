@@ -41,6 +41,7 @@
   "stays": "Your record stays in Dropbox. This phone keeps a copy and saves only here from now on.",
   "yes": "Disconnect",
   "cancel": "Cancel",
+  "unsent": "Your record is erased on this phone, but the erase may not have reached Dropbox yet. The app sends it again when Dropbox answers.",
   "disconnectFailed": "Couldn't disconnect from Dropbox. Try again.",
   "notErased": "Your record in Dropbox was not erased. Disconnect anyway?",
   "deleteCloud": "This deletes your health record, your chat history and your reminders on this phone. It also erases your record in Dropbox, and the website's chat history there when the app can reach it. The file stays there with your values erased from it, so your other devices erase their copies when they next sync.\n\nA value another device has not synced yet is kept, and arrives later.\n\nThis cannot reach copies you exported or shared, Dropbox's version history of the file, or chat questions already sent: Dr Brad's server keeps none of the questions sent from this app, but Anthropic may keep them for a limited time.",

@@ -43,7 +43,7 @@ class CloudFilesTest {
     }
 
     @Test
-    fun disconnectNeedsAFreshConfirmedCopyAndAnUnchangedFile() = runBlocking {
+    fun disconnectNeedsAConfirmedCopyAndAnUnchangedFileAndMark() = runBlocking {
         for (stop in listOf("missing", "changed", "remove", "mark", "pin", "done")) {
             disk.files.clear()
             linked()
@@ -53,13 +53,39 @@ class CloudFilesTest {
                 if (stop != "missing") assertNull(port.write(NEW))
                 true
             }
+            if (stop == "missing") assertEquals(OLD, checked?.text)
             if (stop == "pin") disk.failing["rename .sync-pin.tmp sync-pin"] = 1
             if (stop == "changed") put(RECORD, OLD)
             if (stop == "remove") disk.failing["remove sync-provider"] = 1
             if (stop == "mark") port.pending("set")
-            assertEquals(stop, stop == "done", checked != null && port.disconnect(checked))
-            assertEquals(stop, stop != "done", port.link() is Link.Connected)
+            assertEquals(stop, stop in listOf("missing", "done"), checked != null && port.disconnect(checked))
+            assertEquals(stop, stop !in listOf("missing", "done"), port.link() is Link.Connected)
         }
+    }
+
+    @Test
+    fun aFailedReadBackKeepsTheLinkAndPendingEdit() = runBlocking {
+        linked()
+        put(RECORD, OLD)
+        port.pending("set")
+        val checked = checkNotNull(port.copyDown { true })
+        disk.failing["read $RECORD"] = 1
+        assertFalse(port.disconnect(checked))
+        assertTrue(port.link() is Link.Connected)
+        assertTrue(port.pending("get") > 0)
+        assertEquals(OLD, port.read())
+    }
+
+    @Test
+    fun aPendingEditCanLeaveWithItsReadBackCopy() = runBlocking {
+        linked()
+        put(RECORD, OLD)
+        port.pending("set")
+        val checked = checkNotNull(port.copyDown { true })
+        assertTrue(port.disconnect(checked))
+        assertEquals(OLD, port.read())
+        assertEquals(0, port.pending("get"))
+        assertEquals(Kept.YES, port.connect("dropbox", "another", true) { true })
     }
 
     @Test

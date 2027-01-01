@@ -61,10 +61,10 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
             ),
         ).read(EditOutcome.serializer())
 
-    internal suspend fun cloudOpen(provider: String, open: CloudStepEffect.Open) =
+    internal suspend fun cloudOpen(provider: String, open: CloudStepEffect.Open, joinRule: String) =
         host.call(
             EngineDoor.CLOUD_OPEN,
-            listOf(provider, deviceId, open.firstConnect, open.mergePhone, true, "never-erased"),
+            listOf(provider, deviceId, open.firstConnect, open.mergePhone, true, joinRule),
         ).read(CloudRecordView.serializer())
 
     // A refresh can queue its drawing while the store is still preparing a later edit.

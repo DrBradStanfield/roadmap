@@ -40,6 +40,7 @@ internal class CloudConnection(
     private val scope: CoroutineScope,
     private val enqueue: (suspend () -> Unit) -> Unit,
     private val show: suspend (CloudRecordView, ChatStep) -> Cleanup,
+    private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
 ) : CloudPort {
     private val files = box.files
@@ -121,7 +122,7 @@ internal class CloudConnection(
         val current = session ?: return CloudErase.Unreachable
         val file = box.file
         if (!box.signIn.leave() || before.session != current || files.link() !is Link.Connected ||
-            file.watch() !is EraseWatch.Counted || !file.look(EraseLook.Begin)) return EraseOutcome.NotSaved
+            !prepareErase(before) || !file.look(EraseLook.Begin)) return EraseOutcome.NotSaved
         val history = (file.chatOnDisk() as? RecordResult.Record)?.text
         val result = engine.cloudErase(history)
         val outcome = result?.let { finishErase(it) } ?: CloudErase.Unknown
@@ -136,6 +137,12 @@ internal class CloudConnection(
             })
         }
         return outcome
+    }
+
+    private suspend fun prepareErase(before: OpenRecord): Boolean = when (box.file.watch()) {
+        EraseWatch.Unseen -> false
+        is EraseWatch.Counted -> true
+        is EraseWatch.Checking -> retryCleanup(before) == Cleanup.Done
     }
 
     private suspend fun finishErase(result: CloudEraseAnswer): CloudErase {
@@ -165,45 +172,47 @@ internal class CloudConnection(
     }
 
     suspend fun disconnect(question: Disconnect.Question?, readable: suspend (String) -> Boolean): Disconnect {
-        if (session == null) return Disconnect.Failed
+        if (connection.provider == null || box.file.checking()) return Disconnect.Failed
+        val failed = CloudStep.Outcome("failed", false)
         return engine.disconnect(connection.signInKey, question) leave@{
-            if (!box.signIn.leave()) return@leave false
+            if (!box.signIn.leave()) return@leave failed
             send("disconnectStarted")
             val closing = connection.attempt
-            val copied = try {
+            val answer = try {
                 copyDown(readable)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                false
+                failed
             }
-            if (copied) {
+            if (answer.outcome == "done") {
                 send("disconnectEnded") {
                     put("attempt", closing)
-                    put("close", "copied")
+                    put("close", if (answer.copied) "copied" else "closed")
                 }
                 phone()
             } else {
                 send("closeFailed") { put("attempt", closing) }
                 visible()
             }
-            copied
+            answer
         }
     }
 
-    private suspend fun copyDown(readable: suspend (String) -> Boolean): Boolean {
-        val text = files.copyDown { closeAndCopy() } ?: return false
-        return readable(text) && synchronized(box.tokens) { files.disconnect(text) }
-    }
-
-    private suspend fun closeAndCopy(): Boolean {
-        val close = (engine.cloudClose(copyDown = true).valueOrNull() as? DoorAnswer.Text)?.text
-        val check = buildJsonObject {
-            put("ask", "afterClose")
-            put("close", close)
-            put("forSwitch", false)
+    private suspend fun copyDown(readable: suspend (String) -> Boolean): CloudStep.Outcome {
+        lateinit var answer: CloudStep.Outcome
+        val checked = files.copyDown {
+            val close = (engine.cloudClose(copyDown = true).valueOrNull() as? DoorAnswer.Text)?.text
+            val check = buildJsonObject {
+                put("ask", "afterClose")
+                put("close", close)
+                put("forSwitch", false)
+            }
+            answer = engine.cloudStep(check.toString()) as CloudStep.Outcome
+            answer.outcome == "done"
         }
-        return (engine.cloudStep(check.toString()) as? CloudStep.Outcome)?.copied == true
+        if (checked != null && readable(checked.text) && synchronized(box.tokens) { files.disconnect(checked) }) return answer
+        return CloudStep.Outcome("failed", false)
     }
 
     suspend fun syncNow() {
@@ -266,7 +275,7 @@ internal class CloudConnection(
 
     private suspend fun runEffects(next: CloudStep.Connection, signed: SignedIn?, view: CloudRecordView?) {
         for (effect in next.effects) when (effect) {
-            Effect.Keep -> if (box.signIn.keep(checkNotNull(signed), next.firstConnect) != Kept.YES) {
+            Effect.Keep -> if (!keep(checkNotNull(signed), next.firstConnect)) {
                 keepFailed(problem(null))
                 box.signIn.notKept()
                 return
@@ -278,9 +287,14 @@ internal class CloudConnection(
             is Effect.CloseSession -> engine.cloudClose()
             is Effect.Refuse -> refusals.trySend(effect.message)
             is Effect.Remember -> box.file.keep(SyncFile.HISTORY, effect.provider)
-            Effect.Cancel -> Unit
+            Effect.Cancel -> if (signed != null) box.signIn.notKept()
         }
         if (view != null && next.session == view.session && next.effects.none { it is Effect.ShowCloud }) show(view, ChatStep.Check)
+    }
+
+    private suspend fun keep(signed: SignedIn, firstConnect: Boolean): Boolean {
+        if (firstConnect && box.file.read() == RecordResult.Absent && !box.file.beginFirstRun()) return false
+        return box.signIn.keep(signed, firstConnect) == Kept.YES
     }
 
     private suspend fun publishStatus() {
@@ -295,7 +309,8 @@ internal class CloudConnection(
     private fun open(effect: Effect.Open) {
         val provider = checkNotNull(connection.provider)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val result = engine.cloudOpen(provider, effect)
+            val rule = if (box.file.read(SyncFile.PIN) == RecordResult.Absent) "never-erased" else "same-record"
+            val result = engine.cloudOpen(provider, effect, rule)
             enqueue {
                 if (connection.attempt != effect.attempt) return@enqueue
                 val view = result.valueOrNull()

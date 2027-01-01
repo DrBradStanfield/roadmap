@@ -56,6 +56,8 @@ internal sealed interface SyncSheet {
     data object Closed : SyncSheet
     data object Page : SyncSheet
     data object Connect : SyncSheet
+    data class ConnectFailed(val words: String) : SyncSheet
+    data object Unsent : SyncSheet
     data object Disconnecting : SyncSheet
     data object DisconnectFailed : SyncSheet
     data class Question(val prompt: Disconnect.Question) : SyncSheet
@@ -66,6 +68,7 @@ internal sealed interface SyncEvent {
     data object Open : SyncEvent
     data object Existing : SyncEvent
     data object Close : SyncEvent
+    data object Retry : SyncEvent
     data object Opened : SyncEvent
     data object Leave : SyncEvent
     data class Confirm(val prompt: Disconnect.Question) : SyncEvent
@@ -73,22 +76,30 @@ internal sealed interface SyncEvent {
     data class Failure(val words: String) : SyncEvent
 }
 
+private val SyncSheet.existing get() = this == SyncSheet.Connect || this is SyncSheet.ConnectFailed
+
 internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (event) {
     SyncEvent.Open -> SyncSheet.Page
     SyncEvent.Existing -> SyncSheet.Connect
     SyncEvent.Close -> if (state == SyncSheet.Disconnecting) state else SyncSheet.Closed
     SyncEvent.Leave -> when (state) {
-        SyncSheet.Page, SyncSheet.DisconnectFailed, is SyncSheet.Refused -> SyncSheet.Disconnecting
+        SyncSheet.Page, SyncSheet.Unsent, SyncSheet.DisconnectFailed, is SyncSheet.Refused -> SyncSheet.Disconnecting
         else -> state
     }
     is SyncEvent.Confirm -> if (state is SyncSheet.Question && state.prompt === event.prompt) SyncSheet.Disconnecting else state
     is SyncEvent.Answer -> if (state != SyncSheet.Disconnecting) state else when (val result = event.result) {
         is Disconnect.Question -> SyncSheet.Question(result)
         Disconnect.Done -> SyncSheet.Page
+        Disconnect.Unsent -> SyncSheet.Unsent
         Disconnect.Failed -> SyncSheet.DisconnectFailed
     }
-    SyncEvent.Opened -> if (state == SyncSheet.Connect) SyncSheet.Closed else state
-    is SyncEvent.Failure -> SyncSheet.Refused(event.words)
+    SyncEvent.Retry -> when (state) {
+        is SyncSheet.ConnectFailed -> SyncSheet.Connect
+        is SyncSheet.Refused -> SyncSheet.Page
+        else -> state
+    }
+    SyncEvent.Opened -> if (state.existing) SyncSheet.Closed else state
+    is SyncEvent.Failure -> if (state.existing) SyncSheet.ConnectFailed(event.words) else SyncSheet.Refused(event.words)
 }
 
 internal class SyncControls(val words: Map<String, String>, val status: Status, val signIn: SignInState, val send: (SyncEvent) -> Unit) {
@@ -115,14 +126,19 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     val attempt by signIn.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(store) { store.connectionRefused.collect { model.sync(SyncEvent.Failure(it)) } }
-    LaunchedEffect(first) { if (first == FirstRun.Done) model.sync(SyncEvent.Opened) }
+    LaunchedEffect(attempt) {
+        if (attempt is SignInState.Failed && model.sheet == SyncSheet.Closed) {
+            model.sync(if (first is FirstRun.Welcome) SyncEvent.Existing else SyncEvent.Open)
+        }
+    }
+    LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) model.sync(SyncEvent.Opened) }
     val status = answer ?: return content()
     val sync = SyncControls(words, status, attempt, model::sync)
     if (model.sheet == SyncSheet.Closed) return CompositionLocalProvider(LocalSync provides sync, content = content)
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
         SyncPage(sync, model.sheet, store::syncNow) {
             scope.launch {
-                if (model.sheet is SyncSheet.Refused) model.sync(SyncEvent.Open)
+                model.sync(SyncEvent.Retry)
                 val address = store.beginDropbox()
                 val failed = SyncEvent.Failure(words.getValue("failed"))
                 try {
@@ -143,7 +159,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
     val back = { sync.send(SyncEvent.Close) }
     BackHandler(onBack = back)
     val words = sync.words
-    val existing = sheet == SyncSheet.Connect
+    val existing = sheet.existing
     val status = sync.status
     val kind = status.field("kind")
     val working = sheet == SyncSheet.Disconnecting
@@ -195,7 +211,7 @@ private fun Status.field(key: String) = ((problem as? JsonObject)?.get(key) as? 
 @Composable
 private fun StatusCard(sync: SyncControls, sheet: SyncSheet, kind: String?) {
     val words = sync.words
-    val existing = sheet == SyncSheet.Connect
+    val existing = sheet.existing
     val status = sync.status
     val detail = when (status.status) {
         "onPhone" -> words["invite"]
@@ -213,9 +229,11 @@ private fun StatusCard(sync: SyncControls, sheet: SyncSheet, kind: String?) {
             status.at?.let { Quiet(words.getValue("last") + DateUtils.getRelativeTimeSpanString(it.toLong())) }
         } else if (status.status == "connecting") Text(words.getValue("opening"))
         if (sheet == SyncSheet.DisconnectFailed) Text(words.getValue("disconnectFailed"))
+        else if (sheet == SyncSheet.Unsent) Text(words.getValue("unsent"))
+        else if (sheet is SyncSheet.ConnectFailed) Text(sheet.words)
         else if (sheet is SyncSheet.Refused) Text(sheet.words)
         else if (detail != null && (!existing || status.status == "problem")) Text(detail)
-        if (sheet !is SyncSheet.Refused && sync.signIn is SignInState.Failed) Text(words.getValue("failed"))
+        if (sheet !is SyncSheet.Refused && sheet !is SyncSheet.ConnectFailed && sync.signIn is SignInState.Failed) Text(words.getValue("failed"))
     }
 }
 

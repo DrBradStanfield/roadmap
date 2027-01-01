@@ -1,7 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
 import com.drstanfield.healthroadmap.bridge.CloudStep
-import com.drstanfield.healthroadmap.bridge.EraseHeldAnswer
 import com.drstanfield.healthroadmap.cloud.DropboxWeb
 import com.drstanfield.healthroadmap.engine.EngineClient
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -10,6 +9,7 @@ import kotlinx.serialization.json.put
 
 internal sealed interface Disconnect {
     class Question(val key: Long, val ask: CloudStep.Leave) : Disconnect
+    data object Unsent : Disconnect
     data object Failed : Disconnect
     data object Done : Disconnect
 }
@@ -25,7 +25,7 @@ private suspend fun EngineClient.leave(before: CloudStep.Leave?, type: String, f
     return cloudStep(request.toString()) as CloudStep.Leave
 }
 
-internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Question?, close: suspend () -> Boolean): Disconnect {
+internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Question?, close: suspend () -> CloudStep.Outcome): Disconnect {
     if (question != null && question.key != key) return Disconnect.Failed
     val request = buildJsonObject {
         put("ask", "press")
@@ -34,7 +34,7 @@ internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Que
         put("purpose", purpose)
     }
     val press = cloudStep(request.toString()) as CloudStep.Press
-    val held = eraseHeld()?.takeIf { EraseHeldAnswer(it) in EraseHeldAnswer.KNOWN } ?: return Disconnect.Failed
+    val held = eraseHeld()
     if (press.press == "ask") {
         val checking = leave(null, "tapped") {
             put("provider", DropboxWeb.ID)
@@ -53,17 +53,19 @@ internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Que
         put("acknowledging", press.acknowledging)
     }
     val heldBack = cloudStep(check.toString()) as CloudStep.Outcome
-    val result = heldBack.outcome ?: if (close()) "done" else "failed"
+    val answer = if (heldBack.outcome == null) close() else heldBack
+    val result = answer.outcome ?: return Disconnect.Failed
     val ended = leave(closing, "ended") {
         put("from", DropboxWeb.ID)
         put("purpose", purpose)
         put("outcome", buildJsonObject {
             put("kind", result)
-            if (result == "done") put("copied", true)
+            if (result == "done") put("copied", answer.copied)
         })
     }
     return when {
         ended.step == "notErased" -> Disconnect.Question(key, ended)
+        result == "eraseUnsent" -> Disconnect.Unsent
         result == "done" -> Disconnect.Done
         else -> Disconnect.Failed
     }

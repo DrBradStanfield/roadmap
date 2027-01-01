@@ -49,7 +49,7 @@ class StoppedPortTest {
             port.clearLeftovers()
             if (port.link() == Link.None) {
                 assertEquals(at, StoppedSave.record("new", large = false), port.read())
-                assertEquals(at, Kept.OTHER_ACCOUNT, port.connect("dropbox", "another", true) { true })
+                assertEquals(at, Kept.YES, port.connect("dropbox", "another", true) { true })
                 true
             } else {
                 assertEquals(at, "made-up", (port.link() as Link.Connected).account)

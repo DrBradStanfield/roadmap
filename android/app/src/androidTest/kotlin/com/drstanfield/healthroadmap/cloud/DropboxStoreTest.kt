@@ -150,10 +150,21 @@ class DropboxStoreTest {
         val before = phone.store.opened().session
         val address = phone.box.signIn.begin(17)!!
         assertTrue(phone.box.signIn.returned(back(address, "code=late")))
-        withTimeout(30_000) { phone.box.signIn.state.first { it == SignInState.None } }
+        withTimeout(30_000) { phone.box.signIn.state.first { it == SignInState.Failed(SignInFailure.NOT_KEPT) } }
         phone.store.firstRunUnderWay()
         assertEquals(before, phone.store.opened().session)
         assertEquals("synced", withTimeout(30_000) { phone.store.syncStatus.first() }.status)
+    }
+
+    @Test
+    fun aReturnAfterRestartSaysTheGrantWasNotKept() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val address = phone.store.beginDropbox()!!
+        phone.launch()
+        phone.status("synced")
+        assertTrue(phone.box.signIn.returned(back(address, "code=late")))
+        withTimeout(30_000) { phone.box.signIn.state.first { it is SignInState.Failed } }
+        assertEquals(SignInState.Failed(SignInFailure.NOT_KEPT), phone.box.signIn.state.value)
     }
 
     @Test
@@ -205,23 +216,95 @@ class DropboxStoreTest {
         second.status("onPhone")
         assertEquals(expected, units(second.text))
         second.signIn(GRANT.replace(ACCOUNT, "other"))
-        withTimeout(30_000) { second.box.signIn.state.first { it is SignInState.Failed } }
-        assertEquals(Link.None, second.box.files.link())
+        second.status("synced")
+        assertEquals("other", (second.box.files.link() as Link.Connected).account)
     }
 
     @Test
-    fun anOfflineOrMissingCopyKeepsTheConnection() = runBlocking {
+    fun disconnectKeepsThePhoneEditWhenDropboxCannotTakeIt() = runBlocking {
+        for (failure in listOf(401, 409, 0)) {
+            remote.files.clear()
+            val phone = Phone().apply { connect() }
+            phone.endGrant()
+            remote.before = {
+                when (failure) {
+                    401 -> said(401)
+                    409 -> if (it.url.endsWith("/upload")) said(409, """{"error_summary":"path/insufficient_space/"}""") else null
+                    else -> HttpReply.Unreached(-1009)
+                }
+            }
+            val expected = phone.switch()
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            if (failure == 401) {
+                phone.launch()
+                phone.problem("sign-in")
+            }
+            assertEquals(Disconnect.Done, phone.disconnect())
+            assertEquals(Link.None, phone.box.files.link())
+            assertEquals(expected, units(phone.text))
+            remote.before = { null }
+        }
+    }
+
+    @Test
+    fun aMissingCloudFileLeavesTheCheckedPhoneCopy() = runBlocking {
         val phone = Phone().apply { connect() }
-        remote.before = { HttpReply.Unreached(-1009) }
-        assertEquals(Disconnect.Failed, phone.disconnect())
-        phone.problem("unreachable")
-        assertTrue(phone.box.files.link() is Link.Connected)
-        remote.before = { null }
-        phone.store.resume()
-        phone.status("synced")
         remote.files.clear()
-        assertEquals(Disconnect.Failed, phone.disconnect())
-        assertTrue(phone.box.files.link() is Link.Connected)
+        assertEquals(Disconnect.Done, phone.disconnect())
+        assertEquals(null, phone.store.opened().session)
+    }
+
+    @Test
+    fun disconnectAsksAboutARefusedEraseAndHoldsATemporaryFailure() = runBlocking {
+        for (code in listOf(409, 500)) {
+            remote.files.clear()
+            val phone = Phone().apply { prepare() }
+            remote.before = {
+                if (it.url.endsWith("/upload")) said(code, """{"error_summary":"path/insufficient_space/"}""") else null
+            }
+            phone.delete()
+            val question = phone.store.disconnect() as Disconnect.Question
+            assertEquals(if (code == 409) "notErased" else "confirm", question.ask.step)
+            assertEquals(if (code == 409) Disconnect.Done else Disconnect.Unsent, phone.store.disconnect(question))
+            assertEquals(code == 409, phone.box.files.link() == Link.None)
+            assertEquals(1L, OnFile(phone.text).epoch)
+            remote.before = { null }
+        }
+    }
+
+    @Test
+    fun anotherAccountWithTheSameRowsOpensAfterDisconnect() = runBlocking {
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("first", appText("sample-record.json").encodeToByteArray())
+        val phone = Phone()
+        val welcome = onMain { FirstRunModel(phone.store) }
+        waitUntil("welcome") { welcome.state is FirstRun.Welcome }
+        phone.signIn()
+        phone.status("synced")
+        waitUntil("opened") { welcome.state == FirstRun.Done }
+        assertFalse(phone.store.firstRunUnderWay())
+        assertEquals(Disconnect.Done, phone.disconnect())
+        phone.signIn(GRANT.replace(ACCOUNT, "other"))
+        phone.status("synced")
+        assertEquals("other", (phone.box.files.link() as Link.Connected).account)
+    }
+
+    @Test
+    fun aDifferentFilledRecordAfterDisconnectLeavesBothCopiesAlone() = runBlocking {
+        val phone = Phone().apply { connect() }
+        phone.save(EngineEdit.LpaUnit("mg/L"))
+        assertEquals(Disconnect.Done, phone.disconnect())
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("other", appText("sample-record.json").encodeToByteArray())
+        val before = phone.text
+        val writes = phone.disk.recordsWritten
+        val uploads = remote.sent.count { it.url.endsWith("/upload") }
+        val cloud = remote.record
+        phone.signIn(GRANT.replace(ACCOUNT, "other"))
+        val message = withTimeout(30_000) { phone.store.connectionRefused.first() }
+        assertEquals(writes, phone.disk.recordsWritten)
+        assertEquals(uploads, remote.sent.count { it.url.endsWith("/upload") })
+        assertTrue(message.endsWith("then delete this app and install it again."))
+        assertTrue(before == phone.text && cloud == remote.record)
+        assertEquals(Link.None, phone.box.files.link())
     }
 
     @Test
@@ -282,9 +365,9 @@ class DropboxStoreTest {
         second.status("onPhone")
         second.signIn()
         second.status("synced")
-        waitUntil("opened") { welcome.state == FirstRun.Done }
+        waitUntil("questions") { welcome.state is FirstRun.Asking }
         assertEquals(expected, second.store.opened().seen.units)
-        assertFalse(second.store.firstRunUnderWay())
+        assertTrue(second.store.firstRunUnderWay())
         val next = first.switch()
         first.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
         second.store.syncNow()
@@ -292,6 +375,19 @@ class DropboxStoreTest {
             second.store.state.first { (it as? StoreState.Open)?.record?.seen?.units == next }
         }
         assertEquals(next, units(second.text))
+    }
+
+    @Test
+    fun welcomeAsksAgainForAnErasedRecord() = runBlocking {
+        val first = Phone().apply { connect() }
+        first.delete()
+        val phone = Phone()
+        val welcome = onMain { FirstRunModel(phone.store) }
+        waitUntil("welcome") { welcome.state is FirstRun.Welcome }
+        phone.signIn()
+        phone.status("synced")
+        waitUntil("questions") { welcome.state is FirstRun.Asking }
+        assertEquals(1L, phone.store.opened().seen.epoch)
     }
 
     @Test
@@ -567,6 +663,32 @@ class DropboxStoreTest {
             assertEquals("", phone.box.files.pendingErase(null, null))
             phone.host.call(EngineDoor.CLOUD_CLOSE, listOf(false))
         }
+    }
+
+    @Test fun aStoppedEraseCanSignInAgainWithoutOpeningTheOldRecord() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        phone.disk.chatFails = true
+        phone.delete()
+        phone.endGrant()
+        remote.before = { said(401) }
+        phone.launch()
+        phone.problem("sign-in")
+        assertTrue(phone.store.state.value is StoreState.Closed)
+        phone.store.seenIt()
+        phone.disk.chatFails = false
+        remote.before = { null }
+        phone.signIn()
+        phone.status("synced")
+        phone.cleared()
+    }
+
+    @Test fun aFailedPhoneChatCanBeRetriedWithoutRestart() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        phone.disk.chatFails = true
+        assertEquals("done/false/erased", phone.delete())
+        phone.disk.chatFails = false
+        assertEquals("done/true/erased", phone.delete())
+        assertTrue(StoredChats(phone.store).list(phone.store.eraser.generation.value)!!.isEmpty())
     }
 
     @Test fun failedChatWriteWaitsForRestartAndUnreadableWebsiteChatIsNamed() = runBlocking {

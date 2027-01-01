@@ -260,10 +260,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
     /** True once the folder is synced without the mark, which confirms every save before it too. */
     fun endFirstRun(): Boolean = drop(firstRun)
 
-    internal fun unlink(checked: String, provider: String, account: String): Boolean = holding {
+    internal fun unlink(checked: CloudFiles.Checked, provider: String, account: String): Boolean = holding {
         runCatching {
             disk.lock(lockFile()).use {
-                if ((read() as? Record)?.text != checked || read(SyncFile.PENDING) != Absent ||
+                val unchanged = when (val mark = checked.pending) {
+                    Absent -> read(SyncFile.PENDING) == Absent
+                    is Record -> (read(SyncFile.PENDING) as? Record)?.text == mark.text
+                    else -> false
+                }
+                if ((read() as? Record)?.text != checked.text || !unchanged ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
                 if (put(SyncFile.PIN.file, account) != Saved) return@runCatching false

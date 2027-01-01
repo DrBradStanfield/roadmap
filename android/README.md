@@ -62,7 +62,7 @@ With `DROPBOX_SYNC` on, My health and About you open Sync. The welcome opens Con
 With the flag off the app ignores browser returns and refuses to open a linked file. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
 A draft keeps the session it saw. A phone draft can enter the session reopened at launch with the same erase identity.
 Disconnect asks through the engine. The store holds its turn through the copy down and checks the saved file before removing the provider.
-The account stays pinned in sync-pin. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
+The linked account owns its pending erase. After Disconnect, sync-pin tells the engine to check for the same record on the next connection. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
 the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt. An open session runs the engine’s cloud erase.
 The phone keeps the last erase identity it saw in `sync-counted`. While an erase is in doubt, the next launch waits for
 the cloud before showing a record. A newer erase clears chats, reminders, cached exports and per-test units before the count moves.

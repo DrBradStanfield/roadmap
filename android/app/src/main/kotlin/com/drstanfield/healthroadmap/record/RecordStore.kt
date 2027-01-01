@@ -69,7 +69,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         private set
 
     val eraser = Eraser(::erase)
-    private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::showPhone) }
+    private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
     private val follow get() = FollowErase(file, engine, eraser, ::clearReminders)
     internal val syncStatus: Flow<CloudStep.Status> = cloud?.status?.asSharedFlow() ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
@@ -82,12 +82,12 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
         attempt { cloud?.disconnect(question) {
             val copy = draw(it, emptyMap()) as? Landed
-            copy != null && follow.shown(it, EraseWatch.Counted(copy.record.seen.epoch, copy.record.seen.erase)) == Cleanup.Done
+            copy != null && retryCleanup(copy.record) == Cleanup.Done
         } } ?: Disconnect.Failed
     }
 
     internal suspend fun beginDropbox(): String? = turn {
-        if (eraser.state.value == Erase.Idle && shown.value !is Closed) attempt { cloud?.begin() } else null
+        if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin() } else null
     }
 
     private fun enqueue(work: suspend () -> Unit) {
@@ -343,7 +343,11 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         if (shown.value !is Closed) attempt { cloud?.visible() }
     }
 
+    private suspend fun retryCleanup(record: OpenRecord) =
+        follow.shown(record.text, EraseWatch.Counted(record.seen.epoch, record.seen.erase))
+
     private suspend fun showPhone() {
+        if (file.checking()) return
         send(RetryBegan)
         send(SaveBegan)
         showWhatIsOnDisk()
@@ -373,7 +377,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
                 return
             }
             if (last != null && last.epoch < seen.epoch) {
-                attempt { follow.shown(event.record.text, EraseWatch.Counted(seen.epoch, seen.erase)) }
+                attempt { retryCleanup(event.record) }
                 return send(attempt { draw(event.record.text, emptyMap()) } ?: DID_NOT_LOAD)
             }
         }

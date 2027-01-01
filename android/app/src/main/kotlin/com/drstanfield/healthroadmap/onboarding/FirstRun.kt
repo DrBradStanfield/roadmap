@@ -69,7 +69,7 @@ fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEf
     }
     is FirstRun.Welcome -> when (event) {
         FirstRunEvent.StartTapped -> FirstRun.Starting to FirstRunEffect.Create
-        FirstRunEvent.Connected -> FirstRun.Done to null
+        FirstRunEvent.Connected -> FirstRun.Deciding to FirstRunEffect.Resume
         else -> state to null
     }
     is FirstRun.Asking -> state.on(event)

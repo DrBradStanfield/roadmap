@@ -425,6 +425,7 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     privacy: page('The website and'), now: page('Sync now'), reads: page('The app reads'),
     disconnect: page('Disconnect from').replace(/\?$/, ''), question: page('Disconnect from'),
     stays: page('Your record stays'), yes: page('Disconnect from').split(' ')[0], cancel: page('Cancel'),
+    unsent: erase('Your record is erased on this iPhone, but the'),
     disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
     deleteCloud: erase('This deletes your health') + erase(' It also erases your') +
       erase('\\n\\nA value another') + erase('\\n\\nThis cannot reach').replace('\\(history)', erase(" \\($0.label)'s version").replace('\\($0.label)', provider)),

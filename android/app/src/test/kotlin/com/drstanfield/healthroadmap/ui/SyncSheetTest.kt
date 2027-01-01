@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.ui
 
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.onboarding.FirstRun
+import com.drstanfield.healthroadmap.onboarding.FirstRunEffect
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent
 import com.drstanfield.healthroadmap.onboarding.transition as firstRun
 import com.drstanfield.healthroadmap.record.Disconnect
@@ -33,12 +34,17 @@ class SyncSheetTest {
             Triple(SyncSheet.Connect, SyncEvent.Opened, SyncSheet.Closed),
             Triple(SyncSheet.Page, SyncEvent.Opened, SyncSheet.Page),
             Triple(SyncSheet.Page, SyncEvent.Failure("refused"), refused),
-            Triple(SyncSheet.Connect, SyncEvent.Failure("refused"), refused),
+            Triple(SyncSheet.Connect, SyncEvent.Failure("refused"), SyncSheet.ConnectFailed("refused")),
+            Triple(SyncSheet.ConnectFailed("refused"), SyncEvent.Retry, SyncSheet.Connect),
+            Triple(SyncSheet.ConnectFailed("refused"), SyncEvent.Opened, SyncSheet.Closed),
+            Triple(refused, SyncEvent.Retry, SyncSheet.Page),
+            Triple(working, SyncEvent.Answer(Disconnect.Unsent), SyncSheet.Unsent),
             Triple(refused, SyncEvent.Close, SyncSheet.Closed),
             Triple(SyncSheet.Connect, SyncEvent.Close, SyncSheet.Closed),
             Triple(SyncSheet.Page, SyncEvent.Close, SyncSheet.Closed),
         )) assertEquals(after, transition(before, event))
-        for (before in listOf(FirstRun.Welcome(), FirstRun.Starting, FirstRun.Done)) {
+        assertEquals(FirstRun.Deciding to FirstRunEffect.Resume, firstRun(FirstRun.Welcome(), FirstRunEvent.Connected))
+        for (before in listOf(FirstRun.Starting, FirstRun.Done)) {
             assertEquals(FirstRun.Done to null, firstRun(before, FirstRunEvent.Connected))
         }
     }

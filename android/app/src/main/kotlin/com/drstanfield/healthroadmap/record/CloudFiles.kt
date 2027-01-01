@@ -167,14 +167,10 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      * `keepTokens` may be slow, so it runs with the file free.
      */
     fun connect(provider: String, account: String, firstConnect: Boolean, keepTokens: () -> Boolean): Kept {
-        when (val pin = file.read(SyncFile.PIN)) {
-            Absent -> Unit
-            is Record -> if (pin.text != account) return Kept.OTHER_ACCOUNT
-            else -> return Kept.NO
-        }
         val now = link()
         if (now == Link.DidNotLoad || now is Link.Connected && now.account == null) return Kept.NO
-        if (now is Link.Connected && (now.provider != provider || now.account != account)) return Kept.OTHER_ACCOUNT
+        if (now is Link.Connected && (now.provider != provider || now.account != account || !ownsErase(now))) return Kept.OTHER_ACCOUNT
+        if (now == Link.None && file.read(SyncFile.PENDING) != Absent) return Kept.NO
         val kept =
             file.keep(SyncFile.ACCOUNT, account) &&
                 keepTokens() &&
@@ -196,20 +192,30 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         }
     }
 
-    /** The engine also answers copied for a missing cloud file. Require a confirmed write from this close. */
-    internal suspend fun copyDown(close: suspend () -> Boolean): String? {
+    internal class Checked(val text: String, val pending: OnDisk)
+
+    // A missing cloud file also answers "copied". Confirm the phone's own file when no write landed.
+    private fun checked(): Checked? {
+        val text = (file.read() as? Record)?.text ?: return null
+        val saved = copy as? Copy.Saved
+        if (saved != null && saved.text != text) return null
+        if (saved == null && file.replace(text, text) != RecordResult.Saved) return null
+        return Checked(text, file.read(SyncFile.PENDING))
+    }
+
+    internal suspend fun copyDown(close: suspend () -> Boolean): Checked? {
         file.holding { copy = transition(copy, CopyEvent.Begin) }
         return try {
-            if (!close()) null else file.holding { (copy as? Copy.Saved)?.text }
+            if (!close()) null else file.holding { checked() }
         } finally {
             file.holding { copy = transition(copy, CopyEvent.End) }
         }
     }
 
-    internal fun disconnect(checked: String): Boolean = file.holding {
+    internal fun disconnect(checked: Checked): Boolean = file.holding {
         val saved = link() as? Link.Connected ?: return@holding false
         val account = saved.account ?: return@holding false
-        if (saved.firstConnect || !file.unlink(checked, saved.provider, account)) return@holding false
+        if (!file.unlink(checked, saved.provider, account)) return@holding false
         clearLeftovers()
         true
     }
