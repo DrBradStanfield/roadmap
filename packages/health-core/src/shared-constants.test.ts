@@ -392,7 +392,7 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
   const welcome = (prefix: string) => line('App/WelcomeView.swift', prefix);
   const problem = (prefix: string) => line('SyncProblem', prefix);
   const folder = line('CloudProvider', 'Dropbox ›');
-  const erase = (prefix: string) => line('MyData/EraseText.swift', prefix).replaceAll('\\n', '\n');
+  const erase = (prefix: string) => line('MyData/EraseText.swift', prefix).split('\\n').join('\n');
   const website = {
     erased: erase(' Any website chat history in \\(provider.label) is'),
     unreadable: erase(" The website's chat history"),
