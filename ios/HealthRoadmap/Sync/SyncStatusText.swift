@@ -65,9 +65,11 @@ enum SyncStatusText {
         case .stopped, .moved: return nil
         case .failed(let error):
             let cancelled = error as? OAuthClient.Failure == .cancelled
-            guard connected == nil else { return cancelled ? nil : error.localizedDescription }
+            var words = error.localizedDescription
+            if case HealthEngine.EngineError.differentRecord(_, let onSwitch?) = error { words = onSwitch }
+            guard connected == nil else { return cancelled ? nil : words }
             let sentence = "\(old.label) is disconnected and \(new.label) did not connect. Your record is on this iPhone only."
-            return cancelled ? sentence : error.localizedDescription + " " + sentence
+            return cancelled ? sentence : words + " " + sentence
         }
     }
 

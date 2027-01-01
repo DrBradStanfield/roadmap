@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -41,13 +42,16 @@ fun SourceLink(label: String, url: String) {
 }
 
 @Composable
-fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, ready: Boolean = true, open: () -> Unit) {
+fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, ready: Boolean = true, under: String? = null, open: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(ready, onClick = open).heightIn(min = 52.dp).padding(horizontal = inset, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), style = style)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Text(label, style = style)
+            under?.let { Quiet(it) }
+        }
         Symbol(R.drawable.chevron_right, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp)
     }
 }

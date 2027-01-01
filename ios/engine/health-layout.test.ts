@@ -55,7 +55,7 @@ function coverage({ layout, myData: d, plan }: Answer) {
   same(supplements.filter(s => s.source === 'list').map(s => s.id), offered.map(r => r.key));
   for (const row of offered) {
     const line = supplements.find(s => s.source === 'list' && s.id === row.key);
-    expect([line?.tick?.key, line?.asks], row.key).toEqual(row.ticked ? [undefined, undefined] : [row.key, row.confirmInCard || undefined]);
+    expect([line?.tick?.key, line?.asks], row.key).toEqual(row.ticked ? [undefined, undefined] : [row.stoppedKey ?? row.key, row.confirmInCard || undefined]);
   }
   same([...supplements.filter(s => s.source === 'active').map(s => s.id), ...offered.flatMap(r => r.savedKey ? [r.savedKey] : [])],
     d.supplements.active.map(r => r.key));
@@ -134,6 +134,14 @@ it('takes suggested rows, group and footer from the selected market', () => {
     expect(Boolean(answer.layout.fdaLine)).toBe(market === 'USA');
     if (market === 'USA') expect(linesOf(answer.layout)).toContainEqual(expect.objectContaining({ heading: 'Not in the capsules' }));
   }
+});
+
+it('US-80 AC31: a row\'s tick brings back an entry added by typing its name', () => {
+  const typed = { ...cases.full.supplements[0], id: 'typed', supplementKey: 'custom_taurine', supplementName: 'taurine', doseValue: 3, doseUnit: 'g', status: 'stopped' };
+  const answer = read({ ...cases.full, supplements: [...cases.full.supplements, typed] }, 'NZ');
+  coverage(answer);
+  expect(linesOf(answer.layout).find(l => l.kind === 'supplement' && l.id === 'taurine'))
+    .toMatchObject({ source: 'list', tick: { key: 'custom_taurine', name: 'taurine', dose: 3, unit: 'g' } });
 });
 
 it('leaves legacy screen bytes alone with a fixed clock', () => {

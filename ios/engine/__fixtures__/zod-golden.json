@@ -8353,6 +8353,86 @@
    "whole:object threw inboxRunJson: request is not the contract's type"
   ]
  },
+ "checkArgs.cloudStepJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw cloudStepJson: ask is not the contract's type",
+   "0/0:null threw cloudStepJson: ask is not the contract's type",
+   "0/0:undefined threw cloudStepJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw cloudStepJson: ask is not the contract's type",
+   "0/0:minus threw cloudStepJson: ask is not the contract's type",
+   "0/0:half threw cloudStepJson: ask is not the contract's type",
+   "0/0:huge threw cloudStepJson: ask is not the contract's type",
+   "0/0:nan threw cloudStepJson: ask is not the contract's type",
+   "0/0:inf threw cloudStepJson: ask is not the contract's type",
+   "0/0:true threw cloudStepJson: ask is not the contract's type",
+   "0/0:array threw cloudStepJson: ask is not the contract's type",
+   "0/0:object threw cloudStepJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw cloudStepJson: ask is not the contract's type",
+   "whole:null threw cloudStepJson: ask is not the contract's type",
+   "whole:string threw cloudStepJson: ask is not the contract's type",
+   "whole:number threw cloudStepJson: ask is not the contract's type",
+   "whole:array threw cloudStepJson: ask is not the contract's type",
+   "whole:object threw cloudStepJson: ask is not the contract's type"
+  ]
+ },
+ "checkArgs.placeName": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"iPhone\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"iPhone\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"iPhone\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw placeName: name is not the contract's type",
+   "0/0:null threw placeName: name is not the contract's type",
+   "0/0:undefined threw placeName: name is not the contract's type",
+   "0/0:empty threw placeName: name is not the contract's type",
+   "0/0:word threw placeName: name is not the contract's type",
+   "0/0:digits threw placeName: name is not the contract's type",
+   "0/0:zero threw placeName: name is not the contract's type",
+   "0/0:minus threw placeName: name is not the contract's type",
+   "0/0:half threw placeName: name is not the contract's type",
+   "0/0:huge threw placeName: name is not the contract's type",
+   "0/0:nan threw placeName: name is not the contract's type",
+   "0/0:inf threw placeName: name is not the contract's type",
+   "0/0:true threw placeName: name is not the contract's type",
+   "0/0:array threw placeName: name is not the contract's type",
+   "0/0:object threw placeName: name is not the contract's type",
+   "0/0:long threw placeName: name is not the contract's type",
+   "0/0:padded threw placeName: name is not the contract's type",
+   "whole:undefined threw placeName: name is not the contract's type",
+   "whole:null threw placeName: name is not the contract's type",
+   "whole:string threw placeName: name is not the contract's type",
+   "whole:number threw placeName: name is not the contract's type",
+   "whole:array threw placeName: name is not the contract's type",
+   "whole:object threw placeName: name is not the contract's type"
+  ]
+ },
  "checkArgs.phoneEdit": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":1,\"3\":\"2026-01-15\",\"4\":\"2026-01-15\",\"5\":\"2026-01-15\",\"6\":\"2026-01-15\",\"7\":\"2026-01-15\",\"__proto__\":\"abc\"}]",

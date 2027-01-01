@@ -3,24 +3,27 @@ import { describe, expect, it } from 'vitest';
 
 // chat_messages RLS: child AND parent ownership, for INSERT, SELECT and DELETE.
 
+const OWN_ROW_AND_PARENT = 'user_id = auth.uid() AND EXISTS ( SELECT 1 FROM chat_conversations WHERE chat_conversations.id = chat_messages.conversation_id AND chat_conversations.user_id = auth.uid() )';
+
 // US-15 AC6: static policy contract only; not a PostgreSQL RLS execution test.
 describe('stored message INSERT policy', () => {
   it('replaces the existing permissive allowance with child AND parent ownership', () => {
     const sql = readFileSync('supabase/rls-policies.sql', 'utf8');
     const policies = [...sql.matchAll(/CREATE POLICY "([^"]+)"\s+ON chat_messages FOR INSERT\s+WITH CHECK\s*\(([\s\S]*?)\);/g)];
     expect(policies).toHaveLength(1);
+    expect(sql.match(/CREATE POLICY "[^"]+"\s+ON (public\.)?chat_messages\b/g)).toHaveLength(3);
     const [policy] = policies;
     expect(policy[1]).toBe('Users can create own messages');
     expect(sql.slice(0, policy.index)).toContain('DROP POLICY IF EXISTS "Users can create own messages" ON chat_messages;');
-    expect(policy[2]).toMatch(/user_id = auth\.uid\(\)\s+AND EXISTS/);
-    expect(policy[2]).toMatch(/FROM chat_conversations\s+WHERE chat_conversations\.id = chat_messages\.conversation_id\s+AND chat_conversations\.user_id = auth\.uid\(\)/);
+    expect(policy[2].replace(/\s+/g, ' ').trim()).toBe(OWN_ROW_AND_PARENT);
   });
 });
 
 // US-15 AC6a: visibility and deletion require the child and its parent to belong
-// to auth.uid(). This checks the checked-in policy text only. It does not prove
-// PostgreSQL enforcement: no test runs this SQL against a database, so the
-// live policies are applied and recorded by hand after merge.
+// to auth.uid(). This checks the checked-in policy text only.
+// tools/database-rules-check.mjs runs the same SQL on a throwaway Postgres, where
+// two people read and add messages (US-32 AC72a). The live policies are applied
+// and recorded by hand after merge.
 const SQL_PATH = 'supabase/rls-policies.sql';
 
 function chatSection(sql: string): string {
@@ -47,8 +50,7 @@ describe('stored message SELECT and DELETE policies', () => {
       const name = command === 'SELECT' ? 'Users can view own messages' : 'Users can delete own messages';
       expect(policy[1]).toBe(name);
       expect(section.slice(0, policy.index)).toContain(`DROP POLICY IF EXISTS "${name}" ON chat_messages;`);
-      expect(policy[2]).toMatch(/user_id = auth\.uid\(\)\s+AND EXISTS/);
-      expect(policy[2]).toMatch(/FROM chat_conversations\s+WHERE chat_conversations\.id = chat_messages\.conversation_id\s+AND chat_conversations\.user_id = auth\.uid\(\)/);
+      expect(policy[2].replace(/\s+/g, ' ').trim()).toBe(OWN_ROW_AND_PARENT);
     }
   });
 });

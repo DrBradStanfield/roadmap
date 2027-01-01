@@ -14,6 +14,11 @@ final class ChatLinkTests: XCTestCase {
         }
     }
 
+    func testALabUnitKeepsItsStar_US14_AC19() {
+        func shown(_ text: String) -> String { String(ChatLine(role: .assistant, text: text).shownText.characters) }
+        XCTAssertEqual(shown("White cells 6.1 10*3/uL, platelets 250 10*9/L, *high*, `10*3`"), "White cells 6.1 10*3/uL, platelets 250 10*9/L, high, 10*3")
+    }
+
     func testAnAnswerKeepsItsWordsAndItsBold_US15_AC112() {
         let text = ChatLine(role: .assistant, text: "**Call** [your doctor](tel:123)\nto book.").shownText
         XCTAssertEqual(String(text.characters), "Call your doctor\nto book.")

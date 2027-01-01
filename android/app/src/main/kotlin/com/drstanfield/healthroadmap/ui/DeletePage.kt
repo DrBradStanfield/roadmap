@@ -28,12 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.chat.ChatTable
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.ValueWords
 import com.drstanfield.healthroadmap.record.Erase
@@ -113,8 +115,17 @@ private fun SureDialog(detail: String, words: QuestionWords, close: () -> Unit, 
     text = { DialogText(detail) },
 )
 
+@Composable
+private fun pendingWords(): String {
+    val assets = LocalContext.current.assets
+    return remember { ChatTable(assets.open("shared-chat.json").bufferedReader().use { it.readText() }).words("chatPending") }
+}
+
+@Composable
 internal fun QuestionWords.Erase.of(outcome: EraseOutcome): String = when (outcome) {
     EraseOutcome.Deleted -> deleted
+    EraseOutcome.ChatPending -> "$deleted ${pendingWords()}"
+    EraseOutcome.BothPending -> "$notConfirmed ${pendingWords()}"
     EraseOutcome.NotConfirmed -> notConfirmed
     EraseOutcome.NotRead -> notRead
     EraseOutcome.NotSaved -> notSaved

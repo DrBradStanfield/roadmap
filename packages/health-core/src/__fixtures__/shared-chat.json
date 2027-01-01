@@ -1,0 +1,24 @@
+{
+  "bodyBytes": 2097152,
+  "contextBytes": 524288,
+  "historyMessages": 20,
+  "keys": [
+    "heightCm", "weightKg", "waistCm", "sex", "birthYear", "birthMonth",
+    "hba1c", "ldlC", "totalCholesterol", "hdlC", "triglycerides", "apoB", "creatinine", "psa", "lpa",
+    "systolicBp", "diastolicBp", "labEgfr", "labEgfrDate", "labEgfrOutdated", "limits", "unitSystem", "alcohol",
+    "medications", "screenings", "measurementHistory"
+  ],
+  "words": {
+    "TryAgainLater": "This is not available right now. Please try again later.",
+    "LimitReached": "Daily limit reached. Please try again tomorrow.",
+    "NewKeyNextTap": "This request was not signed by the app. Please try again.",
+    "CannotProvePhone": "This phone could not prove the app is genuine, so chat is unavailable.",
+    "BadRequest": "The request did not arrive whole. Please try again.",
+    "context": "Your record could not be prepared for the chat.",
+    "cut": "The answer was cut off. Please try again.",
+    "timeout": "The chat took too long to answer. Please try again.",
+    "network": "The chat could not be reached. Check your connection, then try again.",
+    "chatPending": "Your chat history could not be deleted, so it is still on this phone. Try again to delete it.",
+    "failed": "The answer could not be finished."
+  }
+}

@@ -110,7 +110,9 @@ extension ChatLine {
     /// The person's own words stay as typed. An answer's links follow health-core's `chat-link-cases.json`:
     /// https, or an email address that is itself the text shown.
     var shownText: AttributedString {
-        guard role == .assistant, var string = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        // A star between two digits is a lab unit (10*3/uL), never emphasis (US-14 AC19). Code keeps its own.
+        let kept = text.replacing(#/(?<code>(?<marks>`+)[^`\n]+\k<marks>)|(?<digit>[0-9])\*(?=[0-9])/#) { $0.output.digit.map { "\($0)\\*" } ?? String($0.output.0) }
+        guard role == .assistant, var string = try? AttributedString(markdown: kept, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
         else { return AttributedString(text) }
         for run in string.runs {
             guard let link = run.link, !link.isSourceLink else { continue }

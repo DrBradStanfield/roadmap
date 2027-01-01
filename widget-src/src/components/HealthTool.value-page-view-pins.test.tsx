@@ -72,6 +72,15 @@ const table = (view: View) => view.container.querySelector<HTMLElement>('.md-tab
 const messages = (view: View) => view.container.querySelector('.md-panel-messages')!.textContent;
 const chatLdl = () => act(() => chat.proposeEdit!([{ kind: 'field', field: 'ldlC', displayValue: 3.2, unitSystem: 'si', date: null }]));
 
+it.each([[12, false], [50, true]])('US-07 AC6: at %i the page asks for an email: %s', async (age, asked) => {
+  await saveChangedMeasurements({ sex: 'female', heightCm: 150, birthYear: new Date().getFullYear() - age, birthMonth: 1, unitSystem: 'si' }, {}, getShownErase());
+  await addMeasurement('weight', 45, '2026-09-01', getShownErase());
+  const view = render(<HealthTool remindersSection={<p>Reminders</p>}/>);
+  await waitFor(() => expect(row(view, 'Weight')).toBeTruthy());
+  openSettings(view.container);
+  expect([!!view.container.querySelector('input[type=email]'), !!view.queryByText('Reminders')]).toEqual([asked, asked]);
+});
+
 it.each(['chat reveal', 'tab switch', 'erase or log-off'])('US-77 AC48 PSA draft and Prostate sheet on %s', async reason => {
   await saveScreening('prostate_discussion', 'will_screen', getShownErase());
   await addMeasurement('psa', 6.5, '2026-09-01', getShownErase());
