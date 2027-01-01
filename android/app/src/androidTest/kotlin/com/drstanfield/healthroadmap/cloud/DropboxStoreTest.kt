@@ -92,10 +92,12 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -2362,6 +2364,31 @@ class DropboxStoreTest {
         assertFalse(phone.box.file.checking())
         assertFalse(phone.mark.exists())
         assertTrue(reader.allowed.isEmpty())
+    }
+
+    /** US-83 AC21, US-25 AC16c */
+    @Test fun deleteStopsTheEmailRemindersOrSaysHowTo() = runBlocking {
+        val rows = listOf(said(200) to "", said(503) to " emailReminder", HttpReply.Unreached(-1009) to " emailReminder")
+        for ((reply, line) in rows) {
+            val asked = mutableListOf<HttpRequest>()
+            remote.before = {
+                if ("/reminders-v2/" in it.url) reply.also { _ -> asked += it } else null
+            }
+            val record = Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to buildJsonObject {
+                put("status", "active"); put("token", "test token+good"); put("email", "person@example.com")
+                put("provider", "dropbox"); put("updatedAt", "2026-09-01T00:00:00.000Z"); put("deviceId", "other")
+            })
+            remote.files.clear()
+            remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", JsonObject(record).toString().encodeToByteArray())
+            val phone = Phone().apply { connect() }
+            assertEquals(0, asked.size)
+            assertEquals("done/true/erased$line", phone.delete())
+            val sent = asked.single()
+            assertEquals("POST", sent.method)
+            assertEquals("https://health-tool-edu.fly.dev/reminders-v2/unsubscribe?token=test+token%2Bgood", sent.url)
+            assertEquals(0, sent.body!!.size)
+            assertEquals(1L, OnFile(remote.record!!).epoch)
+        }
     }
 
     @Test fun deleteClearsBothPhonesAndOneThatWasClosed() = runBlocking {

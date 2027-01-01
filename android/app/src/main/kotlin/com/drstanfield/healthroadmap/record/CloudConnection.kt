@@ -1,5 +1,11 @@
 package com.drstanfield.healthroadmap.record
 
+import java.net.URLEncoder
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withTimeoutOrNull
+import com.drstanfield.healthroadmap.chat.EDUCATION
+import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudFlushAnswer
 import com.drstanfield.healthroadmap.bridge.CloudReason
@@ -43,6 +49,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+
+private const val EMAIL_MILLIS = 10_000L
 
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
@@ -233,15 +241,27 @@ internal class CloudConnection(
             file.look(EraseLook.Refused)
             return result.outcome(false)
         }
+        val emailsStopped = stopEmails(result.cancel.orEmpty())
         val cleared = providers.clearExcept(connection.provider)
         val view = result.view ?: return CloudErase.Unknown
         synchronized(this) { notified = null }
         val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         if (!cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
-            return CloudErase.Landed("incomplete/erase", result.warning)
+            return CloudErase.Landed("incomplete/erase", result.warning, result.emailNotes(emailsStopped))
         }
-        return result.outcome(cleanup == Cleanup.Done)
+        return result.outcome(cleanup == Cleanup.Done, emailsStopped)
     }
+
+    /** The address each reminder email carries. The token is the only proof it asks for. Never logged. */
+    private suspend fun stopEmails(tokens: List<String>): Boolean = withTimeoutOrNull(EMAIL_MILLIS) {
+        tokens.map { token ->
+            async {
+                val url = "$EDUCATION/reminders-v2/unsubscribe?token=" + URLEncoder.encode(token, "UTF-8")
+                val reply = providers.http.send(HttpRequest("POST", url, emptyMap(), ByteArray(0)))
+                reply is HttpReply.Answered && reply.status == 200
+            }
+        }.awaitAll().all { it }
+    } ?: false
 
     suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&
         connection.provider == null && files.link() == Link.None && providers.clearExcept()

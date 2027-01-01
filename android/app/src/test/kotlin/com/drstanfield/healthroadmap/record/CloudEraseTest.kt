@@ -43,6 +43,15 @@ class CloudEraseTest {
         }
     }
 
+    @Test fun theEmailLineShowsOnlyWhenTheEmailsMayGoOn() {
+        for ((cancel, stopped, line) in listOf(
+            Triple(listOf("test-token"), true, ""), Triple(listOf("test-token"), false, " emailReminder"), Triple(null, false, ""),
+        )) {
+            val answer = CloudEraseAnswer(true, erased = true, cloudChatErased = true, cancel = cancel)
+            assertEquals("done/true/erased$line", answer.outcome(true, stopped).words { it })
+        }
+    }
+
     @Test fun outcomes() {
         val rows = listOf(
             CloudEraseAnswer(true, erased = true) to "done",
