@@ -16,12 +16,36 @@ final class OpenWork {
     @ObservationIgnored var atTop: () -> Bool = { false }
     /// A product in the supplement list is open.
     @ObservationIgnored var productOpen: () -> Bool = { false }
-    @ObservationIgnored private(set) var touchedAt: ContinuousClock.Instant?
+    @ObservationIgnored private var hand = Hand.unseen
     @ObservationIgnored private let cards = NSHashTable<OpenCard>.weakObjects()
 
     var cardOpen: Bool { !cards.allObjects.isEmpty || productOpen() }
 
-    func touched(at now: ContinuousClock.Instant = .now) { touchedAt = now }
+    /// The last sign of a reader. A screen counts as still only from the moment it was seen.
+    private enum Hand {
+        case unseen, down
+        case still(since: ContinuousClock.Instant)
+    }
+
+    /// How long nobody has touched the screen: none before it is seen and while a finger is on it.
+    var untouched: Duration {
+        switch hand {
+        case .unseen, .down: .zero
+        case .still(let since): .now - since
+        }
+    }
+
+    /// On screen from now, or a finger lifted. Clears a finger whose lift was never heard.
+    func seen(at now: ContinuousClock.Instant = .now) { hand = .still(since: now) }
+
+    /// A finger went down.
+    func held() { hand = .down }
+
+    /// A VoiceOver step. A finger on the screen stays one.
+    func touched(at now: ContinuousClock.Instant = .now) {
+        if case .down = hand { return }
+        seen(at: now)
+    }
 
     func opened(_ card: OpenCard) { cards.add(card) }
 
@@ -34,23 +58,38 @@ final class OpenCard {}
 
 /// Sees each touch in a window and takes none.
 final class TouchWatch: UIGestureRecognizer, UIGestureRecognizerDelegate {
-    private let touched: () -> Void
+    private let held: () -> Void
+    private let lifted: () -> Void
+    private var fingers: Set<UITouch> = []
 
-    init(touched: @escaping () -> Void) {
-        self.touched = touched
+    init(held: @escaping () -> Void, lifted: @escaping () -> Void) {
+        (self.held, self.lifted) = (held, lifted)
         super.init(target: nil, action: nil)
         (cancelsTouchesInView, delaysTouchesEnded, delegate) = (false, false, self)
     }
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { touched() }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { touched() }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lifted() }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lifted() }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        fingers.formUnion(touches)
+        held()
+    }
 
-    /// UIKit starts a recognizer again only once it has ended.
-    private func lifted() {
-        touched()
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
+
+    /// UIKit starts a recognizer again only once it has ended, so it ends with the last finger.
+    private func lift(_ touches: Set<UITouch>) {
+        fingers.subtract(touches)
+        guard fingers.isEmpty else { return }
+        lifted()
         state = .failed
+    }
+
+    /// UIKit tells it of no more lifts after this.
+    override func reset() {
+        super.reset()
+        guard !fingers.isEmpty else { return }
+        fingers = []
+        lifted()
     }
 
     func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
@@ -58,16 +97,16 @@ final class TouchWatch: UIGestureRecognizer, UIGestureRecognizerDelegate {
 
 /// Hears every touch in its window for as long as it is in one.
 struct TouchReader: UIViewRepresentable {
-    let touched: () -> Void
+    let open: OpenWork
 
-    func makeUIView(context: Context) -> Probe { Probe(touched: touched) }
+    func makeUIView(context: Context) -> Probe { Probe(open) }
     func updateUIView(_ uiView: Probe, context: Context) {}
 
     final class Probe: UIView {
         private let watch: TouchWatch
 
-        init(touched: @escaping () -> Void) {
-            watch = TouchWatch(touched: touched)
+        init(_ open: OpenWork) {
+            watch = TouchWatch(held: { [weak open] in open?.held() }, lifted: { [weak open] in open?.seen() })
             super.init(frame: .zero)
             isHidden = true
         }
@@ -88,13 +127,21 @@ struct ListTop: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Probe {
         let probe = Probe()
-        open?.atTop = { [weak probe] in probe?.atTop ?? false }
+        probe.open = open
         return probe
     }
 
     func updateUIView(_ uiView: Probe, context: Context) {}
 
     final class Probe: UIView {
+        weak var open: OpenWork?
+
+        /// Said again on each return to the window: a screen that disappears forgets it (`OpenWork.forget`).
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { open?.atTop = { [weak self] in self?.atTop ?? false } }
+        }
+
         /// False once the row has left the list.
         var atTop: Bool {
             guard window != nil, let list = sequence(first: self as UIView, next: \.superview).lazy.compactMap({ $0 as? UIScrollView }).first else { return false }
