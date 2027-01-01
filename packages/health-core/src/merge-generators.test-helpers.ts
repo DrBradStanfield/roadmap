@@ -2,9 +2,10 @@ import * as fc from 'fast-check';
 import { buildErasedFile } from './erase';
 import { resolveLabCatalogEntry } from './lab-catalog';
 import { mergeFiles } from './merge';
+import { isImported } from './merge-rows';
 import { appendLabValue, appendMeasurement, correctValue, findActiveInSlot } from './record-edits';
-import { createEmptyFile, type RoadmapFile } from './roadmap-file';
-import { UNIT_DEFS } from './units';
+import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
+import { BP_THRESHOLDS, isBpCrisis, UNIT_DEFS } from './units';
 
 type Generated<A> = A extends fc.Arbitrary<infer T> ? T : never;
 const write = fc.record({
@@ -23,6 +24,11 @@ export const history = fc.record({
   skew: fc.oneof(fc.constant(0), fc.integer({ min: -86_400, max: 86_400 })),
   left: edits,
   right: edits,
+  pressure: fc.option(fc.record({
+    source: fc.constantFrom('apple_health', 'health_connect'),
+    high: fc.constantFrom('neither', 'systolic_bp', 'diastolic_bp'),
+    importLeft: fc.boolean(),
+  })),
 });
 
 function context(branch: number, tick: number) {
@@ -58,12 +64,45 @@ function apply(file: RoadmapFile, steps: Generated<typeof edits>, branch: number
 }
 
 export const merge = (a: RoadmapFile, b: RoadmapFile) => mergeFiles(a, b, context(4, 0));
-export function copies({ first, shared, skew, left, right }: Generated<typeof history>) {
+
+type Pressure = NonNullable<Generated<typeof history>['pressure']>;
+
+function withPair(file: RoadmapFile, { source, high }: Pressure, imported: boolean) {
+  const newer = imported === (high === 'neither');
+  const createdAt = context(0, newer ? 100_001 : 100_000).now;
+  const pair = (['systolic_bp', 'diastolic_bp'] as const).map(metricType => {
+    const threshold = metricType === 'systolic_bp' ? BP_THRESHOLDS.crisisSys : BP_THRESHOLDS.crisisDia;
+    return createMeasurement({
+      id: [imported ? source : 'manual', metricType].join('-'), metricType, createdAt,
+      recordedAt: '2026-01-03', value: imported && high === metricType ? threshold : threshold - 1,
+      source: imported ? source : 'manual', externalId: imported ? metricType : null,
+    });
+  });
+  return { ...file, measurements: [...file.measurements, ...pair] };
+}
+
+export function copies({ first, shared, skew, left, right, pressure }: Generated<typeof history>) {
   const base = apply(createEmptyFile(context(0, -100)), [first, ...shared], 0, -99);
-  return [apply(base, left, 1, -skew), apply(base, right, 2, skew)];
+  const a = apply(base, left, 1, -skew);
+  const b = apply(base, right, 2, skew);
+  return pressure ? [withPair(a, pressure, pressure.importLeft), withPair(b, pressure, !pressure.importLeft)] : [a, b];
 }
 
 export const rows = (file: RoadmapFile) => [...file.measurements, ...file.labValues];
 export type Row = ReturnType<typeof rows>[number];
 export const slot = (row: Row) =>
   ('metricType' in row ? row.metricType : row.metricName) + '@' + row.recordedAt.slice(0, 10);
+
+// Each history has at most one imported pair, with no edits to either half.
+export function importKind(pool: Row[]) {
+  const imports = pool.filter(isImported);
+  const top = imports.find(r => 'metricType' in r && r.metricType === 'systolic_bp');
+  const bottom = imports.find(r => 'metricType' in r && r.metricType === 'diastolic_bp');
+  if (!top || !bottom) return;
+  return isBpCrisis(top.value, bottom.value) ? 'crisis' : 'ordinary';
+}
+
+export function importConflict(pool: Row[]) {
+  const typed = new Set(pool.filter(r => !isImported(r)).map(slot));
+  return importKind(pool.filter(r => isImported(r) && typed.has(slot(r))));
+}

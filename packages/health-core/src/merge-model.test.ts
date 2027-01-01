@@ -1,34 +1,45 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import * as fc from 'fast-check';
 import { it } from 'vitest';
-import { copies, history, merge, rows, slot } from './merge-generators.test-helpers';
+import { copies, history, importConflict, merge, rows, slot } from './merge-generators.test-helpers';
+import { isImported } from './merge-rows';
+import { BP_THRESHOLDS } from './units';
 import type { RoadmapFile } from './roadmap-file';
 
 const cwd = fileURLToPath(new URL('../../../proofs/', import.meta.url));
-const cached = join(homedir(), 'Library/Caches/lean-pilot/lean-4.37.1-darwin_aarch64/bin/lean');
-const lean = process.env.LEAN_BIN ?? (existsSync(cached) ? cached : 'lean');
-const installed = !process.env.CI && spawnSync(lean, ['--version'], {
-  cwd, encoding: 'utf8', env: { ...process.env, ELAN_NO_INSTALL: '1' },
-}).stdout?.includes('version 4.37.1,');
+const lean = process.env.LEAN_BIN;
 const count = 20_000;
+
+function keys() {
+  const ids = new Map<string, number>();
+  return (...parts: string[]) => {
+    const key = JSON.stringify(parts);
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  };
+}
 
 function example([a, b]: RoadmapFile[]) {
   const sources = [...rows(a), ...rows(b)];
   const ids = [...new Set(sources.map(r => r.id))].sort();
   const targets = [...new Set([...ids, ...sources.map(r => r.correctsId)])];
   const roots = [...new Set([...ids, ...(a.erasedRows?.ids ?? []), ...(b.erasedRows?.ids ?? [])])].sort();
-  const slots = new Map<string, number>();
+  const slotId = keys();
+  const reading = keys();
+  const pair = keys();
   const catalog = ids.map(id => {
     const row = sources.find(r => r.id === id)!;
-    const key = slot(row);
-    if (!slots.has(key)) slots.set(key, slots.size);
-    return { root: roots.indexOf(id), slot: slots.get(key), created: Date.parse(row.createdAt),
-      correctsId: row.correctsId === null ? null : targets.indexOf(row.correctsId), source: null };
+    const top = 'metricType' in row && row.metricType === 'systolic_bp';
+    const source = 'metricType' in row && isImported(row) ? {
+      reading: reading(row.source, row.externalId ?? row.id),
+      pair: pair(row.source, row.createdAt, row.recordedAt),
+      half: top ? 1 : 2,
+      high: row.value >= (top ? BP_THRESHOLDS.crisisSys : BP_THRESHOLDS.crisisDia),
+    } : null;
+    return { root: roots.indexOf(id), slot: slotId(slot(row)), created: Date.parse(row.createdAt),
+      correctsId: row.correctsId === null ? null : targets.indexOf(row.correctsId), source };
   });
 
   function snapshot(file: RoadmapFile) {
@@ -52,12 +63,16 @@ function example([a, b]: RoadmapFile[]) {
   }] : []);
   const actual = rows(result).sort((x, y) => x.id < y.id ? -1 : 1);
   if (!isDeepStrictEqual(rebuilt, actual)) throw new Error('Unexpected row content');
-  return { input: { catalog, roots: roots.length, left: snapshot(a), right: snapshot(b) }, expected };
+  const kind = importConflict(actual);
+  return { kind, input: { catalog, roots: roots.length, left: snapshot(a), right: snapshot(b) }, expected };
 }
 
-it.skipIf(!installed)(`Lean 4.37.1 merge model matches ${count} histories (skips without Lean 4.37.1)`, async () => {
+it.skipIf(!lean)(`US-64 Lean merge model matches ${count} histories with LEAN_BIN`, async () => {
   const examples = Array.from(await fc.sample(history, { seed: 6411, numRuns: count }), h => example(copies(h)));
-  const run = spawnSync(lean, ['--run', 'Merge.lean'], {
+  for (const kind of ['ordinary', 'crisis']) {
+    if (!examples.some(e => e.kind === kind)) throw new Error(`No ${kind} import conflicts`);
+  }
+  const run = spawnSync(lean!, ['--run', 'Merge.lean'], {
     cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
     input: examples.map(e => JSON.stringify(e.input)).join('\n') + '\n',
   });

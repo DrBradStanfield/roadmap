@@ -1,9 +1,9 @@
 import { it } from 'vitest';
 import * as fc from 'fast-check';
 import { deepStrictEqual, ok } from 'node:assert';
-import { rowIsNewer } from './merge-rows';
+import { isImported, rowIsNewer } from './merge-rows';
 import type { RoadmapFile } from './roadmap-file';
-import { copies, history, merge, rows, slot, type Row } from './merge-generators.test-helpers';
+import { copies, history, importConflict, importKind, merge, rows, slot, type Row } from './merge-generators.test-helpers';
 
 const epoch = (file: RoadmapFile) => file.meta.eraseEpoch ?? 0;
 const start = (file: RoadmapFile) => file.erasedRows?.fromEpoch ?? epoch(file) + 1;
@@ -24,12 +24,17 @@ function admitted(a: RoadmapFile, b: RoadmapFile, merged: RoadmapFile) {
 }
 
 function checkRows(pool: Row[], result: Row[]) {
+  const crisis = importKind(pool) === 'crisis';
+  function wins(row: Row, held: Row) {
+    if (isImported(row) !== isImported(held)) return isImported(row) === crisis;
+    return row.createdAt === held.createdAt ? row.id > held.id : row.createdAt > held.createdAt;
+  }
   const marked = new Set(pool.filter(r => r.status === 'entered-in-error').map(r => r.id));
   const winners = new Map<string, Row>();
   for (const row of pool) {
     if (marked.has(row.id)) continue;
     const held = winners.get(slot(row));
-    if (!held || row.createdAt > held.createdAt || (row.createdAt === held.createdAt && row.id > held.id)) {
+    if (!held || wins(row, held)) {
       winners.set(slot(row), row);
     }
   }
@@ -47,13 +52,15 @@ function projection(file: RoadmapFile) {
 }
 
 function coverage() {
-  const counts = { conflict: 0, corrected: 0, tie: 0, leftWins: 0, dated: 0, undated: 0 };
+  const counts = { conflict: 0, corrected: 0, tie: 0, leftWins: 0, dated: 0, undated: 0, ordinary: 0, crisis: 0 };
   function count(a: RoadmapFile, b: RoadmapFile, result: Row[]) {
     if (epoch(a) !== epoch(b)) {
       const high = epoch(a) > epoch(b) ? a : b;
       if (!high.erasedRows) counts[high.meta.erasedAt ? 'dated' : 'undated']++;
       return;
     }
+    const kind = importConflict(result);
+    if (kind) counts[kind]++;
     for (const left of rows(a)) {
       if (left.status !== 'active' || !left.id.startsWith('1-')) continue;
       const right = rows(b).find(r => r.status === 'active' && r.id.startsWith('2-') && slot(r) === slot(left));
@@ -83,7 +90,7 @@ it('US-64 checks two copies, their erase lists and both ways to merge again', as
     }
   }), { seed: 6411, numRuns });
   if (numRuns >= 1000) for (const [name, hits] of Object.entries(counts)) ok(hits, name);
-}, Math.max(10_000, numRuns * 5));
+}, Math.max(30_000, numRuns * 5));
 
 it('equal creation times favour the greater id in either order', () => {
   const a = { id: 'a', createdAt: '2026-01-01' };

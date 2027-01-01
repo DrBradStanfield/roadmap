@@ -2,8 +2,8 @@
 
 From the repository root with Lean 4.37.1 on PATH, run `lean proofs/Merge.lean`.
 Only Lean's bundled library is used. The same file runs as a JSON-lines
-filter with `lean --run proofs/Merge.lean`. The Vitest adapter accepts
-`LEAN_BIN` pointing to the binary.
+filter with `lean --run proofs/Merge.lean`. The Vitest comparison runs only
+when `LEAN_BIN` points to the binary.
 
 ## What equality covers
 
@@ -16,6 +16,8 @@ claiming no coverage are outside this projection.
   identical content except status, including the correction link. Use
   unique base ids within each input and no quarantine suffixes or NULs.
   These are assumptions. `unionRows` can also handle conflicts by renaming.
+* The model excludes lab rows recognised by `isFoldRow` (including `#core`)
+  and seed ids with `#si` or `#mv-` suffixes.
 * Intern roots from `rootIdOf`, slots from metric and `dayOf`, and import
   keys from `crisisHalves`. Supply the source classification and threshold
   comparisons from `isImported` and `isBpCrisis`. Use explicit statuses and
@@ -35,4 +37,6 @@ claiming no coverage are outside this projection.
 ## Random histories
 
 The shared random histories exercise manual edits, corrections and erases.
+They also put one ordinary or crisis-range imported blood pressure pair
+opposite typed values on the same day. Neither imported half is corrected.
 They check the projection against TypeScript, not a formal translation.
