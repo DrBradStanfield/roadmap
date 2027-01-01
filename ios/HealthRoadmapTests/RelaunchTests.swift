@@ -718,6 +718,8 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let old = try await parts(updater: updater)
         let launch = await launch(old)
         try stage(daysAfter: 2)
+        // A request would be left waiting here.
+        old.open.atTop = { false }
         let front = Task { await launch.stayCurrent(old, in: .active) { _ in } }
         await until("a check") { !clock.requests.isEmpty }
         front.cancel()
