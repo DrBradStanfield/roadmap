@@ -239,7 +239,7 @@ class ChatScreenTest {
         type("  $literal  ")
         tap("send")
         stage.onNodeWithText(literal).assertExists()
-        replies.trySend(ChatReply.Text("Line\n".repeat(60)))
+        replies.trySend(ChatReply.Text("Line\n".repeat(300)))
         waitFor(words("answering"))
         node("answering").assertIsDisplayed()
         stage.onNode(hasScrollAction() and hasAnyDescendant(hasText(literal))).performTouchInput { swipeDown() }
