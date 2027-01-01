@@ -249,12 +249,14 @@ export async function purgeTombstones(nowMs: number): Promise<number> {
     .map((row) => row.id as string);
   if (ids.length === 0) return 0;
 
-  // Deletion checks only IDs. A schedule refilled after selection can be lost.
+  // Repeat the select's filters. A row switched on again since then must stay.
   for (let i = 0; i < ids.length; i += TOMBSTONE_DELETE_BATCH) {
     const { error: delError } = await admin
       .from('reminder_optin_v2')
       .delete()
-      .in('id', ids.slice(i, i + TOMBSTONE_DELETE_BATCH));
+      .in('id', ids.slice(i, i + TOMBSTONE_DELETE_BATCH))
+      .lt('updated_at', cutoff)
+      .eq('schedule', '[]');
     if (delError) throw new Error(`reminder_optin_v2 tombstone delete failed: ${delError.message}`);
   }
   return ids.length;
