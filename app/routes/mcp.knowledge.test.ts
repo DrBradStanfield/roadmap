@@ -150,9 +150,14 @@ async function rawRpc(access: string, method: string, params: unknown = {}): Pro
   return res.text();
 }
 
+/** One search result, as searchKnowledge builds it. */
+interface Hit { handle: string; type: string; master: boolean; date: string | null; excerpt: string }
+/** One entry, as getArticle builds it. */
+interface Article { notice: string; section: string | null; sections: string[]; body: string; truncated: boolean }
+
 interface Result {
   content: Array<{ text: string }>;
-  structuredContent?: Record<string, any>;
+  structuredContent?: Partial<Article> & { results?: Hit[] };
   isError?: boolean;
   tools?: Array<{ name: string }>;
   instructions?: string;
@@ -219,7 +224,7 @@ describe('US-41 AC7 — search_knowledge: masters first, capped, the notice on e
   it('puts the topic master first when the query names its topic', async () => {
     const access = await connect();
     for (const [query, master] of [['magnesium for sleep', MAGNESIUM], ['fish oil atrial fibrillation', OMEGA3], ['omega-3 dose', OMEGA3], ['is vitamin d safe with warfarin', VITAMIN_D]] as const) {
-      const results = (await call(access, 'search_knowledge', { query })).structuredContent!.results as Array<Record<string, any>>;
+      const results = (await call(access, 'search_knowledge', { query })).structuredContent!.results!;
       expect(results[0], query).toMatchObject({ handle: master, master: true, type: 'reference' });
       expect(results[0].date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       // A master's excerpt is its Current view.
@@ -229,17 +234,17 @@ describe('US-41 AC7 — search_knowledge: masters first, capped, the notice on e
 
   it('does not promote a master on the words every master shares, or on generic ones (adversary R4)', async () => {
     const access = await connect();
-    const results = (await call(access, 'search_knowledge', { query: 'benefits of exercise' })).structuredContent!.results as Array<Record<string, any>>;
+    const results = (await call(access, 'search_knowledge', { query: 'benefits of exercise' })).structuredContent!.results!;
     // 2026-10-25 (masters-new-7): was results[0].master === false, a 0.01 BM25 margin that flipped when df[benefit] went 74 -> 81; no master jumping the raw order is the real check.
     const served = buildIndex(routerView(loadBlogIndex()).filter(isServed));
     expect(results.map((r) => r.handle)).toEqual(search(served, 'benefits of exercise', MAX_RESULTS, MAX_RESULTS).map((h) => h.handle));
-    const olive = (await call(access, 'search_knowledge', { query: 'olive oil heart' })).structuredContent!.results as Array<Record<string, any>>;
+    const olive = (await call(access, 'search_knowledge', { query: 'olive oil heart' })).structuredContent!.results!;
     expect(olive[0].handle).not.toBe(OMEGA3);
   });
 
   it('returns at most five results, each excerpt capped, the notice first in text and structure', async () => {
     const answer = await call(await connect(), 'search_knowledge', { query: 'side effects dosing benefits vitamin' });
-    const results = answer.structuredContent!.results as Array<Record<string, any>>;
+    const results = answer.structuredContent!.results!;
     expect(results).toHaveLength(MAX_RESULTS);
     for (const r of results) expect(r.excerpt.length).toBeLessThanOrEqual(r.master ? MAX_MASTER_EXCERPT_CHARS : MAX_EXCERPT_CHARS);
     expect(answer.structuredContent!.notice).toBe(NOTICE);
@@ -250,7 +255,7 @@ describe('US-41 AC7 — search_knowledge: masters first, capped, the notice on e
   // US-50 AC13: the writer contract puts "who should not take it" last in the
   // Current view, so a master's excerpt is the whole view, not cut at 1,500.
   it('a master excerpt is its whole Current view, the closing caution included', async () => {
-    const results = (await call(await connect(), 'search_knowledge', { query: 'potassium supplements' })).structuredContent!.results as Array<Record<string, any>>;
+    const results = (await call(await connect(), 'search_knowledge', { query: 'potassium supplements' })).structuredContent!.results!;
     expect(results[0]).toMatchObject({ handle: 'potassium-benefits-forms-dosing-and-side-effects', master: true });
     expect(results[0].excerpt.length).toBeGreaterThan(MAX_EXCERPT_CHARS);
     // The view's closing caution (wording changes with each rebuild): one sentence that names ACE inhibitors,
@@ -285,7 +290,7 @@ describe('US-41 AC8 — get_article: one entry, size-capped, sections on request
 
   it('cuts a long master at the cap, says so, and lists its sections', async () => {
     const answer = await call(await connect(), 'get_article', { handle: B_VITAMINS });
-    const s = answer.structuredContent!;
+    const s = answer.structuredContent! as Article;
     expect(s.notice).toBe(NOTICE);
     expect(s.truncated).toBe(true);
     expect(s.body.length).toBeLessThanOrEqual(MAX_ARTICLE_CHARS);
@@ -296,7 +301,7 @@ describe('US-41 AC8 — get_article: one entry, size-capped, sections on request
 
   it('reads one section by words from its heading', async () => {
     const access = await connect();
-    const s = (await call(access, 'get_article', { handle: VITAMIN_D, section: 'drug interactions' })).structuredContent!;
+    const s = (await call(access, 'get_article', { handle: VITAMIN_D, section: 'drug interactions' })).structuredContent! as Article;
     expect(s.section).toMatch(/Drug Interactions/);
     expect(s.body).toMatch(/^## .*Drug Interactions/);
     expect(s.truncated).toBe(false);
@@ -312,7 +317,7 @@ describe('US-41 AC8 — get_article: one entry, size-capped, sections on request
     expect(['not-found', 'malformed']).toContain(refused.reason);
   });
 
-  const SECTION_CAP = (KNOWLEDGE_TOOLS[1].inputSchema as { properties: { section: { maxLength: number } } }).properties.section.maxLength;
+  const SECTION_CAP = (KNOWLEDGE_TOOLS[1].inputSchema.properties.section as { maxLength: number }).maxLength;
   const read = (handle: string, section: string) => callKnowledgeTool('get_article', { handle, section });
   const sectionOf = (handle: string, section: string) => (read(handle, section).structured as { section?: string } | undefined)?.section;
 
