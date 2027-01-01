@@ -84,7 +84,10 @@ private fun Over(line: Line) {
 private fun ContentRow(content: Content, card: CardOpening, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Sleep -> LocalLive.current?.SleepCard(open) ?: Unit
     Content.Fitness -> LocalLive.current?.Card(open) ?: Unit
-    Content.Title -> Title { open(Page.AboutYou) }
+    Content.Title -> {
+        InboxNotice()
+        Title { open(Page.AboutYou) }
+    }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
     is Content.Notice -> NoticeCard(content.notice) { open(Page.AboutYou) }

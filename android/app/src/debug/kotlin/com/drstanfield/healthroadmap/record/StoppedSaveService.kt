@@ -44,6 +44,12 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.INBOX) {
+            val steps = StoppingDisk(message.what)
+            runBlocking { place.inbox(this@StoppedSaveService, message.arg2, steps::request) }
+            place.finished.writeText("done")
+            die()
+        }
         if (message.arg1 == StoppedSave.CAMERA) {
             val rules = runBlocking {
                 EngineHost.open(assets).use { FileRules(checkNotNull(EngineClient(it, "").uploadRules())) }
@@ -268,6 +274,7 @@ internal class StoppedSave(context: Context) {
         const val PORT = 4
         const val SIGN_IN = 5
         const val OFFLINE = 6
+        const val INBOX = 15
         const val TRIAL = 12
         const val RECOVERY = 13
         const val CAMERA = 14

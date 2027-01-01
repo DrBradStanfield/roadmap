@@ -53,10 +53,15 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
             else start(door, args, original) { result.complete(it) }
         }
 
-    internal suspend fun inboxRun(request: String): InboxDelivery? {
+    internal suspend fun inboxRun(request: String, stop: Boolean = false, current: () -> Boolean = { true }): InboxDelivery? {
         val port = inbox ?: return null
         return submit<InboxDelivery?>(null) { result ->
+            if (!current()) {
+                result.complete(null)
+                return@submit
+            }
             start(EngineDoor.INBOX_RUN_JSON, listOf(request)) { result.complete(port.deliver(it)) }
+            if (stop) port.hidden()
         }
     }
 

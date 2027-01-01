@@ -107,6 +107,7 @@ class RecordStore internal constructor(
     internal val promptRules: PromptRules? = null,
     private val market: Market = Market { null },
     inboxReader: (RecordStore.() -> InboxReader)? = null,
+    inboxEnabled: Boolean = com.drstanfield.healthroadmap.BuildConfig.INBOX_ENABLED,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -161,8 +162,10 @@ class RecordStore internal constructor(
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
     private val cloud = providers?.let {
-        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, inboxReader?.invoke(this))
+        val reader = if (inboxEnabled) inboxReader?.invoke(this) else null
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, reader)
     }
+    internal val inbox = cloud?.takeIf { it.inbox != null }?.let { Inbox(this, scope, it, file.inbox) }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
@@ -203,7 +206,10 @@ class RecordStore internal constructor(
     }
 
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
-        if (question != null) cloud?.inbox?.send(InboxEvent.End)
+        if (question != null) {
+            cloud?.inbox?.send(InboxEvent.End)
+            inbox?.interrupt()
+        }
         return turn {
             val result = attempt {
                 if (eraser.state.value != Erase.Idle) return@attempt Disconnect.Failed
@@ -254,6 +260,7 @@ class RecordStore internal constructor(
         if (loop.state.value !is Update.Waiting || !ready.confirmed || running.awaitingFrame()) return@turn
         if (file.firstRunUnderWay()) return@turn
         val facts = SwapFacts(
+            inbox = inbox?.occupied == true,
             connection = cloud?.snapshot,
             linked = file.read(SyncFile.PROVIDER) != RecordResult.Absent,
             pending = file.read(SyncFile.PENDING) != RecordResult.Absent,
@@ -266,6 +273,7 @@ class RecordStore internal constructor(
         if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return@turn
         withContext(Dispatchers.Main) {
             val current = facts.copy(
+                inbox = inbox?.occupied == true,
                 erase = eraser.state.value,
                 signIns = signIns?.values.orEmpty().map { it.value },
                 originals = previews.map { it() },
@@ -359,10 +367,29 @@ class RecordStore internal constructor(
         uploadRecord(seen, at) != null && runCatching(write).isSuccess
     }
 
-    internal suspend fun withdrawUpload(write: () -> Unit) = turn { runCatching(write).isSuccess }
+    internal suspend fun withdrawUpload(write: () -> Unit): Boolean {
+        suspend fun withdraw() = turn { runCatching(write).isSuccess }
+        val active = inbox ?: return withdraw()
+        val result = CompletableDeferred<Boolean>()
+        active.off {
+            if (runCatching { file.inbox.oweOff() }.isFailure) false
+            else {
+                result.complete(withdraw())
+                true
+            }
+        }.invokeOnCompletion { result.complete(false) }
+        return result.await()
+    }
 
     internal suspend fun saveUpload(
         seen: Seen, state: String, at: Long = eraser.generation.value, originals: Map<String, UploadFile> = emptyMap(),
+    ): Pair<SaveResult, UploadSaveOutcome?> {
+        suspend fun write() = writeUpload(seen, state, at, originals)
+        return inbox?.save { write() } ?: write()
+    }
+
+    private suspend fun writeUpload(
+        seen: Seen, state: String, at: Long, originals: Map<String, UploadFile>,
     ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = change(onThrow = SaveResult.NotConfirmed) { record ->
@@ -690,8 +717,14 @@ class RecordStore internal constructor(
     }
 
     /** The app is back in front: the day may have changed, and a record that did not load may load now. */
-    suspend fun resume() {
-        enqueue { if (shown.value !is Closed) cloud?.visible() }
+    suspend fun resume(checkInbox: Boolean = true) {
+        enqueue {
+            if (shown.value !is Closed) {
+                val session = cloud?.session
+                cloud?.visible()
+                if (checkInbox && session != null) inbox?.run("auto")
+            }
+        }
         when (state.value) {
             is Closed -> inTurn {
                 if ((shown.value as? Closed)?.why == Why.DidNotLoad && cloud?.session != null) {
@@ -922,7 +955,9 @@ class RecordStore internal constructor(
         val next = transition(shown.value, event)
         if (::running.isInitialized && (next is Closed || next == StoreState.NoRecord)) running.defer()
         if (event is Landed && next is StoreState.Ready && open != null && open?.text != next.record.text) changed(false)
+        val session = open?.session
         shown.value = next
+        if (session != open?.session) inbox?.reset()
     }
 
     internal fun awaitingFrame(health: Health) =

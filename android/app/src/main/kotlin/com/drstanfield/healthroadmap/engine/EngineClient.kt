@@ -58,7 +58,8 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
     }
     internal suspend fun documentOriginal(id: String) = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf(id))
 
-    internal suspend fun inboxRun(request: String) = host.inboxRun(request)
+    internal suspend fun inboxRun(request: String, stop: Boolean = false, current: () -> Boolean = { true }) =
+        host.inboxRun(request, stop, current)
 
     internal suspend fun uploadRules() = text(EngineDoor.UPLOAD_VERDICTS_JSON, "{}")
 
