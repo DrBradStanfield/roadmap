@@ -215,9 +215,9 @@ internal class CloudConnection(
         return CloudStep.Outcome("failed", false)
     }
 
-    suspend fun confirmUpload(): Boolean {
-        val flush = engine.cloudFlush().valueOrNull() as? DoorAnswer.Text
-        return flush?.text == CloudFlushAnswer.SAVED.value && files.pending("get") == 0
+    suspend fun flushUpload() {
+        engine.cloudFlush()
+        publishStatus()
     }
 
     suspend fun syncNow() {
