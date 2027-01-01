@@ -40,7 +40,7 @@ const same = (state: UploadState): UploadStep => ({ state, effects: [] });
 const idsIn = (files: UploadFile[], stages: readonly FileStage[]) => files.filter((f) => stages.includes(f.status.s)).map((f) => f.id);
 const forget = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'forget', run, ids }] : []);
 const abort = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'abort', run, ids }] : []);
-const readerOf = ({ reader }: { reader?: UploadReader }) => (reader ? { reader } : {});
+const readerOf = ({ reader }: { reader?: UploadReader | undefined }) => (reader ? { reader } : {});
 const pickOf = ({ inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
 const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDetail): UploadFile =>
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
