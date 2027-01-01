@@ -116,7 +116,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     suspend fun number(typed: String): Double? = engine.number(typed)
 
     /** `seen` is what the sheet showed as it opened. */
-    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
+    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units, tours = edit !is EngineEdit.Units && edit !is EngineEdit.LpaUnit) { record, epoch ->
         if (seen.erase == record.seen.erase && record.shows(edit)) Made(record.text) else made(record, edit, seen, epoch)
     }
 
@@ -155,19 +155,19 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     /** What the engine made of a change: the next record, or why there is none. */
     private class Made(val record: String?, val refused: SaveResult.Refused? = null)
 
-    private suspend fun save(seen: Seen, switching: Boolean = false, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
-        val first = put(seen, switching, record, make)
+    private suspend fun save(seen: Seen, switching: Boolean = false, tours: Boolean = true, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
+        val first = put(seen, switching, tours, record, make)
         val others = (shown.value as? StoreState.Ready)?.record
         // Another writer changed the file first, so the edit is worked out once more on what it wrote.
         if (first is SaveResult.NotSaved && others != null && others !== record) {
             send(SaveBegan)
-            put(seen, switching, others, make)
+            put(seen, switching, tours, others, make)
         } else {
             first
         }
     }
 
-    private suspend fun put(seen: Seen, switching: Boolean, record: OpenRecord, make: suspend (OpenRecord, Long) -> Made): SaveResult {
+    private suspend fun put(seen: Seen, switching: Boolean, tours: Boolean, record: OpenRecord, make: suspend (OpenRecord, Long) -> Made): SaveResult {
         if (seen.session != record.session || record.session != cloud?.session) return SaveResult.Refused(SharedWords.CHANGED, null)
         // The engine compares epochs only. No record is at -1, so it refuses another erase identity in its own words.
         val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1L
@@ -184,7 +184,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
             else -> written(cloud?.replace(next, record.text) ?: file.replace(next, over = record.text), drawn.record, record)
         }
         if (result !is SaveResult.NotSaved) {
-            if (!switching && guide.value is Tour.Active && !file.firstRunUnderWay()) advance(TourEvent.Saved)
+            if (tours && guide.value is Tour.Active && !file.firstRunUnderWay()) advance(TourEvent.Saved)
             if (switching) file.keepUnitChoices("{}")
             cloud?.edited()
         }

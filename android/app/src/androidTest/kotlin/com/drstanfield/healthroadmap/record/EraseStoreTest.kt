@@ -58,6 +58,23 @@ class EraseStoreTest {
     }
 
     @Test
+    fun aValueCountsTowardsTheEndOfTheTourAndAUnitDoesNot() = runBlocking {
+        val store = stage.store()
+        store.opened()
+        store.beginFirstRun()
+        store.endFirstRun()
+        fun saves() = (store.tour.value as Tour.Active).place.saves
+        val other = if (store.opened().seen.units == "si") "conventional" else "si"
+        val lpa = if (store.opened().seen.lpaUnit == "mg/dL") "nmol/L" else "mg/dL"
+        for (unit in listOf(EngineEdit.Units(other), EngineEdit.LpaUnit(lpa))) {
+            assertEquals(SaveResult.Saved, store.save(unit, store.opened().seen))
+            assertEquals(0, saves())
+        }
+        assertEquals(SaveResult.Saved, store.save(weight(80.0), store.opened().seen))
+        assertEquals(1, saves())
+    }
+
+    @Test
     fun anEraseLeavesAnEmptyRecordThatNamesEveryRowAndKeepsTheUnits() = runBlocking {
         val store = stage.store()
         assertEquals(SaveResult.Saved, store.save(EngineEdit.Units("conventional"), store.opened().seen))

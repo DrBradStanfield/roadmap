@@ -126,7 +126,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     ShareRecord(model)
     val tour by model.store.tour.collectAsState()
     val clear = state.pages.isEmpty() && firstRun.state == FirstRun.Done && erase == Erase.Idle &&
-        aboutYou.state == AboutYou.Showing() && values.state is Values.Idle && medicines.state == Medicines.Idle &&
+        aboutYou.state is AboutYou.Showing && values.state is Values.Idle && medicines.state == Medicines.Idle &&
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     CompositionLocalProvider(LocalTour provides controls) {
