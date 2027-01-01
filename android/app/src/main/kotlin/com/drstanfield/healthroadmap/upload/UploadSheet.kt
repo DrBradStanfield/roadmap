@@ -54,7 +54,7 @@ private fun Visit(entry: UploadEntry, door: Door) {
     }
     BottomSheet(busy, ::close) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            UploadHeader(entry::word, busy, upload !is Upload.Claimed, ::close, entry::withdraw)
+            UploadHeader(entry::word, busy, !busy, ::close, entry::withdraw)
             if (door is Door.Review && runner != null && shown != null && shown.view.phase != "consent") {
                 UploadReview(shown.view, door.controls, entry.word("close"), runner::choose, runner::stop,
                     { runner.retry("all") }, { runner.save(shown, it) }, entry::close,
