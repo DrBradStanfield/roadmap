@@ -153,7 +153,7 @@ class RecordPagesScreenTest {
     @Test
     fun aFailedReadWithNoCurrentValueStillOffersTheFirstEntry() {
         val health = runBlocking { openSample().use { checkNotNull(it.health()) } }
-        val row = health.screen.myData.rows.first { it.latest == null }
+        val row = health.screen.myData.rows.first().copy(latest = null)
         val seen = com.drstanfield.healthroadmap.record.OpenRecord("{}", health, emptyMap()).seen
         val page = Page.Measure(row, Load.Unread(null, MeasureDetails(seen, null, emptyList(), emptyList())))
         stage.show(HealthState.Shown(health, listOf(page)))
