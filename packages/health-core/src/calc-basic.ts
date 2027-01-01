@@ -19,10 +19,10 @@ export function calculateAge(birthYear: number, birthMonth: number, now = new Da
   return ageInMonth(birthYear, birthMonth, now.getFullYear(), now.getMonth() + 1);
 }
 
-function ageInMonth(birthYear: number, birthMonth: number, currentYear: number, currentMonth: number): number {
-  let age = currentYear - birthYear;
+function ageInMonth(birthYear: number, birthMonth: number, currentYear: number | undefined, currentMonth: number | undefined): number {
+  let age = Number(currentYear) - birthYear;
 
-  if (currentMonth < birthMonth) {
+  if (currentMonth !== undefined && currentMonth < birthMonth) {
     age--;
   }
 

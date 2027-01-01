@@ -70,7 +70,7 @@ export function importHealthRecordMedications(file: RoadmapFile, batch: unknown,
       if (row.status === 'entered-in-error' || group.some((other) => succeeds(other, row))) errors.add(row.externalId);
       if (!fresh.has(row.externalId)) continue;
       const prior = latest(group.filter((other) => succeeds(row, other)));
-      if (prior.length === 1) links.set(row.externalId, prior[0].id);
+      if (prior.length === 1 && prior[0]) links.set(row.externalId, prior[0].id);
     }
   }
   let changed = fresh.size > 0;
@@ -105,7 +105,7 @@ function statusText(status: string | null) {
   if (!status || status === 'unknown') return 'Status not given';
   if (status === 'entered-in-error') return 'Withdrawn';
   if (status === 'intended') return 'Planned';
-  return (status[0].toUpperCase() + status.slice(1)).replace(/-/g, ' ');
+  return (status.charAt(0).toUpperCase() + status.slice(1)).replace(/-/g, ' ');
 }
 
 // Keep the provider's calendar day even for timestamps with a different offset.
@@ -174,7 +174,7 @@ export function medicationList(file: RoadmapFile, now: string) {
       const withdrawn = row.providerStatus === 'entered-in-error';
       const unclear = heads.length !== 1 || (!withdrawn && row.status === 'entered-in-error');
       const prior = latest(history.filter((v) => v.displayName && succeeds(row, v)));
-      const context = withdrawn && !row.displayName && prior.length === 1 ? prior[0] : row;
+      const context = withdrawn && !row.displayName && prior.length === 1 && prior[0] ? prior[0] : row;
       const dates = row.dates.map((d) => (dateLabels[d.path] ?? d.path) + ' ' + dateText(String(d.value)));
       if (withdrawn && row.lastUpdated) dates.unshift('Withdrawn ' + dateText(row.lastUpdated));
       return {

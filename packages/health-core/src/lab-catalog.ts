@@ -512,8 +512,8 @@ export function labNameForUnit(name: string, unit: string): string {
 }
 
 export function labTestLabel(name: string): string {
-  return Object.prototype.hasOwnProperty.call(METRIC_LABELS, name) ? METRIC_LABELS[name]
-    : resolveLabCatalogEntry(name)?.label ?? name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const label = Object.prototype.hasOwnProperty.call(METRIC_LABELS, name) ? METRIC_LABELS[name] : undefined;
+  return label ?? resolveLabCatalogEntry(name)?.label ?? name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 /** Use the same slot key at write, merge and read time. */

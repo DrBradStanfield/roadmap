@@ -168,6 +168,9 @@ class DropboxStoreTest {
         try {
             entry.open()
             withTimeout(20_000) { while (entry.door != Door.Consent && entry.door != Door.Sources) delay(20) }
+            phone.delete()
+            withTimeout(20_000) { entry.key.join() }
+            assertEquals(Door.Changed, entry.door)
         } finally {
             entry.close()
         }
@@ -203,10 +206,63 @@ class DropboxStoreTest {
             val stop = Door.Withdrawing()
             for ((from, next, expected) in listOf(
                 Triple(busy, pick, pick), Triple(pick, busy, busy), Triple(pick, Door.Failed, Door.Failed),
+                Triple(pick, Door.Changed, Door.Changed), Triple(page, Door.Changed, Door.Changed),
                 Triple(busy, page, page), Triple(page, busy, page), Triple(page, stop, stop),
                 Triple(pick, Door.Outside, Door.Outside), Triple(page, Door.Outside, Door.Outside),
                 Triple(Door.Outside, page, Door.Outside), Triple(stop, page, stop),
             )) assertEquals(expected, transition(from, next))
+        }
+    }
+
+    /** US-83 AC20 */
+    internal fun duringOriginalWrite(check: (UploadRunner) -> Unit) = review { runner, shown ->
+        val writing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.before = { request ->
+            if (request.url.endsWith("/upload") && writing.complete(Unit)) release.await()
+            null
+        }
+        runner.save(shown)
+        try {
+            writing.await()
+            assertEquals("saving", (runner.state.value as Upload.Running).view.phase)
+            check(runner)
+        } finally {
+            release.complete(Unit)
+        }
+        runner.state.first { it is Upload.Running && it.view.done != null }
+        assertTrue(remote.files.values.any { it.bytes.contentEquals(byteArrayOf(1)) })
+    }
+
+    /** US-83 AC20 */
+    internal fun afterUploadDisconnect(check: (UploadEntry) -> Unit) = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val release = CompletableDeferred<Unit>()
+            remote.before = { release.await(); null }
+            phone.launch()
+            phone.store.opened()
+            phone.status("connecting")
+            val app = instrumentation.targetContext.applicationContext as Application
+            val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json"))
+            try {
+                entry.open()
+                assertEquals(Door.Outside, entry.door)
+                release.complete(Unit)
+                phone.status("synced")
+                entry.open()
+                while (entry.door is Door.Busy) delay(20)
+                assertTrue(entry.door == Door.Consent || entry.door == Door.Sources)
+                assertEquals(Disconnect.Done, phone.disconnect())
+                entry.key.join()
+                assertEquals(Door.Changed, entry.door)
+                check(entry)
+                entry.close()
+                assertEquals(Door.Outside, entry.door)
+            } finally {
+                release.complete(Unit)
+                entry.close()
+            }
         }
     }
 
@@ -298,27 +354,35 @@ class DropboxStoreTest {
         }
     }
 
+    private suspend fun UploadRunner.completed(shown: Upload.Running): Upload.Running {
+        save(shown)
+        val result = state.first { it == Upload.NotConfirmed || it == Upload.Closed || it is Upload.Running && it.view.done != null }
+        assertTrue(result is Upload.Running)
+        return result as Upload.Running
+    }
+
+    /** US-83 AC20. The phone confirmed its write before Dropbox failed. */
     @Test fun offlineUploadStaysOnPhoneUntilSync() = review { runner, shown ->
         remote.before = { HttpReply.Unreached(-1009) }
-        runner.save(shown)
-        runner.state.first { it == Upload.NotConfirmed }
+        assertFalse(runner.completed(shown).view.done?.unstored.isNullOrBlank())
+        problem("unreachable")
         assertTrue("## Plan" in text && "## Plan" !in remote.record!!)
         assertTrue(box.files.pending("get") > 0)
         remote.before = { null }
         store.syncNow()
         status("synced")
+        assertFalse(remote.files.values.any { it.bytes.contentEquals(byteArrayOf(1)) })
         assertTrue("## Plan" in remote.record!!)
     }
 
-    @Test fun lostRecordReplyNeverClaimsAnOutcome() = review { runner, shown ->
+    @Test fun lostRecordReplyKeepsTheConfirmedPhoneOutcome() = review { runner, shown ->
         remote.before = { request ->
             if (request.url.endsWith("/upload") && request.headers.values.any { "health-roadmap.json" in it }) {
                 synchronized(remote) { remote.answer(request) }
                 HttpReply.Unreached(-1005)
             } else null
         }
-        runner.save(shown)
-        runner.state.first { it == Upload.NotConfirmed }
+        assertEquals(null, runner.completed(shown).view.done?.unstored)
         assertTrue("## Plan" in text && "## Plan" in remote.record!!)
         assertTrue(box.files.pending("get") > 0)
     }
@@ -326,8 +390,7 @@ class DropboxStoreTest {
     @Test fun expiredGrantKeepsThePhoneCopy() = review { runner, shown ->
         endGrant()
         remote.before = { said(401) }
-        runner.save(shown)
-        runner.state.first { it == Upload.NotConfirmed }
+        runner.completed(shown)
         problem("sign-in")
         assertTrue("## Plan" in text && "## Plan" !in remote.record!!)
         assertTrue(box.files.pending("get") > 0)

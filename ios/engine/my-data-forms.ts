@@ -111,7 +111,7 @@ export function labPage(file: RoadmapFile, seriesKey: string) {
   const history: MetricHistory = {
     metric: seriesKey,
     label: series?.label ?? labValueLabel(rows[0]?.metricName ?? seriesKey),
-    unit: series?.unit ?? (listed.length ? unitOf(listed[0]) : ''),
+    unit: series?.unit ?? (listed[0] ? unitOf(listed[0]) : ''),
     excluded: false,
     markers: [],
     rows: listed.map((row) => {
@@ -156,7 +156,7 @@ export function metricHistory(file: RoadmapFile, metric: string, now = new Date(
   const current = latestActivePerMetric(rows.filter(isActive))[0];
   return {
     metric,
-    excluded: excludedFields.includes(METRIC_TO_FIELD[metric]),
+    excluded: excludedFields.some(field => field === METRIC_TO_FIELD[metric]),
     label: METRIC_LABELS[metric] ?? metric,
     unit: cellLabel(metric as MetricType, shown),
     markers,

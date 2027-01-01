@@ -142,9 +142,8 @@ export function mergeSlotted<T extends SlottableRow>(
   for (const rows of bySlot.values()) {
     const actives = rows.filter((r) => r.status === 'active');
     if (actives.length > 1) {
-      let winner = actives[0];
       const beats = (a: T, b: T) => (rank(a) === rank(b) ? rowIsNewer(a, b) : rank(a) > rank(b));
-      for (const r of actives) if (beats(r, winner)) winner = r;
+      const winner = actives.reduce((best, row) => beats(row, best) ? row : best);
       for (const r of rows) {
         if (r.status === 'active' && r.id !== winner.id) r.status = 'entered-in-error';
       }

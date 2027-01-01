@@ -67,7 +67,9 @@ export function measurementValueFault(metricType: string, value: number): EditRe
   if (!Number.isFinite(value)) return reject('invalid-value', 'A value must be a finite number');
   const shape = healthInputSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; error?: { issues: Array<{ message: string }> } } }>;
   const field = METRIC_TO_FIELD[metricType];
-  const parsed = shape[field].safeParse(value);
+  const schema = field && shape[field];
+  if (!schema) throw new Error('Measurement needs a field schema');
+  const parsed = schema.safeParse(value);
   if (parsed.success) return null;
   return reject('out-of-range', parsed.error?.issues[0]?.message ?? 'Value out of range');
 }

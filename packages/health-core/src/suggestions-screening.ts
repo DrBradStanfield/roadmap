@@ -13,8 +13,13 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
   if (screenings && results.age !== undefined) {
     const age = screeningAge(inputs, now, results.age);
     const sex = inputs.sex;
-    const [COLORECTAL, BREAST, CERVICAL, LUNG, PROSTATE, ENDOMETRIAL, DEXA] =
-      (['colorectal', 'breast', 'cervical', 'lung', 'prostate', 'endometrial', 'dexa'] as const).map(ruleOf);
+    const COLORECTAL = ruleOf('colorectal');
+    const BREAST = ruleOf('breast');
+    const CERVICAL = ruleOf('cervical');
+    const LUNG = ruleOf('lung');
+    const PROSTATE = ruleOf('prostate');
+    const ENDOMETRIAL = ruleOf('endometrial');
+    const DEXA = ruleOf('dexa');
     const fill = (t: CardText, due = '') => ({
       title: t.title,
       description: t.description.replace('{due}', () => due).replace('{packYears}', () => `${screenings.lungPackYears}`),

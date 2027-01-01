@@ -5,20 +5,22 @@ import type { Layer, Point, Scene } from './scene';
 const edge = { colour: 'edge', width: 0.006, round: true } as const;
 const gutSide = (x: number, sign: number): Point[] => Array.from({ length: 17 }, (_, i) =>
   [x + sign * (i % 2 ? 0.034 : 0), 0.1 + i * 0.05]);
-const artery: Point[] = [[0.34, 0.5], [0.6, 0.5], [0.735, 0.52], [0.79, 0.656], [0.933, 0.81]];
+type Strand = [Point, ...Point[]];
+type AminoPoints = [Point, Point, Point, Point, Point, Point, Point];
+const artery: Strand = [[0.34, 0.5], [0.6, 0.5], [0.735, 0.52], [0.79, 0.656], [0.933, 0.81]];
 const vessel = path(artery[0], curve(artery), false);
-const folded: Point[] = [[0.24, 0.38], [0.18, 0.34], [0.13, 0.39], [0.15, 0.46], [0.22, 0.48], [0.23, 0.55], [0.16, 0.58]];
-const intact: Point[] = [[0.928, 0.39], [0.973, 0.335], [1.026, 0.385], [1.074, 0.34]];
-const chain: Point[] = [[1.085, 0.54], [1.035, 0.59], [0.985, 0.535], [0.927, 0.58], [0.916, 0.505]];
-const loose: Point[] = [[0.27, 0.41], [0.2, 0.29], [0.126, 0.36], [0.13, 0.49], [0.24, 0.52], [0.22, 0.63], [0.13, 0.68]];
-const blood: Point[] = [[0.813, 0.55], [0.784, 0.61], [0.753, 0.504], [0.691, 0.545], [0.655, 0.472], [0.569, 0.515], [0.467, 0.54]];
-const fibre = (width: number): Point[] => [
+const folded: AminoPoints = [[0.24, 0.38], [0.18, 0.34], [0.13, 0.39], [0.15, 0.46], [0.22, 0.48], [0.23, 0.55], [0.16, 0.58]];
+const intact: Strand = [[0.928, 0.39], [0.973, 0.335], [1.026, 0.385], [1.074, 0.34]];
+const chain: [Point, Point, Point, Point, Point] = [[1.085, 0.54], [1.035, 0.59], [0.985, 0.535], [0.927, 0.58], [0.916, 0.505]];
+const loose: AminoPoints = [[0.27, 0.41], [0.2, 0.29], [0.126, 0.36], [0.13, 0.49], [0.24, 0.52], [0.22, 0.63], [0.13, 0.68]];
+const blood: AminoPoints = [[0.813, 0.55], [0.784, 0.61], [0.753, 0.504], [0.691, 0.545], [0.655, 0.472], [0.569, 0.515], [0.467, 0.54]];
+const fibre = (width: number): Strand => [
   [1 + width * 0.14, 0.13], [1 + width * 0.38, 0.215], [1 + width * 0.88, 0.37],
   [1 + width, 0.5], [1 + width * 0.88, 0.63], [1 + width * 0.38, 0.785], [1 + width * 0.14, 0.87],
 ];
 const dot = ellipse([0, 0], 0.022, 0.022);
 
-function protein(name: string, points: Point[], opacity: Layer['opacity']): Layer[] {
+function protein(name: string, points: Strand, opacity: Layer['opacity']): Layer[] {
   const colour = name === 'food' || name === 'partial' ? 'tab' : 'landmark';
   return [
     { name: name + '-links', opacity, stroke: { colour: 'tab', round: true, width: 0.012 },
@@ -27,8 +29,9 @@ function protein(name: string, points: Point[], opacity: Layer['opacity']): Laye
   ];
 }
 
-function amino(home: Point, i: number): Layer {
-  const to: Point = chain[i] ?? (i === 5 ? [0.891, 0.795] : [0.817, 0.754]);
+function amino(i: 0 | 1 | 2 | 3 | 4 | 5 | 6): Layer {
+  const home = folded[i];
+  const to: Point = i === 5 ? [0.891, 0.795] : i === 6 ? [0.817, 0.754] : chain[i];
   const via: Point = [0.38, 0.46 + i * 0.014];
   const turn: Point[] = i < 2 ? [[0.68, 0.5]] : [];
   const exit: Point[] = i < 5 ? [[0.84, blood[i][1]]] : [[0.733, 0.55], [0.78, 0.67]];
@@ -75,12 +78,12 @@ export const muscleProtein: Scene = {
     ...chain.map((p, i): Layer => ({ name: 'old-' + i, shapes: [dot], fill: 'marker',
       transform: { rotate: 0, translate: smooth<Point>([0.04, p], [0.215, [p[0], p[1] + (i < 3 ? -0.061 : 0.055)]]) },
       opacity: smooth([0.23, 1], [0.42, 0]) })),
-    ...folded.map(amino),
+    ...([0, 1, 2, 3, 4, 5, 6] satisfies [0, 1, 2, 3, 4, 5, 6]).map(amino),
     ...protein('food', folded, smooth([0.25, 1], [0.31, 0])),
     ...protein('old-chain', chain, smooth([0.02, 1], [0.08, 0])),
-    ...chain.slice(1).map((p, i): Layer => ({
+    ...chain.slice(0, -1).map((p, i): Layer => ({
       name: 'joining-' + i, stroke: { ...edge, colour: 'tab', width: 0.012 },
-      shapes: [path(chain[i], lines([p]), false)], opacity: smooth([0.898 + i * 0.019, 0], [0.917 + i * 0.019, 1]),
+      shapes: [path(p, lines(chain.slice(i + 1, i + 2)), false)], opacity: smooth([0.898 + i * 0.019, 0], [0.917 + i * 0.019, 1]),
     })),
     { name: 'new-chain', fill: 'landmark', stroke: { ...edge, colour: 'tab' },
       shapes: chain.map(p => ellipse(p, 0.022, 0.022)), opacity: smooth([0.956, 0], [0.99, 1]) },
