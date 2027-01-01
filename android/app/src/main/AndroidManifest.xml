@@ -53,6 +53,16 @@
                 android:resource="@xml/capture_paths" />
         </provider>
 
+        <provider
+            android:name=".OriginalProvider"
+            android:authorities="${applicationId}.original"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/original_paths" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

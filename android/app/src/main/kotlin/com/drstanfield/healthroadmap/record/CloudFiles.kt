@@ -76,6 +76,9 @@ internal fun transition(state: CloudWrite, event: WriteEvent): CloudWrite = when
 class CloudFiles(private val file: RecordFile) : PhoneFiles {
     // Touched only while holding the file.
     private var writeState: CloudWrite = CloudWrite.Allowed(DidNotLoad)
+    private var doubtfulWrites = 0L
+    internal fun doubtfulWrites() = file.holding { doubtfulWrites }
+
     private var highest = 0
     private var copy: Copy = Copy.Idle
 
@@ -100,8 +103,23 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
             over == Absent -> file.create(text)
             else -> NotSaved(DidNotLoad)
         }
+        if (result == RecordResult.WrittenNotConfirmed) doubtfulWrites++
         copy = transition(copy, CopyEvent.Written(result, text))
         (result as? NotSaved)?.reason
+    }
+
+    // The engine can merge another record between checking the shelf and resolving the ID.
+    private val downloads = file.syncPaths.associateWith { 1 }.toMutableMap()
+    internal fun allowsDownload(path: String) = file.holding { path in downloads }
+
+    internal suspend fun <T> downloading(ref: String, read: suspend () -> T): T {
+        val path = "/$ref"
+        file.holding { downloads.merge(path, 1, Int::plus) }
+        return try { read() } finally { file.holding { downloads.computeIfPresent(path) { _, held -> (held - 1).takeIf { it > 0 } } } }
+    }
+
+    internal fun localOriginal(ref: String, folders: Set<String>) = file.holding {
+        if (link() == Link.None) file.localOriginal(ref, folders) else null
     }
 
     override fun keepChat(text: String) = file.clearHistory(text)
@@ -214,6 +232,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     internal fun disconnect(checked: Checked): Boolean = file.holding {
         val saved = link() as? Link.Connected ?: return@holding false
         val account = saved.account ?: return@holding false
+        file.clearPreviews()
         if (!file.unlink(checked, saved.provider, account)) return@holding false
         clearLeftovers()
         true

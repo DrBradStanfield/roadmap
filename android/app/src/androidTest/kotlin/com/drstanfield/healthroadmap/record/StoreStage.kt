@@ -46,6 +46,7 @@ internal class StoreStage(name: String) {
 
 /** The phone's disk, which counts what lands on the record and can be told to fail. */
 internal class CountingDisk : Disk by PhoneDisk {
+    var failAfterRename = false
     var recordsWritten = 0
     /** No room for a record. The small files beside it still fit. */
     var isFull = false
@@ -69,7 +70,10 @@ internal class CountingDisk : Disk by PhoneDisk {
     override fun rename(from: File, to: File) {
         if (chatFails && to.name == "chat-history.json") throw IOException()
         PhoneDisk.rename(from, to)
-        if (to.name == "health-roadmap.json") recordsWritten++
+        if (to.name == "health-roadmap.json") {
+            recordsWritten++
+            if (failAfterRename) folderSyncFails = true
+        }
     }
 
     override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC)

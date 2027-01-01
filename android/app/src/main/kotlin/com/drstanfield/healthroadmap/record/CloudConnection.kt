@@ -16,6 +16,8 @@ import com.drstanfield.healthroadmap.engine.DoorAnswer
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.HttpReply
+import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.valueOrNull
@@ -32,6 +34,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Only the store's turns step the connection. The engine thread never waits for one. */
@@ -49,7 +53,17 @@ internal class CloudConnection(
     private val files = providers.files
     private val file = providers.file
     private val grants = providers.grants
-    val ports = EnginePorts(providers.http, this, files)
+    private val sender = HttpSender { request ->
+        if (request.url.endsWith("/download")) {
+            val path = runCatching {
+                val arg = request.headers.getValue("dropbox-api-arg")
+                Json.parseToJsonElement(arg).jsonObject.getValue("path").jsonPrimitive.content
+            }.getOrNull()
+            if (path == null || !files.allowsDownload(path)) return@HttpSender HttpReply.Unreached(-1008)
+        }
+        providers.http.send(request)
+    }
+    val ports = EnginePorts(sender, this, files)
     private lateinit var engine: EngineClient
     private lateinit var connection: CloudStep.Connection
     private var launchDraft: LaunchDraft = LaunchDraft.Waiting

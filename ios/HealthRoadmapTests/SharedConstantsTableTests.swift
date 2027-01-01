@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "f04c39222cbeb4b835155bd9148bed5b0ae7621bbf2dbedf5df93771f584ff7a"
+    static let tableSHA256 = "dc6c92a0b6284e2ce2e528d783d1c531d26928bde0fe126812eaafcaee4feeae"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -172,5 +172,50 @@ final class SharedConstantsTableTests: XCTestCase {
         var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
         return String(format: "#%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
+    }
+
+    func testLiveMaths_US83_AC22() throws {
+        let shared = try table()
+        let cases = try XCTUnwrap(shared["liveCases"] as? Row)
+        let display = try XCTUnwrap(shared["liveDisplay"] as? Row)
+        let words = try XCTUnwrap(display["words"] as? [String: String])
+        var calendar = Calendar(identifier: .gregorian)
+        for row in try XCTUnwrap(cases["nights"] as? [Row]) {
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: try XCTUnwrap(row["zone"] as? String)))
+            let start = try XCTUnwrap(ISO8601DateFormatter().date(from: try XCTUnwrap(row["instant"] as? String)))
+            let segment = SleepSegment(stage: .asleep, start: start, end: start.addingTimeInterval(1), source: "")
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = calendar.timeZone
+            formatter.dateFormat = "yyyy-MM-dd"
+            XCTAssertEqual(formatter.string(from: LiveMaths.nightDay(of: segment, calendar: calendar)), row["result"] as? String)
+        }
+        let today = Date(timeIntervalSinceReferenceDate: 0)
+        for row in try XCTUnwrap(cases["overlaps"] as? [Row]) {
+            let spans = try XCTUnwrap(row["intervals"] as? [[Double]])
+            let dates = spans.map { (today.addingTimeInterval($0[0]), today.addingTimeInterval($0[1])) }
+            XCTAssertEqual(LiveMaths.covered(dates), row["seconds"] as? Double)
+        }
+        for row in try XCTUnwrap(cases["summaries"] as? [Row]) {
+            let values = try XCTUnwrap(row["values"] as? [Any]).map { $0 as? Double }
+            let points = values.map { LivePoint(start: today, value: $0) }
+            for range in [LiveRange.day, .week, .month] {
+                let key = range == .day ? "total" : "average"
+                let headline = LiveMaths.headline(.steps, range: range, points: points)
+                XCTAssertEqual(headline.title, words[key])
+                XCTAssertEqual(headline.parts.first?.number, (row[key] as? Double).map { LiveMetric.steps.text($0) })
+            }
+            let nights = values.compactMap { $0 }.map {
+                SleepNight(day: today, segments: [], asleep: $0, inBed: 0, stages: [:])
+            }
+            XCTAssertEqual(LiveMaths.average(nights, \.asleep), row["asleep"] as? Double)
+        }
+        for row in try XCTUnwrap(cases["trends"] as? [Row]) {
+            let ages = try XCTUnwrap(row["days"] as? [Int])
+            let held = try ages.map { age in
+                (day: try XCTUnwrap(calendar.date(byAdding: .day, value: -age, to: today)), value: Double(age))
+            }
+            XCTAssertEqual(LiveMaths.trend(held, today: today, calendar: calendar), row["selected"] as? [Double])
+        }
     }
 }
