@@ -23,7 +23,7 @@ export function buildErasedFile({ stored, own, device, observed, ctx }: EraseInp
   const copies = [stored, own, device].filter((file): file is RoadmapFile => file !== null);
   // Starting at fromEpoch, every erase listed its ids. Preserve any gap from
   // a legacy erase, even on the device copy.
-  const before = [stored, device].reduce<Pick<RoadmapFile, 'meta' | 'erasedRows'>>((acc, file) => file ? {
+  const before = [stored, device].reduce<Pick<RoadmapFile, 'meta'> & { erasedRows?: RoadmapFile['erasedRows'] | undefined }>((acc, file) => file ? {
     meta: { ...acc.meta, eraseEpoch: Math.max(acc.meta.eraseEpoch ?? 0, file.meta.eraseEpoch ?? 0) },
     erasedRows: mergeErasedRows(acc as RoadmapFile, file),
   } : acc, own).erasedRows;

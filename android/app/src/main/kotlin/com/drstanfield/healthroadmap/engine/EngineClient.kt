@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.bridge.AppleHealthDaysAnswer
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
 import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
@@ -148,6 +149,11 @@ class EngineClient internal constructor(initial: EngineParts, private val device
         if (result?.erased == true) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
         return result
     }
+
+    /** What to tell the person about the daily summaries an iPhone may keep in this cloud, empty when they are gone. No answer is null. */
+    internal suspend fun emptyHealthDays(): String? =
+        (host.call(EngineDoor.APPLE_HEALTH_DAYS_JSON, listOf("""{"kind":"erase"}""")).read(AppleHealthDaysAnswer.serializer()).valueOrNull()
+            as? AppleHealthDaysAnswer.Erased)?.warning
 
     internal suspend fun cloudClose(copyDown: Boolean = false) = host.call(EngineDoor.CLOUD_CLOSE, listOf(copyDown))
 
