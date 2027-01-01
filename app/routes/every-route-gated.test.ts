@@ -1,11 +1,14 @@
 /**
  * US-09 AC25b: every loader and action has its line in GATES, and a bare request stops at its gate.
  * A bare request is complete, but its proof is made up or missing. It runs through the real handler and the real Shopify library.
+ * Where a line has `past`, the same request with its proof must get another answer. So the refusal is the gate's, not that of a check on the body.
  * Every call that would leave the server is noted and fails: the database, mail, the model and the providers.
  */
+import { createHmac } from 'node:crypto';
 import net from 'node:net';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { newChallenge } from '../lib/app-attest.server';
+import { challengeCodec, newChallenge } from '../lib/app-attest.server';
+import { proxyPairs, signedQuery } from '../lib/app-proxy.test-helpers';
 import { readCode } from '../../tests/source-code.mjs';
 
 const out = vi.hoisted(() => {
@@ -39,8 +42,12 @@ vi.mock('../lib/session-store.server', () => ({
 }));
 vi.spyOn(net.Socket.prototype, 'connect').mockImplementation(() => out.refuse('a socket'));
 
-/** `answer`: the status, then where a redirect leads or the title of a page. `calls`: what may leave the server before the refusal. */
-type Gated = { gate: string; answer: string; send: RequestInit; query?: string; calls?: string[] };
+type Ask = { send: RequestInit; query?: string };
+/**
+ * `answer`: the status, then where a redirect leads or the title of a page. `calls`: what may leave the server before the refusal.
+ * `past`: what the same request needs to get past the gate. Behind the gate it may reach a stand-in, so only the refusal is ruled out.
+ */
+type Gated = Ask & { gate: string; answer: string; calls?: string[]; past?: Partial<Ask> };
 /** `open`: why anybody may ask, then the story or document that says so. */
 type Line = Gated | { open: string };
 
@@ -49,24 +56,37 @@ const post = (body: object, headers: Record<string, string> = {}, method = 'POST
   ({ method, body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', ...headers } });
 const form = (body: Record<string, string>): RequestInit => ({ method: 'POST', body: new URLSearchParams(body) });
 
+const SECRET = process.env.SHOPIFY_API_SECRET ?? '';
 const NOW = Math.floor(Date.now() / 1000);
-const PROXIED = `?logged_in_customer_id=1&path_prefix=%2Fapps%2Fhealth-tool-1&shop=x.myshopify.com&timestamp=${NOW}&signature=${'a'.repeat(64)}`;
+const hmac = (key: string | Buffer, text: string) => createHmac('sha256', key).update(text).digest('base64');
 
 const POST_ONLY: Line = { gate: 'POST only', answer: '405', send: get };
-const proxy = (send: RequestInit, answer = '400', query = ''): Line => ({ gate: 'app-proxy signature', answer, send, query: PROXIED + query });
+const proxy = (send: RequestInit, answer = '400', query = ''): Line => {
+  const signed = signedQuery([...proxyPairs('1'), ...new URLSearchParams(query)], SECRET);
+  return { gate: 'app-proxy signature', answer, send, query: signed.replace(/\w+$/, 'a'.repeat(64)), past: { query: signed } };
+};
 const phone = (gate: string, send: RequestInit): Line => ({ gate, answer: '401', send });
 // A launch from the Shopify admin without a valid session token is sent to fetch one.
 const LAUNCH = `?embedded=1&shop=x.myshopify.com&host=${Buffer.from('x.myshopify.com/admin').toString('base64url')}&id_token=none`;
 const admin = (send: RequestInit): Line => ({ gate: 'Shopify admin sign-in', answer: '302 /auth/session-token', send, query: LAUNCH });
-const webhook: Line = { gate: 'Shopify webhook signature', answer: '401',
-  send: post({ current: ['read_customers'] }, { 'X-Shopify-Hmac-Sha256': 'none', 'X-Shopify-Topic': 'app/uninstalled', 'X-Shopify-Shop-Domain': 'x.myshopify.com', 'X-Shopify-API-Version': '2026-04', 'X-Shopify-Webhook-Id': 'none' }) };
+const SCOPES = { current: ['read_customers'] };
+const hook = (signature: string) => post(SCOPES, { 'X-Shopify-Hmac-Sha256': signature, 'X-Shopify-Topic': 'app/uninstalled', 'X-Shopify-Shop-Domain': 'x.myshopify.com', 'X-Shopify-API-Version': '2026-04', 'X-Shopify-Webhook-Id': 'none' });
+const webhook: Line = { gate: 'Shopify webhook signature', answer: '401', send: hook('none'), past: { send: hook(hmac(SECRET, JSON.stringify(SCOPES))) } };
+const COMPLAINT = { type: 'email.complained', data: { to: ['person@example.test'] } };
+const svix = (signature: string) => post(COMPLAINT, { 'svix-id': 'none', 'svix-timestamp': String(NOW), 'svix-signature': `v1,${signature}` });
 // US-32 AC34: the connector sign-in counts its refusals.
 const COUNTED = ['POST db.example.test/rest/v1/product_events'];
 // Google checks its own token, so the question comes before the refusal. The answer here is a token made for another app.
 const GOOGLE = 'GET oauth2.googleapis.com/tokeninfo';
 out.replies[GOOGLE] = { aud: 'another-app', email: 'person@example.test', email_verified: 'true' };
+// Google's list of withdrawn keys is read before the attestation, so this call shows that the challenge was taken.
+const WITHDRAWN = 'GET android.googleapis.com/attestation/status';
+out.replies[WITHDRAWN] = { entries: { ab: { status: 'REVOKED' } } };
 
 const SITE = { Origin: 'https://drstanfield.com' };
+// A missing token is refused here. Behind it the database looks up the token, and the stand-in finds no row.
+const reminder = (body: object): Line => ({ gate: 'reminder token', answer: '400', send: post(body, SITE), past: { send: post({ ...body, token: 'none' }, SITE) } });
+out.replies['GET db.example.test/rest/v1/reminder_optin_v2'] = [];
 const LAB = post({ pages: [{ type: 'text', content: 'Invented report' }] });
 const CHAT = { message: 'Hello', history: [] };
 
@@ -76,7 +96,8 @@ const GATES: Record<string, Line> = {
   'api.android.v1.attest.challenge.ts loader': POST_ONLY,
   'api.android.v1.attest.challenge.ts action': { open: 'a phone asks for a challenge before it has a key (US-84 AC2)' },
   'api.android.v1.attest.register.ts loader': POST_ONLY,
-  'api.android.v1.attest.register.ts action': phone('Android key attestation', post({ challenge: 'none', x5c: ['a', 'b'] })),
+  'api.android.v1.attest.register.ts action': { gate: 'Android key attestation', answer: '401',
+    send: post({ challenge: challengeCodec('android-attest-challenge/v1').newChallenge(), x5c: ['a', 'b'] }), calls: [WITHDRAWN] },
   'api.android.v1.chat.ts loader': POST_ONLY,
   'api.android.v1.chat.ts action': phone('Android key signature', post(CHAT)),
   'api.android.v1.lab-read.ts loader': POST_ONLY,
@@ -94,8 +115,10 @@ const GATES: Record<string, Line> = {
   'api.app.v1.reminders-cancel.ts loader': POST_ONLY,
   'api.app.v1.reminders-cancel.ts action': phone('App Attest signature', post({ tokens: ['none'] })),
   'api.chat.ts loader': proxy(get, '400', '&sessionToken=none'),
+  'api.chat.ts loader (tool page)': proxy(get, '400', '&localFirst=1&sessionToken=none'),
   'api.chat.ts loader (no session)': { open: 'the answer is a fixed empty list (US-15 AC9)' },
   'api.chat.ts action': proxy(post(CHAT)),
+  'api.chat.ts action (tool page)': proxy(post({ ...CHAT, localFirst: true })),
   'api.chat.ts action (read)': proxy(post({ read: true, sessionToken: 'none' })),
   'api.chat.ts action (delete)': proxy(post({ conversationId: '00000000-0000-4000-8000-000000000000' }, {}, 'DELETE')),
   'api.events.ts action': proxy(post({ eventName: 'results_viewed', visitorId: '00000000-0000-4000-8000-000000000000' })),
@@ -109,11 +132,11 @@ const GATES: Record<string, Line> = {
   'api.reminders-v2.ts action (typed address)': { open: 'an address alone may ask for reminders (US-23 AC7)' },
   'api.reminders-v2.ts action (Google address)': { gate: 'Google ID token', answer: '401',
     send: post({ op: 'optin', provider: 'google-drive', idToken: 'none', schedule: [] }, SITE), calls: [GOOGLE] },
-  'api.reminders-v2.ts action (update)': { gate: 'reminder token', answer: '400', send: post({ op: 'update', schedule: [] }, SITE) },
-  'api.reminders-v2.ts action (cancel)': { gate: 'reminder token', answer: '400', send: post({ op: 'cancel' }, SITE) },
+  'api.reminders-v2.ts action (update)': reminder({ op: 'update', schedule: [] }),
+  'api.reminders-v2.ts action (cancel)': reminder({ op: 'cancel' }),
   'api.resend-webhook.ts loader': POST_ONLY,
-  'api.resend-webhook.ts action': { gate: 'Svix signature', answer: '401',
-    send: post({ type: 'email.complained', data: { to: ['person@example.test'] } }, { 'svix-id': 'none', 'svix-timestamp': String(NOW), 'svix-signature': 'v1,none' }) },
+  'api.resend-webhook.ts action': { gate: 'Svix signature', answer: '401', send: svix('none'),
+    past: { send: svix(hmac(Buffer.alloc(32, 1), `none.${NOW}.${JSON.stringify(COMPLAINT)}`)) } },
   'api.subscription-action.ts action': proxy(post({ token: 'none'.repeat(5) })),
   'app._index.tsx loader': admin(get),
   'app.ab-testing.tsx loader': admin(get),
@@ -132,22 +155,27 @@ const GATES: Record<string, Line> = {
   'mcp.$.tsx action /mcp/authorize': { gate: 'sealed state of this sign-in', answer: '400 Something went wrong', send: form({ state: 'none' }), calls: COUNTED },
   'mcp.$.tsx action /mcp/token': { gate: 'sealed refresh token', answer: '400', send: form({ grant_type: 'refresh_token', refresh_token: 'none' }), calls: COUNTED },
   'mcp.$.tsx action /mcp/register': { open: 'an assistant registers before it has a token (docs/reference.md)' },
-  'reminders-v2.unsubscribe.tsx loader': { open: 'the page only asks to confirm (docs/reference.md)' },
+  'reminders-v2.unsubscribe.tsx loader': { open: 'the page only asks to confirm (US-09 AC25b)' },
   // A page for a person, so the status is 200. The title is the refusal.
-  'reminders-v2.unsubscribe.tsx action': { gate: 'reminder token', answer: '200 Link invalid', send: form({}) },
+  'reminders-v2.unsubscribe.tsx action': { gate: 'reminder token', answer: '200 Link invalid', send: form({}), past: { query: '?token=none' } },
   'roadmap.open.tsx loader': { open: 'an email button; it leads to one fixed page (US-22 AC13)' },
   'webhooks.app.scopes_update.tsx action': webhook,
   'webhooks.app.uninstalled.tsx action': webhook,
 };
 
 type Handler = (args: object) => unknown;
-const files = import.meta.glob<Record<string, unknown>>(['./**/*.{ts,tsx,js,jsx}', '../root.tsx', '!./**/*.test.*'], { eager: true });
+const files = import.meta.glob<Record<string, unknown>>(['./**/*.{ts,tsx,js,jsx}', '../root.tsx', '!./**/*.test.{ts,tsx}'], { eager: true });
 const handlers = new Map(Object.entries(files).flatMap(([file, exported]) => ['loader', 'action']
   .filter((name) => exported[name]).map((name) => [`${file.slice(2)} ${name}`, exported[name] as Handler])));
 /** 'file handler', without the door behind it. */
 const handlerOf = (line: string) => line.split(' ').slice(0, 2).join(' ');
 
-async function answerOf(handler: Handler, request: Request, door: string): Promise<string> {
+async function answerOf(name: string, { send, query = '' }: Ask): Promise<string> {
+  const handler = handlers.get(handlerOf(name));
+  if (!handler) return 'no handler';
+  vi.stubEnv('CHAT_SURFACE', name.startsWith('api.subscription-action') ? 'brand' : '');
+  const request = new Request(`https://app.example.test/${query}`, send);
+  const door = name.split(' /mcp/')[1] ?? '';
   const given = await Promise.resolve(handler({ request, params: { '*': door }, context: {} })).catch((thrown: unknown) => thrown);
   await new Promise(setImmediate); // A call the handler did not wait for.
   if (!(given instanceof Response)) return given instanceof Error ? `an error (${given.message})` : 'its data';
@@ -178,13 +206,15 @@ describe('every route has its gate in one table (US-09 AC25b)', () => {
       .toMatch(/^\w.{9,} \((US-\d+ AC\d+\w*|docs\/[\w/-]+\.md)\)$/);
   });
 
-  it.each(Object.entries(GATES).flatMap(([name, line]) => ('open' in line ? [] : [[name, line] as const])))('%s refuses a bare request', async (name, line) => {
-    const handler = handlers.get(handlerOf(name));
-    if (!handler) return; // The first test names the stale line.
-    vi.stubEnv('CHAT_SURFACE', name.startsWith('api.subscription-action') ? 'brand' : '');
-    const door = name.split(' /mcp/')[1] ?? '';
-    const answer = await answerOf(handler, new Request(`https://app.example.test/${line.query ?? ''}`, line.send), door);
+  const gated = Object.entries(GATES).flatMap(([name, line]) => ('open' in line ? [] : [[name, line] as const]));
+  it.each(gated)('%s refuses a bare request', async (name, line) => {
+    const answer = await answerOf(name, line);
     expect({ answer, calls: out.calls }, `app/routes/${name}: a bare request went past its gate (${line.gate}). Ask the gate first in this handler, and return its refusal.`)
       .toEqual({ answer: line.answer, calls: line.calls ?? [] });
+  });
+
+  it.each(gated.filter(([, line]) => line.past))('%s lets the same request past with its proof', async (name, line) => {
+    expect(await answerOf(name, { ...line, ...line.past }), `app/routes/${name}: '${line.answer}' also comes with the proof, so it is not the refusal of the gate (${line.gate}). Complete the request on its line in GATES.`)
+      .not.toBe(line.answer);
   });
 });
