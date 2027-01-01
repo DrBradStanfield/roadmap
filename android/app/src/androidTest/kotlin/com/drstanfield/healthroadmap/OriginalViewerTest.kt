@@ -126,6 +126,19 @@ class OriginalViewerTest {
         assertFalse(copies.walkTopDown().any { it.isFile })
     }
 
+    @Test fun aKindThePhoneCannotShowSaysSo() = preview { store ->
+        page()
+        stage.runOnIdle {
+            val record = checkNotNull(store.open)
+            val row = checkNotNull(record.health.screen.myData.documents).others.single()
+            val key = PreviewKey(row, record.session, record.seen.erase, record.seen.epoch, store.eraser.generation.value)
+            ViewModelProvider(stage.activity)["preview", RecordModel::class.java].originals.load(key, null, emptySet())
+        }
+        stage.onNodeWithText(words.getValue("kind")).assertIsDisplayed()
+        stage.onNodeWithTag("original.pages").assertDoesNotExist()
+        assertFalse(copies.walkTopDown().any { it.isFile })
+    }
+
     @Test fun aLateDrawAfterCloseHasNoAnswer() = runBlocking {
         val file = File.createTempFile("pages", ".pdf", instrumentation.targetContext.cacheDir)
         val reader = PageReader()

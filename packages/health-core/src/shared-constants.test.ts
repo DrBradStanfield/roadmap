@@ -214,6 +214,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     const page = swiftSource('DocumentPage.swift');
     for (const key of ['open', 'offline', 'signIn', 'opening', 'missing'] as const)
       expect(page).toContain(ORIGINAL_WORDS[key]);
+    expect(page).toContain(ORIGINAL_WORDS.kind.replace('this phone', 'the iPhone'));
     expect(ORIGINAL_WORDS.page).toBe('Page {page} of {count}');
     const originals = { words: ORIGINAL_WORDS, folders: [...new Set(Object.values(DOCUMENT_FOLDERS))] };
     await expect(JSON.stringify(originals, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/originals.json');

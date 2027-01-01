@@ -25,7 +25,7 @@ internal sealed interface Original {
     data object Done : Original
     enum class Problem(val key: String) : Original {
         Offline("offline"), SignIn("signIn"), Opening("opening"), Missing("missing"),
-        Absent("absent"), Failed("failed")
+        Absent("absent"), Kind("kind"), Failed("failed")
     }
 }
 
@@ -70,7 +70,7 @@ private fun OpenRecord.reference(document: ShelfDocument, folders: Set<String>):
 internal suspend fun CloudFiles.preview(
     record: OpenRecord, document: ShelfDocument, folders: Set<String>, engine: EngineClient, copy: File, status: CloudStep.Status?,
 ): Original {
-    if (document.original?.previewName == null) return Original.Problem.Failed
+    if (document.original?.previewName == null) return Original.Problem.Kind
     val ref = record.reference(document, folders) ?: return Original.Problem.Failed
     val bytes = when (link()) {
         Link.None -> {

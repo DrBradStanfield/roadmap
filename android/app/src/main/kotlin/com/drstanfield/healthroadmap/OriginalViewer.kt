@@ -93,7 +93,7 @@ internal class RecordPreview(context: Context, private val store: RecordStore, p
         request.send(Original.Loading)
         val extension = name?.substringAfterLast('.', "")?.lowercase()
         if (extension.isNullOrEmpty() || !extension.all { it.isLetterOrDigit() }) {
-            request.send(Original.Problem.Failed)
+            request.send(Original.Problem.Kind)
             return
         }
         val folder = File(copies, UUID.randomUUID().toString())
