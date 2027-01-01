@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.healthconnect
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -154,6 +155,12 @@ class FitnessScreenTest {
         it.path to MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toList()
     }
 
+    /** Saving by hand leaves the activity stopped, and Compose draws nothing until it resumes. */
+    private fun save(into: Bundle) {
+        stage.activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, into) }
+        stage.activityRule.scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
+    }
+
     private fun checkSleepLayout() {
         try {
             stage.assertNothingIsCut()
@@ -239,7 +246,7 @@ class FitnessScreenTest {
             checkSleepLayout()
         }
         val saved = Bundle()
-        activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, saved) }
+        save(saved)
         val bytes = bytesOf(saved)
         assertTrue(listOf(start, end).none { it.toString() in bytes || it.toEpochMilli().toString() in bytes })
         runOnIdle { model.leave() }
@@ -278,7 +285,7 @@ class FitnessScreenTest {
             onNode(chart).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
             assertNothingIsCut()
             val saved = Bundle()
-            activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, saved) }
+            save(saved)
             val bytes = bytesOf(saved)
             assertTrue(points.none { it.value.toString() in bytes || it.at.toString() in bytes })
             runOnIdle { model.leave() }
