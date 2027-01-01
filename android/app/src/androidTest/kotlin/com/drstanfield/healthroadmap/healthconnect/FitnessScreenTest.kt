@@ -70,6 +70,7 @@ class FitnessScreenTest {
         }
         stage.runOnIdle { model.resume() }
         word("connect").assertExists()
+        word("disclosure").assertExists()
         stage.onNodeWithText(settings).performClick()
         stage.runOnIdle {
             assertEquals(1, opened)
@@ -79,6 +80,24 @@ class FitnessScreenTest {
         }
         stage.onNodeWithText("Connected to Health Connect").assertExists()
         stage.runOnIdle {
+            reader.beforeRead = { error("failed") }
+            model.refresh()
+        }
+        word("failure").assertExists()
+        reader.beforeRead = {}
+        word("failure").performClick()
+        stage.onNodeWithText("Connected to Health Connect").assertExists()
+        for (reason in listOf(Availability.Missing.Install, Availability.Missing.Update)) {
+            stage.runOnIdle {
+                reader.status = reason
+                model.refresh()
+            }
+            word(reason.name.lowercase()).performClick()
+            word("unavailable").assertDoesNotExist()
+            stage.onNodeWithText(settings).assertDoesNotExist()
+        }
+        stage.runOnIdle {
+            assertEquals(3, opened)
             reader.status = Availability.Missing.Unsupported
             model.refresh()
         }

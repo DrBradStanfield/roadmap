@@ -40,22 +40,28 @@ internal class LiveControls(
             when (val current = state) {
                 Away -> return@Column
                 is Unavailable -> {
-                    Text(word("unavailable"))
-                    if (current.reason != Availability.Missing.Unsupported) {
-                        Button({ manage(current.reason) }) { Text(word(current.reason.name.lowercase())) }
-                    }
+                    Missing(current.reason)
                     return@Column
                 }
                 NotConnected -> {
                     Text(word("permission"))
                     Button({ connect(Metric.entries.toSet()) }) { Text(word("connect")) }
+                    Quiet(word("disclosure"))
                 }
                 Denied -> Text(word("denied"))
-                is Failed -> Text(word("failure"))
+                is Failed -> Button(model::refresh) { Text(word("failure")) }
                 is NothingFound, is Showing -> Text(pageWords().healthConnected)
                 else -> Text(word("reading"))
             }
             Manage()
+        }
+    }
+
+    @Composable
+    private fun Missing(reason: Availability.Missing) {
+        when (reason) {
+            Availability.Missing.Unsupported -> Text(word("unavailable"))
+            else -> Button({ manage(reason) }) { Text(word(reason.name.lowercase())) }
         }
     }
 
@@ -117,10 +123,7 @@ internal class LiveControls(
                 Text(word("permission"))
                 Button({ connect(Metric.entries.toSet()) }) { Text(word("connect")) }
             }
-            is Unavailable -> when (state.reason) {
-                Availability.Missing.Unsupported -> Text(word("unavailable"))
-                else -> Button({ manage(state.reason) }) { Text(word(state.reason.name.lowercase())) }
-            }
+            is Unavailable -> Missing(state.reason)
             is Checking, is Requesting, is Answered, is Reading -> Text(word("reading"))
             is Failed -> Button(model::refresh) { Text(word("failure")) }
             Denied -> {

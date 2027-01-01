@@ -216,10 +216,13 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) send(SyncEvent.Opened) }
     val status = snapshot?.answer ?: return content()
     val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, snapshot?.earlier, unavailable, ::send)
-    if (!sync.canOffer && model.sheet != SyncSheet.Closed) LaunchedEffect(model.sheet) { send(SyncEvent.Close) }
-    if (model.sheet == SyncSheet.Closed || !sync.canOffer) return CompositionLocalProvider(LocalSync provides sync, content = content)
+    val sheet = model.sheet
+    if (sheet == SyncSheet.Closed || (!sync.canOffer && sheet !is SyncSheet.NothingCopied && sheet != SyncSheet.Disconnecting)) {
+        if (sheet != SyncSheet.Closed) LaunchedEffect(sheet) { send(SyncEvent.Close) }
+        return CompositionLocalProvider(LocalSync provides sync, content = content)
+    }
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-        SyncPage(sync, model.sheet, store::syncNow) { selected ->
+        SyncPage(sync, sheet, store::syncNow) { selected ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 model.sync(SyncEvent.Retry)
                 val address = store.beginSignIn(selected, sync.signIn)
@@ -256,9 +259,10 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
             PageBar(words.getValue(if (existing) "record" else "title"), back)
-            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) body@{
                 if (existing) Diagram(words)
                 StatusCard(sync, sheet)
+                if (!sync.canOffer) return@body
                 if (prompt != null && status.status != "onPhone") {
                     if (prompt.ask.step == "notErased") Text(words.getValue("notErased")) else {
                         Text(words.getValue("question"))

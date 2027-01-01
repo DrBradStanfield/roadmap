@@ -65,6 +65,7 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordResult
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.SyncFile
 import com.drstanfield.healthroadmap.record.checking
@@ -1755,6 +1756,51 @@ class DropboxStoreTest {
 
     @Test
     fun disconnectCopiesDownTheOtherPhonesEditBeforeLeaving() = copyDown(null)
+
+    @Test fun earlierProviderSurvivesDisconnectAndRelaunchUS83AC60() = runBlocking {
+        val phone = Phone().apply { connect() }
+        assertEquals(Disconnect.Done, phone.disconnect())
+        phone.status("onPhone")
+        assertEquals(DROPBOX, phone.store.latestSync?.earlier)
+        phone.launch()
+        phone.status("onPhone")
+        assertEquals(DROPBOX, phone.store.latestSync?.earlier)
+    }
+
+    @Test fun pullNeedsTheCurrentSessionAndEraseUS83AC59() = runBlocking {
+        val other = Phone().apply { connect() }
+        val phone = Phone().apply { connect() }
+        val store = phone.store
+        val seen = store.opened().seen
+        val expected = other.switch()
+        other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        val before = remote.sent.size
+        with(seen) {
+            store.pullCloud(Seen(erase, epoch, units, lpaUnit, choices, checkNotNull(session) + 1))
+            store.pullCloud(Seen(erase + "old", epoch, units, lpaUnit, choices, session))
+            store.pullCloud(Seen(erase, epoch + 1, units, lpaUnit, choices, session))
+        }
+        store.eraser.send(EraseEvent.Interrupted)
+        store.pullCloud(seen)
+        store.eraser.send(EraseEvent.Closed)
+        assertEquals(before, remote.sent.size)
+        assertEquals(seen.units, store.opened().seen.units)
+        val asked = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.before = { asked.complete(Unit); release.await(); null }
+        withTimeout(30000) {
+            val pull = async { store.pullCloud(seen) }
+            try {
+                asked.await()
+                assertFalse(pull.isCompleted)
+            } finally {
+                release.complete(Unit)
+            }
+            pull.await()
+        }
+        phone.status("synced")
+        assertEquals(expected, store.opened().seen.units)
+    }
 
     @Test fun driveCopiesDownBeforeConnectingDropbox() = copyDown(OneDriveRecord(appText("sample-record.json")))
 

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.selects.onTimeout
@@ -35,7 +36,7 @@ internal sealed interface Update {
 
     fun transition(action: Action, now: Long, cover: Cover = Frozen): Update = when (action) {
         Action.Check -> if (this == Idle || this is Waiting) Checking else this
-        Action.Pull -> if (this == Idle || this is Waiting) Pulling(now + BuildConfig.UPDATE_PULL_MILLIS) else this
+        Action.Pull -> if (this == Idle || this == Checking || this is Waiting) Pulling(now + BuildConfig.UPDATE_PULL_MILLIS) else this
         Action.Found -> when (this) {
             Checking -> Pending
             is Pulling -> if (now < until) Requested(until) else Pending
@@ -59,15 +60,18 @@ internal class UpdateLoop(
     private val owner = Mutex()
 
     suspend fun pull() {
-        if (state.value == Update.Checking || state.value is Update.Pulling) {
-            state.first { it != Update.Checking && it !is Update.Pulling }
-            return
-        }
         val request = Request(clock())
-        synchronized(pulls) {
-            if (!owner.isLocked || state.value is Update.Cover || !pulls.trySend(request).isSuccess) return
+        val mode = synchronized(pulls) {
+            if (!owner.isLocked) return
+            val current = held.updateAndGet {
+                if (it == Update.Checking) it.transition(Update.Action.Pull, request.at) else it
+            }
+            if (current is Update.Cover) return
+            if (current !is Update.Pulling && !pulls.trySend(request).isSuccess) return
+            current
         }
-        request.answer.await()
+        if (mode is Update.Pulling) state.first { it !== mode }
+        else request.answer.await()
     }
 
     fun send(action: Update.Action, now: Long = clock(), cover: Update.Cover = Update.Frozen) =
@@ -96,7 +100,7 @@ internal class UpdateLoop(
             }
             while (job.isActive) {
                 val mode = state.value
-                if (mode == Update.Checking) {
+                if (mode == Update.Checking || mode is Update.Pulling) {
                     release.foreground(job, interval())
                     send(if (job.isActive && newer()) Update.Action.Found else Update.Action.Finish)
                 }

@@ -17,7 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.viewModelScope
@@ -236,7 +238,12 @@ private fun RefreshList(list: @Composable () -> Unit) {
         LocalLive.current?.let { it::refresh },
         store.updater?.let { it::pull },
     )
-    if (!parts.available) return list()
-    val mode = store.pulls.state.collectAsState().value
-    PullToRefreshBox(isRefreshing = mode == Pull.Refreshing, onRefresh = { store.pulls.start(model.viewModelScope, parts) }) { list() }
+    val refreshing = store.pulls.state.collectAsState().value == Pull.Refreshing
+    val state = rememberPullToRefreshState()
+    Box(Modifier.pullToRefresh(refreshing, state, enabled = parts.available) {
+        store.pulls.start(model.viewModelScope, parts)
+    }) {
+        list()
+        PullToRefreshDefaults.Indicator(state, refreshing, Modifier.align(Alignment.TopCenter))
+    }
 }
