@@ -105,7 +105,7 @@ class HealthScreenTest {
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
         stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
-        stage.onNode(month).assertIsNotSelected().performClick()
+        stage.onNode(month).performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
         stage.activityRule.scenario.recreate()
         stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(month).assertIsSelected()

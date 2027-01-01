@@ -44,10 +44,12 @@ internal class EngineBoot(
 
     fun duringFirstRun(): EngineBoot {
         if (launch == Event.Background) return this
-        store.locked(bundled.version) {
-            (ledger.trial as? Trial.Trying)?.let { decide(Event.Defer(it.version)) }
-        }
+        defer()
         return EngineBoot(context, Event.Background, store, bundled, pins)
+    }
+
+    fun defer() = store.locked(bundled.version) {
+        (ledger.trial as? Trial.Trying)?.let { decide(Event.Defer(it.version)) }
     }
 
     fun foreground() = EngineBoot(context, Event.Foreground, store, bundled, pins)

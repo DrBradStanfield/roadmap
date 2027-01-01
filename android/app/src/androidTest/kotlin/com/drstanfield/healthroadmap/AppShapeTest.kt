@@ -107,7 +107,7 @@ class AppShapeTest {
 
     /** US-83 AC21. The same manifest ships with either value of the Drive flag. */
     @Test fun onlyTheAppCanLaunchOrRunAService() {
-        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name), app.activities.orEmpty().map { it.name }.toSet())
+        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name, DriveActivity::class.java.name), app.activities.orEmpty().map { it.name }.toSet())
         assertEquals(listOf("${context.packageName}.record.StoppedSaveService"), app.services.orEmpty().map { it.name })
         val queries = mutableListOf<String>()
         context.assets.openXmlResourceParser("AndroidManifest.xml").use { xml ->
