@@ -15,12 +15,16 @@ import {
   type FileDocument,
   type RoadmapProfile,
 } from './roadmap-file';
+import type { Suggestion } from './types';
 
 const OPTS = { deviceId: 'dev_merge', now: '2026-06-08T12:00:00Z' };
 
 function emptyFile(): RoadmapFile {
   return createEmptyFile({ deviceId: 'dev_base', now: '2026-01-01T00:00:00Z' });
 }
+
+/** A complete suggestion. These tests tell suggestions apart by id. */
+const suggestion = (id: string): Suggestion => ({ id, category: 'general', priority: 'info', title: 'Synthetic', description: '' });
 
 function measurement(p: Partial<FileMeasurement> & { id: string; metricType: string; value: number }): FileMeasurement {
   return {
@@ -620,7 +624,7 @@ describe('mergeFiles — append-only logs & snapshots', () => {
     b.medicationHistory = [histRow('h2'), histRow('h3')];
     expect(mergeFiles(a, b, OPTS).medicationHistory.map((h) => h.id)).toEqual(['h1', 'h2', 'h3']);
 
-    const doc = (id: string): FileDocument => ({ id, title: id, type: 'pathology_report' as any, date: '2026-05-01', fileRef: `documents/${id}.pdf`, contentHash: `sha256-${id}`, mimeType: 'application/pdf', extractedText: '', addedAt: '2026-05-01T00:00:00Z' });
+    const doc = (id: string): FileDocument => ({ id, title: id, type: 'pathology_report', date: '2026-05-01', fileRef: `documents/${id}.pdf`, contentHash: `sha256-${id}`, mimeType: 'application/pdf', extractedText: '', addedAt: '2026-05-01T00:00:00Z' });
     a.documents = [doc('d1')];
     b.documents = [doc('d1'), doc('d2')];
     expect(mergeFiles(a, b, OPTS).documents.map((d) => d.id)).toEqual(['d1', 'd2']);
@@ -629,9 +633,9 @@ describe('mergeFiles — append-only logs & snapshots', () => {
   it('dedups recommendationSnapshots by date, keeping the richer one', () => {
     const a = emptyFile();
     const b = emptyFile();
-    a.recommendationSnapshots = [{ date: '2026-06-01', suggestions: [{ id: 's1' } as any] }];
+    a.recommendationSnapshots = [{ date: '2026-06-01', suggestions: [suggestion('s1')] }];
     b.recommendationSnapshots = [
-      { date: '2026-06-01', suggestions: [{ id: 's1' } as any, { id: 's2' } as any] }, // richer
+      { date: '2026-06-01', suggestions: [suggestion('s1'), suggestion('s2')] }, // richer
       { date: '2026-06-08', suggestions: [] },
     ];
     const merged = mergeFiles(a, b, OPTS);
@@ -688,10 +692,9 @@ describe('mergeFiles — determinism, symmetry & convergence', () => {
   });
 
   it('preserves unknown top-level fields (forward-compat, H7)', () => {
-    const a = emptyFile();
+    const a = { ...emptyFile(), futureField: { hello: 'world' } };
     const b = emptyFile();
-    (a as any).futureField = { hello: 'world' };
-    const merged = mergeFiles(a, b, OPTS) as any;
+    const merged: RoadmapFile & { futureField?: unknown } = mergeFiles(a, b, OPTS);
     expect(merged.futureField).toEqual({ hello: 'world' });
   });
 });
