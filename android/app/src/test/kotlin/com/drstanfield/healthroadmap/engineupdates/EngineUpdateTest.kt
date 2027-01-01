@@ -401,6 +401,22 @@ class EngineUpdateTest {
         }
     }
 
+    @Test fun pullAsTheAppReturnsChecksBeforeItIsDueUS83AC59() = runBlocking {
+        val folder = temp.newFolder()
+        store(folder).locked(bundled.version) { checked(now.epochSecond) }
+        val loop = UpdateLoop({ 0L }) { downloader(folder) }
+        val held = CompletableDeferred<Boolean>()
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) { loop.run({ held.await() }) {} }
+        try {
+            val caller = launch(start = CoroutineStart.UNDISPATCHED) { loop.pull() }
+            held.complete(false)
+            withTimeout(5000) { caller.join() }
+            assertTrue(paths.isNotEmpty())
+        } finally {
+            owner.cancelAndJoin()
+        }
+    }
+
     @Test fun pullFromIdleSwapsAtOnceAndIgnoresTheCoverUS83AC59() = runBlocking {
         val folder = temp.newFolder()
         store(folder).locked(bundled.version) { checked(now.epochSecond) }
