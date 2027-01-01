@@ -142,6 +142,12 @@ sealed interface Content {
         override val key get() = "note.$place"
     }
 
+    data object Sleep : Content { override val key = "liveMetrics" }
+
+    data object Fitness : Content {
+        override val key = "liveMetrics"
+    }
+
     data object Foot : Content {
         override val key = "foot"
     }

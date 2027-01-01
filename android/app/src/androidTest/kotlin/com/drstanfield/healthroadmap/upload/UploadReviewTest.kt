@@ -178,7 +178,7 @@ class UploadReviewTest {
     @Test fun completionIncludesSyncProblemAndMissingOriginal() {
         val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
         val status = CloudStep.Status("problem", problem = buildJsonObject { put("kind", "unreachable") })
-        show(view.copy(done = UploadViewDone("complete", unstored = "unstored")), SyncControls(words, status, SignInState.None) {})
+        show(view.copy(done = UploadViewDone("complete", unstored = "unstored")), SyncControls("dropbox", words, status, SignInState.None) {})
         find(words.getValue("unreachable"))
         find("unstored")
     }

@@ -76,6 +76,9 @@ internal fun transition(state: CloudWrite, event: WriteEvent): CloudWrite = when
 class CloudFiles(private val file: RecordFile) : PhoneFiles {
     // Touched only while holding the file.
     private var writeState: CloudWrite = CloudWrite.Allowed(DidNotLoad)
+    private var doubtfulWrites = 0L
+    internal fun doubtfulWrites() = file.holding { doubtfulWrites }
+
     private var highest = 0
     private var copy: Copy = Copy.Idle
 
@@ -100,8 +103,23 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
             over == Absent -> file.create(text)
             else -> NotSaved(DidNotLoad)
         }
+        if (result == RecordResult.WrittenNotConfirmed) doubtfulWrites++
         copy = transition(copy, CopyEvent.Written(result, text))
         (result as? NotSaved)?.reason
+    }
+
+    // The engine can merge another record between checking the shelf and resolving the ID.
+    private val downloads = file.syncPaths.associateWith { 1 }.toMutableMap()
+    internal fun allowsDownload(path: String) = file.holding { path in downloads }
+
+    internal suspend fun <T> downloading(ref: String, read: suspend () -> T): T {
+        val path = "/$ref"
+        file.holding { downloads.merge(path, 1, Int::plus) }
+        return try { read() } finally { file.holding { downloads.computeIfPresent(path) { _, held -> (held - 1).takeIf { it > 0 } } } }
+    }
+
+    internal fun localOriginal(ref: String, folders: Set<String>) = file.holding {
+        if (link() == Link.None) file.localOriginal(ref, folders) else null
     }
 
     override fun keepChat(text: String) = file.clearHistory(text)
@@ -138,16 +156,15 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         val found = marker()
         val owed = found.erase
         when {
-            link == null || found.generation == 0 -> ""
-            owed != null && (owed.provider != link.provider || owed.account != link.account) -> ""
+            link?.account == null || found.generation == 0 -> ""
+            owed != null && !owed.belongsTo(link) -> ""
             write == null || expected != owed?.state.orEmpty() -> owed?.state.orEmpty()
-            else -> write.also { keep(found.copy(erase = if (it.isEmpty()) null else Owed(link.provider, link.account, it))) }
+            else -> write.also { keep(found.copy(erase = if (it.isEmpty()) null else OwedErase(link.provider, link.account, it))) }
         }
     }
 
-    internal fun ownsErase(link: Link.Connected): Boolean = file.holding {
-        val owed = marker().erase
-        owed == null || (owed.account == link.account && owed.provider == link.provider)
+    internal fun canUse(link: Link.Connected): Boolean = file.holding {
+        link.account != null && marker().erase?.belongsTo(link) != false
     }
 
     fun link(): Link = file.holding {
@@ -169,7 +186,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     fun connect(provider: String, account: String, firstConnect: Boolean, keepTokens: () -> Boolean): Kept {
         val now = link()
         if (now == Link.DidNotLoad || now is Link.Connected && now.account == null) return Kept.NO
-        if (now is Link.Connected && (now.provider != provider || now.account != account || !ownsErase(now))) return Kept.OTHER_ACCOUNT
+        if (now is Link.Connected && (now.provider != provider || now.account != account || !canUse(now))) return Kept.OTHER_ACCOUNT
         if (now == Link.None && file.read(SyncFile.PENDING) != Absent) return Kept.NO
         val kept =
             file.keep(SyncFile.ACCOUNT, account) &&
@@ -215,6 +232,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     internal fun disconnect(checked: Checked): Boolean = file.holding {
         val saved = link() as? Link.Connected ?: return@holding false
         val account = saved.account ?: return@holding false
+        file.clearPreviews()
         if (!file.unlink(checked, saved.provider, account)) return@holding false
         clearLeftovers()
         true
@@ -227,7 +245,10 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      * Its attempt stays, because the browser can come back to an app that Android closed.
      */
     fun clearLeftovers() = file.holding {
-        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT - SyncFile.HISTORY - SyncFile.PIN).forEach { file.drop(it) }
+        if (link() == Link.None) {
+            val kept = setOf(SyncFile.PROVIDER, SyncFile.ATTEMPT, SyncFile.HISTORY)
+            (SyncFile.entries - kept).forEach { file.drop(it) }
+        }
     }
 
     private fun text(small: SyncFile): String? = (file.read(small) as? Record)?.text
@@ -242,8 +263,5 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     private fun keep(marker: Marker): Boolean = file.keep(SyncFile.PENDING, Json.encodeToString(marker))
 
     @Serializable
-    private data class Marker(val generation: Int = 0, val erase: Owed? = null)
-
-    @Serializable
-    private data class Owed(val provider: String, val account: String?, val state: String)
+    private data class Marker(val generation: Int = 0, val erase: OwedErase? = null)
 }

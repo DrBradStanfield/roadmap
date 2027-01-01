@@ -7,6 +7,17 @@ import org.junit.Test
 
 /** US-83 AC6 */
 class CloudEraseTest {
+    @Test fun anEraseNeedsItsProviderAndAccount() {
+        val owed = OwedErase("google-drive", "test-account", "waiting")
+        val rows = listOf(
+            Link.Connected("google-drive", "test-account", false),
+            Link.Connected("dropbox", "test-account", false),
+            Link.Connected("google-drive", "other", false),
+            Link.Connected("google-drive", null, false),
+        )
+        assertEquals(listOf(true, false, false, false), rows.map(owed::belongsTo))
+    }
+
     @Test fun countMovesOnlyAfterCleanup() {
         val counted = EraseWatch.Counted(1, "first")
         val checking = EraseWatch.Checking(counted)

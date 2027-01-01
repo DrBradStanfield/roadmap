@@ -3,7 +3,7 @@ import { provider, decision } from './medication-record.fixtures';
 import { createCoreRow } from './blood-tests';
 import {
   CURRENT_SCHEMA_VERSION, createLabValue, createMeasurement,
-  type FieldStamped, type FileLabValue, type FileMedication, type FileScreenings, type RoadmapFile, type RoadmapProfile,
+  type FieldStamped, type BloodMetric, type FileLabValue, type FileMedication, type FileScreenings, type RoadmapFile, type RoadmapProfile,
 } from './roadmap-file';
 
 const BEFORE = '2026-06-01T09:00:00.000Z';
@@ -15,7 +15,7 @@ function stamped<T extends object>(fields: T): T & FieldStamped {
   return { ...fields, ...stamp, fieldStamps: Object.fromEntries(Object.keys(fields).map((k) => [k, stamp])) };
 }
 
-const lab = (id: string, metric: string, value: number, recordedAt: string, more: Partial<Pick<FileLabValue, 'status' | 'correctsId' | 'source'>> = {}): FileLabValue =>
+const lab = (id: string, metric: BloodMetric, value: number, recordedAt: string, more: Partial<Pick<FileLabValue, 'status' | 'correctsId' | 'source'>> = {}): FileLabValue =>
   createCoreRow({ id, metric, value, recordedAt, createdAt: `${recordedAt}T08:00:00.000Z`, ...more });
 
 const med = (id: string, medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null): FileMedication =>

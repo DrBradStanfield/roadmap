@@ -7,15 +7,16 @@ import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect as Effect
 import com.drstanfield.healthroadmap.bridge.EngineFailure
-import com.drstanfield.healthroadmap.cloud.Dropbox
-import com.drstanfield.healthroadmap.cloud.DropboxWeb
+import com.drstanfield.healthroadmap.cloud.CloudGrant
+import com.drstanfield.healthroadmap.cloud.CloudProviders
 import com.drstanfield.healthroadmap.cloud.SignInState
-import com.drstanfield.healthroadmap.cloud.SignedIn
 import com.drstanfield.healthroadmap.engine.CloudPort
 import com.drstanfield.healthroadmap.engine.DoorAnswer
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.HttpReply
+import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.valueOrNull
@@ -32,34 +33,51 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
-    private val box: Dropbox,
+    private val providers: CloudProviders,
     private val scope: CoroutineScope,
     private val enqueue: (suspend () -> Unit) -> Unit,
     private val show: suspend (CloudRecordView, ChatStep) -> Cleanup,
     private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
 ) : CloudPort {
-    private val files = box.files
-    val ports = EnginePorts(box.http, this, files)
+    class Status(val provider: String?, val answer: CloudStep.Status)
+    private class Returned(val grant: CloudGrant, val done: SignInState.Done)
+
+    private val files = providers.files
+    private val file = providers.file
+    private val grants = providers.grants
+    private val sender = HttpSender { request ->
+        if (request.url.endsWith("/download")) {
+            val path = runCatching {
+                val arg = request.headers.getValue("dropbox-api-arg")
+                Json.parseToJsonElement(arg).jsonObject.getValue("path").jsonPrimitive.content
+            }.getOrNull()
+            if (path == null || !files.allowsDownload(path)) return@HttpSender HttpReply.Unreached(-1008)
+        }
+        providers.http.send(request)
+    }
+    val ports = EnginePorts(sender, this, files)
     private lateinit var engine: EngineClient
     private lateinit var connection: CloudStep.Connection
     private var launchDraft: LaunchDraft = LaunchDraft.Waiting
     fun accepts(seen: Seen, record: OpenRecord) = session == record.session && launchDraft.accepts(seen, record)
 
     val session get() = if (::connection.isInitialized) connection.session else null
-    val signIn get() = box.signIn.state
-    val status = MutableSharedFlow<CloudStep.Status>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val signIns = grants.mapValues { it.value.state }
+    val status = MutableSharedFlow<Status>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val refusals = Channel<String>(Channel.UNLIMITED)
     val refused = refusals.receiveAsFlow()
 
     override suspend fun accessToken(provider: String, force: Boolean): TokenAnswer {
         val link = files.link() as? Link.Connected
-        if (provider != DropboxWeb.ID || link == null || link.provider != provider || link.account == null || !files.ownsErase(link)) return TokenAnswer.Failed(TokenCause.SIGN_IN)
-        return box.tokens.accessToken(force)
+        if (link == null || link.provider != provider || !files.canUse(link)) return TokenAnswer.Failed(TokenCause.SIGN_IN)
+        return grants[provider]?.accessToken(force) ?: TokenAnswer.Failed(TokenCause.SIGN_IN)
     }
 
     override fun notify(event: String, payload: String, session: Int) {
@@ -91,37 +109,40 @@ internal class CloudConnection(
         if (link == Link.DidNotLoad) return false
         if (link == Link.None) files.clearLeftovers()
         val saved = link as? Link.Connected
-        if (saved != null && (saved.provider != DropboxWeb.ID || saved.account == null || !files.ownsErase(saved))) return false
+        if (saved != null && (saved.provider !in grants || !files.canUse(saved))) return false
         send("launched") {
             put("provider", saved?.provider)
             put("firstConnect", saved?.firstConnect == true)
         }
-        scope.launch {
-            box.signIn.state.collect { if (it is SignInState.Done) enqueue { returned(it) } }
+        for (grant in grants.values) scope.launch {
+            grant.state.collect { if (it is SignInState.Done) enqueue { returned(grant, it) } }
         }
         return true
     }
 
-    suspend fun begin(): String? {
-        send("signInStarted") { put("provider", DropboxWeb.ID) }
-        return if (connection.effects.isEmpty()) box.signIn.begin(connection.signInKey) else null
+    suspend fun begin(provider: String): (suspend () -> String?)? {
+        val grant = grants[provider] ?: return null
+        send("signInStarted") { put("provider", provider) }
+        if (connection.effects.isNotEmpty() || !providers.leave(except = provider)) return null
+        return grant.prepare(connection.signInKey)
     }
 
-    private suspend fun returned(done: SignInState.Done) {
-        if (box.signIn.state.value !== done) return
-        val other = box.signIn.isAnotherAccount(done.signedIn)
-        send("signInReturned", signed = done.signedIn) {
+    private suspend fun returned(grant: CloudGrant, done: SignInState.Done) {
+        val provider = grant.provider
+        if (grant.state.value !== done) return
+        val other = grant.isAnotherAccount(done.signedIn)
+        send("signInReturned", returned = Returned(grant, done)) {
             put("key", done.key)
-            put("provider", DropboxWeb.ID)
+            put("provider", provider)
             put("otherAccount", other)
         }
-        if (box.signIn.state.value === done) box.signIn.leave()
+        if (grant.state.value === done) grant.leave()
     }
 
     suspend fun erase(before: OpenRecord): EraseOutcome {
         val current = session ?: return CloudErase.Unreachable
-        val file = box.file
-        if (!box.signIn.leave() || before.session != current || files.link() !is Link.Connected ||
+        val link = files.link() as? Link.Connected ?: return EraseOutcome.NotSaved
+        if (!providers.leave() || before.session != current || link.provider != connection.provider || !files.canUse(link) ||
             !prepareErase(before) || !file.look(EraseLook.Begin)) return EraseOutcome.NotSaved
         val history = (file.chatOnDisk() as? RecordResult.Record)?.text
         val result = engine.cloudErase(history)
@@ -139,7 +160,7 @@ internal class CloudConnection(
         return outcome
     }
 
-    private suspend fun prepareErase(before: OpenRecord): Boolean = when (box.file.watch()) {
+    private suspend fun prepareErase(before: OpenRecord): Boolean = when (file.watch()) {
         EraseWatch.Unseen -> false
         is EraseWatch.Counted -> true
         is EraseWatch.Checking -> retryCleanup(before) == Cleanup.Done
@@ -147,18 +168,20 @@ internal class CloudConnection(
 
     private suspend fun finishErase(result: CloudEraseAnswer): CloudErase {
         if (!result.erased) {
-            box.file.look(EraseLook.Refused)
+            file.look(EraseLook.Refused)
             return result.outcome(false)
         }
+        val cleared = providers.clearExcept(connection.provider)
         val view = result.view ?: return CloudErase.Unknown
         val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
-        if (!box.file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
+        if (!cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
             return CloudErase.Landed("incomplete/erase", result.warning)
         }
         return result.outcome(cleanup == Cleanup.Done)
     }
 
-    suspend fun prepareLocalChange(): Boolean = box.signIn.leave() && ::connection.isInitialized && connection.provider == null && files.link() == Link.None
+    suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&
+        connection.provider == null && files.link() == Link.None && providers.clearExcept()
 
     suspend fun visible() {
         if (!::connection.isInitialized) return
@@ -172,10 +195,11 @@ internal class CloudConnection(
     }
 
     suspend fun disconnect(question: Disconnect.Question?, readable: suspend (String) -> Boolean): Disconnect {
-        if (connection.provider == null || box.file.checking()) return Disconnect.Failed
+        val provider = connection.provider ?: return Disconnect.Failed
+        if (file.checking()) return Disconnect.Failed
         val failed = CloudStep.Outcome("failed", false)
-        return engine.disconnect(connection.signInKey, question) leave@{
-            if (!box.signIn.leave()) return@leave failed
+        return engine.disconnect(provider, connection.signInKey, question) leave@{
+            if (!providers.leave()) return@leave failed
             send("disconnectStarted")
             val closing = connection.attempt
             val answer = try {
@@ -211,7 +235,10 @@ internal class CloudConnection(
             answer = engine.cloudStep(check.toString()) as CloudStep.Outcome
             answer.outcome == "done"
         }
-        if (checked != null && readable(checked.text) && synchronized(box.tokens) { files.disconnect(checked) }) return answer
+        if (checked != null && readable(checked.text) && files.disconnect(checked)) {
+            providers.clearExcept()
+            return answer
+        }
         return CloudStep.Outcome("failed", false)
     }
 
@@ -251,17 +278,17 @@ internal class CloudConnection(
         }
     }
 
-    fun create(text: String) = if (connection.provider == null) box.file.create(text) else files.replace(text, null)
+    fun create(text: String) = if (connection.provider == null) file.create(text) else files.replace(text, null)
 
     /** `commit` holds the phone's own write alone. A connected record is refused by its session instead. */
     fun replace(text: String, over: String, commit: (() -> Unit) -> Unit) =
-        if (connection.provider == null) box.file.replace(text, over, commit) else files.replace(text, over)
+        if (connection.provider == null) file.replace(text, over, commit) else files.replace(text, over)
 
     suspend fun edited() {
         if (connection.provider != null) send("edited")
     }
 
-    private suspend fun send(type: String, signed: SignedIn? = null, view: CloudRecordView? = null, fields: JsonObjectBuilder.() -> Unit = {}) {
+    private suspend fun send(type: String, returned: Returned? = null, view: CloudRecordView? = null, fields: JsonObjectBuilder.() -> Unit = {}) {
         val before = if (::connection.isInitialized) connection else null
         val ask = buildJsonObject {
             put("ask", "connection")
@@ -275,32 +302,37 @@ internal class CloudConnection(
             else -> next.session?.let { transition(launchDraft, LaunchEvent.Opened(it)) } ?: launchDraft
         }
         if (before?.firstConnect == true && !next.firstConnect) files.endFirstConnect()
-        runEffects(next, signed, view)
+        runEffects(next, returned, view)
         publishStatus()
     }
 
-    private suspend fun runEffects(next: CloudStep.Connection, signed: SignedIn?, view: CloudRecordView?) {
+    private suspend fun runEffects(next: CloudStep.Connection, returned: Returned?, view: CloudRecordView?) {
         for (effect in next.effects) when (effect) {
-            Effect.Keep -> if (!keep(checkNotNull(signed), next.firstConnect)) {
+            Effect.Keep -> if (!keep(checkNotNull(returned), next.firstConnect)) {
                 keepFailed(problem(null))
-                box.signIn.notKept()
+                returned.grant.notKept()
                 return
             }
-            Effect.Unkeep -> files.clearLeftovers()
+            Effect.Unkeep -> {
+                providers.clearExcept()
+                files.clearLeftovers()
+            }
             Effect.ShowPhone -> phone()
             is Effect.ShowCloud -> show(Json.decodeFromJsonElement<CloudRecordView>(effect.view), ChatStep.Check)
             is Effect.Open -> open(effect)
             is Effect.CloseSession -> engine.cloudClose()
             is Effect.Refuse -> refusals.trySend(effect.message)
-            is Effect.Remember -> box.file.keep(SyncFile.HISTORY, effect.provider)
-            Effect.Cancel -> if (signed != null) box.signIn.notKept()
+            is Effect.Remember -> file.keep(SyncFile.HISTORY, effect.provider)
+            Effect.Cancel -> returned?.grant?.notKept()
         }
         if (view != null && next.session == view.session && next.effects.none { it is Effect.ShowCloud }) show(view, ChatStep.Check)
     }
 
-    private suspend fun keep(signed: SignedIn, firstConnect: Boolean): Boolean {
-        if (firstConnect && box.file.read() == RecordResult.Absent && !box.file.beginFirstRun()) return false
-        return box.signIn.keep(signed, firstConnect) == Kept.YES
+    private suspend fun keep(returned: Returned, firstConnect: Boolean): Boolean {
+        val grant = returned.grant
+        if (!providers.clearExcept(grant.provider)) return false
+        if (firstConnect && file.read() == RecordResult.Absent && !file.beginFirstRun()) return false
+        return grant.keep(returned.done.signedIn, firstConnect) == Kept.YES
     }
 
     private suspend fun publishStatus() {
@@ -309,13 +341,13 @@ internal class CloudConnection(
             put("state", connection.state)
             put("pending", files.pending("get") > 0)
         }
-        status.emit(engine.cloudStep(query.toString()) as CloudStep.Status)
+        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status))
     }
 
     private fun open(effect: Effect.Open) {
         val provider = checkNotNull(connection.provider)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val rule = if (box.file.read(SyncFile.HISTORY) == RecordResult.Absent) "never-erased" else "same-record"
+            val rule = if (file.read(SyncFile.HISTORY) == RecordResult.Absent) "never-erased" else "same-record"
             val result = engine.cloudOpen(provider, effect, rule)
             enqueue {
                 if (connection.attempt != effect.attempt) return@enqueue
@@ -331,7 +363,7 @@ internal class CloudConnection(
 
     private suspend fun failed(error: EngineFailure.Cloud?) {
         if (error?.reason == CloudReason.DIFFERENT_RECORD) {
-            box.file.drop(SyncFile.PROVIDER)
+            file.drop(SyncFile.PROVIDER)
             keepFailed(problem(error))
             refusals.trySend(error.message)
         } else send("openFailed") {

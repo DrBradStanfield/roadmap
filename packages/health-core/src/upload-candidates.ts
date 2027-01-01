@@ -3,7 +3,7 @@ import { cellRange, isCellMetric } from './cell-unit';
 import { rangeFault, type MetricType } from './units';
 import type { TypedText } from './upload-choices';
 import type { UploadState } from './upload-flow';
-import { readFiles, type UploadReview } from './upload-review';
+import { readFiles, reviewAt, type UploadReview } from './upload-review';
 
 export type RowFault =
   | { kind: 'typed'; text: string }
@@ -21,7 +21,7 @@ export interface Candidate {
 
 // A copy never replaces. Replace lives on the reading that holds the slot.
 const keptConflict = (review: UploadReview, v: ClassifiedValue) =>
-  v.group === 'unsure' && v.reasons.includes('conflict') && (!!v.copy || !review.labFiles[v.file].replacing.includes(v.ref));
+  v.group === 'unsure' && v.reasons.includes('conflict') && (!!v.copy || !reviewAt(review.labFiles, v.file).replacing.includes(v.ref));
 
 // Never save a future reading, whatever is done to its number.
 const undatable = (v: ClassifiedValue) => v.group === 'notSaved' && (v.reason === 'futureDay' || v.reason === 'futureCoreDay');

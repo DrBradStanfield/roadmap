@@ -1,7 +1,7 @@
 import { sameLabQuantity, sameValue, type LabQuantity } from './record-edits';
 import type { Comparator } from './lab-limits';
 
-export type Quantity = { valueSI: number; comparator?: Comparator } | { lab: LabQuantity };
+export type Quantity = { valueSI: number; comparator?: Comparator | undefined } | { lab: LabQuantity };
 
 // Rounded display can hide a real difference. A limit and an exact value of one number are two results.
 export function sameReading(a: Quantity, b: Quantity): boolean {

@@ -9,6 +9,7 @@ import { readCode } from '../../tests/source-code.mjs';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IpKey, PlainKey } from './ip-key.server';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 
@@ -33,7 +34,7 @@ afterEach(() => {
 describe("US-52 AC4f: a full limiter map makes room from its oldest entry ('evictOldest', the default)", () => {
   it('admits a new caller when every tracked key is live; the others keep their counts', async () => {
     const { createRateLimiter } = await import('./rate-limiter');
-    const limit = createRateLimiter(1, W, NEVER, { name: 'test limiter', maxKeys: 3 });
+    const limit = createRateLimiter<PlainKey>(1, W, NEVER, { name: 'test limiter', maxKeys: 3 });
     for (const key of ['a', 'b', 'c']) {
       expect(limit(key)).toBe(true);
       expect(limit(key)).toBe(false); // at its limit
@@ -45,7 +46,7 @@ describe("US-52 AC4f: a full limiter map makes room from its oldest entry ('evic
 
   it('makes room from expired entries first, in expiry order, a renewed key included', async () => {
     const { createRateLimiter } = await import('./rate-limiter');
-    const limit = createRateLimiter(1, W, NEVER, { name: 'test limiter', maxKeys: 3 });
+    const limit = createRateLimiter<PlainKey>(1, W, NEVER, { name: 'test limiter', maxKeys: 3 });
     limit('a'); // T0, expires T0+W
     vi.setSystemTime(T0 + 10);
     limit('b'); // expires T0+W+10
@@ -62,7 +63,7 @@ describe("US-52 AC4f: a full limiter map makes room from its oldest entry ('evic
 
   it('a quota keeps a new caller at its normal remaining, and admits it', async () => {
     const { createQuotaCounter } = await import('./rate-limiter');
-    const quota = createQuotaCounter(5, W, NEVER, { name: 'test quota', maxKeys: 2 });
+    const quota = createQuotaCounter<PlainKey>(5, W, NEVER, { name: 'test quota', maxKeys: 2 });
     expect(quota.take('a', 5)).toBe(true);
     expect(quota.take('b', 5)).toBe(true);
     expect(quota.remaining('c')).toBe(5);
@@ -74,7 +75,7 @@ describe("US-52 AC4f: a full limiter map makes room from its oldest entry ('evic
   it('holds every limiter to 50,000 keys unless told otherwise', async () => {
     const { createRateLimiter, MAX_TRACKED_KEYS } = await import('./rate-limiter');
     expect(MAX_TRACKED_KEYS).toBe(50_000);
-    const limit = createRateLimiter(1, W, NEVER, { name: 'test limiter' });
+    const limit = createRateLimiter<PlainKey>(1, W, NEVER, { name: 'test limiter' });
     expect(limit('first')).toBe(true);
     for (let i = 1; i < 50_000; i++) limit(`ip-${i}`);
     expect(limit('first')).toBe(false); // the 50,000th key is still held
@@ -86,7 +87,7 @@ describe("US-52 AC4f: a full limiter map makes room from its oldest entry ('evic
 describe('US-52 AC4i: a charge over the whole limit is refused before it takes a place', () => {
   it('a full map: the refused new key evicts nobody and raises no warning', async () => {
     const { createQuotaCounter } = await import('./rate-limiter');
-    const quota = createQuotaCounter(5, W, NEVER, { name: 'test quota', maxKeys: 2 });
+    const quota = createQuotaCounter<PlainKey>(5, W, NEVER, { name: 'test quota', maxKeys: 2 });
     expect(quota.take('a', 2)).toBe(true);
     expect(quota.take('b', 3)).toBe(true);
     expect(quota.take('c', 6)).toBe(false);
@@ -99,7 +100,7 @@ describe('US-52 AC4i: a charge over the whole limit is refused before it takes a
 
   it('a map with room: the refused new key holds no place, so the next key evicts nobody', async () => {
     const { createQuotaCounter } = await import('./rate-limiter');
-    const quota = createQuotaCounter(5, W, NEVER, { name: 'test quota', maxKeys: 2 });
+    const quota = createQuotaCounter<PlainKey>(5, W, NEVER, { name: 'test quota', maxKeys: 2 });
     expect(quota.take('a', 4)).toBe(true);
     expect(quota.take('b', 6)).toBe(false); // refused outright: no entry for b
     expect(quota.take('c', 1)).toBe(true); // the second place is still free
@@ -112,8 +113,9 @@ describe('US-52 AC4i: a charge over the whole limit is refused before it takes a
 describe('US-52 AC4f: a full map says so, by name only, once an hour', () => {
   it('warns once per map per hour, with no key, IP or count in it', async () => {
     const { createRateLimiter } = await import('./rate-limiter');
-    const limit = createRateLimiter(5, 10 * HOUR, 100 * HOUR, { name: 'feedback per IP', maxKeys: 2 });
-    for (const key of ['198.51.100.7', '198.51.100.8', '198.51.100.9', '198.51.100.10']) limit(key);
+    const { ipBucket } = await import('./ip-key.server');
+    const limit = createRateLimiter<IpKey>(5, 10 * HOUR, 100 * HOUR, { name: 'feedback per IP', maxKeys: 2 });
+    for (const key of ['198.51.100.7', '198.51.100.8', '198.51.100.9', '198.51.100.10']) limit(ipBucket(key));
     const capture = vi.mocked(Sentry.captureMessage);
     expect(capture).toHaveBeenCalledTimes(1);
     const sent = JSON.stringify([capture.mock.calls, vi.mocked(console.error).mock.calls]);
@@ -121,10 +123,10 @@ describe('US-52 AC4f: a full map says so, by name only, once an hour', () => {
     expect(sent).not.toMatch(/198\.51\.100/);
     expect(sent).not.toMatch(/\d{3,}/); // no count of anyone
     vi.setSystemTime(T0 + HOUR - 1);
-    limit('198.51.100.11');
+    limit(ipBucket('198.51.100.11'));
     expect(capture).toHaveBeenCalledTimes(1);
     vi.setSystemTime(T0 + HOUR);
-    limit('198.51.100.12');
+    limit(ipBucket('198.51.100.12'));
     expect(capture).toHaveBeenCalledTimes(2);
   });
 });

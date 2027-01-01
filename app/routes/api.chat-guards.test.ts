@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 // C1 (Fable after the build): the audit row reads `retention !== 'none'` in place of
 // `!app`. The iPhone app's turn writes none (US-52 AC5, D9, US-67 AC1); the tool page's
@@ -14,9 +15,9 @@ vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn(
 vi.mock('../lib/product-events.server', () => ({ recordServerEvent: mocks.recordServerEvent }));
 // api.chat.ts imports these from their defining modules (S-14).
 const supa = vi.hoisted(() => {
-  const query: any = {};
-  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert']) query[method] = () => query;
-  query.then = (resolve: any, reject: any) =>
+  const query: FakeQuery = {};
+  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert'] as const) query[method] = () => query;
+  query.then = (resolve, reject) =>
     Promise.resolve({ data: { id: '12345678-1234-4234-8234-123456789abc' }, error: null }).then(resolve, reject);
   return {
     logAudit: mocks.logAudit,

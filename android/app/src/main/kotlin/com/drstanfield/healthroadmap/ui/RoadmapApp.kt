@@ -163,6 +163,7 @@ private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, va
     is Page.Document -> PageFrame(page.document.typeLabel, leave) { DocumentPage(page.document, values.words.documentWords) }
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
     is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
+    is Page.Fitness -> LocalLive.current?.PageFor(page.metric, leave) ?: Unit
     Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
     is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }

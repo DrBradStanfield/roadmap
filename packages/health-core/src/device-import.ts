@@ -22,7 +22,7 @@ export interface DeviceSample {
   // Labelling local time Z can put the reading on the wrong day.
   measuredAt: string;
   /** Shared by the two halves of one blood pressure: they land together or not at all. */
-  pairId?: string;
+  pairId?: string | undefined;
 }
 
 // The iPhone's Settings say this rule (US-25 AC13j).

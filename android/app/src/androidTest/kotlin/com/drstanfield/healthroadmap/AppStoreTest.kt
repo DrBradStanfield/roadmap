@@ -40,12 +40,13 @@ class AppStoreTest {
 
     private fun launch(intent: Intent) = ActivityScenario.launch<MainActivity>(intent)
 
-    /** US-83 AC16 */
+    /** US-83 AC4, AC16 */
     @Test
     fun onlyTheFirstStoreOfAnAppStartClearsLeftovers() {
         val app = instrumentation.targetContext.applicationContext as android.app.Application
-        val copy = File(app.cacheDir, "exports/leftover/health-roadmap.json")
-        fun write() {
+        val copies = listOf(File(app.cacheDir, "exports/leftover/health-roadmap.json"),
+            File(app.cacheDir, "originals/leftover/document.pdf"))
+        fun write() = copies.forEach { copy ->
             checkNotNull(copy.parentFile).mkdirs()
             copy.writeText("{}")
         }
@@ -54,13 +55,15 @@ class AppStoreTest {
             write()
             val first = start.recordStore(app, false)
             assertTrue(first.reminders != null)
-            assertTrue(!copy.exists())
+            copies.forEach { assertTrue(!it.exists()) }
             write()
             assertSame(first, start.recordStore(app, false))
-            assertTrue(copy.exists())
+            copies.forEach { assertTrue(it.exists()) }
         } finally {
-            copy.delete()
-            copy.parentFile?.delete()
+            copies.forEach {
+                it.delete()
+                it.parentFile?.delete()
+            }
         }
     }
 
