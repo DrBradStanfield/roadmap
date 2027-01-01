@@ -14,6 +14,7 @@ type Stage = { start: number; end: number; type: string; day?: string; hour?: nu
 type Session = { start: number; end: number; day: string; hour: number; source: string; stages: Stage[] };
 type Segment = Stage & { source: string; group: string };
 const groups: Record<string, string> = liveDisplay.stages;
+const { sleeping } = liveDisplay.stages;
 const lengthOf = (rows: Segment[]) => covered(rows.map(s => [s.start, s.end]));
 
 function segments(session: Session): Segment[] {
@@ -33,7 +34,7 @@ function night(day: string, all: Segment[]) {
   const winner = sources.map(source => ({ source, score: lengthOf(ranked.filter(s => s.source === source)) }))
     .sort((a, b) => b.score - a.score)[0]?.source;
   const chosen = winner === undefined ? all : all.filter(s => s.source === winner).map(s =>
-    s.type === sleepRules.unstaged ? { ...s, type: groups.sleeping, group: groups.sleeping } : s);
+    s.type === sleepRules.unstaged ? { ...s, type: sleeping, group: sleeping } : s);
   for (const rule of sleepRules.headlines) {
     const duration = lengthOf(chosen.filter(s => s.group === rule.field));
     if (!duration) continue;
