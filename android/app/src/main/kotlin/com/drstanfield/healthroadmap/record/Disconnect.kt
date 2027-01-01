@@ -12,6 +12,7 @@ internal sealed interface Disconnect {
     data object Unsent : Disconnect
     data object Failed : Disconnect
     data object Done : Disconnect
+    data object NothingCopied : Disconnect
 }
 
 private val purpose = buildJsonObject { put("kind", "disconnect") }
@@ -66,7 +67,7 @@ internal suspend fun EngineClient.disconnect(key: Long, question: Disconnect.Que
     return when {
         ended.step == "notErased" -> Disconnect.Question(key, ended)
         result == "eraseUnsent" -> Disconnect.Unsent
-        result == "done" -> Disconnect.Done
+        result == "done" -> if (answer.copied) Disconnect.Done else Disconnect.NothingCopied
         else -> Disconnect.Failed
     }
 }

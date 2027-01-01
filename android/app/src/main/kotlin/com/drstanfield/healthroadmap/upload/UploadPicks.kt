@@ -49,8 +49,8 @@ internal fun UploadCache.document(
             open().use { input -> file.outputStream().use { input.copyLimited(it, limit) } }
         }
     } catch (failure: ReadFailure) {
-        if (failure.reason != "tooLarge") throw failure
-        listing(limit + 1)
+        if (Thread.currentThread().isInterrupted) throw failure
+        listing(if (failure.reason == "tooLarge") limit + 1 else 0)
     }
 }
 

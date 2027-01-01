@@ -41,6 +41,8 @@ internal class PhoneUploads(
         }
     }
 
+    @Synchronized override fun originals() = sources.filterValues { it.original && it.file.isFile }
+
     @Synchronized override fun file(id: String) =
         sources.getOrPut(id) { members.getValue(id).read(cache) }
 

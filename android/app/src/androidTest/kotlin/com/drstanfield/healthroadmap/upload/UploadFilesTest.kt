@@ -81,6 +81,34 @@ class UploadFilesTest {
         }
     }
 
+    /** US-83 AC17, AC20 */
+    @Test fun unreadablePicksLeaveTheNextFileAlone() {
+        lateinit var photo: Uri
+        val capture = Capture(files)
+        capture.launch(Camera { uri ->
+            checkNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(byteArrayOf(1)) }
+            photo = uri
+        })
+        val picked = files.readAll(listOf("empty.pdf", "gone.pdf", "photo", "missing", "good.pdf")) { name ->
+            if (name == "photo") files.photo(photo)
+            else if (name == "missing") files.document(Uri.parse("content://invalid/missing"))
+            else files.document(name, 0, { null }) {
+                when (name) {
+                    "empty.pdf" -> byteArrayOf().inputStream()
+                    "gone.pdf" -> throw SecurityException()
+                    else -> byteArrayOf(1).inputStream()
+                }
+            }
+        }
+        capture.close()
+        assertEquals(listOf("empty.pdf", "gone.pdf", "Photo.jpg", "", "good.pdf"), picked.map { it.name })
+        for (item in picked.take(4)) {
+            assertEquals(0L, item.length)
+            assertThrows(ReadFailure::class.java) { item.stream() }
+        }
+        assertEquals(1, picked.last().stream().use { it.read() })
+    }
+
     @Test fun privateCameraAndPickers() {
         val picker = UploadPicks.documents.createIntent(context, UploadPicks.types(rules))
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.action)
@@ -198,7 +226,9 @@ class UploadFilesTest {
             val member = listing.keys.elementAt(1)
             val source = held.file(member)
             assertEquals(10L, source.length)
+            assertEquals(setOf(member), held.originals().keys)
             held.forget(member)
+            assertTrue(held.originals().isEmpty())
             assertFalse(source.file.exists())
             val id = ids.last()
             assertEquals(1, held.convert(id).count)

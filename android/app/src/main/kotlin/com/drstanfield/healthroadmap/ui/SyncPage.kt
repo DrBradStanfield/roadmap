@@ -60,6 +60,7 @@ internal sealed interface SyncSheet {
     data object Unsent : SyncSheet
     data object Disconnecting : SyncSheet
     data object DisconnectFailed : SyncSheet
+    data object NothingCopied : SyncSheet
     data class Question(val prompt: Disconnect.Question) : SyncSheet
     data class Refused(val words: String) : SyncSheet
 }
@@ -83,13 +84,14 @@ internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (e
     SyncEvent.Existing -> SyncSheet.Connect
     SyncEvent.Close -> if (state == SyncSheet.Disconnecting) state else SyncSheet.Closed
     SyncEvent.Leave -> when (state) {
-        SyncSheet.Page, SyncSheet.Unsent, SyncSheet.DisconnectFailed, is SyncSheet.Refused -> SyncSheet.Disconnecting
+        SyncSheet.Page, SyncSheet.Unsent, SyncSheet.DisconnectFailed, SyncSheet.NothingCopied, is SyncSheet.Refused -> SyncSheet.Disconnecting
         else -> state
     }
     is SyncEvent.Confirm -> if (state is SyncSheet.Question && state.prompt === event.prompt) SyncSheet.Disconnecting else state
     is SyncEvent.Answer -> if (state != SyncSheet.Disconnecting) state else when (val result = event.result) {
         is Disconnect.Question -> SyncSheet.Question(result)
         Disconnect.Done -> SyncSheet.Page
+        Disconnect.NothingCopied -> SyncSheet.NothingCopied
         Disconnect.Unsent -> SyncSheet.Unsent
         Disconnect.Failed -> SyncSheet.DisconnectFailed
     }
@@ -229,6 +231,7 @@ private fun StatusCard(sync: SyncControls, sheet: SyncSheet, kind: String?) {
             status.at?.let { Quiet(words.getValue("last") + DateUtils.getRelativeTimeSpanString(it.toLong())) }
         } else if (status.status == "connecting") Text(words.getValue("opening"))
         if (sheet == SyncSheet.DisconnectFailed) Text(words.getValue("disconnectFailed"))
+        else if (sheet == SyncSheet.NothingCopied) Text(words.getValue("nothingCopied"))
         else if (sheet == SyncSheet.Unsent) Text(words.getValue("unsent"))
         else if (sheet is SyncSheet.ConnectFailed) Text(sheet.words)
         else if (sheet is SyncSheet.Refused) Text(sheet.words)

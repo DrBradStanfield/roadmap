@@ -33,6 +33,8 @@ import com.drstanfield.healthroadmap.bridge.UploadUsage
 import com.drstanfield.healthroadmap.bridge.UploadVerdicts
 import com.drstanfield.healthroadmap.bridge.UploadView
 import com.drstanfield.healthroadmap.bridge.UnitConversion
+import com.drstanfield.healthroadmap.chat.UploadFile
+import com.drstanfield.healthroadmap.record.OpenRecord
 import com.drstanfield.healthroadmap.record.Seen
 import java.time.Instant
 import java.time.ZoneOffset
@@ -61,19 +63,30 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     internal suspend fun uploadStep(state: String, event: String, record: String) =
         host.call(EngineDoor.UPLOAD_STEP_JSON, listOf(state, event, record, deviceId, true, true, "split")).read(Step.serializer())
 
-    private fun review(state: String, record: String, now: Instant) = listOf(state, record, now.wire(), false, deviceId, true, true)
+    private fun review(state: String, record: OpenRecord, now: Instant) =
+        listOf(state, record.text, now.wire(), record.session != null, deviceId, true, true)
 
-    internal suspend fun uploadView(state: String, record: String, now: Instant) =
+    internal suspend fun uploadView(state: String, record: OpenRecord, now: Instant) =
         optional(EngineDoor.UPLOAD_VIEW_JSON, review(state, record, now), UploadView.serializer())
 
-    internal suspend fun uploadSavePlan(state: String, record: String, now: Instant) =
+    internal suspend fun uploadSavePlan(state: String, record: OpenRecord, now: Instant) =
         optional(EngineDoor.UPLOAD_SAVE_PLAN_JSON, review(state, record, now), UploadSavePlan.serializer())
 
     internal suspend fun uploadUsage(state: String) = optional(EngineDoor.UPLOAD_USAGE_JSON, listOf(state), UploadUsage.serializer())
 
-    internal suspend fun uploadSave(state: String, record: String, now: Instant) =
-        host.call(EngineDoor.UPLOAD_SAVE_JSON, listOf(state, record, "", now.wire(), deviceId, "{}", null, true, true))
-            .read(UploadSaveResult.serializer())
+    internal suspend fun uploadSave(state: String, record: OpenRecord, originals: Map<String, UploadFile> = emptyMap()): EngineResult<UploadSaveResult> {
+        val cloud = record.session != null
+        val text = if (cloud) "" else record.text
+        val erase = if (cloud) record.seen.erase.also { require(it.isNotEmpty()) } else ""
+        val types = Json.encodeToString(originals.mapValues { it.value.type })
+        val args = listOf(state, text, erase, Instant.now().wire(), deviceId, types, null, true, true)
+        val answer = host.call(EngineDoor.UPLOAD_SAVE_JSON, args) { id ->
+            runCatching { originals[id]?.bytes()?.use { it.readBytes() } }.getOrNull()
+        }
+        val saved = answer.read(UploadSaveResult.serializer())
+        if (cloud && saved.valueOrNull()?.record != null) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        return saved
+    }
 
     suspend fun reminders(record: String, now: Instant): EngineResult<PhoneReminders> =
         host.call(EngineDoor.REMINDERS_JSON, listOf(record, now.wire(), deviceId)).read(PhoneReminders.serializer())

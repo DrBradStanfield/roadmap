@@ -58,9 +58,14 @@ private fun redraw(source: ImageDecoder.Source, target: File, rules: FileRules) 
 }
 
 internal fun UploadCache.photo(uri: Uri): HeldFile = synchronized(raster) {
-    hold("Photo.jpg", "image/jpeg", false) { file ->
-        check(uri.scheme == "content")
-        redraw(ImageDecoder.createSource(context.contentResolver, uri), file, rules)
+    try {
+        hold("Photo.jpg", "image/jpeg", false) { file ->
+            check(uri.scheme == "content")
+            redraw(ImageDecoder.createSource(context.contentResolver, uri), file, rules)
+        }
+    } catch (failure: ReadFailure) {
+        if (Thread.currentThread().isInterrupted) throw failure
+        HeldFile("Photo.jpg", "image/jpeg", File(root.child(), "source"), false)
     }
 }
 

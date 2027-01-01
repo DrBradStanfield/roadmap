@@ -5,7 +5,6 @@
     "menu": "Menu",
     "withdraw": "Stop sharing",
     "withdrawFailed": "The upload stopped, but this phone couldn’t save your choice. Please try Stop sharing again.",
-    "connected": "Upload labs isn’t available while Dropbox is connected.",
     "sources": "Where are your medical records?",
     "files": "Files",
     "photos": "Photos",

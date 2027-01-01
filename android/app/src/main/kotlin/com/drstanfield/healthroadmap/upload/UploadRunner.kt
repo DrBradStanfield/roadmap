@@ -19,6 +19,7 @@ import kotlinx.serialization.json.*
 
 internal interface UploadFiles : AutoCloseable {
     val picks: Map<String, UploadFile>
+    fun originals(): Map<String, UploadFile>
     fun file(id: String): UploadFile
     suspend fun list(id: String): Map<String, UploadFile>
     suspend fun convert(id: String): Pages
@@ -33,11 +34,12 @@ internal sealed interface Upload {
     data object Starting : Upload
     class Running(val state: String, val view: UploadView, val bodies: Map<String, String> = emptyMap()) : Upload
     class Claimed(val shown: Running) : Upload
+    data object NotConfirmed : Upload
     data object Closed : Upload
 }
 
 internal fun transition(current: Upload, next: Upload): Upload = when {
-    current == Upload.Closed || next == Upload.Starting -> current
+    current == Upload.Closed || current == Upload.NotConfirmed || next == Upload.Starting -> current
     next is Upload.Claimed && current !== next.shown -> current
     else -> next
 }
@@ -66,7 +68,7 @@ private fun Map<String, UploadFile>.listed(picked: Boolean) = buildJsonArray {
         put("bytes", file.length)
         if (picked) {
             put("kind", if (file.type == "application/zip") "zip" else "file")
-            put("original", false)
+            if (file is HeldFile && !file.original) put("original", false)
         }
     }
 }
@@ -95,8 +97,9 @@ internal class UploadRunner(
                     this@coroutineScope.cancel()
                 }
                 launch {
-                    store.state.map { (it as? StoreState.Open)?.record?.text }.distinctUntilChanged().drop(1).collect {
-                        enqueue { (held.value as? Upload.Running)?.let { draw(it.state) } }
+                    store.state.map { store.uploadRecord(seen, at)?.text }.distinctUntilChanged().collect { text ->
+                        if (text == null) this@coroutineScope.cancel()
+                        else enqueue { (held.value as? Upload.Running)?.let { draw(it.state, it) } }
                     }
                 }
                 for (turn in queue) turn(this)
@@ -122,8 +125,8 @@ internal class UploadRunner(
         val start = checkNotNull(engine.uploadStart())
         checkNotNull(engine.uploadVerdicts("{}"))
         checkNotNull(engine.uploadUsage(start))
-        checkNotNull(engine.uploadSavePlan(start, record.text, Instant.now()))
-        val probe = engine.uploadSave(start, record.text, Instant.now()) as? EngineResult.Failure
+        checkNotNull(engine.uploadSavePlan(start, record, Instant.now()))
+        val probe = engine.uploadSave(start, record) as? EngineResult.Failure
         check((probe?.failure as? EngineFailure.Refused)?.reason == RefusalReason.NOT_SAVING)
         checkNotNull(engine.uploadStep(start, event("discard").toString(), record.text).valueOrNull())
         draw(start)
@@ -167,17 +170,18 @@ internal class UploadRunner(
 
     private fun enqueue(turn: suspend CoroutineScope.() -> Unit) { queue.trySend(turn) }
 
-    private suspend fun draw(state: String) {
-        val text = record.text
+    private suspend fun draw(state: String, refreshing: Upload.Running? = null) {
+        val snapshot = record
         val now = Instant.now()
-        val view = checkNotNull(engine.uploadView(state, text, now))
+        val view = checkNotNull(engine.uploadView(state, snapshot, now))
         val bodies = if (view.documents == null || view.done != null) emptyMap() else {
-            checkNotNull(engine.uploadSavePlan(state, text, now)).documents.associate { it.fileId to it.fields.contentMd }
+            checkNotNull(engine.uploadSavePlan(state, snapshot, now)).documents.associate { it.fileId to it.fields.contentMd }
         }
         checkNotNull(view.phase)
         checkNotNull(store.uploadRecord(seen, at))
         currentCoroutineContext().ensureActive()
-        held.update { transition(it, Upload.Running(state, view, bodies)) }
+        val next = Upload.Running(state, view, bodies)
+        held.update { if (refreshing == null || refreshing === it) transition(it, next) else it }
     }
 
     private suspend fun CoroutineScope.step(event: JsonObject) {
@@ -227,12 +231,18 @@ internal class UploadRunner(
                 send(files.pages(effect.id), seen.units, effect.flags)
             }
             is UploadEffect.Save -> launch {
-                val (result, outcome) = store.saveUpload(seen, state, at)
-                val answer = event(if (outcome == null) "saveFailed" else "saved") {
+                val originals = if (seen.session == null) emptyMap() else files.originals()
+                val (result, outcome) = store.saveUpload(seen, state, at, originals)
+                if (result == SaveResult.NotConfirmed) {
+                    held.update { transition(it, Upload.NotConfirmed) }
+                    close()
+                    return@launch
+                }
+                val answer = event(if (result == SaveResult.Saved) "saved" else "saveFailed") {
                     put("run", effect.run)
                     put("attempt", effect.attempt)
-                    if (outcome == null) put("message", result.problem)
-                    else put("outcome", Json.encodeToJsonElement(outcome))
+                    if (result == SaveResult.Saved) put("outcome", Json.encodeToJsonElement(checkNotNull(outcome)))
+                    else put("message", result.problem)
                 }
                 enqueue { step(answer) }
             }

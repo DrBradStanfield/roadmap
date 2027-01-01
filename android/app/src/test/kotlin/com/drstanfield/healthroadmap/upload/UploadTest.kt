@@ -17,8 +17,11 @@ class UploadTest {
         val claim = Upload.Claimed(first)
         val start = Upload.Starting
         val end = Upload.Closed
+        val uncertain = Upload.NotConfirmed
         for ((from, event, expected) in listOf(
-            Triple(first, claim, claim), Triple(next, claim, next), Triple(claim, Upload.Claimed(first), claim),
+            Triple(first, uncertain, uncertain), Triple(uncertain, next, uncertain),
+            Triple(uncertain, claim, uncertain), Triple(uncertain, end, uncertain),
+            Triple(end, uncertain, end), Triple(first, claim, claim), Triple(next, claim, next), Triple(claim, Upload.Claimed(first), claim),
             Triple(claim, next, next), Triple(claim, end, end), Triple(end, claim, end),
             Triple(start, start, start), Triple(start, first, first), Triple(start, end, end),
             Triple(first, start, first), Triple(first, next, next), Triple(first, end, end),
@@ -27,14 +30,11 @@ class UploadTest {
     }
 
     /** US-83 AC20 */
-    @Test fun menuAndConnectedEntry() {
+    @Test fun sharingMenu() {
         for ((from, tap) in listOf(SharingMenu.Open to SharingMenu.Closed, SharingMenu.Closed to SharingMenu.Open)) {
             assertSame(tap, from.transition(SharingMenu.Event.Tap))
             assertSame(SharingMenu.Closed, from.transition(SharingMenu.Event.Dismiss))
         }
-        assertSame(Door.Connected, transition(Door.Outside, Door.Connected))
-        assertSame(Door.Outside, transition(Door.Connected, Door.Outside))
-        assertSame(Door.Sources, transition(Door.Sources, Door.Connected))
     }
 
     @Test fun door() {
@@ -43,6 +43,9 @@ class UploadTest {
         for ((from, tap, expected) in listOf(
             Triple(Door.Outside, pending, Door.Outside),
             Triple(busy, pending, pending),
+            Triple(busy, Door.Outside, Door.Outside),
+            Triple(Door.Sources, Door.Outside, Door.Outside),
+            Triple(Door.Consent, Door.Outside, Door.Outside),
             Triple(Door.Consent, pending, pending),
             Triple(Door.Sources, pending, pending),
             Triple(pending, Door.Withdrawing(), pending),

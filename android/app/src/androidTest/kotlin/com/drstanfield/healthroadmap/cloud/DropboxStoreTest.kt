@@ -1,7 +1,19 @@
 package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
+import androidx.compose.runtime.snapshotFlow
 import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.upload.FileRules
+import com.drstanfield.healthroadmap.upload.UploadCache
+import com.drstanfield.healthroadmap.upload.transition
+import com.drstanfield.healthroadmap.upload.Upload
+import com.drstanfield.healthroadmap.upload.UploadRunner
+import com.drstanfield.healthroadmap.record.UploadRunnerTest
+import com.drstanfield.healthroadmap.record.letterRead
+import com.drstanfield.healthroadmap.chat.ChatLine
+import com.drstanfield.healthroadmap.chat.ChatTable
+import com.drstanfield.healthroadmap.chat.HardwareKey
+import com.drstanfield.healthroadmap.chat.EducationPost
 import com.drstanfield.healthroadmap.upload.UploadEntry
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.bridge.EngineDoor
@@ -142,18 +154,176 @@ class DropboxStoreTest {
     }
 
     /** US-83 AC20 */
-    @Test fun connectedUploadExplainsWhyItCannotStart() = runBlocking<Unit> {
-        val phone = Phone()
-        phone.connect()
+    @Test fun connectedUploadStartsAtConsentOrSources() = runBlocking<Unit> {
+        val phone = Phone().apply { connect() }
         val app = instrumentation.targetContext.applicationContext as Application
         val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json"))
         try {
             entry.open()
-            assertEquals(Door.Connected, entry.door)
-            assertTrue(entry.word("connected").isNotBlank())
+            withTimeout(20_000) { snapshotFlow { entry.door }.first { it == Door.Consent || it == Door.Sources } }
         } finally {
             entry.close()
         }
+    }
+
+    private fun review(check: suspend Phone.(UploadRunner, Upload.Running) -> Unit) = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            phone.consent.agreeLabs()
+            val line = ChatLine(phone.consent, HardwareKey(), EducationPost(), ChatTable(appText("shared-chat.json")), { _, _ -> null })
+            val runner = UploadRunner(this, phone.store, phone.store.opened().seen, UploadRunnerTest.Held(), line) { _, _, _ -> letterRead() }
+            try {
+                runner.pick()
+                val shown = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
+                check(phone, runner, shown)
+            } finally {
+                runner.close()
+            }
+        }
+    }
+
+    private suspend fun UploadRunner.saveLetter(shown: Upload.Running) {
+        save(shown)
+        state.first { it is Upload.Running && it.view.phase == "done" }
+    }
+
+    @Test fun pickerAndReviewDoorTable() = review { runner, _ ->
+        val rules = FileRules(checkNotNull(store.uploads.uploadRules()))
+        UploadCache(instrumentation.targetContext, rules).use { cache ->
+            val busy = Door.Busy()
+            val pick = Door.Picking(cache, null)
+            val page = Door.Review(runner)
+            val stop = Door.Withdrawing()
+            for ((from, next, expected) in listOf(
+                Triple(busy, pick, pick), Triple(pick, busy, busy), Triple(pick, Door.Failed, Door.Failed),
+                Triple(busy, page, page), Triple(page, busy, page), Triple(page, stop, stop),
+                Triple(pick, Door.Outside, Door.Outside), Triple(page, Door.Outside, Door.Outside),
+                Triple(Door.Outside, page, Door.Outside), Triple(stop, page, stop),
+            )) assertEquals(expected, transition(from, next))
+        }
+    }
+
+    @Test fun uploadReachesBothCopies() = review { runner, shown ->
+        runner.saveLetter(shown)
+        assertTrue("## Plan" in text && "## Plan" in remote.record!!)
+        assertTrue(remote.files.values.any { it.bytes.contentEquals(byteArrayOf(1)) })
+        assertEquals(0, box.files.pending("get"))
+    }
+
+    @Test fun eraseElsewhereEndsReview() = review { runner, shown ->
+        val seen = store.opened().seen
+        Phone().apply { connect(); delete() }
+        store.syncNow()
+        runner.state.first { it == Upload.Closed }
+        runner.save(shown)
+        assertTrue(store.saveUpload(seen, shown.state).first is SaveResult.Refused)
+        assertEquals(1L, OnFile(text).epoch)
+        assertFalse("## Plan" in text || "## Plan" in remote.record!!)
+    }
+
+    @Test fun eraseWhileTheOriginalIsSendingCannotRestoreTheLetter() = review { runner, shown ->
+        val other = Phone().apply { connect() }
+        val sending = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.before = { request ->
+            if (request.url.endsWith("/upload") && sending.complete(Unit)) release.await()
+            null
+        }
+        runner.save(shown)
+        try {
+            sending.await()
+            other.delete()
+            host.call(EngineDoor.CLOUD_REFRESH, emptyList())
+        } finally {
+            release.complete(Unit)
+        }
+        runner.state.first { it == Upload.Closed }
+        store.firstRunUnderWay()
+        assertEquals(1L, OnFile(text).epoch)
+        assertFalse("## Plan" in text || "## Plan" in remote.record!!)
+    }
+
+    @Test fun disconnectAndReopenEndReview() = review { runner, shown ->
+        val seen = store.opened().seen
+        assertEquals(Disconnect.Done, disconnect())
+        runner.state.first { it == Upload.Closed }
+        assertTrue(store.saveUpload(seen, shown.state).first is SaveResult.Refused)
+        signIn()
+        status("synced")
+        assertTrue(store.saveUpload(seen, shown.state).first is SaveResult.Refused)
+        assertFalse("## Plan" in text || "## Plan" in remote.record!!)
+    }
+
+    @Test fun refreshWhileSendingCannotDrawOverTheUpload() = review { runner, shown ->
+        val other = Phone().apply { connect() }
+        val expected = other.switch()
+        other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        val refreshed = CompletableDeferred<Unit>()
+        remote.before = { request ->
+            if (request.url.endsWith("/upload") && refreshed.complete(Unit)) {
+                host.call(EngineDoor.CLOUD_REFRESH, emptyList())
+            }
+            null
+        }
+        runner.saveLetter(shown)
+        assertTrue(refreshed.isCompleted)
+        val open = store.opened()
+        assertEquals(expected, open.seen.units)
+        assertTrue("## Plan" in open.text)
+    }
+
+    @Test fun conflictingUploadKeepsBothEdits() = review { runner, shown ->
+        val other = Phone().apply { connect() }
+        val expected = other.switch()
+        other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        other.status("synced")
+        val conflict = CompletableDeferred<Unit>()
+        remote.before = { request ->
+            if (request.url.endsWith("/upload") && request.headers.values.any { "health-roadmap.json" in it } && conflict.complete(Unit)) {
+                said(409, """{"error_summary":"path/conflict/file/"}""")
+            } else null
+        }
+        runner.saveLetter(shown)
+        assertTrue(conflict.isCompleted)
+        for (copy in listOf(text, remote.record!!)) {
+            assertEquals(expected, units(copy))
+            assertTrue("## Plan" in copy)
+        }
+    }
+
+    @Test fun offlineUploadStaysOnPhoneUntilSync() = review { runner, shown ->
+        remote.before = { HttpReply.Unreached(-1009) }
+        runner.save(shown)
+        runner.state.first { it == Upload.NotConfirmed }
+        assertTrue("## Plan" in text && "## Plan" !in remote.record!!)
+        assertTrue(box.files.pending("get") > 0)
+        remote.before = { null }
+        store.syncNow()
+        status("synced")
+        assertTrue("## Plan" in remote.record!!)
+    }
+
+    @Test fun lostRecordReplyNeverClaimsAnOutcome() = review { runner, shown ->
+        remote.before = { request ->
+            if (request.url.endsWith("/upload") && request.headers.values.any { "health-roadmap.json" in it }) {
+                synchronized(remote) { remote.answer(request) }
+                HttpReply.Unreached(-1005)
+            } else null
+        }
+        runner.save(shown)
+        runner.state.first { it == Upload.NotConfirmed }
+        assertTrue("## Plan" in text && "## Plan" in remote.record!!)
+        assertTrue(box.files.pending("get") > 0)
+    }
+
+    @Test fun expiredGrantKeepsThePhoneCopy() = review { runner, shown ->
+        endGrant()
+        remote.before = { said(401) }
+        runner.save(shown)
+        runner.state.first { it == Upload.NotConfirmed }
+        problem("sign-in")
+        assertTrue("## Plan" in text && "## Plan" !in remote.record!!)
+        assertTrue(box.files.pending("get") > 0)
     }
 
     @After
@@ -207,17 +377,17 @@ class DropboxStoreTest {
     }
 
     @Test
-    fun aFullPhoneCannotDisconnect() = runBlocking {
+    fun aFullPhoneLeavesWithTheRecordItHad() = runBlocking {
         val phone = Phone().apply { connect() }
         val other = Phone().apply { connect() }
         other.switch()
         other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        val before = phone.text
+        val cloud = remote.record
         phone.disk.isFull = true
-        assertEquals(Disconnect.Failed, phone.disconnect())
-        assertTrue(phone.box.files.link() is Link.Connected)
-        phone.disk.isFull = false
-        phone.status("synced")
-        assertEquals(Disconnect.Done, phone.disconnect())
+        assertEquals(Disconnect.NothingCopied, phone.disconnect())
+        assertEquals(Link.None, phone.box.files.link())
+        assertTrue(phone.text == before && remote.record == cloud)
     }
 
     @Test

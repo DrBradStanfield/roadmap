@@ -27,6 +27,7 @@ class SyncSheetTest {
             Triple(question, SyncEvent.Confirm(ask), working),
             Triple(SyncSheet.Page, SyncEvent.Confirm(ask), SyncSheet.Page),
             Triple(working, SyncEvent.Answer(Disconnect.Failed), SyncSheet.DisconnectFailed),
+            Triple(working, SyncEvent.Answer(Disconnect.NothingCopied), SyncSheet.NothingCopied),
             Triple(working, SyncEvent.Answer(Disconnect.Done), SyncSheet.Page),
             Triple(SyncSheet.Closed, SyncEvent.Answer(ask), SyncSheet.Closed),
             Triple(SyncSheet.Closed, SyncEvent.Open, SyncSheet.Page),

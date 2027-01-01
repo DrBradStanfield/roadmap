@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.ui.BottomSheet
 import kotlinx.serialization.json.*
 
@@ -69,7 +70,7 @@ private fun Visit(entry: UploadEntry, door: Door) {
                         Button({ entry.pick(false) { photos.launch(UploadPicks.images) } }) { Text(entry.word("photos")) }
                         Button({ entry.pick(true) { checkNotNull(it.shot).launch(camera) } }) { Text(entry.word("scan")) }
                     }
-                    door == Door.Connected -> Text(entry.word("connected"))
+                    upload == Upload.NotConfirmed -> Text(SharedWords.NOT_CONFIRMED)
                     door == Door.StillSharing -> Text(entry.word("withdrawFailed"))
                     door == Door.Failed || upload == Upload.Closed -> {
                         Text(entry.word("failure"))
@@ -124,7 +125,12 @@ internal fun <T> UploadCache.readAll(items: List<T>, read: (T) -> HeldFile): Lis
     var left = rules.limits.folderBytes
     return items.map {
         check(!Thread.currentThread().isInterrupted)
-        val file = read(it)
+        val file = try {
+            read(it)
+        } catch (failure: ReadFailure) {
+            if (Thread.currentThread().isInterrupted) throw failure
+            HeldFile("", "", java.io.File(root.child(), "source"), false)
+        }
         left -= file.file.length()
         check(left >= 0)
         file

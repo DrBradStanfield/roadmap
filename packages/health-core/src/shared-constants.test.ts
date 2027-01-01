@@ -459,6 +459,7 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     disconnect: page('Disconnect from').replace(/\?$/, ''), question: page('Disconnect from'),
     stays: page('Your record stays'), yes: page('Disconnect from').split(' ')[0], cancel: page('Cancel'),
     unsent: erase('Your record is erased on this iPhone, but the'),
+    nothingCopied: page('\\(provider.label) could not be reached, so changes'),
     disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
     deleteCloud: erase('This deletes your health') + erase(' It also erases your') +
       erase('\\n\\nA value another') + erase('\\n\\nThis cannot reach').replace('\\(history)', erase(" \\($0.label)'s version").replace('\\($0.label)', provider)),
@@ -520,6 +521,7 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   const swift = swiftSource('Chat/AIConsent.swift');
   const lab = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
   const sheet = swiftSource('LabUpload/LabUploadSheet.swift');
+  expect(uploadConsent).not.toHaveProperty('connected');
   expect(uploadConsent.label).toBe(UPLOAD_LABS_LABEL);
   expect(uploadConsent.unsupportedReview).toBe(UPLOAD_TEXT.unsupportedReview);
   for (const key of ['label', 'close', 'withdraw', 'sources', 'files', 'photos', 'scan', 'failure', 'again']) {

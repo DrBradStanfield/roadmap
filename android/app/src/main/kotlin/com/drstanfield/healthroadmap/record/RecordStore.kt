@@ -10,8 +10,10 @@ import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.UploadSaveOutcome
+import com.drstanfield.healthroadmap.bridge.UploadSaveResult
 import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
+import com.drstanfield.healthroadmap.chat.UploadFile
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
@@ -129,7 +131,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     internal val uploads get() = engine
 
     internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
-        it.session == null && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
+        it.session == seen.session && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
     }
 
     internal suspend fun uploadConsent(seen: Seen, at: Long, write: () -> Unit) = turn {
@@ -138,22 +140,38 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     internal suspend fun withdrawUpload(write: () -> Unit) = turn { runCatching(write).isSuccess }
 
-    internal suspend fun saveUpload(seen: Seen, state: String, at: Long = eraser.generation.value): Pair<SaveResult, UploadSaveOutcome?> {
+    internal suspend fun saveUpload(
+        seen: Seen, state: String, at: Long = eraser.generation.value, originals: Map<String, UploadFile> = emptyMap(),
+    ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
-        val result = save(seen) { record, _ ->
-            if (!eraser.accepts(at) || record.session != null || record.seen.erase != seen.erase || record.seen.epoch != seen.epoch) {
-                Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
-            } else when (val answer = engine.uploadSave(state, record.text, Instant.now())) {
-                is EngineResult.Answer -> {
-                    val saved = answer.value
-                    outcome = saved.outcome
-                    Made(saved.record.takeIf { saved.ok && outcome != null })
-                }
-                is EngineResult.Failure -> Made(null, (answer.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, null) })
-                else -> Made(null)
+        val result = change(onThrow = SaveResult.NotConfirmed) { record ->
+            val saved = saveInTurn(record, seen) { current, _ ->
+                if (uploadRecord(seen, at) !== current) return@saveInTurn Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
+                val answer = engine.uploadSave(state, current, originals)
+                outcome = answer.valueOrNull()?.outcome
+                uploaded(answer, seen)
             }
+            if (saved != SaveResult.Saved || seen.session == null) return@change saved
+            if (attempt { cloud?.confirmUpload() } == true) saved else SaveResult.NotConfirmed
+        }
+        // A merge during the flush can queue an erase behind the save turn.
+        if (seen.session != null && result == SaveResult.Saved && !turn { uploadRecord(seen, at) != null }) {
+            return SaveResult.Refused(SharedWords.CHANGED, null) to null
         }
         return result to outcome.takeIf { result == SaveResult.Saved }
+    }
+
+    private fun uploaded(answer: EngineResult<UploadSaveResult>, seen: Seen): Made = when (answer) {
+        is EngineResult.Answer -> with(answer.value) {
+            when {
+                !ok -> Made(null, message?.let { SaveResult.Refused(it, null) })
+                record == null || outcome == null || (seen.session != null && erase != seen.erase) -> Made(null, SaveResult.NotConfirmed)
+                else -> Made(record)
+            }
+        }
+        is EngineResult.Failure -> Made(null, (answer.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, null) })
+        is EngineResult.Broken -> Made(null, SaveResult.NotConfirmed)
+        is EngineResult.Missing -> Made(null)
     }
 
     val questions get() = QuestionEngine(engine)
@@ -267,13 +285,20 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     }
 
     /** What the engine made of a change: the next record, or why there is none. */
-    private class Made(val record: String?, val refused: SaveResult.Refused? = null, val commit: (() -> Unit) -> Unit = { it() })
+    private class Made(val record: String?, val refused: SaveResult? = null, val commit: (() -> Unit) -> Unit = { it() })
 
     private suspend fun save(seen: Seen, switching: Boolean = false, tours: Boolean = true, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
+        saveInTurn(record, seen, switching, tours, make)
+    }
+
+    private suspend fun saveInTurn(
+        record: OpenRecord, seen: Seen, switching: Boolean = false, tours: Boolean = true,
+        make: suspend (OpenRecord, Long) -> Made,
+    ): SaveResult {
         val first = put(seen, switching, tours, record, make)
         val others = (shown.value as? StoreState.Ready)?.record
         // Another writer changed the file first, so the edit is worked out once more on what it wrote.
-        if (first is SaveResult.NotSaved && others != null && others !== record) {
+        return if (first is SaveResult.NotSaved && others != null && others !== record) {
             send(SaveBegan)
             put(seen, switching, tours, others, make)
         } else {
@@ -526,7 +551,9 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     }
 
     /** A throw may come before the write or after it, so the file then says which record is open. */
-    private suspend fun inTurn(work: suspend () -> SaveResult): SaveResult = turn { attempt(work) ?: SaveResult.NotSaved().also { showWhatIsOnDisk() } }
+    private suspend fun inTurn(onThrow: SaveResult = SaveResult.NotSaved(), work: suspend () -> SaveResult): SaveResult = turn {
+        attempt(work) ?: onThrow.also { showWhatIsOnDisk() }
+    }
 
     /** `work` must not throw: that would end every later turn. */
     private suspend fun <T> turn(work: suspend () -> T): T {
@@ -544,7 +571,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     }
 
     /** `work` sends what it saved. When it sends nothing, the record it had is Ready again. */
-    private suspend fun change(work: suspend (OpenRecord) -> SaveResult): SaveResult = inTurn {
+    private suspend fun change(onThrow: SaveResult = SaveResult.NotSaved(), work: suspend (OpenRecord) -> SaveResult): SaveResult = inTurn(onThrow) {
         send(SaveBegan)
         when (val now = shown.value) {
             is StoreState.Saving -> work(now.record).also { (shown.value as? StoreState.Saving)?.let { send(Landed(it.record)) } }

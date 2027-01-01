@@ -49,7 +49,7 @@
         const door = globalThis.HealthEngine[name];
         if (door === undefined) return kotlin.answer(id, 'missing', name);
         if (name === 'cloudErase' && args[2] === true) args[2] = native('keepChat');
-        if (name === 'uploadSaveJson') args[6] = () => null;
+        if (name === 'uploadSaveJson') args[6] = (file) => toEngine(kotlin.original(id, file));
         const split = name === 'uploadStepJson' && args.length === 7 && args.pop() === 'split';
         const result = door(...args.map(toEngine));
         if (split && result.ok) {

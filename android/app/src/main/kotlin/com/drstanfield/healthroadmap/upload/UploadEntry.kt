@@ -10,7 +10,6 @@ import kotlinx.serialization.json.*
 
 internal sealed interface Door {
     data object Outside : Door
-    data object Connected : Door
     class Withdrawing : Door
     data object StillSharing : Door
     class Busy : Door
@@ -23,7 +22,6 @@ internal sealed interface Door {
 
 internal fun transition(from: Door, next: Door): Door = when (next) {
     Door.Outside -> next
-    Door.Connected -> if (from == Door.Outside) next else from
     is Door.Withdrawing -> if (from == Door.Outside || from is Door.Withdrawing) from else next
     Door.StillSharing -> if (from is Door.Withdrawing) next else from
     is Door.Busy -> when (from) {
@@ -55,13 +53,13 @@ internal class UploadEntry(
         if (door != Door.Outside) return
         seen = store.open?.seen ?: return
         generation = store.eraser.generation.value
-        if (seen.session == null && !valid()) return
+        if (!valid()) return
         visit = CoroutineScope(parent.coroutineContext + Job(parent.coroutineContext.job))
         visit.launch {
-            merge(store.erasures, store.eraser.generation.filter { it != generation }.map {}).first()
+            merge(store.erasures, store.eraser.generation.filter { it != generation }.map {},
+                store.state.filter { !valid() }.map {}).first()
             close()
         }
-        if (seen.session != null) return move(Door.Connected)
         work { if (withContext(Dispatchers.IO) { line.labsAgreed() }) Door.Sources else Door.Consent }
     }
 
