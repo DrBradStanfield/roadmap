@@ -138,7 +138,12 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val record = open ?: return Original.Problem.Failed
         // Not a turn: a slow download must not hold up a save.
         val shown = attempt { files.preview(record, document, folders, engine, copy) }
-        return shown?.takeIf { eraser.accepts(at) && open?.session == record.session } ?: Original.Problem.Failed
+        if (eraser.accepts(at) && open?.session == record.session) return shown ?: Original.Problem.Failed
+        if (shown is Original.Showing) {
+            shown.file.delete()
+            shown.file.parentFile?.delete()
+        }
+        return Original.Problem.Failed
     }
 
     internal val uploads get() = engine

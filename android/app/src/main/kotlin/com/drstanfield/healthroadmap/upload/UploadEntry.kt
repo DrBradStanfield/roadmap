@@ -44,9 +44,10 @@ internal fun Door.busy(upload: Upload?) =
 
 internal class UploadEntry(
     private val app: Application, private val store: RecordStore, private val parent: CoroutineScope, shared: String,
+    connect: () -> ChatLine = { ChatLine(app, store.uploads) },
 ) {
     val topics = Json.parseToJsonElement(shared).jsonObject.getValue("uploadLabsPlacements").jsonArray.map { it.jsonPrimitive.content }
-    private val line by lazy { ChatLine(app, store.uploads) }
+    private val line by lazy(connect)
     fun word(key: String) = line.uploadConsent.getValue(key).jsonPrimitive.content
     val words get() = line.uploadConsent
     var door by mutableStateOf<Door>(Door.Outside)
@@ -144,19 +145,23 @@ internal class UploadEntry(
         }
     }
 
-    fun picked(pick: Door.Picking, read: UploadCache.() -> List<HeldFile>) {
+    fun picked(pick: Door.Picking, read: UploadCache.() -> List<HeldFile>) = review(pick) {
+        val files = runInterruptible(Dispatchers.IO) { pick.cache.read() }
+        ensureActive()
+        check(valid() && line.labsAgreed())
+        if (files.isEmpty()) return@review null
+        val held = PhoneUploads(pick.cache, store.uploads, files)
+        seen = checkNotNull(store.uploadRecord(seen, generation)).seen
+        UploadRunner(visit, store, seen, held, line, pick.cache.root, generation)
+    }
+
+    fun review(pick: Door.Picking, prepare: suspend CoroutineScope.() -> UploadRunner?) {
         if (door !== pick || !valid()) return
         work {
-            val files = runInterruptible(Dispatchers.IO) { pick.cache.read() }
-            ensureActive()
-            check(valid() && line.labsAgreed())
-            if (files.isEmpty()) {
+            val runner = visit.prepare() ?: run {
                 close()
                 return@work Door.Outside
             }
-            val held = PhoneUploads(pick.cache, store.uploads, files)
-            seen = checkNotNull(store.uploadRecord(seen, generation)).seen
-            val runner = UploadRunner(visit, store, seen, held, line, pick.cache.root, generation)
             runner.pick()
             Door.Review(runner)
         }

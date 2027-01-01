@@ -66,7 +66,7 @@ internal class LabBody(private val file: File) : RequestBody() {
 
 internal class LabRead(
     private val line: ChatLine, private val cache: File,
-    private val http: OkHttpClient = EducationPost.client.newBuilder().retryOnConnectionFailure(false)
+    private val http: Call.Factory = EducationPost.client.newBuilder().retryOnConnectionFailure(false)
         .readTimeout(600, SECONDS).writeTimeout(600, SECONDS).build(),
 ) {
 
@@ -79,6 +79,7 @@ internal class LabRead(
         check(line.labsAgreed())
         val file = File.createTempFile("lab", null, cache)
         var sent: Call? = null
+        var received: Response? = null
         try {
             val body = LabBody(file)
             val digest = body.prepare(pages, units, flags)
@@ -88,11 +89,12 @@ internal class LabRead(
                         .post(body).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
                     val call = http.newCall(request)
                     sent = call
-                    val response = interruptibleCall(call::cancel) { call.execute() }
+                    // Cancellation can discard the result before the suspended caller resumes.
+                    val response = interruptibleCall(call::cancel) { call.execute().also { received = it } }
                     if (response.code != 200) {
                         // Retire only the key that signed this request, before releasing the signing queue.
-                        return@openLab response.use {
-                            withTimeout(120_000L) { Opened.Failed(interruptibleCall(call::cancel) { read(it) }) }
+                        return@openLab withTimeout(120_000L) {
+                            Opened.Failed(interruptibleCall(call::cancel) { read(response) })
                         }
                     }
                     Opened.Stream(call, response)
@@ -100,8 +102,8 @@ internal class LabRead(
             }
             return when (opened) {
                 is Opened.Failed -> opened.answer
-                is Opened.Stream -> opened.response.use {
-                    withTimeout(120_000L) { interruptibleCall(opened.call::cancel) { read(it) } }
+                is Opened.Stream -> withTimeout(120_000L) {
+                    interruptibleCall(opened.call::cancel) { read(opened.response) }
                 }
             }
         } catch (e: Exception) {
@@ -119,6 +121,7 @@ internal class LabRead(
             })
         } finally {
             sent?.cancel()
+            received?.close()
             file.delete()
         }
     }

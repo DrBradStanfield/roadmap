@@ -2,6 +2,8 @@ package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
 import com.drstanfield.healthroadmap.record.Original
+import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.record.rows
 import com.drstanfield.healthroadmap.record.OriginalTable
 import java.io.File
 import com.drstanfield.healthroadmap.upload.Door
@@ -55,6 +57,9 @@ import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -63,6 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -78,11 +84,11 @@ class DropboxStoreTest {
     private val remote = FakeDropbox()
     private val phones = mutableListOf<Phone>()
 
-    private inner class Phone {
+    private inner class Phone(cache: File? = null) {
         private val alias = "DropboxStoreTest-${phones.size}"
         val stage = SignInStage(alias)
         val disk = CountingDisk()
-        val exports = java.io.File(stage.folder.parentFile, "exports")
+        val exports = File(cache ?: stage.folder.parentFile, "exports")
         private val file = RecordFile(stage.folder, disk, exports)
         private val http = HttpSender { if (it.url.endsWith("/oauth2/token")) stage.send(it) else remote.send(it) }
         lateinit var host: EngineHost
@@ -174,12 +180,19 @@ class DropboxStoreTest {
         }
     }
 
-    private fun review(check: suspend Phone.(UploadRunner, Upload.Running) -> Unit) = runBlocking<Unit> {
+    private fun Phone.uploadLine(): ChatLine {
+        consent.agreeLabs()
+        return ChatLine(consent, HardwareKey(), EducationPost(), ChatTable(appText("shared-chat.json")), { _, _ -> null })
+    }
+
+    private suspend fun Phone.letter(scope: CoroutineScope, line: ChatLine) =
+        UploadRunner(scope, store, store.opened().seen, UploadRunnerTest.Held(), line) { _, _, _ -> letterRead() }
+
+    private fun review(cache: File? = null, check: suspend Phone.(UploadRunner, Upload.Running) -> Unit) = runBlocking<Unit> {
         withTimeout(60_000) {
-            val phone = Phone().apply { connect() }
-            phone.consent.agreeLabs()
-            val line = ChatLine(phone.consent, HardwareKey(), EducationPost(), ChatTable(appText("shared-chat.json")), { _, _ -> null })
-            val runner = UploadRunner(this, phone.store, phone.store.opened().seen, UploadRunnerTest.Held(), line) { _, _, _ -> letterRead() }
+            val phone = Phone(cache).apply { connect() }
+            val line = phone.uploadLine()
+            val runner = phone.letter(this, line)
             try {
                 runner.pick()
                 val shown = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
@@ -213,22 +226,51 @@ class DropboxStoreTest {
     }
 
     /** US-83 AC20 */
-    internal fun duringOriginalWrite(check: (UploadRunner) -> Unit) = review { runner, shown ->
+    @Test fun withdrawalCannotInterruptAnOriginalWrite() = duringOriginalWrite {}
+
+    internal fun duringOriginalWrite(check: (UploadRunner) -> Unit) = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val line = phone.uploadLine()
+            val app = instrumentation.targetContext.applicationContext as Application
+            val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json")) { line }
+            try {
+                entry.open()
+                while (entry.door is Door.Busy) delay(20)
+                assertEquals(Door.Sources, entry.door)
+                entry.pick(false) {}
+                while (entry.door is Door.Busy) delay(20)
+                entry.review(entry.door as Door.Picking) { phone.letter(this, line) }
+                while (entry.door is Door.Busy) delay(20)
+                holdWrite(entry, check)
+            } finally {
+                entry.close()
+            }
+        }
+    }
+
+    private suspend fun holdWrite(entry: UploadEntry, check: (UploadRunner) -> Unit) {
+        val page = entry.door as Door.Review
+        val runner = page.runner
+        val shown = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
         val writing = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         remote.before = { request ->
-            if (request.url.endsWith("/upload") && writing.complete(Unit)) release.await()
+            if (request.url.endsWith("/upload") && request.body?.contentEquals(byteArrayOf(1)) == true && writing.complete(Unit)) release.await()
             null
         }
         runner.save(shown)
         try {
             writing.await()
             assertEquals("saving", (runner.state.value as Upload.Running).view.phase)
+            entry.withdraw()
+            assertEquals(page, entry.door)
             check(runner)
         } finally {
             release.complete(Unit)
         }
         runner.state.first { it is Upload.Running && it.view.done != null }
+        assertEquals(page, entry.door)
         assertTrue(remote.files.values.any { it.bytes.contentEquals(byteArrayOf(1)) })
     }
 
@@ -301,8 +343,47 @@ class DropboxStoreTest {
         assertTrue("## Plan" in text)
     }
 
+    internal fun withOriginal(show: (RecordStore) -> Unit) = review(instrumentation.targetContext.cacheDir) { runner, shown ->
+        runner.completed(shown)
+        show(store)
+    }
+
     /** US-83 AC4 */
-    @Test fun originalComesOnlyFromTheCurrentStore() = review { runner, shown ->
+    @Test fun slowOriginalAllowsAValueSaveAndLeavesNoCopyAfterErase() = review(instrumentation.targetContext.cacheDir) { runner, shown ->
+        runner.completed(shown)
+        val row = checkNotNull(store.opened().health.screen.myData.documents).others.single()
+        val folders = Json.decodeFromString<OriginalTable>(appText("originals.json")).folders
+        val copies = File(instrumentation.targetContext.cacheDir, "originals")
+        val copy = File(copies, "held/document.pdf")
+        val downloading = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val ref = remote.files.keys.single { !it.endsWith(".json") }
+        remote.before = { request ->
+            if (request.url.endsWith("/download") && request.headers.values.any { ref in it }) {
+                val answer = synchronized(remote) { remote.answer(request) }
+                downloading.complete(Unit)
+                release.await()
+                answer
+            } else null
+        }
+        coroutineScope {
+            val preview = async { store.preview(row, folders, copy) }
+            try {
+                downloading.await()
+                val sample = rows(StoreStage.sample, "weight").first()
+                save(weight(sample.getValue("value").jsonPrimitive.double, NOW.take(10)))
+                assertFalse(preview.isCompleted)
+                assertEquals("done/true/erased", delete())
+            } finally {
+                release.complete(Unit)
+            }
+            assertEquals(Original.Problem.Failed, preview.await())
+            assertFalse(copies.walkTopDown().any { it.isFile })
+        }
+    }
+
+    /** US-83 AC4 */
+    @Test fun disconnectAndEraseClearCopiesFromTheCurrentStore() = review(instrumentation.targetContext.cacheDir) { runner, shown ->
         runner.completed(shown)
         val row = checkNotNull(store.opened().health.screen.myData.documents).others.single()
         val table = Json.decodeFromString<OriginalTable>(appText("originals.json"))

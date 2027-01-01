@@ -69,7 +69,6 @@ internal fun OriginalViewer(document: ShelfDocument) {
         val folder = File(copies, UUID.randomUUID().toString())
         val copy = File(folder, "document.$extension")
         try {
-            // A store turn can outlive its caller. Wait for the write before cleaning up.
             val result = withContext(NonCancellable) { store.preview(document, table.folders, copy) }
             ensureActive()
             send(result)
@@ -77,7 +76,7 @@ internal fun OriginalViewer(document: ShelfDocument) {
                 runCatching { viewer.launch(viewOriginal(context, copy)) }.onFailure { send(Original.Problem.NoViewer) }
             }
         } finally {
-            if (state !is Original.Showing) folder.deleteRecursively()
+            if (state !is Original.Showing && state != Original.Done) folder.deleteRecursively()
         }
     }
 }
