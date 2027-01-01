@@ -53,6 +53,10 @@ import kotlinx.serialization.json.put
 
 private const val EMAIL_MILLIS = 10_000L
 
+/** The server's own limits (app-reminder-cancel.server.ts). The tokens come from a cloud file. */
+private const val MAX_EMAILS = 8
+private const val MAX_TOKEN = 256
+
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
     private val providers: CloudProviders,
@@ -261,13 +265,14 @@ internal class CloudConnection(
 
     /** The address each reminder email carries. The token is the only proof it asks for. Never logged. */
     private suspend fun stopEmails(tokens: List<String>): Boolean = withTimeoutOrNull(EMAIL_MILLIS) {
-        tokens.map { token ->
+        val sent = tokens.filter { it.length <= MAX_TOKEN }.take(MAX_EMAILS)
+        sent.map { token ->
             async {
                 val url = "$EDUCATION/reminders-v2/unsubscribe?token=" + URLEncoder.encode(token, "UTF-8")
                 val reply = providers.http.send(HttpRequest("POST", url, emptyMap(), ByteArray(0)))
                 reply is HttpReply.Answered && reply.status == 200
             }
-        }.awaitAll().all { it }
+        }.awaitAll().all { it } && sent.size == tokens.size
     } ?: false
 
     suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&

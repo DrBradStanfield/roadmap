@@ -78,6 +78,8 @@ import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import java.time.ZonedDateTime
+import kotlinx.serialization.json.JsonArray
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -2369,30 +2371,37 @@ class DropboxStoreTest {
 
     /** US-83 AC6, US-25 AC16c */
     @Test fun deleteStopsTheEmailRemindersOrSaysHowTo() = runBlocking {
-        val rows = listOf(said(200) to "", said(503) to " emailReminder", HttpReply.Unreached(-1009) to " emailReminder")
-        for ((reply, line) in rows) {
-            val asked = mutableListOf<HttpRequest>()
+        fun row(token: String) = buildJsonObject {
+            put("status", "active"); put("token", token); put("email", "person@example.com")
+            put("provider", "dropbox"); put("updatedAt", "2026-09-01T00:00:00.000Z"); put("deviceId", "other")
+        }
+        val one = listOf("test token+good")
+        val rows = listOf(
+            Triple(one, said(200), ""), Triple(one, said(503), " emailReminder"), Triple(one, HttpReply.Unreached(-1009), " emailReminder"),
+            Triple(List(9) { "test-token-$it" }, said(200), " emailReminder"),
+        )
+        for ((tokens, reply, line) in rows) {
+            val asked = java.util.Collections.synchronizedList(mutableListOf<HttpRequest>())
+            var clear = true
             remote.before = {
                 if ("/reminders-v2/" in it.url) {
                     asked += it
                     // The phone is clear before the address answers.
-                    withTimeout(8_000) { while (phones.last().box.file.counted()?.epoch != 1L) delay(10) }
+                    if (withTimeoutOrNull(8_000) { while (phones.last().box.file.counted()?.epoch != 1L) delay(10) } == null) clear = false
                     reply
                 } else null
             }
-            val record = Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to buildJsonObject {
-                put("status", "active"); put("token", "test token+good"); put("email", "person@example.com")
-                put("provider", "dropbox"); put("updatedAt", "2026-09-01T00:00:00.000Z"); put("deviceId", "other")
-            })
+            val optIn = JsonObject(row(tokens.first()) + ("tokens" to JsonArray(tokens.drop(1).map(::row))))
+            val record = JsonObject(Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to optIn))
             remote.files.clear()
-            remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", JsonObject(record).toString().encodeToByteArray())
+            remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", record.toString().encodeToByteArray())
             val phone = Phone().apply { connect() }
             assertEquals(0, asked.size)
             assertEquals("done/true/erased$line", phone.delete())
-            val sent = asked.single()
-            assertEquals("POST", sent.method)
-            assertEquals("https://health-tool-edu.fly.dev/reminders-v2/unsubscribe?token=test+token%2Bgood", sent.url)
-            assertEquals(0, sent.body!!.size)
+            assertTrue(clear)
+            assertEquals(minOf(tokens.size, 8), asked.size)
+            assertTrue(asked.all { it.method == "POST" && it.body!!.isEmpty() })
+            if (tokens == one) assertEquals("https://health-tool-edu.fly.dev/reminders-v2/unsubscribe?token=test+token%2Bgood", asked.single().url)
             assertEquals(1L, OnFile(remote.record!!).epoch)
         }
     }
