@@ -287,6 +287,25 @@ class StoppedTrialTest {
         }
     }
 
+    @Test fun changedDiskDefersBeforeCheckingForAnotherTrialUS83AC12() = runBlocking {
+        stage()
+        val background = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val file = RecordFile(place.folder)
+        val record = RecordStore(file, null, null, { background }, loop) { EngineHost.open(context.assets, it) }
+        withTimeout(60000) { record.state.first { it is StoreState.Ready } }
+        val boot = background.foreground()
+        loop.send(Update.Action.Check)
+        loop.send(Update.Action.Found)
+        record.swap(boot, loop, Job()) {
+            assertEquals(RecordResult.Saved, file.replace(sample + " ", sample))
+            true
+        }
+        assertEquals(Trial.None, store.locked(0) { ledger.trial })
+        assertNotNull(boot.newer(0))
+        assertFalse(record.newer(boot))
+    }
+
     @Test fun anEngineThatCouldNotOpenIsNotTriedAgainUntilTheNextLaunch() = runBlocking {
         stage()
         var full = false
@@ -370,7 +389,7 @@ class StoppedTrialTest {
             loop.send(Update.Action.Pull)
             loop.send(Update.Action.Found)
             record.swap(boot.foreground(), loop, Job()) { true }
-            assertEquals(Update.Requested, loop.state.value)
+            assertTrue(loop.state.value is Update.Requested)
             assertSame(linked, record.open)
 
             val generation = record.eraser.generation.value

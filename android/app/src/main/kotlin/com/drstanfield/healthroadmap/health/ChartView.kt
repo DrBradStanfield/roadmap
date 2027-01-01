@@ -26,14 +26,15 @@ sealed interface ChartEvent {
 }
 
 /** The part of a chart in view, in days. A newer value than the one it was moved from brings it back to the end. */
-class ChartWindow(val chart: ChartData, kept: ChartView) {
+class ChartWindow(val chart: ChartData, kept: ChartView, span: ((Long) -> Long)? = null) {
     val range = kept.picked ?: chart.opening
     private val opens = chart.live?.let { it.end - it.length + 1 } ?: range.start(chart.newest)
-    val length = chart.live?.length?.toDouble() ?: chartLength(chart.newest - opens)
     val furthest = max(0L, opens - chart.first).toDouble()
     /** A value removed can leave less to move over. */
     val view = if (kept.newest == chart.newest) kept.copy(back = kept.back.coerceAtMost(furthest)) else ChartView(chart.newest, kept.picked)
     val start = opens - view.back
+    val length = (span?.invoke(kotlin.math.ceil(start - 0.5).toLong()) ?: chart.live?.length)?.toDouble()
+        ?: chartLength(chart.newest - opens)
 
     /** The middle of a day: 0 at the left of the chart, 1 at its right. */
     fun place(day: Long): Double = (day + 0.5 - start) / length

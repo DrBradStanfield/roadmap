@@ -11,7 +11,6 @@ import com.drstanfield.healthroadmap.entry.Unprinted
 import android.database.ContentObserver
 import android.os.CancellationSignal
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
@@ -34,9 +33,11 @@ internal suspend fun UploadCache.folder(
 ): List<HeldFile> {
     check(tree.scheme == "content")
     fun uri(id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-    val reports = providerRead { signal ->
-        reports(tree, limit) { uri, columns -> loaded(waitMs) { checkNotNull(query(uri, columns, signal)) } }
-    }
+    val reports = withTimeoutOrNull(waitMs) {
+        providerRead { signal ->
+            reports(tree, limit) { uri, columns -> loaded { checkNotNull(query(uri, columns, signal)) } }
+        }
+    } ?: throw ReadFailure("folderLoading")
     val request = buildJsonObject {
         putJsonArray("files") {
             for (report in reports) addJsonObject { put("name", report.name); put("bytes", report.size) }
@@ -62,8 +63,7 @@ internal suspend fun UploadCache.folder(
     }
 }
 
-private fun loaded(waitMs: Long, query: () -> Cursor): Cursor {
-    val end = android.os.SystemClock.elapsedRealtime() + waitMs
+private fun loaded(query: () -> Cursor): Cursor {
     while (true) {
         val cursor = query()
         val changed = CountDownLatch(1)
@@ -72,8 +72,7 @@ private fun loaded(waitMs: Long, query: () -> Cursor): Cursor {
                 override fun onChange(selfChange: Boolean) = changed.countDown()
             })
             if (!cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) return cursor
-            val left = end - android.os.SystemClock.elapsedRealtime()
-            if (left <= 0 || !changed.await(left, TimeUnit.MILLISECONDS)) throw ReadFailure("folderLoading")
+            changed.await()
         }.also { cursor.close() }.getOrThrow()
     }
 }

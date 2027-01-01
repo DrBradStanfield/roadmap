@@ -131,7 +131,12 @@ internal class FitnessChart(val metric: Fitness, rows: List<LivePoint>, range: S
             hourly -> index(start) - index(hour(last).toLocalDate())
             else -> axis.end - last
         }
-        return ChartWindow(data, (view as? FitnessView.Viewing)?.chart ?: ChartView(axis.end, back = back.toDouble()))
+        val kept = (view as? FitnessView.Viewing)?.chart ?: ChartView(axis.end, back = back.toDouble())
+        if (!hourly) return ChartWindow(data, kept)
+        return ChartWindow(data, kept) {
+            val day = hour(it).toLocalDate()
+            index(day.plusDays(1)) - index(day)
+        }
     }
 
     fun headline(window: ChartWindow, kind: String): Double? {

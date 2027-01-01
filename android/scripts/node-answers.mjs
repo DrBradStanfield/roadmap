@@ -22,6 +22,7 @@ const context = vm.createContext({
 vm.runInContext(readFileSync(engine, 'utf8'), context);
 vm.runInContext(readFileSync(pins, 'utf8'), context);
 const doors = context.HealthEngine;
+doors.placeName('phone');
 
 const answers = {};
 const argument = (arg) => {

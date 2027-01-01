@@ -20,6 +20,7 @@ import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.chat.UploadFile
 import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.cloud.canStartDrive
 import com.drstanfield.healthroadmap.cloud.NetworkReturn
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.CloudProviders
@@ -35,6 +36,7 @@ import com.drstanfield.healthroadmap.engineupdates.Running
 import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import com.drstanfield.healthroadmap.engineupdates.checkSeconds
 import com.drstanfield.healthroadmap.engineupdates.planned
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.RecordReader
@@ -227,7 +229,9 @@ class RecordStore internal constructor(
         cloud?.inboxView(CloudRecordView(record.text, record.seen.erase, session))
     }
 
-    internal suspend fun beginSignIn(provider: String): String? = turn {
+    internal suspend fun beginSignIn(provider: String, seen: SignInState = SignInState.None): String? = turn {
+        val current = drive?.takeIf { it.provider == provider }?.state?.value
+        if (current != null && !current.canStartDrive(seen)) return@turn null
         val work = if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin(provider) } else null
         if (work == null) {
             drive?.takeIf { it.provider == provider && latestSync?.provider != provider }?.notKept()
@@ -245,6 +249,7 @@ class RecordStore internal constructor(
         val boot = attempt { updates()?.foreground() } ?: return
         loop.run(
             newer = { newer(boot) },
+            interval = { turn { if (::running.isInitialized) running.host.updateInterval else checkSeconds } },
             swap = { job ->
                 if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) withContext(NonCancellable) { swap(boot, loop, job, quiet) }
             },
@@ -298,11 +303,11 @@ class RecordStore internal constructor(
             engine.replace(running.host)
             send(Landed(drawn))
         } else {
-            if (job.isActive) attempt { boot.newer(old.version) }?.let { refused = it }
             next?.first?.let {
                 it.defer()
                 it.host.discard()
             }
+            if (job.isActive) attempt { boot.newer(old.version) }?.let { refused = it }
             val back = runCatching { old.reopen() }.getOrNull()
             if (back == null) send(DID_NOT_LOAD) else {
                 running = Running(back, old.version, old.reopen)

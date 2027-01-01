@@ -1,4 +1,5 @@
 // Never log upload state. It holds file names, hashes and read values.
+import { phonePlatform } from './place';
 import { initialUpload, transition, uploadFileName, type UploadEvent, type UploadState } from '../../packages/health-core/src/upload-flow';
 import { ATTEST_PART, maybeText, NETWORK_FAILURE, PHONE_CHANGE, platform, UPLOAD_EVENTS, UPLOAD_STATE, webDocumentFix } from '../../packages/health-core/src/upload-schema';
 import { knownAs, knownIndex, readIsLegacy, type KnownIndex } from '../../packages/health-core/src/upload-known';
@@ -191,7 +192,7 @@ const reviewed = <T,>(make: (state: UploadState, record: RoadmapFile, nowIso: st
 // The page keeps engineError for a later call that gives no answer.
 export const uploadViewOf = reviewed((state, record, now, review, cloud, person) => {
   const page = person && uploadListPage(state, record, now, review, cloud, person);
-  return { ...uploadView(state, record, now, review, cloud, undefined, person), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
+  return { ...uploadView(state, record, now, review, cloud, undefined, person, phonePlatform()), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
 });
 export const uploadPlanOf = reviewed(uploadSavePlan);
 

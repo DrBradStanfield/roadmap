@@ -228,6 +228,6 @@ private fun RefreshList(list: @Composable () -> Unit) {
     val loop = LocalUpdates.current
     if (loop == null) list() else {
         val mode = loop.state.collectAsState().value
-        PullToRefreshBox(isRefreshing = mode == Update.Pulling, onRefresh = loop::pull) { list() }
+        PullToRefreshBox(isRefreshing = mode is Update.Pulling, onRefresh = loop::pull) { list() }
     }
 }

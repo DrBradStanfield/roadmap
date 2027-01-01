@@ -28,6 +28,12 @@ internal sealed interface DriveAttempt {
     data object Retry : DriveAttempt
 }
 
+internal fun SignInState.canStartDrive(seen: SignInState) = when (this) {
+    SignInState.None, is SignInState.Failed -> true
+    is SignInState.Launched -> this === seen
+    else -> false
+}
+
 internal sealed interface DriveAccess {
     data object Missing : DriveAccess
     class Ready(val token: TokenAnswer.Token) : DriveAccess

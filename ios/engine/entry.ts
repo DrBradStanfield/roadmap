@@ -1,5 +1,4 @@
-// The engine the iPhone app runs in JavaScriptCore (ios/architecture.md D2).
-// The same health-core the web runs; this file only gives Swift a string-in, string-out door, because JSON is the one shape both sides share.
+// Both phones run health-core through these JSON doors (ios/architecture.md D2).
 // Its door list is bridge-contract.json; bridge.test.ts holds the two together.
 // bundle.ts is what the app loads: these doors, those the contract marks `envelope`
 // answering the failure envelope (I-10). The engine's tests call them here, plain.
@@ -20,6 +19,7 @@ import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/hea
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { productSupplementMenu } from '../../packages/health-core/src/us-products';
+import { phonePlatform } from './place';
 import { editPhoneRecord } from './phone-edit';
 import { appleHealthDays } from './apple-health-days';
 import { moveTestAnswer } from './move-test-door';
@@ -143,7 +143,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     // while a cloud record is open here (US-60 AC7). An app drawn from the layout has no Settings (US-83 AC5).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null, includeLayout === true),
     supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
-      results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
+      results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: phonePlatform(),
     }),
     startTimer: () => {
       const start = Date.now();

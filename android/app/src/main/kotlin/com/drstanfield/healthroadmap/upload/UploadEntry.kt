@@ -121,7 +121,7 @@ internal class UploadEntry(
         visit.cancel()
     }
 
-    private fun work(action: suspend CoroutineScope.() -> Door) {
+    private fun work(pageFailure: String = "pageFailed", action: suspend CoroutineScope.() -> Door) {
         val busy = Door.Busy(door)
         move(busy)
         if (door !== busy) return
@@ -130,7 +130,7 @@ internal class UploadEntry(
                 val reason = (it as? ReadFailure)?.reason
                 when (val from = busy.from) {
                     is Door.Camera -> if (from.pages.isEmpty()) Door.Failed else Door.Pages(from.cache, from.pages, "pageFailed")
-                    is Door.Pages -> Door.Pages(from.cache, from.pages, if (reason == "scanTooLarge") reason else "pageFailed")
+                    is Door.Pages -> Door.Pages(from.cache, from.pages, if (reason == "scanTooLarge") reason else pageFailure)
                     else -> if (reason != null && reason in words) Door.Problem(reason) else Door.Failed
                 }
             }
@@ -247,7 +247,7 @@ internal class UploadEntry(
 
     fun review(pick: Door.Selection, prepare: suspend CoroutineScope.() -> UploadRunner?) {
         if (door !== pick || !valid()) return
-        work {
+        work(pageFailure = "failure") {
             val runner = visit.prepare() ?: run {
                 close()
                 return@work Door.Outside

@@ -1,5 +1,9 @@
 # Tests
 
+## Android engine answers
+
+Call `placeName('phone')` before collecting Node answers for Android. The same bundle defaults to the iPhone’s shop links and failure messages.
+
 ## Android engine trials and saved rows
 
 - **2027-01-01 (US-83 AC12).** Replay the check table through `foreground`, which reserves the interval before the request. The downloader tests use `checkIfDue` to exercise retries without that reservation. A test that replaces the bundled `screenJson` must keep its failure envelope and edit only the JSON in a successful answer’s `value`. Otherwise the isolated check can reject the engine before the trial opens the record.

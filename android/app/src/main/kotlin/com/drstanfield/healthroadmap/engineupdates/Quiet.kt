@@ -60,7 +60,7 @@ internal data class SwapFacts(
 
 internal data class ListFacts(val motion: ListMotion, val atTop: Boolean, val cards: Set<String>) {
     fun quiet(update: Update, now: Long, work: SwapFacts = SwapFacts()): Boolean = work.quiet() && when (update) {
-        Update.Requested -> motion is ListMotion.Still
+        is Update.Requested -> now < update.until && motion is ListMotion.Still
         Update.Pending -> atTop && cards.isEmpty() && motion is ListMotion.Still && now - motion.since >= BuildConfig.UPDATE_QUIET_MILLIS
         else -> false
     }

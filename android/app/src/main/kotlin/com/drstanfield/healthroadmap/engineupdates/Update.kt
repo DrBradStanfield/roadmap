@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engineupdates
 
+import com.drstanfield.healthroadmap.BuildConfig
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -14,42 +15,50 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal sealed interface Update {
     data object Idle : Update
     data object Checking : Update
-    data object Pulling : Update
+    data class Pulling(val until: Long) : Update
     sealed interface Waiting : Update
     data object Pending : Waiting
-    data object Requested : Waiting
+    data class Requested(val until: Long) : Waiting
     data object Frozen : Update
     data object Retired : Update
 
-    enum class Action { Check, Pull, Found, Freeze, Retire, Finish }
+    enum class Action { Check, Pull, Found, Freeze, Retire, Finish, Tick }
 
-    fun transition(action: Action): Update = when (action) {
+    fun transition(action: Action, now: Long): Update = when (action) {
         Action.Check -> if (this == Idle || this is Waiting) Checking else this
-        Action.Pull -> if (this == Idle || this is Waiting) Pulling else this
+        Action.Pull -> if (this == Idle || this is Waiting) Pulling(now + BuildConfig.UPDATE_PULL_MILLIS) else this
         Action.Found -> when (this) {
             Checking -> Pending
-            Pulling -> Requested
+            is Pulling -> if (now < until) Requested(until) else Pending
             else -> this
         }
+        Action.Tick -> if (this is Requested && now >= until) Pending else this
         Action.Freeze -> if (this is Waiting) Frozen else this
         Action.Retire -> if (this == Frozen) Retired else this
         Action.Finish -> Idle
     }
 }
 
-internal class UpdateLoop(private val downloader: () -> EngineDownloader) {
+internal class UpdateLoop(
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val downloader: () -> EngineDownloader,
+) {
     private val held = MutableStateFlow<Update>(Update.Idle)
     val state = held.asStateFlow()
-    private val pulls = Channel<Unit>(Channel.CONFLATED)
+    private val pulls = Channel<Long>(Channel.CONFLATED)
     private val owner = Mutex()
 
     fun pull() {
-        if (state.value == Update.Idle || state.value is Update.Waiting) pulls.trySend(Unit)
+        if (state.value == Update.Idle || state.value is Update.Waiting) pulls.trySend(clock())
     }
 
-    fun send(action: Update.Action) = held.update { it.transition(action) }
+    fun send(action: Update.Action, now: Long = clock()) = held.update { it.transition(action, now) }
 
-    suspend fun run(newer: suspend () -> Boolean, swap: suspend (Job) -> Unit) = owner.withLock {
+    suspend fun run(
+        newer: suspend () -> Boolean,
+        interval: suspend () -> Long = { checkSeconds },
+        swap: suspend (Job) -> Unit,
+    ) = owner.withLock {
         val job = currentCoroutineContext().job
         val release = runCatching(downloader).getOrNull() ?: return@withLock
         try {
@@ -61,15 +70,17 @@ internal class UpdateLoop(private val downloader: () -> EngineDownloader) {
             }
             while (job.isActive) {
                 val mode = state.value
-                if (mode == Update.Checking || mode == Update.Pulling) {
-                    if (mode == Update.Pulling) release.pull(job) else release.foreground(job)
+                if (mode == Update.Checking || mode is Update.Pulling) {
+                    if (mode is Update.Pulling) release.pull(job) else release.foreground(job, interval())
                     send(if (job.isActive && newer()) Update.Action.Found else Update.Action.Finish)
                 }
+                if (mode is Update.Requested) send(Update.Action.Tick)
                 if (state.value is Update.Waiting && job.isActive) swap(job)
-                val wait = release.waitMillis()
+                val wait = release.waitMillis(interval())
                 val wake = if (state.value is Update.Waiting) minOf(wait, 1000L) else wait
+                val pulled = withTimeoutOrNull(wake) { pulls.receive() }
                 when {
-                    withTimeoutOrNull(wake) { pulls.receive() } != null -> send(Update.Action.Pull)
+                    pulled != null -> send(Update.Action.Pull, pulled)
                     wake == wait -> send(Update.Action.Check)
                 }
             }

@@ -92,7 +92,11 @@ internal class CloudConnection(
         return InboxScope(session, account, at, count.identity)
     }
 
-    fun inboxView(view: CloudRecordView) {
+    private var notified: CloudRecordView? = null
+
+    @Synchronized
+    fun inboxView(queued: CloudRecordView) {
+        val view = notified?.takeIf { it.session == queued.session } ?: queued
         val fence = inbox ?: return
         if (view.session != session) return
         val current = countedScope()
@@ -128,11 +132,18 @@ internal class CloudConnection(
         return grants[provider]?.accessToken(force) ?: TokenAnswer.Failed(TokenCause.SIGN_IN)
     }
 
+    @Synchronized
+    private fun changed(payload: String, session: Long) {
+        val fence = inbox ?: return
+        if (session != this.session) return
+        val view = runCatching { Json.decodeFromString<CloudRecordView>(payload) }.getOrNull()
+        if (view == null || view.session != session) return fence.send(InboxEvent.End)
+        notified = view
+        inboxView(view)
+    }
+
     override fun notify(event: String, payload: String, session: Int) {
-        if (inbox != null && event == "changed" && session.toLong() == this.session) {
-            runCatching { inboxView(Json.decodeFromString<CloudRecordView>(payload)) }
-                .onFailure { inbox.send(InboxEvent.End) }
-        }
+        if (event == "changed") changed(payload, session.toLong())
         val order = engine.entryOrder
         enqueue {
             if (event != "changed" || order >= engine.lastEditOrder) news(event, payload, session)
@@ -214,7 +225,7 @@ internal class CloudConnection(
     private suspend fun prepareErase(before: OpenRecord): Boolean = when (file.watch()) {
         EraseWatch.Unseen -> false
         is EraseWatch.Counted -> true
-        is EraseWatch.Checking -> retryCleanup(before) == Cleanup.Done
+        is EraseWatch.Checking, is EraseWatch.ChatPending -> retryCleanup(before) == Cleanup.Done
     }
 
     private suspend fun finishErase(result: CloudEraseAnswer): CloudErase {
@@ -381,8 +392,11 @@ internal class CloudConnection(
             put("event", buildJsonObject { put("type", type); fields() })
         }
         val next = engine.cloudStep(ask.toString()) as CloudStep.Connection
-        if (before?.session != next.session || type == "disconnectStarted") inbox?.send(InboxEvent.End)
-        connection = next
+        synchronized(this) {
+            if (before?.session != next.session) notified = null
+            if (before?.session != next.session || type == "disconnectStarted") inbox?.send(InboxEvent.End)
+            connection = next
+        }
         launchDraft = when {
             next.provider == null || next.firstConnect || type == "disconnectStarted" -> transition(launchDraft, LaunchEvent.End)
             else -> next.session?.let { transition(launchDraft, LaunchEvent.Opened(it)) } ?: launchDraft

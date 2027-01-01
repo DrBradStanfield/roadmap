@@ -128,4 +128,16 @@ class FolderPickTest {
         }
         assertEquals(before, context.contentResolver.persistedUriPermissions.map { it.uri })
     }
+
+    @Test fun subfolderInheritsTheRootDeadlineUS83AC50() = runBlocking<Unit> {
+        UploadCache(context, FileRules(checkNotNull(engine.uploadRules()))).use { cache ->
+            val result = runCatching {
+                cache.folder(root, 9, { uri, columns, signal ->
+                    if (columns.size > 1) Thread.sleep(60)
+                    listing(uri, columns, signal)
+                }, { byteArrayOf(1).inputStream() }, waitMs = 100) { checkNotNull(engine.uploadVerdicts(it)).files }
+            }
+            assertEquals("folderLoading", (result.exceptionOrNull() as ReadFailure).reason)
+        }
+    }
 }

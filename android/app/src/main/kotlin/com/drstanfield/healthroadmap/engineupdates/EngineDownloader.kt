@@ -49,6 +49,7 @@ internal class EngineDownloader(
     private val client: Call.Factory,
     private val clock: () -> Instant = Instant::now,
 ) {
+    private var attempted: Check = Check.Due
     private val verifier = Verifier(bundled, pins)
 
     companion object {
@@ -67,28 +68,40 @@ internal class EngineDownloader(
 
     fun checkIfDue(): Outcome = checkRelease { }
 
-    fun foreground(job: Job = Job()): Outcome = checkRelease(job) { checked(it) }
+    fun foreground(job: Job = Job(), interval: Long = checkSeconds): Outcome =
+        checkRelease(job, interval = interval) { claimAttempt(it) }
 
-    fun pull(job: Job): Outcome = checkRelease(job, force = true) { checked(it) }
+    fun pull(job: Job): Outcome = checkRelease(job, force = true) { claimAttempt(it) }
 
-    fun waitMillis(): Long = runCatching {
+    private fun EngineStore.Session.claimAttempt(at: Long) {
+        attempted = ledger.transition(Event.Checked(at), this@EngineDownloader.bundled.version).ledger.check
+        checked(at)
+    }
+
+    private fun Check.waitAt(now: Long, interval: Long) =
+        maxOf(remaining(now, interval), attempted.remaining(now, interval))
+
+    fun waitMillis(interval: Long = checkSeconds): Long = runCatching {
         store.locked(bundled.version) {
             val last = ledger.check
-            if (last == Check.Due) checkSeconds else last.remaining(clock().epochSecond)
+            if (last == Check.Due && attempted == Check.Due) interval else last.waitAt(clock().epochSecond, interval)
         }
-    }.getOrDefault(checkSeconds) * 1000L
+    }.getOrDefault(interval) * 1000L
 
-    private fun checkRelease(job: Job = Job(), force: Boolean = false, claim: EngineStore.Session.(Long) -> Unit): Outcome = try {
-        fetch(job, force, claim)
+    private fun checkRelease(
+        job: Job = Job(), force: Boolean = false, interval: Long = checkSeconds,
+        claim: EngineStore.Session.(Long) -> Unit,
+    ): Outcome = try {
+        fetch(job, force, interval, claim)
     } catch (_: Exception) {
         Outcome.Failed
     }
 
-    private fun fetch(job: Job, force: Boolean, claim: EngineStore.Session.(Long) -> Unit): Outcome {
+    private fun fetch(job: Job, force: Boolean, interval: Long, claim: EngineStore.Session.(Long) -> Unit): Outcome {
         val start = store.locked(bundled.version) {
             val at = clock().epochSecond
             job.ensureActive()
-            if (!force && !ledger.check.due(at)) return@locked null
+            if (!force && ledger.check.waitAt(at, interval) > 0) return@locked null
             claim(at)
             ledger
         } ?: return Outcome.NotDue

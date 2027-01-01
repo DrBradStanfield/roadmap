@@ -10,3 +10,4 @@ export function setPlace(next: keyof typeof PLACES): void { name = next; }
 export const thisPhone = () => PLACES[name];
 export const ThisPhone = () => `This ${name}` as const;
 export const ThePhone = () => `The ${name}` as const;
+export const phonePlatform = () => name === 'phone' ? 'android' : 'ios';

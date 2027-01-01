@@ -1,3 +1,4 @@
+import { ThisPhone } from './place';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import {
   MEDICATION_ANSWERS,
@@ -152,7 +153,7 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
   const fields = edits.filter((e): e is ProposedFieldEdit => e.kind === 'field');
   const stated = statedProfile(edits);
   if (fields.length === 0 && !stated) return { file, lines, seen, refusal: null };
-  if (!isRealDay(today) || today > latestDayOnEarth(now)) return refuse('This iPhone\'s date could not be read.');
+  if (!isRealDay(today) || today > latestDayOnEarth(now)) return refuse(`${ThisPhone()}'s date could not be read.`);
 
   const values = new Map<string, { metric: MetricType; day: string; valueSI: number; edit: ProposedFieldEdit }>();
   const pressures = new Map<string, { systolic?: number; diastolic?: number }>();
