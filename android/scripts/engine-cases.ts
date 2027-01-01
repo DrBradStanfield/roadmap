@@ -135,6 +135,7 @@ for (const [locale, zone] of [['en-US', 'America/New_York'], ['en-US', 'Pacific/
 }
 add('version', 'labResultsRulesJson');
 add('version', 'medicationRecordsRulesJson');
+add('words', 'phoneWordsJson');
 
 /** Around local midnight, at a clock change, and late evening on days either side of one, in each zone the tests run in. */
 const EDGES = {
