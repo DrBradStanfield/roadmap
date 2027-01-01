@@ -148,7 +148,9 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       }
       const { file: out, written: screenings, labScreenings } = writeScreeningDates(filed, boxes, now);
       const screeningsOffered = s.inbox && plan.fits?.filter(row => row.screening).length;
-      if (s.reviewedFits?.length && !labScreenings && !letters.some(b => b.type === 'colorectal')) {
+      // No FIT was written, so a changed date is a letter's. A phone counts each letter it drew as ready.
+      const letterSaved = s.platform === 'web' ? out.screenings.colorectalLastDate !== filed.screenings.colorectalLastDate : letters.some(b => b.type === 'colorectal');
+      if (s.reviewedFits?.length && !labScreenings && !letterSaved) {
         refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
       }
       const stored = storedHashes(out);
