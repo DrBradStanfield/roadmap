@@ -19,20 +19,28 @@ internal class OriginalTable(val words: Map<String, String>, val folders: Set<St
 internal sealed interface Original {
     data object Idle : Original
     data object Loading : Original
-    class Showing(val file: File) : Original
+    open class Showing(val file: File) : Original
+    class Shared(file: File) : Showing(file)
+    data object Kept : Original
     data object Done : Original
     enum class Problem(val key: String) : Original {
         Offline("offline"), SignIn("signIn"), Opening("opening"), Missing("missing"),
-        Absent("absent"), NoViewer("noViewer"), Failed("failed")
+        Absent("absent"), Failed("failed")
     }
 }
 
 internal fun transition(from: Original, next: Original): Original = when (next) {
     Original.Loading -> if (from is Original.Showing) from else next
+    is Original.Shared -> if (from is Original.Showing && from !is Original.Shared && next.file == from.file) next else from
     is Original.Showing -> if (from == Original.Loading) next else from
-    Original.Done -> if (from is Original.Showing) next else from
-    is Original.Problem -> if (from == Original.Loading || from is Original.Showing && (next == Original.Problem.NoViewer || next == Original.Problem.Failed)) next else from
-    Original.Idle -> from
+    Original.Done -> when (from) {
+        is Original.Shared -> Original.Kept
+        is Original.Showing -> next
+        else -> from
+    }
+    Original.Kept -> from
+    is Original.Problem -> if (from == Original.Loading || from is Original.Showing && next == Original.Problem.Failed) next else from
+    Original.Idle -> next
 }
 
 /** Why a linked cloud has no record open, in the words Sync uses. */
@@ -62,7 +70,7 @@ private fun OpenRecord.reference(document: ShelfDocument, folders: Set<String>):
 internal suspend fun CloudFiles.preview(
     record: OpenRecord, document: ShelfDocument, folders: Set<String>, engine: EngineClient, copy: File, status: CloudStep.Status?,
 ): Original {
-    if (document.original?.previewName == null) return Original.Problem.NoViewer
+    if (document.original?.previewName == null) return Original.Problem.Failed
     val ref = record.reference(document, folders) ?: return Original.Problem.Failed
     val bytes = when (link()) {
         Link.None -> {

@@ -29,11 +29,15 @@ internal fun bead(time: Float, index: Int): Float {
 internal fun flight(time: Float, index: Int) = ((time - .3f - index * .15f) / .25f).coerceIn(0f, 1f)
 
 @Composable
-internal fun Explanation(height: Dp, period: Int, resting: Float, draw: DrawScope.(Float) -> Unit) {
-    var bounds by remember { mutableStateOf(Rect.Zero) }
-    val progress = if (still() || bounds.isEmpty || !LocalWindowInfo.current.isWindowFocused) null else {
+internal fun Explanation(
+    height: Dp, period: Int, resting: Float,
+    loop: @Composable () -> State<Float> = {
         rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing)))
-    }
+    },
+    draw: DrawScope.(Float) -> Unit,
+) {
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val progress = if (still() || bounds.isEmpty || !LocalWindowInfo.current.isWindowFocused) null else loop()
     Canvas(Modifier.testTag("explanation").fillMaxWidth().height(height).onGloballyPositioned { bounds = it.boundsInWindow() }) {
         draw(progress?.value ?: resting)
     }

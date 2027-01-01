@@ -329,7 +329,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
             LocalPrompts provides model.store.takeIf { quiet && model.store.inbox?.review == null && model.store.inbox?.view?.ask != true },
             LocalTour provides controls,
             LocalRefresh provides model.takeIf { loop != null || it.store.live != null || it.store.syncPage != null },
-            LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
+            LocalOriginals provides model, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),

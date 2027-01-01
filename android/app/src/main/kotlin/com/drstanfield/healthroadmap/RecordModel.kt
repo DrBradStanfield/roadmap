@@ -60,6 +60,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     }
 
     internal val export = RecordExport(application)
+    internal val originals = RecordPreview(application, store, viewModelScope)
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
     private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
@@ -85,6 +86,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     init {
         viewModelScope.launch {
             store.state.collect { next ->
+                originals.checkRecord((next as? StoreState.Open)?.record)
                 val before = (state.value as? HealthState.Shown)?.health
                 send(HealthEvent.Stored(next))
                 if ((next as? StoreState.Open)?.record?.health !== before) state.value.pages.forEach(::read)
@@ -96,6 +98,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         viewModelScope.launch {
             store.erasures.collect {
                 export.finish()
+                originals.close()
                 send(HealthEvent.Erased)
                 kept = emptyMap()
             }
@@ -103,7 +106,10 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         viewModelScope.launch { store.eraser.state.collect { if (it.recordDeleted) send(HealthEvent.Deleted) } }
     }
 
-    override fun onCleared() = export.cancel()
+    override fun onCleared() {
+        originals.close()
+        export.cancel()
+    }
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }
 

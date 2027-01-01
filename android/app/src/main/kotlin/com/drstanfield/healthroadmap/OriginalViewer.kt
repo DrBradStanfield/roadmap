@@ -1,13 +1,12 @@
 package com.drstanfield.healthroadmap
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -15,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import com.drstanfield.healthroadmap.bridge.ShelfDocument
+import com.drstanfield.healthroadmap.entry.Unprinted
+import com.drstanfield.healthroadmap.record.OpenRecord
 import com.drstanfield.healthroadmap.record.Original
 import com.drstanfield.healthroadmap.record.OriginalTable
 import com.drstanfield.healthroadmap.record.RecordStore
@@ -34,88 +35,120 @@ class OriginalProvider : FileProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
 }
 
-internal val LocalOriginals = staticCompositionLocalOf<RecordStore?> { null }
-
-internal fun viewOriginal(context: Context, file: File): Intent {
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".original", file)
-    return Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, context.contentResolver.getType(uri))
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-}
-
-@Composable
-internal fun OriginalViewer(document: ShelfDocument) {
-    val store = LocalOriginals.current ?: return
-    val original = document.original ?: return
-    val context = LocalContext.current
-    val table = remember { context.assets.open("originals.json").bufferedReader().use { Json.decodeFromString<OriginalTable>(it.readText()) } }
-    val record = (store.state.collectAsState().value as? StoreState.Open)?.record ?: return
-    val shelf = record.health.screen.myData.documents ?: return
-    if (document !in shelf.scans && document !in shelf.others) return
-    key(document, record.session, record.seen.erase, record.seen.epoch, store.eraser.generation.collectAsState().value) {
-        PreviewButton(original.previewName, table.words, store.previews) { store.preview(document, table.folders, it) }
-    }
-}
+internal val LocalOriginals = staticCompositionLocalOf<RecordModel?> { null }
 
 internal fun shareOriginal(context: Context, file: File): Intent {
-    val view = viewOriginal(context, file)
-    val uri = checkNotNull(view.data)
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".original", file)
     return Intent(Intent.ACTION_SEND).apply {
-        type = view.type
+        type = context.contentResolver.getType(uri)
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }
 
-@Composable
-internal fun PreviewButton(
-    name: String?, words: Map<String, String>, previews: MutableSet<() -> Original>, fetch: suspend (File) -> Original,
-) {
-    val context = LocalContext.current
-    var state by remember { mutableStateOf<Original>(Original.Idle) }
-    fun send(next: Original) { state = transition(state, next) }
+internal data class PreviewKey(
+    val document: ShelfDocument, val session: Long?, val erase: String, val epoch: Long, val generation: Long,
+) : Unprinted()
 
-    val viewer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { send(Original.Done) }
-    val copies = remember { File(context.cacheDir, "originals") }
-    // Some viewers pass the file to another screen and return at once, so a return leaves the copy.
-    DisposableEffect(Unit) { onDispose { copies.deleteRecursively() } }
-    Button({ send(Original.Loading) }, enabled = state != Original.Loading && state !is Original.Showing) {
-        Text(if (state == Original.Loading) stringResource(R.string.loading) else words.getValue("open"))
+private fun OpenRecord.key(document: ShelfDocument, generation: Long): PreviewKey? {
+    val shelf = health.screen.myData.documents ?: return null
+    if (document !in shelf.scans && document !in shelf.others) return null
+    return PreviewKey(document, session, seen.erase, seen.epoch, generation)
+}
+
+internal class RecordPreview(context: Context, private val store: RecordStore, private val scope: CoroutineScope) {
+    private val copies = File(context.cacheDir, "originals")
+    private val requests = mutableStateMapOf<PreviewKey, Request>()
+
+    internal class Request {
+        var state by mutableStateOf<Original>(Original.Idle)
+            private set
+        val pages = LazyListState()
+        // A detached download still holds the engine until its finally block.
+        val hold = { if (state == Original.Idle) Original.Loading else state }
+        fun send(next: Original) { state = transition(state, next) }
     }
-    (state as? Original.Problem)?.let { Text(words.getValue(it.key)) }
-    if (state != Original.Loading && state !is Original.Showing) return
-    val showing = state as? Original.Showing
-    if (showing != null && showing.file.internalPreview()) {
-        OriginalPage(showing.file, words.getValue("share"), { send(Original.Done) }, { send(Original.Problem.Failed) })
+
+    operator fun get(key: PreviewKey) = requests[key]
+
+    fun checkRecord(record: OpenRecord?) {
+        val key = requests.keys.singleOrNull() ?: return
+        if (record?.key(key.document, store.eraser.generation.value) != key) close()
     }
-    LaunchedEffect(Unit) {
+
+    fun close() {
+        requests.values.forEach {
+            if (it.state is Original.Showing) store.previews.remove(it.hold)
+            it.send(Original.Idle)
+        }
+        if (requests.isNotEmpty()) copies.deleteRecursively()
+        requests.clear()
+    }
+
+    fun load(key: PreviewKey, name: String?, folders: Set<String>) {
+        if (requests.isEmpty()) copies.deleteRecursively() else close()
+        val request = Request()
+        requests[key] = request
+        request.send(Original.Loading)
         val extension = name?.substringAfterLast('.', "")?.lowercase()
         if (extension.isNullOrEmpty() || !extension.all { it.isLetterOrDigit() }) {
-            send(Original.Problem.NoViewer)
-            return@LaunchedEffect
+            request.send(Original.Problem.Failed)
+            return
         }
-        copies.deleteRecursively()
         val folder = File(copies, UUID.randomUUID().toString())
-        val copy = File(folder, "document.$extension")
-        // The download can outlive this page. Keep its state visible to a swap until it finishes.
-        val preview = { state }
-        previews.add(preview)
-        try {
-            val result = withContext(NonCancellable) { fetch(copy) }
-            ensureActive()
-            send(result)
-            if (result is Original.Showing) {
-                if (copy.internalPreview()) awaitCancellation()
-                runCatching { viewer.launch(viewOriginal(context, copy)) }.onFailure {
-                    send(if (it is ActivityNotFoundException) Original.Problem.NoViewer else Original.Problem.Failed)
+        store.previews.add(request.hold)
+        scope.launch {
+            try {
+                val result = withContext(NonCancellable) {
+                    store.preview(key.document, folders, File(folder, "document.$extension"))
                 }
-                if (state is Original.Showing) awaitCancellation()
+                ensureActive()
+                request.send(result)
+            } finally {
+                if (request.state !is Original.Showing) {
+                    store.previews.remove(request.hold)
+                    folder.deleteRecursively()
+                }
             }
-        } finally {
-            previews.remove(preview)
-            if (copy.internalPreview() || state !is Original.Showing && state != Original.Done) folder.deleteRecursively()
+        }
+    }
+
+    fun finish(request: Request, next: Original) {
+        if (request.state !is Original.Showing) return
+        request.send(next)
+        store.previews.remove(request.hold)
+        if (request.state != Original.Kept) copies.deleteRecursively()
+    }
+}
+
+@Composable
+internal fun OriginalViewer(document: ShelfDocument, launch: (Intent) -> Unit = LocalContext.current::startActivity) {
+    val model = LocalOriginals.current ?: return
+    val original = document.original ?: return
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val store = model.store
+    val previews = model.originals
+    val table = remember { context.assets.open("originals.json").bufferedReader().use { Json.decodeFromString<OriginalTable>(it.readText()) } }
+    val record = (store.state.collectAsState().value as? StoreState.Open)?.record ?: return
+    val key = record.key(document, store.eraser.generation.collectAsState().value) ?: return
+    DisposableEffect(key) {
+        onDispose { if (activity?.isChangingConfigurations != true && previews[key] != null) previews.close() }
+    }
+    val request = previews[key]
+    val state = request?.state ?: Original.Idle
+    val words = table.words
+    Button({ previews.load(key, original.previewName, table.folders) }, enabled = state != Original.Loading && state !is Original.Showing) {
+        Text(if (state == Original.Loading) stringResource(R.string.loading) else words.getValue("open"))
+    }
+    if (state is Original.Problem) Text(words.getValue(state.key))
+    if (request != null && state is Original.Showing) {
+        OriginalPage(state.file, words, request.pages, { previews.finish(request, Original.Done) }, {
+            previews.finish(request, Original.Problem.Failed)
+        }) {
+            runCatching { launch(Intent.createChooser(shareOriginal(context, state.file), null)) }
+                .onSuccess { request.send(Original.Shared(state.file)) }
         }
     }
 }

@@ -131,11 +131,11 @@ class UploadFilesTest {
         file.parentFile!!.mkdirs()
         try {
             file.writeBytes(byteArrayOf(1))
-            val intent = com.drstanfield.healthroadmap.viewOriginal(context, file)
-            assertEquals(Intent.ACTION_VIEW, intent.action)
+            val intent = com.drstanfield.healthroadmap.shareOriginal(context, file)
+            assertEquals(Intent.ACTION_SEND, intent.action)
             assertEquals("application/pdf", intent.type)
             assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags)
-            val uri = checkNotNull(intent.data)
+            val uri = checkNotNull(intent.clipData?.getItemAt(0)?.uri)
             assertTrue(runCatching { context.contentResolver.openOutputStream(uri)?.close() }.isFailure)
             assertEquals(1, context.contentResolver.openInputStream(uri)?.use { it.read() })
         } finally {

@@ -1208,8 +1208,10 @@ class DropboxStoreTest {
         assertTrue("## Plan" in text)
     }
 
-    internal fun withOriginal(show: (RecordStore) -> Unit) = review(instrumentation.targetContext.cacheDir) { runner, shown ->
+    internal fun withOriginal(bytes: ByteArray, show: (RecordStore) -> Unit) = review(instrumentation.targetContext.cacheDir) { runner, shown ->
         runner.completed(shown)
+        val ref = remote.files.keys.single { !it.endsWith(".json") }
+        remote.files[ref] = FakeDropbox.Kept("preview", bytes)
         show(store)
     }
 

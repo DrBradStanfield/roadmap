@@ -214,6 +214,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     const page = swiftSource('DocumentPage.swift');
     for (const key of ['open', 'offline', 'signIn', 'opening', 'missing'] as const)
       expect(page).toContain(ORIGINAL_WORDS[key]);
+    expect(ORIGINAL_WORDS.page).toBe('Page {page} of {count}');
     const originals = { words: ORIGINAL_WORDS, folders: [...new Set(Object.values(DOCUMENT_FOLDERS))] };
     await expect(JSON.stringify(originals, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/originals.json');
   });
@@ -624,6 +625,15 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
   expect(swift).toContain(` : "${uploadConsent.title}"`);
   expect(swift).toContain(`Text("${uploadConsent.agree}")`);
+});
+
+it('US-83 AC67: upload pictures and source rows follow the phone', () => {
+  const { uploadConsent: words } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const picture = swiftSource('LabUpload/LabUploadExplainer.swift').split('\\n').join('\n');
+  for (const key of ['aboutUpload', 'reportCaption', 'recordCaption', 'chip1', 'chip2', 'chip3'])
+    expect(picture).toContain(`"${words[key]}"`);
+  const sheet = swiftSource('LabUpload/LabUploadSheet.swift').replace(', ZIP or folder', ' or ZIP');
+  for (const key of ['filesDetail', 'photosDetail', 'scanDetail']) expect(sheet).toContain(`detail: "${words[key]}"`);
 });
 
 it('US-83 AC50–52: folder bounds and upload words follow the phone', () => {

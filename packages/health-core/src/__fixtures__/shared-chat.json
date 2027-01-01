@@ -12,7 +12,7 @@
     "chip1": "LDL",
     "chip2": "HbA1c",
     "chip3": "ApoB",
-    "filesDetail": "A PDF, photo, ZIP or folder",
+    "filesDetail": "A PDF, photo or ZIP",
     "photosDetail": "A photo of a paper report",
     "scanDetail": "Use the camera, one page at a time",
     "files": "Files",

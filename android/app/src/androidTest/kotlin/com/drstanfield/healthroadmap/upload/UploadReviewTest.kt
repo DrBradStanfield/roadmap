@@ -14,6 +14,8 @@ import com.drstanfield.healthroadmap.ui.InboxSection
 import com.drstanfield.healthroadmap.ui.LocalSync
 import com.drstanfield.healthroadmap.ui.SyncControls
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import com.drstanfield.healthroadmap.engine.appText
 import kotlinx.serialization.json.*
 import androidx.compose.ui.platform.LocalDensity
@@ -203,7 +205,11 @@ class UploadReviewTest {
                 Column(Modifier.verticalScroll(rememberScrollState())) { UploadSources(::word, {}, {}, {}, {}) }
             }
         }
-        stage.onNodeWithTag("explanation").assertIsDisplayed()
+        val picture = stage.onNodeWithTag("explanation", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(emptyList<Any>(), picture.children)
+        assertEquals(false, SemanticsProperties.Text in picture.config)
+        assertEquals(false, SemanticsProperties.ContentDescription in picture.config)
+        assertEquals(false, SemanticsActions.OnClick in picture.config)
         for (key in listOf("aboutUpload", "filesDetail", "photosDetail", "scanDetail"))
             stage.onNodeWithText(word(key)).performScrollTo().assertIsDisplayed()
     }

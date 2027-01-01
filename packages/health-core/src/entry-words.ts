@@ -99,6 +99,6 @@ export const ORIGINAL_WORDS = {
   opening: 'Your record is still opening from your cloud storage. Try again in a moment.',
   missing: "This document's original is no longer in your cloud storage.",
   absent: 'The original file could not be found on this phone.',
-  noViewer: 'No app on this phone can open this type of file.',
+  page: 'Page {page} of {count}',
   failed: 'Could not open the original file. Try again.',
 };
