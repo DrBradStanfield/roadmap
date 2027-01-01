@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
 import android.content.Intent
+import com.drstanfield.healthroadmap.record.counted
 import com.drstanfield.healthroadmap.record.Original
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.rows
@@ -77,6 +78,8 @@ import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import java.time.ZonedDateTime
+import kotlinx.serialization.json.JsonArray
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -84,6 +87,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -92,10 +96,12 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -209,7 +215,11 @@ class DropboxStoreTest {
             stage.reply = { said(400) }
         }
 
-        suspend fun status(expected: String) = withTimeout(30_000) { store.syncStatus.first { it.status == expected } }
+        suspend fun status(expected: String): CloudStep.Status {
+            var last: CloudStep.Status? = null
+            return withTimeoutOrNull(30_000) { store.syncStatus.first { last = it; it.status == expected } }
+                ?: throw AssertionError("waited for $expected, stayed at ${last?.status} ${last?.problem}")
+        }
 
         suspend fun problem(kind: String) {
             assertEquals(kind, status("problem").problem!!.jsonObject.getValue("kind").jsonPrimitive.content)
@@ -706,10 +716,18 @@ class DropboxStoreTest {
         withTimeout(30_000) { page.door.runner.state.first { it == Upload.Closed } }
         page.door.runner.save(shown)
         assertNull(inbox.review)
+        // The review closes before the clean-up ends. Nothing may write the list again after it.
+        withTimeout(30_000) { while (phone.box.file.counted()?.epoch != 1L) delay(10) }
+        assertNull(phone.box.file.inbox.load())
+        phone.store.syncNow()
+        phone.idleInbox()
+        delay(500)
         assertNull(phone.box.file.inbox.load())
     }
 
     @Test fun anotherAccountCannotTakeTheOldReview() = runBlocking {
+        // Only a shared row lets a second account open, and an Inbox answer alone is not one.
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("first", appText("sample-record.json").encodeToByteArray())
         val phone = screens()
         val inbox = phone.idleInbox()
         inbox.run("enable").join()
@@ -2362,6 +2380,45 @@ class DropboxStoreTest {
         assertFalse(phone.box.file.checking())
         assertFalse(phone.mark.exists())
         assertTrue(reader.allowed.isEmpty())
+    }
+
+    /** US-83 AC6, US-25 AC16c */
+    @Test fun deleteStopsTheEmailRemindersOrSaysHowTo() = runBlocking {
+        fun row(token: String) = buildJsonObject {
+            put("status", "active"); put("token", token); put("email", "person@example.com")
+            put("provider", "dropbox"); put("updatedAt", "2026-09-01T00:00:00.000Z"); put("deviceId", "other")
+        }
+        val one = listOf("test token+good")
+        val rows = listOf(
+            Triple(one, said(200), ""), Triple(one, said(503), " emailReminder"), Triple(one, HttpReply.Unreached(-1009), " emailReminder"),
+            Triple(List(9) { "test-token-$it" }, said(200), " emailReminder"),
+        )
+        for ((tokens, reply, line) in rows) {
+            val asked = java.util.Collections.synchronizedList(mutableListOf<HttpRequest>())
+            var clear = true
+            remote.before = {
+                if ("/reminders-v2/" in it.url) {
+                    asked += it
+                    // The phone is clear before the address answers.
+                    if (withTimeoutOrNull(8_000) { while (phones.last().box.file.counted()?.epoch != 1L) delay(10) } == null) clear = false
+                    reply
+                } else null
+            }
+            val optIn = JsonObject(row(tokens.first()) + ("tokens" to JsonArray(tokens.drop(1).map(::row))))
+            val record = JsonObject(Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to optIn))
+            remote.files.clear()
+            remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", record.toString().encodeToByteArray())
+            val phone = Phone().apply { connect() }
+            assertEquals(0, asked.size)
+            assertEquals("${tokens.size} $reply", "done/true/erased$line", phone.delete())
+            assertTrue(clear)
+            assertEquals(minOf(tokens.size, 8), asked.size)
+            assertTrue(asked.all { it.method == "POST" && it.body!!.isEmpty() })
+            if (tokens == one) assertEquals("https://health-tool-edu.fly.dev/reminders-v2/unsubscribe?token=test+token%2Bgood", asked.single().url)
+            assertEquals(1L, OnFile(remote.record!!).epoch)
+            // An open phone would send its erase into the next row's record.
+            phone.host.close()
+        }
     }
 
     @Test fun deleteClearsBothPhonesAndOneThatWasClosed() = runBlocking {

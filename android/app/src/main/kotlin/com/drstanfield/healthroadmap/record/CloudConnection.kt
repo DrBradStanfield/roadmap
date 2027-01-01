@@ -1,5 +1,12 @@
 package com.drstanfield.healthroadmap.record
 
+import java.net.URLEncoder
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withTimeoutOrNull
+import com.drstanfield.healthroadmap.chat.EDUCATION
+import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudFlushAnswer
 import com.drstanfield.healthroadmap.bridge.CloudReason
@@ -43,6 +50,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+
+private const val EMAIL_MILLIS = 10_000L
+
+/** The server's own limits (app-reminder-cancel.server.ts). The tokens come from a cloud file. */
+private const val MAX_EMAILS = 8
+private const val MAX_TOKEN = 256
 
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
@@ -228,20 +241,39 @@ internal class CloudConnection(
         is EraseWatch.Checking, is EraseWatch.ChatPending -> retryCleanup(before) == Cleanup.Done
     }
 
-    private suspend fun finishErase(result: CloudEraseAnswer): CloudErase {
+    private suspend fun finishErase(result: CloudEraseAnswer): CloudErase = coroutineScope {
         if (!result.erased) {
             file.look(EraseLook.Refused)
-            return result.outcome(false)
+            return@coroutineScope result.outcome(false)
         }
+        // The phone clears itself meanwhile, so a stop during the wait leaves nothing half deleted.
+        val emails = async { stopEmails(result.cancel.orEmpty()) }
         val cleared = providers.clearExcept(connection.provider)
-        val view = result.view ?: return CloudErase.Unknown
-        synchronized(this) { notified = null }
-        val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
-        if (!cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
-            return CloudErase.Landed("incomplete/erase", result.warning)
+        val view = result.view
+        val cleanup = view?.let {
+            synchronized(this@CloudConnection) { notified = null }
+            show(it, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         }
-        return result.outcome(cleanup == Cleanup.Done)
+        val stopped = emails.await()
+        when {
+            view == null -> CloudErase.Unknown
+            !cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed ->
+                CloudErase.Landed("incomplete/erase", result.warning, result.emailNotes(stopped))
+            else -> result.outcome(cleanup == Cleanup.Done, stopped)
+        }
     }
+
+    /** The address each reminder email carries. The token is the only proof it asks for. Never logged. */
+    private suspend fun stopEmails(tokens: List<String>): Boolean = withTimeoutOrNull(EMAIL_MILLIS) {
+        val sent = tokens.filter { it.length <= MAX_TOKEN }.take(MAX_EMAILS)
+        sent.map { token ->
+            async {
+                val url = "$EDUCATION/reminders-v2/unsubscribe?token=" + URLEncoder.encode(token, "UTF-8")
+                val reply = providers.http.send(HttpRequest("POST", url, emptyMap(), ByteArray(0)))
+                reply is HttpReply.Answered && reply.status == 200
+            }
+        }.awaitAll().all { it } && sent.size == tokens.size
+    } ?: false
 
     suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&
         connection.provider == null && files.link() == Link.None && providers.clearExcept()

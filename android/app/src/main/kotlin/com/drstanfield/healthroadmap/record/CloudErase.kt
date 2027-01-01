@@ -33,7 +33,7 @@ internal sealed interface CloudErase : EraseOutcome {
     }
 }
 
-internal fun CloudEraseAnswer.outcome(chat: Boolean): CloudErase {
+internal fun CloudEraseAnswer.outcome(chat: Boolean, emailsStopped: Boolean = false): CloudErase {
     if (!erased) return when {
         reason == EraseReason.UNREACHABLE -> CloudErase.Unreachable
         words != null -> CloudErase.Stopped(checkNotNull(words), cloudChatErased == true)
@@ -45,9 +45,11 @@ internal fun CloudEraseAnswer.outcome(chat: Boolean): CloudErase {
         else -> "waiting"
     }
     val website = if (cloudChatErased == true) "erased" else if (cloudChatProblem == "unreadable") "unreadable" else "unreachable"
-    val notes = if (cancel.isNullOrEmpty()) emptyList() else listOf("emailReminder")
-    return CloudErase.Landed("$record/$chat/$website", warning, notes)
+    return CloudErase.Landed("$record/$chat/$website", warning, emailNotes(emailsStopped))
 }
+
+internal fun CloudEraseAnswer.emailNotes(stopped: Boolean) =
+    if (stopped || cancel.isNullOrEmpty()) emptyList() else listOf("emailReminder")
 
 @Serializable
 internal sealed interface EraseWatch {
