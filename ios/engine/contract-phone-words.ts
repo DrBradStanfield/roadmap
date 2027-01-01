@@ -3,7 +3,7 @@ import * as z from '../../packages/health-core/src/zod';
 
 function group(name: string, words: Readonly<Record<string, string>>) {
   const fields = Object.keys(words).map(key => [key, z.optional(z.string())]);
-  const id = 'PhoneWords' + name[0].toUpperCase() + name.slice(1);
+  const id = 'PhoneWords' + name.slice(0, 1).toUpperCase() + name.slice(1);
   return z.optional(z.object(Object.fromEntries(fields)).check(z.meta({ id })));
 }
 
