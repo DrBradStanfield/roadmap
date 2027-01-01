@@ -1,5 +1,9 @@
 # Lab upload
 
+## Android file providers
+
+Android identifies a provider by component class as well as authority. Give capture and export separate classes and test that neither can open the other’s folder (US-83 AC20).
+
 ## Upload reason missing or duplicated
 
 - **2026-11-21 a file's reason showed zero times or twice across the upload screens (US-12 AC9).** Symptom: review after review found one screen naming a failed or refused file twice and another not at all. Root cause: the engine carried a file's reason in three lists (the row's status, the notices, the failed rows), and each screen, web and iPhone, review and done, drew a different mix of them. Each fix moved the fault to another screen (commits c2813057, 41c57f48, f1c8ef6c). Fix: one `fileReason(f, s)`, one `FILE_REASON_DRAWN` table of what each screen draws, one placement rule, and one exhaustive screens test with a hand-written oracle. Rule: when the same words can reach a screen by more than one path, make one function own them and one table say where they are drawn, before fixing any single screen. Evidence: PR 1974 (merge 46d0fb1a).

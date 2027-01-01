@@ -4,6 +4,7 @@ import com.drstanfield.healthroadmap.record.RecordResult.Reason
 import com.drstanfield.healthroadmap.record.RecordResult.Record
 import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,6 +28,64 @@ class CloudFilesTest {
     private fun linked(provider: String = "dropbox", account: String = "dbid:made-up") {
         put("sync-provider", provider)
         put("sync-account", account)
+    }
+
+    @Test
+    fun aCopyCountsOnlyItsOwnLastConfirmedWrite() {
+        val written = CopyEvent.Written(Saved, NEW)
+        val states = listOf(Copy.Idle, Copy.Waiting, Copy.Saved(OLD))
+        for ((event, expected) in listOf(
+            CopyEvent.Begin to List(3) { Copy.Waiting },
+            CopyEvent.End to List(3) { Copy.Idle },
+            CopyEvent.Written(RecordResult.WrittenNotConfirmed, NEW) to listOf(Copy.Idle, Copy.Waiting, Copy.Waiting),
+            written to listOf(Copy.Idle, NEW, NEW),
+        )) assertEquals(expected, states.map { transition(it, event).let { next -> (next as? Copy.Saved)?.text ?: next } })
+    }
+
+    @Test
+    fun disconnectNeedsAConfirmedCopyAndAnUnchangedFileAndMark() = runBlocking {
+        for (stop in listOf("missing", "changed", "remove", "mark", "pin", "done")) {
+            disk.files.clear()
+            linked()
+            put(RECORD, OLD)
+            val checked = port.copyDown {
+                port.read()
+                if (stop != "missing") assertNull(port.write(NEW))
+                true
+            }
+            if (stop == "missing") assertEquals(OLD, checked?.text)
+            if (stop == "pin") disk.failing["rename .sync-pin.tmp sync-pin"] = 1
+            if (stop == "changed") put(RECORD, OLD)
+            if (stop == "remove") disk.failing["remove sync-provider"] = 1
+            if (stop == "mark") port.pending("set")
+            assertEquals(stop, stop in listOf("missing", "done"), checked != null && port.disconnect(checked))
+            assertEquals(stop, stop !in listOf("missing", "done"), port.link() is Link.Connected)
+        }
+    }
+
+    @Test
+    fun aFailedReadBackKeepsTheLinkAndPendingEdit() = runBlocking {
+        linked()
+        put(RECORD, OLD)
+        port.pending("set")
+        val checked = checkNotNull(port.copyDown { true })
+        disk.failing["read $RECORD"] = 1
+        assertFalse(port.disconnect(checked))
+        assertTrue(port.link() is Link.Connected)
+        assertTrue(port.pending("get") > 0)
+        assertEquals(OLD, port.read())
+    }
+
+    @Test
+    fun aPendingEditCanLeaveWithItsReadBackCopy() = runBlocking {
+        linked()
+        put(RECORD, OLD)
+        port.pending("set")
+        val checked = checkNotNull(port.copyDown { true })
+        assertTrue(port.disconnect(checked))
+        assertEquals(OLD, port.read())
+        assertEquals(0, port.pending("get"))
+        assertEquals(Kept.YES, port.connect("dropbox", "another", true) { true })
     }
 
     @Test

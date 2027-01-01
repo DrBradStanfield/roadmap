@@ -7,7 +7,7 @@ import XCTest
 final class EraseMachineTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Check the replay rule against each changed row before updating this pin.
-    static let tableSHA256 = "bd75e3027bd77854eb88365333e19ade9843ed69825a9b78d088fa43d5ab5c60"
+    static let tableSHA256 = "091faf2ddce6c541db0c0c55c39cd1a0ecadfe2b83f3a4a9b86d7c7a90007339"
     private let tableCases = 315
     private let replayedCases = 75
     private static let replayed: Set<String> = ["own-start", "own-end", "own-failed"]

@@ -77,31 +77,30 @@ export function useRecordApply(args: {
     const erase = getEraseIdentity(); // read with the record, in one turn
     const result = await reloadValues();
     // If the erase changed during the read, show neither the record nor its erase.
-    if (getEraseIdentity() !== erase) return;
-    if (result) {
-      // A first-time field carried through a re-read could overwrite another writer's value.
-      // An erase from another device must clear this device's drafts.
-      const box = document.activeElement?.closest<HTMLElement>('[data-field]');
-      const typing = LONGITUDINAL_FIELDS.find(field => field === box?.dataset.field);
-      const sameRecord = erase === machine.getSnapshot().shown;
-      // A re-read would undo an unsaved unit switch.
-      const switched = units.pending();
-      // Keep the read from `settled` to here free of async waits.
-      // A valid value typed during one would be replaced below.
-      showRecord(result, prev => {
-        if (!sameRecord) return result.inputs;
-        const next: Partial<HealthInputs> = typing && prev[typing] !== undefined
-          ? { ...result.inputs, [typing]: prev[typing] }
-          : { ...result.inputs };
-        if (switched) next.unitSystem = switched;
-        for (const [field, value] of Object.entries(prev)) {
-          if (inputRangeFault(field, value) || WAITING.includes(field)) (next as Record<string, unknown>)[field] = value;
-        }
-        return next;
-      }, sameRecord ? units.offered : units.shown); // another erase's units show at once, never held
-    }
+    if (getEraseIdentity() !== erase || !result) return 'dropped';
+    // A first-time field carried through a re-read could overwrite another writer's value.
+    // An erase from another device must clear this device's drafts.
+    const box = document.activeElement?.closest<HTMLElement>('[data-field]');
+    const typing = LONGITUDINAL_FIELDS.find(field => field === box?.dataset.field);
+    const sameRecord = erase === machine.getSnapshot().shown;
+    // A re-read would undo an unsaved unit switch.
+    const switched = units.pending();
+    // Keep the read from `settled` to here free of async waits.
+    // A valid value typed during one would be replaced below.
+    showRecord(result, prev => {
+      if (!sameRecord) return result.inputs;
+      const next: Partial<HealthInputs> = typing && prev[typing] !== undefined
+        ? { ...result.inputs, [typing]: prev[typing] }
+        : { ...result.inputs };
+      if (switched) next.unitSystem = switched;
+      for (const [field, value] of Object.entries(prev)) {
+        if (inputRangeFault(field, value) || WAITING.includes(field)) (next as Record<string, unknown>)[field] = value;
+      }
+      return next;
+    }, sameRecord ? units.offered : units.shown); // another erase's units show at once, never held
     // A chat banner left standing could write pre-erase values into the erased record.
     machine.dispatch({ type: 'read', identity: erase });
+    return 'shown';
   }, [showRecord]);
 
   const [relay] = useState(() => createRemoteChangeRelay((remote: boolean, counts = remote) => {
@@ -134,15 +133,21 @@ export function useRecordApply(args: {
     // Replacing the form mid-edit would lose keystrokes.
     if (policy.relay === 'arrive') return relay.arrived(form());
     if (policy.spends) later().clearAnswered(true); // A refusal spends a waiting landing.
-    return relay.reread();
+    return relay.reread().then(() => {});
   }, [relay, form]);
 
   const ownSave = useCallback(async () => { await signal('own-save'); }, [signal]);
 
   // Only the latest read can fail the heard erase.
-  const shows = useCallback((id: number) => {
-    latest.current.later().clearAnswered();
-    relay.shows().catch((error: unknown) => { reportReadFailure(error); latest.current.erase.dispatch({ type: 'read-failed', id }); });
+  const shows = useCallback(async (id: number) => {
+    const { later, erase } = latest.current;
+    try {
+      later().clearAnswered();
+      if (await relay.shows() === 'shown') return;
+    } catch (error) {
+      reportReadFailure(error);
+    }
+    erase.dispatch({ type: 'read-failed', id });
   }, [relay]);
 
   // Call after queuing the form in the same turn so saves never commit before it.

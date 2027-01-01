@@ -1,6 +1,9 @@
 package com.drstanfield.healthroadmap
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
@@ -23,6 +26,9 @@ import com.drstanfield.healthroadmap.health.transition
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.erasures
+import com.drstanfield.healthroadmap.ui.SyncEvent
+import com.drstanfield.healthroadmap.ui.SyncSheet
+import com.drstanfield.healthroadmap.ui.transition
 import com.drstanfield.healthroadmap.record.recordDeleted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +39,17 @@ import kotlinx.coroutines.launch
 private lateinit var sharing: ChatConsent
 
 class RecordModel(application: Application, internal val store: RecordStore) : ViewModel() {
+    internal var sheet by mutableStateOf<SyncSheet>(SyncSheet.Closed)
+        private set
+
+    internal fun sync(event: SyncEvent) {
+        val before = sheet
+        sheet = transition(before, event)
+        if (before != SyncSheet.Disconnecting && sheet == SyncSheet.Disconnecting) {
+            viewModelScope.launch { sync(SyncEvent.Answer(store.disconnect((before as? SyncSheet.Question)?.prompt))) }
+        }
+    }
+
     internal val export = RecordExport(application)
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
@@ -42,6 +59,8 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         sharing
     }
     internal val chat by lazy { ChatModel(viewModelScope, store, store.chatLine(application)) }
+    internal val uploads = if (BuildConfig.UPLOADS_ENABLED && store.reminders != null)
+        com.drstanfield.healthroadmap.upload.UploadEntry(application, store, viewModelScope, shared) else null
     val tints: RowTints = RowTints.read(shared)
     val words: QuestionWords = QuestionWords.read(shared)
 

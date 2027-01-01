@@ -38,7 +38,7 @@ sealed interface SignInState {
 
     data class Exchanging(val attempt: Int) : SignInState
 
-    class Done(val signedIn: SignedIn) : SignInState
+    class Done(val signedIn: SignedIn, val key: Long = 0) : SignInState
 
     data class Failed(val why: SignInFailure) : SignInState
 }
@@ -84,12 +84,12 @@ internal class DropboxSignIn(
 
     /** Never a data class: its text would print the secrets. */
     @Serializable
-    private class Attempt(val pkce: Pkce, val startedAt: Long)
+    private class Attempt(val pkce: Pkce, val startedAt: Long, val key: Long)
 
     /** The address to open, or null when the attempt could not be kept. */
-    suspend fun begin(): String? = locked {
+    suspend fun begin(key: Long = 0): String? = locked {
         val pkce = Pkce.random()
-        if (sealed.keep(SyncFile.ATTEMPT, Json.encodeToString(Attempt(pkce, now())))) {
+        if (sealed.keep(SyncFile.ATTEMPT, Json.encodeToString(Attempt(pkce, now(), key)))) {
             send(Began)
             DropboxWeb.signInAddress(pkce)
         } else {
@@ -97,6 +97,8 @@ internal class DropboxSignIn(
             null
         }
     }
+
+    suspend fun notKept() = locked { send(NotBegun) }
 
     suspend fun leave(): Boolean = locked {
         sealed.drop(SyncFile.ATTEMPT).also { send(Left) }
@@ -118,7 +120,7 @@ internal class DropboxSignIn(
             answer["error"] == "access_denied" -> end(id, SignInFailure.DECLINED)
             code.isEmpty() -> end(id, SignInFailure.REFUSED)
             else -> scope.launch {
-                val result = exchange(code, attempt.pkce.verifier)
+                val result = exchange(code, attempt)
                 locked { send(Ended(id, result)) }
             }
         }
@@ -127,12 +129,12 @@ internal class DropboxSignIn(
 
     private fun end(id: Int, why: SignInFailure) = send(Ended(id, SignInState.Failed(why)))
 
-    private suspend fun exchange(code: String, verifier: String): SignInState = when (val granted = DropboxWeb.exchange(http, code, verifier)) {
+    private suspend fun exchange(code: String, attempt: Attempt): SignInState = when (val granted = DropboxWeb.exchange(http, code, attempt.pkce.verifier)) {
         is Granted.Tokens -> granted.reply.run {
             when {
                 refresh == null -> SignInState.Failed(SignInFailure.REFUSED)
                 account == null -> SignInState.Failed(SignInFailure.NO_ACCOUNT)
-                else -> SignInState.Done(SignedIn(account, SavedTokens(access, refresh, tokens.expiry(this))))
+                else -> SignInState.Done(SignedIn(account, SavedTokens(access, refresh, tokens.expiry(this))), attempt.key)
             }
         }
         Granted.NoAnswer -> SignInState.Failed(SignInFailure.NO_ANSWER)
