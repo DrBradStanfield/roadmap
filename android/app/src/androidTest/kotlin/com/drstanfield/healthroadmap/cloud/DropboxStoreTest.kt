@@ -511,6 +511,29 @@ class DropboxStoreTest {
         assertEquals("show", inbox.view?.line?.command)
     }
 
+    @Test fun offNeverWaitsForAnEnding() = runBlocking {
+        inboxFolder()
+        val phone = Phone(screens = true, inbox = InboxReader { _, _, _, _ ->
+            letterRead().inboxAnswer(UploadFiles.Pages(1, false))
+        })
+        phone.status("onPhone")
+        phone.launch("""
+            ;(() => {
+              const run = HealthEngine.inboxRunJson;
+              HealthEngine.inboxRunJson = request => JSON.parse(request).kind === 'reviewed'
+                ? new Promise(() => {}) : run(request);
+            })();
+        """)
+        phone.connect()
+        val inbox = phone.idleInbox()
+        inbox.run("enable").join()
+        val page = inbox.reviewPage()
+        page.ready()
+        inbox.finish(page, Inbox.Ending.closed)
+        withTimeout(30_000) { inbox.run("off").join() }
+        assertEquals(false, inbox.view?.settings?.checked)
+    }
+
     @Test fun closeThenDeclineWithoutReadingAgain() = runBlocking {
         var reads = 0
         val phone = screens { reads++ }

@@ -9,6 +9,7 @@ import java.io.File
 import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,6 +29,15 @@ class SharedRulesTest {
     private class Source(val url: String, val link: Boolean)
 
     private fun fixture(name: String) = checkNotNull(javaClass.getResource("/$name")).readText()
+
+    /** An iPhone file, with each shared word it asks for in place of the key. */
+    private fun iPhone(name: String): String {
+        val words = json.parseToJsonElement(fixture("phone-words.json")).jsonObject
+        return Regex("""\b(?:phoneWords|words)\.(\w+)\.(\w+)""").replace(File("../../ios/HealthRoadmap/$name").readText()) {
+            val (group, key) = it.destructured
+            words.getValue(group).jsonObject.getValue(key).toString()
+        }
+    }
 
     private fun source(name: String) = File("../../packages/health-core/src/$name").readText()
 
@@ -56,14 +66,14 @@ class SharedRulesTest {
 
     @Test
     fun theWordsForAnErasedChatSuggestionAreTheIPhones() =
-        assertTrue(File("../../ios/HealthRoadmap/MyData/RecordStore+Chat.swift").readText().contains("\"${SharedWords.CHAT_ERASED}\""))
+        assertTrue(iPhone("MyData/RecordStore+Chat.swift").contains("\"${SharedWords.CHAT_ERASED}\""))
 
     @Test
     fun theWordsForARecordThatChangedAreTheEngines() = assertTrue(File("../../ios/engine/blood-pressure.ts").readText().contains("CHANGED = '${SharedWords.CHANGED}'"))
 
     @Test
     fun theWordsForARecordThatWillNotOpenAreTheIPhones() {
-        val phone = File("../../ios/HealthRoadmap/MyData/RecordFile.swift").readText()
+        val phone = iPhone("MyData/RecordFile.swift")
         assertTrue(phone.contains("refused ? \"${SharedWords.NOT_OPENED}\" : \"${SharedWords.DID_NOT_LOAD}\""))
         assertTrue(phone.contains("\"${SharedWords.NOT_OPENED_DETAIL} \\(reason)\""))
         assertTrue(phone.replace(" \\(reason)", "").contains("\"${SharedWords.DID_NOT_LOAD_DETAIL}\""))
@@ -74,7 +84,7 @@ class SharedRulesTest {
 
     @Test
     fun theWordsOfTheWelcomeAndAboutYouAreTheIPhones() {
-        fun phone(name: String) = File("../../ios/HealthRoadmap/$name").readText()
+        fun phone(name: String) = iPhone(name)
         val welcome = phone("App/WelcomeView.swift")
         val story = QuestionWords.read(fixture("shared-constants.json")).welcomeWords
         assertTrue(welcome.contains("Text(\"${story.title}\")"))
@@ -94,11 +104,11 @@ class SharedRulesTest {
 
     @Test
     fun theWordsOfATestsPageAreTheIPhones() {
-        fun phone(vararg names: String) = names.joinToString("\n") { File("../../ios/HealthRoadmap/MyData/$it.swift").readText() }
+        fun phone(vararg names: String) = names.joinToString("\n") { iPhone("MyData/$it.swift") }
         val page = phone("MetricDetailView", "HistoryRow", "ValueRow", "SheetSave")
         val words = ValueWords.run { listOf(ADD, ADD_SPOKEN, ADD_DATA, NO_DATA, ADD_FIRST, UNIT, METRIC, US, HOW_TO_CORRECT, HOW_TO_REMOVE, MISTAKE, NOT_USED, IN_USE, CORRECTED, NOT_SAVED) }
         for (word in words) assertTrue(word, page.contains("\"$word\""))
-        assertTrue(File("../../ios/HealthRoadmap/App/MessageAlert.swift").readText().contains("Button(\"${ValueWords.OK}\""))
+        assertTrue(iPhone("App/MessageAlert.swift").contains("Button(\"${ValueWords.OK}\""))
     }
 
     @Test
@@ -114,7 +124,7 @@ class SharedRulesTest {
     /** The Swift's own literals, light and dark. */
     @Test
     fun theTrendAndChartColoursAreTheIPhones() {
-        val swift = File("../../ios/HealthRoadmap/MyData/MetricChart.swift").readText()
+        val swift = iPhone("MyData/MetricChart.swift")
         fun drawn(key: String) = Regex("Color\\(light: 0x(\\w{6}), dark: 0x(\\w{6})\\)").findAll(swift.lines().first { key in it }).map { it.groupValues.drop(1).map { hex -> "#$hex" } }.toList()
         val tints = RowTints.read(fixture("shared-constants.json"))
         fun row(metric: String, series: String? = null) = json.decodeFromString<MyDataRow>("""{"metric":"$metric","label":"","unit":""}""").copy(series = series)
