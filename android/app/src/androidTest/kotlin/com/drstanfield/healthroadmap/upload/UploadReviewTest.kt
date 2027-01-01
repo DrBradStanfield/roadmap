@@ -14,6 +14,8 @@ import com.drstanfield.healthroadmap.ui.InboxSection
 import com.drstanfield.healthroadmap.ui.LocalSync
 import com.drstanfield.healthroadmap.ui.SyncControls
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import com.drstanfield.healthroadmap.engine.appText
 import kotlinx.serialization.json.*
 import androidx.compose.ui.platform.LocalDensity
@@ -193,6 +195,23 @@ class UploadReviewTest {
         } finally {
             camera.leave()
         }
+    }
+
+    @Test fun sourceDetailsUS83AC67() {
+        val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
+        fun word(key: String) = words.getValue(key).jsonPrimitive.content
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                Column(Modifier.verticalScroll(rememberScrollState())) { UploadSources(::word, {}, {}, {}, {}) }
+            }
+        }
+        val picture = stage.onNodeWithTag("explanation", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(emptyList<Any>(), picture.children)
+        assertEquals(false, SemanticsProperties.Text in picture.config)
+        assertEquals(false, SemanticsProperties.ContentDescription in picture.config)
+        assertEquals(false, SemanticsActions.OnClick in picture.config)
+        for (key in listOf("aboutUpload", "filesDetail", "photosDetail", "scanDetail"))
+            stage.onNodeWithText(word(key)).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun menuWithdrawsAtSources() {

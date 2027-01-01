@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.upload
 
+import com.drstanfield.healthroadmap.ui.UploadExplanation
 import com.drstanfield.healthroadmap.ui.pageWords
 import com.drstanfield.healthroadmap.ui.spokenAction
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,11 +81,11 @@ private fun Visit(entry: UploadEntry, door: Door) {
                     }
                     door == Door.Sources -> {
                         entry.inbox?.view?.picker?.let { Text(it) }
-                        Text(entry.word("sources"), style = MaterialTheme.typography.titleLarge)
-                        Button({ entry.pick { files.launch(UploadPicks.types(it.cache.rules)) } }) { Text(entry.word("files")) }
-                        Button({ entry.pick { folder.launch(null) } }) { Text(entry.word("folder")) }
-                        Button({ entry.pick { photos.launch(UploadPicks.images) } }) { Text(entry.word("photos")) }
-                        Button({ entry.camera(camera) }) { Text(entry.word("scan")) }
+                        UploadSources(entry::word,
+                            { entry.pick { files.launch(UploadPicks.types(it.cache.rules)) } },
+                            { entry.pick { folder.launch(null) } },
+                            { entry.pick { photos.launch(UploadPicks.images) } },
+                            { entry.camera(camera) })
                     }
                     door is Door.Pages -> {
                         Text(entry.word("pageCount").replace("{count}", door.pages.size.toString()))
@@ -103,6 +104,22 @@ private fun Visit(entry: UploadEntry, door: Door) {
                     }
                     else -> CircularProgressIndicator()
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun UploadSources(word: (String) -> String, files: () -> Unit, folder: () -> Unit, photos: () -> Unit, scan: () -> Unit) {
+    UploadExplanation(word("reportCaption"), word("recordCaption"), listOf(word("chip1"), word("chip2"), word("chip3")))
+    Text(word("aboutUpload"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(word("sources"), style = MaterialTheme.typography.titleLarge)
+    for ((key, pick) in listOf("files" to files, "folder" to folder, "photos" to photos, "scan" to scan)) {
+        TextButton(pick, Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(word(key), style = MaterialTheme.typography.titleMedium)
+                if (key != "folder") Text(word(key + "Detail"), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

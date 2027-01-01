@@ -93,11 +93,13 @@ export const PAGE_WORDS = {
 
 export const ORIGINAL_WORDS = {
   open: 'View original file',
+  share: 'Share',
   offline: 'Your cloud storage could not be reached. Check your connection, then try again.',
   signIn: 'Your cloud storage needs you to sign in again. Sign in from Sync, then try again.',
   opening: 'Your record is still opening from your cloud storage. Try again in a moment.',
   missing: "This document's original is no longer in your cloud storage.",
   absent: 'The original file could not be found on this phone.',
-  noViewer: 'No app on this phone can open this type of file.',
+  kind: 'This kind of file cannot be shown on this phone. Open it from your cloud storage.',
+  page: 'Page {page} of {count}',
   failed: 'Could not open the original file. Try again.',
 };
