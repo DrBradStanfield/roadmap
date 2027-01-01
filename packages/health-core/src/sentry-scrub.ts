@@ -129,10 +129,10 @@ export function finalPasses(scrubbed: unknown, maxDepth = 10, currentDepth = 0):
 
 // A random SDK ID can contain a lab name and digits ("e2123").
 // Restore only IDs in the exact shape the SDK takes.
-const ID_SHAPE: Record<string, RegExp> = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
+const ID_SHAPE = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-export function keepIds(raw: unknown, out: unknown, keys: string[]): void {
+export function keepIds(raw: unknown, out: unknown, keys: (keyof typeof ID_SHAPE)[]): void {
   if (!isObject(raw) || !isObject(out)) return;
   for (const key of keys) {
     const id = raw[key];

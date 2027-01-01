@@ -93,6 +93,7 @@ export function pieces(blocks: readonly LibraryBlock[]): ReadingPiece[] {
   const out: ReadingPiece[] = [];
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
+    if (!block) throw new Error('Expected a reading block');
     const next = blocks[i + 1];
     if (isLead(block) && (next?.kind === 'bullets' || next?.kind === 'steps')) {
       out.push(listPiece(block.text, next));

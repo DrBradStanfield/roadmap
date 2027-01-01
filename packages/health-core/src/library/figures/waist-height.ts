@@ -30,6 +30,7 @@ function waistEdge(offset: number): Point[] {
   });
 }
 const [start, ...edge] = waistEdge(-0.012);
+if (!start) throw new Error('Waist edge needs a starting point');
 const phases = { rise: { from: 0.55, to: 0.9 } };
 const tickGap = 0.022, tabClearance = 0.016;
 const rise = (x: number, dy = 0) => across<Point>('rise', finePoint([x, ground + dy]), finePoint([x, half + dy]));

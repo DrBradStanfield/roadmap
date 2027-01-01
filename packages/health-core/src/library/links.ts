@@ -52,7 +52,9 @@ export function guideLink(place: string, key: string): { id: LibraryPageId; titl
   if (!has(GUIDE_BESIDE, place)) return null;
   const at = GUIDE_BESIDE[place as keyof typeof GUIDE_BESIDE];
   if (!has(at, key)) return null;
-  const { id, label } = at[key];
+  const guide = at[key];
+  if (!guide) throw new Error('Expected a guide for the listed key');
+  const { id, label } = guide;
   const { title } = libraryLinks[id];
   return { id, title, label: label ?? title };
 }

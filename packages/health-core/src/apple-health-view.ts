@@ -39,14 +39,14 @@ function reading({ key, unit, grouped }: Measure, entry: Days[string], day: stri
 
 export function appleHealthCards(days: Days, bands: Vo2MaxBandsRow | null, now: Date): AppleHealthCard[] {
   const today = localDay(now);
-  const dates = Object.keys(days).sort().reverse();
-  const updated = dates.reduce((last, day) =>
-    !last || stampInstant(days[day].at) > stampInstant(last) ? days[day].at : last, '');
+  const dates = Object.entries(days).sort(([a], [b]) => a < b ? 1 : a > b ? -1 : 0);
+  const updated = dates.reduce((last, [, { at }]) =>
+    !last || stampInstant(at) > stampInstant(last) ? at : last, '');
   return measures.flatMap(measure => {
     const rows: Row[] = [];
-    for (const day of dates) {
+    for (const [day, data] of dates) {
       if (measure.key === 'sleep' && day > today) continue;
-      const row = reading(measure, days[day], day);
+      const row = reading(measure, data, day);
       if (row) rows.push(row);
     }
     const latest = rows[0];
