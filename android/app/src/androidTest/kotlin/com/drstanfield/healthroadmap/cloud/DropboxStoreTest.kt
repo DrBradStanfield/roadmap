@@ -87,6 +87,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -214,7 +215,11 @@ class DropboxStoreTest {
             stage.reply = { said(400) }
         }
 
-        suspend fun status(expected: String) = withTimeout(30_000) { store.syncStatus.first { it.status == expected } }
+        suspend fun status(expected: String): CloudStep.Status {
+            var last: CloudStep.Status? = null
+            return withTimeoutOrNull(30_000) { store.syncStatus.first { last = it; it.status == expected } }
+                ?: throw AssertionError("waited for $expected, stayed at ${last?.status} ${last?.problem}")
+        }
 
         suspend fun problem(kind: String) {
             assertEquals(kind, status("problem").problem!!.jsonObject.getValue("kind").jsonPrimitive.content)
@@ -711,6 +716,12 @@ class DropboxStoreTest {
         withTimeout(30_000) { page.door.runner.state.first { it == Upload.Closed } }
         page.door.runner.save(shown)
         assertNull(inbox.review)
+        // The review closes before the clean-up ends. Nothing may write the list again after it.
+        withTimeout(30_000) { while (phone.box.file.counted()?.epoch != 1L) delay(10) }
+        assertNull(phone.box.file.inbox.load())
+        phone.store.syncNow()
+        phone.idleInbox()
+        delay(500)
         assertNull(phone.box.file.inbox.load())
     }
 
