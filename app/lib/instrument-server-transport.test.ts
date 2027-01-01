@@ -31,7 +31,7 @@ const CLIENT_IP = '203.0.113.99';
 const SET_COOKIE = 'SETCOOKIE_SENTINEL_5e7d';
 const ROOT_PATH = 'ROOTPATH_SENTINEL_1f9a';
 const ROOT_QUERY = 'ROOTQUERY_SENTINEL_7e2b';
-type Item = [{ type: string }, Record<string, any>];
+type Item = [{ type: string }, Sentry.Event];
 type Envelope = [unknown, Item[]];
 const envelopes: Envelope[] = [];
 // Events that still held a request body BEFORE beforeSend* ran: pins the
@@ -41,8 +41,8 @@ let server: http.Server;
 let base: string;
 
 const items = () => envelopes.flatMap(([, list]) => list);
-const op = (p: Record<string, any>) => p.contexts?.trace?.op;
-const isServer = (name: string) => ([h, p]: Item) => h.type === 'transaction' && op(p) === 'http.server' && p.transaction.startsWith(name);
+const op = (p: Sentry.Event) => p.contexts?.trace?.op;
+const isServer = (name: string) => ([h, p]: Item) => h.type === 'transaction' && op(p) === 'http.server' && p.transaction!.startsWith(name);
 const isOutgoingRoot = ([h, p]: Item) => h.type === 'transaction' && op(p) === 'http.client';
 const isError = ([h]: Item) => h.type === 'event';
 
@@ -84,7 +84,7 @@ beforeAll(async () => {
     // transaction path is exercised on every run.
     tracesSampleRate: 1,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope as unknown as Envelope); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope as Envelope); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });
@@ -174,7 +174,7 @@ describe('US-09 AC7: server Sentry envelopes carry no request body, credentials 
     expectClean([CODE, STATE, FETCH_QUERY]);
     const [, callback] = items().find(isServer('GET /mcp/callback'))!;
     expect(JSON.stringify(callback)).not.toContain(FETCH_PATH);
-    const fetchSpan = callback.spans.find((s: { op?: string }) => s.op === 'http.client');
+    const fetchSpan = callback.spans!.find((s) => s.op === 'http.client')!;
     expect(fetchSpan.description).toBe(`GET ${base}`);
   });
 

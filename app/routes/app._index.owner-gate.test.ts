@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), stats: vi.fn() }));
 vi.mock('../shopify.server', () => ({ authenticate: { admin: mocks.auth } }));
 vi.mock('../lib/supabase.server', () => ({ getDashboardStats: mocks.stats }));
+import type { DashboardStats } from '../lib/supabase-dashboard.server';
 import { loader } from './app._index';
 
 const OWNER = 'dummy-owner.myshopify.com';
@@ -19,7 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   saved = process.env.ADMIN_SHOP_DOMAIN;
   process.env.ADMIN_SHOP_DOMAIN = OWNER;
-  mocks.stats.mockResolvedValue({ activeTest: { name: 'dummy experiment' } });
+  mocks.stats.mockResolvedValue({ ab: { activeTestName: 'dummy experiment', impressions: 0, conversions: 0 } } satisfies Pick<DashboardStats, 'ab'>);
   mocks.auth.mockResolvedValue({ session: { shop: OTHER } });
 });
 afterEach(() => { process.env.ADMIN_SHOP_DOMAIN = saved; });
@@ -34,14 +35,14 @@ describe('US-09 AC12: the /app dashboard is owner-gated like /app/ab-testing', (
 
   it('control: the named owner still sees the stats', async () => {
     mocks.auth.mockResolvedValue({ session: { shop: OWNER } });
-    const loaded: any = await load();
-    expect(loaded.data.stats.activeTest.name).toBe('dummy experiment');
+    const loaded = await load();
+    expect(loaded.data.stats!.ab.activeTestName).toBe('dummy experiment');
   });
 
   it('control: unset ADMIN_SHOP_DOMAIN leaves the gate open, as AC12 states', async () => {
     delete process.env.ADMIN_SHOP_DOMAIN;
-    const loaded: any = await load();
-    expect(loaded.data.stats.activeTest.name).toBe('dummy experiment');
+    const loaded = await load();
+    expect(loaded.data.stats!.ab.activeTestName).toBe('dummy experiment');
   });
 
   it('control: a Shopify authentication failure still answers 401', async () => {
