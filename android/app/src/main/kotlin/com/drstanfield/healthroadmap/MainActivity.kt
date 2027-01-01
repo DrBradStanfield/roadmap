@@ -31,13 +31,7 @@ import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
-<<<<<<< ours
-||||||| base
-import com.drstanfield.healthroadmap.record.Erase
-=======
 import com.drstanfield.healthroadmap.screenings.Screenings
-import com.drstanfield.healthroadmap.record.Erase
->>>>>>> theirs
 import com.drstanfield.healthroadmap.reminders.OPEN_HEALTH
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
 import com.drstanfield.healthroadmap.supplements.Supplements
@@ -135,64 +129,32 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
     ShareRecord(model)
-<<<<<<< ours
-    val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
-        RoadmapApp(
-            state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-            ScreeningControls(screenings.state, model.words, screenings::send),
-            SupplementControls(supplements.state, model.words, supplements),
-            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, registry,
-            aboutYou = { health ->
-                AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                    model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-                }
-            },
-            dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-            cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
-        ) { model.send(HealthEvent.Back) }
-        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
-    }
-    if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
-        ChatTabs(model.chat, model.consent, kept, health)
-    } else health(kept)
-||||||| base
-    RoadmapApp(
-        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-        ScreeningControls(screenings.state, model.words, screenings::send),
-        SupplementControls(supplements.state, model.words, supplements),
-        MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-        aboutYou = { health ->
-            AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-            }
-        },
-        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
-    ) { model.send(HealthEvent.Back) }
-    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
-=======
     val tour by model.store.tour.collectAsState()
     val clear = state.pages.isEmpty() && firstRun.state == FirstRun.Done && erase == Erase.Idle &&
         aboutYou.state is AboutYou.Showing && values.state is Values.Idle && medicines.state == Medicines.Idle &&
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
-    CompositionLocalProvider(LocalTour provides controls) {
-        RoadmapApp(
-            state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-            ScreeningControls(screenings.state, model.words, screenings::send),
-            SupplementControls(supplements.state, model.words, supplements),
-            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-            aboutYou = { health ->
-                AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                    model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-                }
-            },
-            dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-            cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
-        ) { model.send(HealthEvent.Back) }
+    val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
+        CompositionLocalProvider(LocalTour provides controls) {
+            RoadmapApp(
+                state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+                ScreeningControls(screenings.state, model.words, screenings::send),
+                SupplementControls(supplements.state, model.words, supplements),
+                MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, registry,
+                aboutYou = { health ->
+                    AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
+                        model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
+                    }
+                },
+                dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
+                cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
+            ) { model.send(HealthEvent.Back) }
+        }
+        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
-    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
->>>>>>> theirs
+    if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
+        ChatTabs(model.chat, model.consent, kept, health)
+    } else health(kept)
 }
 
 internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
