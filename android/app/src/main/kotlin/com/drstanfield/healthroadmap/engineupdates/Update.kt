@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.engineupdates
 
 import com.drstanfield.healthroadmap.BuildConfig
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,12 +20,16 @@ internal sealed interface Update {
     sealed interface Waiting : Update
     data object Pending : Waiting
     data class Requested(val until: Long) : Waiting
-    data object Frozen : Update
+    sealed interface Cover : Update
+    data object Frozen : Cover
+    class Restarting(val waiting: Waiting) : Cover {
+        val drawn = CompletableDeferred<Unit>()
+    }
     data object Retired : Update
 
     enum class Action { Check, Pull, Found, Freeze, Retire, Finish, Tick }
 
-    fun transition(action: Action, now: Long): Update = when (action) {
+    fun transition(action: Action, now: Long, cover: Cover = Frozen): Update = when (action) {
         Action.Check -> if (this == Idle || this is Waiting) Checking else this
         Action.Pull -> if (this == Idle || this is Waiting) Pulling(now + BuildConfig.UPDATE_PULL_MILLIS) else this
         Action.Found -> when (this) {
@@ -33,7 +38,7 @@ internal sealed interface Update {
             else -> this
         }
         Action.Tick -> if (this is Requested && now >= until) Pending else this
-        Action.Freeze -> if (this is Waiting) Frozen else this
+        Action.Freeze -> if (this is Waiting) cover else this
         Action.Retire -> if (this == Frozen) Retired else this
         Action.Finish -> Idle
     }
@@ -52,7 +57,8 @@ internal class UpdateLoop(
         if (state.value == Update.Idle || state.value is Update.Waiting) pulls.trySend(clock())
     }
 
-    fun send(action: Update.Action, now: Long = clock()) = held.update { it.transition(action, now) }
+    fun send(action: Update.Action, now: Long = clock(), cover: Update.Cover = Update.Frozen) =
+        held.update { it.transition(action, now, cover) }
 
     suspend fun run(
         newer: suspend () -> Boolean,

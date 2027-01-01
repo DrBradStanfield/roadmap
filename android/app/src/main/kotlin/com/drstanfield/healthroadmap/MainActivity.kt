@@ -12,6 +12,12 @@ import com.drstanfield.healthroadmap.upload.LocalUploads
 import com.drstanfield.healthroadmap.upload.UploadSheet
 import com.drstanfield.healthroadmap.ui.restoreConsent
 import com.drstanfield.healthroadmap.ui.saveConsent
+import android.content.ComponentName
+import android.os.Process
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import kotlinx.coroutines.Job
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -191,7 +197,7 @@ open class MainActivity : ComponentActivity() {
             windows.add(this)
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    withContext(Dispatchers.IO) { model.store.foreground(this@MainActivity::quiet) }
+                    withContext(Dispatchers.IO) { model.store.foreground(this@MainActivity::restart, this@MainActivity::quiet) }
                 }
             }
         }
@@ -216,6 +222,13 @@ open class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun restart(job: Job) {
+        if (lifecycle.currentState != Lifecycle.State.RESUMED || !hasWindowFocus()) return
+        if (windows.singleOrNull() !== this || !job.isActive) return
+        startActivity(Intent.makeRestartActivityTask(ComponentName(this, MainActivity::class.java)))
+        Process.killProcess(Process.myPid())
+    }
+
     private fun quiet(store: SwapFacts): Boolean {
         if (windows.singleOrNull() !== this) return false
         val screen = model.state.value as? HealthState.Shown ?: return false
@@ -232,7 +245,8 @@ open class MainActivity : ComponentActivity() {
             chat = if (BuildConfig.CHAT_ENABLED) model.chat.state.value else null,
             consent = if (BuildConfig.CHAT_ENABLED) model.consent.state.value else null,
         )
-        return listWatch.quiet(model.store.updater?.state?.value ?: return false, work)
+        val mode = model.store.updater?.state?.value ?: return false
+        return listWatch.quiet((mode as? Update.Restarting)?.waiting ?: mode, work)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -346,6 +360,13 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 InboxSheets(it, home && state is HealthState.Shown && (quiet || settings && ready), settings)
             }
         }
+    }
+    if (mode is Update.Restarting) {
+        val view = LocalView.current
+        Surface(Modifier.drawWithContent {
+            drawContent()
+            view.post { mode.drawn.complete(Unit) }
+        }) { Waiting() }
     }
 }
 

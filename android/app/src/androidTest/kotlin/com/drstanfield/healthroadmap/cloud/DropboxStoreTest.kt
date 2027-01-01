@@ -40,6 +40,7 @@ import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engineupdates.Swap
 import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.healthconnect.FakeLiveReader
 import com.drstanfield.healthroadmap.healthconnect.LiveAccess
@@ -1029,9 +1030,9 @@ class DropboxStoreTest {
             val page = Door.Review(runner)
             val stop = Door.Withdrawing()
             // US-83 AC12
-            assertTrue(SwapFacts(door = Door.Outside).quiet())
+            assertEquals(Swap.InPlace, SwapFacts(door = Door.Outside).decision())
             for (door in listOf(busy, pick, page, stop, Door.StillSharing, Door.Consent, Door.Sources, Door.Failed)) {
-                assertFalse(SwapFacts(door = door).quiet())
+                assertEquals(Swap.Wait, SwapFacts(door = door).decision())
             }
             for ((from, next, expected) in listOf(
                 Triple(busy, pick, pick), Triple(pick, busy, busy), Triple(pick, Door.Failed, Door.Failed),

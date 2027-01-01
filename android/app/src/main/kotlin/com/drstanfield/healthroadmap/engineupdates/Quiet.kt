@@ -28,6 +28,12 @@ internal sealed interface ListMotion {
     }
 }
 
+internal sealed interface Swap {
+    data object Wait : Swap
+    data object InPlace : Swap
+    data object Restart : Swap
+}
+
 internal data class SwapFacts(
     val door: Door = Door.Outside,
     val chat: ChatState? = null,
@@ -39,14 +45,25 @@ internal data class SwapFacts(
     val pages: List<Page> = emptyList(),
     val erase: Erase = Erase.Idle,
     val linked: Boolean = false,
+    val status: String? = null,
+    val attempt: Boolean = false,
+    val firstConnect: Boolean = false,
+    val counted: Boolean = false,
     val pending: Boolean = false,
     val checking: Boolean = false,
     val chatErase: Boolean = false,
     val inbox: Boolean = false,
 ) : Unprinted() {
-    fun quiet(): Boolean {
+    fun decision(): Swap {
+        if (!clear()) return Swap.Wait
+        if (!linked && connection?.provider == null && connection?.session == null) return Swap.InPlace
+        if (!linked || connection?.provider == null || connection.session == null) return Swap.Wait
+        if (connection.firstConnect || firstConnect || attempt || !counted || status != "synced") return Swap.Wait
+        return Swap.Restart
+    }
+
+    private fun clear(): Boolean {
         if (inbox || door != Door.Outside || erase != Erase.Idle || checking || pending || chatErase) return false
-        if (linked || connection?.provider != null || connection?.session != null) return false
         if (signIns.any { it != SignInState.None && it !is SignInState.Failed }) return false
         if (originals.any { it == Original.Loading || it is Original.Showing }) return false
         if (live is LiveState.Requesting || pages.isNotEmpty()) return false
@@ -59,7 +76,7 @@ internal data class SwapFacts(
 }
 
 internal data class ListFacts(val motion: ListMotion, val atTop: Boolean, val cards: Set<String>) {
-    fun quiet(update: Update, now: Long, work: SwapFacts = SwapFacts()): Boolean = work.quiet() && when (update) {
+    fun quiet(update: Update, now: Long, work: SwapFacts = SwapFacts()): Boolean = work.decision() != Swap.Wait && when (update) {
         is Update.Requested -> now < update.until && motion is ListMotion.Still
         Update.Pending -> atTop && cards.isEmpty() && motion is ListMotion.Still && now - motion.since >= BuildConfig.UPDATE_QUIET_MILLIS
         else -> false

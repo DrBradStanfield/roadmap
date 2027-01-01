@@ -33,6 +33,7 @@ import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
+import com.drstanfield.healthroadmap.engineupdates.Swap
 import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
@@ -142,7 +143,6 @@ class RecordStore internal constructor(
 
     private lateinit var running: Running
 
-    /** The engine the last swap went back from. Only a later one, or the next launch, tries again. */
     private var refused = 0L
 
     private val scope = CoroutineScope(Dispatchers.IO)
@@ -245,14 +245,14 @@ class RecordStore internal constructor(
         turns.trySend { watched { attempt(work) } }
     }
 
-    internal suspend fun foreground(quiet: (SwapFacts) -> Boolean) {
+    internal suspend fun foreground(restart: (Job) -> Unit, quiet: (SwapFacts) -> Boolean) {
         val loop = updater ?: return
         val boot = attempt { updates()?.foreground() } ?: return
         loop.run(
             newer = { newer(boot) },
             interval = { turn { if (::running.isInitialized) running.host.updateInterval else checkSeconds } },
             swap = { job ->
-                if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) withContext(NonCancellable) { swap(boot, loop, job, quiet) }
+                if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) swap(boot, loop, job, restart, quiet)
             },
         )
     }
@@ -260,34 +260,100 @@ class RecordStore internal constructor(
     internal suspend fun newer(boot: EngineBoot) =
         turn { ::running.isInitialized && attempt { boot.newer(maxOf(running.version, refused)) } != null }
 
-    internal suspend fun swap(boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: (SwapFacts) -> Boolean) = turn {
-        val ready = shown.value as? StoreState.Ready ?: return@turn
-        if (loop.state.value !is Update.Waiting || !ready.confirmed || running.awaitingFrame()) return@turn
-        if (file.firstRunUnderWay()) return@turn
-        val facts = SwapFacts(
+    internal suspend fun swap(
+        boot: EngineBoot, loop: UpdateLoop, job: Job, restart: (Job) -> Unit = {}, quiet: (SwapFacts) -> Boolean,
+    ) {
+        val ready = withContext(NonCancellable) { prepareSwap(boot, loop, job, quiet) } ?: return
+        val cover = loop.state.value as? Update.Restarting ?: return
+        try {
+            cover.drawn.await()
+            turn {
+                if (shown.value !== ready || loop.state.value !== cover || file.restarted() != refused) return@turn
+                if (attempt { boot.newer(running.version) } != refused) return@turn
+                val facts = facts(ready) ?: return@turn
+                if (facts.decision() != Swap.Restart) return@turn
+                withContext(Dispatchers.Main) {
+                    if (job.isActive && clear(facts, quiet)) runCatching { restart(job) }
+                }
+            }
+        } finally {
+            loop.send(Update.Action.Finish)
+        }
+    }
+
+    private suspend fun prepareSwap(
+        boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: (SwapFacts) -> Boolean,
+    ): StoreState.Ready? = turn {
+        val waiting = loop.state.value as? Update.Waiting ?: return@turn null
+        val ready = shown.value as? StoreState.Ready ?: return@turn null
+        val facts = facts(ready) ?: return@turn null
+        when (facts.decision()) {
+            Swap.Wait -> return@turn null
+            Swap.InPlace -> {
+                inPlace(boot, loop, job, ready, facts, quiet)
+                return@turn null
+            }
+            Swap.Restart -> {
+                val version = attempt { boot.newer(maxOf(refused, running.version)) } ?: return@turn null
+                if (!withContext(Dispatchers.Main) { job.isActive && clear(facts, quiet) }) return@turn null
+                refused = version
+                if (!file.markRestart(version)) {
+                    loop.send(Update.Action.Finish)
+                    return@turn null
+                }
+                loop.send(Update.Action.Freeze, cover = Update.Restarting(waiting))
+                ready
+            }
+        }
+    }
+
+    private fun facts(ready: StoreState.Ready): SwapFacts? = file.holding {
+        if (!ready.confirmed || running.awaitingFrame() || file.firstRunUnderWay()) return@holding null
+        val link = file.read(SyncFile.PROVIDER)
+        val linked = link != RecordResult.Absent
+        val session = cloud?.snapshot
+        val status = latestSync
+        val seen = ready.record.seen
+        if (linked) {
+            if (link !is RecordResult.Record || session == null || link.text != session.provider) return@holding null
+            if (session.session != ready.record.session || status?.provider != link.text) return@holding null
+        }
+        SwapFacts(
             inbox = inbox?.occupied == true,
-            connection = cloud?.snapshot,
-            linked = file.read(SyncFile.PROVIDER) != RecordResult.Absent,
+            connection = session,
+            linked = linked,
+            status = status?.answer?.status,
+            counted = linked && runCatching { file.counted() }.getOrNull() == EraseWatch.Counted(seen.epoch, seen.erase),
+            attempt = linked && file.read(SyncFile.ATTEMPT) != RecordResult.Absent,
+            firstConnect = linked && file.read(SyncFile.FIRST_CONNECT) != RecordResult.Absent,
             pending = file.read(SyncFile.PENDING) != RecordResult.Absent,
             checking = file.checking(),
             chatErase = file.chatErasePending(),
         )
-        if (!facts.quiet()) return@turn
+    }
+
+    private fun clear(facts: SwapFacts, quiet: (SwapFacts) -> Boolean): Boolean {
+        val current = facts.copy(
+            inbox = inbox?.occupied == true,
+            erase = eraser.state.value,
+            signIns = signIns?.values.orEmpty().map { it.value },
+            originals = previews.map { it() },
+        )
+        return current.decision() != Swap.Wait && quiet(current)
+    }
+
+    private suspend fun inPlace(
+        boot: EngineBoot, loop: UpdateLoop, job: Job, ready: StoreState.Ready, facts: SwapFacts, quiet: (SwapFacts) -> Boolean,
+    ) {
         val old = running
-        val id = file.deviceId() ?: return@turn
-        if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return@turn
+        val id = file.deviceId() ?: return
+        if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return
         withContext(Dispatchers.Main) {
-            val current = facts.copy(
-                inbox = inbox?.occupied == true,
-                erase = eraser.state.value,
-                signIns = signIns?.values.orEmpty().map { it.value },
-                originals = previews.map { it() },
-            )
-            if (job.isActive && current.quiet() && quiet(current) && old.host.freeze()) {
+            if (job.isActive && clear(facts, quiet) && old.host.freeze()) {
                 loop.send(Update.Action.Freeze)
             }
         }
-        if (loop.state.value != Update.Frozen) return@turn
+        if (loop.state.value != Update.Frozen) return
         old.host.retire()
         loop.send(Update.Action.Retire)
         replaceHost(boot, old, ready.record, id, job)
@@ -762,6 +828,7 @@ class RecordStore internal constructor(
         if (cloud == null && file.read(SyncFile.PROVIDER) != RecordResult.Absent) return send(DID_NOT_LOAD)
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
         val first = if (::running.isInitialized && running.host.active) null else {
+            if (updater != null) refused = maxOf(refused, file.restarted())
             val (selected, drawn) = openedEngine(id) ?: return send(DID_NOT_LOAD)
             running = selected
             if (::engine.isInitialized) engine.replace(running.host) else engine = EngineClient(running.host, id)

@@ -107,6 +107,18 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
     private val tour = File(folder, "tour")
+    private val restart = File(folder, "engine-restart")
+
+    internal fun restarted(): Long = when (val mark = read(restart)) {
+        Absent -> 0L
+        is Record -> mark.text.toLongOrNull() ?: Long.MAX_VALUE
+        else -> Long.MAX_VALUE
+    }
+
+    internal fun markRestart(version: Long) = runCatching {
+        locked { check(put(restart, version.toString()) == Saved) }
+    }.isSuccess
+
     private val firstRun = File(folder, "first-run")
 
     private val chat = File(folder, "chat-history.json")

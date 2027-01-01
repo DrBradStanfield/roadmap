@@ -9,6 +9,14 @@ import com.drstanfield.healthroadmap.chat.StoredChats
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.FakeDropbox
 import com.drstanfield.healthroadmap.cloud.GRANT
+import com.drstanfield.healthroadmap.cloud.SavedTokens
+import com.drstanfield.healthroadmap.record.Original
+import com.drstanfield.healthroadmap.record.Kept
+import com.drstanfield.healthroadmap.record.EraseWatch
+import com.drstanfield.healthroadmap.record.EraseLook
+import com.drstanfield.healthroadmap.record.look
+import com.drstanfield.healthroadmap.record.counted
+import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.cloud.back
 import com.drstanfield.healthroadmap.cloud.said
 import com.drstanfield.healthroadmap.engine.EngineHost
@@ -364,7 +372,7 @@ class StoppedTrialTest {
         inbox.release(owner)
     }
 
-    @Test fun connectionAndEraseFollowTheSwapAndALinkBlocksTheNextPull() = runBlocking<Unit> {
+    @Test fun connectionAndEraseFollowTheSwapAndTheSameVersionStaysPut() = runBlocking<Unit> {
         stage()
         val file = RecordFile(place.folder)
         val remote = FakeDropbox()
@@ -417,6 +425,198 @@ class StoppedTrialTest {
             assertTrue(checkNotNull(book.list(record.eraser.generation.value)).isEmpty())
             assertTrue(file.chatOnDisk() is RecordResult.Record)
         }
+    }
+
+    private fun linked(extra: String = ""): RecordFile {
+        stage(extra)
+        place.cloud.writeText(sample)
+        val file = RecordFile(place.folder)
+        val box = Dropbox(file, place.remote(), "StoppedSave")
+        assertEquals(Kept.YES, box.files.connect("dropbox", "made-up", false) {
+            box.tokens.keep(SavedTokens("test-token-good", "test-refresh-good", Long.MAX_VALUE))
+        })
+        return file
+    }
+
+    private suspend fun linkedLaunch(
+        file: RecordFile, boot: EngineBoot, loop: UpdateLoop, box: Dropbox = Dropbox(file, place.remote(), "StoppedSave"),
+    ): RecordStore {
+        val record = RecordStore(file, box, null, { boot }, loop) { EngineHost.open(context.assets, it) }
+        withTimeout(60000) { record.syncStatus.first { it.status == "synced" } }
+        assertNotNull(record.open?.session)
+        return record
+    }
+
+    @Test fun onlyAQuietSyncedSessionRestartsOnce() = runBlocking<Unit> {
+        val file = linked()
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val box = Dropbox(file, place.remote(), "StoppedSave")
+        val record = linkedLaunch(file, boot, loop, box)
+        val session = checkNotNull(record.open).session
+        var requests = 0
+        suspend fun ask(expected: Int = 0, quiet: Boolean = true, job: Job = Job()) {
+            loop.send(Update.Action.Check)
+            loop.send(Update.Action.Found)
+            val frame = launch {
+                val cover = loop.state.first { it is Update.Restarting } as Update.Restarting
+                cover.drawn.complete(Unit)
+            }
+            try {
+                withTimeout(30000) { record.swap(boot.foreground(), loop, job, { requests++ }) { quiet } }
+            } finally {
+                frame.cancel()
+            }
+            assertEquals(expected, requests)
+            assertEquals(session, record.open?.session)
+            assertNotNull(record.uploads.uploadRules())
+        }
+        ask(quiet = false)
+        ask(job = Job().apply { cancel() })
+        val preview: () -> Original = { Original.Loading }
+        record.previews.add(preview)
+        ask()
+        record.previews.remove(preview)
+        assertNotNull(box.signIn.begin(1L))
+        assertTrue(file.drop(SyncFile.ATTEMPT))
+        ask()
+        assertTrue(box.signIn.leave())
+        for (marker in listOf(SyncFile.PENDING, SyncFile.ATTEMPT, SyncFile.FIRST_CONNECT)) {
+            assertTrue(file.keep(marker, "1"))
+            ask()
+            assertTrue(file.drop(marker))
+        }
+        for (name in listOf("sync-pending", "chat-erase")) {
+            val unreadable = File(place.folder, name)
+            assertTrue(unreadable.mkdir())
+            ask()
+            assertTrue(unreadable.delete())
+        }
+        assertTrue(file.beginFirstRun())
+        ask()
+        assertTrue(file.endFirstRun())
+        val count = checkNotNull(file.counted())
+        assertTrue(file.look(EraseLook.Begin))
+        ask()
+        for (other in listOf(count.copy(epoch = count.epoch + 1), count.copy(identity = count.identity + "!"))) {
+            assertTrue(file.look(EraseLook.Shown(other)))
+            ask()
+        }
+        assertTrue(file.look(EraseLook.Shown(count)))
+        assertEquals(0L, file.restarted())
+        ask(1)
+        assertEquals(version, file.restarted())
+        assertEquals(Update.Idle, loop.state.value)
+        ask(1)
+    }
+
+    @Test fun anUnconfirmedRestartMarkLeavesTheSessionOpen() = runBlocking<Unit> {
+        linked()
+        val file = RecordFile(place.folder, object : Disk by PhoneDisk {
+            override fun openFolder(folder: File) = if (File(place.folder, "engine-restart").exists()) {
+                throw IOException()
+            } else PhoneDisk.openFolder(folder)
+        })
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = linkedLaunch(file, boot, loop)
+        loop.send(Update.Action.Check)
+        loop.send(Update.Action.Found)
+        var requests = 0
+        withTimeout(30000) { record.swap(boot.foreground(), loop, Job(), { requests++ }) { true } }
+        assertEquals(version, file.restarted())
+        assertEquals(0, requests)
+        assertEquals(Update.Idle, loop.state.value)
+        assertNotNull(record.open?.session)
+        assertNotNull(record.uploads.uploadRules())
+    }
+
+    @Test fun aReminderLaunchReadsTheRestartMarkBeforePolling() = runBlocking<Unit> {
+        val file = linked()
+        assertTrue(file.markRestart(version))
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val record = linkedLaunch(file, boot, UpdateLoop { error("no network") })
+        assertEquals(version, boot.foreground().newer(0))
+        assertFalse(record.newer(boot.foreground()))
+    }
+
+    @Test fun aPendingWriteDuringTheCoverStopsTheRestart() = runBlocking<Unit> {
+        val file = linked()
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = linkedLaunch(file, boot, loop)
+        loop.send(Update.Action.Check)
+        loop.send(Update.Action.Found)
+        var requests = 0
+        withTimeout(30000) {
+            launch {
+                val cover = loop.state.first { it is Update.Restarting } as Update.Restarting
+                assertTrue(file.keep(SyncFile.PENDING, "1"))
+                cover.drawn.complete(Unit)
+            }
+            record.swap(boot.foreground(), loop, Job(), { requests++ }) { true }
+        }
+        assertEquals(Update.Idle, loop.state.value)
+        assertEquals(0, requests)
+        assertNotNull(record.open?.session)
+        assertFalse(record.newer(boot.foreground()))
+    }
+
+    @Test fun stoppedRestartOpensTheTrialOrReturnsToTheBundle() = runBlocking<Unit> {
+        for (extra in listOf("", "\nHealthEngine.cloudStepJson = undefined;")) {
+            val file = linked(extra)
+            fun text(key: SyncFile) = (file.read(key) as RecordResult.Record).text
+            val provider = text(SyncFile.PROVIDER)
+            val account = text(SyncFile.ACCOUNT)
+            assertTrue(context.startStopped(0, StoppedSave.RESTART).await(60, SECONDS))
+            assertEquals("restart", place.finished.readText())
+            assertEquals(version, file.restarted())
+            val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+            val loop = UpdateLoop { error("no network") }
+            val record = linkedLaunch(file, boot, loop)
+            assertTrue((file.read() as RecordResult.Record).text == place.phone.readText())
+            assertTrue(provider == text(SyncFile.PROVIDER) && account == text(SyncFile.ACCOUNT))
+            assertTrue(place.count.readText() == text(SyncFile.COUNTED))
+            assertEquals(RecordResult.Absent, file.read(SyncFile.PENDING))
+            assertFalse(record.newer(boot))
+            val health = checkNotNull(record.open).health
+            if (extra.isEmpty()) {
+                assertTrue(record.awaitingFrame(health))
+                assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+                record.frameDrawn(health)
+                assertFalse(record.firstRunUnderWay())
+                assertEquals(setOf(version), store.locked(0) { ledger.proven })
+            } else {
+                assertFalse(record.awaitingFrame(health))
+                assertEquals(setOf(version), store.locked(0) { ledger.bad })
+                assertNotNull(record.uploads.uploadRules())
+            }
+        }
+    }
+
+    @Test fun aLinkedLaunchTriesAStagedEngineWithoutARestartMark() = runBlocking<Unit> {
+        val file = linked()
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        val record = linkedLaunch(file, boot, UpdateLoop { error("no network") })
+        assertTrue(record.awaitingFrame(checkNotNull(record.open).health))
+        assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+        assertEquals(0L, file.restarted())
+    }
+
+    @Test fun aStopAfterMirroringAnEraseLeavesCleanupForLaunch() = runBlocking<Unit> {
+        val file = linked()
+        assertTrue(context.startStopped(1, StoppedSave.RESTART).await(60, SECONDS))
+        assertEquals("mirrored", place.finished.readText())
+        val before = checkNotNull(file.counted())
+        assertFalse(file.firstRunUnderWay())
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        val record = linkedLaunch(file, boot, UpdateLoop { error("no network") })
+        val seen = checkNotNull(record.open).seen
+        assertTrue(seen.epoch > before.epoch)
+        assertTrue(EraseWatch.Counted(seen.epoch, seen.erase) == file.counted())
+        assertTrue(record.eraseCount > 0)
+        assertTrue(file.firstRunUnderWay())
+        assertEquals("{}", file.unitChoices())
     }
 
     @Test fun openingQuestionsLeaveTheCandidateForAnotherLaunch() = runBlocking {

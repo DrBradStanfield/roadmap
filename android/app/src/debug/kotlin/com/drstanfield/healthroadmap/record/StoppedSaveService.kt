@@ -26,6 +26,12 @@ import com.drstanfield.healthroadmap.engineupdates.Bundled
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineStore
 import com.drstanfield.healthroadmap.engineupdates.Event
+import com.drstanfield.healthroadmap.engineupdates.Update
+import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import com.drstanfield.healthroadmap.engine.valueOrNull
+import java.time.Instant
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.engineupdates.asset
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.upload.Capture
@@ -59,6 +65,11 @@ class StoppedSaveService : Service() {
             Capture(cache)
             die()
         }
+        if (message.arg1 == StoppedSave.RESTART) {
+            val erase = message.what == 1
+            Thread { restart(place, erase) }.start()
+            return true
+        }
         if (message.arg1 == StoppedSave.TRIAL) trial(place, message.what)
         if (message.arg1 in StoppedSave.LIFT..StoppedSave.LEAVE) driveStore(place, message.arg1, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.RECOVERY) recovery(place, StoppingDisk(message.what, counting = false))
@@ -74,6 +85,40 @@ class StoppedSaveService : Service() {
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
+    private fun restart(place: StoppedSave, erase: Boolean): Nothing = runBlocking {
+        val facts = Json.decodeFromString<Bundled>(asset("health-engine.json")).copy(version = 0)
+        val pins = mapOf("test" to place.publicKey.readText())
+        val boot = EngineBoot(this@StoppedSaveService, Event.Background, EngineStore(place.engines), facts, pins)
+        val file = RecordFile(place.folder)
+        val remote = place.remote()
+        val box = Dropbox(file, remote, "StoppedSave")
+        val loop = UpdateLoop { error("no network") }
+        val record = RecordStore(file, box, null, { boot }, loop) { EngineHost.open(assets, it) }
+        record.syncStatus.first { it.status == "synced" }
+        val text = checkNotNull(remote.record)
+        if (erase) {
+            val erased = checkNotNull(record.uploads.erase(text, Instant.now()).valueOrNull())
+            check(box.files.read() != null && box.files.write(erased.record) == null)
+            place.cloud.writeText(erased.record)
+            place.finished.writeText("mirrored")
+            die()
+        }
+        place.cloud.writeText(text)
+        place.phone.writeText((file.read() as RecordResult.Record).text)
+        place.count.writeText((file.read(SyncFile.COUNTED) as RecordResult.Record).text)
+        loop.send(Update.Action.Check)
+        loop.send(Update.Action.Found)
+        launch {
+            val cover = loop.state.first { it is Update.Restarting } as Update.Restarting
+            cover.drawn.complete(Unit)
+        }
+        record.swap(boot.foreground(), loop, Job(), {
+            place.finished.writeText("restart")
+            die()
+        }) { true }
         die()
     }
 
@@ -255,6 +300,8 @@ internal class StoppedSave(context: Context) {
     val folder = File(root, "Record")
     val engines = File(root, "Engine")
     val publicKey = File(root, "public-key")
+    val phone = File(root, "phone")
+    val count = File(root, "count")
     val cloud = File(root, "cloud")
     fun drive() = OneDriveRecord(cloud.readText())
     fun remote() = FakeDropbox().apply {
@@ -274,6 +321,7 @@ internal class StoppedSave(context: Context) {
         const val PORT = 4
         const val SIGN_IN = 5
         const val OFFLINE = 6
+        const val RESTART = 16
         const val INBOX = 15
         const val TRIAL = 12
         const val RECOVERY = 13

@@ -4,6 +4,7 @@
     <!-- The tests' made-up servers answer without TLS on this phone's own address. -->
     <application android:networkSecurityConfig="@xml/local_servers">
         <activity android:name=".DriveActivity" android:exported="false" />
+        <activity android:name=".RestartSpike" android:exported="true" />
         <service
             android:name=".record.StoppedSaveService"
             android:exported="false"
