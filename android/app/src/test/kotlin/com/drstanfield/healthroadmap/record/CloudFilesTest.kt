@@ -288,13 +288,13 @@ class CloudFilesTest {
         put("sync-pin", "earlier")
         put(RECORD, OLD)
         assertEquals("dropbox", (port.link() as Link.Connected).provider)
-        assertEquals("earlier", port.pin("dropbox"))
-        assertNull(port.pin("google-drive"))
+        assertEquals("earlier", held("sync-pin"))
+        assertNull(held("sync-pin-google-drive"))
         for ((provider, account) in listOf("dropbox" to "dbid:made-up", "google-drive" to "second")) {
             linked(provider, account)
             assertTrue(port.disconnect(checkNotNull(port.copyDown { true })))
-            assertEquals(account, CloudFiles(file).pin(provider))
-            assertEquals("dbid:made-up", port.pin("dropbox"))
+            assertEquals(account, held(if (provider == "dropbox") "sync-pin" else "sync-pin-google-drive"))
+            assertEquals("dbid:made-up", held("sync-pin"))
             assertTrue(port.hasPin())
         }
     }

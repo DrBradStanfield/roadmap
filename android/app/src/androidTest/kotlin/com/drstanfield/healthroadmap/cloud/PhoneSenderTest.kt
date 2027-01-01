@@ -21,7 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** US-83 AC2. The app's one sender, over a server on this phone. */
+/** US-83 AC2 and AC21. The app's one sender, over a server on this phone. */
 class PhoneSenderTest {
     private val upload = "https://content.dropboxapi.com/2/files/upload"
     private val bytes = ByteArray(256) { it.toByte() }
@@ -29,7 +29,10 @@ class PhoneSenderTest {
     private fun post(body: ByteArray? = bytes, headers: Map<String, String> = emptyMap()) = HttpRequest("POST", upload, headers, body)
 
     private fun ask(request: HttpRequest = post(), readMillis: Int = 10_000, times: Int = 1, then: (HttpRequest) -> Then): Pair<List<HttpReply>, List<HttpRequest>> =
-        FakeWeb(then).use { web -> runBlocking { List(times) { web.sender(readMillis).send(request) } } to web.asked.toList() }
+        FakeWeb(then).use { web ->
+            val sender = web.sender(readMillis)
+            runBlocking { List(times) { sender.send(request) } } to web.asked.toList()
+        }
 
     @Test
     fun aRequestAndItsAnswerCrossWhole() {
@@ -95,17 +98,23 @@ class PhoneSenderTest {
         }
     }
 
-    /** The second request goes out on the connection the first one left open, which the system would try again for a body it had kept. */
     @Test
-    fun aWriteWhoseAnswerIsLostIsSentOnce() {
-        var requests = 0
-        val (replies, asked) = ask(times = 2) { if (++requests == 1) answer(200) else Then.HangUp }
-        assertEquals(200, (replies.first() as Answered).status)
-        assertEquals(Unreached(-1005), replies.last())
-        assertEquals(2, asked.size)
-        for (body in listOf(ByteArray(0), null)) {
-            requests = 0
-            assertEquals(2, ask(post(body), times = 2) { if (++requests == 1) answer(200) else Then.HangUp }.second.size)
+    fun anotherAddressCanBeTriedBeforeSending() {
+        assertTrue(PhoneSender().client.retryOnConnectionFailure)
+    }
+
+    @Test
+    fun aLostAnswerOnAReusedConnectionNeverRepeatsTheRequest() {
+        val get = HttpRequest("GET", upload, emptyMap(), null)
+        val patch = HttpRequest("PATCH", upload, emptyMap(), bytes)
+        for (request in listOf(get, patch, post(), post(ByteArray(0)), post(null))) {
+            var requests = 0
+            val (replies, asked) = ask(request, times = 2) {
+                if (++requests == 1) answer(200) else Then.HangUp
+            }
+            assertEquals(200, (replies.first() as Answered).status)
+            assertEquals(request.method, Unreached(-1005), replies.last())
+            assertEquals(request.method, 2, asked.size)
         }
     }
 

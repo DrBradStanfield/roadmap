@@ -6,10 +6,12 @@ import com.drstanfield.healthroadmap.engine.HttpSender
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
+import java.net.ProtocolException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.security.cert.CertificateException
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
@@ -23,12 +25,17 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 
 class PhoneSender internal constructor(readMillis: Int = 60_000, private val address: (URL) -> URL = { it }) : HttpSender {
-    private val client = OkHttpClient.Builder()
+    internal val client = OkHttpClient.Builder()
         .connectTimeout(CONNECT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
         .readTimeout(readMillis.toLong(), TimeUnit.MILLISECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
+        // OkHttp can try another address before this point. GET has no body to mark one-shot.
+        .addNetworkInterceptor { chain ->
+            val request = chain.request()
+            if (request.tag(Semaphore::class.java)?.tryAcquire() != true) throw ProtocolException()
+            chain.proceed(request)
+        }
         .build()
 
     override suspend fun send(request: HttpRequest): HttpReply = suspendCancellableCoroutine { waiting ->
@@ -57,7 +64,7 @@ class PhoneSender internal constructor(readMillis: Int = 60_000, private val add
             override fun isOneShot() = true
             override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
         }
-        return request.method(method, upload).build()
+        return request.tag(Semaphore::class.java, Semaphore(1)).method(method, upload).build()
     }
 
     internal companion object {

@@ -157,7 +157,7 @@ internal class CloudConnection(
             file.look(EraseLook.Refused)
             return result.outcome(false)
         }
-        val cleared = providers.clearExcept()
+        val cleared = providers.clearExcept(connection.provider)
         val view = result.view ?: return CloudErase.Unknown
         val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         if (!cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {

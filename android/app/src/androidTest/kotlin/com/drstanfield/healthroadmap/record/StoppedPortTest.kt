@@ -1,17 +1,12 @@
 package com.drstanfield.healthroadmap.record
 
 import com.drstanfield.healthroadmap.bridge.EngineDoor
-import com.drstanfield.healthroadmap.cloud.ACCOUNT
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
-import com.drstanfield.healthroadmap.cloud.GRANT
 import com.drstanfield.healthroadmap.cloud.SavedTokens
 import com.drstanfield.healthroadmap.cloud.SealedFiles
-import com.drstanfield.healthroadmap.cloud.back
-import com.drstanfield.healthroadmap.cloud.said
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
-import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.instrumentation
 import java.util.concurrent.TimeUnit
@@ -120,18 +115,10 @@ class StoppedPortTest {
             val epoch = maxOf(phone, OnFile(remote.record!!).epoch)
             if (offline == 1 && phone > 0) assertTrue(CloudFiles(file).pending("get") > 0)
             val interrupted = file.checking()
-            val restart = Dropbox(file, HttpSender {
-                if (it.url.endsWith("/oauth2/token")) said(200, GRANT.replace(ACCOUNT, "made-up")) else remote.send(it)
-            }, "StoppedSave")
+            val restart = Dropbox(file, remote, "StoppedSave")
             lateinit var host: EngineHost
             try {
                 val store = RecordStore(restart.providers) { ports -> EngineHost.open(context.assets, ports).also { host = it } }
-                if (file.read(SyncFile.TOKENS) == RecordResult.Absent) {
-                    assertTrue(epoch > 0)
-                    withTimeout(30_000) { store.syncStatus.first { it.status == "problem" } }
-                    val address = checkNotNull(store.beginSignIn("dropbox"))
-                    assertTrue(restart.signIn.returned(back(address, "code=made-up")))
-                }
                 withTimeout(30_000) { store.syncStatus.first { it.status == "synced" } }
                 if (interrupted) assertEquals(Erase.Finished(CloudErase.Unknown), store.eraser.state.value)
                 host.call(EngineDoor.CLOUD_FLUSH, emptyList())

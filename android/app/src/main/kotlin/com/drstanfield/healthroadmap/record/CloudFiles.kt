@@ -155,8 +155,6 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         link.account != null && marker().erase?.belongsTo(link) != false
     }
 
-    internal fun pin(provider: String) = text(pinFile(provider))
-
     internal fun hasPin() = file.read(SyncFile.PIN) != Absent || file.read(SyncFile.DRIVE_PIN) != Absent
 
     fun link(): Link = file.holding {

@@ -56,7 +56,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** US-83 AC6. Only the store changes the record. */
+/** US-83 AC6 and AC21. Only the store changes the record. */
 class DropboxStoreTest {
     private val remote = FakeDropbox()
     private val phones = mutableListOf<Phone>()
@@ -202,7 +202,7 @@ class DropboxStoreTest {
         assertTrue(phone.second.requests > 0)
         assertEquals("Bearer test-token-second", remote.sent.last().headers["Authorization"])
         assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.TOKENS))
-        assertEquals(ACCOUNT, phone.box.files.pin(DROPBOX))
+        assertEquals(ACCOUNT, (phone.box.file.read(SyncFile.PIN) as RecordResult.Record).text)
     }
 
     @Test
@@ -212,7 +212,7 @@ class DropboxStoreTest {
         phone.second.tokens.add("test-token-leftover")
         assertTrue(phone.delete().startsWith("waiting/"))
         assertTrue(phone.second.tokens.isEmpty())
-        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.TOKENS))
+        assertTrue(phone.box.file.read(SyncFile.TOKENS) is RecordResult.Record)
         val owed = phone.box.files.pendingErase(null, null)
         assertTrue(owed.isNotEmpty())
         assertTrue(phone.box.file.keep(SyncFile.PROVIDER, phone.second.provider))
@@ -332,6 +332,23 @@ class DropboxStoreTest {
         remote.files.clear()
         assertEquals(Disconnect.Done, phone.disconnect())
         assertEquals(null, phone.store.opened().session)
+    }
+
+    @Test
+    fun disconnectHoldsAnOwedEraseUntilRelaunchSendsItWithoutSignIn() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        remote.before = { if (it.url.endsWith("/upload")) HttpReply.Unreached(-1009) else null }
+        assertTrue(phone.delete().startsWith("waiting/"))
+        assertEquals(Disconnect.Unsent, phone.disconnect())
+        assertTrue(phone.box.files.pendingErase(null, null).isNotEmpty())
+        assertEquals(0L, OnFile(remote.record!!).epoch)
+
+        remote.before = { null }
+        phone.launch()
+        phone.status("synced")
+        assertEquals(1L, OnFile(remote.record!!).epoch)
+        assertEquals(OnFile(phone.text).erasedAt, OnFile(remote.record!!).erasedAt)
+        assertEquals("", phone.box.files.pendingErase(null, null))
     }
 
     @Test
@@ -708,6 +725,18 @@ class DropboxStoreTest {
         }
     }
 
+    @Test fun aFinishedEraseKeepsSyncing() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        phone.second.tokens.add("test-token-leftover")
+        assertEquals("done/true/erased", phone.delete())
+        assertTrue(phone.second.tokens.isEmpty())
+        val expected = phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.status("synced")
+        assertEquals(1L, OnFile(remote.record!!).epoch)
+        assertEquals(expected, units(remote.record!!))
+    }
+
     @Test fun anUnreadableCloudLeavesEveryCopyAlone() = runBlocking {
         val phone = Phone().apply { prepare() }
         val before = phone.text
@@ -737,8 +766,6 @@ class DropboxStoreTest {
             assertEquals(ACCOUNT, (phone.box.files.link() as Link.Connected).account)
             remote.before = { null }
             phone.launch()
-            phone.problem("sign-in")
-            phone.signIn()
             phone.status("synced")
             phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
             assertEquals(1L, OnFile(remote.record!!).epoch)
@@ -769,9 +796,6 @@ class DropboxStoreTest {
         phone.disk.chatFails = true
         assertEquals("done/false/erased", phone.delete())
         phone.disk.chatFails = false
-        phone.signIn()
-        withTimeout(30_000) { phone.box.signIn.state.first { it == SignInState.None } }
-        phone.status("synced")
         assertEquals("done/true/erased", phone.delete())
         assertTrue(StoredChats(phone.store).list(phone.store.eraser.generation.value)!!.isEmpty())
     }
@@ -784,8 +808,6 @@ class DropboxStoreTest {
         assertEquals(null, StoredChats(phone.store).list(phone.store.eraser.generation.value))
         phone.disk.chatFails = false
         phone.launch()
-        phone.problem("sign-in")
-        phone.signIn()
         phone.status("synced")
         phone.cleared()
     }
