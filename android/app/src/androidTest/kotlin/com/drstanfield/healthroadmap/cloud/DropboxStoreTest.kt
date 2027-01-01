@@ -2395,7 +2395,7 @@ class DropboxStoreTest {
             val record = JsonObject(Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to optIn))
             remote.files.clear()
             remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", record.toString().encodeToByteArray())
-            remote.files[path] = FakeDropbox.Kept("seed", """{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},"sharing":{"on":true,"generation":1,"floor":0,"writer":"iphone","from":null},"days":{"2026-10-20":{"steps":100,"g":1,"w":"iphone","u":1}}}""".encodeToByteArray())
+            remote.files[path] = FakeDropbox.Kept("seed", """{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},"sharing":{"on":true,"generation":1,"floor":0,"writer":"iphone","from":null},"days":{"2026-10-20":{"steps":100,"g":1,"w":"iphone","n":1,"at":"2026-10-20T00:00:00Z"}}}""".encodeToByteArray())
             val order = java.util.Collections.synchronizedList(mutableListOf<String>())
             remote.before = {
                 when {
