@@ -47,9 +47,10 @@ internal class LabBody(private val file: File) : RequestBody() {
     override fun writeTo(sink: BufferedSink) { file.source().use { sink.writeAll(it) } }
 
     // The converter supplies a JSON array of pages.
-    suspend fun prepare(pages: UploadFile, units: String, flags: UploadFlags): String {
+    suspend fun prepare(pages: UploadFile, units: String, flags: UploadFlags, inbox: Boolean = false): String {
         val fields = buildJsonObject {
             put("unitSystem", units)
+            if (inbox) put("inbox", true)
             if (flags.ownDates) put("ownDates", true)
             if (flags.undatedPrev) put("undatedPrev", true)
             if (flags.refusedRows) put("refusedRows", true)
@@ -64,10 +65,13 @@ internal class LabBody(private val file: File) : RequestBody() {
     }
 }
 
+internal class InboxRequest(val timeoutMs: Long, val allowed: () -> Boolean)
+
 internal class LabRead(
     private val line: ChatLine, private val cache: File,
     private val http: Call.Factory = EducationPost.client.newBuilder().retryOnConnectionFailure(false)
         .readTimeout(600, SECONDS).writeTimeout(600, SECONDS).build(),
+    private val inbox: InboxRequest? = null,
 ) {
 
     private sealed interface Opened {
@@ -76,24 +80,29 @@ internal class LabRead(
     }
 
     suspend fun send(pages: UploadFile, units: String, flags: UploadFlags): JsonObject {
-        check(line.labsAgreed())
+        val allowed = inbox?.allowed ?: line::labsAgreed
+        val readLimit = inbox?.timeoutMs ?: 120_000L
+        check(allowed())
         val file = File.createTempFile("lab", null, cache)
         var sent: Call? = null
         var received: Response? = null
         try {
             val body = LabBody(file)
-            val digest = body.prepare(pages, units, flags)
-            val opened: Opened = withTimeout(600_000L) {
-                line.openLab(digest) { headers ->
+            val digest = body.prepare(pages, units, flags, inbox != null)
+            val opened: Opened = withTimeout(inbox?.timeoutMs ?: 600_000L) {
+                line.openLab(digest, allowed) { headers ->
                     val request = Request.Builder().url(EDUCATION + LAB_PATH)
                         .post(body).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
                     val call = http.newCall(request)
                     sent = call
                     // Cancellation can discard the result before the suspended caller resumes.
-                    val response = interruptibleCall(call::cancel) { call.execute().also { received = it } }
+                    val response = interruptibleCall(call::cancel) {
+                        check(allowed())
+                        call.execute().also { received = it }
+                    }
                     if (response.code != 200) {
                         // Retire only the key that signed this request, before releasing the signing queue.
-                        return@openLab withTimeout(120_000L) {
+                        return@openLab withTimeout(readLimit) {
                             Opened.Failed(interruptibleCall(call::cancel) { read(response) })
                         }
                     }
@@ -102,7 +111,7 @@ internal class LabRead(
             }
             return when (opened) {
                 is Opened.Failed -> opened.answer
-                is Opened.Stream -> withTimeout(120_000L) {
+                is Opened.Stream -> withTimeout(readLimit) {
                     interruptibleCall(opened.call::cancel) { read(opened.response) }
                 }
             }

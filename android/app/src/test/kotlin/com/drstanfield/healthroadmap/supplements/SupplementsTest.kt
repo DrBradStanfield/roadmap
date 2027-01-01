@@ -26,6 +26,9 @@ import com.drstanfield.healthroadmap.supplements.SupplementsEvent.Landed
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent.PageOpened
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent.StopTapped
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent.Tapped
+import com.drstanfield.healthroadmap.ui.ProductControls
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +58,47 @@ class SupplementsTest {
     private val search = SupplementPage.Search(Opened.Search(listOf(zinc), listOf("Creatine"), seen))
     private val listed = search.copy(text = "Zi", found = listOf(zincRow, typedRow), turn = Turn(1, Entry.Judged(yes)))
     private val adding = listed.copy(chosen = typedRow, turn = Turn(2, Entry.Saving))
+
+    @Serializable
+    private class Link(val url: String, val ios: Boolean, val web: Boolean)
+
+    @Test
+    fun productLinksMatchTheSharedPhoneCases() {
+        fun fixture(name: String) = checkNotNull(javaClass.getResource("/$name.json")).readText()
+        val controls = Json.decodeFromString<ProductControls>(fixture("product-controls"))
+        val links = Json.decodeFromString<List<Link>>(fixture("product-link-cases"))
+        assertTrue(links.isNotEmpty())
+        for (link in links) assertEquals(link.url, link.ios, controls.allows(link.url))
+    }
+
+    @Test
+    fun aNameIsSentOnceOnlyWhenChanged() {
+        val draft = Brand.Editing("b")
+        val pending = Brand.Saving("b")
+        val opening = Brand.Opening(pending)
+        val refused = Brand.Editing("b", "No.")
+        val failed = Brand.Event.Failed("No.")
+        val rows = listOf(
+            Triple(Brand.Reading, Brand.Event.Leave, Brand.Reading to null),
+            Triple(Brand.Reading, Brand.Event.Typed("b"), draft to null),
+            Triple(draft, Brand.Event.Typed(""), Brand.Editing("") to null),
+            Triple(draft, Brand.Event.Leave, pending to Brand.Effect.Save),
+            Triple(pending, Brand.Event.Leave, pending to null),
+            Triple(pending, Brand.Event.Typed("c"), pending to null),
+            Triple(pending, failed, refused to null),
+            Triple(refused, Brand.Event.Read, draft to null),
+            Triple(pending, Brand.Event.Saved, Brand.Reading to null),
+            Triple(draft, Brand.Event.Dose, opening to Brand.Effect.Save),
+            Triple(pending, Brand.Event.Dose, opening to null),
+            Triple(opening, Brand.Event.Leave, opening to null),
+            Triple(opening, failed, refused to null),
+            Triple(opening, Brand.Event.Saved, Brand.Reading to Brand.Effect.Open),
+            Triple(Brand.Reading, Brand.Event.Dose, Brand.Reading to Brand.Effect.Open),
+            Triple(Brand.Editing("a"), Brand.Event.Leave, Brand.Reading to null),
+            Triple(Brand.Editing(""), Brand.Event.Leave, Brand.Saving("") to Brand.Effect.Save),
+        )
+        for ((state, event, expected) in rows) assertEquals(expected, state.transition(event, "a"))
+    }
 
     @Test
     fun everyStateAnswersWhatCanReachIt() {

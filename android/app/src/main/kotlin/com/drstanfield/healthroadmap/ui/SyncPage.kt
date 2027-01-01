@@ -2,7 +2,9 @@ package com.drstanfield.healthroadmap.ui
 
 import android.content.ActivityNotFoundException
 import android.text.format.DateUtils
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,12 +44,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
+import com.drstanfield.healthroadmap.cloud.SignInFailure
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.cloud.signInTab
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.record.Disconnect
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -58,9 +65,13 @@ internal sealed interface SyncSheet {
     data object Connect : SyncSheet
     data class ConnectFailed(val words: String) : SyncSheet
     data object Unsent : SyncSheet
-    data object Disconnecting : SyncSheet
+    sealed interface Working : SyncSheet
+    data object Disconnecting : Working
+    data object LeavingRecovery : Working
+    data class RecoveryQuestion(val prompt: Disconnect.Question) : SyncSheet
+    data class RecoveryFailed(val result: Disconnect) : SyncSheet
     data object DisconnectFailed : SyncSheet
-    data object NothingCopied : SyncSheet
+    data class NothingCopied(val provider: String) : SyncSheet
     data class Question(val prompt: Disconnect.Question) : SyncSheet
     data class Refused(val words: String) : SyncSheet
 }
@@ -73,30 +84,44 @@ internal sealed interface SyncEvent {
     data object Opened : SyncEvent
     data object Leave : SyncEvent
     data class Confirm(val prompt: Disconnect.Question) : SyncEvent
-    data class Answer(val result: Disconnect) : SyncEvent
+    data class Answer(val provider: String, val result: Disconnect) : SyncEvent
     data class Failure(val words: String) : SyncEvent
 }
 
-private val SyncSheet.existing get() = this == SyncSheet.Connect || this is SyncSheet.ConnectFailed
+private val SyncSheet.existing get() = this == SyncSheet.Connect || this is SyncSheet.ConnectFailed ||
+    this is SyncSheet.RecoveryQuestion || this is SyncSheet.RecoveryFailed || this == SyncSheet.LeavingRecovery
 
 internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (event) {
     SyncEvent.Open -> SyncSheet.Page
     SyncEvent.Existing -> SyncSheet.Connect
-    SyncEvent.Close -> if (state == SyncSheet.Disconnecting) state else SyncSheet.Closed
+    SyncEvent.Close -> if (state is SyncSheet.Working) state else SyncSheet.Closed
     SyncEvent.Leave -> when (state) {
-        SyncSheet.Page, SyncSheet.Unsent, SyncSheet.DisconnectFailed, SyncSheet.NothingCopied, is SyncSheet.Refused -> SyncSheet.Disconnecting
+        SyncSheet.Connect, is SyncSheet.ConnectFailed, is SyncSheet.RecoveryFailed -> SyncSheet.LeavingRecovery
+        SyncSheet.Page, SyncSheet.Unsent, SyncSheet.DisconnectFailed, is SyncSheet.NothingCopied, is SyncSheet.Refused -> SyncSheet.Disconnecting
         else -> state
     }
-    is SyncEvent.Confirm -> if (state is SyncSheet.Question && state.prompt === event.prompt) SyncSheet.Disconnecting else state
-    is SyncEvent.Answer -> if (state != SyncSheet.Disconnecting) state else when (val result = event.result) {
-        is Disconnect.Question -> SyncSheet.Question(result)
-        Disconnect.Done -> SyncSheet.Page
-        Disconnect.NothingCopied -> SyncSheet.NothingCopied
-        Disconnect.Unsent -> SyncSheet.Unsent
-        Disconnect.Failed -> SyncSheet.DisconnectFailed
+    is SyncEvent.Confirm -> when {
+        state is SyncSheet.Question && state.prompt === event.prompt -> SyncSheet.Disconnecting
+        state is SyncSheet.RecoveryQuestion && state.prompt === event.prompt -> SyncSheet.LeavingRecovery
+        else -> state
+    }
+    is SyncEvent.Answer -> when (state) {
+        SyncSheet.LeavingRecovery -> when (val result = event.result) {
+            is Disconnect.Question -> SyncSheet.RecoveryQuestion(result)
+            Disconnect.Done, Disconnect.NothingCopied -> SyncSheet.Closed
+            else -> SyncSheet.RecoveryFailed(result)
+        }
+        SyncSheet.Disconnecting -> when (val result = event.result) {
+            is Disconnect.Question -> SyncSheet.Question(result)
+            Disconnect.Done -> SyncSheet.Page
+            Disconnect.NothingCopied -> SyncSheet.NothingCopied(event.provider)
+            Disconnect.Unsent -> SyncSheet.Unsent
+            Disconnect.Failed, is Disconnect.Protected -> SyncSheet.DisconnectFailed
+        }
+        else -> state
     }
     SyncEvent.Retry -> when (state) {
-        is SyncSheet.ConnectFailed -> SyncSheet.Connect
+        is SyncSheet.ConnectFailed, is SyncSheet.RecoveryFailed -> SyncSheet.Connect
         is SyncSheet.Refused -> SyncSheet.Page
         else -> state
     }
@@ -104,7 +129,23 @@ internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (e
     is SyncEvent.Failure -> if (state.existing) SyncSheet.ConnectFailed(event.words) else SyncSheet.Refused(event.words)
 }
 
-internal class SyncControls(val provider: String, val words: Map<String, String>, val status: Status, val signIn: SignInState, val send: (SyncEvent) -> Unit) {
+internal class SyncControls(
+    val provider: String,
+    private val table: Map<String, String>,
+    val status: Status,
+    val signIn: SignInState,
+    val choices: List<String> = listOf(provider),
+    val hint: String? = null,
+    val send: (SyncEvent) -> Unit,
+) {
+    fun word(id: String, key: String) = table["$id.$key"] ?: table.getValue(key)
+
+    val words = table.mapValues { (key, _) ->
+        val variant = if (key == "consent" && BuildConfig.UPLOADS_ENABLED) "consentUploads" else key
+        val common = if (choices.size > 1 && status.status == "onPhone") table["both.$variant"] else null
+        common ?: word(provider, key)
+    }
+
     val detail: String? get() = when (status.status) {
         "onPhone" -> words["invite"]
         "connecting", "saving" -> words["sending"]
@@ -115,7 +156,10 @@ internal class SyncControls(val provider: String, val words: Map<String, String>
             }
         else -> null
     }
-    val canStart get() = signIn !is SignInState.Exchanging && signIn !is SignInState.Done
+    val canStart get() = when (signIn) {
+        SignInState.None, SignInState.Away, is SignInState.Launched, is SignInState.Failed -> true
+        else -> false
+    }
 }
 
 internal val LocalSync = compositionLocalOf<SyncControls?> { null }
@@ -133,12 +177,27 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     val store = model.store
     val signIns = store.signIns ?: return content()
     val page = store.syncPage ?: return content()
-    val snapshot by page.collectAsState(null)
-    val provider = snapshot?.provider ?: signIns.keys.first()
-    val signIn = signIns.getValue(provider)
+    val snapshot by page.collectAsState(store.latestSync)
+    val attempts = signIns.mapValues { it.value.collectAsState().value }
+    val drive = store.drive
+    val activity = LocalActivity.current as? ComponentActivity
+    fun send(event: SyncEvent) {
+        val before = model.sheet
+        model.sync(event)
+        if (before != SyncSheet.Closed && model.sheet == SyncSheet.Closed) {
+            if (activity?.lifecycle?.currentState == Lifecycle.State.RESUMED) store.dismissDrive()
+            else drive?.hidden()
+        }
+    }
+    if (drive != null) {
+        val google = attempts.getValue(drive.provider)
+        if (model.sheet != SyncSheet.Closed || google is SignInState.Launched) DriveConsent(drive, google, store::consentReturned)
+    }
+    val provider = snapshot?.provider ?: attempts.entries.firstOrNull { it.value != SignInState.None }?.key ?: signIns.keys.first()
+    val state = attempts.getValue(provider)
+    val attempt = if (provider == drive?.provider && state == SignInState.Failed(SignInFailure.DECLINED)) SignInState.None else state
     val context = LocalContext.current
     val words = remember { Json.decodeFromString<Map<String, String>>(context.assets.open("sync-page.json").bufferedReader().use { it.readText() }) }
-    val attempt by signIn.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(store) { store.connectionRefused.collect { model.sync(SyncEvent.Failure(it)) } }
     LaunchedEffect(attempt) {
@@ -146,16 +205,17 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
             model.sync(if (first is FirstRun.Welcome) SyncEvent.Existing else SyncEvent.Open)
         }
     }
-    LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) model.sync(SyncEvent.Opened) }
+    LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) send(SyncEvent.Opened) }
     val status = snapshot?.answer ?: return content()
-    val sync = SyncControls(provider, words, status, attempt, model::sync)
+    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, ::send)
     if (model.sheet == SyncSheet.Closed) return CompositionLocalProvider(LocalSync provides sync, content = content)
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
         SyncPage(sync, model.sheet, store::syncNow) { selected ->
-            scope.launch {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 model.sync(SyncEvent.Retry)
                 val address = store.beginSignIn(selected)
-                val failed = SyncEvent.Failure(words.getValue("failed"))
+                if (selected == drive?.provider) return@launch
+                val failed = SyncEvent.Failure(sync.word(selected, "failed"))
                 try {
                     val tab = address?.let { signInTab(context, it) }
                     if (tab == null) model.sync(failed) else context.startActivity(tab)
@@ -177,7 +237,12 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
     val existing = sheet.existing
     val status = sync.status
     val kind = status.field("kind")
-    val working = sheet == SyncSheet.Disconnecting
+    val working = sheet is SyncSheet.Working
+    val prompt = when (sheet) {
+        is SyncSheet.Question -> sheet.prompt
+        is SyncSheet.RecoveryQuestion -> sheet.prompt
+        else -> null
+    }
     val ready = !working && status.status !in listOf("connecting", "saving", "disconnecting")
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
@@ -185,34 +250,34 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
                 if (existing) Diagram(words)
                 StatusCard(sync, sheet)
-                if (sheet is SyncSheet.Question && status.status != "onPhone") {
-                    if (sheet.prompt.ask.step == "notErased") Text(words.getValue("notErased")) else {
+                if (prompt != null && status.status != "onPhone") {
+                    if (prompt.ask.step == "notErased") Text(words.getValue("notErased")) else {
                         Text(words.getValue("question"))
-                        Quiet(words.getValue("stays"))
+                        if (!existing) Quiet(words.getValue("stays"))
                     }
-                    MainButton(words.getValue("yes"), ready) { sync.send(SyncEvent.Confirm(sheet.prompt)) }
-                    TextButton({ sync.send(SyncEvent.Open) }) { Text(words.getValue("cancel")) }
+                    MainButton(words.getValue("yes"), ready) { sync.send(SyncEvent.Confirm(prompt)) }
+                    TextButton({ sync.send(if (existing) SyncEvent.Existing else SyncEvent.Open) }) { Text(words.getValue("cancel")) }
                 } else if (status.status == "onPhone") {
                     if (!existing) {
                         Text(words.getValue("about"), style = MaterialTheme.typography.titleMedium)
                         Diagram(words)
                         Text(words.getValue("explanation"))
                     }
-                    MainButton(words.getValue("connect"), sync.canStart && !working) { connect(sync.provider) }
-                    if (!existing) Quiet(words.getValue("saves"))
+                    for (choice in sync.choices) {
+                        MainButton(sync.word(choice, "connect"), sync.canStart && !working) { connect(choice) }
+                        if (!existing) Quiet(sync.word(choice, "saves"))
+                    }
                     Quiet(words.getValue(if (existing) "choose" else "consent"))
                 } else {
                     if (!existing) {
-                        Beside(words.getValue("connected"), words.getValue("provider"))
+                        Beside(words.getValue("connected"), sync.hint ?: words.getValue("provider"))
                         Beside(words.getValue("location"), words.getValue("folder"))
                         Quiet(words.getValue("privacy"))
                     }
                     if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart && !working) { connect(sync.provider) }
                     if (!existing || status.status == "problem") {
                         MainButton(words.getValue(if (existing) "retry" else "now"), ready, now)
-                    }
-                    if (!existing) {
-                        Quiet(words.getValue("reads"))
+                        if (!existing) Quiet(words.getValue("reads"))
                         TextButton({ sync.send(SyncEvent.Leave) }, enabled = ready && sync.canStart) { Text(words.getValue("disconnect")) }
                     }
                 }
@@ -228,19 +293,28 @@ private fun StatusCard(sync: SyncControls, sheet: SyncSheet) {
     val words = sync.words
     val existing = sheet.existing
     val status = sync.status
-    val detail = sync.detail
+    // No record is on the phone yet, so the unreachable words, which promise one, would be untrue.
+    val detail = sync.detail.let { if (existing && it == words["unreachable"]) words["failed"] else it }
     Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp)) {
         if (!existing) {
             Text(words[status.status] ?: words.getValue("problem"), style = MaterialTheme.typography.titleLarge)
             status.at?.let { Quiet(words.getValue("last") + DateUtils.getRelativeTimeSpanString(it.toLong())) }
         } else if (status.status == "connecting") Text(words.getValue("opening"))
-        if (sheet == SyncSheet.DisconnectFailed) Text(words.getValue("disconnectFailed"))
-        else if (sheet == SyncSheet.NothingCopied) Text(words.getValue("nothingCopied"))
+        if (sync.choices.size > 1 && !sync.canStart) {
+            CircularProgressIndicator(Modifier.semantics { contentDescription = words.getValue("signingIn") })
+        }
+        if (sheet is SyncSheet.RecoveryFailed) Text(when (val result = sheet.result) {
+            is Disconnect.Protected -> result.closed.words
+            Disconnect.Unsent -> words.getValue("unsent")
+            else -> words.getValue("disconnectFailed")
+        })
+        else if (sheet == SyncSheet.DisconnectFailed) Text(words.getValue("disconnectFailed"))
+        else if (sheet is SyncSheet.NothingCopied) Text(sync.word(sheet.provider, "nothingCopied"))
         else if (sheet == SyncSheet.Unsent) Text(words.getValue("unsent"))
         else if (sheet is SyncSheet.ConnectFailed) Text(sheet.words)
         else if (sheet is SyncSheet.Refused) Text(sheet.words)
         else if (detail != null && (!existing || status.status == "problem")) Text(detail)
-        if (sheet !is SyncSheet.Refused && sheet !is SyncSheet.ConnectFailed && sync.signIn is SignInState.Failed) Text(words.getValue("failed"))
+        if (sheet !is SyncSheet.Refused && sheet !is SyncSheet.ConnectFailed && sync.signIn is SignInState.Failed && detail != words["failed"]) Text(words.getValue("failed"))
     }
 }
 

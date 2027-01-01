@@ -130,7 +130,7 @@ internal fun EditBanner(banner: Banner, table: ChatTable, enabled: Boolean, send
             }
             if (banner is Banner.Updated && banner.edit == null) Text(words("noUndo"))
             if (banner is Banner.Review) banner.part.refusal?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (banner.edit != null) Button({ send(Apply(banner)) }, enabled = enabled) {
+            if (banner.edit != null) Button({ send(Apply(banner)) }, Modifier.spokenAction(pageWords().undoHint.takeIf { banner is Banner.Updated }), enabled = enabled) {
                 Text(words(if (banner is Banner.Updated) "undo" else "save"))
             }
             TextButton({ send(Dismiss(banner)) }, enabled = enabled) {

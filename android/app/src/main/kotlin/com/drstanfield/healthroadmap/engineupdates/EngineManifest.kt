@@ -66,7 +66,10 @@ internal class Verifier(private val expectedBridge: String, private val expected
 
     fun signed(bytes: ByteArray, file: ByteArray): EngineManifest {
         require(bytes.size <= smallLimit && file.size <= smallLimit)
-        val signature = Base64.getDecoder().decode(file.decodeToString().trim())
+        val text = file.decodeToString(throwOnInvalidSequence = true).trim()
+        // Java accepts truncated base64 padding. The release file includes it.
+        require(text.length % 4 == 0)
+        val signature = Base64.getDecoder().decode(text)
         val signed = domain + bytes
         val signers = keys.filterValues {
             try {

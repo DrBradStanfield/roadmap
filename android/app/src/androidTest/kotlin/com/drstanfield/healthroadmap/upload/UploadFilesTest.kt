@@ -14,6 +14,13 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.UploadVerdict
+import com.drstanfield.healthroadmap.bridge.UploadFlags
+import com.drstanfield.healthroadmap.chat.InboxRequest
+import com.drstanfield.healthroadmap.chat.labFailure
+import com.drstanfield.healthroadmap.engine.InboxRead
+import com.drstanfield.healthroadmap.engine.inboxAnswer
+import com.drstanfield.healthroadmap.record.letterRead
+import kotlinx.serialization.json.Json
 import com.drstanfield.healthroadmap.engine.DoorAnswer
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EngineClient
@@ -58,6 +65,12 @@ class UploadFilesTest {
         val limits = JSONObject(answer)
         limits.getJSONObject("limits").put("fileBytes", 2).put("folderBytes", 2)
         UploadCache(context, FileRules(limits.toString())).use { cache ->
+            val failure = assertThrows(ReadFailure::class.java) {
+                cache.readAll(listOf("a.pdf", "b.pdf")) { name ->
+                    cache.document(name, 2, { null }) { byteArrayOf(1, 2).inputStream() }
+                }
+            }
+            assertEquals("selectionTooLarge", failure.reason)
             val picked = cache.readAll(listOf("a.other", "b", "c.pdf", "d.pdf", "e.pdf")) { name ->
                 val length = when (name) {
                     "c.pdf" -> 99L
@@ -102,6 +115,7 @@ class UploadFilesTest {
         }
         capture.close()
         assertEquals(listOf("empty.pdf", "gone.pdf", "Photo.jpg", "", "good.pdf"), picked.map { it.name })
+        assertEquals("empty", assertThrows(ReadFailure::class.java) { picked.first().stream() }.reason)
         for (item in picked.take(4)) {
             assertEquals(0L, item.length)
             assertThrows(ReadFailure::class.java) { item.stream() }
@@ -181,7 +195,7 @@ class UploadFilesTest {
         assertThrows(ReadFailure::class.java) { files.document(Uri.parse("content://invalid/missing")) }
     }
 
-    @Test fun mixedPagesAndLifetime() {
+    @Test fun mixedPagesAndLifetime() = runBlocking<Unit> {
         val pdf = files.hold("test.pdf", "application/pdf", true) { file ->
             val doc = PdfDocument()
             try {
@@ -198,6 +212,7 @@ class UploadFilesTest {
         val small = JSONObject(answer).apply { getJSONObject("limits").put("pdfPages", 2).put("textPageChars", 30) }
         val pages = pdf.convert(FileRules(small.toString()))
         assertTrue(pages.truncated)
+        assertEquals(3, pages.total)
         assertEquals(2, pages.files.size)
         assertEquals("image/jpeg", pages.files.first().type)
         val next = pages.files.last()
@@ -210,8 +225,75 @@ class UploadFilesTest {
         pdf.answer()
         assertThrows(ReadFailure::class.java) { next.stream() }
         assertTrue(pdf.digest().matches(Regex("sha256-[0-9a-f]{64}")))
+        // US-83 AC52
+        val locked = assertThrows(ReadFailure::class.java) { pdf.convert(rules) { throw SecurityException() } }
+        assertEquals("locked", locked.reason)
+        UploadCache(context, FileRules(small.toString())).use { cache ->
+            EngineHost.open(context.assets).use { host ->
+                val phone = PhoneUploads(cache, EngineClient(host, ""), listOf(pdf))
+                val id = phone.picks.keys.single()
+                assertFalse(phone.cutPages(id))
+                phone.convert(id)
+                assertTrue(phone.cutPages(id))
+            }
+        }
         pdf.forget()
         assertThrows(ReadFailure::class.java) { pdf.digest() }
+    }
+
+    /** US-83 AC41 */
+    @Test fun inboxPagesStayInTheirCacheAndOnlyReadFieldsReachTheEngine() = runBlocking {
+        val folder = File(files.root, "inbox")
+        val bytes = java.io.ByteArrayOutputStream().also {
+            val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+            bitmap.recycle()
+        }.toByteArray()
+        EngineHost.open(context.assets).use { host ->
+            val client = EngineClient(host, "phone")
+            val flags = UploadFlags(true, false, true)
+            val request = InboxRequest(1234) { true }
+            val read = InboxRead(context, folder, { client }, { null }) { cache, limit, pages, units, asked ->
+                assertEquals(folder, cache.parentFile)
+                assertEquals(cache, (pages as HeldFile).file.parentFile?.parentFile?.parentFile)
+                assertEquals(1234L, limit.timeoutMs)
+                assertEquals(flags, asked)
+                assertEquals("si", units)
+                val array = JSONArray(pages.bytes().bufferedReader().use { it.readText() })
+                assertEquals("image/jpeg", array.getJSONObject(0).getString("mimeType"))
+                letterRead()
+            }
+            val result = read.read("page.png", bytes, flags, request)
+            assertEquals(setOf("line", "pages"), result.keys)
+            assertEquals(letterRead()["line"], result["line"])
+            assertEquals(Json.parseToJsonElement("""{"count":1,"truncated":false}"""), result["pages"])
+            assertEquals(Json.parseToJsonElement("""{"failure":"unreadable"}"""), read.read("file.pdf", bytes, flags, request))
+            val dropped = labFailure("dropped").inboxAnswer(null)
+            val missing = InboxRead(context, folder, { error("rules unavailable") }, { "si" })
+            assertEquals(dropped, missing.read("page.png", bytes, flags, request))
+            val failed = InboxRead(context, folder, { client }, { "si" }) { _, _, _, _, _ -> throw ReadFailure("late") }
+            assertEquals(dropped, failed.read("page.png", bytes, flags, request))
+            val unreadable = Json.parseToJsonElement("""{"failure":"unreadable"}""")
+            assertEquals(unreadable, read.read("page.png", byteArrayOf(), flags, request))
+            assertEquals(unreadable, read.read("page.unlisted", bytes, flags, request))
+            assertTrue(checkNotNull(folder.list()).isEmpty())
+            assertTrue(folder.delete())
+            folder.writeText("occupied")
+            assertEquals(dropped, read.read("page.png", bytes, flags, request))
+            assertTrue(folder.delete())
+        }
+        val failure = labFailure("timeout").inboxAnswer(null)
+        assertEquals(Json.parseToJsonElement("""{"status":null,"body":null,"contentType":null,"local":{"kind":"timeout"}}"""), failure)
+        val refused = Json.parseToJsonElement("""{"type":"sendFailed","status":503,"body":"","contentType":null}""")
+        assertEquals(Json.parseToJsonElement("""{"status":503,"body":"","contentType":null}"""),
+            (refused as kotlinx.serialization.json.JsonObject).inboxAnswer(null))
+    }
+
+    /** US-83 AC41 */
+    @Test fun noRoomForPagesIsNotADecodeFailure() {
+        val source = files.hold("file.pdf", "application/pdf", true) { it.writeText("file") }
+        File(source.file.parentFile, "pages").writeText("occupied")
+        assertThrows(PageWriteFailure::class.java) { source.convert(rules) }
     }
 
     @Test fun brokenPdfAndInterruptedRead() {

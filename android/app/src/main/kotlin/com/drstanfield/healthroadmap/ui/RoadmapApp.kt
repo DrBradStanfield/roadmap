@@ -10,14 +10,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.drstanfield.healthroadmap.engineupdates.Update
+import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +50,6 @@ import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
-import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.available
 import com.drstanfield.healthroadmap.health.belowSheet
 import com.drstanfield.healthroadmap.health.deleting
@@ -72,6 +75,7 @@ fun RoadmapApp(
     aboutYou: @Composable (Health) -> Unit = {},
     dismiss: ((AlcoholWords) -> Unit)? = {},
     cover: (@Composable () -> Unit)? = null,
+    drawn: (Health) -> Unit = {},
     back: () -> Unit,
 ) {
     val figures = remember(figure) { Figures(values.words.figureWords, figure) }
@@ -79,18 +83,24 @@ fun RoadmapApp(
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept, LocalFigures provides figures) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             when {
-                state is HealthState.Closed -> if (state.deleting) {
-                    BackHandler(onBack = back)
-                    DeletePage(erase, back)
-                } else {
-                    Message(state.record.heading, state.record.words) {
-                        Spacer(Modifier.height(16.dp))
-                        if (LocalSync.current?.status?.status == "problem") SyncButton()
-                        DeleteRow(erase.words) { open(Page.Delete) }
+                state is HealthState.Closed -> {
+                    BackHandler(state.pages.isNotEmpty(), back)
+                    when (state.pages.lastOrNull()) {
+                        Page.Delete -> DeletePage(erase, back)
+                        Page.AboutYou -> SettingsFrame(erase, back) {
+                            SettingsList(erase.words, null, true, { open(Page.Delete) }) {
+                                Text(state.record.heading, style = MaterialTheme.typography.titleMedium)
+                                Quiet(state.record.words)
+                            }
+                        }
+                        else -> Message(state.record.heading, state.record.words) {
+                            TextButton({ open(Page.AboutYou) }) { Text(pageWords().settings) }
+                            SyncButton()
+                        }
                     }
                 }
                 cover != null && !state.deleting -> cover()
-                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, back) }
+                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, drawn, back) }
                 else -> Waiting()
             }
         }
@@ -99,7 +109,7 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -108,7 +118,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     val below = state.pages.belowSheet
     val sheet = state.pages.drop(below.size)
     val shown = @Composable { page: Page?, close: () -> Unit ->
-        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, close) }
+        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, drawn, close) }
     }
     BackHandler(state.pages.isNotEmpty(), leave)
     Over(values.over ?: supplements.open ?: medicines.state as? Medicines.Open) { over ->
@@ -138,6 +148,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     (values.state as? Values.Removing)?.removal?.run { RemoveDialog(words.title, value.body, words.remove, words.keep, { values.send(ValuesEvent.Confirmed) }) { values.send(ValuesEvent.Closed) } }
     ScreeningOver(screenings)
     SupplementsOver(supplements)
+    supplements.refusal?.let { (key, words) -> MessageDialog(words, notSaved = true) { supplements.read(key) } }
 }
 
 /** What slides up over a page. It goes at once when it closes: what is left of it on screen would take taps meant for the page. */
@@ -150,8 +161,8 @@ private fun <T : Any> Over(over: T?, content: @Composable (T?) -> Unit) = Animat
 ) { content(it) }
 
 @Composable
-private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss)
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit, leave: () -> Unit) = when (page) {
+    null -> RefreshList { HealthList(state.health, tints, values, supplements, medicines, open, dismiss, drawn) }
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
         if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }
@@ -164,9 +175,14 @@ private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, va
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
     is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     is Page.Fitness -> LocalLive.current?.PageFor(page.metric, leave) ?: Unit
-    Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
+    Page.AboutYou -> SettingsFrame(erase, leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
     is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }
+}
+
+@Composable
+private fun SettingsFrame(erase: EraseControls, done: () -> Unit, content: @Composable () -> Unit) {
+    PageFrame(pageWords().settings, null, { TextButton(done) { Text(erase.words.screeningWords.done) } }, content)
 }
 
 @Composable
@@ -203,3 +219,15 @@ private fun Message(heading: String?, words: String? = null, under: @Composable 
 }
 
 private const val MY_HEALTH = "myHealth"
+
+internal val LocalUpdates = staticCompositionLocalOf<UpdateLoop?> { null }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshList(list: @Composable () -> Unit) {
+    val loop = LocalUpdates.current
+    if (loop == null) list() else {
+        val mode = loop.state.collectAsState().value
+        PullToRefreshBox(isRefreshing = mode == Update.Pulling, onRefresh = loop::pull) { list() }
+    }
+}

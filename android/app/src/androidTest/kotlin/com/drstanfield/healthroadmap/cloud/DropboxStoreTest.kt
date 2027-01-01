@@ -27,11 +27,19 @@ import com.drstanfield.healthroadmap.chat.ChatReply
 import com.drstanfield.healthroadmap.chat.Question
 import com.drstanfield.healthroadmap.chat.StoredChats
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.HttpRequest
+import com.drstanfield.healthroadmap.engine.InboxPort
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.downloadPath
+import com.drstanfield.healthroadmap.engine.inboxAnswer
+import com.drstanfield.healthroadmap.upload.UploadFiles
+import com.drstanfield.healthroadmap.record.CloudConnection
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.healthconnect.FakeLiveReader
 import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import com.drstanfield.healthroadmap.healthconnect.Metric
@@ -68,6 +76,7 @@ import com.drstanfield.healthroadmap.reminders.Reminders
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -80,6 +89,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -128,7 +138,10 @@ class DropboxStoreTest {
         }
     }
 
-    private inner class Phone(val reader: FakeLiveReader? = null, cache: File? = null, private val drive: OneDriveRecord? = null) {
+    private inner class Phone(
+        val reader: FakeLiveReader? = null, cache: File? = null,
+        private val drive: OneDriveRecord? = null, val inbox: InboxReader? = null,
+    ) {
         private val alias = "DropboxStoreTest-${phones.size}"
         val stage = SignInStage(alias)
         val mark = java.io.File(stage.folder, "live")
@@ -143,6 +156,7 @@ class DropboxStoreTest {
                 else -> remote.send(it)
             }
         }
+        lateinit var connection: CloudConnection
         lateinit var host: EngineHost
         lateinit var box: Dropbox
         lateinit var second: Second
@@ -167,7 +181,8 @@ class DropboxStoreTest {
             box = Dropbox(file, http, alias, drive)
             second = Second(box.files)
             val providers = if (drive == null) CloudProviders(file, http, box.files, box.signIn, second) else box.providers
-            store = RecordStore(providers, Reminders(delivery), live) { ports ->
+            store = RecordStore(file, providers, Reminders(delivery), live, inboxReader = inbox?.let { fake -> { fake } }) { ports ->
+                connection = ports.cloud as CloudConnection
                 host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
                 else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
                 host
@@ -219,6 +234,311 @@ class DropboxStoreTest {
         suspend fun refused() = withTimeout(30_000) { assertTrue(store.connectionRefused.first().isNotBlank()) }
     }
 
+    /** US-83 AC40 */
+    @Test fun failedInboxSweepClosesOnlyTheInbox() = runBlocking {
+        val phone = Phone(inbox = InboxReader { _, _, _, _ -> error("read") }).apply { connect() }
+        val leftover = File(phone.stage.folder, ".inbox.json.tmp")
+        assertTrue(leftover.mkdir())
+        phone.launch()
+        phone.status("synced")
+        assertNotNull(phone.store.opened().session)
+        assertNull(phone.connection.inboxScope())
+        assertNull(checkNotNull(phone.connection.inbox).ticket(download = false))
+        assertNull(phone.askInbox("auto"))
+        assertTrue(leftover.delete())
+        phone.launch()
+        phone.status("synced")
+        assertNotNull(phone.connection.inboxScope())
+        assertNotNull(checkNotNull(phone.connection.inbox).ticket(download = false))
+    }
+
+    /** US-83 AC40 */
+    @Test fun anInterruptedUnlinkCannotCloseTheRecord() = runBlocking {
+        val phone = Phone()
+        assertEquals(SaveResult.Saved, phone.store.create())
+        assertTrue(File(phone.stage.folder, "inbox-unlinked").mkdir())
+        phone.launch()
+        assertNull(phone.store.opened().session)
+        assertFalse(phone.connection.launchClean)
+        assertNull(phone.host.inbox)
+        assertNull(phone.askInbox("enable"))
+    }
+
+    private fun inboxFolder() {
+        remote.before = { request ->
+            when {
+                request.url.endsWith("/list_folder") -> said(200, """
+                    {"has_more":false,"entries":[{".tag":"file","name":"file.pdf","id":"id:one","rev":"a",
+                    "size":4,"content_hash":"${"a".repeat(64)}"}]}
+                """)
+                request.headers["dropbox-api-arg"] in listOf("""{"path":"rev:a"}""", """{"path":"id:one"}""") ->
+                    HttpReply.Answered(200, "OK", mapOf(
+                        "dropbox-api-result" to """{"id":"id:one","rev":"a"}""", "content-type" to "application/pdf",
+                    ), "file".encodeToByteArray())
+                else -> null
+            }
+        }
+    }
+
+    private suspend fun Phone.askInbox(kind: String) = withTimeout(30_000) {
+        store.uploads.inboxRun("""{"kind":"$kind"}""")?.answer
+    }
+
+    /** US-83 AC42 */
+    @Test fun thePortKeepsTheOriginalForReview() = runBlocking {
+        var reads = 0
+        val phone = Phone(inbox = InboxReader { name, bytes, _, request ->
+            reads++
+            assertTrue(request.allowed())
+            assertTrue(request.timeoutMs > 0)
+            assertEquals("file.pdf", name)
+            assertEquals("file", bytes.decodeToString())
+            letterRead().inboxAnswer(UploadFiles.Pages(1, false))
+        }).apply { connect() }
+        phone.launch("""
+            ;(() => {
+              const start = HealthEngine.inboxStart, run = HealthEngine.inboxRunJson;
+              HealthEngine.inboxStart = port => {
+                HealthEngine.inboxRunJson = request => ({
+                  then: (answer, failed) => run(request).then(result => {
+                    answer(result);
+                    if (JSON.parse(request).kind === 'show') port('{"kind":"forget"}');
+                  }, failed)
+                });
+                return start(port);
+              };
+            })();
+        """)
+        phone.status("synced")
+        inboxFolder()
+        val before = remote.sent.size
+        assertNotNull(phone.askInbox("auto"))
+        val asked = remote.sent.drop(before)
+        assertTrue("the folder is listed before an answer", asked.any { it.url.endsWith("/list_folder") })
+        assertFalse("no Inbox file is fetched before a yes", asked.any {
+            it.url.endsWith("/download") && it.headers.downloadPath() != "/health-roadmap.json"
+        })
+        assertEquals(0, reads)
+        val waiting = checkNotNull(phone.askInbox("enable"))
+        assertEquals("show", waiting.view?.line?.command)
+        assertEquals(1, reads)
+        assertTrue(remote.sent.any { it.url.endsWith("/list_folder") })
+        val port = checkNotNull(phone.host.inbox)
+        assertEquals(waiting.view, port.view?.view)
+        val delivery = checkNotNull(phone.store.uploads.inboxRun("""{"kind":"show"}"""))
+        val review = checkNotNull(delivery.answer.review)
+        val id = Json.parseToJsonElement(review.state).jsonObject.getValue("files").jsonArray.single()
+            .jsonObject.getValue("id").jsonPrimitive.content
+        assertEquals("file", delivery.originals.getValue(id).bytes().use { it.readBytes().decodeToString() })
+        assertTrue(checkNotNull(phone.store.uploads.inboxRun("""{"kind":"auto"}""")).originals.isEmpty())
+        assertEquals(1, reads)
+    }
+
+    /** US-83 AC42 */
+    @Test fun noAutomaticRequestWhenOff() = runBlocking {
+        var reads = 0
+        val phone = Phone(inbox = InboxReader { _, _, _, _ -> reads++; error("read") }).apply { connect() }
+        inboxFolder()
+        assertEquals(false, phone.askInbox("off")?.view?.settings?.checked)
+        phone.store.uploads.cloudFlush()
+        val before = remote.sent.size
+        assertEquals(false, phone.askInbox("auto")?.view?.settings?.checked)
+        phone.launch()
+        phone.status("synced")
+        assertEquals(false, phone.askInbox("auto")?.view?.settings?.checked)
+        assertEquals(true, phone.askInbox("open")?.view?.ask)
+        assertFalse(remote.sent.drop(before).any { it.ticket != null })
+        assertEquals(0, reads)
+    }
+
+    private suspend fun inboxPhone() = Phone(inbox = InboxReader { _, _, _, _ -> error("read") }).apply { connect() }
+
+    /** US-83 AC42 */
+    @Test fun stopSharingCanWriteWhileOwed() = runBlocking {
+        val phone = inboxPhone()
+        remote.before = { if (it.url.endsWith("/list_folder")) said(200, """{"has_more":false,"entries":[]}""") else null }
+        assertEquals(true, phone.askInbox("enable")?.view?.settings?.checked)
+        phone.store.uploads.cloudFlush()
+        val fence = checkNotNull(phone.connection.inbox)
+        val download = checkNotNull(fence.ticket(true))
+        val file = phone.box.file.inbox
+        file.oweOff()
+        assertFalse(download.live())
+        val request = HttpRequest("POST", "https://content.dropboxapi.com/2/files/download",
+            mapOf("dropbox-api-arg" to """{"path":"rev:a"}"""), null, download)
+        val before = remote.sent.size
+        assertEquals(HttpReply.Unreached(-1008), checkNotNull(phone.connection.ports.http).send(request))
+        assertEquals(before, remote.sent.size)
+        assertNull(phone.connection.inboxScope())
+        assertEquals(false, phone.askInbox("off")?.view?.settings?.checked)
+        phone.store.uploads.cloudFlush()
+        val profile = Json.parseToJsonElement(phone.text).jsonObject.getValue("profile").jsonObject
+        assertEquals(Json.parseToJsonElement("false"), profile["inbox"])
+        assertTrue(file.owesOff())
+        file.clearOff()
+        assertFalse(file.owesOff())
+        assertNull(fence.ticket(false))
+        assertEquals(true, phone.askInbox("open")?.view?.ask)
+        phone.askInbox("enable")
+        assertNotNull(checkNotNull(phone.connection.inbox).ticket(true))
+    }
+
+    /** US-83 AC40 */
+    @Test fun refusedEraseRenewsTheScopeWithoutGrantingARead() = runBlocking {
+        val phone = inboxPhone()
+        val fence = checkNotNull(phone.connection.inbox)
+        val before = checkNotNull(fence.ticket(false))
+        remote.before = { HttpReply.Unreached(-1009) }
+        assertEquals("unreachable/erase", phone.delete())
+        assertFalse(before.live())
+        assertNotNull(fence.ticket(false))
+        assertNull(fence.ticket(true))
+    }
+
+    /** US-83 AC40 */
+    @Test fun eachPhoneCanListAgainAfterErase() = runBlocking {
+        val here = inboxPhone()
+        val there = inboxPhone()
+        val fences = listOf(here, there).map { checkNotNull(it.connection.inbox) }
+        val before = fences.map { checkNotNull(it.ticket(false)) }
+        assertEquals("done/true/erased", here.delete())
+        there.store.syncNow()
+        withTimeout(30_000) { there.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == 1L } }
+        for (ticket in before) assertFalse(ticket.live())
+        for (fence in fences) {
+            assertNotNull(fence.ticket(false))
+            assertNull(fence.ticket(true))
+        }
+    }
+
+    private suspend fun CoroutineScope.duringTurn(phone: Phone, work: suspend () -> Unit) {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val turn = async {
+            phone.store.history(phone.store.eraser.generation.value) {
+                started.complete(Unit)
+                release.await()
+            }
+        }
+        try {
+            withTimeout(10_000) { started.await() }
+            work()
+        } finally {
+            release.complete(Unit)
+            turn.await()
+        }
+    }
+
+    /** US-83 AC40 */
+    @Test fun onlyConfirmationEndsTicketsEvenWithATurnAhead() = runBlocking {
+        val phone = inboxPhone()
+        val fence = checkNotNull(phone.connection.inbox)
+        val ticket = checkNotNull(fence.ticket(false))
+        assertTrue(phone.store.disconnect() is Disconnect.Question)
+        assertTrue(ticket.live())
+        val question = phone.store.disconnect() as Disconnect.Question
+        assertEquals(Disconnect.Failed, phone.store.disconnect(Disconnect.Question(question.key + 1, question.ask)))
+        assertNotNull(fence.ticket(false))
+        val fresh = checkNotNull(fence.ticket(false))
+        val request = HttpRequest("POST", "https://api.dropboxapi.com/2/files/list_folder", emptyMap(), null, fresh)
+        val sender = checkNotNull(phone.connection.ports.http)
+        val done = CompletableDeferred<Disconnect>()
+        duringTurn(phone) {
+            launch(start = CoroutineStart.UNDISPATCHED) { done.complete(phone.store.disconnect(question)) }
+            assertFalse(fresh.live())
+            val before = remote.sent.size
+            assertEquals(HttpReply.Unreached(-1008), sender.send(request))
+            assertEquals(before, remote.sent.size)
+        }
+        assertEquals(Disconnect.Done, done.await())
+    }
+
+    /** US-83 AC41 */
+    @Test fun visibleCannotOvertakeLeavingDuringATurn() = runBlocking {
+        val phone = inboxPhone()
+        phone.launch("""
+            ;(() => {
+              let order = 0;
+              HealthEngine.cloudVisible = () => { order = order * 10 + 1; return ''; };
+              HealthEngine.cloudHidden = () => { order = order * 10 + 2; return ''; };
+              HealthEngine.numberJson = () => ({ ok: true, value: String(order) });
+            })();
+        """)
+        phone.status("synced")
+        val before = checkNotNull(phone.store.number("order"))
+        duringTurn(phone) {
+            launch(start = CoroutineStart.UNDISPATCHED) { phone.store.resume() }
+            phone.store.hidden()
+            assertEquals(before, phone.store.number("order"))
+        }
+        phone.store.firstRunUnderWay()
+        assertEquals(before * 100 + 12, phone.store.number("order"))
+    }
+
+    /** US-83 AC41 */
+    @Test fun cancelReadStopsTheNamedPhoneJob() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val phone = Phone(inbox = InboxReader { _, _, _, _ ->
+            started.complete(Unit)
+            try { awaitCancellation() } finally { stopped.complete(Unit) }
+        }).apply { connect() }
+        remote.before = { if (it.url.endsWith("/list_folder")) said(200, """{"has_more":false,"entries":[]}""") else null }
+        phone.askInbox("enable")
+        val port = InboxPort(checkNotNull(phone.connection.inboxSetup), this) { _, _ -> error("late answer") }
+        val read = """{"kind":"read","id":"one","name":"file.pdf","timeoutMs":10000,
+            "flags":{"ownDates":true,"undatedPrev":false,"refusedRows":true}}"""
+        assertEquals("{}", port.answer(read, byteArrayOf(1), 1L))
+        withTimeout(5000) { started.await() }
+        assertEquals("{}", port.answer("""{"kind":"cancelRead","id":"one"}""", null, null))
+        withTimeout(5000) { stopped.await() }
+    }
+
+    /** US-83 AC42 */
+    @Test fun unconfirmedInboxWriteReachesTheEngine() = runBlocking {
+        val phone = Phone(inbox = InboxReader { _, _, _, _ -> error("read") }).apply { connect() }
+        inboxFolder()
+        phone.disk.failAfterInboxRename = true
+        val answer = checkNotNull(phone.askInbox("enable"))
+        assertTrue(File(phone.stage.folder, "inbox.json").isFile)
+        assertEquals("We couldn't save your Inbox changes on this device. Reopen your health plan.", answer.view?.line?.text)
+    }
+
+    /** US-83 AC41 */
+    @Test fun leavingCutsOffTheReadAfterCloudHidden() = runBlocking {
+        val reading = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val phone = Phone(inbox = InboxReader { _, _, _, _ ->
+            reading.complete(Unit)
+            try { awaitCancellation() } finally { stopped.complete(Unit) }
+        }).apply { connect() }
+        phone.launch("""
+            ;(() => {
+              const hide = HealthEngine.cloudHidden, start = HealthEngine.inboxStart;
+              const order = [];
+              HealthEngine.cloudHidden = () => {
+                const result = hide();
+                order.push('hidden');
+                return result;
+              };
+              HealthEngine.inboxStart = port => start((request, bytes, done) =>
+                port(request, bytes, done && (text => {
+                  order.push(JSON.parse(text).local.kind);
+                  done(text);
+                })));
+              HealthEngine.numberJson = () => ({ ok: true, value: order.join() === 'hidden,dropped' ? '1' : '0' });
+            })();
+        """)
+        phone.status("synced")
+        inboxFolder()
+        val answer = async { phone.askInbox("enable") }
+        withTimeout(20_000) { reading.await() }
+        phone.store.hidden()
+        withTimeout(20_000) { stopped.await() }
+        assertFalse(checkNotNull(answer.await()).busy)
+        assertEquals(1.0, phone.store.number("order"))
+    }
+
     /** US-83 AC20 */
     @Test fun connectedUploadStartsAtConsentOrSources() = runBlocking<Unit> {
         val phone = Phone().apply { connect() }
@@ -267,9 +587,14 @@ class DropboxStoreTest {
         val rules = FileRules(checkNotNull(store.uploads.uploadRules()))
         UploadCache(instrumentation.targetContext, rules).use { cache ->
             val busy = Door.Busy()
-            val pick = Door.Picking(cache, null)
+            val pick = Door.Picking(cache)
             val page = Door.Review(runner)
             val stop = Door.Withdrawing()
+            // US-83 AC12
+            assertTrue(SwapFacts(door = Door.Outside).quiet())
+            for (door in listOf(busy, pick, page, stop, Door.StillSharing, Door.Consent, Door.Sources, Door.Failed)) {
+                assertFalse(SwapFacts(door = door).quiet())
+            }
             for ((from, next, expected) in listOf(
                 Triple(busy, pick, pick), Triple(pick, busy, busy), Triple(pick, Door.Failed, Door.Failed),
                 Triple(pick, Door.Changed, Door.Changed), Triple(page, Door.Changed, Door.Changed),
@@ -293,7 +618,7 @@ class DropboxStoreTest {
                 entry.open()
                 while (entry.door is Door.Busy) delay(20)
                 assertEquals(Door.Sources, entry.door)
-                entry.pick(false) {}
+                entry.pick {}
                 while (entry.door is Door.Busy) delay(20)
                 entry.review(entry.door as Door.Picking) { phone.letter(this, line) }
                 while (entry.door is Door.Busy) delay(20)
@@ -463,6 +788,8 @@ class DropboxStoreTest {
         assertEquals(Original.Problem.Absent, open())
         val local = File(stage.folder, "originals$ref")
         local.parentFile!!.mkdirs()
+        local.writeBytes(byteArrayOf())
+        assertEquals(Original.Problem.Failed, open())
         local.writeBytes(byteArrayOf(2))
         assertTrue(open() is Original.Showing)
         assertTrue(copy.readBytes().contentEquals(byteArrayOf(2)))
@@ -615,27 +942,37 @@ class DropboxStoreTest {
     }
 
     @Test fun onlyANewConnectionAsksForTheChooser() {
-        val first = driveRequest(null)
+        val first = driveRequest(null, AuthorizationUse.SignIn)
         assertEquals(AuthorizationRequest.Prompt.SELECT_ACCOUNT, first.prompt)
         assertEquals(null, first.account)
-        val again = driveRequest("hint")
+        assertEquals(AuthorizationRequest.Prompt.NOT_SET, driveRequest(null, AuthorizationUse.Renew).prompt)
+        val again = driveRequest("hint", AuthorizationUse.SignIn)
         assertEquals(AuthorizationRequest.Prompt.NOT_SET, again.prompt)
         assertEquals("hint", again.account?.name)
     }
 
     private suspend fun Phone.connectDrive(): DriveSignIn {
-        status("onPhone")
-        val grant = checkNotNull(box.drive)
-        store.beginSignIn(grant.provider)
-        val consent = withTimeout(10_000) { grant.state.first { it is SignInState.Consent } } as SignInState.Consent
-        grant.returned(consent, Intent())
+        val grant = authorizeDrive()
         status("synced")
         assertTrue(OnFile(text).ids.isNotEmpty())
         assertEquals("hint", grant.hint)
         return grant
     }
 
-    @Test fun driveDeliversAnOwedEraseAfterRestart() = runBlocking<Unit> {
+    private suspend fun Phone.authorizeDrive(): DriveSignIn {
+        status("onPhone")
+        val grant = checkNotNull(box.drive)
+        store.beginSignIn(grant.provider)
+        val consent = withTimeout(10_000) { grant.state.first { it is SignInState.Consent } } as SignInState.Consent
+        grant.returned(consent, Intent())
+        return grant
+    }
+
+    @Test fun driveDeliversAnOwedEraseAfterRestart() = owedErase(true)
+
+    @Test fun driveDeliversAnOwedEraseWhenOnline() = owedErase(false)
+
+    private fun owedErase(restart: Boolean) = runBlocking<Unit> {
         val drive = OneDriveRecord(appText("sample-record.json"))
         val phone = Phone(drive = drive)
         phone.connectDrive()
@@ -644,12 +981,133 @@ class DropboxStoreTest {
         assertTrue(phone.box.files.pendingErase(null, null).isNotEmpty())
         assertFalse(OnFile(drive.record).isEmpty)
         drive.before = { null }
-        phone.launch()
+        if (restart) phone.launch() else phone.store.online()
         phone.status("synced")
-        assertEquals(listOf(null, "hint"), drive.hints)
+        if (restart) assertEquals(listOf(null, "hint"), drive.hints)
         assertTrue(OnFile(drive.record).isEmpty)
         assertEquals(OnFile(phone.text).erasedAt, OnFile(drive.record).erasedAt)
         assertEquals("", phone.box.files.pendingErase(null, null))
+    }
+
+    /** US-83 AC21 */
+    @Test fun offlineEditGoesUpWhenOnline() = runBlocking<Unit> {
+        for (drive in listOf(null, OneDriveRecord(appText("sample-record.json")))) {
+            val phone = Phone(drive = drive)
+            if (drive == null) phone.connect() else phone.connectDrive()
+            if (drive == null) remote.before = { HttpReply.Unreached(-1009) }
+            else drive.before = { HttpReply.Unreached(-1009) }
+            val expected = phone.switch()
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            phone.problem("unreachable")
+            assertTrue(phone.box.files.pending("get") > 0)
+            remote.before = { null }
+            drive?.before = { null }
+            phone.store.online()
+            phone.status("synced")
+            assertEquals(expected, units(drive?.record ?: checkNotNull(remote.record)))
+            assertEquals(0, phone.box.files.pending("get"))
+        }
+    }
+
+    @Test fun simultaneousFirstCreatesKeepBothPhonesRows() = runBlocking<Unit> {
+        val drive = OneDriveRecord("")
+        val pair = List(2) { Phone(drive = drive) }
+        val row = rows(appText("sample-record.json"), "weight").first()
+        for (phone in pair) {
+            assertEquals(SaveResult.Saved, phone.store.create())
+            phone.save(weight(row.getValue("value").jsonPrimitive.double, NOW.take(10)))
+        }
+        val ids = pair.flatMap { OnFile(it.text).ids }.toSet()
+        assertTrue(ids.size >= 2)
+        val arrived = java.util.concurrent.atomic.AtomicInteger()
+        val both = CompletableDeferred<Unit>()
+        drive.before = {
+            if (it.method == "POST" && "uploadType=multipart" in it.url) {
+                if (arrived.incrementAndGet() == 2) both.complete(Unit)
+                both.await()
+            }
+            null
+        }
+        pair.forEach { it.authorizeDrive() }
+        withTimeout(30_000) { both.await() }
+        pair.forEach { it.status("synced") }
+        assertEquals(2, drive.copies.size)
+        assertTrue(OnFile(drive.record).ids.containsAll(ids))
+    }
+
+    @Test fun damagedDuplicateHoldsAnOrdinarySave() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive = drive)
+        phone.connectDrive()
+        val old = drive.record
+        drive.copies["second"] = "{"
+        phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.status("problem")
+        assertTrue(phone.box.files.pending("get") > 0)
+        assertTrue(old == drive.record && drive.copies["second"] == "{")
+    }
+
+    @Test fun driveRefusalsKeepThePhoneEdit() = runBlocking<Unit> {
+        for (code in listOf(401, 403, 429, 503)) {
+            val drive = OneDriveRecord(appText("sample-record.json"))
+            val phone = Phone(drive = drive)
+            phone.connectDrive()
+            val old = drive.record
+            drive.before = { if (it.method == "PATCH") said(code) else null }
+            val expected = phone.switch()
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            phone.status("problem")
+            assertEquals(expected, units(phone.text))
+            assertTrue(old == drive.record && phone.box.files.pending("get") > 0)
+        }
+    }
+
+    @Test fun driveVersionMovesBeforePatch() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive = drive)
+        val other = Phone(drive = drive)
+        phone.connectDrive()
+        other.connectDrive()
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val old = OnFile(drive.record).ids
+        drive.before = { request ->
+            if (request.url.endsWith("?fields=version") && reads.incrementAndGet() == 2) {
+                val row = rows(other.text, "weight").first()
+                other.save(weight(row.getValue("value").jsonPrimitive.double, NOW.take(10)))
+                other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            }
+            null
+        }
+        val expected = phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.status("synced")
+        val added = OnFile(other.text).ids - old
+        assertTrue(added.isNotEmpty())
+        assertTrue(OnFile(drive.record).ids.containsAll(added))
+        assertEquals(expected, units(drive.record))
+    }
+
+    @Test fun lostDriveReplyKeepsTheEditAcrossRestart() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive = drive)
+        phone.connectDrive()
+        val lost = CompletableDeferred<Unit>()
+        drive.before = { request ->
+            if (request.method == "PATCH" && lost.complete(Unit)) {
+                drive.reply(request)
+                HttpReply.Unreached(-1005)
+            } else null
+        }
+        val expected = phone.switch()
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        assertTrue(lost.isCompleted)
+        assertEquals(expected, units(drive.record))
+        assertEquals(expected, units(phone.text))
+        phone.launch()
+        phone.status("synced")
+        assertEquals(expected, phone.store.opened().seen.units)
+        assertEquals(0, phone.box.files.pending("get"))
     }
 
     @Test fun aHungAuthorizationLeavesTheStoreFreeToSaveAValue() = runBlocking<Unit> {
@@ -812,14 +1270,19 @@ class DropboxStoreTest {
     }
 
     @Test
-    fun disconnectCopiesDownTheOtherPhonesEditBeforeLeaving() = runBlocking {
-        val first = Phone().apply { connect() }
-        val second = Phone().apply { connect() }
+    fun disconnectCopiesDownTheOtherPhonesEditBeforeLeaving() = copyDown(null)
+
+    @Test fun driveCopiesDownBeforeConnectingDropbox() = copyDown(OneDriveRecord(appText("sample-record.json")))
+
+    private fun copyDown(drive: OneDriveRecord?) = runBlocking<Unit> {
+        suspend fun connected() = Phone(drive = drive).apply { if (drive == null) connect() else connectDrive() }
+        val first = connected()
+        val second = connected()
         val expected = first.switch()
         first.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
-        val before = remote.record
+        val before = drive?.record ?: remote.record
         assertEquals(Disconnect.Done, second.disconnect())
-        assertTrue(remote.record == before && before != null)
+        assertTrue((drive?.record ?: remote.record) == before && before != null)
         assertEquals(Link.None, second.box.files.link())
         assertEquals(expected, second.store.opened().seen.units)
         assertEquals(null, second.store.opened().session)
@@ -998,6 +1461,91 @@ class DropboxStoreTest {
         }
     }
 
+    @Test fun leaveFailedRecoveryUS83AC55() = runBlocking {
+        val phone = Phone()
+        val welcome = onMain { FirstRunModel(phone.store) }
+        waitUntil("welcome") { welcome.state is FirstRun.Welcome }
+        remote.before = { HttpReply.Unreached(-1009) }
+        phone.signIn()
+        phone.problem("unreachable")
+        val calls = remote.sent.size
+        remote.before = { null }
+        val ask = phone.store.leaveRecovery() as Disconnect.Question
+        assertEquals(Disconnect.NothingCopied, phone.store.leaveRecovery(ask))
+        phone.status("onPhone")
+        assertTrue(welcome.state is FirstRun.Welcome)
+        assertEquals(Link.None, phone.box.files.link())
+        assertEquals(RecordResult.Absent, phone.box.file.read())
+        assertEquals(0, phone.disk.recordsWritten)
+        assertEquals(calls, remote.sent.size)
+    }
+
+    @Test fun recoveryProtectsThePhoneUS83AC55() = runBlocking {
+        remote.before = { HttpReply.Unreached(-1009) }
+        for (step in listOf("pending", "erase", "damaged", "unreadable")) {
+            val phone = Phone()
+            phone.status("onPhone")
+            phone.signIn()
+            phone.problem("unreachable")
+            val ask = phone.store.leaveRecovery() as Disconnect.Question
+            val file = phone.box.file
+            val record = File(phone.stage.folder, "health-roadmap.json")
+            when (step) {
+                "pending" -> phone.box.files.pending("set")
+                "erase" -> assertTrue(file.keep(SyncFile.COUNTED, "?"))
+                "damaged" -> record.writeBytes(byteArrayOf(-1))
+                "unreadable" -> assertTrue(record.mkdir())
+            }
+            val result = phone.store.leaveRecovery(ask)
+            if (step == "damaged" || step == "unreadable") assertTrue(result is Disconnect.Protected)
+            else assertEquals(Disconnect.Failed, result)
+            assertTrue(phone.box.files.link() is Link.Connected)
+            assertEquals(0, phone.disk.recordsWritten)
+        }
+    }
+
+    @Test fun anUncertainEraseBlocksRecoveryDisconnectUS83AC55() = runBlocking {
+        remote.before = { HttpReply.Unreached(-1009) }
+        val phone = Phone()
+        phone.status("onPhone")
+        phone.signIn()
+        phone.problem("unreachable")
+        phone.launch(";HealthEngine.cloudEraseHeld = async () => 'unknown';")
+        phone.problem("unreachable")
+        val ask = phone.store.leaveRecovery() as Disconnect.Question
+        assertEquals(Disconnect.Failed, phone.store.leaveRecovery(ask))
+        assertTrue(phone.box.files.link() is Link.Connected)
+    }
+
+    @Test fun aStopAfterHistoryStillChecksTheRecordUS83AC56() = runBlocking {
+        val phone = Phone().apply { connect() }
+        phone.save(EngineEdit.LpaUnit("mg/L"))
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        assertTrue(phone.box.file.keep(SyncFile.FIRST_CONNECT, DROPBOX))
+        val before = phone.text
+        val other = FakeDropbox.Kept("other", appText("sample-record.json").encodeToByteArray())
+        remote.files["/health-roadmap.json"] = other
+        phone.launch()
+        phone.refused()
+        assertTrue(before == phone.text)
+        assertTrue(remote.files["/health-roadmap.json"] === other)
+    }
+
+    @Test fun historyIsRetriedOnLaunchUS83AC56() = runBlocking {
+        val phone = Phone()
+        phone.disk.historyFails = true
+        phone.connect()
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.HISTORY))
+        assertTrue((phone.box.files.link() as Link.Connected).firstConnect)
+        assertEquals(Disconnect.Failed, phone.disconnect())
+        assertTrue((phone.box.files.link() as Link.Connected).firstConnect)
+        phone.disk.historyFails = false
+        phone.launch()
+        phone.status("synced")
+        assertEquals(DROPBOX, (phone.box.file.read(SyncFile.HISTORY) as RecordResult.Record).text)
+        assertFalse((phone.box.files.link() as Link.Connected).firstConnect)
+    }
+
     @Test
     fun welcomeOpensTheOtherPhonesRecordWithoutStartingANewOne() = runBlocking {
         val first = Phone().apply { connect() }
@@ -1051,9 +1599,15 @@ class DropboxStoreTest {
             val draft = phone.store.opened().seen
             val asked = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
+            // US-83 AC56: the edit makes the first open land and a second begin. History is there before that one ends.
+            var joined = false
             remote.before = {
                 asked.complete(Unit)
                 release.await()
+                val file = phone.box.file
+                if (phone.store.latestSync?.answer?.status == "connecting" && file.read(SyncFile.HISTORY) is RecordResult.Record &&
+                    file.read(SyncFile.FIRST_CONNECT) == RecordResult.Absent
+                ) joined = true
                 null
             }
             phone.signIn()
@@ -1064,6 +1618,7 @@ class DropboxStoreTest {
             assertTrue(before == phone.text)
             release.complete(Unit)
             phone.status("synced")
+            assertTrue(joined)
             assertEquals(expected, units(remote.record!!))
             assertTrue(phone.store.confirm(draft) is SaveResult.Refused)
             assertTrue(phone.store.opened().session != null)
@@ -1269,6 +1824,10 @@ class DropboxStoreTest {
         assertTrue(box.file.reminders() != null)
         assertTrue(box.file.keepUnitChoices("""{"test":"choice"}"""))
         consent.agreeLabs()
+        box.file.inbox.save("[]")
+        box.file.inbox.oweOff()
+        File(stage.folder, ".inbox.json.tmp").writeText("part")
+        File(box.file.inbox.cache.apply { mkdirs() }, "page").writeText("part")
         assertTrue(exports.mkdirs())
         java.io.File(exports, "copy").writeText("copy")
         alarms.clear()
@@ -1282,6 +1841,10 @@ class DropboxStoreTest {
         assertTrue(store.firstRunUnderWay())
         assertEquals("{}", box.file.unitChoices())
         assertFalse(exports.exists())
+        assertEquals(null, box.file.inbox.load())
+        assertFalse(box.file.inbox.owesOff())
+        assertFalse(File(stage.folder, ".inbox.json.tmp").exists())
+        assertFalse(box.file.inbox.cache.exists())
         assertEquals(1L, store.opened().seen.epoch)
     }
 

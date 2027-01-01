@@ -59,7 +59,7 @@ internal fun OriginalViewer(document: ShelfDocument) {
         Text(if (state == Original.Loading) stringResource(R.string.loading) else table.words.getValue("open"))
     }
     (state as? Original.Problem)?.let { Text(table.words.getValue(it.key)) }
-    if (state != Original.Loading) return
+    if (state != Original.Loading && state !is Original.Showing) return
     LaunchedEffect(document) {
         val extension = original.previewName?.substringAfterLast('.', "")?.lowercase()
         if (extension.isNullOrEmpty() || !extension.all { it.isLetterOrDigit() }) {
@@ -69,6 +69,9 @@ internal fun OriginalViewer(document: ShelfDocument) {
         copies.deleteRecursively()
         val folder = File(copies, UUID.randomUUID().toString())
         val copy = File(folder, "document.$extension")
+        // The download can outlive this page. Keep its state visible to a swap until it finishes.
+        val preview = { state }
+        store.previews.add(preview)
         try {
             val result = withContext(NonCancellable) { store.preview(document, table.folders, copy) }
             ensureActive()
@@ -77,8 +80,10 @@ internal fun OriginalViewer(document: ShelfDocument) {
                 runCatching { viewer.launch(viewOriginal(context, copy)) }.onFailure {
                     send(if (it is ActivityNotFoundException) Original.Problem.NoViewer else Original.Problem.Failed)
                 }
+                if (state is Original.Showing) awaitCancellation()
             }
         } finally {
+            store.previews.remove(preview)
             if (state !is Original.Showing && state != Original.Done) folder.deleteRecursively()
         }
     }

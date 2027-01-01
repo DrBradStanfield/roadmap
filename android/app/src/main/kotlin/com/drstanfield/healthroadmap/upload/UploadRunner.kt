@@ -24,6 +24,7 @@ internal interface UploadFiles : AutoCloseable {
     suspend fun list(id: String): Map<String, UploadFile>
     suspend fun convert(id: String): Pages
     fun pages(id: String): UploadFile
+    fun cutPages(id: String) = false
     fun dropPages(id: String)
     fun forget(id: String)
 
@@ -230,7 +231,11 @@ internal class UploadRunner(
             }
             is UploadEffect.Convert -> work(effect.id, effect.run, "convertFailed") {
                 val pages = files.convert(effect.id)
-                event("converted") { put("pages", pages.count); put("truncated", pages.truncated) }
+                event("converted") {
+                    put("pages", pages.count)
+                    put("truncated", pages.truncated)
+                    if (files.cutPages(effect.id)) put("pageCut", true)
+                }
             }
             is UploadEffect.Send -> work(effect.id, effect.run, "sendFailed") {
                 send(files.pages(effect.id), seen.units, effect.flags)
@@ -260,16 +265,20 @@ internal class UploadRunner(
             val answer = try {
                 check(store.uploadRecord(seen, at) != null && line.labsAgreed())
                 make()
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 ensureActive()
-                when (failure) {
-                    "sendFailed" -> labFailure("dropped")
-                    "convertFailed" -> event(failure) { put("reason", "unreadable") }
-                    else -> event(failure)
+                val key = (error as? ReadFailure)?.reason
+                if (failure == "sendFailed") labFailure("dropped") else event(failure) {
+                    when (failure) {
+                        "hashFailed" -> if (key == "empty") put("reason", key)
+                        "zipFailed" -> if (key == "tooLarge") put("reason", key)
+                        "convertFailed" -> put("reason", key?.takeIf { it in setOf("locked", "empty", "tooLarge") } ?: "unreadable")
+                    }
                 }
             }
             enqueue {
-                if (tasks.remove(id, token)) step(buildJsonObject {
+                if (!tasks.remove(id, token)) return@enqueue
+                step(buildJsonObject {
                     answer.forEach { (k, v) -> put(k, v) }
                     put("run", run)
                     put(if (failure == "zipFailed") "zip" else "id", id)

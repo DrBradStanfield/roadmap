@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect as Effect
 import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.cloud.DriveSignIn
 import com.drstanfield.healthroadmap.cloud.CloudGrant
 import com.drstanfield.healthroadmap.cloud.CloudProviders
 import com.drstanfield.healthroadmap.cloud.SignInState
@@ -17,6 +18,13 @@ import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.InboxCloud
+import com.drstanfield.healthroadmap.engine.InboxEvent
+import com.drstanfield.healthroadmap.engine.InboxFence
+import com.drstanfield.healthroadmap.engine.InboxScope
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.InboxSetup
+import com.drstanfield.healthroadmap.engine.allowedDownload
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.valueOrNull
@@ -34,41 +42,79 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
     private val providers: CloudProviders,
+    private val eraser: Eraser,
     private val scope: CoroutineScope,
     private val enqueue: (suspend () -> Unit) -> Unit,
     private val show: suspend (CloudRecordView, ChatStep) -> Cleanup,
     private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
-) : CloudPort {
-    class Status(val provider: String?, val answer: CloudStep.Status)
+    reader: InboxReader?,
+) : CloudPort, InboxCloud {
+    class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?)
     private class Returned(val grant: CloudGrant, val done: SignInState.Done)
 
     private val files = providers.files
     private val file = providers.file
     private val grants = providers.grants
+    override val inbox = reader?.let { InboxFence(::countedScope, ::inboxScope) }
+    override val inboxSetup by lazy {
+        if (reader == null || !launchClean) null
+        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader)
+    }
+
+    internal val launchClean by lazy {
+        val clean = file.inbox.cleanUp(erase = false)
+        val finished = files.clearLeftovers()
+        clean && finished
+    }
+
+    private fun inboxAccount(): String? {
+        val link = files.link() as? Link.Connected ?: return null
+        if (link.provider != "dropbox" || !files.canUse(link)) return null
+        return link.account?.takeIf { it.isNotBlank() }
+    }
+
+    internal fun inboxScope() = countedScope()?.takeIf { eraser.accepts(it.generation) && !file.inbox.owesOff() }
+
+    private fun countedScope(): InboxScope? {
+        if (!launchClean) return null
+        val at = eraser.generation.value
+        val session = this.session ?: return null
+        val account = inboxAccount() ?: return null
+        val count = runCatching { file.watch() }.getOrNull() as? EraseWatch.Counted ?: return null
+        return InboxScope(session, account, at, count.identity)
+    }
+
+    fun inboxView(view: CloudRecordView) {
+        val fence = inbox ?: return
+        if (view.session != session) return
+        val current = countedScope()
+        if (current == null || current.session != view.session || current.erase != view.erase) return fence.send(InboxEvent.End)
+        val setting = runCatching { Json.parseToJsonElement(view.record).jsonObject.getValue("profile").jsonObject["inbox"] }
+            .getOrElse { return fence.send(InboxEvent.End) }
+        fence.send(InboxEvent.View(current, setting))
+    }
+
     private val sender = HttpSender { request ->
-        if (request.url.endsWith("/download")) {
-            val path = runCatching {
-                val arg = request.headers.getValue("dropbox-api-arg")
-                Json.parseToJsonElement(arg).jsonObject.getValue("path").jsonPrimitive.content
-            }.getOrNull()
-            if (path == null || !files.allowsDownload(path)) return@HttpSender HttpReply.Unreached(-1008)
-        }
+        val allowed = if (request.url.endsWith("/download")) request.allowedDownload(files::allowsDownload)
+            else request.ticket?.live() != false
+        if (!allowed) return@HttpSender HttpReply.Unreached(-1008)
         providers.http.send(request)
     }
     val ports = EnginePorts(sender, this, files)
     private lateinit var engine: EngineClient
-    private lateinit var connection: CloudStep.Connection
+    @Volatile private lateinit var connection: CloudStep.Connection
+    val snapshot get() = if (::connection.isInitialized) connection else null
     private var launchDraft: LaunchDraft = LaunchDraft.Waiting
     fun accepts(seen: Seen, record: OpenRecord) = session == record.session && launchDraft.accepts(seen, record)
 
-    val session get() = if (::connection.isInitialized) connection.session else null
+    val session get() = snapshot?.session
+    val drive = grants.values.filterIsInstance<DriveSignIn>().singleOrNull()
     val signIns = grants.mapValues { it.value.state }
     val status = MutableSharedFlow<Status>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val refusals = Channel<String>(Channel.UNLIMITED)
@@ -81,6 +127,10 @@ internal class CloudConnection(
     }
 
     override fun notify(event: String, payload: String, session: Int) {
+        if (inbox != null && event == "changed" && session.toLong() == this.session) {
+            runCatching { inboxView(Json.decodeFromString<CloudRecordView>(payload)) }
+                .onFailure { inbox.send(InboxEvent.End) }
+        }
         val order = engine.entryOrder
         enqueue {
             if (event != "changed" || order >= engine.lastEditOrder) news(event, payload, session)
@@ -107,7 +157,6 @@ internal class CloudConnection(
         engine = client
         val link = files.link()
         if (link == Link.DidNotLoad) return false
-        if (link == Link.None) files.clearLeftovers()
         val saved = link as? Link.Connected
         if (saved != null && (saved.provider !in grants || !files.canUse(saved))) return false
         send("launched") {
@@ -183,6 +232,10 @@ internal class CloudConnection(
     suspend fun prepareLocalChange(): Boolean = providers.leave() && ::connection.isInitialized &&
         connection.provider == null && files.link() == Link.None && providers.clearExcept()
 
+    suspend fun online() {
+        if (session != null) engine.cloudOnline() else visible()
+    }
+
     suspend fun visible() {
         if (!::connection.isInitialized) return
         if (session != null) engine.cloudVisible() else if (connection.provider != null) send("openStarted")
@@ -194,11 +247,37 @@ internal class CloudConnection(
         visible()
     }
 
+    suspend fun leaveRecovery(question: Disconnect.Question?): Disconnect {
+        val saved = files.link() as? Link.Connected ?: return Disconnect.Failed
+        if (!connection.firstConnect || !saved.firstConnect || saved.provider != connection.provider ||
+            session != null || status.replayCache.lastOrNull()?.answer?.status != "problem"
+        ) return Disconnect.Failed
+        if (file.read(SyncFile.PENDING) != RecordResult.Absent || file.checking() || file.chatErasePending()) return Disconnect.Failed
+        return engine.disconnect(saved.provider, connection.signInKey, question) leave@{ held ->
+            val failed = CloudStep.Outcome("failed", false)
+            if (held != "none" || !providers.leave()) return@leave failed
+            val close = (engine.cloudClose().valueOrNull() as? DoorAnswer.Text)?.text
+            val answer = afterClose(close)
+            if (close != "none" || answer.outcome != "done" || !files.leaveRecovery(saved)) return@leave failed
+            providers.clearExcept()
+            send("disconnectStarted")
+            send("disconnectEnded") {
+                put("attempt", connection.attempt)
+                put("close", "closed")
+            }
+            phone()
+            answer
+        }
+    }
+
     suspend fun disconnect(question: Disconnect.Question?, readable: suspend (String) -> Boolean): Disconnect {
         val provider = connection.provider ?: return Disconnect.Failed
         if (file.checking()) return Disconnect.Failed
         val failed = CloudStep.Outcome("failed", false)
         return engine.disconnect(provider, connection.signInKey, question) leave@{
+            if (!connection.firstConnect && file.read(SyncFile.FIRST_CONNECT) != RecordResult.Absent &&
+                !file.remember(provider)
+            ) return@leave failed
             if (!providers.leave()) return@leave failed
             send("disconnectStarted")
             val closing = connection.attempt
@@ -227,12 +306,7 @@ internal class CloudConnection(
         lateinit var answer: CloudStep.Outcome
         val checked = files.copyDown {
             val close = (engine.cloudClose(copyDown = true).valueOrNull() as? DoorAnswer.Text)?.text
-            val check = buildJsonObject {
-                put("ask", "afterClose")
-                put("close", close)
-                put("forSwitch", false)
-            }
-            answer = engine.cloudStep(check.toString()) as CloudStep.Outcome
+            answer = afterClose(close)
             answer.outcome == "done"
         }
         if (checked != null && readable(checked.text) && files.disconnect(checked)) {
@@ -240,6 +314,15 @@ internal class CloudConnection(
             return answer
         }
         return CloudStep.Outcome("failed", false)
+    }
+
+    private suspend fun afterClose(close: String?): CloudStep.Outcome {
+        val check = buildJsonObject {
+            put("ask", "afterClose")
+            put("close", close)
+            put("forSwitch", false)
+        }
+        return engine.cloudStep(check.toString()) as CloudStep.Outcome
     }
 
     suspend fun flushUpload() {
@@ -296,13 +379,16 @@ internal class CloudConnection(
             put("event", buildJsonObject { put("type", type); fields() })
         }
         val next = engine.cloudStep(ask.toString()) as CloudStep.Connection
+        if (before?.session != next.session || type == "disconnectStarted") inbox?.send(InboxEvent.End)
         connection = next
         launchDraft = when {
             next.provider == null || next.firstConnect || type == "disconnectStarted" -> transition(launchDraft, LaunchEvent.End)
             else -> next.session?.let { transition(launchDraft, LaunchEvent.Opened(it)) } ?: launchDraft
         }
-        if (before?.firstConnect == true && !next.firstConnect) files.endFirstConnect()
+        // A first open that landed while the person was editing has joined the two copies too.
+        if (before?.firstConnect == true && !next.firstConnect) next.provider?.let(file::remember)
         runEffects(next, returned, view)
+        if (type == "opened" && view != null) inboxView(view)
         publishStatus()
     }
 
@@ -322,7 +408,7 @@ internal class CloudConnection(
             is Effect.Open -> open(effect)
             is Effect.CloseSession -> engine.cloudClose()
             is Effect.Refuse -> refusals.trySend(effect.message)
-            is Effect.Remember -> file.keep(SyncFile.HISTORY, effect.provider)
+            is Effect.Remember -> file.remember(effect.provider)
             Effect.Cancel -> returned?.grant?.notKept()
         }
         if (view != null && next.session == view.session && next.effects.none { it is Effect.ShowCloud }) show(view, ChatStep.Check)
@@ -341,7 +427,8 @@ internal class CloudConnection(
             put("state", connection.state)
             put("pending", files.pending("get") > 0)
         }
-        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status))
+        val hint = drive?.takeIf { it.provider == connection.provider }?.hint
+        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status, hint))
     }
 
     private fun open(effect: Effect.Open) {

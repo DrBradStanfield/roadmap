@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, randomUUID, sign, verify } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -17,19 +17,21 @@ const manifest = {
   schemaVersion: 5, sha256: hash(bundle), size: bundle.length, version,
 };
 
-// A reproducible test seed. Only the public half goes in the table.
-const key = createPrivateKey({
-  format: 'der', type: 'pkcs8',
-  key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, 7)]),
-});
-const publicKey = createPublicKey(key).export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
-
-function vector(edit: Partial<typeof manifest>, accepted = false, change = (s: string) => s, prefix = domain) {
-  const bytes = change(JSON.stringify({ ...manifest, ...edit }));
-  return { bytes, signature: sign(null, Buffer.from(prefix + bytes), key).toString('base64'), accepted };
+function ed25519(key: string) {
+  return createPublicKey({
+    type: 'spki', format: 'der',
+    key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(key, 'base64')]),
+  });
 }
 
-const vectors = [
+const fixture = join(__dirname, '__fixtures__/engine-update-cases.json');
+const signed: { publicKey: string; vectors: { signature: string }[] } = JSON.parse(readFileSync(fixture, 'utf8'));
+
+function vector(edit: Partial<typeof manifest>, accepted = false, change = (s: string) => s, prefix = domain) {
+  return { bytes: change(JSON.stringify({ ...manifest, ...edit })), accepted, prefix };
+}
+
+const cases = [
   vector({}, true), vector({ format: 2 }), vector({ appId: 'other' }), vector({ bridge: 'other' }),
   vector({ channel: 'other' }), vector({ keyId: 'daily' }), vector({ minAppBuild: 23 }),
   vector({ schemaVersion: 6 }), vector({ minVersion: version + 1 }), vector({ notAfter: now }),
@@ -81,9 +83,20 @@ const launches = [
   launch('refused', []), launch('refused', [3, 4]), launch('unreadable', [2]),
   launch('confirm', [], 4, [], 0, 3), launch('confirm', [1, 2], 3), launch('confirm', [], 2), launch('confirm', [1, 2, 3], 4, [3]),
 ];
-const checks = [false, true].flatMap(failed => [-1, 0, 299, 300].map(elapsed => ({ elapsed, failed, due: elapsed < 0 || elapsed >= 300 })));
+const checkSeconds = 5 * 60;
+const quietMillis = 20_000;
+const checks = [false, true].flatMap(failed => [-1, 0, 299, 300].map(elapsed => ({ elapsed, failed, due: elapsed < 0 || elapsed >= checkSeconds })));
 
 it('US-83 AC12 shares signed decisions with both phones', async () => {
+  await expect(`checkSeconds=${checkSeconds}\nquietMillis=${quietMillis}\n`).toMatchFileSnapshot('./__fixtures__/engine-update.properties');
+  const fresh = process.env.RESIGN_ENGINE_CASES === '1' ? generateKeyPairSync('ed25519') : undefined;
+  const publicKey = fresh ? fresh.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64') : signed.publicKey;
+  const pin = ed25519(publicKey);
+  const vectors = cases.map(({ bytes, accepted, prefix }, index) => {
+    const signature = fresh ? sign(null, Buffer.from(prefix + bytes), fresh.privateKey).toString('base64') : signed.vectors[index].signature;
+    expect(verify(null, Buffer.from(prefix + bytes), pin, Buffer.from(signature, 'base64'))).toBe(true);
+    return { bytes, signature, accepted };
+  });
   const table = { now, publicKey, bundle, vectors, stages, launches, checks };
   await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/engine-update-cases.json');
 });
@@ -101,10 +114,7 @@ it.each(folders)('%s verifies with its repository pin', folder => {
   expect(Number.isSafeInteger(release.schemaVersion)).toBe(true);
   expect(release.schemaVersion).toBeGreaterThan(0);
   const pins = JSON.parse(readFileSync(join(repo, 'ios/engine/signing-keys.json'), 'utf8'));
-  const pin = createPublicKey({
-    type: 'spki', format: 'der',
-    key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pins[release.keyId], 'base64')]),
-  });
+  const pin = ed25519(pins[release.keyId]);
   expect(verify(null, Buffer.concat([Buffer.from(domain), bytes]), pin, Buffer.from(file('manifest.sig').toString(), 'base64'))).toBe(true);
   const source = file(release.sha256 + '.js');
   expect(source.length).toBe(release.size);
@@ -115,11 +125,46 @@ it.each(folders)('%s verifies with its repository pin', folder => {
 });
 
 it('both ports pin the committed table', () => {
-  const digest = hash(readFileSync(join(__dirname, '__fixtures__/engine-update-cases.json')));
+  const digest = hash(readFileSync(fixture));
   for (const file of [
     'ios/HealthRoadmapTests/EngineUpdateTableTests.swift',
     'android/app/src/test/kotlin/com/drstanfield/healthroadmap/engineupdates/EngineUpdateTest.kt',
   ]) {
     expect(readFileSync(join(repo, file), 'utf8')).toContain(`tableSHA256 = "${digest}"`);
   }
+});
+
+it('US-25 AC18 checks the record operations used in quarantine on the signed release for this bridge', () => {
+  const dir = join(releases, `bridge-${bridge}`);
+  const release = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  const context = vm.createContext({ crypto: { randomUUID } });
+  vm.runInContext(readFileSync(join(dir, release.sha256 + '.js'), 'utf8'), context);
+  const call = (name: string, ...args: unknown[]) => {
+    const answer = context.HealthEngine[name](...args);
+    expect(answer.ok, name).toBe(true);
+    return JSON.parse(answer.value);
+  };
+  const sample = readFileSync(join(repo, 'ios/HealthRoadmap/App/DemoSample.swift'), 'utf8').split('"""')[1];
+  const { meta, profile, measurements } = JSON.parse(sample);
+  const time = meta.updatedAt;
+  const id = randomUUID();
+  const original = call('screenJson', sample, time, id, '{}', false, '', true);
+  expect(original.movedRecord === undefined).toBe(true);
+  const empty = JSON.stringify(call('newRecordJson', time, id, 'en-US', 'UTC'));
+  const { sex, birthYear, birthMonth, heightCm: height } = profile;
+  const made = call('applyEditJson', empty, JSON.stringify({ kind: 'profile', sex, birthYear, birthMonth, height }), time, id, '{}').record;
+  const screen = call('screenJson', made, time, id, '{}', false, '', true);
+  expect(screen.layout && screen.plan.sections && screen.plan.tiles).toBeTruthy();
+  expect(call('planJson', made, time, id, '{}')).toBeTruthy();
+  type Row = { metricType: string; id: string; recordedAt: string; value: number; status: string };
+  const weights = (measurements as Row[]).filter(row => row.metricType === 'weight').sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+  const edit = { kind: 'correct', id: weights[0].id, value: weights[weights.length - 1].value };
+  const corrected = call('applyEditJson', sample, JSON.stringify(edit), time, id, '{}').record;
+  const erased = JSON.stringify({ ...JSON.parse(sample), meta: { ...meta, eraseEpoch: 1, erasedAt: time } });
+  for (const [a, b] of [[sample, corrected], [corrected, sample]]) {
+    const rows: Row[] = call('mergeJson', a, b, time, id).measurements;
+    expect(rows.length).toBe(measurements.length + 1);
+    expect(rows.find(row => row.id === edit.id)?.status).toBe('entered-in-error');
+  }
+  for (const [a, b] of [[erased, corrected], [corrected, erased]]) expect(call('mergeJson', a, b, time, id).meta.eraseEpoch).toBe(1);
 });

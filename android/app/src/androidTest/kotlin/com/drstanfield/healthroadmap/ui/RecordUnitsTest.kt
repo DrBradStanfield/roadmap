@@ -47,7 +47,7 @@ class RecordUnitsTest : DeletePages() {
     private fun openAboutYou() {
         waitFor("My health")
         stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("My health"))
-        stage.onNodeWithContentDescription("About you").performClick()
+        stage.onNodeWithContentDescription("Settings").performClick()
         waitFor("Units")
     }
 

@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -26,6 +27,12 @@ import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.values.Values
+import androidx.lifecycle.lifecycleScope
+import com.drstanfield.healthroadmap.onboarding.Place
+import com.drstanfield.healthroadmap.onboarding.TipAction
+import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.upload.LocalUploads
+import com.drstanfield.healthroadmap.upload.UploadEntry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,6 +47,34 @@ class TourPageTest {
     @After
     fun leave() {
         run.stage.clear()
+    }
+
+    /** US-83 AC26 */
+    @Test fun lastTipStartsAnUpload() {
+        run.open()
+        run.start()
+        run.answerThrough(WEIGHT)
+        val shared = appText("shared-constants.json")
+        val plan = QuestionWords.read(shared).tour
+        val tip = Tour.Showing(Place(plan.tips.lastIndex, 0))
+        val actions = mutableListOf<TipAction>()
+        val activity = stage.activity
+        val entry = UploadEntry(activity.application, run.store, activity.lifecycleScope, shared)
+        stage.activityRule.scenario.onActivity {
+            it.setContent {
+                RoadmapTheme {
+                    CompositionLocalProvider(LocalUploads provides entry) {
+                        TourTip(plan, TourControls(tip) { event -> actions += event.action })
+                    }
+                }
+            }
+        }
+        val upload = stage.onNodeWithText(entry.word("label")).performScrollTo()
+        assertEquals("Upload a lab report or clinic letter", upload.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        upload.performClick()
+        stage.waitUntil(20_000) { entry.door == Door.Consent || entry.door == Door.Sources }
+        assertEquals(listOf(TipAction.Close), actions)
+        stage.runOnIdle { entry.close() }
     }
 
     @Test

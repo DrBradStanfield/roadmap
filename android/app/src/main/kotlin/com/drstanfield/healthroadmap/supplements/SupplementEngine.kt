@@ -31,13 +31,15 @@ class SupplementEngine(private val engine: EngineClient) {
         )
         if (answer !is EngineResult.Answer) return Read(null, ((answer as? EngineResult.Failure)?.failure as? EngineFailure.Refused)?.message)
         val dosed = Dosed(answer.value.dose, draft.unit).takeIf { draft.dose != before.dose || draft.unit != before.unit }
-        val name = if (taken.own == null || draft.name == before.name) null else ask(draft.name, taken.own)?.named ?: return Read(null)
+        val name = if (taken.own == null || draft.name == before.name) null else named(draft.name, taken.own) ?: return Read(null)
         return Read(SupplementChange.Amend(taken.entry.key, name, dosed))
     }
 
     /** Null when the engine cannot say. A kind this app does not know is not offered. */
     suspend fun search(page: SupplementPage.Search): List<SupplementSearchOption>? =
         ask(page.text, null, page.opened)?.options?.filter { it.kind == if (it.key == null) "custom" else "choice" }
+
+    suspend fun named(text: String, own: String) = ask(text, own)?.named
 
     private suspend fun ask(text: String, own: String?, among: Opened.Search? = null): SupplementSearch? = engine.supplementSearch(
         buildJsonObject {

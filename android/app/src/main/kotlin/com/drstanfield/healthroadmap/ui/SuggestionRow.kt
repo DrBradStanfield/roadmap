@@ -13,11 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,7 +34,7 @@ import com.drstanfield.healthroadmap.onboarding.opensWith
 
 /** A suggestion: its title, and all its text and sources once opened, with Dismiss where the engine has a question to ask. With no `dismiss` it is off. A plain tip shows its line and opens nothing. */
 @Composable
-fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
+internal fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, card: CardOpening) {
     if (suggestion.plain == true && !suggestion.hasEvidence) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text(suggestion.title, style = MaterialTheme.typography.titleMedium)
@@ -47,9 +43,9 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
     } else {
         // Asked for while the row is shut, so the drawing is there when it opens.
         val loop = suggestion.loop()
-        Opening(suggestion.title, marked = !suggestion.references.isNullOrEmpty()) {
+        Opening(suggestion.title, opened = card, marked = SharedWords.SOURCES.takeUnless { suggestion.references.isNullOrEmpty() }) {
             SuggestionDetails(suggestion, loop)
-            question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
+            question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp, hint = pageWords().guideHint) { ask(it) } }
             suggestion.alcoholQuestion?.let { words ->
                 words.opensWith?.let { label -> OutlinedButton({ dismiss?.invoke(words) }, enabled = dismiss != null) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
             }
@@ -61,24 +57,26 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
  * A row that opens in place. `closed` shows only while it is shut; `marked` says it cites sources; `start` leaves room before the title.
  */
 @Composable
-fun Opening(
+internal fun Opening(
     title: String,
-    marked: Boolean = false,
+    marked: String? = null,
+    header: Modifier = Modifier,
     closed: String? = null,
     inset: Dp = 16.dp,
     start: Dp = inset,
-    opened: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
+    opened: CardOpening = CardOpening(rememberCards(), "sources"),
+    body: Modifier = Modifier,
     details: @Composable () -> Unit,
 ) {
-    var open by opened
+    val open = opened.value
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Column {
         Column(
-            Modifier
+            header
                 .fillMaxWidth()
-                .clickable { open = !open }
+                .clickable { opened.value = !opened.value }
                 .semantics {
-                    if (open) collapse { open = false; true } else expand { open = true; true }
+                    if (open) collapse { opened.value = false; true } else expand { opened.value = true; true }
                 }
                 .heightIn(min = 52.dp)
                 .padding(start = start, top = 16.dp, end = inset, bottom = 16.dp),
@@ -86,20 +84,20 @@ fun Opening(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (marked && !largeText()) SourcesMark()
+                if (marked != null && !largeText()) SourcesMark(marked)
                 Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, Modifier.rotate(turn))
             }
             if (!open) closed?.let { Quiet(it) }
-            if (marked && largeText()) SourcesMark()
+            if (marked != null && largeText()) SourcesMark(marked)
         }
         AnimatedVisibility(open) {
-            Column(Modifier.padding(start = inset, end = inset, bottom = 16.dp), Arrangement.spacedBy(12.dp)) { details() }
+            Column(body.padding(start = inset, end = inset, bottom = 16.dp), Arrangement.spacedBy(12.dp)) { details() }
         }
     }
 }
 
 @Composable
-private fun SourcesMark() = Text(SharedWords.SOURCES, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SourcesMark(words: String) = Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun Quiet(text: String, modifier: Modifier = Modifier, side: TextAlign? = null, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =

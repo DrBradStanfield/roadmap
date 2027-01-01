@@ -1,3 +1,4 @@
+import java.util.Properties
 import javax.inject.Inject
 
 plugins {
@@ -8,6 +9,9 @@ plugins {
 
 val repo: File = rootDir.parentFile
 
+val updateTiming = Properties().apply {
+    repo.resolve("packages/health-core/src/__fixtures__/engine-update.properties").inputStream().use { load(it) }
+}
 val healthConnect = false
 
 android {
@@ -21,6 +25,7 @@ android {
         applicationId = "com.drstanfield.healthroadmap"
         buildConfigField("boolean", "CHAT_ENABLED", "false")
         buildConfigField("boolean", "UPLOADS_ENABLED", "false")
+        buildConfigField("boolean", "INBOX_ENABLED", "false")
         val drive = repo.resolve("packages/health-core/src/drive-rest-files.ts").readLines()
         for (name in listOf("GOOGLE_DRIVE_SCOPE", "DRIVE_API")) {
             val value = drive.single { it.startsWith("export const $name = ") }.split("'")[1]
@@ -35,6 +40,9 @@ android {
         buildConfigField("String[]", "DRIVE_LIMITS", "new String[]{${table(drive, "LIMITS")}}")
         minSdk = 28
         targetSdk = 37
+        buildConfigField("boolean", "ENGINE_UPDATES", "false")
+        buildConfigField("long", "UPDATE_CHECK_SECONDS", updateTiming.getProperty("checkSeconds").toLong().toString() + "L")
+        buildConfigField("long", "UPDATE_QUIET_MILLIS", updateTiming.getProperty("quietMillis").toLong().toString() + "L")
         buildConfigField("boolean", "HEALTH_CONNECT", healthConnect.toString())
         versionCode = 1
         versionName = "0.1"
@@ -159,6 +167,18 @@ val originals = tasks.register<CopyAsset>("originals") {
     source = repo.resolve("packages/health-core/src/__fixtures__/originals.json")
     asset = "originals.json"
 }
+val productControls = tasks.register<CopyAsset>("productControls") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/product-controls.json")
+    asset = "product-controls.json"
+}
+val productPhotos = fileTree(repo.resolve("ios/HealthRoadmap/Assets.xcassets")) {
+    include("supplement-*.imageset/*.jpg", "supplement-*.imageset/*.png")
+}.files.sortedBy { it.name }.mapIndexed { index, photo ->
+    tasks.register<CopyAsset>("productPhoto$index") {
+        source = photo
+        asset = photo.name
+    }
+}
 val pageWords = tasks.register<CopyAsset>("pageWords") {
     source = repo.resolve("packages/health-core/src/__fixtures__/page-words.json")
     asset = "page-words.json"
@@ -188,12 +208,14 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(originals, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(productControls, CopyAsset::folder)
+        productPhotos.forEach { variant.sources.assets?.addGeneratedSourceDirectory(it, CopyAsset::folder) }
         variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(phoneWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
         if (healthConnect) variant.sources.assets?.addGeneratedSourceDirectory(fitnessRules, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(chatConstants, CopyAsset::folder)
-        if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
     }
 }

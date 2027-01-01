@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect
+import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -40,6 +41,8 @@ class CloudStepTest {
                 put("event", events.getValue(row.word("event")!!))
             }}") as CloudStep.Connection
             assertEquals(at, row["next"], Json.parseToJsonElement(step.state))
+            // US-83 AC12
+            assertEquals(at, row.getValue("next").jsonObject.word("kind") == "phone", SwapFacts(connection = step).quiet())
             assertEquals(at, onThisPhone(row.getValue("effects")), Json.parseToJsonElement(Json.encodeToString(step.effects)))
             assertEquals(at, row.word("signInKey"), "${step.signInKey}")
             for ((pending, key) in listOf(false to "status", true to "statusPending")) {

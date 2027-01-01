@@ -14,6 +14,7 @@ import java.io.InputStream
 class CaptureProvider : FileProvider()
 
 internal object UploadPicks {
+    val folder = ActivityResultContracts.OpenDocumentTree()
     val documents = ActivityResultContracts.OpenMultipleDocuments()
     val photos = ActivityResultContracts.PickMultipleVisualMedia()
     val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -21,11 +22,11 @@ internal object UploadPicks {
     fun types(rules: FileRules) = (rules.types.values + "application/zip").distinct().toTypedArray()
 }
 
-internal fun UploadCache.document(uri: Uri): HeldFile = reading("bytesUnreadable") {
+internal fun UploadCache.document(uri: Uri, signal: android.os.CancellationSignal = android.os.CancellationSignal()): HeldFile = reading("bytesUnreadable") {
     check(uri.scheme == "content")
     val resolver = context.contentResolver
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-    val row = resolver.query(uri, columns, null, null, null)?.use {
+    val row = resolver.query(uri, columns, null, null, null, signal)?.use {
         check(it.moveToFirst())
         val size = it.getColumnIndex(OpenableColumns.SIZE)
         checkNotNull(it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))) to
@@ -42,7 +43,8 @@ internal fun UploadCache.document(
     val type = known ?: runCatching(mime).getOrNull().orEmpty()
     val zip = type == "application/zip"
     val limit = if (zip) rules.zipBytes else rules.limits.fileBytes
-    fun listing(size: Long) = HeldFile(name, type, File(root.child(), "source"), !zip, size)
+    fun listing(size: Long, reason: String = "bytesUnreadable") =
+        HeldFile(name, type, File(root.child(), "source"), !zip, size, failure = reason)
     if (length > limit || (known == null && !zip)) return listing(length.coerceAtLeast(0))
     return try {
         hold(name, type, !zip) { file ->
@@ -50,7 +52,7 @@ internal fun UploadCache.document(
         }
     } catch (failure: ReadFailure) {
         if (Thread.currentThread().isInterrupted) throw failure
-        listing(if (failure.reason == "tooLarge") limit + 1 else 0)
+        listing(if (failure.reason == "tooLarge") limit + 1 else 0, failure.reason)
     }
 }
 

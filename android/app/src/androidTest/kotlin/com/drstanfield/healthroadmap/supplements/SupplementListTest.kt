@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.supplements
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -51,6 +52,9 @@ class SupplementListTest : SupplementPages() {
         stage.onNode(tick("Creatine")).assertIsOff()
         assertEquals(listOf("started", "stopped"), history("creatine"))
         assertEquals(2, files.disk.recordsWritten)
+        // US-83 AC29
+        draw()
+        assertEquals(List(2) { HapticFeedbackType.SegmentTick }, touches)
     }
 
     @Test

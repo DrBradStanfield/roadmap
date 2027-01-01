@@ -29,6 +29,7 @@ class EngineHttpTest {
         val table = checkNotNull(javaClass.classLoader?.getResource("engine-routes-cases.json")).readText()
         val (inbox, shared) = json.decodeFromString<Table>(table).routes.partition { it.host == "api.dropboxapi.com" }
         assertEquals(3, inbox.size)
+        assertEquals(inbox.toSet(), EngineHttp.inboxRoutes.map { Row(it.provider, it.method, it.host, it.path, it.query) }.toSet())
         val ours = EngineHttp.routes.map { Row(it.provider, it.method, it.host, it.path, it.query) }
         assertEquals(shared.size, ours.size)
         assertEquals(shared.toSet(), ours.toSet())

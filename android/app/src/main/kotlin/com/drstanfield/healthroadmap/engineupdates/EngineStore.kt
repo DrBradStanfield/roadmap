@@ -9,12 +9,18 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import okio.buffer
+import okio.source
 
 private val lock = Any()
 private val download = Regex("[0-9]+\\.(js|manifest\\.(json|sig))")
 private val diskJson = Json { encodeDefaults = true }
 
-internal class EngineStore(private val folder: File, private val syncFolder: (File) -> Unit = PhoneDisk::syncFolder) {
+internal class EngineStore(
+    private val folder: File,
+    private val step: () -> Unit = {},
+    private val syncFolder: (File) -> Unit = PhoneDisk::syncFolder,
+) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "Engine"))
 
     fun <T> locked(bundled: Long, work: Session.() -> T): T = synchronized(lock) {
@@ -31,6 +37,32 @@ internal class EngineStore(private val folder: File, private val syncFolder: (Fi
         private fun publish(next: Ledger) {
             commit(next)
             ledger = next
+        }
+
+        fun decide(event: Event): Long? {
+            val (next, chosen) = ledger.transition(event, bundled)
+            val dropped = ledger.staged - next.staged
+            if (next != ledger) publish(next)
+            for (version in dropped) {
+                for (suffix in listOf("js", "manifest.json", "manifest.sig")) folder.resolve("$version.$suffix").delete()
+            }
+            return chosen
+        }
+
+        fun source(version: Long, verifier: Verifier): String {
+            fun bytes(name: String, limit: Int): ByteArray {
+                return folder.resolve("$version.$name").source().buffer().use {
+                    require(!it.request(limit + 1L))
+                    it.readByteArray()
+                }
+            }
+            val manifest = verifier.signed(bytes("manifest.json", smallLimit), bytes("manifest.sig", smallLimit))
+            require(manifest.minAppBuild <= nativeCompatBuild && manifest.version == version)
+            require(version in ledger.staged && version > bundled && version !in ledger.bad)
+            require(version in ledger.marks.floor..ledger.marks.high && manifest.minVersion <= ledger.marks.floor)
+            val bundle = bytes("js", manifest.size)
+            manifest.checkBundle(bundle)
+            return bundle.decodeToString(throwOnInvalidSequence = true)
         }
 
         fun checked(at: Long) = publish(ledger.transition(Event.Checked(at), bundled).ledger)
@@ -87,11 +119,14 @@ internal class EngineStore(private val folder: File, private val syncFolder: (Fi
 
     private fun put(name: String, bytes: ByteArray) {
         val temp = folder.resolve("$name.tmp")
+        step()
         temp.outputStream().use {
             it.write(bytes)
             it.fd.sync()
         }
+        step()
         Files.move(temp.toPath(), folder.resolve(name).toPath(), ATOMIC_MOVE)
+        step()
         syncFolder(folder)
     }
 }

@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engineupdates
 
+import com.drstanfield.healthroadmap.BuildConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -9,14 +10,18 @@ internal data class Marks(val high: Long = 0, val floor: Long = 0) {
     fun mayStage(version: Long, bundled: Long) = version > maxOf(high, bundled) && version >= floor
 }
 
+internal val checkSeconds = BuildConfig.UPDATE_CHECK_SECONDS
+
 @Serializable
 internal sealed interface Check {
     @Serializable data object Due : Check
     @Serializable data class Checked(val at: Long) : Check
 
-    fun due(now: Long) = when (this) {
-        Due -> true
-        is Checked -> now < at || now - at >= 21600
+    fun due(now: Long) = remaining(now) == 0L
+
+    fun remaining(now: Long) = when (this) {
+        Due -> 0L
+        is Checked -> if (now < at) 0L else (checkSeconds - (now - at)).coerceAtLeast(0)
     }
 }
 
@@ -26,13 +31,16 @@ internal sealed interface Trial {
     @Serializable data class Trying(val version: Long) : Trial
 }
 
+internal enum class Comparison { Opened, Failed }
+
 internal sealed interface Event {
     sealed interface Launch : Event
     data object Foreground : Launch
     data object Background : Launch
     data class Confirm(val version: Long) : Event
     data class Refused(val version: Long, val launch: Launch) : Event
-    data class Unreadable(val version: Long) : Event
+    data class RecordFailed(val version: Long, val bundled: Comparison) : Event
+    data class Defer(val version: Long) : Event
     data class Checked(val at: Long) : Event
     data class Stage(val manifest: EngineManifest, val at: Long) : Event
 }
@@ -50,14 +58,19 @@ internal data class Ledger(
         Event.Foreground -> launch(bundled, bad + listOfNotNull((trial as? Trial.Trying)?.version), Event.Foreground)
         Event.Background -> launch(bundled, bad, Event.Background)
         is Event.Confirm -> Decision(confirm(event.version))
-        is Event.Refused -> copy(trial = Trial.None).launch(bundled, bad + event.version, event.launch)
-        is Event.Unreadable -> Decision(if (trial == Trial.Trying(event.version)) copy(trial = Trial.None) else this)
+        is Event.Refused -> endTrial(event.version).launch(bundled, bad + event.version, event.launch)
+        is Event.RecordFailed -> if (event.bundled == Comparison.Opened && trial == Trial.Trying(event.version) && event.version !in proven) {
+            transition(Event.Refused(event.version, Event.Foreground), bundled)
+        } else Decision(endTrial(event.version))
+        is Event.Defer -> Decision(endTrial(event.version))
         is Event.Checked -> Decision(copy(check = Check.Checked(event.at)))
         is Event.Stage -> with(event.manifest) {
             require(marks.mayStage(version, bundled))
             Decision(this@Ledger.copy(marks = marks.merge(Marks(version, minVersion)), staged = staged + version, check = Check.Checked(event.at)))
         }
     }
+
+    private fun endTrial(version: Long) = if (trial == Trial.Trying(version)) copy(trial = Trial.None) else this
 
     private fun launch(bundled: Long, failed: Set<Long>, event: Event.Launch): Decision {
         val kept = staged.filterTo(mutableSetOf()) { it > bundled && it >= marks.floor && it !in failed }

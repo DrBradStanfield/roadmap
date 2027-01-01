@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +27,7 @@ import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent.*
+import com.drstanfield.healthroadmap.reminders.ReminderMode.Refused
 import com.drstanfield.healthroadmap.reminders.ReminderMode.Asking
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.reminders.Restrictions
@@ -66,10 +68,7 @@ internal fun reminderSwitch(store: RecordStore): (Boolean) -> Unit {
             if ((state.mode as? Asking)?.attempt == attempt) when (state.permission) {
                 Permission.Allowed -> finish(true)
                 Permission.Ask -> if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else finish(false)
-                Permission.Settings -> {
-                    finish(false)
-                    context.notificationSettings()
-                }
+                Permission.Settings -> finish(false)
             }
         }
     }
@@ -79,6 +78,22 @@ internal fun reminderSwitch(store: RecordStore): (Boolean) -> Unit {
 internal fun ReminderRow(reminders: Reminders, words: QuestionWords.Reminders, toggle: (Boolean) -> Unit) {
     val state by reminders.view.collectAsState()
     val context = LocalContext.current
+    if (state.mode == Refused) {
+        val page = pageWords()
+        fun close() = toggle(false)
+        AlertDialog(
+            onDismissRequest = ::close,
+            title = { Text(page.notificationsOff) },
+            text = { Text(page.allowNotifications) },
+            confirmButton = {
+                TextButton({
+                    close()
+                    context.notificationSettings()
+                }) { Text(words.openSettings) }
+            },
+            dismissButton = { TextButton(::close) { Text(page.ok) } },
+        )
+    }
     val on = state.mode.consent != null
     val ready = state.mode !is Asking
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {

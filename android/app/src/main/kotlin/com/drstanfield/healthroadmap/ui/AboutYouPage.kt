@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import com.drstanfield.healthroadmap.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,12 +39,13 @@ import com.drstanfield.healthroadmap.values.SYSTEMS
 import java.time.Instant
 
 @Composable
-internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, export: RecordExport, delete: () -> Unit, reminders: @Composable () -> Unit) {
+internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, export: RecordExport, delete: () -> Unit, sections: @Composable () -> Unit) {
     val data = health.screen.myData
     val profile = data.profile
     val state = model.state
     val ready = state is AboutYou.Showing
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
+    SettingsList(words, export, ready, delete) {
+        SectionHeading(SharedWords.ABOUT_YOU, R.drawable.about_you, MaterialTheme.colorScheme.primary)
         Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp)) {
@@ -69,8 +71,19 @@ internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionW
             }
         }
         Problem((state as? AboutYou.Showing)?.words)
+        sections()
+        data.unreadableNote?.let { Quiet(it) }
+    }
+    if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
+}
+
+@Composable
+internal fun SettingsList(words: QuestionWords, export: RecordExport?, ready: Boolean, delete: () -> Unit, sections: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
+        sections()
+        SectionHeading(pageWords().record, null, MaterialTheme.colorScheme.onSurfaceVariant)
         SyncButton(ready)
-        ExportRow(export, ready)
+        if (export != null) ExportRow(export, ready)
         DeleteRow(words, ready, delete)
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
             val sync = LocalSync.current
@@ -79,9 +92,7 @@ internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionW
                 Quiet(words.phoneWords.placeDetail)
             } else Quiet(sync.words.getValue("kept"))
         }
-        reminders()
     }
-    if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
 }
 
 @Composable

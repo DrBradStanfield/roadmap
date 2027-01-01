@@ -8,6 +8,8 @@ import { core, DAY, EMPTY, extra, NOW, recordWith } from './import-review.test-h
 import type { UnifiedExtractionResult } from './lab-extraction';
 import { documentRow } from './document-rows';
 import type { FileChoices } from './upload-choices';
+import { transition } from './upload-flow';
+import { UPLOAD_EVENT, UPLOAD_STATE } from './upload-schema';
 import type { FileStatus, UploadFile, UploadState } from './upload-flow';
 import { uploadSavePlan } from './upload-plan';
 import { uploadReview } from './upload-review';
@@ -201,4 +203,22 @@ describe('upload plan: documents and originals', () => {
     expect(plan.counts).toEqual({ values: 0, documents: 0, archived: 1, originals: 1 });
     expect(viewOf(open([at('k', { s: 'known', as: 'document', archiveOnly: true })]), record, NOW).save).toEqual({ label: 'Save 1 original', enabled: true, why: null, error: null, blockers: [] });
   });
+});
+
+it('US-83 AC52: phone reader details last only for that failure or partial read', () => {
+  const step = (file: UploadFile, event: object) => {
+    const state = transition({ ...open([file]), platform: 'phone' }, UPLOAD_EVENT.parse({ run: 1, ...event })).state;
+    expect(UPLOAD_STATE.safeParse(state).success).toBe(true);
+    return state;
+  };
+  const row = (s: UploadState) => viewOf(s, EMPTY, NOW).files.rows[0];
+  const empty = step(at('x', { s: 'hashing' }, null), { type: 'hashFailed', id: 'x', reason: 'empty' });
+  expect(row(empty).status).toContain('nothing in this file');
+  expect(row(transition(empty, { type: 'retry', id: 'x' }).state).notFullyRead).toBe(false);
+  const file = at('x', { s: 'converting' });
+  expect(row(step(file, { type: 'convertFailed', id: 'x', reason: 'locked' })).status).toContain('locked');
+  expect(row(step(at('z', { s: 'listing' }), { type: 'zipFailed', zip: 'z', reason: 'tooLarge' })).status).toContain('ZIP');
+  const sent = step(file, { type: 'converted', id: 'x', pages: 1, truncated: true, pageCut: true });
+  const read = transition(sent, { type: 'answered', run: 1, id: 'x', legacy: false, now: NOW, extraction: letterX() });
+  expect(viewOf(read.state, EMPTY, NOW).notices[0].line).toContain('too many pages');
 });

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 internal sealed interface Disconnect {
     class Question(val key: Long, val ask: CloudStep.Leave) : Disconnect
     data object Unsent : Disconnect
+    class Protected(val closed: StoreState.Closed) : Disconnect
     data object Failed : Disconnect
     data object Done : Disconnect
     data object NothingCopied : Disconnect
@@ -25,7 +26,7 @@ private suspend fun EngineClient.leave(before: CloudStep.Leave?, type: String, f
     return cloudStep(request.toString()) as CloudStep.Leave
 }
 
-internal suspend fun EngineClient.disconnect(provider: String, key: Long, question: Disconnect.Question?, close: suspend () -> CloudStep.Outcome): Disconnect {
+internal suspend fun EngineClient.disconnect(provider: String, key: Long, question: Disconnect.Question?, close: suspend (String?) -> CloudStep.Outcome): Disconnect {
     if (question != null && question.key != key) return Disconnect.Failed
     val request = buildJsonObject {
         put("ask", "press")
@@ -53,7 +54,7 @@ internal suspend fun EngineClient.disconnect(provider: String, key: Long, questi
         put("acknowledging", press.acknowledging)
     }
     val heldBack = cloudStep(check.toString()) as CloudStep.Outcome
-    val answer = if (heldBack.outcome == null) close() else heldBack
+    val answer = if (heldBack.outcome == null) close(held) else heldBack
     val result = answer.outcome ?: return Disconnect.Failed
     val ended = leave(closing, "ended") {
         put("from", provider)

@@ -1,6 +1,18 @@
 package com.drstanfield.healthroadmap.record
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.chat.*
+import com.drstanfield.healthroadmap.cloud.*
+import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.onboarding.PromptRules
+import com.drstanfield.healthroadmap.upload.Upload
+import com.drstanfield.healthroadmap.upload.UploadRunner
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.appText
@@ -19,6 +31,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,13 +49,111 @@ class RecordStoreTest {
         stage.clear()
     }
 
+    /** US-83 AC40 */
+    @Test fun aLeftoverCannotCloseAnUnlinkedRecord() = runBlocking {
+        for (name in listOf(".inbox.json.tmp", "inbox-unlinked")) {
+            val leftover = java.io.File(stage.folder, name)
+            assertTrue(leftover.mkdir())
+            assertEquals(null, stage.store().opened().session)
+            assertTrue(leftover.delete())
+        }
+    }
+
     private fun weight(value: Double, day: String = DAY) = EngineEdit.Add("weight", value, day)
+
+    private val rules by lazy { PromptRules(Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))) }
+
+    /** US-83 AC23 */
+    @Test fun personalSavesAndTheClaimSurviveReopening() = runBlocking<Unit> {
+        fun launchStore() = RecordStore(RecordFile(stage.folder, disk), null, null, null, promptRules = rules) { StoreStage.engine }
+        val store = launchStore()
+        val sample = rows(StoreStage.sample, "weight").first().getValue("value").jsonPrimitive.double
+        suspend fun add(offset: Long) {
+            val day = java.time.LocalDate.parse(DAY).plusDays(offset).toString()
+            assertEquals(Saved, store.save(weight(sample, day), store.opened().seen))
+        }
+        store.opened()
+        assertTrue(store.beginFirstRun())
+        add(0)
+        assertTrue(store.endFirstRun())
+        assertEquals(0, store.prompts.value.saves)
+        assertEquals(1, store.prompts.value.days.size)
+        val seen = store.opened().seen
+        assertEquals(Saved, store.save(EngineEdit.Units(if (seen.units == "si") "conventional" else "si"), seen))
+        assertEquals(0, store.prompts.value.saves)
+        uploadWithoutValues(store)
+        assertEquals(0, store.prompts.value.saves)
+        for (count in 1..3) {
+            add(count.toLong())
+            assertEquals(count, store.prompts.value.saves)
+        }
+        val before = store.prompts.value
+        val reopened = launchStore()
+        reopened.opened()
+        assertEquals(before, reopened.prompts.value)
+        val spent = before.copy(offered = true)
+        assertTrue(reopened.claim(before, spent))
+        assertFalse(reopened.claim(before, spent))
+        assertFalse(reopened.firstRunUnderWay())
+        val again = launchStore()
+        again.opened()
+        assertEquals(spent, again.prompts.value)
+    }
+
+    private suspend fun uploadWithoutValues(store: RecordStore) = withTimeout(60_000) {
+        val files = ChatFiles(stage.folder).apply { agreeLabs() }
+        val line = ChatLine(files, HardwareKey(), EducationPost(), ChatTable(appText("shared-chat.json")), { _, _ -> null })
+        val runner = UploadRunner(this, store, store.opened().seen, UploadRunnerTest.Held(), line) { _, _, _ -> letterRead() }
+        try {
+            runner.pick()
+            val shown = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
+            runner.save(shown)
+            runner.state.first { it is Upload.Running && it.view.phase == "done" }
+            assertTrue("## Plan" in store.opened().text)
+        } finally {
+            runner.close()
+        }
+    }
+
+    /** US-83 AC23 */
+    @Test fun aCloudChangeCountsForReviewOnly() = runBlocking<Unit> {
+        val alias = "PromptCloud"
+        val auth = SignInStage(alias)
+        val remote = FakeDropbox()
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("first", StoreStage.sample.encodeToByteArray())
+        val http = HttpSender { if (it.url.endsWith("/oauth2/token")) auth.send(it) else remote.send(it) }
+        val box = Dropbox(RecordFile(auth.folder), http, alias)
+        lateinit var host: EngineHost
+        val store = RecordStore(box.file, box.providers, null, null, promptRules = rules) { ports ->
+            EngineHost.open(instrumentation.targetContext.assets, ports).also { host = it }
+        }
+        try {
+            assertEquals(Saved, store.create())
+            assertTrue(store.prompts.value.days.isEmpty())
+            assertTrue(box.signIn.returned(back(checkNotNull(store.beginSignIn(DROPBOX)), "code=made-up")))
+            withTimeout(30_000) { store.syncStatus.first { it.status == "synced" } }
+            assertTrue(rows(store.opened().text, "weight").isNotEmpty())
+            assertEquals(0, store.prompts.value.saves)
+            assertEquals(1, store.prompts.value.days.size)
+        } finally {
+            host.close()
+            auth.leave()
+        }
+    }
 
     @Test
     fun twoFastSavesBothLand() = runBlocking {
         val store = stage.store()
         val seen = store.opened().seen
+        // US-83 AC29
+        val feedback = mutableListOf<SaveFeedback>()
+        fun listen() = launch(start = CoroutineStart.UNDISPATCHED) { store.feedback.collect { feedback.add(it) } }
+        val windows = listOf(listen(), listen())
         val results = listOf(weight(80.0), weight(81.0, NEXT_DAY)).map { async { store.save(it, seen) } }.map { it.await() }
+        kotlinx.coroutines.yield()
+        windows.forEach { it.cancel() }
+        listen().cancel()
+        assertEquals(listOf(SaveFeedback.Save, SaveFeedback.Save), feedback)
         assertEquals(listOf(Saved, Saved), results)
         val text = stage.record.readText()
         assertEquals(listOf(80.0, 81.0), listOf(DAY, NEXT_DAY).map { valueOn(text, "weight", it) })

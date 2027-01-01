@@ -1,11 +1,14 @@
 package com.drstanfield.healthroadmap.engineupdates
 
 import android.content.Context
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import java.io.ByteArrayOutputStream
 import java.net.Proxy
 import java.time.Instant
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.CookieJar
@@ -26,6 +29,7 @@ internal fun releaseClient() = OkHttpClient.Builder()
     .callTimeout(60, SECONDS)
     .addInterceptor { chain ->
         val request = chain.request()
+        check(request.headers.size == 0)
         val name = request.url.pathSegments.last()
         require(request.url.toString() == base + name && request.method == "GET" && request.body == null)
         require(name == "manifest.json" || name == "manifest.sig" || name.matches(Regex("[0-9a-f]{64}[.]js")))
@@ -42,31 +46,56 @@ internal class EngineDownloader(
     private val store: EngineStore,
     private val bundled: Bundled,
     pins: Map<String, String>,
-    private val client: Call.Factory = releaseClient(),
+    private val client: Call.Factory,
     private val clock: () -> Instant = Instant::now,
 ) {
     private val verifier = Verifier(bundled, pins)
 
-    constructor(context: Context) : this(
-        EngineStore(context),
-        Json.decodeFromString<Bundled>(context.asset("health-engine.json")),
-        Json.decodeFromString<Map<String, String>>(context.asset("engine-pins.json")),
-    )
+    companion object {
+        fun forApp(context: Context): EngineDownloader {
+            check(BuildConfig.ENGINE_UPDATES)
+            return EngineDownloader(
+                EngineStore(context),
+                Json.decodeFromString<Bundled>(context.asset("health-engine.json")),
+                Json.decodeFromString<Map<String, String>>(context.asset("engine-pins.json")),
+                releaseClient(),
+            )
+        }
+    }
 
     enum class Outcome { NotDue, Current, Staged, Failed }
 
-    fun checkIfDue(): Outcome = try {
-        checkRelease()
+    fun checkIfDue(): Outcome = checkRelease { }
+
+    fun foreground(job: Job = Job()): Outcome = checkRelease(job) { checked(it) }
+
+    fun pull(job: Job): Outcome = checkRelease(job, force = true) { checked(it) }
+
+    fun waitMillis(): Long = runCatching {
+        store.locked(bundled.version) {
+            val last = ledger.check
+            if (last == Check.Due) checkSeconds else last.remaining(clock().epochSecond)
+        }
+    }.getOrDefault(checkSeconds) * 1000L
+
+    private fun checkRelease(job: Job = Job(), force: Boolean = false, claim: EngineStore.Session.(Long) -> Unit): Outcome = try {
+        fetch(job, force, claim)
     } catch (_: Exception) {
         Outcome.Failed
     }
 
-    private fun checkRelease(): Outcome {
-        val start = store.locked(bundled.version) { ledger }
-        if (!start.check.due(clock().epochSecond)) return Outcome.NotDue
+    private fun fetch(job: Job, force: Boolean, claim: EngineStore.Session.(Long) -> Unit): Outcome {
+        val start = store.locked(bundled.version) {
+            val at = clock().epochSecond
+            job.ensureActive()
+            if (!force && !ledger.check.due(at)) return@locked null
+            claim(at)
+            ledger
+        } ?: return Outcome.NotDue
 
-        val bytes = get("manifest.json", smallLimit)
-        val signature = get("manifest.sig", smallLimit)
+        val bytes = get(job, "manifest.json", smallLimit)
+        val signature = get(job, "manifest.sig", smallLimit)
+        job.ensureActive()
         val manifest = verifier.signed(bytes, signature)
         if (manifest.version <= maxOf(bundled.version, start.marks.high)) {
             return store.locked(bundled.version) {
@@ -78,8 +107,9 @@ internal class EngineDownloader(
 
         require(start.marks.mayStage(manifest.version, bundled.version))
         manifest.checkInstall(clock())
-        val bundle = get("${manifest.sha256}.js", manifest.size)
+        val bundle = get(job, "${manifest.sha256}.js", manifest.size)
         manifest.checkBundle(bundle)
+        job.ensureActive()
         return store.locked(bundled.version) {
             if (ledger.check != start.check) return@locked Outcome.NotDue
             val now = clock()
@@ -89,26 +119,34 @@ internal class EngineDownloader(
         }
     }
 
-    private fun get(name: String, limit: Int): ByteArray {
+    private fun get(job: Job, name: String, limit: Int): ByteArray {
         val request = Request.Builder().url(base + name).get().build()
-        client.newCall(request).execute().use { response ->
-            require(response.code == 200)
-            val body = checkNotNull(response.body)
-            val length = body.contentLength()
-            require(length <= limit)
-            val input = body.byteStream()
-            val buffer = ByteArray(8192)
-            val data = ByteArrayOutputStream()
-            while (true) {
-                val count = input.read(buffer, 0, minOf(buffer.size, limit - data.size() + 1))
-                if (count < 0) break
-                require(data.size() + count <= limit)
-                data.write(buffer, 0, count)
+        val call = client.newCall(request)
+        val lifetime = Job(job)
+        lifetime.invokeOnCompletion { if (it != null) call.cancel() }
+        try {
+            lifetime.ensureActive()
+            return call.execute().use { response ->
+                require(response.code == 200)
+                val body = checkNotNull(response.body)
+                val length = body.contentLength()
+                require(length <= limit)
+                val input = body.byteStream()
+                val buffer = ByteArray(8192)
+                val data = ByteArrayOutputStream()
+                while (true) {
+                    val count = input.read(buffer, 0, minOf(buffer.size, limit - data.size() + 1))
+                    if (count < 0) break
+                    require(data.size() + count <= limit)
+                    data.write(buffer, 0, count)
+                }
+                require(length == -1L || length == data.size().toLong())
+                data.toByteArray()
             }
-            require(length == -1L || length == data.size().toLong())
-            return data.toByteArray()
+        } finally {
+            lifetime.complete()
         }
     }
 }
 
-private fun Context.asset(name: String) = assets.open(name).bufferedReader().use { it.readText() }
+internal fun Context.asset(name: String) = assets.open(name).bufferedReader().use { it.readText() }

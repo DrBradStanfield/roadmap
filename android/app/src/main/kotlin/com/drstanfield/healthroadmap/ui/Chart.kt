@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -79,7 +81,9 @@ internal fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val dates = LocalDates.current
     val touch = LocalHapticFeedback.current
-    LaunchedEffect(shown.held) { if (shown.held != null) touch.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    LaunchedEffect(touch) {
+        snapshotFlow { now.held }.drop(1).collect { if (it != null) touch.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    }
     val moving = rememberScrollableState { drag ->
         val before = now
         val day = width / before.length.toFloat()

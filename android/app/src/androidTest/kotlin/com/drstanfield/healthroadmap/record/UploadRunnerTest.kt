@@ -3,6 +3,8 @@ package com.drstanfield.healthroadmap.record
 import com.drstanfield.healthroadmap.chat.*
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.upload.Upload
+import com.drstanfield.healthroadmap.upload.ReadFailure
+import com.drstanfield.healthroadmap.bridge.UploadViewSection
 import com.drstanfield.healthroadmap.upload.UploadFiles
 import com.drstanfield.healthroadmap.upload.UploadRunner
 import kotlinx.coroutines.*
@@ -69,10 +71,65 @@ class UploadRunnerTest {
             started.await()
             val rows = (runner.state.value as Upload.Running).view.files.rows.associateBy { it.fileId }
             assertEquals(4, rows.size)
+            val notices = (runner.state.value as Upload.Running).view.notices.associate { it.fileId to it.line }
+            assertTrue(notices.isEmpty())
+            assertEquals(setOf("unknown", "missing", "large"), rows.filterValues { it.notFullyRead == true }.keys)
             assertEquals(rows.getValue("unknown").status, rows.getValue("missing").status)
             assertNotEquals(rows.getValue("unknown").status, rows.getValue("large").status)
             assertEquals(1, held.reads)
             runner.close()
+        }
+    }
+
+    /** US-83 AC52 */
+    @Test fun readerFailuresStayWithTheirFile() = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val store = stage.store()
+            val held = Held()
+            val started = CompletableDeferred<Unit>()
+            val release = java.util.concurrent.CountDownLatch(1)
+            val files = object : UploadFiles by held {
+                private var attempts = 0
+                override val picks = listOf("empty", "locked", "long").associateWith { id ->
+                    object : UploadFile by held {
+                        override val name = "$id.pdf"
+                        override fun bytes() = id.toByteArray().inputStream()
+                        override val length = id.length.toLong()
+                    }
+                }
+                override fun file(id: String): UploadFile {
+                    if (id == "empty") {
+                        if (++attempts == 1) throw ReadFailure(id)
+                        started.complete(Unit)
+                        release.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    }
+                    return picks.getValue(id)
+                }
+                override suspend fun convert(id: String): UploadFiles.Pages {
+                    if (id == "locked") throw ReadFailure(id)
+                    return UploadFiles.Pages(1, true)
+                }
+                override fun cutPages(id: String) = id == "long"
+            }
+            line.agreeLabs()
+            val runner = UploadRunner(this, store, store.opened().seen, files, line) { _, _, _ -> letterRead() }
+            try {
+                runner.pick()
+                val review = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
+                val failed = review.view.sections.filterIsInstance<UploadViewSection.Failed>().single().rows
+                val messages = failed.associate { it.name to it.line }
+                fun word(key: String) = line.uploadConsent.getValue(key).jsonPrimitive.content
+                assertEquals(mapOf("empty.pdf" to word("empty"), "locked.pdf" to word("locked")), messages)
+                assertTrue(review.view.notices.any { it.name == "long.pdf" && it.line == word("tooManyPages") })
+                runner.retry("empty")
+                started.await()
+                val row = (runner.state.value as Upload.Running).view.files.rows.single { it.fileId == "empty" }
+                assertNotEquals(word("empty"), row.status)
+                assertEquals(false, row.notFullyRead)
+            } finally {
+                release.countDown()
+                runner.close()
+            }
         }
     }
 
