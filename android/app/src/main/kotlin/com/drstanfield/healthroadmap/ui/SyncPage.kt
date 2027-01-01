@@ -213,7 +213,7 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
         SyncPage(sync, model.sheet, store::syncNow) { selected ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 model.sync(SyncEvent.Retry)
-                val address = store.beginSignIn(selected)
+                val address = store.beginSignIn(selected, sync.signIn)
                 if (selected == drive?.provider) return@launch
                 val failed = SyncEvent.Failure(sync.word(selected, "failed"))
                 try {

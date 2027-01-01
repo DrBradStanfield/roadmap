@@ -49,7 +49,7 @@ class CameraReportTest {
         }
     }
 
-    @Test fun stepsUseTheCombinedSizeAndLeaveTheSources() = runBlocking<Unit> {
+    @Test fun steppedReportOwnsItsSourcesUS83AC51() = runBlocking<Unit> {
         val store = stage.store()
         store.opened()
         UploadCache(app, FileRules(checkNotNull(store.uploads.uploadRules()))).use { cache ->
@@ -72,6 +72,8 @@ class CameraReportTest {
             assertEquals(report.scan.sumOf { it.length }, report.length)
             assertTrue(report.length <= limit)
             assertTrue(pages.all { it.file.exists() })
+            report.forget()
+            assertTrue((pages + report.scan).none { it.file.exists() })
         }
     }
 
@@ -178,6 +180,10 @@ class CameraReportTest {
                 val recovered = settled() as Door.Pages
                 assertEquals(pages.pages, recovered.pages)
                 assertEquals("pageFailed", recovered.message)
+                entry.review(recovered) { error("prepare") }
+                val retry = settled() as Door.Pages
+                assertEquals("failure", retry.message)
+                assertEquals(recovered.pages, retry.pages)
                 val ask = Door.Discard(recovered)
                 for ((from, next, expected) in listOf(
                     Triple(broken, recovered, recovered), Triple(recovered, ask, ask), Triple(ask, recovered, recovered),
@@ -186,7 +192,7 @@ class CameraReportTest {
                 entry.dismiss()
                 assertTrue(entry.door is Door.Discard)
                 entry.keep()
-                assertSame(recovered, entry.door)
+                assertSame(retry, entry.door)
                 entry.camera(camera(90))
                 val another = settled() as Door.Camera
                 entry.taken(another, false)

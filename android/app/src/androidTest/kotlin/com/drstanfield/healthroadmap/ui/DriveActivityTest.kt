@@ -32,6 +32,7 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -100,6 +101,16 @@ class DriveActivityTest {
         connect()
         stage.waitUntil(20_000) { launches.size == 1 }
         return launches.single()
+    }
+
+    @Test fun anotherTapCannotReplaceTheLiveGooglePageUS83AC21() {
+        val code = launched()
+        val current = drive.state.value
+        val store = stage.activity.model.store
+        runBlocking { store.beginSignIn(drive.provider) }
+        stage.waitForIdle()
+        assertEquals(current, drive.state.value)
+        assertEquals(listOf(code), launches.toList())
     }
 
     @Test fun recreationWithANewModelReadsTheAnswerOnce() {

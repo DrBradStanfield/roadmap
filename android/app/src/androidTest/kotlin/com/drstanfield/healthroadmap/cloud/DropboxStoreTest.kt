@@ -21,6 +21,7 @@ import com.drstanfield.healthroadmap.chat.HardwareKey
 import com.drstanfield.healthroadmap.chat.EducationPost
 import com.drstanfield.healthroadmap.upload.UploadEntry
 import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.chat.ChatReply
@@ -89,6 +90,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -788,6 +791,28 @@ class DropboxStoreTest {
         assertEquals(0, reads)
     }
 
+    @Test fun queuedViewCannotReopenInboxUS83AC40() = runBlocking {
+        val phone = inboxPhone()
+        val cloud = phone.connection
+        val scope = checkNotNull(cloud.countedScope())
+        val fence = checkNotNull(cloud.inbox)
+        fun view(setting: Boolean): CloudRecordView {
+            val record = Json.parseToJsonElement(phone.text).jsonObject
+            val profile = record.getValue("profile").jsonObject + ("inbox" to JsonPrimitive(setting))
+            val text = JsonObject(record + ("profile" to JsonObject(profile)))
+            return CloudRecordView(text.toString(), scope.erase, scope.session)
+        }
+        fun changed(view: CloudRecordView) =
+            cloud.notify("changed", Json.encodeToString(CloudRecordView.serializer(), view), scope.session.toInt())
+        val older = view(true)
+        changed(older)
+        assertNotNull(fence.ticket(true))
+        changed(view(false))
+        assertNull(fence.ticket(true))
+        cloud.inboxView(older)
+        assertNull(fence.ticket(true))
+    }
+
     private suspend fun inboxPhone() = Phone(inbox = InboxReader { _, _, _, _ -> error("read") }).apply { connect() }
 
     /** US-83 AC42 */
@@ -838,6 +863,9 @@ class DropboxStoreTest {
         val there = inboxPhone()
         val fences = listOf(here, there).map { checkNotNull(it.connection.inbox) }
         val before = fences.map { checkNotNull(it.ticket(false)) }
+        val scope = checkNotNull(here.connection.inboxScope())
+        val view = CloudRecordView(here.store.opened().text, scope.erase, scope.session)
+        here.connection.notify("changed", Json.encodeToString(CloudRecordView.serializer(), view), scope.session.toInt())
         assertEquals("done/true/erased", here.delete())
         there.store.syncNow()
         withTimeout(30_000) { there.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == 1L } }

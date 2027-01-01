@@ -60,7 +60,7 @@ class SupplementsTest {
     private val adding = listed.copy(chosen = typedRow, turn = Turn(2, Entry.Saving))
 
     @Serializable
-    private class Link(val url: String, val ios: Boolean, val web: Boolean)
+    private class Link(val url: String, val ios: Boolean, val android: Boolean, val web: Boolean)
 
     @Test
     fun productLinksMatchTheSharedPhoneCases() {
@@ -68,7 +68,7 @@ class SupplementsTest {
         val controls = Json.decodeFromString<ProductControls>(fixture("product-controls"))
         val links = Json.decodeFromString<List<Link>>(fixture("product-link-cases"))
         assertTrue(links.isNotEmpty())
-        for (link in links) assertEquals(link.url, link.ios, controls.allows(link.url))
+        for (link in links) assertEquals(link.url, link.android, controls.allows(link.url))
     }
 
     @Test

@@ -9,7 +9,7 @@ import { US_PRODUCT_WORDS, type UsProduct, CAPSULES, DRINK, FDA_LINE, NOT_IN_CAP
 
 // Keep product names in sync with the server event schema.
 export { US_PRODUCT_WORDS, type UsProduct } from './us-product-cards';
-export type UsProductMedium = 'web' | 'ios';
+export type UsProductMedium = 'web' | 'ios' | 'android';
 
 // The health record determines drink visibility. Never send drink counts or ticks to the server.
 export const eventProduct = (product: string): UsProduct | null => (US_PRODUCT_WORDS as readonly string[]).includes(product) ? product as UsProduct : null;
@@ -18,6 +18,7 @@ const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=heal
 
 // Clients must recheck links before opening them, even after the engine checks them.
 export const PRODUCT_LINK_HOSTS: Readonly<Record<UsProductMedium, readonly string[]>> = {
+  android: ['microvitamin.com', 'potassiumfiber.com'],
   ios: ['microvitamin.com', 'potassiumfiber.com'],
   web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'],
 };
@@ -118,6 +119,6 @@ export function productSupplementMenu(suggestions: readonly Suggestion[], { resu
     exclusive: [POWDER.key, CAPSULES.key],
     group: { title: NOT_IN_CAPSULES.title, when: CAPSULES.key, rows: group },
     lines: [US_LIST_OWNERSHIP_LINE],
-    fdaLine: medium === 'ios' ? FDA_LINE : null,
+    fdaLine: medium !== 'web' ? FDA_LINE : null,
   };
 }

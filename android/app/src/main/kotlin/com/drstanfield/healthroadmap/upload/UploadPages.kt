@@ -104,7 +104,8 @@ internal suspend fun UploadCache.fit(
             })
         }
     }
-    return report
+    if (report.scan === pages) return report
+    return HeldFile(name, report.type, report.file, false, report.length, report.scan, sources = pages)
 }
 
 internal fun HeldFile.convert(rules: FileRules, render: (ParcelFileDescriptor) -> PdfRenderer = ::PdfRenderer): Pages = synchronized(raster) {

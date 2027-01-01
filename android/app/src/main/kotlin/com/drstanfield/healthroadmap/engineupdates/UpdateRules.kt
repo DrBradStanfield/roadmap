@@ -12,16 +12,19 @@ internal data class Marks(val high: Long = 0, val floor: Long = 0) {
 
 internal val checkSeconds = BuildConfig.UPDATE_CHECK_SECONDS
 
+internal fun checkInterval(minutes: Double?): Long {
+    if (minutes == null || minutes.isNaN()) return checkSeconds
+    return (minutes * 60).toLong().coerceIn(checkSeconds, BuildConfig.UPDATE_MAX_MINUTES * 60)
+}
+
 @Serializable
 internal sealed interface Check {
     @Serializable data object Due : Check
     @Serializable data class Checked(val at: Long) : Check
 
-    fun due(now: Long) = remaining(now) == 0L
-
-    fun remaining(now: Long) = when (this) {
+    fun remaining(now: Long, interval: Long = checkSeconds) = when (this) {
         Due -> 0L
-        is Checked -> if (now < at) 0L else (checkSeconds - (now - at)).coerceAtLeast(0)
+        is Checked -> if (now < at) 0L else (interval - (now - at)).coerceAtLeast(0)
     }
 }
 

@@ -42,6 +42,8 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
   const table: [string, UsProductMedium, boolean][] = [
     ['https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web', 'web', true],
     ['https://www.microvitamin.com/products/sleep', 'ios', true],
+    ['https://microvitamin.com/products/sleep', 'android', true],
+    ['https://link.amazon/', 'android', false],
     ['https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios', 'ios', true],
     // AC27: the drink's plain pages, with no UTM tag.
     ['https://potassiumfiber.com', 'ios', true],
@@ -72,8 +74,8 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
     ['https://potassiumfiber%2ecom', 'ios', false],
   ];
 
-  it('the table is the one fixture the iPhone replays (product-link-cases.json), each case judged for both clients', () => {
-    const rows = [...new Set(table.map(([url]) => url))].map((url) => ({ url, web: productLinkAllowed(url, 'web'), ios: productLinkAllowed(url, 'ios') }));
+  it('the table is the one fixture the iPhone replays (product-link-cases.json), each case judged for all clients', () => {
+    const rows = [...new Set(table.map(([url]) => url))].map((url) => ({ url, web: productLinkAllowed(url, 'web'), ios: productLinkAllowed(url, 'ios'), android: productLinkAllowed(url, 'android') }));
     const path = join(__dirname, '../src/__fixtures__/product-link-cases.json');
     const text = JSON.stringify(rows, null, 2) + '\n';
     if (process.env.WRITE_PRODUCT_LINK_CASES) writeFileSync(path, text);
@@ -94,9 +96,9 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
     expect(productLinkAllowed(url, medium)).toBe(allowed);
   });
 
-  it('every link the list builds passes, on both clients and in every market', () => {
-    expect(PRODUCT_LINK_HOSTS).toEqual({ ios: ['microvitamin.com', 'potassiumfiber.com'], web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'] });
-    for (const medium of ['web', 'ios'] as const) {
+  it('every link the list builds passes, on all clients and in every market', () => {
+    expect(PRODUCT_LINK_HOSTS).toEqual({ android: ['microvitamin.com', 'potassiumfiber.com'], ios: ['microvitamin.com', 'potassiumfiber.com'], web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'] });
+    for (const medium of ['web', 'ios', 'android'] as const) {
       for (const market of ['US', 'AU', 'GB']) {
         for (const row of products(market, medium)) {
           if (row.product!.link) expect(productLinkAllowed(row.product!.link.url, medium), row.key).toBe(true);
@@ -107,7 +109,7 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
 });
 
 describe('US-80 AC22: each product carries its photo\'s file name', () => {
-  it('a plain file name per product, the files both clients bundle', () => {
+  it('a plain file name per product, the files all clients bundle', () => {
     expect(products('US').map((r) => [r.product!.product, r.product!.image])).toEqual([
       ['microvitamin_plus', 'supplement-powder.png'], ['microvitamin_capsules', 'supplement-capsules.png'], ['sleep', 'supplement-sleep.png'],
       ['omega3_whc', 'supplement-omega3.jpg'], ['potassium_fiber_drink', 'supplement-fiber-drink.jpg']]);

@@ -42,6 +42,8 @@ android {
         targetSdk = 37
         buildConfigField("boolean", "ENGINE_UPDATES", "false")
         buildConfigField("long", "UPDATE_CHECK_SECONDS", updateTiming.getProperty("checkSeconds").toLong().toString() + "L")
+        buildConfigField("long", "UPDATE_MAX_MINUTES", updateTiming.getProperty("maxMinutes") + "L")
+        buildConfigField("long", "UPDATE_PULL_MILLIS", updateTiming.getProperty("pullMillis") + "L")
         buildConfigField("long", "UPDATE_QUIET_MILLIS", updateTiming.getProperty("quietMillis").toLong().toString() + "L")
         buildConfigField("boolean", "HEALTH_CONNECT", healthConnect.toString())
         versionCode = 1

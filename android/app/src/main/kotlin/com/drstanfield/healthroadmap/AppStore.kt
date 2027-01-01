@@ -53,7 +53,7 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val file = providers?.file ?: RecordFile(app)
     val reminders = Reminders(PhoneDelivery(app))
     val release by lazy { EngineDownloader.forApp(app) }
-    val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
+    val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop(android.os.SystemClock::elapsedRealtime) { release } else null
     val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
     val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))
     val reader: (RecordStore.() -> InboxReader)? = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) {

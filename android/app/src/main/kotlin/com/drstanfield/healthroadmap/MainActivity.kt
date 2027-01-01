@@ -120,12 +120,14 @@ open class MainActivity : ComponentActivity() {
     internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
     private val listWatch = ListWatch()
-    internal val live: LiveModel by viewModels {
+    private val liveModel = viewModels<LiveModel> {
         viewModelFactory { initializer {
             val store = model.store
             LiveModel(checkNotNull(store.live), store.erasures, { store.eraser.generation.value }, store.eraser::accepts)
         } }
     }
+
+    internal val live by liveModel
 
     private fun sheet(ticket: Ticket): ActivityResultLauncher<Set<String>> {
         var registered: ActivityResultLauncher<Set<String>>? = null
@@ -244,7 +246,9 @@ open class MainActivity : ComponentActivity() {
 
     internal val dayChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action in calendarChanges) model.resume(checkInbox = false)
+            if (intent.action !in calendarChanges) return
+            model.resume(checkInbox = false)
+            if (liveModel.isInitialized() && live.state.value != LiveState.Away) live.refresh()
         }
     }
 

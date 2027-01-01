@@ -6,6 +6,7 @@ import com.dokar.quickjs.binding.define
 import com.drstanfield.healthroadmap.bridge.DoorKind
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import com.drstanfield.healthroadmap.bridge.EngineDoor
+import com.drstanfield.healthroadmap.engineupdates.checkInterval
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,9 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     private val natives = EngineNatives(ports, scope) { id, args -> entry.withLock { enter("callBack", listOf(id) + args) } }
     private val entry = Mutex()
     internal var inbox: InboxPort? = null
+        private set
+
+    internal var updateInterval = checkInterval(null)
         private set
 
     lateinit var version: String
@@ -147,6 +151,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         quickJs.evaluate<Any?>(prelude, "engine-host.js")
         quickJs.evaluate<Any?>(engine, "health-engine.js")
         version = quickJs.evaluate("String(HealthEngine.engineVersion)")
+        val minutes = quickJs.evaluate<String>("typeof HealthEngine.updateCheckMinutes === 'number' ? String(HealthEngine.updateCheckMinutes) : ''")
+        updateInterval = checkInterval(minutes.toDoubleOrNull())
     }
 
     internal suspend fun verifyContract(expected: Long, schema: Int) = withContext(dispatcher) {

@@ -11,6 +11,9 @@ import com.drstanfield.healthroadmap.chat.Unreadable
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.testText
 import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.healthconnect.FakeLiveReader
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import com.drstanfield.healthroadmap.healthconnect.Readings
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -156,5 +159,29 @@ class ChatHistoryDoorsTest {
         reopened.opened()
         assertTrue(StoredChats(reopened).list(0)!!.isEmpty())
         assertEquals(1, tombstones().size)
+    }
+
+    @Test fun pendingChatRetriesLeaveTheNewConnectionAloneUS83AC22() = runBlocking {
+        val file = RecordFile(stage.folder)
+        val mark = File(stage.folder, "health-connected")
+        val access = LiveAccess(mark, FakeLiveReader(Readings(emptyMap()), emptySet()))
+        val follow = FollowErase(file, EngineClient(StoreStage.engine, "phone"), Eraser { error("unused") }) { access.erase() }
+        assertTrue(file.look(EraseLook.Shown(EraseWatch.Counted(0, "before"))))
+        val next = EraseWatch.Counted(1, "after")
+        val blocked = File(stage.folder, "chat-erase")
+        assertTrue(blocked.mkdir())
+        assertTrue(access.connect { true })
+        assertEquals(Cleanup.ChatPending, follow.shown(StoreStage.sample, next))
+        assertFalse(access.connected())
+        assertTrue(access.connect { true })
+        assertEquals(Cleanup.ChatPending, follow.shown(StoreStage.sample, next))
+        assertTrue(blocked.delete())
+        // Another phone erased at the same count a moment later.
+        val later = EraseWatch.Counted(1, "later")
+        assertEquals(Cleanup.Unconfirmed, follow.shown(StoreStage.sample, EraseWatch.Counted(0, "before")))
+        assertEquals(Cleanup.Done, follow.shown(StoreStage.sample, later))
+        assertEquals(later, file.counted())
+        assertTrue(access.connected())
+        assertEquals(1L, access.revision)
     }
 }
