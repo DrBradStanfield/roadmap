@@ -9,6 +9,9 @@ import com.drstanfield.healthroadmap.chat.Sharing
 import com.drstanfield.healthroadmap.chat.Tail
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.entry.Unprinted
+import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.healthconnect.LiveState
+import com.drstanfield.healthroadmap.record.Original
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.upload.Door
 
@@ -30,7 +33,11 @@ internal data class SwapFacts(
     val chat: ChatState? = null,
     val consent: Sharing? = null,
     val connection: CloudStep.Connection? = null,
-    val signIn: SignInState? = null,
+    val signIns: Collection<SignInState> = emptyList(),
+    val drive: SignInState = SignInState.None,
+    val originals: Collection<Original> = emptyList(),
+    val live: LiveState? = null,
+    val pages: List<Page> = emptyList(),
     val erase: Erase = Erase.Idle,
     val linked: Boolean = false,
     val pending: Boolean = false,
@@ -40,7 +47,10 @@ internal data class SwapFacts(
     fun quiet(): Boolean {
         if (door != Door.Outside || erase != Erase.Idle || checking || pending || chatErase) return false
         if (linked || connection?.provider != null || connection?.session != null) return false
-        if (signIn != null && signIn != SignInState.None) return false
+        if (signIns.any { it != SignInState.None }) return false
+        if (drive != SignInState.None && drive !is SignInState.Failed) return false
+        if (originals.any { it == Original.Loading || it is Original.Showing }) return false
+        if (live is LiveState.Requesting || pages.isNotEmpty()) return false
         return chat == null || with(chat) {
             place == ChatPlace.Health && consent !is Sharing.Checking && draft.text.isEmpty() && canAsk && tail == Tail.Empty &&
                 unsaved.isEmpty() && undeleted.isEmpty() && edits.banners.isEmpty() &&

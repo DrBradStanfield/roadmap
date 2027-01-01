@@ -23,7 +23,7 @@ internal class EraseTurn(
     private val file: RecordFile,
     private val engine: EngineClient,
     private val draw: suspend (String) -> OpenRecord?,
-    private val clearReminders: () -> Boolean,
+    private val clearPreferences: suspend () -> Boolean,
     private val newRecord: suspend () -> String?,
 ) {
     /** `units` are the ones the person has now, which outlive the erase. */
@@ -56,12 +56,12 @@ internal class EraseTurn(
     }
 
     /** The first run's mark goes first, so a stop at any step never leaves an empty record without its questions. */
-    private fun replace(next: OpenRecord, over: ByteArray, history: String?): Erased {
+    private suspend fun replace(next: OpenRecord, over: ByteArray, history: String?): Erased {
         val marked = file.firstRunUnderWay()
         val choices = file.unitChoices()
         val tour = file.tourMark()
         val ready = (marked || file.beginFirstRun()) && file.keepUnitChoices("{}") && (tour.isEmpty() || file.clearTour())
-        val result = if (ready && clearReminders()) written(next.text, over, history) else null
+        val result = if (ready && clearPreferences()) written(next.text, over, history) else null
         val cleared = file.finishChatErase()
         if (result == RecordResult.Saved) return Erased(if (cleared) Deleted else EraseOutcome.ChatPending, next)
         if (result == RecordResult.WrittenNotConfirmed) return Erased(if (cleared) NotConfirmed else EraseOutcome.BothPending, next)

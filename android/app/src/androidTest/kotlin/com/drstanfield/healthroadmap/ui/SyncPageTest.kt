@@ -1,7 +1,15 @@
 package com.drstanfield.healthroadmap.ui
 
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
@@ -12,16 +20,24 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
+import com.drstanfield.healthroadmap.cloud.Authorization
+import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.OneDriveRecord
+import com.drstanfield.healthroadmap.cloud.SignInFailure
+import com.drstanfield.healthroadmap.cloud.SignInStage
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.record.Disconnect
+import com.drstanfield.healthroadmap.record.RecordFile
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -33,6 +49,82 @@ import org.junit.Test
 class SyncPageTest {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
+
+    /** US-83 AC21 */
+    @Test fun consentSurvivesRecompositionAndRejectsAnOldResult() {
+        val folder = SignInStage("ConsentTest")
+        val google = OneDriveRecord("")
+        val drive = checkNotNull(Dropbox(RecordFile(folder.folder), google, "ConsentTest", google).drive)
+        val launches = mutableListOf<Int>()
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                    launches += requestCode
+                }
+            }
+        }
+        val showing = mutableStateOf(true)
+        val activity = stage.activity
+        google.ask = { Authorization.Consent {
+            checkNotNull(PendingIntent.getActivity(activity, 0, Intent(activity, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).intentSender
+        } }
+        try {
+            runBlocking { drive.begin() }
+            stage.activityRule.scenario.onActivity {
+                it.setContent {
+                    CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                        if (showing.value) DriveConsent(drive, drive.state.collectAsState().value) { consent, data ->
+                            runBlocking { drive.returned(consent, data) }
+                        }
+                    }
+                }
+            }
+            stage.waitForIdle()
+            showing.value = false
+            stage.waitForIdle()
+            showing.value = true
+            stage.waitForIdle()
+            assertEquals(1, launches.size)
+            runBlocking { drive.begin() }
+            stage.waitForIdle()
+            assertEquals(2, launches.size)
+            stage.runOnIdle {
+                owner.activityResultRegistry.dispatchResult(launches.first(), Activity.RESULT_OK, Intent())
+                assertEquals(true, drive.state.value is SignInState.Launched)
+                owner.activityResultRegistry.dispatchResult(launches.last(), Activity.RESULT_CANCELED, Intent())
+                assertEquals(SignInState.Failed(SignInFailure.DECLINED), drive.state.value)
+            }
+        } finally {
+            folder.leave()
+        }
+    }
+
+    @Test fun enabledClouds() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val choices = mutableStateOf(listOf("dropbox", "google-drive"))
+        val selected = mutableListOf<String>()
+        val status = mutableStateOf(Status("onPhone"))
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                RoadmapTheme {
+                    val sync = SyncControls(choices.value.first(), words, status.value, SignInState.None, choices.value, "hint") {}
+                    SyncPage(sync, SyncSheet.Page, {}) { selected += it }
+                }
+            }
+        }
+        fun row(key: String) = stage.onNodeWithText(words.getValue(key))
+        row("both.invite").assertExists()
+        row("connect").performScrollTo().performClick()
+        row("google-drive.connect").performScrollTo().performClick()
+        assertEquals(choices.value, selected)
+        choices.value = listOf("google-drive")
+        row("connect").assertDoesNotExist()
+        row("google-drive.invite").assertExists()
+        status.value = Status("synced")
+        row("google-drive.synced").assertExists()
+        row("google-drive.folder").assertExists()
+        stage.onNodeWithText("hint").assertExists()
+    }
 
     @Test
     fun page() {
@@ -46,8 +138,8 @@ class SyncPageTest {
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     RoadmapTheme {
-                        val sync = SyncControls(words, status.value, SignInState.None) { events += it }
-                        SyncPage(sync, sheet.value, { presses++ }) { connects++ }
+                        val sync = SyncControls("dropbox", words, status.value, SignInState.None) { events += it }
+                        SyncPage(sync, sheet.value, { presses++ }) { assertEquals("dropbox", it); connects++ }
                     }
                 }
             }

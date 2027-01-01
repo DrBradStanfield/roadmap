@@ -71,9 +71,15 @@ function readBand(text: string, unit: string) {
     .match(/^(?:>=?|≥)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
   const within = range.match(/^(?:(?:<=?|≤)\s*|([\d.,]+)\s*(?:[–-]|to)\s*)?([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
   const printed = above ? above[2] : within?.[3];
-  if (!above && !within || printed && unitKey(printed) !== unit) return;
-  const low = above ? decimal(above[1]) : within![1] ? decimal(within![1]) : -Infinity;
-  const high = above ? Infinity : decimal(within![2]);
+  if (printed && unitKey(printed) !== unit) return;
+  let low: number, high: number;
+  if (above?.[1]) {
+    low = decimal(above[1]);
+    high = Infinity;
+  } else if (within?.[2]) {
+    low = within[1] ? decimal(within[1]) : -Infinity;
+    high = decimal(within[2]);
+  } else return;
   if (!(low < high && high > 0)) return;
   return { label: found?.slice(1).find(Boolean)?.toLowerCase(), low, high };
 }
@@ -94,7 +100,7 @@ function numeric(row: StoolTest, flag: Result | undefined): Result | undefined {
   if (!/^[mnu]g\/(?:g|ml|l)$/.test(unit)) return;
   const band = normalBand(row.range, unit, flag);
   const reading = row.result.replace(/^<=/, '≤').match(/^([<>≤]?)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
-  if (!band || !reading || reading[3] && unitKey(reading[3]) !== unit) return;
+  if (!band || !reading?.[2] || reading[1] === undefined || reading[3] && unitKey(reading[3]) !== unit) return;
   const { high } = band;
   const value = decimal(reading[2]);
   if (!(value >= 0)) return;
@@ -125,7 +131,7 @@ export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
   const done = current.filter((row, i) => kinds[i] !== 'other' && !noResult.test(fold(row.result + ' ' + row.flag)));
   if (!done.length) return { kind: 'none' };
   const [row] = current;
-  if (current.length !== 1 || row.previous === null || kinds[0] !== 'fit') return { kind: 'unclear' };
+  if (current.length !== 1 || !row || row.previous === null || kinds[0] !== 'fit') return { kind: 'unclear' };
   const result = verdict(row);
   if (!result) return { kind: 'unclear' };
   return {

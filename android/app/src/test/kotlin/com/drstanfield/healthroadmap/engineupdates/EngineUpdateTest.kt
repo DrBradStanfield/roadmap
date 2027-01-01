@@ -8,11 +8,16 @@ import com.drstanfield.healthroadmap.chat.ChatState
 import com.drstanfield.healthroadmap.chat.ChatTurn
 import com.drstanfield.healthroadmap.chat.Exchange
 import com.drstanfield.healthroadmap.chat.Tail
+import com.drstanfield.healthroadmap.cloud.SignInFailure
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.EngineHttp
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader.Outcome
+import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.healthconnect.LiveState
+import com.drstanfield.healthroadmap.record.Original
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.healthconnect.Ticket
 import java.io.File
 import java.time.Instant
 import java.util.Collections
@@ -283,19 +288,31 @@ class EngineUpdateTest {
         val list = ListFacts(ListMotion.Still(0), true, emptySet())
         val chat = ChatState(0, UUID.randomUUID())
         val phone = CloudStep.Connection("", null, 0, null, false, 0, emptyList())
+        val consent = SignInState.Consent({ error("unused") }, 1L)
         val opening = phone.copy(provider = "dropbox")
         val linked = opening.copy(session = 1L)
         for (update in listOf(Update.Pending, Update.Requested)) {
             fun allowed(work: SwapFacts) = list.quiet(update, 30000, work)
             val free = SwapFacts(connection = phone, chat = chat)
             assertTrue(allowed(free))
+            assertTrue(allowed(free.copy(originals = listOf(Original.Done), live = LiveState.NotConnected)))
+            assertTrue(allowed(free.copy(drive = SignInState.Failed(SignInFailure.DECLINED))))
+            for (state in listOf(SignInState.Exchanging(1), consent, SignInState.Launched(consent))) {
+                assertFalse(allowed(free.copy(drive = state)))
+                assertFalse(allowed(free.copy(signIns = listOf(SignInState.None, state))))
+            }
             for (phase in ChatTurn.Phase.entries) {
                 assertEquals(phase == ChatTurn.Phase.Idle, allowed(free.copy(chat = chat.copy(turn = ChatTurn(phase)))))
             }
             assertFalse(allowed(free.copy(chat = chat.copy(tail = Tail.Pending(Exchange(""))))))
             for (busy in listOf(
                 free.copy(connection = opening), free.copy(connection = linked),
-                free.copy(connection = phone.copy(session = 1L)), free.copy(signIn = SignInState.Away),
+                free.copy(connection = phone.copy(session = 1L)),
+                free.copy(signIns = listOf(SignInState.Away)),
+                free.copy(originals = listOf(Original.Loading)),
+                free.copy(originals = listOf(Original.Showing(File("copy")))),
+                free.copy(live = LiveState.Requesting(Ticket())),
+                free.copy(pages = listOf(Page.Fitness("metric"))),
                 free.copy(erase = Erase.Erasing), free.copy(checking = true),
                 free.copy(pending = true), free.copy(chatErase = true), free.copy(linked = true),
             )) assertFalse(allowed(busy))

@@ -51,7 +51,7 @@ internal enum class SyncFile(val fileName: String) {
     PROVIDER("sync-provider"),
     ACCOUNT("sync-account"),
     HISTORY("sync-history"),
-    PIN("sync-pin"),
+    DRIVE_HINT("sync-drive-hint"),
     COUNTED("sync-counted"),
 
     /** The provider's id until its first open lands. */
@@ -74,6 +74,22 @@ private val deviceIdShape = Regex("android-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]
 class RecordFile internal constructor(private val folder: File, private val disk: Disk = PhoneDisk, private val exports: File? = null, private val consent: File = folder) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "Record"), exports = context.exports, consent = context.noBackupFilesDir)
 
+    private val originals = File(folder, "originals")
+    internal fun localOriginal(ref: String, folders: Set<String>): ByteArray? {
+        if (!allowedOriginal(ref, folders)) return null
+        val source = File(originals, ref)
+        if (source.canonicalFile != File(folder.canonicalFile, "originals/$ref") || !source.isFile) return null
+        return source.readBytes()
+    }
+
+    internal fun clearOriginals() = runCatching {
+        val root = originals.toPath()
+        if (!Files.notExists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.delete(it) } }
+        }
+    }.isSuccess
+    internal fun clearPreviews() = exports?.parentFile?.let { File(it, "originals").deleteRecursively() } ?: true
+
     internal fun clearExports() = exports?.deleteRecursively() != false
 
     private val record = File(folder, "health-roadmap.json")
@@ -86,6 +102,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val pending = File(folder, "chat-erase")
 
     internal fun chatErasePending() = read(pending) != Absent
+    internal val syncPaths get() = setOf("/${record.name}", "/${chat.name}")
+
     internal fun chatOnDisk() = read(chat)
 
     internal fun clearHistory(text: String?) = if (text == null) drop(chat) else keep(chat, text)
@@ -150,6 +168,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
             if (retry || chatOnDisk() == Absent) return@save true
             val next = Pending(fingerprint(over), stamp(text), tombstones)
             put(pending, Json.encodeToString(Pending.serializer(), next)) == Saved
+        }.let { result ->
+            if ((result == Saved || result == WrittenNotConfirmed) && !clearOriginals()) WrittenNotConfirmed else result
         }
 
     internal fun holdsErase(text: String): Boolean = runCatching {
@@ -285,7 +305,6 @@ class RecordFile internal constructor(private val folder: File, private val disk
                 if ((read() as? Record)?.text != checked.text || !unchanged ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
-                if (put(SyncFile.PIN.file, account) != Saved) return@runCatching false
                 disk.remove(SyncFile.PROVIDER.file)
                 if (!synced()) synced()
                 true
@@ -313,7 +332,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { (listOf(record, device, choices, firstRun, reminders, chat, pending, tour) + SyncFile.entries.map { it.file }).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use {
+                    val files = listOf(record, device, choices, firstRun, reminders, chat, pending, tour) + SyncFile.entries.map { it.file }
+                    files.forEach { runCatching { disk.remove(temporary(it)) } }
+                    for (name in listOf("sync-pin", "sync-pin-google-drive")) {
+                        val old = File(folder, name)
+                        runCatching { disk.remove(old) }
+                        runCatching { disk.remove(temporary(old)) }
+                    }
+                }
             }
         }
     }

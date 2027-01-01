@@ -131,7 +131,9 @@ async function recordSnapshot(token: string, known: Set<string>, signal?: AbortS
     versions.push(version);
   }
   if (copies.length < 2) return { copies, versions, token: versions[0] ?? null };
-  return { copies, versions, token: JSON.stringify({ driveRecord: 1, winner: copies[0].id, copies: copies.map((copy, i) => [copy.id, versions[i]]) }) };
+  const [first] = copies;
+  if (!first) throw new Error('Multiple copies need a first copy');
+  return { copies, versions, token: JSON.stringify({ driveRecord: 1, winner: first.id, copies: copies.map((copy, i) => [copy.id, versions[i]]) }) };
 }
 
 /** The read binds each readable target to the snapshot that supplied its bytes. */
@@ -169,10 +171,12 @@ async function downloadCopy(token: string, id: string, signal?: AbortSignal): Pr
 export async function readDriveRecord(token: string, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<ReadResult> {
   const state = await recordSnapshot(token, known, signal, expectedId);
   if (!state.token) return { body: null, version: null };
+  const [first] = state.copies;
+  if (!first) throw new Error('Drive token needs a copy');
   if (state.copies.length === 1) {
     // A unique file keeps the adapter's raw-body/schema policy: an empty one
     // reads as no record, and the save writes over it.
-    const body = await driveDownloadJson(token, state.copies[0].id, signal);
+    const body = await driveDownloadJson(token, first.id, signal);
     signal?.throwIfAborted();
     return { body, version: state.token };
   }
@@ -206,7 +210,7 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
     of: state.token, targets, readable, seen: Math.max(seen, readable),
     refuse: refusal instanceof SchemaTooNewError ? refusal.fileVersion : refusal ? 'damaged' : undefined,
   };
-  return { body: merged, version: JSON.stringify({ driveRecord: 1, winner: state.copies[0].id, ...copies }) };
+  return { body: merged, version: JSON.stringify({ driveRecord: 1, winner: first.id, ...copies }) };
 }
 
 /** Every save goes to the winner. An unreadable copy holds saves: an ordinary
@@ -296,7 +300,9 @@ export async function writeDriveRecord(token: string, requested: object, expecte
       // A last version check before upload; it sends no upload, so its own
       // failure stored nothing (S62b). Only Drive's 400, 403 (not a limit)
       // and 404 on the PATCH stored nothing (US-10 AC16).
-      await driveCheckVersion(token, copy.id, state.versions[at], signal);
+      const expected = state.versions[at];
+      if (expected === undefined) throw new Error('Drive copy needs a version');
+      await driveCheckVersion(token, copy.id, expected, signal);
       const version = await driveUpdateFile(token, copy.id, json, signal).catch(error => {
         throw updateFailed(`${PROVIDER} record update failed.`, error);
       });

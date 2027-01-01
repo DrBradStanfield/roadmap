@@ -45,18 +45,25 @@ export function lookupUnit(metric: MetricType, statedUnit: string): UnitAlias | 
   if (normaliseUnit(def.label.conventional) === wanted) return CONVENTIONAL;
   const aliases = UNIT_ALIASES[metric];
   // Own keys only: "__proto__" or "constructor" must not read as a unit.
-  return aliases && Object.prototype.hasOwnProperty.call(aliases, wanted) ? aliases[wanted] : null;
+  if (!aliases || !Object.prototype.hasOwnProperty.call(aliases, wanted)) return null;
+  const alias = aliases[wanted];
+  if (!alias) throw new Error('Unit alias needs a definition');
+  return alias;
 }
 
 // How people write these units by hand. Imports keep to the tables above.
-const BY_HAND: Record<string, string> = {
+const BY_HAND = {
   kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', '#': 'lbs',
   cms: 'cm', centimeter: 'cm', centimetre: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
 };
 
+function handUnit(unit: string): unit is keyof typeof BY_HAND {
+  return Object.prototype.hasOwnProperty.call(BY_HAND, unit);
+}
+
 export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
   const written = normaliseUnit(b).replace(/\.$/, '');
-  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, Object.prototype.hasOwnProperty.call(BY_HAND, written) ? BY_HAND[written] : written)];
+  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, handUnit(written) ? BY_HAND[written] : written)];
   return !!own && own.system === other?.system && (own.scale ?? 1) === (other.scale ?? 1);
 }
 

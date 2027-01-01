@@ -6,6 +6,8 @@ import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.upload.Door
 import com.drstanfield.healthroadmap.upload.LocalUploads
 import com.drstanfield.healthroadmap.upload.UploadSheet
+import com.drstanfield.healthroadmap.ui.restoreConsent
+import com.drstanfield.healthroadmap.ui.saveConsent
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -16,8 +18,22 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import com.drstanfield.healthroadmap.healthconnect.openHealth
+import com.drstanfield.healthroadmap.ui.LiveControls
+import com.drstanfield.healthroadmap.ui.LocalLive
+import androidx.compose.runtime.DisposableEffect
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.LifecycleEventObserver
+import com.drstanfield.healthroadmap.health.HealthState
+import com.drstanfield.healthroadmap.healthconnect.LiveModel
+import com.drstanfield.healthroadmap.healthconnect.LiveState
+import com.drstanfield.healthroadmap.healthconnect.Ticket
+import com.drstanfield.healthroadmap.healthconnect.granted
+import com.drstanfield.healthroadmap.healthconnect.permissions
+import com.drstanfield.healthroadmap.record.erasures
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
@@ -42,7 +58,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.chat.ChatPlace
 import com.drstanfield.healthroadmap.health.HealthEvent
-import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.ui.ChatTabs
@@ -94,6 +109,58 @@ class MainActivity : ComponentActivity() {
     internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
     private val listWatch = ListWatch()
+    internal val live: LiveModel by viewModels {
+        viewModelFactory { initializer {
+            val store = model.store
+            LiveModel(checkNotNull(store.live), store.erasures, { store.eraser.generation.value }, store.eraser::accepts)
+        } }
+    }
+
+    private fun sheet(ticket: Ticket): ActivityResultLauncher<Set<String>> {
+        var registered: ActivityResultLauncher<Set<String>>? = null
+        val launcher = activityResultRegistry.register(
+            ticket.key, PermissionController.createRequestPermissionResultContract(),
+        ) { answer ->
+            registered?.unregister()
+            live.answer(ticket, granted(answer))
+            if (lifecycle.currentState == Lifecycle.State.RESUMED) live.resume()
+        }
+        // Registration can deliver a pending result synchronously after rotation.
+        registered = launcher
+        if (live.state.value != LiveState.Requesting(ticket)) launcher.unregister()
+        return launcher
+    }
+
+    internal fun connect() {
+        if (model.store.live == null) return
+        live.connect { ticket ->
+            val launcher = sheet(ticket)
+            try {
+                launcher.launch(permissions.values.toSet())
+            } catch (error: Exception) {
+                launcher.unregister()
+                throw error
+            }
+        }
+    }
+
+    @Composable
+    private fun ObserveHealth() {
+        val state by model.state.collectAsState()
+        if (state is HealthState.Shown && (state.pages.isEmpty() || state.pages.last() is Page.Fitness) && firstRun.state == FirstRun.Done) {
+            DisposableEffect(live) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) live.resume()
+                    if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) live.leave()
+                }
+                lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycle.removeObserver(observer)
+                    if (!isChangingConfigurations) live.leave()
+                }
+            }
+        }
+    }
 
     internal lateinit var kept: SaveableStateRegistry
         private set
@@ -102,6 +169,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        if (model.store.signIns != null) {
+            lifecycle.addObserver(model.store.network)
+            restoreConsent(model, savedInstanceState)
+        }
         kept = SaveableStateRegistry(model.kept) { true }
         if (model.store.updater != null) {
             windows.add(this)
@@ -111,9 +182,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (model.store.live != null) (live.state.value as? LiveState.Requesting)?.let { sheet(it.ticket) }
         setContent {
-            CompositionLocalProvider(LocalListWatch provides listWatch.takeIf { model.store.updater != null }) {
-                RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) }
+            val controls = model.fitness?.let { LiveControls(it, live, model.words.reminderWords.openSettings, ::connect) { reason -> openHealth(reason) } }
+            CompositionLocalProvider(
+                LocalLive provides controls,
+                LocalListWatch provides listWatch.takeIf { model.store.updater != null },
+            ) {
+                RoadmapTheme {
+                    Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) {
+                        if (controls != null) ObserveHealth()
+                    }
+                }
             }
         }
     }
@@ -129,10 +209,12 @@ class MainActivity : ComponentActivity() {
         val idle = values.state as? Values.Idle ?: return false
         val tour = model.store.tour.value
         if (!hasWindowFocus() || ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != false) return false
-        if (screen.pages.isNotEmpty() || firstRun.state != FirstRun.Done || tour != Tour.New && tour != Tour.Done) return false
+        if (firstRun.state != FirstRun.Done || tour != Tour.New && tour != Tour.Done) return false
         if (idle.words != null || aboutYou.state != AboutYou.Showing() || model.export.state != Export.Idle) return false
         if (screenings.state != Screenings.Idle() || supplements.state != Supplements.Idle() || medicines.state != Medicines.Idle) return false
         val work = store.copy(
+            pages = screen.pages,
+            live = model.store.live?.let { live.state.value },
             door = model.uploads?.door ?: Door.Outside,
             chat = if (BuildConfig.CHAT_ENABLED) model.chat.state.value else null,
             consent = if (BuildConfig.CHAT_ENABLED) model.consent.state.value else null,
@@ -174,6 +256,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        model.saveConsent(outState)
         model.kept = kept.performSave()
     }
 
@@ -185,7 +268,7 @@ class MainActivity : ComponentActivity() {
 
 /** The app's screens over what one activity holds. */
 @Composable
-internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
+internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry, observe: @Composable () -> Unit = {}) {
     val loop = model.store.updater
     val mode = loop?.state?.collectAsState()?.value
     if (mode == Update.Frozen || mode == Update.Retired) {
@@ -202,9 +285,10 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
+        observe()
         CompositionLocalProvider(
             LocalTour provides controls, LocalUpdates provides loop,
-            LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
+            LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
@@ -214,6 +298,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 drawn = model.store.afterDraw(LocalView.current),
                 aboutYou = { health ->
                     AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
+                        LocalLive.current?.Manage()
                         model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
                     }
                 },

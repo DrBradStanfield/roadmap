@@ -11,6 +11,7 @@ import com.drstanfield.healthroadmap.chat.ChatConsent
 import com.drstanfield.healthroadmap.chat.ChatFiles
 import com.drstanfield.healthroadmap.chat.ChatModel
 import com.drstanfield.healthroadmap.figures.Figure
+import com.drstanfield.healthroadmap.healthconnect.LiveTable
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
@@ -46,7 +47,11 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         val before = sheet
         sheet = transition(before, event)
         if (before != SyncSheet.Disconnecting && sheet == SyncSheet.Disconnecting) {
-            viewModelScope.launch { sync(SyncEvent.Answer(store.disconnect((before as? SyncSheet.Question)?.prompt))) }
+            val provider = store.latestSync?.provider
+            if (provider == null) sync(SyncEvent.Open)
+            else viewModelScope.launch {
+                sync(SyncEvent.Answer(provider, store.disconnect((before as? SyncSheet.Question)?.prompt)))
+            }
         }
     }
 
@@ -54,6 +59,9 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
     private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
+    internal val fitness = store.live?.let {
+        LiveTable(shared, application.assets.open("fitness-rules.json").bufferedReader().use { it.readText() })
+    }
     internal val consent by lazy {
         if (!::sharing.isInitialized) sharing = ChatConsent(ChatFiles(application.noBackupFilesDir))
         sharing
@@ -131,7 +139,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
                 is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link, page.view)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))
                 is Page.Screening -> page.copy(seen = record.seen)
-                is Page.Document, Page.AboutYou, Page.Delete -> page
+                is Page.Fitness, is Page.Document, Page.AboutYou, Page.Delete -> page
             }
             send(HealthEvent.PageRead(read, record.health))
         }

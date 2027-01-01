@@ -332,7 +332,7 @@ class StoppedTrialTest {
             assertFalse(record.firstRunUnderWay())
             assertEquals(setOf(version), store.locked(0) { ledger.proven })
 
-            val address = checkNotNull(record.beginDropbox())
+            val address = checkNotNull(record.beginSignIn(box.signIn.provider))
             assertTrue(box.signIn.returned(back(address, "code=made-up")))
             record.syncStatus.first { it.status == "synced" }
             val linked = checkNotNull(record.open)

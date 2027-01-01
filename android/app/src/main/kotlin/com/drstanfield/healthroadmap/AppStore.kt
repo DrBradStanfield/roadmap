@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.PlayAuthorization
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader
@@ -12,6 +13,8 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
 import com.drstanfield.healthroadmap.reminders.Reminders
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import com.drstanfield.healthroadmap.healthconnect.PhoneReader
 import java.io.File
 
 private val appStores = AppStores()
@@ -26,6 +29,7 @@ internal class AppStores {
 
     fun recordStore(app: Application, sample: Boolean, launch: Event.Launch = Event.Foreground): RecordStore = synchronized(stores) {
         if (stores.isEmpty()) {
+            File(app.cacheDir, "originals").deleteRecursively()
             app.exports.deleteRecursively()
             com.drstanfield.healthroadmap.upload.sweepUploads(app)
         }
@@ -38,12 +42,13 @@ internal class AppStores {
 }
 
 private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
-    val box = if (BuildConfig.DROPBOX_SYNC) dropbox(app) else null
-    val file = box?.file ?: RecordFile(app)
+    val providers = if (BuildConfig.DROPBOX_SYNC || BuildConfig.GOOGLE_DRIVE_SYNC) dropbox(app).providers else null
+    val live = if (BuildConfig.HEALTH_CONNECT) LiveAccess(File(app.noBackupFilesDir, "health-connected"), PhoneReader(app)) else null
+    val file = providers?.file ?: RecordFile(app)
     val reminders = Reminders(PhoneDelivery(app))
     val release by lazy { EngineDownloader.forApp(app) }
     val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
-    return RecordStore(file, box, reminders, { loop?.let { EngineBoot(app, launch) } }, loop) {
+    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop) {
         EngineHost.open(app.assets, it)
     }
 }
@@ -51,7 +56,13 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
 private var dropbox: Dropbox? = null
 
 /** The person's own Dropbox, one for the app. The made-up record has none. */
-internal fun dropbox(app: Application): Dropbox = synchronized(appStores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
+internal fun dropbox(app: Application): Dropbox = synchronized(appStores) {
+    dropbox ?: Dropbox(
+        RecordFile(app),
+        dropboxEnabled = BuildConfig.DROPBOX_SYNC,
+        google = if (BuildConfig.GOOGLE_DRIVE_SYNC) PlayAuthorization(app) else null,
+    ).also { dropbox = it }
+}
 
 private fun sampleFile(app: Application): RecordFile {
     val folder = File(app.noBackupFilesDir, "Sample").apply { deleteRecursively() }

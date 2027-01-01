@@ -25,7 +25,7 @@ export function detectUnitSystem(locale?: string, timezone?: string): UnitSystem
   if (!lang) return 'si';
 
   // An iPhone's region override ("-u-rg-nzzzzz") takes precedence over the region subtag.
-  const country = (/-u(?:-\w+)*?-rg-([a-z]{2})zzzz\b/i.exec(lang) ?? /^[a-z]{2,3}(?:-[a-z]{4})?-([a-z]{2}|\d{3})\b/i.exec(lang))?.[1].toUpperCase() ?? null;
+  const country = (/-u(?:-\w+)*?-rg-([a-z]{2})zzzz\b/i.exec(lang) ?? /^[a-z]{2,3}(?:-[a-z]{4})?-([a-z]{2}|\d{3})\b/i.exec(lang))?.[1]?.toUpperCase() ?? null;
 
   if (country && CONVENTIONAL_COUNTRIES.has(country)) {
     // Many non-US users configure their browser to US English.

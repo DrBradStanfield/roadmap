@@ -24,6 +24,11 @@
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { DOCUMENT_FOLDERS } from './document-path';
+import { ORIGINAL_WORDS } from './entry-words';
+import { sleepRules } from './live-sleep';
+import { fitnessRules, liveDisplay } from './live-maths';
+import { liveCases } from './live-maths-cases';
 import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -131,6 +136,7 @@ function tour() {
 function generate() {
   return {
     reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
+    liveDisplay, liveCases: liveCases(),
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
@@ -174,6 +180,31 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
     const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
+  });
+
+  it('US-83 AC4: Android opens the same originals in the iPhone’s words', async () => {
+    const page = swiftSource('DocumentPage.swift');
+    for (const key of ['open', 'offline', 'signIn', 'opening', 'missing'] as const)
+      expect(page).toContain(ORIGINAL_WORDS[key]);
+    const originals = { words: ORIGINAL_WORDS, folders: [...new Set(Object.values(DOCUMENT_FOLDERS))] };
+    await expect(JSON.stringify(originals, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/originals.json');
+  });
+
+  it('US-83 AC22: fitness ranges and summaries', async () => {
+    await expect(JSON.stringify({ ...fitnessRules, sleep: sleepRules }, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/fitness-rules.json');
+    const fitness = liveDisplay.measures.filter(m => m.topic === 'fitness');
+    expect(fitness.map(m => fitnessRules.fitness[m.key].opening)).toEqual(['M', 'W', 'D']);
+    expect(fitness.map(m => fitnessRules.fitness[m.key].bucket)).toEqual(['average', 'average', 'total']);
+  });
+
+  it('US-83 AC22: live dates, coverage, empty buckets and trends', () => {
+    const { nights, overlaps, summaries, trends } = liveCases();
+    for (const row of nights) expect(row.result).toBe(row.expected);
+    expect(overlaps.map(row => row.seconds)).toEqual([0, 8, 2]);
+    expect(summaries.map(row => row.average)).toEqual([null, null, 0, 2, 1.5]);
+    expect(summaries.map(row => row.asleep)).toEqual([null, null, null, 3, 1.5]);
+    expect(summaries.map(row => row.total)).toEqual([null, null, 0, 6, 3]);
+    expect(trends.map(row => row.selected)).toEqual([[], [0], [29, 0], [48, 47, 46, 45, 44, 30, 0]]);
   });
 
   it('equals the committed table', async () => {
@@ -410,14 +441,15 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 });
 
 // The Swift table's digest covers its original keys. Pack the additional phone rows separately.
-it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
+it('US-83 AC6, AC21: both cloud pages use the iPhone’s words', async () => {
   const provider = 'Dropbox';
-  const line = (file: string, prefix: string) => {
+  const line = (file: string, prefix: string, both = false) => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
     const found = source.split('"').find(text => text.startsWith(prefix));
     if (!found) throw new Error(prefix);
-    return found.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
-      .split('This iPhone').join('This phone').split(' or Google Drive').join('');
+    const text = both ? found : found.replace(' or Google Drive', '');
+    return text.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
+      .split('This iPhone').join('This phone');
   };
   const page = (prefix: string) => line('SyncView', prefix);
   const status = (prefix: string) => line('SyncStatusText', prefix);
@@ -473,6 +505,25 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
   };
   expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);
+  const drive = line('CloudProvider', 'Google Drive');
+  const driveFolder = line('CloudProvider', 'Google Drive ›');
+  const variants: Record<string, string> = {
+    signingIn: line('ConnectCloudButton', 'Signing in'),
+    unconfigured: page('Not set up in this version'),
+    'both.invite': line('SyncStatusText', 'Connect Dropbox', true),
+    'both.explanation': line('SyncView', 'Sync keeps', true),
+    'both.picture': line('SyncDiagram', 'Your record moves', true),
+    'both.consent': line('SyncView', 'You sign in', true),
+  };
+  for (const [key, value] of Object.entries(words)) {
+    if (!value.includes(provider)) continue;
+    variants[`google-drive.${key}`] = key === 'consent'
+      ? variants['both.consent'].split(' To add')[0].replace("Dropbox's or ", '')
+      : value.replaceAll(folder, driveFolder).replaceAll(provider, drive);
+  }
+  expect(variants['google-drive.connect']).toBe('Connect Google Drive');
+  expect(Object.values(variants).filter(text => text.includes('Dropbox') && !text.includes('Google'))).toEqual([]);
+  Object.assign(words, variants);
   await expect(`${JSON.stringify(words, null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/sync-page.json');
 });
 

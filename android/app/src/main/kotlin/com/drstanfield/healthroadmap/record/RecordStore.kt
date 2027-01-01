@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
+import android.content.Intent
 import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
@@ -9,12 +10,16 @@ import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.UploadSaveOutcome
 import com.drstanfield.healthroadmap.bridge.UploadSaveResult
 import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.chat.UploadFile
+import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.cloud.NetworkReturn
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.CloudProviders
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
@@ -50,6 +55,8 @@ import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.MoveResult
 import com.drstanfield.healthroadmap.values.ValueEngine
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -57,6 +64,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -78,14 +87,20 @@ import kotlinx.serialization.json.put
  */
 class RecordStore internal constructor(
     private val file: RecordFile,
-    box: Dropbox?,
+    providers: CloudProviders?,
     internal val reminders: Reminders?,
+    internal val live: LiveAccess?,
     private val updates: () -> EngineBoot? = { null },
     internal val updater: UpdateLoop? = null,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
-    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, null, reminders, openEngine = { open() })
-    internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, openEngine = open)
+    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
+    internal constructor(file: RecordFile, reminders: Reminders?, live: LiveAccess?, open: suspend () -> EngineHost) : this(file, null, reminders, live, openEngine = { open() })
+    internal constructor(providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null, open: suspend (EnginePorts) -> EngineHost) : this(providers.file, providers, reminders, live, openEngine = open)
+    internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) :
+        this(box.providers, reminders, open = open)
+    internal constructor(file: RecordFile, box: Dropbox?, reminders: Reminders?, updates: () -> EngineBoot?, updater: UpdateLoop? = null, open: suspend (EnginePorts) -> EngineHost) :
+        this(file, box?.providers, reminders, null, updates, updater, open)
 
     private lateinit var running: Running
 
@@ -101,12 +116,22 @@ class RecordStore internal constructor(
         private set
 
     val eraser = Eraser(::erase)
-    private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
-    private val follow get() = FollowErase(file, engine, eraser, ::clearPreferences)
-    internal val syncStatus: Flow<CloudStep.Status> = cloud?.status?.asSharedFlow() ?: emptyFlow()
+    private val files = providers?.files ?: CloudFiles(file)
+    private val cloud = providers?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
+    private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
+    internal val syncPage = cloud?.status?.asSharedFlow()
+    internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
-    internal val signIn get() = cloud?.signIn
+    internal val drive get() = cloud?.drive
+    internal val network by lazy { NetworkReturn(::online) }
+    internal fun online() = enqueue { cloud?.online() }
+
+    internal fun consentReturned(consent: SignInState.Consent, data: Intent?) {
+        scope.launch { attempt { drive?.returned(consent, data) } }
+    }
+
+    internal val signIns get() = cloud?.signIns
 
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
 
@@ -118,9 +143,11 @@ class RecordStore internal constructor(
         } } ?: Disconnect.Failed
     }
 
-    internal suspend fun beginDropbox(): String? = turn {
-        if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin() } else null
-    }
+    internal suspend fun beginSignIn(provider: String): String? = turn {
+        if (eraser.state.value != Erase.Idle || (shown.value is Closed && !file.checking())) return@turn null
+        val work = attempt { cloud?.begin(provider) } ?: return@turn null
+        scope.async { attempt(work) }
+    }?.await()
 
     private fun enqueue(work: suspend () -> Unit) {
         turns.trySend { watched { attempt(work) } }
@@ -153,7 +180,12 @@ class RecordStore internal constructor(
         val id = file.deviceId() ?: return@turn
         if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return@turn
         withContext(Dispatchers.Main) {
-            val current = facts.copy(erase = eraser.state.value, signIn = cloud?.signIn?.value)
+            val current = facts.copy(
+                erase = eraser.state.value,
+                signIns = signIns?.filterKeys { it != drive?.provider }?.values.orEmpty().map { it.value },
+                drive = drive?.state?.value ?: SignInState.None,
+                originals = previews.map { it() },
+            )
             if (job.isActive && current.quiet() && quiet(current) && old.host.freeze()) {
                 loop.send(Update.Action.Freeze)
             }
@@ -209,10 +241,30 @@ class RecordStore internal constructor(
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
 
+    internal val previews = mutableSetOf<() -> Original>()
+
+    internal suspend fun preview(
+        document: ShelfDocument, folders: Set<String>, copy: File,
+    ): Original {
+        val at = eraser.generation.value
+        val record = open ?: return Original.Problem.Failed
+        // Not a turn: a slow download must not hold up a save.
+        val shown = attempt { files.preview(record, document, folders, engine, copy, latestSync?.answer) }
+        val same = open?.let { it.session == record.session && it.seen.erase == record.seen.erase && it.seen.epoch == record.seen.epoch } == true
+        if (eraser.accepts(at) && same) return shown ?: Original.Problem.Failed
+        if (shown is Original.Showing) {
+            shown.file.delete()
+            shown.file.parentFile?.delete()
+        }
+        return Original.Problem.Failed
+    }
+
     internal val uploads get() = engine
 
+    internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()
+
     internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
-        it.session == seen.session && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
+        (seen.session == it.session || accepts(seen, it)) && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
     }
 
     internal suspend fun uploadConsent(seen: Seen, at: Long, write: () -> Unit) = turn {
@@ -226,17 +278,22 @@ class RecordStore internal constructor(
     ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = change(onThrow = SaveResult.NotConfirmed) { record ->
+            val before = files.doubtfulWrites()
             val saved = saveInTurn(record, seen) { current, _ ->
                 if (uploadRecord(seen, at) !== current) return@saveInTurn Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
-                val answer = engine.uploadSave(state, current, originals)
+                val answer = engine.uploadSave(state, current, if (current.session == null) emptyMap() else originals)
                 outcome = answer.valueOrNull()?.outcome
-                uploaded(answer, seen)
+                uploaded(answer, current.seen)
             }
-            if (saved != SaveResult.Saved || seen.session == null) return@change saved
-            if (attempt { cloud?.confirmUpload() } == true) saved else SaveResult.NotConfirmed
+            // The engine commits to the phone before flushing. Sync reports what Dropbox still owes.
+            if (saved == SaveResult.Saved && record.session != null) {
+                if (files.doubtfulWrites() != before) return@change SaveResult.NotConfirmed
+                attempt { cloud?.flushUpload() }
+            }
+            saved
         }
         // A merge during the flush can queue an erase behind the save turn.
-        if (seen.session != null && result == SaveResult.Saved && !turn { uploadRecord(seen, at) != null }) {
+        if (result == SaveResult.Saved && turn { !eraser.accepts(at) || open?.seen?.let { it.erase != seen.erase } == true }) {
             return SaveResult.Refused(SharedWords.CHANGED, null) to null
         }
         return result to outcome.takeIf { result == SaveResult.Saved }
@@ -486,12 +543,15 @@ class RecordStore internal constructor(
         cloud?.edited()
     }
 
-    internal fun clearPreferences(): Boolean {
+    internal suspend fun clearPreferences(): Boolean {
+        // The app's own cache, swept at launch too: never a reason to refuse an erase.
+        file.clearPreviews()
+        val disconnected = live?.erase() != false
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return cleared
+        return cleared && disconnected
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
@@ -735,7 +795,7 @@ class RecordStore internal constructor(
 
     private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine, now: Instant = Instant.now()): StoreEvent {
         val answer = client.screen(text, now, choices)
-        val health = answer.valueOrNull()?.let(::healthOf) ?: return CannotOpen(closed(answer))
+        val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
 

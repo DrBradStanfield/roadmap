@@ -19,7 +19,7 @@ function readModelNumber(v: unknown): unknown {
   const s = v.replace(/−/g, '-');
   const m = NUMBER_TOKEN.exec(s);
   const rest = s.slice(m?.[0].length).replace(/\s\([^()x×*^]*\)\s*$/u, '');
-  if (!m || /\p{N}/u.test(rest)) return null;
+  if (!m?.[1] || /\p{N}/u.test(rest)) return null;
   return parseLocalisedNumber(m[1]) ?? null;
 }
 
