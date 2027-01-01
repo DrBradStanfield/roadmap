@@ -13,10 +13,10 @@ export const TYPED_NUMBER_FIELDS = {
 
 export type TypedNumberField = keyof typeof TYPED_NUMBER_FIELDS;
 
-export const typedFieldOf = (metric: string): TypedNumberField =>
+export const typedFieldOf = (metric: string | undefined): TypedNumberField =>
   (metric === 'systolic_bp' || metric === 'diastolic_bp' ? 'pressure' : 'value');
 
-export const asTyped = (metric: string, n: number): number =>
+export const asTyped = (metric: string | undefined, n: number): number =>
   (TYPED_NUMBER_FIELDS[typedFieldOf(metric)].decimals === 0 ? Math.round(n) : n);
 
 export const typedText = (metric: string, n: number): string => String(asTyped(metric, n));
@@ -29,7 +29,7 @@ export function acceptsTyped(text: string, field: TypedNumberField): boolean {
   const spec: { whole: number; decimals: number; limit?: number } = TYPED_NUMBER_FIELDS[field];
   const parts = asciiDigits(text).split(/[.,]/);
   if (parts.length > (spec.decimals > 0 ? 2 : 1) || !parts.every((part) => /^[0-9]*$/.test(part))) return false;
-  if (parts[0].length > spec.whole || (parts[1]?.length ?? 0) > spec.decimals) return false;
+  if (parts[0] === undefined || parts[0].length > spec.whole || (parts[1]?.length ?? 0) > spec.decimals) return false;
   return spec.limit === undefined || !(Number(parts.join('.')) > spec.limit);
 }
 
@@ -55,7 +55,7 @@ const WORDS = /[\p{L}%‰]/u;
  */
 export function numberText(text: string, isOwn: (written: string) => boolean): string {
   const [, number, unit] = /^\s*([0-9.,]+)\s*([^0-9.,\s].{0,40}?)[\s↑↓*]{0,9}$/su.exec(text) ?? [];
-  if (number && isOwn(unit)) return number;
+  if (number && unit && isOwn(unit)) return number;
   // Compatibility forms hide letters: "㎎" is mg.
   if (WORDS.test(text.normalize('NFKC')) || CHANGES_THE_NUMBER.some((pattern) => pattern.test(text))) return text;
   const numbers = text.match(/[0-9.,]+/g) ?? [];

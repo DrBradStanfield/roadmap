@@ -16,6 +16,8 @@ export const MONTHS_FULL = [
 export function monthLabel(value: string): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.exec(value);
   if (!m) return value;
-  const monthYear = `${MONTHS_FULL[Number(m[2]) - 1].label} ${m[1]}`;
+  const month = MONTHS_FULL[Number(m[2]) - 1];
+  if (!month) throw new Error('Expected a label for each month');
+  const monthYear = `${month.label} ${m[1]}`;
   return m[3] ? `${Number(m[3])} ${monthYear}` : monthYear;
 }

@@ -80,10 +80,10 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Failed to get canvas 2D context');
       await page.render({ canvasContext: ctx, viewport }).promise;
-      const dataUrl = canvas.toDataURL('image/jpeg', pdfJpegQuality);
-      const base64 = dataUrl.split(',')[1];
+      const base64 = canvas.toDataURL('image/jpeg', pdfJpegQuality).split(',')[1];
       canvas.width = 0;
       canvas.height = 0;
+      if (!base64) throw new Error('Failed to encode image');
       pages.push({ type: 'image', content: base64, mimeType: 'image/jpeg' });
     }
 

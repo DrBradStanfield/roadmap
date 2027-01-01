@@ -155,11 +155,11 @@ class DropboxSignInTest {
 
     @Test
     fun theAttemptOutlivesTheApp() = runBlocking {
-        val right = stage.begun()
+        val right = back(signIn.begin(17)!!, "code=made-up")
         stage.relaunch()
         assertEquals(None, signIn.state.value)
         assertTrue(signIn.returned(right))
-        assertTrue(stage.rests() is Done)
+        assertEquals(17L, (stage.rests() as Done).key)
     }
 
     @Test

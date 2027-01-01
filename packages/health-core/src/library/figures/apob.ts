@@ -1,7 +1,7 @@
 import { across, appears, degrees, ellipse, fine, finePoint, lines, path, polygon } from './author';
 import type { Fraction, Gradient, Layer, Location, Phases, Point, Scene } from './scene';
 
-export const upperWall = [0.1, 0.24], lowerWall = [0.76, 0.9];
+export const upperWall: Point = [0.1, 0.24], lowerWall: Point = [0.76, 0.9];
 const left = -0.1, right = 1.7;
 
 export type Particle = { centre: Point; radius: number; carriesApoB: boolean; lodges?: Point };
@@ -21,8 +21,9 @@ export const particles: Particle[] = [
 export const phases = { drift: { from: 0, to: 0.4 }, marks: { from: 0.38, to: 0.58 }, lodge: { from: 0.55, to: 0.78 } } satisfies Phases;
 export const count = { from: 0.76, to: 0.98 };
 
-const plaque = [0.86, 1.44], plaqueRise = 0.045;
-function lining(): Location[][] {
+const plaque: Point = [0.86, 1.44], plaqueRise = 0.045;
+type Cubic = [Location, Location, Location];
+function lining(): [Location[], Cubic, Cubic, Location[]] {
   const y = lowerWall[0], [a, b] = plaque;
   const rise = (x: number, up: number): Location => up ? across<Point>('lodge', [x, y], finePoint([x, y - up])) : [x, y];
   return [

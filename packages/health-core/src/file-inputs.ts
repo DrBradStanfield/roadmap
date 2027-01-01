@@ -47,7 +47,10 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
 // Only the add-a-test sheet proves a separate test. Its untouched row and result must share a stamp, and an
 // abnormal test from before or during the completed follow-up month must remain.
 function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
-  const [result, status, date, last, method] = [...chainKeys(r).slice(0, 3), r.dateKey!, r.choice.key].map(screeningFieldName), of = (key: typeof result) => String(s[key] ?? '');
+  const [result, status, date] = chainKeys(r).map(screeningFieldName);
+  if (!result || !status || !date || !r.dateKey) throw new Error('Repeat test needs a follow-up chain');
+  const last = screeningFieldName(r.dateKey), method = screeningFieldName(r.choice.key);
+  const of = (key: keyof ScreeningInputs) => String(s[key] ?? '');
   const rows = history.filter((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? ''));
   return of(status) === 'completed' && !!screeningDate(of(date)) && fieldWrittenAfter(s, result, [last, method]) && rows.some((t) => t.date <= of(date).slice(0, 7))
     && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
@@ -72,7 +75,8 @@ function putBack(rows: RoadmapFile['screeningHistory'], month: string, answeredA
 function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
   if (!r.result || !r.dateKey) return false;
   const status = screeningFieldName(followupStatusKey(r)), last = screeningFieldName(r.dateKey), rows = history.filter((t) => t.screening === r.id);
-  const stamp = (f: string) => s.fieldStamps?.[f], [booked, dated] = [status, last].map((f) => stamp(f)?.lamport ?? 0);
+  const stamp = (f: string) => s.fieldStamps?.[f];
+  const booked = stamp(status)?.lamport ?? 0, dated = stamp(last)?.lamport ?? 0;
   const other = s[status] === 'scheduled' && booked > 0 && (dated > booked || (dated === booked && stamp(last)?.updatedAt !== stamp(status)?.updatedAt));
   return followupIsEarlier(r, (key) => s[screeningFieldName(key)],
     () => (other || savedAfter(s, last, [status])) && !putBack(rows, String(s[last]).slice(0, 7), s.fieldStamps?.[status]?.updatedAt));
@@ -85,7 +89,9 @@ export function endedFollowup({ screenings: s, screeningHistory }: RoadmapFile, 
   const r = SCREENING_RULES.find((x) => chainKeys(x).includes(key)), given = r && key === followupStatusKey(r) && value === 'scheduled' ? { ...s, [screeningFieldName(key)]: value } : s;
   const earlier = !!r && followupEarlier(given, r, screeningHistory);
   if (!r) return {};
-  const [result, status, date] = chainKeys(r), booked = key === result && s[screeningFieldName(status)] === 'scheduled';
+  const [result, status, date] = chainKeys(r);
+  if (!result || !status || !date) throw new Error('Follow-up needs a result, status and date');
+  const booked = key === result && s[screeningFieldName(status)] === 'scheduled';
   // "Completed" for bowel and bone density is written as stored, month included.
   if (!((earlier && !(key === status && value === 'completed')) || booked || asksEachResult(r))) return {};
   const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])

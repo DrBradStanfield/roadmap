@@ -88,3 +88,8 @@ describe('US-12 AC22: a scanned PDF page is rendered no larger than 2,000 px on 
     expect(await renderedSize(1400, 700)).toEqual([2000, 1000]);
   });
 });
+
+it('US-12 AC7c: a scanned page that encodes to an empty picture fails the read', async () => {
+  vi.spyOn(proto, 'toDataURL').mockReturnValueOnce('data:,');
+  await expect(extractFromPdf(new File([], 'scan.pdf', { type: 'application/pdf' }))).rejects.toThrow('Failed to encode image');
+});

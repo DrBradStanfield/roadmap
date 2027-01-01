@@ -31,12 +31,12 @@ class EraserTest {
     @Test
     fun everyStateAnswersEveryEvent() {
         val asks = ConfirmingLocal(bytes)
-        val events = listOf(Asked, FoundDamaged(bytes), Confirmed, Ended(Deleted), Closed)
+        val events = listOf(Asked, FoundDamaged(bytes), Confirmed, Ended(Deleted), Closed, EraseEvent.Interrupted)
         val table = mapOf(
-            Idle to listOf(Erasing to RunErase(null), Idle to null, Idle to null, Idle to null, Idle to null),
-            Erasing to listOf(Erasing to null, asks to null, Erasing to null, Finished(Deleted) to null, Erasing to null),
-            asks to listOf(asks to null, asks to null, Erasing to RunErase(bytes), asks to null, Idle to null),
-            Finished(NotSaved) to List(4) { Finished(NotSaved) to null } + (Idle to null),
+            Idle to listOf(Erasing to RunErase(null), Idle to null, Idle to null, Idle to null, Idle to null, Finished(CloudErase.Unknown) to null),
+            Erasing to listOf(Erasing to null, asks to null, Erasing to null, Finished(Deleted) to null, Erasing to null, Erasing to null),
+            asks to listOf(asks to null, asks to null, Erasing to RunErase(bytes), asks to null, Idle to null, asks to null),
+            Finished(NotSaved) to List(4) { Finished(NotSaved) to null } + (Idle to null) + (Finished(NotSaved) to null),
         )
         for ((state, row) in table) events.zip(row).forEach { (event, next) ->
             val (now, effect) = transition(state, event)

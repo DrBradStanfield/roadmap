@@ -50,10 +50,11 @@ const UNREAD_REASON_TEXT: Record<UnreadReason, string> = {
 
 // `otherCount` counts dropped rows that name no test.
 export function unreadLines({ droppedValueCount = 0, unreadValues = [], refusedValues = [] }: Pick<UnifiedExtractionResult, 'droppedValueCount' | 'unreadValues' | 'refusedValues'>): { lines: Array<{ label: string; reason: string }>; otherCount: number } {
-  const reasons = new Map<string, string[]>();
+  const reasons = new Map<string, [string, ...string[]]>();
   const add = (label: string, reason: string) => {
-    const known = reasons.get(label) ?? [];
-    reasons.set(label, known.includes(reason) ? known : [...known, reason]);
+    const known = reasons.get(label);
+    if (!known) reasons.set(label, [reason]);
+    else if (!known.includes(reason)) known.push(reason);
   };
   for (const v of refusedValues) add(labTestLabel(v.metric), v.reason);
   const named = unreadValues.filter(v => v.name);

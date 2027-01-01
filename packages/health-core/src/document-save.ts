@@ -187,10 +187,10 @@ export async function saveDocuments<F>(
       await writeOne(w);
     }
   }
-  let next = 0;
+  const pending = pooled.values();
   await Promise.all(
     Array.from({ length: Math.min(3, pooled.length) }, async () => {
-      while (next < pooled.length) await writeOne(pooled[next++]);
+      for (const write of pending) await writeOne(write);
     }),
   );
 
