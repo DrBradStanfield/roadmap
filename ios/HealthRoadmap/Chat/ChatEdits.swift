@@ -27,6 +27,8 @@ final class ChatEdits {
     /// The record the problem line was shown on.
     @ObservationIgnored private var problemMark: RecordStore.Mark?
     private(set) var busy = false
+    /// No review, Undo or problem line that a new screen would lose.
+    var nothingShown: Bool { saved == nil && review == nil && problem == nil && !busy }
     /// Clarity events use fixed words only.
     @ObservationIgnored var send: @MainActor (Analytics.Event) -> Void = { _ in }
 

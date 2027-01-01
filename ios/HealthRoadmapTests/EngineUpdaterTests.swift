@@ -68,13 +68,17 @@ final class EngineUpdaterTests: XCTestCase {
         XCTAssertEqual(seen.last?.headers["user-agent"], "HealthRoadmap")
     }
 
-    func testAtMostOneCheckInSixHours() async throws {
+    func testAtMostOneCheckAnHourUnlessAsked_US25_AC93() async throws {
         await updater().checkIfDue()
         seen = []
-        let soon = await updater(at: now.addingTimeInterval(5 * 3600)).checkIfDue()
+        let soon = await updater(at: now.addingTimeInterval(3599)).checkIfDue()
         XCTAssertEqual(soon, .notDue)
         XCTAssertTrue(seen.isEmpty)
-        let later = await updater(at: now.addingTimeInterval(7 * 3600)).checkIfDue()
+        let asked = await updater().checkIfDue(asked: true)
+        XCTAssertEqual(asked, .upToDate)
+        XCTAssertEqual(seen.count, 2)
+        seen = []
+        let later = await updater(at: now.addingTimeInterval(3600)).checkIfDue()
         XCTAssertEqual(later, .upToDate, "the same release is not fetched again")
         XCTAssertEqual(seen.count, 2, "manifest and signature only")
     }
@@ -119,6 +123,9 @@ final class EngineUpdaterTests: XCTestCase {
         let outcome = await updater().checkIfDue()
         XCTAssertEqual(outcome, .failed)
         XCTAssertEqual(folder.stagedVersions(), [])
+        serve(release)
+        let again = await updater().checkIfDue()
+        XCTAssertEqual(again, .staged(release.version), "a check with no answer leaves the hour unused (US-25 AC93)")
     }
 
     func testATrialConfirmedDuringADownloadIsKept() async throws {

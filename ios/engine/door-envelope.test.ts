@@ -54,6 +54,7 @@ const CALLS: Record<string, unknown[]> = {
   onboardingAnswerJson: [JSON.stringify({ step: 'sex', sex: 'male', saved: null })],
   otherUnitJson: ['ldl', '130', 'si'],
   bpSysAdvance: ['120', ''],
+  phoneHoldsJson: [SAMPLE, SAMPLE, NOW, 'phone'],
   cloudStepJson: [JSON.stringify({ ask: 'heldBack', held: 'definite', acknowledging: false })],
   placeName: ['iPhone'],
   supplementDoseSaveJson: [JSON.stringify({ text: '5', stored: null, shown: '' })],
