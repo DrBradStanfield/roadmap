@@ -1,8 +1,9 @@
 package com.drstanfield.healthroadmap.values
 
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,7 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** US-83 AC5, US-04 AC12. A value swiped away on its page. */
+/** US-83 AC5, AC28, AC29, US-04 AC12. A value swiped away on its page. */
 class RemovalPageTest : ValuePages("removal-page") {
     /** The value on ferritin's page, a lab's own test with only that one. */
     private fun onlyValue(): String {
@@ -37,7 +38,11 @@ class RemovalPageTest : ValuePages("removal-page") {
         closes()
         // TalkBack's own way, named with its day.
         val row = stage.onNode(hasText(value) and hasClickAction())
-        val action = checkNotNull(row.fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)).single()
+        val config = row.fetchSemanticsNode().config
+        assertEquals("Opens a correction", config[SemanticsActions.OnClick].label)
+        val actions = config[SemanticsActions.CustomActions]
+        val action = actions.single { it.label.startsWith("Remove, ") }
+        assertEquals("Correct, " + action.label.substringAfter(", "), actions.single { it !== action }.label)
         assertTrue(action.label, action.label.startsWith("Remove, ") && action.label.length > "Remove, ".length)
         stage.runOnIdle { action.action() }
         waitFor(hasText("Remove this value?"))
@@ -46,6 +51,20 @@ class RemovalPageTest : ValuePages("removal-page") {
         stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText("Kept as a mistake"))
         val gone = stage.onNode(hasText("Kept as a mistake")).fetchSemanticsNode().config
         assertTrue("a mistake is neither corrected nor removed", SemanticsActions.OnClick !in gone && SemanticsActions.CustomActions !in gone)
+    }
+
+    @Test
+    fun fullSwipeWaitsForCorrect() {
+        val value = onlyValue()
+        showAll()
+        val row = hasText(value) and hasClickAction()
+        stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(row)
+        stage.onNode(row).performTouchInput { swipeLeft() }
+        stage.waitForIdle()
+        assertTrue(run.model.state is Values.Idle)
+        stage.onNode(hasText("Correct") and hasClickAction()).performClick()
+        waitFor(box)
+        assertTrue(run.model.state is Values.Open)
     }
 
     @Test

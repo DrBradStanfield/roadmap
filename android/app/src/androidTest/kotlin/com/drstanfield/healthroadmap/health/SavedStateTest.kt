@@ -120,7 +120,7 @@ class SavedStateTest {
         stage.onNodeWithText("Cancel").performClick()
 
         stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("My health"))
-        stage.onNodeWithContentDescription("About you").performClick()
+        stage.onNodeWithContentDescription("Settings").performClick()
         waitFor("Alcohol")
         stage.onNodeWithText("Alcohol").performClick()
         waitFor("I drink")

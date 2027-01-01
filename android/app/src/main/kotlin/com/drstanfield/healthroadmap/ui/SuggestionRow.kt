@@ -45,7 +45,7 @@ internal fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask:
         val loop = suggestion.loop()
         Opening(suggestion.title, opened = card, marked = !suggestion.references.isNullOrEmpty()) {
             SuggestionDetails(suggestion, loop)
-            question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
+            question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp, hint = pageWords().guideHint) { ask(it) } }
             suggestion.alcoholQuestion?.let { words ->
                 words.opensWith?.let { label -> OutlinedButton({ dismiss?.invoke(words) }, enabled = dismiss != null) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
             }

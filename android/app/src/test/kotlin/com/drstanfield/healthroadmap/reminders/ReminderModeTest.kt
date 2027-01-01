@@ -7,6 +7,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReminderModeTest {
+    /** US-83 AC25 */
+    @Test fun onlyTheCurrentRefusalOpensAnAlert() {
+        val asking = ReminderMode.Asking(1)
+        for ((from, expected) in listOf(
+            asking to ReminderMode.Refused,
+            ReminderMode.Asking(2) to ReminderMode.Asking(2),
+            ReminderMode.Off to ReminderMode.Off,
+        )) assertEquals(expected, transition(from, ReminderEvent.Denied(1)))
+        assertEquals(ReminderMode.Off, transition(ReminderMode.Refused, ReminderEvent.TappedOff))
+    }
+
     private val tableSHA256 = "daf4fe7270ae72e21fc564878f4a63d58e03b45c66451a4dbced10c8e58bb4cc"
 
     @Serializable

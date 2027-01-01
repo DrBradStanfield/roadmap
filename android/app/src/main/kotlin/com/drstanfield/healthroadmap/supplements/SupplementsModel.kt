@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.supplements
 
+import com.drstanfield.healthroadmap.record.SaveFeedback
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -51,7 +52,7 @@ class SupplementsModel(private val store: RecordStore) : ViewModel() {
     }
 
     private suspend fun carryOut(effect: SupplementsEffect): SupplementsEvent = when (effect) {
-        is SupplementsEffect.Save -> SupplementsEvent.Landed(effect.tap, words(effect.tap.change, effect.tap.seen))
+        is SupplementsEffect.Save -> SupplementsEvent.Landed(effect.tap, words(effect.tap.change, effect.tap.seen, SaveFeedback.Tick))
         is SupplementsEffect.Stop -> SupplementsEvent.Asked(effect.opened, landed(SupplementChange.Stop(effect.opened.entry.key), effect.opened))
         is SupplementsEffect.Ask -> effect.page.run { SupplementsEvent.Asked(opened, if (effect.effect == EntryEffect.SaveAnswer) save(this) else judge(this)) }
     }
@@ -69,5 +70,6 @@ class SupplementsModel(private val store: RecordStore) : ViewModel() {
 
     private suspend fun landed(change: SupplementChange, opened: Opened): EntryEvent = words(change, opened.seen)?.let { EntryEvent.Failed(it, null) } ?: EntryEvent.Saved(null)
 
-    private suspend fun words(change: SupplementChange, seen: Seen): String? = store.save(seen) { change.editOf(it.health) }.problem
+    private suspend fun words(change: SupplementChange, seen: Seen, feedback: SaveFeedback = SaveFeedback.Save): String? =
+        store.save(seen, feedback) { change.editOf(it.health) }.problem
 }

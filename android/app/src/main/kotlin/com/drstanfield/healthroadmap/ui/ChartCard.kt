@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -74,9 +76,19 @@ private fun linesOf(tints: RowTints, read: MeasureRead): List<Color> {
 }
 
 @Composable
+internal fun <T> rangePick(current: T, pick: (T) -> Unit): (T) -> Unit {
+    val touch = LocalHapticFeedback.current
+    return { next ->
+        if (current != next) touch.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        pick(next)
+    }
+}
+
+@Composable
 private fun Ranges(shown: ChartRange, words: QuestionWords.Chart, pick: (ChartRange) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    val select = rangePick(shown, pick)
     ChartRange.entries.forEachIndexed { index, range ->
-        SegmentedButton(range == shown, { pick(range) }, SegmentedButtonDefaults.itemShape(index, ChartRange.entries.size), Modifier.heightIn(min = 48.dp), icon = {}) {
+        SegmentedButton(range == shown, { select(range) }, SegmentedButtonDefaults.itemShape(index, ChartRange.entries.size), Modifier.heightIn(min = 48.dp), icon = {}) {
             Text(range.letters, Modifier.semantics { contentDescription = words.ranges.getValue(range.letters) }, style = MaterialTheme.typography.bodyMedium)
         }
     }

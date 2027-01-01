@@ -93,7 +93,7 @@ fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, ti
             }
         }
         sheet.guide?.let { guide ->
-            Card { OpensPage(guide.words) { open(Page.Guide(guide, health.screen.plan.screeningViews.orEmpty().find { it.screening == line.id })) } }
+            Card { OpensPage(guide.words, hint = pageWords().guideHint) { open(Page.Guide(guide, health.screen.plan.screeningViews.orEmpty().find { it.screening == line.id })) } }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.upload
 
+import com.drstanfield.healthroadmap.ui.pageWords
+import com.drstanfield.healthroadmap.ui.spokenAction
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +20,7 @@ internal val LocalUploads = staticCompositionLocalOf<UploadEntry?> { null }
 @Composable
 internal fun UploadButton(topic: String) {
     val entry = LocalUploads.current ?: return
-    if (topic in entry.topics) TextButton(entry::open, enabled = entry.ready(LocalSync.current?.status)) { Text(entry.word("label")) }
+    if (topic in entry.topics) TextButton(entry::open, Modifier.spokenAction(pageWords().uploadHint), enabled = entry.ready(LocalSync.current?.status)) { Text(entry.word("label")) }
 }
 
 @Composable

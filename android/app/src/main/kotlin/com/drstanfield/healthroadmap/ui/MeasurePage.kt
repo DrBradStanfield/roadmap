@@ -134,7 +134,7 @@ fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: Val
             }
         }
         items(details?.tiles ?: read?.tiles.orEmpty(), { "tile.${it.key}" }) { BandRow(Part.WHOLE) { TileCard(it) } }
-        items(details?.guides ?: read?.guides.orEmpty(), { "guide.${it.id}" }) { BandRow(Part.WHOLE) { OpensPage(it.words) { open(Page.Guide(it)) } } }
+        items(details?.guides ?: read?.guides.orEmpty(), { "guide.${it.id}" }) { BandRow(Part.WHOLE) { OpensPage(it.words, hint = pageWords().guideHint) { open(Page.Guide(it)) } } }
     }
     NotSaved(row, values)
 }
