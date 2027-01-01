@@ -201,6 +201,12 @@ actor HealthEngine {
         return !function.isUndefined
     }
 
+    /// Minutes between update checks. Nil when the engine gives none; EngineRelease.checkInterval bounds it.
+    func updateCheckMinutes() -> Double? {
+        guard (try? gate.check()) != nil, let minutes = exports.objectForKeyedSubscript("updateCheckMinutes"), minutes.isNumber else { return nil }
+        return minutes.toDouble()
+    }
+
     // Optional doors are outside the bridge hash. Treat a missing door as unavailable.
     func optionalCall(_ name: String, _ arguments: [Any]) throws -> String? {
         try gate.check()

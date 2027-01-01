@@ -1,25 +1,14 @@
 import Foundation
 import Observation
 
-/// What only the screens know, asked before a change of engine: every screen is built again (US-25 AC92).
-@MainActor
-@Observable
-final class OpenWork {
-    /// My health's list is on screen, with no page over it.
-    @ObservationIgnored var onList = false
-    /// My health's tab, with no cover, sheet, alert, tour or keyboard.
-    @ObservationIgnored var quiet: () -> Bool = { false }
-    /// Chat holds nothing typed, waiting for an answer, failed, not saved, or still to save or undo.
-    @ObservationIgnored var chatDone: () -> Bool = { true }
-    /// A pull on My health, which `Launch` answers.
-    @ObservationIgnored var refresh: () async -> Void = {}
-
-    /// The screens are gone. Their closures hold the parts, which must be freed.
-    func forget() { (quiet, chatDone, refresh) = ({ false }, { true }, {}) }
-}
+/// Who asks for a newer engine: a person pulled, or the app asks by itself, which must never interrupt a reader.
+enum EngineAsker { case pull, app }
 
 /// Everything that must hold in the turn an engine is frozen to be replaced (US-25 AC92).
 struct RelaunchFacts {
+    /// Without a touch, scroll or spoken step, before the app may change the screen by itself.
+    static let rest = Duration.seconds(20)
+
     /// No admitted work runs in the engine's parts (PartsGate).
     var idle: Bool
     /// The running engine is not on trial.
@@ -33,7 +22,19 @@ struct RelaunchFacts {
     var erase: DataEraser.Phase
     var inboxDone: Bool
     var days: AppleHealthDays.Phase
+    /// Since the last touch, or since the screen came up with none.
+    var untouched: Duration
+    var atTop: Bool
+    var cardOpen: Bool
 
+    func ready(for asker: EngineAsker) -> Bool {
+        switch asker {
+        case .pull: ready
+        case .app: ready && atTop && !cardOpen && untouched >= Self.rest
+        }
+    }
+
+    /// Nothing is in progress.
     var ready: Bool {
         idle && proven && recordReads && onMyHealth && chatDone && unitSwitches == 0 && settled && erase == .idle && inboxDone && !days.busy
     }
@@ -50,7 +51,8 @@ extension AppParts {
     var facts: RelaunchFacts {
         RelaunchFacts(idle: engine.gate.idle, proven: engine.trial?.confirmed ?? true, recordReads: store.hold == .readable,
                       onMyHealth: open.onList && open.quiet(), chatDone: open.chatDone(), unitSwitches: store.unitSwitches,
-                      connection: sync.connection, erase: eraser.phase, inboxDone: inbox.review == nil && !inbox.busy, days: days.phase)
+                      connection: sync.connection, erase: eraser.phase, inboxDone: inbox.review == nil && !inbox.busy, days: days.phase,
+                      untouched: open.untouched, atTop: open.atTop(), cardOpen: open.cardOpen)
     }
 
     /// A download still running may be one.
@@ -65,7 +67,7 @@ extension AppParts {
             sync.putBack()
             return nil
         }
-        return AppParts(engine: next.choice.engine, version: next.choice.version, store: next.store, files: files, outside: outside, updater: updater)
+        return AppParts(choice: next.choice, store: next.store, files: files, outside: outside, updater: updater)
     }
 
     /// The new engine with the record it drew, once this one has stopped for good.

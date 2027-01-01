@@ -22,6 +22,9 @@ import { labPage, metricHistory } from './my-data-forms';
 import { phoneTarget } from './phone-edit';
 import { readUnitChoices } from './unit-choices';
 
+/** Minutes between the app's checks for a newer engine (US-25 AC93). The app holds it between 5 and 360. */
+export const updateCheckMinutes = 5;
+
 const text = z.string();
 const context = { record: text, deviceId: text, now: z.iso.datetime({ offset: true }) };
 const requestSchema = z.discriminatedUnion('kind', [

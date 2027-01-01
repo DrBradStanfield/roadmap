@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap
 
 import android.content.Intent
+import org.xmlpull.v1.XmlPullParser
 import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
@@ -102,6 +103,26 @@ class AppShapeTest {
             val intent = Intent(action).setPackage(context.packageName)
             assertEquals(action, receiver, context.packageManager.queryBroadcastReceivers(intent, 0).map { it.activityInfo.name })
         }
+    }
+
+    /** US-83 AC21. The same manifest ships with either value of the Drive flag. */
+    @Test fun onlyTheAppCanLaunchOrRunAService() {
+        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name), app.activities.orEmpty().map { it.name }.toSet())
+        assertEquals(listOf("${context.packageName}.record.StoppedSaveService"), app.services.orEmpty().map { it.name })
+        val queries = mutableListOf<String>()
+        context.assets.openXmlResourceParser("AndroidManifest.xml").use { xml ->
+            while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                if (xml.eventType != XmlPullParser.START_TAG || xml.name != "queries") continue
+                val depth = xml.depth
+                while (xml.next() != XmlPullParser.END_TAG || xml.depth != depth) {
+                    if (xml.eventType == XmlPullParser.START_TAG) {
+                        val name = xml.getAttributeValue("http://schemas.android.com/apk/res/android", "name")
+                        queries += "${xml.name}=$name"
+                    }
+                }
+            }
+        }
+        assertEquals(listOf("package=com.google.android.gms", "intent=null", "action=android.support.customtabs.action.CustomTabsService").sorted(), queries.sorted())
     }
 
     @Test

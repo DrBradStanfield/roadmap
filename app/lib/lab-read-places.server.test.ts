@@ -54,6 +54,7 @@ const starts = (next: (c: ReadableStreamDefaultController<Uint8Array>) => unknow
     if (!first) return next(c) as Promise<void>;
     first = false;
     c.enqueue(encode(UPLOAD[0]));
+    return undefined;
   }, cancel() { cancelled++; } });
 };
 const after = (ms: number, act: () => void) => new Promise<void>((resolve) => { setTimeout(() => { try { act(); } catch { /* the server stopped reading */ } resolve(); }, ms); });

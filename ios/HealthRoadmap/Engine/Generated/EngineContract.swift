@@ -8,7 +8,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "89aa1121566e8c0d"
+    static let contractHash = "dffd60593d1c6c77"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",

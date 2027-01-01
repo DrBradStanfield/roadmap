@@ -26,6 +26,7 @@ const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json')
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
   optionalDoors: Record<string, { args: string[]; optionalArgs?: string[]; returns: string }>;
   optionalFields: Record<string, ({ name: string } & Record<string, unknown>)[]>;
+  optionalValues: Record<string, string>;
 };
 const optionalArgs = (name: string) => (optional.optionalDoors[name] ?? optional.doors[name])?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[name]).args.length + optionalArgs(name).length;
@@ -131,6 +132,7 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['ask'], call: [JSON.stringify({ ask: 'connection', event: { type: 'signInReturned', key: 0, provider: 'dropbox', otherAccount: false } })], envelope: true,
       shape: { answer: 'string', state: 'string', provider: 'string', attempt: 'number', firstConnect: 'boolean', signInKey: 'number', effects: [{ type: 'string' }] },
     },
+    phoneWordsJson: { args: [], call: [], shape: { entry: { save: 'string' }, tour: { spoken: 'string' } }, envelope: true },
     placeName: { args: ['name'], call: ['iPhone'], words: [''], envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
@@ -365,7 +367,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // US-61 / D14: an optional trailing argument or return field keeps the bridge id, so
   // over-the-air engines keep reaching the builds that serve it.
   it('optional additions name only contract doors, add only arguments and returns, and never repeat a contract arg', () => {
-    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors', 'optionalFields']);
+    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors', 'optionalFields', 'optionalValues']);
     for (const [name, door] of Object.entries(optional.doors)) {
       expect(contract.doors[name], name).toBeDefined();
       expect(Object.keys(door).every((k) => k === 'optionalArgs' || k === 'optionalReturns'), name).toBe(true);
@@ -446,7 +448,8 @@ describe('bridge contract (US-25 AC18)', () => {
 
   it('every value the engine exports is in the contract', () => {
     const values = Object.entries(entry).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
-    expect(values.sort()).toEqual(Object.keys(contract.values).sort());
+    expect(values.sort()).toEqual([...Object.keys(contract.values), ...Object.keys(optional.optionalValues)].sort());
+    expect(entry.updateCheckMinutes).toBe(5);
   });
 
   it('the natives the engine calls are the contract natives', () => {

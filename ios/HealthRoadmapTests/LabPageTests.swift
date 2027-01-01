@@ -104,7 +104,7 @@ final class LabPageTests: XCTestCase {
         let history = try engine.blocking { [now] in try $0.history(recordJSON: text, metric: "zinc custom", now: now, deviceId: "test", series: "lab") }
         XCTAssertEqual(history.rows.map(\.unit), ["µg/dL", "µmol/L"])
         XCTAssertTrue(ChartPoint.points(history).isEmpty)
-        XCTAssertEqual(MetricDetailView.noChart(history), "Units vary between reports (µmol/L, µg/dL), so this test is not charted.")
+        XCTAssertEqual(MetricDetailView.noChart(history, .packaged), "Units vary between reports (µmol/L, µg/dL), so this test is not charted.")
     }
 
     func testAddingAndCorrectingALabValueGoThroughTheEngine_US25_AC25() throws {

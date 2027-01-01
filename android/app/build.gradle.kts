@@ -17,9 +17,22 @@ android {
 
     defaultConfig {
         buildConfigField("boolean", "DROPBOX_SYNC", "false")
+        buildConfigField("boolean", "GOOGLE_DRIVE_SYNC", "false")
         applicationId = "com.drstanfield.healthroadmap"
         buildConfigField("boolean", "CHAT_ENABLED", "false")
         buildConfigField("boolean", "UPLOADS_ENABLED", "false")
+        val drive = repo.resolve("packages/health-core/src/drive-rest-files.ts").readLines()
+        for (name in listOf("GOOGLE_DRIVE_SCOPE", "DRIVE_API")) {
+            val value = drive.single { it.startsWith("export const $name = ") }.split("'")[1]
+            buildConfigField("String", name, "\"$value\"")
+        }
+        fun table(lines: List<String>, name: String): String {
+            val declaration = lines.single { it.startsWith("const $name: ") }
+            return declaration.substringAfter("new Set([").substringBefore("])").replace("'", "\"")
+        }
+        val adapter = repo.resolve("packages/health-core/src/adapter.ts").readLines()
+        buildConfigField("int[]", "REFUSED_STATUSES", "new int[]{${table(adapter, "REFUSED_STATUSES")}}")
+        buildConfigField("String[]", "DRIVE_LIMITS", "new String[]{${table(drive, "LIMITS")}}")
         minSdk = 28
         targetSdk = 37
         buildConfigField("boolean", "HEALTH_CONNECT", healthConnect.toString())
@@ -142,9 +155,17 @@ val chatConstants = tasks.register<CopyAsset>("chatConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-chat.json")
     asset = "shared-chat.json"
 }
+val originals = tasks.register<CopyAsset>("originals") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/originals.json")
+    asset = "originals.json"
+}
 val pageWords = tasks.register<CopyAsset>("pageWords") {
     source = repo.resolve("packages/health-core/src/__fixtures__/page-words.json")
     asset = "page-words.json"
+}
+val phoneWords = tasks.register<CopyAsset>("phoneWords") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/phone-words.json")
+    asset = "phone-words.json"
 }
 val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
     repo = rootDir.parentFile
@@ -166,7 +187,9 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(originals, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(phoneWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
         if (healthConnect) variant.sources.assets?.addGeneratedSourceDirectory(fitnessRules, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(chatConstants, CopyAsset::folder)
@@ -181,6 +204,7 @@ dependencies {
     implementation(libs.health.connect)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation(libs.quickjs)
     implementation("com.google.crypto.tink:tink:1.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

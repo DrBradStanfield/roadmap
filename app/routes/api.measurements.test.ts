@@ -13,9 +13,11 @@
  *  - reminder_optin is counted server-side, on new enrolments only.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { sendPlanReadyEmail as realSend } from '../lib/email.server';
+import type { Enrolment } from '../lib/reminder-v2.server';
 
-const enrolByEmail = vi.fn<(email: string, provider: string, s: unknown) => Promise<{ token: string; isNew: true } | { isNew: false }>>();
-const sendPlanReadyEmail = vi.fn(async () => true);
+const enrolByEmail = vi.fn<(email: string, provider: string, s: unknown) => Promise<Enrolment>>();
+const sendPlanReadyEmail = vi.fn<typeof realSend>(async () => true);
 const subscribeUnlessRefused = vi.fn(async () => {});
 const recordServerEvent = vi.fn(async () => {});
 
@@ -27,7 +29,7 @@ vi.mock('../lib/klaviyo.server', () => ({
 }));
 vi.mock('../lib/email.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  sendPlanReadyEmail: (...a: unknown[]) => sendPlanReadyEmail(...(a as [])),
+  sendPlanReadyEmail: (...a: Parameters<typeof realSend>) => sendPlanReadyEmail(...a),
 }));
 vi.mock('../lib/reminder-v2.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -74,7 +76,7 @@ describe('US-23 AC8 — plan-ready email fires ONLY on a new enrolment', () => {
 
     expect(res.status).toBe(200);
     expect(sendPlanReadyEmail).toHaveBeenCalledTimes(1);
-    const [sentTo, lane, options] = sendPlanReadyEmail.mock.calls[0] as [string, string, { schedule: unknown; unsubscribeUrl: string }];
+    const [sentTo, lane, options = {}] = sendPlanReadyEmail.mock.calls[0];
     expect(sentTo).toBe(email);
     // US-22 AC12: the capture button is the guest lane, so the email says the
     // plan lives in the browser it was made in, not in a cloud.

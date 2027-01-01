@@ -25,16 +25,14 @@ struct LaunchScreen: View {
         case .ready(let parts), .relaunching(let parts):
             RootView(engine: parts.engine, store: parts.store, sync: parts.sync, chat: parts.chat,
                      analytics: analytics, open: parts.open, putBacks: launch.putBacks)
+                .environment(\.phoneWords, parts.words)
                 .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live).environment(parts.days).environment(parts.inbox)
                 .modifier(SavesHealthDays(days: parts.days, sync: parts.sync))
                 .modifier(ChecksInbox(inbox: parts.inbox, sync: parts.sync))
                 .task { await parts.sync.start() }
                 // Initial: the app may have come on screen while its parts were built.
                 .onChange(of: scenePhase, initial: true) { _, phase in follow(phase, parts, launch) }
-                .task(id: scenePhase) {
-                    // A check that got no answer is tried again well inside the hour.
-                    while scenePhase == .active, (try? await Task.sleep(for: .seconds(600))) != nil { await parts.updater?.checkIfDue() }
-                }
+                .task(id: scenePhase) { await launch.stayCurrent(parts, in: scenePhase) }
                 .onAppear {
                     parts.open.refresh = {
                         analytics.event(.myHealthPulled)
@@ -81,9 +79,9 @@ final class Launch {
     private(set) var state = LaunchState<AppParts>.building
     /// The build now running or last run: a Health delivery awaits it.
     @ObservationIgnored private var building: Task<AppParts, Error>?
-    /// The one request for a newer engine, while it waits for a quiet moment.
+    @ObservationIgnored private(set) var request = EngineRequest.none
+    /// Asks while `request` waits.
     @ObservationIgnored private var asking: Task<Void, Never>?
-    @ObservationIgnored private var askedUntil = ContinuousClock.now
     @ObservationIgnored private var leftAt: Date?
     /// Relaunches given up, with the same parts open again.
     private(set) var putBacks = 0
@@ -131,62 +129,99 @@ final class Launch {
     /// The app came to the foreground: after a failed build, build again.
     func foreground() { send(.foreground) }
 
-    func left(at now: Date = .now) { leftAt = now }
+    func left(at now: Date = .now) { leftAt = leftAt ?? now }
 
     /// Back on screen. After five minutes away the person is not in the middle of something, so a newer engine may run.
-    func returned(at now: Date = .now) -> Bool {
-        defer { leftAt = nil }
-        return leftAt.map { now.timeIntervalSince($0) >= 300 } ?? false
+    func returned(at now: Date = .now) {
+        guard let left = leftAt else { return }
+        leftAt = nil
+        ask(now.timeIntervalSince(left) >= 300 ? .returned : .cameBack)
     }
 
     /// A pull on My health: the cloud and Apple Health are read again, then the newest engine is asked for. Returns once
     /// both are read. The engine's check and any relaunch go on alone, so the list never waits for a download.
     func refresh(_ parts: AppParts, within limit: Duration = .seconds(30)) async {
-        Task { await check(parts, asked: true, thenRun: true, within: limit) }
+        // The limit runs from the pull: the screen is never covered long after it, so an engine that arrives later waits.
+        let end = ContinuousClock.now + limit
+        Task {
+            await parts.updater?.checkIfDue(asked: true)
+            ask(.pulled(until: end))
+        }
         async let cloud: Void = parts.sync.syncNow()
         async let health: Void = parts.health.refresh()
         async let cards: Void = parts.live.refresh(force: true)
         _ = await (cloud, health, cards)
     }
 
-    /// The engine's check, then the newest engine if asked. `limit` runs from now: the screen is never covered long after
-    /// the person asked or came back, so an engine that arrives later waits for the next request.
-    func check(_ parts: AppParts, asked: Bool, thenRun: Bool, within limit: Duration = .seconds(30)) async {
-        let end = ContinuousClock.now + limit
-        await parts.updater?.checkIfDue(asked: asked)
-        if thenRun { wantNewest(until: end) }
-    }
-
-    /// Runs the newest engine on the phone as soon as nothing is in progress: tried each second until `end`. A request made
-    /// while one waits moves its end.
-    func wantNewest(until end: ContinuousClock.Instant) {
-        askedUntil = max(askedUntil, end)
-        guard asking == nil else { return }
-        asking = Task { [weak self] in await self?.relaunchWhenQuiet() }
-    }
-
-    private func relaunchWhenQuiet() async {
-        defer { asking = nil }
-        while ContinuousClock.now < askedUntil {
-            guard case .ready(let parts) = state, inFront(), parts.mayHaveNewer, !relaunch() else { return }
-            try? await Task.sleep(for: .seconds(1))
+    /// The checks nobody asks for (US-25 AC93): now if one is due, then each time one falls due, for as long as the app
+    /// stays in front. The view's task ends it when the phase changes. Every check asks for the newest engine.
+    func stayCurrent(_ parts: AppParts, in phase: ScenePhase,
+                     wait: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
+        guard phase == .active, let updater = parts.updater else { return }
+        while !Task.isCancelled {
+            let interval = EngineRelease.checkInterval(minutes: await parts.engine.updateCheckMinutes())
+            let found = await updater.checkIfDue(every: interval)
+            guard !Task.isCancelled else { return }
+            let staged = if case .staged = found { true } else { false }
+            // Also when no check was due: the last one may have brought an engine just as the app left the screen.
+            if parts.mayHaveNewer { ask(.checked(staged: staged)) }
+            guard (try? await wait(updater.untilDue(every: interval))) != nil else { return }
         }
     }
 
+    /// Runs the newest engine on the phone at the first moment that suits who asked, tried each second while the app is in
+    /// front. `returned` starts the tries again.
+    func ask(_ event: EngineRequest.Event) {
+        request = .transition(request, event)
+        guard request.asker(at: .now) != nil, leftAt == nil, asking == nil else { return }
+        asking = Task { [weak self] in
+            while self?.tryNewest() == true { try? await Task.sleep(for: .seconds(1)) }
+            self?.asking = nil
+        }
+    }
+
+    /// False once nobody asks, or the app has left the front.
+    private func tryNewest() -> Bool {
+        guard leftAt == nil else { return false }
+        guard case .ready(let parts) = state, let asker = request.asker(at: .now) else {
+            request = .transition(request, .settled)
+            return false
+        }
+        // The facts come first: looking for an engine reads the disk.
+        guard parts.facts.ready(for: asker) else { return true }
+        guard parts.mayHaveNewer, !relaunch(for: asker) else {
+            request = .transition(request, .settled)
+            return false
+        }
+        return true
+    }
+
     /// The readiness check, the freeze and the task a Health delivery waits for are one turn, so nothing gets in between.
-    func relaunch() -> Bool {
-        guard case .ready(let old) = state, inFront(), old.facts.ready, let updater = old.updater, !updater.running,
+    func relaunch(for asker: EngineAsker = .pull) -> Bool {
+        guard case .ready(let old) = state, inFront(), old.facts.ready(for: asker), let updater = old.updater, !updater.running,
               updater.newer(than: old.version) != nil else { return false }
         old.engine.gate.freeze()
         send(.relaunch)
         let hold = BackgroundTask(name: "Change the engine")
-        let task = Task { () throws -> AppParts in await old.relaunched(inFront: inFront) ?? old }
+        var left = false
+        let task = Task { () throws -> AppParts in
+            await old.relaunched(inFront: {
+                left = !self.inFront()
+                return !left
+            }) ?? old
+        }
         building = task
         Task {
             defer { hold.end() }
             guard let parts = try? await task.value else { return }
             send(.built(parts))
-            if parts.engine === old.engine { putBacks += 1 } else { changes += 1 }
+            guard parts.engine === old.engine else {
+                old.open.forget()
+                return changes += 1
+            }
+            putBacks += 1
+            // An engine that was to blame is marked bad, so it is not the newer one any more.
+            if updater.newer(than: old.version) != nil { ask(left ? .checked(staged: false) : .gaveUp) }
         }
         return true
     }
@@ -247,18 +282,18 @@ enum LaunchState<Parts> {
 }
 
 /// An app can become active during startup, so catch up on launch as well as return (US-25 AC11c). Ask iOS for background time to save before suspension.
-/// Check for engine updates at most once an hour (US-25 AC93) and refresh the storefront after Settings changes (US-61).
+/// Ask for the newest engine after a long time away (US-25 AC92) and refresh the storefront after Settings changes (US-61).
 @MainActor
 private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
     switch phase {
     case .active:
-        let longAway = launch.returned()
+        parts.open.seen()
+        launch.returned()
         Task {
             await parts.sync.foreground()
             await parts.inbox.run(.auto)
         }
         Task { await parts.health.foreground() }
-        Task { await launch.check(parts, asked: false, thenRun: longAway) }
         Task { await parts.store.follow(storefront: await AppStoreCountry.current()) }
     case .background:
         launch.left()
@@ -268,7 +303,7 @@ private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
             task.end()
         }
     default:
-        break
+        launch.left()
     }
 }
 
@@ -298,6 +333,7 @@ final class BackgroundTask {
 @MainActor
 struct AppParts {
     let engine: HealthEngine
+    let words: ResolvedWords
     let store: RecordStore
     let sync: CloudSync
     let reminders: ReminderScheduler
@@ -336,7 +372,7 @@ struct AppParts {
         // The last storefront StoreKit gave (US-61), so the first draw never waits on it.
         await engine.useStorefront(AppStoreCountry.saved())
         let store = try await RecordStore.open(folder: files.record, engine: engine, deviceId: files.deviceId)
-        return AppParts(engine: engine, version: choice.version, store: store, files: files,
+        return AppParts(choice: choice, store: store, files: files,
                         outside: .live(reminderTaps: reminderTaps, health: health, deliveries: deliveries))
     }
 
@@ -372,9 +408,10 @@ struct AppParts {
         }
     }
 
-    init(engine: HealthEngine, version: Int?, store: RecordStore, files: LaunchFiles, outside: Outside, updater: EngineUpdater? = nil) {
-        self.engine = engine
-        self.version = version ?? files.boot.bundled.facts.version
+    init(choice: EngineBoot.Choice, store: RecordStore, files: LaunchFiles, outside: Outside, updater: EngineUpdater? = nil) {
+        engine = choice.engine
+        words = choice.words
+        version = choice.version ?? files.boot.bundled.facts.version
         self.store = store
         self.files = files
         self.outside = outside

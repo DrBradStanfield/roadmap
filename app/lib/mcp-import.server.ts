@@ -336,7 +336,7 @@ export interface HostedImporterOptions {
 }
 export type HostedWiring = Pick<HostedImporterOptions, 'extract'>;
 
-export function hostedImporter(options: HostedImporterOptions): ImportSurface & { released?: boolean; claimFailure?: 'confirm-spent' | 'confirm-unavailable' } {
+export function hostedImporter(options: HostedImporterOptions): ImportSurface & Required<Pick<ImportSurface, 'extract'>> & { released?: boolean; claimFailure?: 'confirm-spent' | 'confirm-unavailable' } {
   const { token, adapter, client, clock, extract = extractOrClassify } = options;
   const connection = connectionKey(token);
   const audience = audienceFor(token.clientId);

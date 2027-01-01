@@ -25,7 +25,7 @@ import org.junit.rules.TemporaryFolder
 // US-83 AC12
 class EngineUpdateTest {
     @get:Rule val temp = TemporaryFolder()
-    private val tableSHA256 = "749ce74355a0e85f9c2833c73ac8eaa1d10c77fe70e2390f2780c94d66162072"
+    private val tableSHA256 = "308efd4155b110bd903210b5eac4aaa372749ad7a8a06754ed830513e2f7a82c"
 
     @Serializable private class Table(
         val now: String, val publicKey: String, val bundle: String, val vectors: List<Vector>,

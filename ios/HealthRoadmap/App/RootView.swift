@@ -3,6 +3,7 @@ import UIKit
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.phoneWords) private var phoneWords
     enum Tab: Hashable { case health, chat }
 
     let engine: HealthEngine
@@ -46,7 +47,7 @@ struct RootView: View {
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             ChatView(engine: engine, store: store, history: chat)
-                .tabItem { Label("Chat", systemImage: "bubble.left.and.text.bubble.right") }
+                .tabItem { Label(phoneWords.chat.chat, systemImage: "bubble.left.and.text.bubble.right") }
                 .tag(Tab.chat)
         }
         .environment(libraryPresence)
@@ -59,6 +60,7 @@ struct RootView: View {
             analytics.start(in: $0, on: screenName)
             tour.presenting = { [weak window = $0] in TourGuide.presenting(over: window) }
         })
+        .background(TouchReader(open: open))
         .onChange(of: screenName, initial: true) { analytics.screen(screenName) }
         .environment(store)
         .environment(tour)
@@ -67,6 +69,7 @@ struct RootView: View {
         .environment(\.figureEngine, engine)
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
+            open.seen()
             tour.analytics = analytics
             tour.ended = { send(.asked) }
             health?.analytics = analytics
@@ -75,8 +78,10 @@ struct RootView: View {
                 if case .idle = offer, cover == .none, tab == .health { quiet && !tour.state.isRunning && !Self.typing(in: window) } else { false }
             }
         }
+        // VoiceOver reads and scrolls without a touch the window sees.
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.elementFocusedNotification)) { _ in open.touched() }
         .onDisappear {
-            open.forget()
+            open.hide()
             tour.forget()
         }
         .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed); recordChanged() }) {

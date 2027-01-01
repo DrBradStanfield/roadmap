@@ -81,8 +81,7 @@ const launches = [
   launch('refused', []), launch('refused', [3, 4]), launch('unreadable', [2]),
   launch('confirm', [], 4, [], 0, 3), launch('confirm', [1, 2], 3), launch('confirm', [], 2), launch('confirm', [1, 2, 3], 4, [3]),
 ];
-const checks = [-1, 0, 21599, 21600].map(elapsed => ({ elapsed, failed: false, due: elapsed < 0 || elapsed >= 21600 }));
-checks.push({ elapsed: 1, failed: true, due: true });
+const checks = [false, true].flatMap(failed => [-1, 0, 299, 300].map(elapsed => ({ elapsed, failed, due: elapsed < 0 || elapsed >= 300 })));
 
 it('US-83 AC12 shares signed decisions with both phones', async () => {
   const table = { now, publicKey, bundle, vectors, stages, launches, checks };

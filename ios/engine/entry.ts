@@ -1,8 +1,5 @@
-// The engine the iPhone app runs in JavaScriptCore (ios/architecture.md D2).
-// The same health-core the web runs; this file only gives Swift a string-in, string-out door, because JSON is the one shape both sides share.
-// Its door list is bridge-contract.json; bridge.test.ts holds the two together.
-// bundle.ts is what the app loads: these doors, those the contract marks `envelope`
-// answering the failure envelope (I-10). The engine's tests call them here, plain.
+// bundle.ts wraps these plain doors in the failure envelope where the contract requires it.
+import { encodePhoneWords, liveWords } from '../../packages/health-core/src/phone-words';
 import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
 import { mergeFiles } from '../../packages/health-core/src/merge';
@@ -62,9 +59,12 @@ export const engineVersion: number = typeof __ENGINE_VERSION__ === 'number' ? __
 /** The record schema this engine writes; an update may never change it (D3). */
 export const schemaVersion: number = CURRENT_SCHEMA_VERSION;
 
-/** health-core's merge of two records, as JSON: the app's self-test runs it on a
- *  downloaded engine before trusting it (rows kept, entered-in-error sticky, the
- *  higher eraseEpoch). */
+export function phoneWordsJson(): string {
+  checkArgs('phoneWordsJson', arguments);
+  return encodePhoneWords(liveWords);
+}
+
+/** The app tests a downloaded engine with this merge before trusting it. */
 export function mergeJson(localJson: string, remoteJson: string, nowIso: string, deviceId: string): string {
   checkArgs('mergeJson', arguments);
   const ctx = { deviceId, now: nowIso };
@@ -155,7 +155,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
 
 export { applyEditJson } from './phone-edit';
 export { typedEntryJson, onboardingAnswerJson } from './typed-doors';
-export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, phoneHoldsJson, removeValueJson } from './value-doors';
+export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, phoneHoldsJson, removeValueJson, updateCheckMinutes } from './value-doors';
 /** The captured sheet on the phone's file (US-25 AC11g). */
 export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
   checkArgs('phoneEdit', arguments);

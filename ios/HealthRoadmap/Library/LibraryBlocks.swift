@@ -7,6 +7,7 @@ struct LibraryBlockView: View {
 }
 
 struct NumberedSteps: View {
+    @Environment(\.phoneWords) private var phoneWords
     let items: [String]
     /// The step marked (0-based), if any.
     var marked: Int?
@@ -42,7 +43,7 @@ struct NumberedSteps: View {
                 .foregroundStyle(on ? Color.onAccent : Color.accentColor)
                 .frame(width: badge, height: badge)
                 .background(on ? Color.accentColor : Color.accentColor.opacity(Color.statusFill), in: Circle())
-                .accessibilityLabel("Step \(index + 1)")
+                .accessibilityLabel(phoneWords.guides.step.filled(["number": "\(index + 1)"]))
             Text(item).font(font).lineSpacing(lineSpacing).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, textDrop)
                 .frame(maxWidth: .infinity, alignment: .leading)

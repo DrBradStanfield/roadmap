@@ -16,7 +16,7 @@ private const val OLD = """{"old":1}"""
 private const val NEW = """{"new":1}"""
 private const val RECORD = "health-roadmap.json"
 
-/** The phone's port for a connected engine, over a disk in memory (US-83 AC6). */
+/** The phone's port for a connected engine, over a disk in memory (US-83 AC6 and AC21). */
 class CloudFilesTest {
     private val disk = FakeDisk()
     private val file = RecordFile(File("/data/no_backup/Record"), disk)
@@ -44,7 +44,7 @@ class CloudFilesTest {
 
     @Test
     fun disconnectNeedsAConfirmedCopyAndAnUnchangedFileAndMark() = runBlocking {
-        for (stop in listOf("missing", "changed", "remove", "mark", "pin", "done")) {
+        for (stop in listOf("missing", "changed", "remove", "mark", "hint", "done")) {
             disk.files.clear()
             linked()
             put(RECORD, OLD)
@@ -54,12 +54,15 @@ class CloudFilesTest {
                 true
             }
             if (stop == "missing") assertEquals(OLD, checked?.text)
-            if (stop == "pin") disk.failing["rename .sync-pin.tmp sync-pin"] = 1
             if (stop == "changed") put(RECORD, OLD)
             if (stop == "remove") disk.failing["remove sync-provider"] = 1
             if (stop == "mark") port.pending("set")
+            put("sync-drive-hint", "hint")
+            if (stop == "hint") disk.failing["remove sync-drive-hint"] = 1
             assertEquals(stop, stop in listOf("missing", "done"), checked != null && port.disconnect(checked))
             assertEquals(stop, stop !in listOf("missing", "done"), port.link() is Link.Connected)
+            if (port.link() == Link.None) assertNull(held("sync-drive-hint"))
+            else assertEquals("hint", held("sync-drive-hint"))
         }
     }
 
@@ -279,6 +282,37 @@ class CloudFilesTest {
     }
 
     @Test
+    fun anOlderLinkBelongsToDropbox() = runBlocking {
+        linked()
+        put("sync-pending", """{"generation":1,"erase":{"provider":"dropbox","account":"dbid:made-up","state":"owed"}}""")
+        assertEquals("owed", port.pendingErase(null, null))
+        assertEquals("", port.pendingErase("", "owed"))
+        assertEquals(0, port.pending("clear-if:1"))
+        put(RECORD, OLD)
+        assertEquals("dropbox", (port.link() as Link.Connected).provider)
+        for ((provider, account) in listOf("dropbox" to "dbid:made-up", "google-drive" to "second")) {
+            linked(provider, account)
+            assertTrue(port.disconnect(checkNotNull(port.copyDown { true })))
+        }
+    }
+
+    @Test
+    fun theSameAccountTextCannotMoveAnEraseBetweenProviders() {
+        for ((owner, other) in listOf("dropbox" to "google-drive", "google-drive" to "dropbox")) {
+            disk.files.clear()
+            linked(owner)
+            port.pending("set")
+            assertEquals("owed", port.pendingErase("owed", ""))
+            linked(other)
+            assertFalse(port.canUse(port.link() as Link.Connected))
+            assertEquals("", port.pendingErase(null, null))
+            assertEquals("", port.pendingErase("other", ""))
+            linked(owner)
+            assertEquals("owed", CloudFiles(file).pendingErase(null, null))
+        }
+    }
+
+    @Test
     fun anOwedEraseIsHeldForItsOwnAccountAndGoesWithTheMarker() {
         linked()
         assertEquals("nothing waits", "", port.pendingErase("owed", ""))
@@ -355,7 +389,8 @@ class CloudFilesTest {
 
     @Test
     fun leftoversGoOnlyWhenNoCloudIsNamed() {
-        linked()
+        linked("google-drive", "first")
+        put("sync-drive-hint", "hint")
         port.pending("set")
         val all = disk.files.keys.toSet()
         port.clearLeftovers()

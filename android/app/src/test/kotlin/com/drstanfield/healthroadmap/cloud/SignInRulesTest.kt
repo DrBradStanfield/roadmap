@@ -39,13 +39,18 @@ class SignInRulesTest {
 
     @Test
     fun everyStepFromEveryState() {
-        val states = listOf(None, Away, Exchanging(1), declined)
+        val consent = SignInState.Consent({ error("unused") }, 1)
+        val retry = SignInState.Consent(consent.sender, 1, DriveAttempt.Retry)
+        val done = SignInState.Done(SignedIn("account") { true })
+        val states = listOf(None, Away, Exchanging(1), declined, consent, retry, done)
         val steps = mapOf(
-            Began to List(4) { Away },
-            NotBegun to List(4) { Failed(SignInFailure.NOT_KEPT) },
-            Claimed(2) to List(4) { Exchanging(2) },
-            Left to List(4) { None },
-            Ended(1, declined) to listOf(None, Away, declined, declined),
+            Began to List(states.size) { Away },
+            NotBegun to List(states.size) { Failed(SignInFailure.NOT_KEPT) },
+            Claimed(2) to List(states.size) { Exchanging(2) },
+            Left to List(states.size) { None },
+            Ended(1, declined) to listOf(None, Away, declined, declined, consent, retry, done),
+            Ended(1, consent) to listOf(None, Away, consent, declined, consent, retry, done),
+            Ended(1, retry) to listOf(None, Away, retry, declined, consent, retry, done),
             Ended(2, None) to states,
         )
         for ((event, next) in steps) assertEquals("$event", next, states.map { transition(it, event) })
@@ -111,7 +116,7 @@ class SignInRulesTest {
     @Test
     fun nothingThatHoldsASecretPrintsIt() {
         val tokens = SavedTokens("test-token-good", "test-refresh-good", 1)
-        val signedIn = SignedIn("dbid:made-up", tokens)
+        val signedIn = SignedIn("dbid:made-up") { tokens.access.isNotEmpty() }
         val held = listOf(tokens, signedIn, SignInState.Done(signedIn), Ended(1, SignInState.Done(signedIn)), Pkce("made-up-verifier", "made-up-state"), TokenReply("test-token-good", null, 1.0, "dbid:made-up"))
         for (value in held) for (secret in listOf("test-", "dbid", "made-up")) assertFalse("$value", secret in "$value")
     }

@@ -46,7 +46,7 @@ vi.mock('../../widget-src/src/storage', () => ({
 }));
 
 // --- the route's dependencies (the database and the outside world) ---------
-const cancelByToken = vi.fn(async () => {});
+const cancelByToken = vi.fn<typeof import('../lib/reminder-v2.server').cancelByToken>(async () => {});
 vi.mock('../lib/supabase-guest.server', () => ({ hashClientIp: (ip: string) => `h:${ip}` }));
 vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null }));
 vi.mock('../lib/klaviyo.server', () => ({ subscribeToKlaviyo: vi.fn(async () => {}) }));
@@ -56,7 +56,7 @@ vi.mock('../lib/reminder-v2-request.server', async (importOriginal) => ({
 }));
 vi.mock('../lib/reminder-v2.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  cancelByToken: (...a: unknown[]) => cancelByToken(...(a as [])),
+  cancelByToken: (...a: Parameters<typeof cancelByToken>) => cancelByToken(...a),
   enrolByEmail: async () => ({ token: 'tok-new', isNew: true }),
 }));
 vi.mock('../lib/email.server', async (importOriginal) => ({

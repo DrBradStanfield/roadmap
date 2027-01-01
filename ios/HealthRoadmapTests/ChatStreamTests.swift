@@ -34,7 +34,7 @@ final class ChatStreamTests: XCTestCase {
     func testThePendingLineFollowsTheStream_US52_AC6g() {
         var transcript = ChatTranscript()
         let index = transcript.ask("Is my LDL OK?")
-        XCTAssertEqual(transcript.pending?.words, "Thinking…", "from Send, before any event")
+        XCTAssertEqual(transcript.pending?.line(.packaged), "Thinking…", "from Send, before any event")
         let steps: [(ChatStreamEvent, String?)] = [
             (.thinking, "Thinking…"),
             (.status("Writing the answer"), "Writing the answer…"),
@@ -46,16 +46,16 @@ final class ChatStreamTests: XCTestCase {
         ]
         for (event, words) in steps {
             transcript.stream(event, into: index)
-            XCTAssertEqual(transcript.pending?.words, words, "after \(event)")
+            XCTAssertEqual(transcript.pending?.line(.packaged), words, "after \(event)")
         }
         XCTAssertEqual(transcript.shown.map(\.text), ["Is my LDL OK?", "Your LDL is above target."], "no draft notes in the answer")
     }
 
     func testARestartShowsTheStatusAndAnEndedTurnClearsTheLine_US52_AC6g() {
         var transcript = streamed([.thinking, .text("Let me run those numbers. "), .status("Running your numbers through the roadmap")])
-        XCTAssertEqual(transcript.pending?.words, "Running your numbers through the roadmap…")
+        XCTAssertEqual(transcript.pending?.line(.packaged), "Running your numbers through the roadmap…")
         transcript.stream(.text("Your LDL"), into: transcript.lines.count - 1)
-        XCTAssertEqual(transcript.pending?.words, "Answering…")
+        XCTAssertEqual(transcript.pending?.line(.packaged), "Answering…")
         _ = transcript.stop(.streaming(turn: 1))
         XCTAssertNil(transcript.pending)
 

@@ -6,9 +6,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
-const { charts } = vi.hoisted(() => ({ charts: [] as any[] }));
+import type { DrawnChart } from '../testing/drawn-chart';
+const { charts } = vi.hoisted(() => ({ charts: [] as DrawnChart[] }));
 vi.mock('chart.js', () => ({
-  Chart: class { static register() {} constructor(_canvas: unknown, config: unknown) { charts.push(config); } destroy() {} },
+  Chart: class { static register() {} constructor(_canvas: unknown, config: DrawnChart) { charts.push(config); } destroy() {} },
   LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {},
 }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
@@ -44,7 +45,7 @@ describe('US-21 AC3a value page units', () => {
   it.each([['Calprotectin', [40, 55]], ['Elastase', [210, 190]]] as const)('charts one displayed unit for %s', async (name, values) => {
     page(name);
     await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-    const chart = charts.at(-1);
+    const chart = charts.at(-1)!;
     expect(chart.data.datasets[0].data.map((p: { y: number }) => p.y)).toEqual(values);
     expect(chart.options.scales.y.title.text).toBe('µg/g');
   });
