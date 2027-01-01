@@ -16,6 +16,7 @@ import com.drstanfield.healthroadmap.record.EraseWatch
 import com.drstanfield.healthroadmap.record.EraseLook
 import com.drstanfield.healthroadmap.record.look
 import com.drstanfield.healthroadmap.record.counted
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.cloud.back
@@ -627,8 +628,14 @@ class StoppedTrialTest {
             assertEquals(version, file.restarted())
             val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
             val loop = UpdateLoop { error("no network") }
-            val record = linkedLaunch(file, boot, loop)
-            assertEquals(place.phone.readText(), (file.read() as RecordResult.Record).text)
+            val remote = place.remote()
+            val record = linkedLaunch(file, boot, loop, Dropbox(file, remote, "StoppedSave"))
+            // Each open stamps the phone's own copy again. Nothing else may differ, and the cloud stays as it was.
+            fun unstamped(text: String) = Json.parseToJsonElement(text).jsonObject.let { whole ->
+                JsonObject(whole + ("meta" to JsonObject(whole.getValue("meta").jsonObject - "lamport" - "updatedAt")))
+            }
+            assertEquals(unstamped(place.phone.readText()), unstamped((file.read() as RecordResult.Record).text))
+            assertEquals(place.cloud.readText(), remote.record)
             assertTrue(provider == text(SyncFile.PROVIDER) && account == text(SyncFile.ACCOUNT))
             assertTrue(place.count.readText() == text(SyncFile.COUNTED))
             assertEquals(RecordResult.Absent, file.read(SyncFile.PENDING))
