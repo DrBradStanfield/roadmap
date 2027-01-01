@@ -12,9 +12,10 @@ import { formatShortDate } from '../lib/constants';
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 
 import { fireEvent, cleanup, render, waitFor } from '@testing-library/react';
-const { charts } = vi.hoisted(() => ({ charts: [] as any[] }));
+import type { DrawnChart } from '../testing/drawn-chart';
+const { charts } = vi.hoisted(() => ({ charts: [] as DrawnChart[] }));
 vi.mock('chart.js', () => ({
-  Chart: class { static register() {} constructor(_canvas: unknown, config: unknown) { charts.push(config); } destroy() {} update() {} },
+  Chart: class { static register() {} constructor(_canvas: unknown, config: DrawnChart) { charts.push(config); } destroy() {} update() {} },
   LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {},
 }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
@@ -36,7 +37,7 @@ it.each([
 ] as const)('AC62 %s readings %j have nice distinct ticks within reading precision', async (unit, values, places) => {
   render(<TimeSeriesChart title="History" unit={unit} color="#000000" data={values.map((y, x) => ({ x, y }))}/>);
   await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-  const { min, max, ticks } = charts.at(-1).options.scales.y;
+  const { min, max, ticks } = charts.at(-1)!.options.scales.y;
   expect(min).toBeLessThanOrEqual(Math.min(...values));
   expect(max).toBeGreaterThanOrEqual(Math.max(...values));
   expect(min).toBeGreaterThanOrEqual(0);
@@ -108,9 +109,7 @@ async function renderLdlChanges(ids: string[]) {
     expect(entries).toHaveLength(ids.length);
     return entries;
   });
-  const pins = Object.values(charts[0].options.plugins.annotation.annotations) as Array<{
-    xMin: number; label: { display: boolean; content: string; z: number };
-  }>;
+  const pins = Object.values(charts[0].options.plugins.annotation!.annotations);
   return { buttons, rows, shown: () => pins.filter(pin => pin.label.display) };
 }
 
@@ -182,7 +181,7 @@ function sleepHistory(count: number) {
 it('US-81 AC8 plots sleep in hours and keeps the tooltip', async () => {
   sleepHistory(2);
   await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-  const { data, options } = charts.at(-1);
+  const { data, options } = charts.at(-1)!;
   expect(options.scales.y.title.text).toBe('hours');
   const raw = data.datasets[0].data[1];
   expect(raw.y).toBeCloseTo(421 / 60);
@@ -197,18 +196,18 @@ it('US-81 AC8 limits history and expands the list alone', async () => {
   expect(rows()[0].textContent).toContain('7 hr 49 min');
   fireEvent.click(view.getByRole('button', { name: /^Show all/ }));
   expect(rows()).toHaveLength(3650);
-  const points = charts.at(-1).data.datasets[0].data;
+  const points = charts.at(-1)!.data.datasets[0].data;
   expect(points).toHaveLength(365);
-  expect(points.at(-1).text).toBe('7 hr 49 min');
+  expect(points.at(-1)!.text).toBe('7 hr 49 min');
 });
 
 it.each([40, 41])('US-81 AC8 Apple chart dots at %i readings', async count => {
   sleepHistory(count);
   await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-  const line = charts.at(-1).data.datasets[0];
+  const line = charts.at(-1)!.data.datasets[0];
   expect(line.pointRadius).toBe(count > 40 ? 0 : 4);
   expect(line.pointHoverRadius).toBe(7);
   if (count > 40) expect(line.pointHitRadius).toBeGreaterThanOrEqual(5);
   render(<TimeSeriesChart title="Weight" unit="kg" color="black" data={line.data}/>);
-  expect(charts.at(-1).data.datasets[0].pointRadius).toBe(4);
+  expect(charts.at(-1)!.data.datasets[0].pointRadius).toBe(4);
 });
