@@ -27,12 +27,17 @@ sealed interface Values {
         override val revision get() = search.turn.revision
     }
 
+    data class Moved(val words: String, val row: String, val day: String, override val revision: Int) : Unprinted(), Values
+
+    data class Moving(val source: MoveSource, override val revision: Int, val flow: MoveFlow = MoveFlow.Unasked) : Unprinted(), Values
+
     data class Open(val sheet: ValueSheet) : Values {
         override val revision get() = sheet.turn.revision
     }
 }
 
 sealed interface ValuesEvent {
+    class MoveTapped(val source: MoveSource) : ValuesEvent
     /** A new value starts on `day`. */
     data class Opened(val shown: Shown, val day: LocalDate) : Unprinted(), ValuesEvent
     data object SearchOpened : ValuesEvent
@@ -54,6 +59,8 @@ sealed interface ValuesEvent {
 }
 
 sealed interface ValuesEffect {
+    class Preview(val panel: Panel, val reading: MoveView.Reading) : ValuesEffect
+    class Move(val sheet: Values.Moving) : ValuesEffect
     data class Search(val search: TestSearch) : Unprinted(), ValuesEffect
     data class SwitchUnits(val shown: Shown, val to: String) : Unprinted(), ValuesEffect
     data class Remove(val removal: Removal) : Unprinted(), ValuesEffect
@@ -62,6 +69,7 @@ sealed interface ValuesEffect {
 
 fun transition(state: Values, event: ValuesEvent): Pair<Values, ValuesEffect?> = if (event == ValuesEvent.Erased) Values.Idle(revision = state.revision) to null else when (state) {
     is Values.Idle -> when (event) {
+        is ValuesEvent.MoveTapped -> Values.Moving(event.source, state.revision + 1) to null
         is ValuesEvent.Opened -> event.open(state)
         ValuesEvent.SearchOpened -> searching(TestSearch(turn = Turn(state.revision + 1)))
         is ValuesEvent.UnitTapped -> Values.Changing(event.shown.row.id, state.revision) to ValuesEffect.SwitchUnits(event.shown, event.to)
@@ -82,6 +90,8 @@ fun transition(state: Values, event: ValuesEvent): Pair<Values, ValuesEffect?> =
         else -> state to null
     }
     is Values.Changing -> if (event is ValuesEvent.Landed) Values.Idle(event.words, state.row, state.revision) to null else state to null
+    is Values.Moved -> transition(Values.Idle(revision = state.revision), event)
+    is Values.Moving -> state.on(event)
     is Values.Open -> state.sheet.let { sheet ->
         val closed = Values.Idle(revision = state.revision)
         when {

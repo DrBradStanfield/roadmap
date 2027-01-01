@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
+import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect
@@ -14,6 +15,7 @@ import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
 import com.drstanfield.healthroadmap.bridge.MedicineSheetSave
 import com.drstanfield.healthroadmap.bridge.MetricHistory
+import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
@@ -90,6 +92,10 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
         text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
 
+    internal suspend fun chatEdits(record: String, edit: EngineEdit.ChatEdits, seen: Seen): ChatEditsPreview? =
+        optional(EngineDoor.CHAT_EDITS_JSON, listOf(record, edit.edits.toString(), Instant.now().wire(), deviceId,
+            edit.today, Json.encodeToString(seen.choices)), ChatEditsPreview.serializer())
+
     internal suspend fun chatContext(record: String, now: Instant): String? =
         text(EngineDoor.CHAT_CONTEXT_JSON, record, now.wire(), deviceId)
 
@@ -155,6 +161,22 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     @Serializable
     private class EraseEnvelope(val value: PhoneErase)
+
+    suspend fun moveTest(record: String, seen: Seen, ask: JsonObjectBuilder.() -> Unit): MoveTestAnswer? {
+        val request = buildJsonObject {
+            put("record", record)
+            put("deviceId", deviceId)
+            put("now", Instant.now().wire())
+            put("choicesJson", Json.encodeToString(seen.choices))
+            put("units", seen.units)
+            put("lpaUnit", seen.lpaUnit)
+            ask()
+        }
+        val answer = host.call(EngineDoor.MOVE_TEST_JSON, listOf("$request"))
+        val made = answer.read(MoveTestAnswer.serializer().nullable).valueOrNull()
+        if (made is MoveTestAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        return made
+    }
 
     /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
     suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {

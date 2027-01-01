@@ -9,24 +9,27 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class InlineRun(val text: String, val bold: Boolean = false, val italic: Boolean = false, val code: Boolean = false, val strike: Boolean = false)
 
-private val INLINE = Regex("""\\([!-/:-@\[-`{-~])|`([^`]+)`|\[([^\]]+)]\([^()\s]*\)|~~(?=\S)([\s\S]+?)(?<=\S)~~|(?<!\w)(_{1,3})(?=[^\s_])([\s\S]+?)(?<![\s_])\5(?!\w)|(\*{1,3})(?=[^\s*])([\s\S]+?)(?<![\s*])\7(?!\*)""")
+internal fun inlinePattern(link: String) = Regex("""\\([!-/:-@\[-`{-~])|`([^`]+)`|~~(?=\S)([\s\S]+?)(?<=\S)~~|(?<!\w)(_{1,3})(?=[^\s_])([\s\S]+?)(?<![\s_])\4(?!\w)|(\*{1,3})(?=[^\s*])([\s\S]+?)(?<![\s*])\6(?!\*)|$link""")
+
+private val INLINE = inlinePattern("""\[([^\]]+)]\([^()\s]*\)""")
 
 /** A link is its words alone: words from an uploaded file never open anything. */
-fun inlineRuns(text: String, style: InlineRun = InlineRun("")): List<InlineRun> = buildList {
+fun inlineRuns(text: String, style: InlineRun = InlineRun(""), pattern: Regex = INLINE): List<InlineRun> = buildList {
     var at = 0
     fun plain(words: String) {
         if (words.isNotEmpty()) add(style.copy(text = words))
     }
-    for (match in INLINE.findAll(text)) {
+    for (match in pattern.findAll(text)) {
         plain(text.substring(at, match.range.first))
         at = match.range.last + 1
-        val (escaped, code, link, strike, low, lowWords, star, starWords) = match.destructured
+        val (escaped, code, strike, low, lowWords, star, starWords, link) = match.destructured
         when {
             escaped.isNotEmpty() -> plain(escaped)
             code.isNotEmpty() -> add(style.copy(text = code, code = true))
+            link.isNotEmpty() && pattern !== INLINE -> plain(link)
             link.isNotEmpty() -> addAll(inlineRuns(link, style))
-            strike.isNotEmpty() -> addAll(inlineRuns(strike, style.copy(strike = true)))
-            else -> (low + star).length.let { marks -> addAll(inlineRuns(lowWords + starWords, style.copy(bold = style.bold || marks > 1, italic = style.italic || marks != 2))) }
+            strike.isNotEmpty() -> addAll(inlineRuns(strike, style.copy(strike = true), pattern))
+            else -> (low + star).length.let { marks -> addAll(inlineRuns(lowWords + starWords, style.copy(bold = style.bold || marks > 1, italic = style.italic || marks != 2), pattern)) }
         }
     }
     plain(text.substring(at))

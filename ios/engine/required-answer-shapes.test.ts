@@ -111,7 +111,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
       'aboutPageFor', 'bpSysAdvance', 'chatDeleteJson', 'chatEditsJson', 'chatListJson', 'chatMessagesJson', 'chatRecordExchangeJson',
       'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh', 'documentSave', 'erasePhoneJson', 'fileNamesJson',
       'healthWritesJson', 'historyJson', 'labResultsRulesJson', 'libraryIndexJson', 'libraryPageJson', 'medicationRecordsRulesJson',
-      'moveTestJson', 'numberJson', 'remindersJson', 'screenJson', 'sectionsJson',
+      'moveTestJson', 'numberJson', 'phoneHoldsJson', 'remindersJson', 'screenJson', 'sectionsJson',
     ]);
   });
 
@@ -137,7 +137,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     const hashed = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'));
     for (const result of [...Object.values(now.doors), ...Object.values(now.eventPayloads!)]) {
       const name = result.ref ?? result.items?.ref;
-      if (['string', 'number'].includes(result.type) || result.items?.type === 'string') continue;
+      if (['string', 'number', 'bool'].includes(result.type) || result.items?.type === 'string') continue;
       expect(name).toBeDefined();
       expect(hashed.types[name!], name).toBeUndefined();
     }

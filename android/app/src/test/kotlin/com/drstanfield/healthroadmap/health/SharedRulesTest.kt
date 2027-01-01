@@ -55,6 +55,10 @@ class SharedRulesTest {
     }
 
     @Test
+    fun theWordsForAnErasedChatSuggestionAreTheIPhones() =
+        assertTrue(File("../../ios/HealthRoadmap/MyData/RecordStore+Chat.swift").readText().contains("\"${SharedWords.CHAT_ERASED}\""))
+
+    @Test
     fun theWordsForARecordThatChangedAreTheEngines() = assertTrue(File("../../ios/engine/blood-pressure.ts").readText().contains("CHANGED = '${SharedWords.CHANGED}'"))
 
     @Test

@@ -345,7 +345,7 @@ const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
 const UPLOAD_DOORS: readonly string[] = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
 const CLOUD_STEP_DOORS = ['cloudStepJson', 'placeName'];
 const TYPED_DOORS = ['typedEntryJson', 'onboardingAnswerJson'];
-const SHEET_DOORS = ['bloodTestSearchJson'];
+const SHEET_DOORS = ['bloodTestSearchJson', 'phoneHoldsJson'];
 const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS, ...CLOUD_STEP_DOORS];
 
 function doorsSwift(names: readonly string[], schema = contractSchema()): string {

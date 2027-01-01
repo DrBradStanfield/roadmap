@@ -48,6 +48,7 @@ final class AnalyticsMaskingTests: XCTestCase {
             "Medicine list imported", "Medicines reviewed and saved",
             "Jump pill tapped", "Blood test added", // Never which pill, test or value.
             "Value removed", // Never which value.
+            "My health refreshed by hand", "New engine without restart", // Never which engine.
             "Lab save all", "Lab save one", // Once per save action, never a count or a name.
             "Lab review show all", "Lab review not saved opened", "Lab review untick", // Never a value, name or count.
             "Lab upload known skipped", "Lab upload first read under 30 s", // Never a count, name or hash.

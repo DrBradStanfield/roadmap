@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit = {}) {
     val list = rememberLazyListState()
+    val tour = LocalTour.current
+    val anchor = tourAnchor(health, list, values.words.tour, tour)
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
         if (line >= 0) scope.launch { list.animateScrollToItem(line) }
@@ -47,9 +49,10 @@ fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplemen
         state = list,
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
     ) {
-        items(health.lines, key = { it.key }, contentType = { it.content::class }) { line ->
+        itemsIndexed(health.lines, key = { _, line -> line.key }, contentType = { _, line -> line.content::class }) { index, line ->
             BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
                 Column(Modifier.testTag(line.key)) {
+                    if (index == anchor) TourTip(values.words.tour, tour)
                     Over(line)
                     ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
                 }

@@ -62,6 +62,7 @@ enum class EngineDoor(
     LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "kotlin.collections.List<LabSearchMatch>"),
     BLOOD_TEST_SEARCH_JSON("bloodTestSearchJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "BloodTestSearch"),
     BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), "BpAdvance"),
+    PHONE_HOLDS_JSON("phoneHoldsJson", DoorKind.SYNC, true, true, false, listOf("phoneJson", "shownJson", "nowIso", "deviceId"), listOf(), "Boolean"),
     DOCUMENT_ORIGINAL("documentOriginal", DoorKind.PROMISE, true, true, true, listOf("id"), listOf(), null),
     UPLOAD_VERDICTS_JSON("uploadVerdictsJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "UploadVerdicts"),
     CLOUD_ONLINE("cloudOnline", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),

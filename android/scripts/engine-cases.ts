@@ -91,6 +91,7 @@ for (const typed of ['creat', 'ldl', 'ApoB', 'vitamin d', 'ü', '']) add(typed |
 const tests = [{ id: 'ldl', key: 'ldl', core: true, label: 'LDL cholesterol', unit: 'mmol/L' }, { id: 'psa', key: 'psa', core: true, label: 'PSA', unit: 'ng/mL' }, { id: 'lab:ångström marker', key: 'ångström marker', core: false, label: 'Ångström marker', unit: 'µg/L' }];
 for (const search of ['', 'vitamin d', 'ÅNGSTRÖM', 'Zorblium']) add(search || 'blank', 'bloodTestSearchJson', text({ search, held: tests, offersPsa: !search }));
 for (const systolic of ['1', '12', '120', '30']) add(systolic, 'bpSysAdvance', systolic, '');
+for (const [id, phone] of [['same', 'sample'], ['other', 'two']] as const) add(id, 'phoneHoldsJson', { record: phone }, { record: 'sample' }, NOW, DEVICE);
 add('pick', 'uploadVerdictsJson', text({ files: [{ name: 'a.pdf', bytes: 10 }, { name: 'b.exe', bytes: 10 }, { name: 'c.png', bytes: 99_999_999 }], zipMembers: ['a/b.pdf', '__MACOSX/x'] }));
 add('phone', 'uploadUsageJson', { answerOf: 'uploadStartJson/phone' });
 add('picked', 'uploadStepJson', { answerOf: 'uploadStartJson/phone' }, text({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 10, kind: 'file' }], needsConsent: true, now: NOW }), '', DEVICE, true);

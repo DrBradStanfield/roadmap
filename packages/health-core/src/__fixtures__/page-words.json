@@ -2,6 +2,9 @@
   "parent": "creatinine",
   "derived": "egfr",
   "results": "lab:egfr",
+  "move": "Move",
+  "moveHint": " Tap a date to move the whole blood test to another day.",
+  "moveFailed": "Could not save. Check your connection and try again.",
   "exportTitle": "Export my record",
   "exportFailed": "Your record could not be exported.",
   "fileName": "health-roadmap.json",
@@ -10,5 +13,6 @@
   "failed": "Your {label} values could not be read.",
   "held": " They are still in your record.",
   "lab": "Lab eGFR results",
-  "unavailable": "The library could not be opened"
+  "unavailable": "The library could not be opened",
+  "moveChanged": "This test changed on another device, so nothing moved."
 }
