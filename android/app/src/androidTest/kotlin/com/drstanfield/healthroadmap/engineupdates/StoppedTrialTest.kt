@@ -248,7 +248,7 @@ class StoppedTrialTest {
             val client = record.uploads
             val contextForChat = client::chatContext
             val boot = background.foreground()
-            assertTrue(boot.newer(0))
+            assertNotNull(boot.newer(0))
             loop.send(Update.Action.Check)
             loop.send(Update.Action.Found)
             record.swap(boot, loop, Job()) { false }
@@ -283,6 +283,29 @@ class StoppedTrialTest {
             }
             record.resume()
             assertNotSame(after, record.open)
+        }
+    }
+
+    @Test fun anEngineThatCouldNotOpenIsNotTriedAgainUntilTheNextLaunch() = runBlocking {
+        stage()
+        var full = false
+        val step = { if (full) throw IOException() }
+        val background = EngineBoot(context, Event.Background, store, facts, pins, step)
+        val loop = UpdateLoop { error("no network") }
+        val record = RecordStore(RecordFile(place.folder), null, null, { background }, loop) { EngineHost.open(context.assets, it) }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            val boot = background.foreground()
+            assertTrue(record.newer(boot))
+            full = true
+            loop.send(Update.Action.Check)
+            loop.send(Update.Action.Found)
+            record.swap(boot, loop, Job()) { true }
+            assertEquals(Update.Idle, loop.state.value)
+            assertTrue(record.open?.text == sample)
+            full = false
+            assertNotNull(boot.newer(0))
+            assertFalse(record.newer(boot))
         }
     }
 

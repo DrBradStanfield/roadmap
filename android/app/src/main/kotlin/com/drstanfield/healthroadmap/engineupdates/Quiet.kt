@@ -34,7 +34,6 @@ internal data class SwapFacts(
     val consent: Sharing? = null,
     val connection: CloudStep.Connection? = null,
     val signIns: Collection<SignInState> = emptyList(),
-    val drive: SignInState = SignInState.None,
     val originals: Collection<Original> = emptyList(),
     val live: LiveState? = null,
     val pages: List<Page> = emptyList(),
@@ -47,8 +46,7 @@ internal data class SwapFacts(
     fun quiet(): Boolean {
         if (door != Door.Outside || erase != Erase.Idle || checking || pending || chatErase) return false
         if (linked || connection?.provider != null || connection?.session != null) return false
-        if (signIns.any { it != SignInState.None }) return false
-        if (drive != SignInState.None && drive !is SignInState.Failed) return false
+        if (signIns.any { it != SignInState.None && it !is SignInState.Failed }) return false
         if (originals.any { it == Original.Loading || it is Original.Showing }) return false
         if (live is LiveState.Requesting || pages.isNotEmpty()) return false
         return chat == null || with(chat) {
@@ -61,7 +59,7 @@ internal data class SwapFacts(
 
 internal data class ListFacts(val motion: ListMotion, val atTop: Boolean, val cards: Set<String>) {
     fun quiet(update: Update, now: Long, work: SwapFacts = SwapFacts()): Boolean = work.quiet() && when (update) {
-        Update.Requested -> true
+        Update.Requested -> motion is ListMotion.Still
         Update.Pending -> atTop && cards.isEmpty() && motion is ListMotion.Still && now - motion.since >= BuildConfig.UPDATE_QUIET_MILLIS
         else -> false
     }

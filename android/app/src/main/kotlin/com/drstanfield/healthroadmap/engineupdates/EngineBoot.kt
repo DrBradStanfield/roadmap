@@ -52,9 +52,8 @@ internal class EngineBoot(
 
     fun foreground() = EngineBoot(context, Event.Foreground, store, bundled, pins)
 
-    fun newer(version: Long) = store.locked(bundled.version) {
-        val next = ledger.transition(Event.Foreground, bundled.version).chosen
-        next != null && next > version
+    fun newer(version: Long): Long? = store.locked(bundled.version) {
+        ledger.transition(Event.Foreground, bundled.version).chosen?.takeIf { it > version }
     }
 
     suspend fun <T> downloaded(

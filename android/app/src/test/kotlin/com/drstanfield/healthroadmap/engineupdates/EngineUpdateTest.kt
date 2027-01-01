@@ -296,9 +296,8 @@ class EngineUpdateTest {
             val free = SwapFacts(connection = phone, chat = chat)
             assertTrue(allowed(free))
             assertTrue(allowed(free.copy(originals = listOf(Original.Done), live = LiveState.NotConnected)))
-            assertTrue(allowed(free.copy(drive = SignInState.Failed(SignInFailure.DECLINED))))
+            assertTrue(allowed(free.copy(signIns = listOf(SignInState.None, SignInState.Failed(SignInFailure.DECLINED)))))
             for (state in listOf(SignInState.Exchanging(1), consent, SignInState.Launched(consent))) {
-                assertFalse(allowed(free.copy(drive = state)))
                 assertFalse(allowed(free.copy(signIns = listOf(SignInState.None, state))))
             }
             for (phase in ChatTurn.Phase.entries) {
@@ -338,7 +337,7 @@ class EngineUpdateTest {
         for ((facts, automatic) in rows) {
             assertEquals(automatic, facts.quiet(Update.Pending, 20100))
             assertFalse(facts.quiet(Update.Pending, 20099))
-            assertTrue(facts.quiet(Update.Requested, 501))
+            assertEquals(facts.motion is ListMotion.Still, facts.quiet(Update.Requested, 501))
             assertFalse(facts.quiet(Update.Checking, 20100))
         }
     }

@@ -104,6 +104,9 @@ class RecordStore internal constructor(
 
     private lateinit var running: Running
 
+    /** The engine the last swap went back from. Only a later one, or the next launch, tries again. */
+    private var refused = 0L
+
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
     val state: StateFlow<StoreState> = shown.asStateFlow()
@@ -157,12 +160,15 @@ class RecordStore internal constructor(
         val loop = updater ?: return
         val boot = attempt { updates()?.foreground() } ?: return
         loop.run(
-            newer = { turn { ::running.isInitialized && attempt { boot.newer(running.version) } == true } },
+            newer = { newer(boot) },
             swap = { job ->
                 if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) withContext(NonCancellable) { swap(boot, loop, job, quiet) }
             },
         )
     }
+
+    internal suspend fun newer(boot: EngineBoot) =
+        turn { ::running.isInitialized && attempt { boot.newer(maxOf(running.version, refused)) } != null }
 
     internal suspend fun swap(boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: (SwapFacts) -> Boolean) = turn {
         val ready = shown.value as? StoreState.Ready ?: return@turn
@@ -182,8 +188,7 @@ class RecordStore internal constructor(
         withContext(Dispatchers.Main) {
             val current = facts.copy(
                 erase = eraser.state.value,
-                signIns = signIns?.filterKeys { it != drive?.provider }?.values.orEmpty().map { it.value },
-                drive = drive?.state?.value ?: SignInState.None,
+                signIns = signIns?.values.orEmpty().map { it.value },
                 originals = previews.map { it() },
             )
             if (job.isActive && current.quiet() && quiet(current) && old.host.freeze()) {
@@ -207,6 +212,7 @@ class RecordStore internal constructor(
             engine.replace(running.host)
             send(Landed(drawn))
         } else {
+            if (job.isActive) attempt { boot.newer(old.version) }?.let { refused = it }
             next?.first?.let {
                 it.defer()
                 it.host.discard()
