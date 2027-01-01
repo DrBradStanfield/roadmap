@@ -1278,9 +1278,15 @@ class DropboxStoreTest {
             val draft = phone.store.opened().seen
             val asked = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
+            // US-83 AC56: the edit makes the first open land and a second begin. History is there before that one ends.
+            var joined = false
             remote.before = {
                 asked.complete(Unit)
                 release.await()
+                val file = phone.box.file
+                if (phone.store.latestSync?.status == "connecting" && file.read(SyncFile.HISTORY) is RecordResult.Record &&
+                    file.read(SyncFile.FIRST_CONNECT) == RecordResult.Absent
+                ) joined = true
                 null
             }
             phone.signIn()
@@ -1291,6 +1297,7 @@ class DropboxStoreTest {
             assertTrue(before == phone.text)
             release.complete(Unit)
             phone.status("synced")
+            assertTrue(joined)
             assertEquals(expected, units(remote.record!!))
             assertTrue(phone.store.confirm(draft) is SaveResult.Refused)
             assertTrue(phone.store.opened().session != null)
