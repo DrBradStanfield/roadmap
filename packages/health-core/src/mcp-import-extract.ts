@@ -236,7 +236,7 @@ export function prepareImport(
       };
       const printed = (value: { printedName?: string }) => (value.printedName ? { printedName: oneLine(value.printedName).slice(0, MAX_NAME_LENGTH) } : null);
       // On the folder route, a row's own day marks a previous-results column.
-      const previousColumn = (value: { recordedAt?: string }) => bundle.route !== 'assistant' && !!value.recordedAt;
+      const previousColumn = (value: { recordedAt?: string | undefined }) => bundle.route !== 'assistant' && !!value.recordedAt;
       // Judge blood pressure halves together per report, never in isolation.
       const offerCore = (
         metric: MetricType, own: string, reported: { value: number; unit?: string }, label: string,

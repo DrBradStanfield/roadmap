@@ -65,7 +65,7 @@ struct MetricDetailView: View {
                     } else {
                         Text(MetricRead.couldNotRead(row.label, stillInRecord: failure == .stillInRecord)).foregroundStyle(.secondary)
                     }
-                    Button("Try again", systemImage: "arrow.clockwise") { Task { await readChart() } }
+                    Button(phoneWords.common.retry, systemImage: "arrow.clockwise") { Task { await readChart() } }
                 }
             case .problem(let problem):
                 Section {
@@ -75,7 +75,7 @@ struct MetricDetailView: View {
                 EmptyView()
             }
             if let egfr = Self.egfrShown(on: row, in: store.myData) {
-                Section { MyDataView.egfrValueRow(egfr) }
+                Section { DrawnTopic.Value(egfr: egfr, opens: row).row(nil) }
             }
             if let other = Self.otherEgfr(row, in: store.myData) {
                 Section {

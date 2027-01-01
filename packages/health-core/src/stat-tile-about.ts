@@ -13,8 +13,8 @@ export interface StatTile {
   value: string;
   unit: string;
   // Absent for a known minor or BMI 25-29.9 with no waist.
-  status?: StatTileStatus;
-  evidence?: SuggestionEvidence;
+  status?: StatTileStatus | undefined;
+  evidence?: SuggestionEvidence | undefined;
   about: string;
 }
 

@@ -60,9 +60,9 @@ struct BloodPressureSheet: View {
             .navigationTitle(correcting.map { phoneWords.entry.correct.filled(["day": DayText.short($0.day)]) } ?? "Blood pressure")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(phoneWords.entry.save) { save(.tapped, replace: correcting != nil, seen: correcting?.pairIds ?? []) }.disabled(pair == nil || state.busy)
+                    Button(phoneWords.common.save) { save(.tapped, replace: correcting != nil, seen: correcting?.pairIds ?? []) }.disabled(pair == nil || state.busy)
                 }
             }
             .confirmationDialog("This day already has a blood pressure", isPresented: Binding(get: { state.held != nil }, set: { if !$0 { SheetSave.send(&state, .declined) } }), titleVisibility: .visible, presenting: state.held) { held in

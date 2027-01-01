@@ -11,7 +11,7 @@ export interface ExtractedValue {
   displayUnit: string;
   displaySystem: UnitSystem;
   confidence: 'high' | 'medium' | 'low';
-  question?: string;
+  question?: string | undefined;
   printedName?: string;
   // This value's own day when it differs from the file's, or `UNDATED_PREVIOUS`.
   recordedAt?: string;
@@ -98,13 +98,13 @@ export interface AdditionalLabValue {
   name: string;
   value: number;
   unit: string;
-  referenceLow?: number | null;
-  referenceHigh?: number | null;
-  printedName?: string;
-  recordedAt?: string;
-  printedMonth?: string;
+  referenceLow?: number | null | undefined;
+  referenceHigh?: number | null | undefined;
+  printedName?: string | undefined;
+  recordedAt?: string | undefined;
+  printedMonth?: string | undefined;
   // `value` is the printed bound.
-  comparator?: Comparator;
+  comparator?: Comparator | undefined;
   // Keep the model's flag when the row is offered as a core value.
   confidence?: ExtractedValue['confidence'];
   question?: string;

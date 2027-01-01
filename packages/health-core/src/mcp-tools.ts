@@ -280,7 +280,7 @@ function parseArgs<N extends ToolName>(name: N, args: unknown): { ok: true; data
 export function callTool(
   name: ToolName,
   args: unknown,
-  context: EditContext & { file: RoadmapFile | undefined; dryRun?: boolean; canFile?: boolean },
+  context: EditContext & { file: RoadmapFile | undefined; dryRun?: boolean | undefined; canFile?: boolean },
 ): ToolOutcome {
   const parsed = parseArgs(name, args);
   if (!parsed.ok) return { status: 'invalid-args', text: parsed.text };

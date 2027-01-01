@@ -152,7 +152,7 @@ struct OnboardingView: View {
                         LabelValue.layout(typeSize).callAsFunction {
                             Text(line.text).font(.title3).accessibilityLabel(line.spoken)
                             Spacer(minLength: 0)
-                            Button("Edit") { send(.moved(.init(step: line.step, fromSummary: true))) }
+                            Button(phoneWords.common.edit) { send(.moved(.init(step: line.step, fromSummary: true))) }
                                 .accessibilityLabel("Edit \(line.step.name)")
                                 .accessibilityIdentifier("onboarding.edit.\(line.step)")
                         }
@@ -173,7 +173,7 @@ struct OnboardingView: View {
         let names = Self.unitNames[step]!
         return layout {
             HStack(spacing: 8) { fields() }
-            Picker(phoneWords.questions.units, selection: Binding(get: { answer(step).us }, set: { chooseUnits(us: $0, on: step) })) {
+            Picker(phoneWords.common.units, selection: Binding(get: { answer(step).us }, set: { chooseUnits(us: $0, on: step) })) {
                 Text(names.metric).tag(false)
                 Text(names.us).tag(true)
             }

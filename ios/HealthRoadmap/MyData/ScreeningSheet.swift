@@ -65,7 +65,7 @@ struct ScreeningSheet: View {
                     }
                     questions(followup, of: screening, data: data)
                     Button { route = .edit(current) } label: {
-                        Label(phoneWords.screening.edit, systemImage: "pencil").frame(minHeight: 34, alignment: .leading)
+                        Label(phoneWords.common.edit, systemImage: "pencil").frame(minHeight: 34, alignment: .leading)
                     }
                 }
             }

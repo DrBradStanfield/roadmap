@@ -11,7 +11,7 @@ import type { UploadReview } from './upload-review';
 import { fitReview, readyFit, letterStart, screeningBox, type ScreeningBox, type ScreeningPerson } from './upload-screening';
 
 export interface UploadSavePlan {
-  fits?: Array<{ fileId: string; title: string; printed?: string; screening?: ScreeningBox; line?: string }>;
+  fits?: Array<{ fileId: string; title: string; printed?: string; screening?: ScreeningBox; line?: string | undefined }>;
   /** Lab rows in Save's order. */
   labRows: Array<{ fileId: string; rows: BulkRow[] }>;
   /** Save writes the screening key and date only when the box is ticked and dated. */

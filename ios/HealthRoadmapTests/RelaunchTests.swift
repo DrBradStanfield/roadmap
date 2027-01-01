@@ -445,7 +445,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(launch.relaunch())
         let landed = await landed(launch)
         let new = try XCTUnwrap(landed)
-        XCTAssertEqual([new.words.chat.chat, new.words.entry.save], ["Ask", "Save"])
+        XCTAssertEqual([new.words.chat.chat, new.words.common.save], ["Ask", "Save"])
         await until("the new tab") { ResolvedWordsTests.tabs(window).contains("Ask") }
         XCTAssertFalse(ResolvedWordsTests.tabs(window).contains("Chat"))
     }
@@ -618,30 +618,42 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         await until("the top again") { old.facts.ready(for: .app) }
     }
 
-    /// A cover makes every screen say again what it holds, and Chat is not on screen to say it.
-    func testAnUnsentQuestionOutlastsACover_US25_AC92() async throws {
+    private func all<T: UIView>(_ type: T.Type, in view: UIView) -> [T] { [view as? T].compactMap(\.self) + view.subviews.flatMap { all(type, in: $0) } }
+
+    /// Opens a tab of the app's own bar, as a tap does.
+    private func select(_ tab: Int, in window: UIWindow) throws {
+        let bar = try XCTUnwrap(all(UITabBar.self, in: window).first)
+        let tabs = try XCTUnwrap(bar.delegate as? UITabBarController)
+        tabs.selectedIndex = tab
+        tabs.delegate?.tabBarController?(tabs, didSelect: try XCTUnwrap(tabs.viewControllers?[tab]))
+    }
+
+    /// Before the screen is made: Chat reads the consent once.
+    private func agreeToChat() {
         let consented = AIConsent.chat.given
         AIConsent.chat.give()
         addTeardownBlock { if !consented { await AIConsent.chat.withdraw() } }
+    }
+
+    private func openChat(in window: UIWindow) async throws {
+        try select(1, in: window)
+        await until("Chat") { !all(UITextView.self, in: window).isEmpty }
+    }
+
+    /// A cover makes every screen say again what it holds, and Chat is not on screen to say it.
+    func testAnUnsentQuestionOutlastsACover_US25_AC92() async throws {
         let old = try await parts()
         await XCTAssertSaved(await old.store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
         let launch = await launch(old)
+        agreeToChat()
         let window = try await screen(launch, CountingSDK())
         defer { window.isHidden = true }
 
-        func all<T: UIView>(_ type: T.Type, in view: UIView) -> [T] { [view as? T].compactMap(\.self) + view.subviews.flatMap { all(type, in: $0) } }
-        func select(_ tab: Int) throws {
-            let bar = try XCTUnwrap(all(UITabBar.self, in: window).first)
-            let tabs = try XCTUnwrap(bar.delegate as? UITabBarController)
-            tabs.selectedIndex = tab
-            tabs.delegate?.tabBarController?(tabs, didSelect: try XCTUnwrap(tabs.viewControllers?[tab]))
-        }
-        try select(1)
-        await until("Chat") { !all(UITextView.self, in: window).isEmpty }
+        try await openChat(in: window)
         all(UITextView.self, in: window).first?.insertText("What is ApoB?")
         await until("a draft") { !old.facts.chatDone }
         all(UITextView.self, in: window).first?.resignFirstResponder()
-        try select(0)
+        try select(0, in: window)
         await until("My health") { old.facts.onMyHealth }
 
         let cover = UIViewController()
@@ -959,9 +971,13 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         (engine, store, sync) = (first?.engine, first?.store, first?.sync)
         let launch = Launch(deliveries: deliveries, inFront: { true }) { defer { first = nil }; return first! }
         await until("built") { if case .ready = launch.state { true } else { false } }
-        // On screen: the views' own closures must not hold the old parts.
+        agreeToChat()
+        // On screen, with Chat opened once: the views' own closures must not hold the old parts.
         let window = try await screen(launch, CountingSDK())
         defer { window.isHidden = true }
+        try await openChat(in: window)
+        try select(0, in: window)
+        await until("My health again") { if case .ready(let parts) = launch.state { parts.facts.ready } else { false } }
         try stage()
         XCTAssertTrue(launch.relaunch())
         await until("relaunched") { !launch.state.relaunching }

@@ -55,7 +55,7 @@ struct AddBloodTestSheet: View {
             .task(id: typed) { await find() }
             .navigationTitle(phoneWords.bloodTest.addTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() } } }
         }
     }
 

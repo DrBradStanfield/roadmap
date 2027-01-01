@@ -2617,8 +2617,9 @@ My data and My plan became one tab, My health, beside Chat (seven prototype roun
 puts each in a topic's cards or on a row (a medicine question by key, a screening group by
 id), an urgent one in both. `HealthPage` reads it once per draw (`RecordStore.draws`: an edit,
 and also a redraw at foreground, midnight or a storefront switch, which moves no `revision`;
-review round 2), with the two series below, and `MyDataView` only maps the page to views, so a test on the page is a test on what
-is drawn (each suggestion exactly once; an urgent one in its card and on its row). An unknown
+review round 2), with the two series below, and turns it into `[DrawnTopic]`, every topic's parts in order, which `MyDataView`
+only maps to views (US-73 AC32). `HealthLayout.drawn` makes the same value from the engine's layout, which nothing draws yet. `HealthPage.drawn` reads the
+suggestions back out of that value, so a test on it is a test on what the view is given (each suggestion exactly once; an urgent one in its card and on its row). An unknown
 topic goes under Other, and with no layout every card does, so nothing is dropped. An urgent
 card leads its section and the red banner scrolls to it. The waist-to-height row reads
 `historyJson`'s `whtr` series with metric `whtr-summary` for the newest two rows and the trend (US-25 AC61). Older engines ignore the metric and return all rows. The eGFR row is the plan's current eGFR (its tile, on the day and
@@ -2876,8 +2877,8 @@ app" (Brad 2026-11-23). Pinned by
 What changed and where it is decided:
 - **Plain values say more.** The blood pressure card shows and says the reading before it, as the rows do
   (`CardValue.previous`). The page a calculated eGFR's row opens (creatinine's) shows the eGFR, plain: health-core names
-  that page (`phonePlanRows` `egfrOnPage`, an optional field), and the page draws `MyDataView.egfrValueRow`, the row My
-  health draws. An engine without the field shows no eGFR there; Swift keeps no rule.
+  that page (`phonePlanRows` `egfrOnPage`, an optional field), and the page draws the row My health draws
+  (`DrawnTopic.Value(egfr:opens:)`). An engine without the field shows no eGFR there; Swift keeps no rule.
 - **One reading, no empty chart.** A value page with one reading day shows the headline and "A trend shows once there is
   another value." ("reading" on blood pressure's page, glossary G18; `MetricDetailView.drawsChart`, `oneReading`); the
   chart and range picker need two days.

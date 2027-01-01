@@ -17,6 +17,7 @@ struct MedicationsSection: View {
 }
 
 struct MedicineRowView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let row: MyData.MedicineRow
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -25,7 +26,7 @@ struct MedicineRowView: View {
             LabelValue.layout(typeSize).callAsFunction {
                 Text(row.label)
                 Spacer(minLength: 0)
-                Text(row.summary ?? "Add")
+                Text(row.summary ?? phoneWords.common.add)
                     .foregroundStyle(row.summary == nil ? Color.accentColor : .secondary)
                     .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             }
@@ -147,8 +148,8 @@ struct MedicineSheet: View {
             .navigationTitle(row.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.entry.save, action: submit).disabled(state.busy || answer == nil && !unchanged) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.save, action: submit).disabled(state.busy || answer == nil && !unchanged) }
             }
             .onAppear(perform: start)
             .onChange(of: status) { SheetSave.send(&state, .wordsStale) }
@@ -297,7 +298,7 @@ private struct DoseChips: View {
         FlowChips(spacing: 8) {
             ForEach(doses, id: \.self) { mg in chip("\(SupplementSheet.doseText(mg)) mg", .listed(mg)) }
             if typedDose { chip(phoneWords.medicine.other, .typed) }
-            chip(phoneWords.medicine.notSure, .notSure)
+            chip(phoneWords.common.notSure, .notSure)
         }
         .padding(.vertical, 4)
     }
