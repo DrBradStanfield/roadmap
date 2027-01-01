@@ -215,7 +215,10 @@ final class Launch {
             defer { hold.end() }
             guard let parts = try? await task.value else { return }
             send(.built(parts))
-            guard parts.engine === old.engine else { return changes += 1 }
+            guard parts.engine === old.engine else {
+                old.open.forget()
+                return changes += 1
+            }
             putBacks += 1
             // An engine that was to blame is marked bad, so it is not the newer one any more.
             if updater.newer(than: old.version) != nil { ask(left ? .checked(staged: false) : .gaveUp) }

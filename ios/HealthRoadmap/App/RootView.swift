@@ -81,7 +81,7 @@ struct RootView: View {
         // VoiceOver reads and scrolls without a touch the window sees.
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.elementFocusedNotification)) { _ in open.touched() }
         .onDisappear {
-            open.forget()
+            open.hide()
             tour.forget()
         }
         .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed); recordChanged() }) {
