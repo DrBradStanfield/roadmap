@@ -167,7 +167,7 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
   const realMonth = (m?: string | null): m is string => !!m && /^\d{4}-\d{2}$/.test(m) && isCalendarDay(`${m}-01`);
   const reportMonth = reportDay && isCalendarDay(reportDay) ? reportDay.slice(0, 7) : realMonth(reportDay) ? reportDay : null;
   const printedMonth = (m?: string) => realMonth(m) && !(reportMonth && m > reportMonth) ? m : undefined;
-  const ownDay = <T extends { recordedAt?: string; printedMonth?: string }>(row: T): T[] => {
+  const ownDay = <T extends { recordedAt?: string | undefined; printedMonth?: string | undefined }>(row: T): T[] => {
     const v = { ...row, printedMonth: row.recordedAt === UNDATED_PREVIOUS ? printedMonth(row.printedMonth) : undefined };
     return !v.recordedAt ? [v]
       : v.recordedAt === UNDATED_PREVIOUS ? (mode === 'full' ? [v] : [])
@@ -180,7 +180,7 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
   // The connector infers blank or unknown units unless they indicate urine or a ratio.
   const creatinineUnitRefused = (v: { value: number; unit: string }) =>
     !readPrintedUnit('creatinine', v.value, v.unit) && !(mode === 'metadata' && !isUrineOrRatioUnit(v.unit));
-  const refusesCreatinine = (v: { value: number; unit: string; recordedAt?: string; printedMonth?: string }) => {
+  const refusesCreatinine = (v: { value: number; unit: string; recordedAt?: string | undefined; printedMonth?: string | undefined }) => {
     if (!creatinineUnitRefused(v)) return false;
     refusedValues.push({
       metric: 'creatinine', value: v.value, unit: v.unit, reason: creatinineRefusal(v.unit),
@@ -194,7 +194,7 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
       ? { ...v, value: Math.round(v.value * 1e6) / 1e3, unit: 'µmol/L' } : v;
   // Keep the name that specifies urine or saliva. Never file urine as serum creatinine.
   // A printed "Cr" may mean chromium and must never override the model.
-  const printedOf = (v: { printedName?: string }) => (mode === 'full' ? v.printedName : undefined);
+  const printedOf = (v: { printedName?: string | undefined }) => (mode === 'full' ? v.printedName : undefined);
   const saysSpecimen = (name: string) => URINE_MARKER.test(foldName(name)) || SALIVA_MARKER.test(foldName(name));
   const intoCreatinine = (name: string) => resolveCoreMetricName(name) === 'creatinine';
   const printedSerum = (printed?: string) => !!printed && foldName(printed) !== 'cr' && intoCreatinine(printed) && !saysSpecimen(printed);
