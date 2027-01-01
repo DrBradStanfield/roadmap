@@ -61,7 +61,7 @@ internal class UploadEntry(
     fun ready(sync: CloudStep.Status?) = store.syncPage == null || (sync != null && sync.status != "connecting")
 
     fun open() {
-        if (door != Door.Outside || !ready(store.latestSync)) return
+        if (door != Door.Outside || !ready(store.latestSync?.answer)) return
         seen = store.open?.seen ?: return
         generation = store.eraser.generation.value
         if (!valid()) return
