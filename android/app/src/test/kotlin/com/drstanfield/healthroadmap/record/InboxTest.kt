@@ -1,7 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
 import com.drstanfield.healthroadmap.engine.InboxScope
-import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -20,8 +19,23 @@ class InboxTest {
         assertFalse(start.matches(start, seen(erase = "after")))
     }
 
-    @Test fun swapWaitsForInbox() {
-        assertTrue(SwapFacts().quiet())
-        assertFalse(SwapFacts(inbox = true).quiet())
+    @Test fun oneAnswerUntilTheCommandEnds() {
+        for (before in listOf(InboxQuestion.Free, InboxQuestion.Claimed)) {
+            for (agree in listOf(true, false)) {
+                val waiting = transition(before, InboxQuestionEvent.Answer(agree))
+                assertTrue(waiting is InboxQuestion.Answering)
+                assertSame(waiting, transition(waiting, InboxQuestionEvent.Claim))
+                assertSame(if (agree) InboxQuestion.Free else before, transition(waiting, InboxQuestionEvent.Done))
+            }
+        }
+        assertSame(InboxQuestion.Claimed, transition(InboxQuestion.Free, InboxQuestionEvent.Claim))
+    }
+
+    @Test fun onlyANewReviewNeedsAQuietScreen() {
+        for (quiet in listOf(true, false)) {
+            assertEquals(if (quiet) ReviewPresentation.Shown else ReviewPresentation.Closed, transition(ReviewPresentation.Prepared, quiet))
+            assertSame(ReviewPresentation.Shown, transition(ReviewPresentation.Shown, quiet))
+            assertSame(ReviewPresentation.Closed, transition(ReviewPresentation.Closed, quiet))
+        }
     }
 }

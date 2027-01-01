@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.InboxConsent
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.record.Inbox
+import com.drstanfield.healthroadmap.record.InboxQuestion
+import com.drstanfield.healthroadmap.record.ReviewPresentation
 import com.drstanfield.healthroadmap.upload.*
 
 internal val LocalInbox = staticCompositionLocalOf<UploadEntry?> { null }
@@ -53,17 +55,30 @@ internal fun InboxSheets(entry: UploadEntry, quiet: Boolean, settings: Boolean) 
     val inbox = entry.inbox ?: return
     val view = inbox.view
     val review = inbox.review
-    val still = quiet && review == null && LocalWindowInfo.current.isWindowFocused && !WindowInsets.isImeVisible
+    val clear = quiet && entry.door == Door.Outside && LocalWindowInfo.current.isWindowFocused && !WindowInsets.isImeVisible
+    val still = clear && review == null
+    val answering = inbox.question is InboxQuestion.Answering
     val consent = view?.consent?.takeIf { view.ask && view.settings.checked != settings }
-    LaunchedEffect(still, view, inbox.busy, consent) {
+    LaunchedEffect(still, view, inbox.busy, consent, answering) {
         if (view == null || still) entry.inboxLine = view?.line
         if (consent == null) entry.question(false)
-        else if (still && !inbox.busy && (settings || inbox.claimQuestion())) entry.question(true)
+        else if (still && !answering && !inbox.busy && (settings || inbox.claimQuestion())) entry.question(true)
     }
-    if (review != null) key(review) { ReviewSheet(entry, inbox, review) }
-    else if (consent != null && entry.door == Door.Question) InboxCard(consent, inbox.busy) {
-        entry.question(false)
-        inbox.run(if (it) "enable" else "off")
+    if (review != null) key(review) {
+        when (review.presentation) {
+            ReviewPresentation.Prepared -> LaunchedEffect(review) {
+                review.present(clear && !settings)
+                if (review.presentation == ReviewPresentation.Closed) inbox.finish(review, Inbox.Ending.closed)
+            }
+            ReviewPresentation.Shown -> ReviewSheet(entry, inbox, review)
+            ReviewPresentation.Closed -> Unit
+        }
+    }
+    if (consent != null && entry.door == Door.Question) InboxCard(consent, inbox.busy) {
+        if (entry.door == Door.Question) {
+            inbox.run(if (it) "enable" else "off")
+            entry.question(false)
+        }
     }
 }
 
@@ -99,7 +114,7 @@ private fun ReviewSheet(entry: UploadEntry, inbox: Inbox, review: Inbox.Review) 
                         inbox.finish(review, Inbox.Ending.declined)
                     }
                 upload == Upload.NotConfirmed -> Text(SharedWords.NOT_CONFIRMED)
-                upload == Upload.Closed -> Text(entry.word("failure"))
+                upload == Upload.Closed -> Text(entry.reviewFailure)
                 else -> CircularProgressIndicator()
             }
         }

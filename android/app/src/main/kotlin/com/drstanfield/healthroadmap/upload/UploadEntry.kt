@@ -68,6 +68,7 @@ internal class UploadEntry(
     val topics = Json.parseToJsonElement(shared).jsonObject.getValue("uploadLabsPlacements").jsonArray.map { it.jsonPrimitive.content }
     private val line by lazy(connect)
     fun word(key: String) = line.uploadConsent.getValue(key).jsonPrimitive.content
+    val reviewFailure get() = line.tryAgainLater
     val words get() = line.uploadConsent
     var door by mutableStateOf<Door>(Door.Outside)
         private set
