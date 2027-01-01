@@ -1,17 +1,21 @@
-import { cappedBody } from './capped-body.server';
+import { readBody } from './capped-body.server';
+import { partsWithin } from './json-parts.server';
 import { webChatTurnLeft } from './rate-limiter';
 import { clientKey } from './ip-key.server';
 import { MAX_MESSAGE_LENGTH } from './chat.server';
 import { validConversationId } from './chat-turn-io.server';
 
+// A record of 2 MB has about this many brackets and commas.
+const MAX_PARTS = 100_000;
+
 // Runs before auth.
 export async function readChatBody(request: Request, app: boolean): Promise<Response | { body: ReturnType<typeof JSON.parse> }> {
-  const text = await cappedBody(request, 2 * 1024 * 1024);
-  if (text === null) return Response.json({ success: false, error: 'Request too large' }, { status: 413 });
+  const sent = await readBody(request, 2 * 1024 * 1024);
+  if (!Buffer.isBuffer(sent) || !partsWithin(sent, MAX_PARTS)) return Response.json({ success: false, error: 'Request too large' }, { status: 413 });
   // Node's SyntaxError message quotes the offending text, so it must not reach the outer capture.
   let body;
   try {
-    body = JSON.parse(text);
+    body = JSON.parse(sent.toString('utf8'));
   } catch {
     return Response.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
   }
