@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.record
 
 import android.content.Context
+import com.drstanfield.healthroadmap.exports
 import com.drstanfield.healthroadmap.record.RecordResult.Absent
 import com.drstanfield.healthroadmap.record.RecordResult.Damaged
 import com.drstanfield.healthroadmap.record.RecordResult.DidNotLoad
@@ -51,6 +52,7 @@ internal enum class SyncFile(val fileName: String) {
     ACCOUNT("sync-account"),
     HISTORY("sync-history"),
     PIN("sync-pin"),
+    COUNTED("sync-counted"),
 
     /** The provider's id until its first open lands. */
     FIRST_CONNECT("sync-first-connect"),
@@ -69,8 +71,10 @@ private val saving = Any()
 private val deviceIdShape = Regex("android-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 /** The person's record and this phone's id. Every call waits on the disk, so none belongs on the main thread. */
-class RecordFile internal constructor(private val folder: File, private val disk: Disk = PhoneDisk) {
-    constructor(context: Context) : this(File(context.noBackupFilesDir, "Record"))
+class RecordFile internal constructor(private val folder: File, private val disk: Disk = PhoneDisk, private val exports: File? = null) {
+    constructor(context: Context) : this(File(context.noBackupFilesDir, "Record"), exports = context.exports)
+
+    internal fun clearExports() = exports?.deleteRecursively() != false
 
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
@@ -82,7 +86,10 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     internal fun chatOnDisk() = read(chat)
 
+    internal fun clearHistory(text: String?) = if (text == null) drop(chat) else keep(chat, text)
+
     internal fun history(): String? {
+        check(!checking())
         check(read(pending) == Absent)
         return when (val stored = chatOnDisk()) {
             Absent -> null
@@ -143,12 +150,21 @@ class RecordFile internal constructor(private val folder: File, private val disk
             put(pending, Json.encodeToString(Pending.serializer(), next)) == Saved
         }
 
-    internal fun finishChatErase(): Boolean = synchronized(saving) {
+    internal fun holdsErase(text: String): Boolean = runCatching {
+        stamp((read() as Record).text).includes(stamp(text))
+    }.getOrDefault(false)
+
+    internal fun eraseHistory(text: String, tombstones: String?): Boolean {
+        val mark = Pending("", stamp(text), tombstones)
+        return keep(pending, Json.encodeToString(Pending.serializer(), mark)) && finishChatErase(text)
+    }
+
+    internal fun finishChatErase(shown: String? = null): Boolean = synchronized(saving) {
         runCatching {
             disk.lock(lockFile()).use {
                 val text = disk.read(pending)?.decodeToString(throwOnInvalidSequence = true) ?: return true
                 val mark = Json.decodeFromString<Pending>(text)
-                if (mark.applies(checkNotNull(disk.read(record)))) {
+                if (mark.applies(shown?.encodeToByteArray() ?: checkNotNull(disk.read(record)))) {
                     val next = mark.tombstones
                     if (next == null) {
                         if (chatOnDisk() != Absent) disk.remove(chat)

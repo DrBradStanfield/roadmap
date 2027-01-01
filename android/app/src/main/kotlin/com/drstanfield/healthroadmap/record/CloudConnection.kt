@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudFlushAnswer
 import com.drstanfield.healthroadmap.bridge.CloudReason
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
@@ -38,7 +39,7 @@ internal class CloudConnection(
     private val box: Dropbox,
     private val scope: CoroutineScope,
     private val enqueue: (suspend () -> Unit) -> Unit,
-    private val show: suspend (String) -> Unit,
+    private val show: suspend (CloudRecordView, ChatStep) -> Cleanup,
     private val phone: suspend () -> Unit,
 ) : CloudPort {
     private val files = box.files
@@ -56,7 +57,7 @@ internal class CloudConnection(
 
     override suspend fun accessToken(provider: String, force: Boolean): TokenAnswer {
         val link = files.link() as? Link.Connected
-        if (provider != DropboxWeb.ID || link == null || link.provider != provider || link.account == null) return TokenAnswer.Failed(TokenCause.SIGN_IN)
+        if (provider != DropboxWeb.ID || link == null || link.provider != provider || link.account == null || !files.ownsErase(link)) return TokenAnswer.Failed(TokenCause.SIGN_IN)
         return box.tokens.accessToken(force)
     }
 
@@ -89,7 +90,7 @@ internal class CloudConnection(
         if (link == Link.DidNotLoad) return false
         if (link == Link.None) files.clearLeftovers()
         val saved = link as? Link.Connected
-        if (saved != null && (saved.provider != DropboxWeb.ID || saved.account == null)) return false
+        if (saved != null && (saved.provider != DropboxWeb.ID || saved.account == null || !files.ownsErase(saved))) return false
         send("launched") {
             put("provider", saved?.provider)
             put("firstConnect", saved?.firstConnect == true)
@@ -114,6 +115,40 @@ internal class CloudConnection(
             put("otherAccount", other)
         }
         if (box.signIn.state.value === done) box.signIn.leave()
+    }
+
+    suspend fun erase(before: OpenRecord): EraseOutcome {
+        val current = session ?: return CloudErase.Unreachable
+        val file = box.file
+        if (!box.signIn.leave() || before.session != current || files.link() !is Link.Connected ||
+            file.watch() !is EraseWatch.Counted || !file.look(EraseLook.Begin)) return EraseOutcome.NotSaved
+        val history = (file.chatOnDisk() as? RecordResult.Record)?.text
+        val result = engine.cloudErase(history)
+        val outcome = result?.let { finishErase(it) } ?: CloudErase.Unknown
+        send("eraseEnded") {
+            put("session", current)
+            put("at", System.currentTimeMillis())
+            put("outcome", buildJsonObject {
+                if (result?.success == true) put("kind", "done") else {
+                    put("kind", "failed")
+                    put("problem", problem(null))
+                }
+            })
+        }
+        return outcome
+    }
+
+    private suspend fun finishErase(result: CloudEraseAnswer): CloudErase {
+        if (!result.erased) {
+            box.file.look(EraseLook.Refused)
+            return result.outcome(false)
+        }
+        val view = result.view ?: return CloudErase.Unknown
+        val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
+        if (!box.file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
+            return CloudErase.Landed("incomplete/erase", result.warning)
+        }
+        return result.outcome(cleanup == Cleanup.Done)
     }
 
     suspend fun prepareLocalChange(): Boolean = box.signIn.leave() && ::connection.isInitialized && connection.provider == null && files.link() == Link.None
@@ -238,14 +273,14 @@ internal class CloudConnection(
             }
             Effect.Unkeep -> files.clearLeftovers()
             Effect.ShowPhone -> phone()
-            is Effect.ShowCloud -> show(Json.decodeFromJsonElement<CloudRecordView>(effect.view).record)
+            is Effect.ShowCloud -> show(Json.decodeFromJsonElement<CloudRecordView>(effect.view), ChatStep.Check)
             is Effect.Open -> open(effect)
             is Effect.CloseSession -> engine.cloudClose()
             is Effect.Refuse -> refusals.trySend(effect.message)
             is Effect.Remember -> box.file.keep(SyncFile.HISTORY, effect.provider)
             Effect.Cancel -> Unit
         }
-        if (view != null && next.session == view.session && next.effects.none { it is Effect.ShowCloud }) show(view.record)
+        if (view != null && next.session == view.session && next.effects.none { it is Effect.ShowCloud }) show(view, ChatStep.Check)
     }
 
     private suspend fun publishStatus() {

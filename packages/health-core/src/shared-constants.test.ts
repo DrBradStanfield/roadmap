@@ -392,6 +392,22 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
   const welcome = (prefix: string) => line('App/WelcomeView.swift', prefix);
   const problem = (prefix: string) => line('SyncProblem', prefix);
   const folder = line('CloudProvider', 'Dropbox ›');
+  const erase = (prefix: string) => line('MyData/EraseText.swift', prefix).replaceAll('\\n', '\n');
+  const website = {
+    erased: erase(' Any website chat history in \\(provider.label) is'),
+    unreadable: erase(" The website's chat history"),
+    unreachable: erase(' Your website conversations'),
+  };
+  const outcomes: Record<string, string> = {};
+  for (const chat of [true, false]) {
+    const done = chat ? erase('Your health record, chat') : erase('Your health record and reminders');
+    const local = chat ? erase(' Your chat history and reminders') : erase(' Your reminders are');
+    for (const [where, words] of Object.entries(website)) {
+      outcomes[`done/${chat}/${where}`] = done + words + erase(' Your other devices');
+      outcomes[`waiting/${chat}/${where}`] = erase('Your record is erased on this iPhone, but the') + local + words;
+      outcomes[`refused/${chat}/${where}`] = erase('Your record is erased on this iPhone, but \\(') + local + words;
+    }
+  }
   const words = {
     title: page('Sync'), existing: welcome('I already'), record: welcome('Your record'),
     choose: welcome('Choose the cloud'), opening: welcome('Opening your'), retry: welcome('Try again'),
@@ -410,6 +426,15 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     disconnect: page('Disconnect from').replace(/\?$/, ''), question: page('Disconnect from'),
     stays: page('Your record stays'), yes: page('Disconnect from').split(' ')[0], cancel: page('Cancel'),
     disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
+    deleteCloud: erase('This deletes your health') + erase(' It also erases your') +
+      erase('\\n\\nA value another') + erase('\\n\\nThis cannot reach').replace('\\(history)', erase(" \\($0.label)'s version").replace('\\($0.label)', provider)),
+    damagedCloud: erase("This app can't read"),
+    'unreachable/erase': erase('\\(provider.label) could not be reached'),
+    websiteDeleted: erase(' Any website chat history in \\(provider.label) was'),
+    emailReminder: 'To stop email reminders, use the unsubscribe link in the email.',
+    'incomplete/erase': 'The erase started, but the app could not confirm every copy. Sync with Dropbox and check again.',
+    'unknown/erase': 'The app could not confirm what was deleted. Sync with Dropbox and try again.',
+    ...outcomes,
     last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
   };
   expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);

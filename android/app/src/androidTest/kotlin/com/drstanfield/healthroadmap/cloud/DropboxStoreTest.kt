@@ -2,6 +2,9 @@ package com.drstanfield.healthroadmap.cloud
 
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.chat.ChatReply
+import com.drstanfield.healthroadmap.chat.Question
+import com.drstanfield.healthroadmap.chat.StoredChats
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
@@ -11,19 +14,23 @@ import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.waitUntil
+import com.drstanfield.healthroadmap.record.CloudErase
 import com.drstanfield.healthroadmap.record.CountingDisk
 import com.drstanfield.healthroadmap.record.Disconnect
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseEvent
 import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.Link
+import com.drstanfield.healthroadmap.record.OnFile
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordResult
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.SyncFile
+import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.record.seenIt
 import com.drstanfield.healthroadmap.record.units
 import com.drstanfield.healthroadmap.reminders.Delivery
 import com.drstanfield.healthroadmap.reminders.Permission
@@ -54,7 +61,8 @@ class DropboxStoreTest {
         private val alias = "DropboxStoreTest-${phones.size}"
         private val stage = SignInStage(alias)
         val disk = CountingDisk()
-        private val file = RecordFile(stage.folder, disk)
+        val exports = java.io.File(stage.folder.parentFile, "exports")
+        private val file = RecordFile(stage.folder, disk, exports)
         private val http = HttpSender { if (it.url.endsWith("/oauth2/token")) stage.send(it) else remote.send(it) }
         lateinit var host: EngineHost
         lateinit var box: Dropbox
@@ -312,7 +320,7 @@ class DropboxStoreTest {
             asked.await()
             val expected = phone.switch()
             val before = phone.text
-            phone.erase(EraseOutcome.NotSaved)
+            phone.erase(CloudErase.Unreachable)
             assertTrue(before == phone.text)
             release.complete(Unit)
             phone.status("synced")
@@ -320,8 +328,8 @@ class DropboxStoreTest {
             assertTrue(phone.store.confirm(draft) is SaveResult.Refused)
             assertTrue(phone.store.opened().session != null)
             assertEquals(DROPBOX, (phone.box.file.read(SyncFile.HISTORY) as RecordResult.Record).text)
-            phone.erase(EraseOutcome.NotSaved)
-            assertEquals(expected, units(phone.text))
+            assertTrue(phone.delete().startsWith("done/"))
+            assertEquals(1L, OnFile(phone.text).epoch)
         }
     }
 
@@ -471,5 +479,118 @@ class DropboxStoreTest {
         first.refused()
         assertEquals(ACCOUNT, (first.box.files.link() as Link.Connected).account)
         assertTrue(kept == remote.record)
+    }
+
+    private suspend fun Phone.delete(): String {
+        val result = (store.erases() as Erase.Finished).outcome as CloudErase
+        store.seenIt()
+        return result.words { it }
+    }
+
+    private suspend fun Phone.prepare() {
+        connect()
+        val book = StoredChats(store)
+        assertTrue(book.record(0, Question("question"), ChatReply.Done("answer", false, null), ""))
+        val epoch = store.opened().seen.epoch
+        store.remind(ReminderEvent.TappedOn(1))
+        store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        assertTrue(box.file.reminders() != null)
+        assertTrue(box.file.keepUnitChoices("""{"test":"choice"}"""))
+        assertTrue(exports.mkdirs())
+        java.io.File(exports, "copy").writeText("copy")
+        alarms.clear()
+    }
+
+    private suspend fun Phone.cleared() {
+        assertTrue(StoredChats(store).list(store.eraser.generation.value)!!.isEmpty())
+        assertEquals(null, box.file.reminders())
+        assertTrue("cancel" in alarms)
+        assertTrue(store.firstRunUnderWay())
+        assertEquals("{}", box.file.unitChoices())
+        assertFalse(exports.exists())
+        assertEquals(1L, store.opened().seen.epoch)
+    }
+
+    @Test fun deleteClearsBothPhonesAndOneThatWasClosed() = runBlocking {
+        withTimeout(90_000) {
+            val first = Phone().apply { prepare() }
+            val second = Phone().apply { prepare() }
+            val closed = Phone().apply { prepare(); host.call(EngineDoor.CLOUD_CLOSE, listOf(false)) }
+            val draft = second.store.opened().seen
+            assertEquals("done/true/erased", first.delete())
+            first.cleared()
+            assertEquals(1L, OnFile(remote.record!!).epoch)
+            assertEquals(OnFile(first.text).erasedAt, OnFile(remote.record!!).erasedAt)
+            second.store.syncNow()
+            second.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == 1L }
+            second.cleared()
+            assertTrue(second.store.confirm(draft) is SaveResult.Refused)
+            assertFalse(StoredChats(second.store).record(0, Question("late"), ChatReply.Done("answer", false, null), ""))
+            closed.launch()
+            closed.status("synced")
+            closed.cleared()
+        }
+    }
+
+    @Test fun anUnreadableCloudLeavesEveryCopyAlone() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        val before = phone.text
+        val cloud = remote.record
+        remote.before = { HttpReply.Unreached(-1009) }
+        assertEquals("unreachable/erase", phone.delete())
+        assertTrue(before == phone.text && cloud == remote.record)
+        assertTrue(phone.box.file.reminders() != null)
+        assertEquals(1, StoredChats(phone.store).list(phone.store.eraser.generation.value)!!.size)
+    }
+
+    @Test fun aRefusedOrUnconfirmedUploadIsOwedOnlyToThisAccount() = runBlocking {
+        for (refused in listOf(true, false)) {
+            remote.files.clear()
+            val phone = Phone().apply { prepare() }
+            remote.before = {
+                if (!it.url.endsWith("/upload")) null
+                else if (refused) said(409, """{"error_summary":"path/insufficient_space/"}""")
+                else HttpReply.Unreached(-1009)
+            }
+            assertTrue(phone.delete().startsWith(if (refused) "refused/" else "waiting/"))
+            phone.cleared()
+            assertTrue(phone.box.files.pendingErase(null, null).isNotEmpty())
+            assertEquals(0L, OnFile(remote.record!!).epoch)
+            phone.signIn(GRANT.replace(ACCOUNT, "other"))
+            phone.refused()
+            assertEquals(ACCOUNT, (phone.box.files.link() as Link.Connected).account)
+            remote.before = { null }
+            phone.launch()
+            phone.status("synced")
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            assertEquals(1L, OnFile(remote.record!!).epoch)
+            assertEquals("", phone.box.files.pendingErase(null, null))
+            phone.host.call(EngineDoor.CLOUD_CLOSE, listOf(false))
+        }
+    }
+
+    @Test fun failedChatWriteWaitsForRestartAndUnreadableWebsiteChatIsNamed() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        remote.files["/chat-history.json"] = FakeDropbox.Kept("broken", "{".encodeToByteArray())
+        phone.disk.chatFails = true
+        assertEquals("done/false/unreadable", phone.delete())
+        assertEquals(null, StoredChats(phone.store).list(phone.store.eraser.generation.value))
+        phone.disk.chatFails = false
+        phone.launch()
+        phone.status("synced")
+        phone.cleared()
+    }
+
+    @Test fun noRoomOnEitherSideNamesTheChatThatWent() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        phone.disk.isFull = true
+        remote.before = {
+            if (it.url.endsWith("/upload") && it.headers.values.any { value -> "health-roadmap.json" in value })
+                said(409, """{"error_summary":"path/insufficient_space/"}""") else null
+        }
+        assertTrue(phone.delete().endsWith("websiteDeleted"))
+        assertEquals(0L, OnFile(phone.text).epoch)
+        assertEquals(0L, OnFile(remote.record!!).epoch)
+        assertTrue(phone.box.file.reminders() != null)
     }
 }

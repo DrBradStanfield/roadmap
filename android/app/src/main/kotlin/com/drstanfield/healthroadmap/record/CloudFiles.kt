@@ -104,6 +104,8 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         (result as? NotSaved)?.reason
     }
 
+    override fun keepChat(text: String) = file.clearHistory(text)
+
     override fun remove() {
         file.remove()
     }
@@ -141,6 +143,11 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
             write == null || expected != owed?.state.orEmpty() -> owed?.state.orEmpty()
             else -> write.also { keep(found.copy(erase = if (it.isEmpty()) null else Owed(link.provider, link.account, it))) }
         }
+    }
+
+    internal fun ownsErase(link: Link.Connected): Boolean = file.holding {
+        val owed = marker().erase
+        owed == null || (owed.account == link.account && owed.provider == link.provider)
     }
 
     fun link(): Link = file.holding {

@@ -11,6 +11,7 @@ import android.os.Messenger
 import android.os.Process
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.FakeDropbox
 import com.drstanfield.healthroadmap.cloud.DropboxSignIn
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
 import com.drstanfield.healthroadmap.cloud.DropboxWeb
@@ -31,6 +32,7 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.CLOUD_ERASE) cloudErase(place, StoppingDisk(message.what, counting = false), message.arg2 == 1)
         if (message.arg1 == StoppedSave.OFFLINE) offline(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
@@ -90,6 +92,26 @@ class StoppedSaveService : Service() {
         die()
     }
 
+    private fun cloudErase(place: StoppedSave, disk: StoppingDisk, offline: Boolean): Nothing = runBlocking {
+        val remote = place.remote()
+        val http = HttpSender { request ->
+            disk.request()
+            val reply = if (offline && request.url.endsWith("/upload")) HttpReply.Unreached(-1009) else remote.send(request)
+            reply.also {
+                place.cloud.writeText(checkNotNull(remote.record))
+                disk.request()
+            }
+        }
+        val box = Dropbox(RecordFile(place.folder, disk), http, "StoppedSave")
+        val store = RecordStore(box) { EngineHost.open(assets, it) }
+        store.syncStatus.first { it.status == "synced" }
+        disk.counting = true
+        store.eraser.send(EraseEvent.Asked)
+        val ended = store.eraser.state.first { it is Erase.Finished }
+        if (ended.recordDeleted) place.finished.writeText("deleted")
+        die()
+    }
+
     private fun offline(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
         val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave")
         val store = RecordStore(box) { EngineHost.open(assets, it) }
@@ -117,6 +139,10 @@ class StoppedSaveService : Service() {
 internal class StoppedSave(context: Context) {
     private val root = File(context.noBackupFilesDir, "StoppedSave")
     val folder = File(root, "Record")
+    val cloud = File(root, "cloud")
+    fun remote() = FakeDropbox().apply {
+        files["/health-roadmap.json"] = FakeDropbox.Kept("start", cloud.readBytes())
+    }
     val finished = File(root, "finished")
     val usedTwice = File(root, "used-twice")
 
@@ -132,6 +158,7 @@ internal class StoppedSave(context: Context) {
         const val SIGN_IN = 5
         const val OFFLINE = 6
         const val DISCONNECT = 7
+        const val CLOUD_ERASE = 8
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")
@@ -142,8 +169,12 @@ internal class StoppedSave(context: Context) {
 private class StoppingDisk(private val stopBefore: Int, @Volatile var counting: Boolean = true) : Disk {
     private var steps = 0
 
-    private fun <T> step(work: Disk.() -> T): T {
+    @Synchronized fun request() {
         if (counting && steps++ == stopBefore) die()
+    }
+
+    private fun <T> step(work: Disk.() -> T): T {
+        request()
         return PhoneDisk.work()
     }
 

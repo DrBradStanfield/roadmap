@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
+import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect
@@ -77,6 +78,13 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
         val made = answer.read(EditOutcome.serializer())
         if (made.valueOrNull()?.record != null) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
         return made
+    }
+
+    internal suspend fun cloudErase(history: String?): CloudEraseAnswer? {
+        val answer = host.call(EngineDoor.CLOUD_ERASE, listOf(history, Instant.now().wire(), true))
+        val result = answer.read(CloudEraseAnswer.serializer()).valueOrNull()
+        if (result?.erased == true) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        return result
     }
 
     internal suspend fun cloudClose(copyDown: Boolean = false) = host.call(EngineDoor.CLOUD_CLOSE, listOf(copyDown))

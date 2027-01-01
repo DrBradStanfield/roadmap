@@ -63,8 +63,10 @@ With the flag off the app ignores browser returns and refuses to open a linked f
 A draft keeps the session it saw. A phone draft can enter the session reopened at launch with the same erase identity.
 Disconnect asks through the engine. The store holds its turn through the copy down and checks the saved file before removing the provider.
 The account stays pinned in sync-pin. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
-the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt and
-refuses a connected cloud.
+the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt. An open session runs the engine’s cloud erase.
+The phone keeps the last erase identity it saw in `sync-counted`. While an erase is in doubt, the next launch waits for
+the cloud before showing a record. A newer erase clears chats, reminders, cached exports and per-test units before the count moves.
+An unsent erase stays with the engine’s pending mark and its account.
 
 `CloudFiles` is the engine's port to this phone's record and to the small `sync-` files beside it (`SyncFile`): the
 provider, the account, the first-connect mark, and the mark that a change waits. Each call takes `RecordFile`'s one lock and gives it back, so nothing holds it

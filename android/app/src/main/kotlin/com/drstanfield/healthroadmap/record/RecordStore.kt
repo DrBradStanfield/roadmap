@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.EngineFailure
@@ -69,6 +70,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     val eraser = Eraser(::erase)
     private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::showPhone) }
+    private val follow get() = FollowErase(file, engine, eraser, ::clearReminders)
     internal val syncStatus: Flow<CloudStep.Status> = cloud?.status?.asSharedFlow() ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
@@ -78,7 +80,10 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect = turn {
         if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
-        attempt { cloud?.disconnect(question) { draw(it, open?.choices.orEmpty()) is Landed } } ?: Disconnect.Failed
+        attempt { cloud?.disconnect(question) {
+            val copy = draw(it, emptyMap()) as? Landed
+            copy != null && follow.shown(it, EraseWatch.Counted(copy.record.seen.epoch, copy.record.seen.erase)) == Cleanup.Done
+        } } ?: Disconnect.Failed
     }
 
     internal suspend fun beginDropbox(): String? = turn {
@@ -235,8 +240,19 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     /** Every save asked for before it lands first and is erased with the rest. One asked for after it names the older erase, and is refused. */
     private suspend fun erase(ask: RunErase): EraseEvent = turn {
         if (!::engine.isInitialized) return@turn EraseEvent.Ended(EraseOutcome.NotRead)
-        if (cloud != null && attempt { cloud.prepareLocalChange() } != true) return@turn EraseEvent.Ended(EraseOutcome.NotSaved)
         val before = open
+        if (cloud != null && ask.damaged == null && cloud.session != null && before != null) {
+            val outcome = attempt { cloud.erase(before) } ?: CloudErase.Unknown
+            if (outcome == CloudErase.Unknown) {
+                send(SaveBegan)
+                send(DID_NOT_LOAD)
+            }
+            if (outcome is CloudErase.Landed) attempt { keepUnits(before.seen.units) }
+            return@turn EraseEvent.Ended(outcome)
+        }
+        if (cloud != null && attempt { cloud.prepareLocalChange() } != true) {
+            return@turn EraseEvent.Ended(if (file.read(SyncFile.PROVIDER) is RecordResult.Record) CloudErase.Unreachable else EraseOutcome.NotSaved)
+        }
         send(SaveBegan)
         val erased = attempt {
             EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
@@ -246,6 +262,15 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
         }
         erased.answer
+    }
+
+    private suspend fun keepUnits(units: String) {
+        val record = open ?: return
+        if (record.seen.units == units) return
+        val next = engine.cloudEdit(EngineEdit.Units(units), record.seen).valueOrNull()?.record ?: return
+        send(SaveBegan)
+        send(draw(next, emptyMap()))
+        cloud?.edited()
     }
 
     private fun clearReminders(): Boolean {
@@ -303,10 +328,17 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     private suspend fun open() {
         file.cleanUp()
-        file.finishChatErase()
+        if (!file.checking()) file.finishChatErase()
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
         if (!::engine.isInitialized) engine = EngineClient(openedEngine() ?: return send(DID_NOT_LOAD), id)
         if (cloud != null && attempt { cloud.start(engine) } != true) return send(DID_NOT_LOAD)
+        if (cloud != null && file.checking()) {
+            eraser.send(EraseEvent.Interrupted)
+            reminders?.cancel()
+            send(DID_NOT_LOAD)
+            attempt { cloud.visible() }
+            return
+        }
         showWhatIsOnDisk()
         if (shown.value !is Closed) attempt { cloud?.visible() }
     }
@@ -317,16 +349,34 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         showWhatIsOnDisk()
     }
 
-    private suspend fun showCloud(text: String) {
+    private suspend fun showCloud(view: CloudRecordView, chat: ChatStep): Cleanup {
+        val last = attempt { file.counted() }
+        val count = EraseWatch.Counted(view.eraseEpoch ?: 0, view.erase)
+        if (last != null && count.epoch < last.epoch) return Cleanup.Unconfirmed
         send(RetryBegan)
-        val choices = open?.choices ?: emptyMap()
+        val choices = if (last != null && count.epoch > last.epoch) emptyMap() else open?.choices.orEmpty()
         send(if (shown.value == StoreState.NoRecord) CreateBegan else SaveBegan)
-        val drawn = attempt { draw(text, choices) } ?: DID_NOT_LOAD
+        val cleanup = attempt { follow.shown(view.record, count, chat) } ?: Cleanup.Unconfirmed
+        val drawn = attempt { draw(view.record, choices) } ?: DID_NOT_LOAD
         send(if (drawn is Landed) drawn.copy(confirmed = true) else drawn)
+        return cleanup
     }
 
     private suspend fun showWhatIsOnDisk() {
         val event = if (cloud?.session != null) null else attempt { found(file.read(), open) }
+        if (cloud != null && event is Landed) {
+            val seen = event.record.seen
+            val last = attempt { file.counted() }
+            if (last != null && last.epoch > seen.epoch) {
+                send(DID_NOT_LOAD)
+                attempt { cloud.visible() }
+                return
+            }
+            if (last != null && last.epoch < seen.epoch) {
+                attempt { follow.shown(event.record.text, EraseWatch.Counted(seen.epoch, seen.erase)) }
+                return send(attempt { draw(event.record.text, emptyMap()) } ?: DID_NOT_LOAD)
+            }
+        }
         send(event ?: DID_NOT_LOAD)
     }
 
