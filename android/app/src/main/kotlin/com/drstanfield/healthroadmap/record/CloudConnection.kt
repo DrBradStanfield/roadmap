@@ -52,6 +52,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
+private const val HEALTH_DAYS = "apple-health.json"
 private const val EMAIL_MILLIS = 10_000L
 
 /** The server's own limits (app-reminder-cancel.server.ts). The tokens come from a cloud file. */
@@ -256,11 +257,14 @@ internal class CloudConnection(
             show(it, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         }
         val stopped = emails.await()
+        // Last, so a stop here costs nothing else (US-81 AC6).
+        val days = if (result.success) files.downloading(HEALTH_DAYS) { engine.emptyHealthDays() } else ""
+        val notes = result.notes(stopped, days)
         when {
             view == null -> CloudErase.Unknown
             !cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed ->
-                CloudErase.Landed("incomplete/erase", result.warning, result.emailNotes(stopped))
-            else -> result.outcome(cleanup == Cleanup.Done, stopped)
+                CloudErase.Landed("incomplete/erase", result.warning(days), notes)
+            else -> result.outcome(cleanup == Cleanup.Done, days, notes)
         }
     }
 
