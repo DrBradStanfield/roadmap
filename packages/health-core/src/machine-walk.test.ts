@@ -146,21 +146,99 @@ function reminderEvents(): reminder.ReminderEvent[] {
   return events;
 }
 
+function leaveStep(s: leave.LeaveAsk, e: leave.LeaveEvent) {
+  const next = leave.transition(s, e);
+  if (s.kind === 'idle') return next;
+  if (e.type === 'providerChanged' && e.connected !== s.provider) expect(next.kind).toBe('idle');
+  if (s.kind === 'checking' && e.type === 'answered') {
+    expect(next.kind).toBe(e.connected !== s.provider ? 'idle' : e.held === 'definite' ? 'notErased' : 'confirm');
+  }
+  if (s.kind === 'confirm' || s.kind === 'notErased') {
+    if (e.type === 'cancelled') expect(next.kind).toBe('idle');
+    if (e.type === 'confirmed') expect(next.kind).toBe('closing');
+  }
+  if (s.kind === 'closing' && e.type === 'ended' && e.from === s.provider && e.purpose.kind === s.purpose.kind) {
+    expect(next.kind).toBe(e.outcome.kind === 'eraseRefused' ? 'notErased' : 'idle');
+  }
+  return next;
+}
+
+function eraseStep(s: erase.EraseState, e: erase.EraseEvent) {
+  const { state } = erase.transition(s, e);
+  if (s.phase === 'erasing' && (e.type === 'own-end' || e.type === 'own-failed')) {
+    expect(state.phase, e.type).toBe('idle');
+  }
+  return state;
+}
+
+function saveStep(s: save.SaveState, e: save.SaveEvent) {
+  const { state, effects } = save.transition(s, e);
+  if (s.mode === 'erasing') {
+    if (e.type === 'eraseEnded') expect(state).toEqual(s.under);
+    if (s.phase === 'reading' && e.type === 'eraseAborted') expect(state.mode).not.toBe('erasing');
+    if (s.phase === 'reading' && e.type === 'eraseSwapped') expect(state).toMatchObject({ phase: 'writing' });
+  } else if (s.mode === 'saving') {
+    if (e.type === 'edited') expect(state).toMatchObject({ mode: 'saving', changes: s.changes + 1 });
+    if (e.type === 'passFailed') expect(state.mode).toBe(s.armed ? 'waiting' : s.saved === s.changes ? 'clean' : 'failed');
+    if (e.type === 'passLanded' && e.from === s.from) {
+      if (s.changes > Math.max(s.saved, s.from)) expect(effects).toContainEqual({ type: 'pass', from: s.changes });
+      else expect(state.mode).toBe(s.armed ? 'waiting' : 'clean');
+    }
+  } else if (s.mode !== 'clean' && e.type === 'save') {
+    expect(state.mode).toBe(s.saved === s.changes ? 'clean' : 'saving');
+    if (s.saved !== s.changes) expect(effects).toContainEqual({ type: 'pass', from: s.changes });
+  }
+  return state;
+}
+
+function moveStep(s: move.MoveTestState, e: move.MoveTestEvent) {
+  const next = move.transition(s, e);
+  if (s.phase === 'saving' && e.type === 'landed' && s.opened === e.opened) {
+    const done = e.outcome.status === 'ok' || e.outcome.status === 'changed';
+    expect(next.phase, e.outcome.status).toBe(done ? 'closed' : 'open');
+  }
+  return next;
+}
+
+function unitsStep(s: units.Units, e: units.UnitsEvent) {
+  const { state } = units.transition(s, e);
+  if (s.mode === 'holding' && e.type === 'left' && !e.typing) expect(state.mode).toBe('following');
+  if (s.mode === 'pressing' && (e.type === 'clicked' || e.type === 'cancelled')) expect(state.mode).not.toBe('pressing');
+  if (s.mode === 'switching' && e.type === 'saved' && e.system === s.shown) expect(state.mode).toBe('following');
+  if ((s.mode === 'switching' || s.mode === 'holding') && e.type === 'erased') expect(state.mode).toBe('following');
+  return state;
+}
+
+function reminderStep(s: reminder.ReminderMode, e: reminder.ReminderEvent) {
+  const { next } = reminder.transition(s, e);
+  if (s.kind === 'asking') {
+    if (e.kind === 'asked' && e.attempt === s.attempt) {
+      const before = e.askedAt ?? e.lastRead;
+      const granted = e.granted && e.epoch !== null && before !== null && before >= e.epoch;
+      expect(next.kind).toBe(granted ? 'on' : 'off');
+    }
+    if (e.kind === 'tappedOff' || e.kind === 'erased') expect(next.kind).toBe('off');
+    if (e.kind === 'incompatible' && e.epoch === null) expect(next.kind).toBe('paused');
+  }
+  if (s.kind === 'paused' && e.kind === 'compatible') expect(next.kind).toBe(s.epoch === null ? 'off' : 'on');
+  return next;
+}
+
 const machines = {
   'cloud-leave': machine({ kind: 'idle' }, (s: leave.LeaveAsk) => s.kind,
-    { idle: true, checking: true, confirm: true, notErased: true, closing: true }, leaveEvents, leave.transition),
+    { idle: true, checking: true, confirm: true, notErased: true, closing: true }, leaveEvents, leaveStep),
   'erase-machine': machine(erase.initialEraseState(initial), s => s.phase,
-    { idle: true, erasing: true }, eraseEvents, (s, e) => erase.transition(s, e).state, eraseKey),
+    { idle: true, erasing: true }, eraseEvents, eraseStep, eraseKey),
   'save-state': machine(save.SAVE_START, s => s.mode,
     { clean: true, waiting: true, saving: true, failed: true, erasing: true },
-    saveEvents, (s, e) => save.transition(s, e).state, saveKey),
+    saveEvents, saveStep, saveKey),
   'move-test-flow': machine(move.MOVE_UNASKED, s => s.phase,
-    { unasked: true, closed: true, open: true, saving: true }, moveEvents, move.transition,
+    { unasked: true, closed: true, open: true, saving: true }, moveEvents, moveStep,
     s => JSON.stringify({ ...s, opened: 0 })),
   'units-machine': machine({ mode: 'following', shown: 'si' }, (s: units.Units) => s.mode,
-    { following: true, holding: true, pressing: true, switching: true }, unitsEvents, (s, e) => units.transition(s, e).state),
+    { following: true, holding: true, pressing: true, switching: true }, unitsEvents, unitsStep),
   'reminder-mode': machine({ kind: 'off' }, (s: reminder.ReminderMode) => s.kind,
-    { off: true, asking: true, on: true, paused: true }, reminderEvents, (s, e) => reminder.transition(s, e).next),
+    { off: true, asking: true, on: true, paused: true }, reminderEvents, reminderStep),
 };
 
 for (const [name, walk] of Object.entries(machines)) it(`US-64 walks ${name}`, walk);

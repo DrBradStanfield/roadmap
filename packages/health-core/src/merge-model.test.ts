@@ -6,36 +6,37 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import * as fc from 'fast-check';
 import { it } from 'vitest';
-import { copies, history, merge } from './merge-generators';
+import { copies, history, merge, rows, slot } from './merge-generators.test-helpers';
 import type { RoadmapFile } from './roadmap-file';
 
 const cwd = fileURLToPath(new URL('../../../proofs/', import.meta.url));
 const cached = join(homedir(), 'Library/Caches/lean-pilot/lean-4.37.1-darwin_aarch64/bin/lean');
 const lean = process.env.LEAN_BIN ?? (existsSync(cached) ? cached : 'lean');
-const installed = spawnSync(lean, ['--version'], {
+const installed = !process.env.CI && spawnSync(lean, ['--version'], {
   cwd, encoding: 'utf8', env: { ...process.env, ELAN_NO_INSTALL: '1' },
 }).stdout?.includes('version 4.37.1,');
-const count = 10_000;
+const count = 20_000;
 
 function example([a, b]: RoadmapFile[]) {
-  const rows = [...a.measurements, ...b.measurements];
-  const ids = [...new Set(rows.map(r => r.id))].sort();
-  const targets = [...new Set([...ids, ...rows.map(r => r.correctsId)])];
+  const sources = [...rows(a), ...rows(b)];
+  const ids = [...new Set(sources.map(r => r.id))].sort();
+  const targets = [...new Set([...ids, ...sources.map(r => r.correctsId)])];
   const roots = [...new Set([...ids, ...(a.erasedRows?.ids ?? []), ...(b.erasedRows?.ids ?? [])])].sort();
   const slots = new Map<string, number>();
   const catalog = ids.map(id => {
-    const row = rows.find(r => r.id === id)!;
-    const key = row.metricType + '@' + row.recordedAt.slice(0, 10);
+    const row = sources.find(r => r.id === id)!;
+    const key = slot(row);
     if (!slots.has(key)) slots.set(key, slots.size);
     return { root: roots.indexOf(id), slot: slots.get(key), created: Date.parse(row.createdAt),
       correctsId: row.correctsId === null ? null : targets.indexOf(row.correctsId), source: null };
   });
 
   function snapshot(file: RoadmapFile) {
+    const all = rows(file);
     const epoch = file.meta.eraseEpoch ?? 0;
     return {
       states: ids.map(id => {
-        const row = file.measurements.find(r => r.id === id);
+        const row = all.find(r => r.id === id);
         return !row ? 0 : row.status === 'active' ? 1 : 2;
       }),
       erased: (file.erasedRows?.ids ?? []).map(id => roots.indexOf(id)),
@@ -47,10 +48,10 @@ function example([a, b]: RoadmapFile[]) {
   const result = merge(a, b);
   const expected = snapshot(result);
   const rebuilt = ids.flatMap((id, i) => expected.states[i] ? [{
-    ...rows.find(r => r.id === id), status: expected.states[i] === 1 ? 'active' : 'entered-in-error',
+    ...sources.find(r => r.id === id), status: expected.states[i] === 1 ? 'active' : 'entered-in-error',
   }] : []);
-  const actual = [...result.measurements].sort((x, y) => x.id < y.id ? -1 : 1);
-  if (!isDeepStrictEqual(rebuilt, actual)) throw new Error('Unexpected measurement content');
+  const actual = rows(result).sort((x, y) => x.id < y.id ? -1 : 1);
+  if (!isDeepStrictEqual(rebuilt, actual)) throw new Error('Unexpected row content');
   return { input: { catalog, roots: roots.length, left: snapshot(a), right: snapshot(b) }, expected };
 }
 
