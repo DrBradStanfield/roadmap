@@ -153,4 +153,31 @@ describe.each(crons)('$name cron logs (untangle S-4 pins, US-28)', (c) => {
     expect(error.mock.calls.map((args) => args[0])).toContain(`${c.label} error:`);
     expect(captured).toHaveBeenCalledWith(expect.any(Error), { tags: { feature: c.feature } });
   });
+
+  it('a throw from the completion line is reported and the day stays finished: the next tick takes no lock', async () => {
+    const { lock, captured, log, cron } = await load(c, 'production');
+    const { endCronLock } = await import('./supabase-cron-lock.server');
+    const ended = vi.mocked(endCronLock).mockClear();
+    const boom = new Error('log down');
+    log.mockImplementation((line) => { if (line === c.completedLine) throw boom; });
+    cron.start();
+    await tick();
+    expect(captured).toHaveBeenCalledWith(boom, { tags: { feature: c.feature } });
+    await tick();
+    expect(lock).toHaveBeenCalledTimes(1);
+    expect(ended.mock.calls.map((args) => args[4])).toEqual(['finished']);
+  });
+});
+
+it('a throw from the trending starting line leaves the day open: the next tick runs it (US-28 AC6)', async () => {
+  const { cron, lock, captured, log } = await load(crons[0], 'production');
+  const boom = new Error('log down');
+  cron.start();
+  log.mockImplementationOnce(() => { throw boom; }); // the tick's first line is the starting line
+  await tick();
+  expect(captured).toHaveBeenCalledWith(boom, { tags: { feature: 'trending_cron' } });
+  expect(work).not.toHaveBeenCalled();
+  await tick();
+  expect(lock).toHaveBeenCalledTimes(2);
+  expect(lines(log)).toContain(crons[0].completedLine);
 });
