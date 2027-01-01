@@ -67,12 +67,22 @@ internal class HeldFile(
     internal val file: File,
     val original: Boolean,
     override val length: Long = file.length(),
+    val scan: List<HeldFile> = emptyList(),
+    private val failure: String = "bytesUnreadable",
 ) : UploadFile, Unprinted() {
-    override fun bytes() = stream()
-    fun stream() = reading("bytesUnreadable") { file.inputStream() }
+    override fun bytes(): InputStream {
+        if (scan.isEmpty()) return stream()
+        // Only the hash consumes the joined bytes. The reader gets the individual JPEGs.
+        val pages = scan.iterator()
+        return java.io.SequenceInputStream(object : java.util.Enumeration<InputStream> {
+            override fun hasMoreElements() = pages.hasNext()
+            override fun nextElement() = pages.next().stream()
+        })
+    }
+    fun stream() = reading(failure) { file.inputStream() }
     fun digest() = reading("bytesUnreadable") {
         val hash = MessageDigest.getInstance("SHA-256")
-        stream().use { input ->
+        bytes().use { input ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
                 val count = input.read(buffer)
@@ -84,7 +94,10 @@ internal class HeldFile(
     }
 
     fun answer() = File(file.parentFile, "pages").deleteRecursively()
-    fun forget() = file.parentFile!!.deleteRecursively()
+    fun forget() {
+        scan.forEach { it.file.parentFile!!.deleteRecursively() }
+        file.parentFile!!.deleteRecursively()
+    }
 }
 
 internal fun File.child() = File(this, UUID.randomUUID().toString()).also { check(it.mkdir()) }
@@ -111,7 +124,7 @@ internal class UploadCache(
         try {
             val file = File(directory, "source")
             write(file)
-            check(file.length() > 0)
+            if (file.length() == 0L) throw ReadFailure("empty")
             HeldFile(name, type, file, original)
         } catch (error: Throwable) {
             directory.deleteRecursively()

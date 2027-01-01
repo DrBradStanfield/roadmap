@@ -17,6 +17,9 @@ internal class PhoneUploads(
     override val picks = picked.associateBy { UUID.randomUUID().toString() }
     private val sources = picks.toMutableMap()
     private val members = mutableMapOf<String, Archive.Member>()
+    private val pageCuts = mutableSetOf<String>()
+    @Synchronized override fun cutPages(id: String) = id in pageCuts
+
     private val converted = mutableMapOf<String, HeldFile>()
 
     override suspend fun list(id: String): Map<String, UploadFile> {
@@ -59,12 +62,13 @@ internal class PhoneUploads(
                     context.ensureActive()
                     if (index > 0) out.write(','.code)
                     out.page(page)
-                    if (page !== source) page.file.delete()
+                    if (page !== source && source.scan.isEmpty()) page.file.delete()
                 }
                 out.write(']'.code)
             }
             synchronized(this) {
                 context.ensureActive()
+                if (pages.total > pages.files.size) pageCuts.add(id)
                 converted[id] = HeldFile(source.name, "application/json", target, false)
             }
             return UploadFiles.Pages(pages.files.size, pages.truncated)

@@ -10,10 +10,13 @@ import android.os.ParcelFileDescriptor
 import com.drstanfield.healthroadmap.bridge.UploadLimits
 import com.drstanfield.healthroadmap.entry.Unprinted
 import java.io.File
+import com.drstanfield.healthroadmap.bridge.UploadVerdict
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal class Pages(val files: List<HeldFile>, val truncated: Boolean) : Unprinted()
+internal class Pages(val files: List<HeldFile>, val truncated: Boolean, val total: Int = files.size) : Unprinted()
 
 internal fun dimensions(width: Int, height: Int, side: Int, scale: Double): Pair<Int, Int> {
     require(width > 0 && height > 0 && side > 0 && scale > 0)
@@ -51,8 +54,8 @@ private fun Bitmap.jpeg(target: File, limits: UploadLimits) {
     if (target.length() > limits.fileBytes) throw ReadFailure("tooLarge")
 }
 
-private fun redraw(source: ImageDecoder.Source, target: File, rules: FileRules) {
-    val side = checkNotNull(rules.limits.photoPx).toInt()
+private fun redraw(source: ImageDecoder.Source, target: File, rules: FileRules, step: JsonArray? = null) {
+    val side = step?.first()?.jsonPrimitive?.int ?: checkNotNull(rules.limits.photoPx).toInt()
     // ImageDecoder applies EXIF orientation, including mirrored orientations.
     val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         check(info.mimeType.replace("image/heif", "image/heic") in rules.types.values)
@@ -61,7 +64,7 @@ private fun redraw(source: ImageDecoder.Source, target: File, rules: FileRules) 
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
     try {
-        bitmap.jpeg(target, rules.limits)
+        bitmap.jpeg(target, if (step == null) rules.limits else rules.limits.copy(pdfJpegQuality = step.last().jsonPrimitive.double))
     } finally {
         bitmap.recycle()
     }
@@ -79,13 +82,39 @@ internal fun UploadCache.photo(uri: Uri): HeldFile = synchronized(raster) {
     }
 }
 
-internal fun HeldFile.convert(rules: FileRules): Pages = synchronized(raster) {
+internal fun UploadCache.scan(name: String, pages: List<HeldFile>): HeldFile {
+    check(pages.isNotEmpty() && pages.size <= checkNotNull(rules.limits.pdfPages))
+    return HeldFile(name, rules.type(name), File(root.child(), "source"), false, pages.sumOf { it.length }, pages)
+}
+
+internal suspend fun UploadCache.fit(
+    name: String, pages: List<HeldFile>, steps: JsonArray, verdict: suspend (HeldFile) -> UploadVerdict,
+): HeldFile {
+    var report = scan(name, pages)
+    val remaining = steps.iterator()
+    while (verdict(report) == UploadVerdict.TOO_LARGE) {
+        if (report.scan !== pages) report.forget()
+        if (!remaining.hasNext()) throw ReadFailure("scanTooLarge")
+        val step = remaining.next().jsonArray
+        report = runInterruptible(Dispatchers.IO) {
+            scan(name, pages.map { page ->
+                hold(page.name, page.type, false) {
+                    redraw(ImageDecoder.createSource(page.file), it, rules, step)
+                }
+            })
+        }
+    }
+    return report
+}
+
+internal fun HeldFile.convert(rules: FileRules, render: (ParcelFileDescriptor) -> PdfRenderer = ::PdfRenderer): Pages = synchronized(raster) {
     reading {
+        if (scan.isNotEmpty()) return Pages(scan, false)
         if (!original && type == "image/jpeg") return Pages(listOf(this), false)
         val folder = File(file.parentFile, "pages")
         if (!folder.mkdir()) throw PageWriteFailure()
         try {
-            if (type == "application/pdf") return pdf(folder, rules.limits)
+            if (type == "application/pdf") return pdf(folder, rules.limits, render)
             check(type.startsWith("image/"))
             val page = File(folder, "1")
             redraw(ImageDecoder.createSource(file), page, rules)
@@ -97,18 +126,19 @@ internal fun HeldFile.convert(rules: FileRules): Pages = synchronized(raster) {
     }
 }
 
-private fun HeldFile.pdf(folder: File, limits: UploadLimits): Pages {
+private fun HeldFile.pdf(folder: File, limits: UploadLimits, render: (ParcelFileDescriptor) -> PdfRenderer): Pages {
     val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     val renderer = try {
-        PdfRenderer(descriptor)
+        render(descriptor)
     } catch (error: Throwable) {
         descriptor.close()
+        if (error is SecurityException) throw ReadFailure("locked")
         throw error
     }
     return renderer.use {
         val total = it.pageCount
         val count = minOf(total, checkNotNull(limits.pdfPages).toInt())
-        check(count > 0)
+        if (count == 0) throw ReadFailure("empty")
         var truncated = count < total
         val pages = List(count) { index ->
             val target = File(folder, index.toString())
@@ -126,7 +156,7 @@ private fun HeldFile.pdf(folder: File, limits: UploadLimits): Pages {
                 }
             }
         }
-        Pages(pages, truncated)
+        Pages(pages, truncated, total)
     }
 }
 

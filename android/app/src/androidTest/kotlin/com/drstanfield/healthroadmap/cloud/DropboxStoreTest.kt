@@ -587,7 +587,7 @@ class DropboxStoreTest {
         val rules = FileRules(checkNotNull(store.uploads.uploadRules()))
         UploadCache(instrumentation.targetContext, rules).use { cache ->
             val busy = Door.Busy()
-            val pick = Door.Picking(cache, null)
+            val pick = Door.Picking(cache)
             val page = Door.Review(runner)
             val stop = Door.Withdrawing()
             // US-83 AC12
@@ -618,7 +618,7 @@ class DropboxStoreTest {
                 entry.open()
                 while (entry.door is Door.Busy) delay(20)
                 assertEquals(Door.Sources, entry.door)
-                entry.pick(false) {}
+                entry.pick {}
                 while (entry.door is Door.Busy) delay(20)
                 entry.review(entry.door as Door.Picking) { phone.letter(this, line) }
                 while (entry.door is Door.Busy) delay(20)
@@ -788,6 +788,8 @@ class DropboxStoreTest {
         assertEquals(Original.Problem.Absent, open())
         val local = File(stage.folder, "originals$ref")
         local.parentFile!!.mkdirs()
+        local.writeBytes(byteArrayOf())
+        assertEquals(Original.Problem.Failed, open())
         local.writeBytes(byteArrayOf(2))
         assertTrue(open() is Original.Showing)
         assertTrue(copy.readBytes().contentEquals(byteArrayOf(2)))
