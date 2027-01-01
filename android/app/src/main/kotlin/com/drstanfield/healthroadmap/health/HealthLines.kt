@@ -94,7 +94,12 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         is HealthLayoutLine.Action -> Content.Action(line)
         is HealthLayoutLine.Slot -> when (line.id) {
             SCREENING_NOTE -> data.screeningNote?.let { Content.Note(line.id, it) }
-            "liveMetrics" -> Content.Fitness.takeIf { live && topic == "fitness" }
+            "liveMetrics" -> when {
+                !live -> null
+                topic == "fitness" -> Content.Fitness
+                topic == "sleep" -> Content.Sleep
+                else -> null
+            }
             else -> null
         }
         is HealthLayoutLine.Unknown -> null

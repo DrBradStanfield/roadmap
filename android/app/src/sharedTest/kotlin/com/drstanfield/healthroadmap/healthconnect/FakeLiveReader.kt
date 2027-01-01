@@ -30,7 +30,7 @@ internal class FakeLiveReader(
         calls += "read"
         beforeRead(metrics)
         (metrics - allowed).firstOrNull()?.let { throw LostGrant(it) }
-        return Readings(metrics.associateWith { metric -> rows[metric].filter { it.at >= from && it.at < until } })
+        return Readings(metrics.associateWith { metric -> rows[metric].filter { it.at >= from && it.at < until } }, rows.only(metrics).sleep)
     }
 
     override suspend fun revoke() {

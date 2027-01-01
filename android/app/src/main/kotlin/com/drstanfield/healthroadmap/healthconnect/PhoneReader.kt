@@ -62,7 +62,7 @@ internal class PhoneReader(private val context: Context) : LiveReader {
                 }
                 Metric.sleep -> sleep += pages(SleepSessionRecord::class, range) { session ->
                     SleepSession(session.startTime, session.endTime, session.startZoneOffset,
-                        session.stages.map { SleepStage(it.startTime, it.endTime, it.stage) })
+                        session.stages.map { SleepStage(it.startTime, it.endTime, it.stage) }, session.metadata.dataOrigin.packageName)
                 }
             }
         } catch (_: SecurityException) {

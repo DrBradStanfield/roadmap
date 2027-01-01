@@ -27,6 +27,7 @@ internal class LiveControls(
     private val connect: () -> Unit, private val manage: (Availability.Missing?) -> Unit,
 ) {
     private val measures = table.display.measures.filter { it.key in table.rules.fitness }
+    private val sleep = table.display.measures.single { it.metric == Metric.sleep }
     private fun word(key: String) = table.display.words.getValue(key)
 
     @Composable
@@ -38,10 +39,28 @@ internal class LiveControls(
     fun Card(open: (Page) -> Unit) {
         val state by model.state.collectAsState()
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-            Access(state, measures) { measure, rows ->
-                FitnessRow(metric(measure), rows) { open(Page.Fitness(measure.key)) }
+            Access(state, measures) { measure, readings ->
+                FitnessRow(metric(measure), readings[measure.metric]) { open(Page.Fitness(measure.key)) }
             }
             Quiet(word("disclosure"))
+        }
+    }
+
+    @Composable
+    fun SleepCard(open: (Page) -> Unit) {
+        val state by model.state.collectAsState()
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            when (val current = state) {
+                is Showing, is NothingFound -> {
+                    if (Metric.sleep !in (current as LiveState.Granted).grants) {
+                        TextButton({ manage(null) }) { Text(word("denied")) }
+                    } else if (current is Showing) {
+                        SleepContent(table, sleep, current.readings.sleep) { open(Page.Fitness(sleep.key)) }
+                    } else Quiet(word("empty"))
+                }
+                Denied -> Quiet(word("denied"))
+                else -> Quiet(word("sleep"))
+            }
         }
     }
 
@@ -49,7 +68,7 @@ internal class LiveControls(
     private fun metric(measure: Measure) = Fitness(table, measure, LocalConfiguration.current.locales[0], ZoneId.systemDefault())
 
     @Composable
-    private fun Access(state: LiveState, wanted: List<Measure>, draw: @Composable (Measure, List<LivePoint>) -> Unit) {
+    private fun Access(state: LiveState, wanted: List<Measure>, draw: @Composable (Measure, Readings) -> Unit) {
         when (state) {
             Away -> Unit
             NotConnected -> {
@@ -71,11 +90,11 @@ internal class LiveControls(
             is NothingFound, is Showing -> {
                 val grants = (state as LiveState.Granted).grants
                 val allowed = wanted.filter { it.metric in grants }
-                val shown = allowed.filter { state is Showing && state.readings[it.metric].isNotEmpty() }
+                val shown = allowed.filter { state is Showing && (it == sleep || state.readings[it.metric].isNotEmpty()) }
                 when {
-                    allowed.isEmpty() -> if (wanted.size == 1) Text(word("denied"))
+                    allowed.isEmpty() -> Text(word("denied"))
                     shown.isEmpty() -> Text(word("empty"))
-                    state is Showing -> shown.forEach { draw(it, state.readings[it.metric]) }
+                    state is Showing -> shown.forEach { draw(it, state.readings) }
                 }
                 Manage()
             }
@@ -84,25 +103,19 @@ internal class LiveControls(
 
     @Composable
     fun PageFor(key: String, back: () -> Unit) {
-        val measure = measures.first { it.key == key }
+        val measure = table.display.measures.first { it.key == key }
         val state by model.state.collectAsState()
         var view by rememberSaveable(stateSaver = viewSaver) {
-            mutableStateOf<FitnessView>(FitnessView.Opening(table.rules.fitness.getValue(key).opening))
+            mutableStateOf<FitnessView>(FitnessView.Opening(table.rules.fitness[key]?.opening ?: table.rules.hourly))
         }
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             PageBar(measure.title, back)
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-                Access(state, listOf(measure)) { item, rows ->
-                    DisposableEffect(rows) { onDispose { view = transition(view, FitnessEvent.ClearSelection) } }
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        table.display.ranges.forEachIndexed { index, span ->
-                            SegmentedButton(span.range == view.range, { view = transition(view, FitnessEvent.Pick(span.range)) },
-                                SegmentedButtonDefaults.itemShape(index, table.display.ranges.size), Modifier.heightIn(min = 48.dp), icon = {}) {
-                                Text(span.range, Modifier.semantics { contentDescription = span.spoken })
-                            }
-                        }
-                    }
-                    Plot(metric(item), rows, view) { view = transition(view, it) }
+                Access(state, listOf(measure)) { item, readings ->
+                    DisposableEffect(readings) { onDispose { view = transition(view, FitnessEvent.ClearSelection) } }
+                    Ranges(table, view.range) { view = transition(view, FitnessEvent.Pick(it)) }
+                    if (item == sleep) SleepPage(table, sleep, readings.sleep, view) { view = transition(view, it) }
+                    else Plot(metric(item), readings[item.metric], view) { view = transition(view, it) }
                 }
                 Quiet(word("history"))
                 Quiet(word("disclosure"))
@@ -114,7 +127,7 @@ internal class LiveControls(
 private val viewSaver = listSaver<FitnessView, Any>(
     save = {
         when (it) {
-            is FitnessView.Opening -> listOf(it.range)
+            is FitnessView.Opening, is FitnessView.Earlier -> listOf(it.range)
             is FitnessView.Viewing -> listOf(it.range, it.chart.back, checkNotNull(it.chart.newest))
         }
     },
@@ -170,6 +183,18 @@ private fun Plot(metric: Fitness, rows: List<LivePoint>, view: FitnessView, send
         val axis = valueAxis(chart.data)
         Chart(window, axis, (constraints.maxWidth - axis.room).coerceAtLeast(1), listOf(tint), tint, measure.title, said) {
             send(FitnessEvent.Move(window, it))
+        }
+    }
+}
+
+@Composable
+private fun Ranges(table: LiveTable, range: String, pick: (String) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        table.display.ranges.forEachIndexed { index, span ->
+            SegmentedButton(span.range == range, { pick(span.range) },
+                SegmentedButtonDefaults.itemShape(index, table.display.ranges.size), Modifier.heightIn(min = 48.dp), icon = {}) {
+                Text(span.range, Modifier.semantics { contentDescription = span.spoken })
+            }
         }
     }
 }

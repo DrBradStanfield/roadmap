@@ -15,7 +15,7 @@ internal class LivePoint(val at: Instant, val value: Double) : Unprinted()
 
 internal class SleepStage(val start: Instant, val end: Instant, val type: Int) : Unprinted()
 internal class SleepSession(
-    val start: Instant, val end: Instant, val offset: java.time.ZoneOffset?, val stages: List<SleepStage>,
+    val start: Instant, val end: Instant, val offset: java.time.ZoneOffset?, val stages: List<SleepStage>, val source: String = "",
 ) : Unprinted()
 
 internal class Readings(rows: Map<Metric, List<LivePoint>>, sessions: List<SleepSession> = emptyList()) : Unprinted() {

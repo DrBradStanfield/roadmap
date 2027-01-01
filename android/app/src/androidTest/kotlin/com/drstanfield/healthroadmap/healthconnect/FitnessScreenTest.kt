@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.healthconnect
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.compose.runtime.*
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.LocalDensity
@@ -131,6 +132,62 @@ class FitnessScreenTest {
 
     private fun files() = instrumentation.targetContext.noBackupFilesDir.walkTopDown().filter { it.isFile }.associate {
         it.path to MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toList()
+    }
+
+    private fun checkSleepLayout() {
+        try {
+            stage.assertNothingIsCut()
+        } catch (_: AssertionError) {
+            fail("Sleep layout clipped")
+        }
+    }
+
+    @Test fun sleepAndWithdrawalLeaveStorageAloneUS83AC22() = with(stage) {
+        mark.createNewFile()
+        val start = now.minusSeconds(172800)
+        val end = start.plusSeconds(12345)
+        val detail = SleepStage(start, end, SleepSessionRecord.STAGE_TYPE_LIGHT)
+        val staged = SleepSession(start, end, null, listOf(detail))
+        val plain = SleepSession(start.minusSeconds(86400), end.minusSeconds(86400), null, emptyList())
+        reader.allowed = grants + Metric.sleep
+        reader.rows = Readings(mapOf(Metric.steps to points), listOf(staged, plain))
+        show(true)
+        val before = files()
+        runOnIdle { model.resume() }
+        val title = table.display.measures.single { it.metric == Metric.sleep }.title
+        val target = hasContentDescription("$title,", substring = true) and hasClickAction()
+        list.performScrollToNode(hasTestTag("sleep.liveMetrics"))
+        onNode(target).performClick()
+        word("timeAsleep").assertExists()
+        word("stages").assertExists()
+        checkSleepLayout()
+        word("before").performScrollTo().performClick()
+        word("session").assertExists()
+        word("stages").assertDoesNotExist()
+        word("after").performScrollTo().performClick()
+        for (span in table.display.ranges.drop(1)) {
+            onNodeWithText(span.range).performScrollTo().performClick().assertIsSelected()
+            word("averageAsleep").assertExists()
+            word("average").assertExists()
+            onNode(chart).assertExists()
+            checkSleepLayout()
+        }
+        val saved = Bundle()
+        activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, saved) }
+        val bytes = bytesOf(saved)
+        assertTrue(listOf(start, end).none { it.toString() in bytes || it.toEpochMilli().toString() in bytes })
+        runOnIdle { model.leave() }
+        word("averageAsleep").assertDoesNotExist()
+        runOnIdle { model.resume() }
+        onNodeWithText(table.display.ranges.last().range).assertIsSelected()
+        reader.allowed = grants
+        runOnIdle { model.refresh() }
+        word("averageAsleep").assertDoesNotExist()
+        onNode(chart).assertDoesNotExist()
+        word("denied").assertExists()
+        assertTrue((model.state.value as LiveState.Showing).readings.sleep.isEmpty())
+        assertTrue(before == files())
+        assertTrue(mark.length() == 0L)
     }
 
     @Test fun pagesAndWithdrawalLeaveStorageAloneUS83AC22() = with(stage) {

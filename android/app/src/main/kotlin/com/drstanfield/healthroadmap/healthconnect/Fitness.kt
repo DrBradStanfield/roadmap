@@ -21,7 +21,10 @@ import kotlinx.serialization.json.Json
 private class Table(val liveDisplay: LiveMaths)
 
 @Serializable
-internal class FitnessRules(val fitness: Map<String, FitnessRule>, val periods: Map<String, String>, val hourly: String, val dailySummary: String)
+internal class FitnessRules(
+    val sleep: SleepRules, val fitness: Map<String, FitnessRule>, val periods: Map<String, String>,
+    val hourly: String, val dailySummary: String,
+)
 
 internal class LiveTable(source: String, rules: String) {
     val display = Json { ignoreUnknownKeys = true }.decodeFromString<Table>(source).liveDisplay
@@ -70,19 +73,27 @@ internal class Fitness(val table: LiveTable, val measure: Measure, val locale: L
 internal sealed interface FitnessView {
     val range: String
     data class Opening(override val range: String) : FitnessView
+    data class Earlier(override val range: String, val back: Int) : FitnessView
     data class Viewing(override val range: String, val chart: ChartView) : FitnessView
 }
 
 internal sealed interface FitnessEvent {
     data object ClearSelection : FitnessEvent
     class Pick(val range: String) : FitnessEvent
+    class NightAt(val back: Int, val last: Int) : FitnessEvent
     class Move(val window: ChartWindow, val event: ChartEvent) : FitnessEvent
 }
 
 internal fun transition(view: FitnessView, event: FitnessEvent): FitnessView = when (event) {
     FitnessEvent.ClearSelection -> when (view) {
+        is FitnessView.Earlier -> FitnessView.Opening(view.range)
         is FitnessView.Opening -> view
         is FitnessView.Viewing -> view.copy(chart = view.chart.copy(marked = null))
+    }
+    is FitnessEvent.NightAt -> when {
+        event.back !in 0..event.last -> view
+        event.back == 0 -> FitnessView.Opening(view.range)
+        else -> FitnessView.Earlier(view.range, event.back)
     }
     is FitnessEvent.Pick -> if (event.range == view.range) view else FitnessView.Opening(event.range)
     is FitnessEvent.Move -> {

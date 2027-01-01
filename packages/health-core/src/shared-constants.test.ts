@@ -24,6 +24,7 @@
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { sleepRules } from './live-sleep';
 import { fitnessRules, liveDisplay } from './live-maths';
 import { liveCases } from './live-maths-cases';
 import { readCode } from '../../../tests/source-code.mjs';
@@ -147,7 +148,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
   });
 
   it('US-83 AC22: fitness ranges and summaries', async () => {
-    await expect(JSON.stringify(fitnessRules, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/fitness-rules.json');
+    await expect(JSON.stringify({ ...fitnessRules, sleep: sleepRules }, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/fitness-rules.json');
     const fitness = liveDisplay.measures.filter(m => m.topic === 'fitness');
     expect(fitness.map(m => fitnessRules.fitness[m.key].opening)).toEqual(['M', 'W', 'D']);
     expect(fitness.map(m => fitnessRules.fitness[m.key].bucket)).toEqual(['average', 'average', 'total']);

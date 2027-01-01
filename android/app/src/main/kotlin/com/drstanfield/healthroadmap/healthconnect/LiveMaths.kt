@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 internal class LiveMaths(
     val measures: List<Measure>, val words: Map<String, String>,
     val ranges: List<Span>,
+    val stages: Map<String, String>, val hour: String, val minute: String,
     val summaries: Map<String, SummaryRule>,
     private val nightHour: Int,
     private val trendDays: Long,

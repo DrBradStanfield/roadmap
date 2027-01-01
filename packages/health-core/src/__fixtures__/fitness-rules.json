@@ -22,5 +22,41 @@
       "bucket": "total",
       "rounding": "HALF_UP"
     }
+  },
+  "sleep": {
+    "unstaged": "session",
+    "rankSourcesBy": [
+      "rem",
+      "light",
+      "deep"
+    ],
+    "rows": [
+      "awake",
+      "rem",
+      "light",
+      "deep"
+    ],
+    "headlines": [
+      {
+        "field": "asleep",
+        "draw": [
+          "asleep",
+          "awake"
+        ],
+        "title": "timeAsleep",
+        "average": "averageAsleep",
+        "summary": "asleep"
+      },
+      {
+        "field": "session",
+        "draw": [
+          "session"
+        ],
+        "title": "session",
+        "average": "session",
+        "summary": "asleep"
+      }
+    ],
+    "stageSummary": "average"
   }
 }
