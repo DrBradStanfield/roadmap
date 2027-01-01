@@ -74,6 +74,17 @@ private val deviceIdShape = Regex("android-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]
 class RecordFile internal constructor(private val folder: File, private val disk: Disk = PhoneDisk, private val exports: File? = null, private val consent: File = folder) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "Record"), exports = context.exports, consent = context.noBackupFilesDir)
 
+    private fun locked(work: () -> Unit) = holding {
+        disk.lock(lockFile()).use { work() }
+    }
+
+    internal val inbox = InboxFile(folder, disk, File(exports?.parentFile ?: folder, "inbox"), ::locked) { file, text ->
+        holding {
+            makeFolder()
+            locked { check(put(file, text) == Saved) }
+        }
+    }
+
     private val originals = File(folder, "originals")
     internal fun localOriginal(ref: String, folders: Set<String>): ByteArray? {
         if (!allowedOriginal(ref, folders)) return null
@@ -305,7 +316,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
                 if ((read() as? Record)?.text != checked.text || !unchanged ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
-                disk.remove(SyncFile.PROVIDER.file)
+                inbox.unlink(SyncFile.PROVIDER.file)
                 if (!synced()) synced()
                 true
             }

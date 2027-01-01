@@ -14,7 +14,12 @@ fun interface HttpSender {
     suspend fun send(request: HttpRequest): HttpReply
 }
 
-class HttpRequest(val method: String, val url: String, val headers: Map<String, String>, val body: ByteArray?)
+class HttpRequest internal constructor(
+    val method: String, val url: String, val headers: Map<String, String>, val body: ByteArray?,
+    internal val ticket: InboxFence.Ticket?,
+) {
+    constructor(method: String, url: String, headers: Map<String, String>, body: ByteArray?) : this(method, url, headers, body, null)
+}
 
 sealed interface HttpReply {
     class Answered(val status: Int, val statusText: String, val headers: Map<String, String>, val body: ByteArray) : HttpReply

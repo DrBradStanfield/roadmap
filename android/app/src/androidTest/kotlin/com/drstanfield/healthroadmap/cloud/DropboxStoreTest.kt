@@ -1411,6 +1411,10 @@ class DropboxStoreTest {
         assertTrue(box.file.reminders() != null)
         assertTrue(box.file.keepUnitChoices("""{"test":"choice"}"""))
         consent.agreeLabs()
+        box.file.inbox.save("[]")
+        box.file.inbox.oweOff()
+        File(stage.folder, ".inbox.json.tmp").writeText("part")
+        File(box.file.inbox.cache.apply { mkdirs() }, "page").writeText("part")
         assertTrue(exports.mkdirs())
         java.io.File(exports, "copy").writeText("copy")
         alarms.clear()
@@ -1424,6 +1428,10 @@ class DropboxStoreTest {
         assertTrue(store.firstRunUnderWay())
         assertEquals("{}", box.file.unitChoices())
         assertFalse(exports.exists())
+        assertEquals(null, box.file.inbox.load())
+        assertFalse(box.file.inbox.owesOff())
+        assertFalse(File(stage.folder, ".inbox.json.tmp").exists())
+        assertFalse(box.file.inbox.cache.exists())
         assertEquals(1L, store.opened().seen.epoch)
     }
 

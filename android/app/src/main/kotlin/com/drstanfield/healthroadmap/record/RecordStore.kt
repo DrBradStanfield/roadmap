@@ -24,6 +24,7 @@ import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.InboxEvent
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
@@ -124,7 +125,7 @@ class RecordStore internal constructor(
 
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
-    private val cloud = providers?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
+    private val cloud = providers?.let { CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
@@ -149,12 +150,15 @@ class RecordStore internal constructor(
 
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
 
-    internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect = turn {
-        if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
-        attempt { cloud?.disconnect(question) {
-            val copy = draw(it, emptyMap()) as? Landed
-            copy != null && retryCleanup(copy.record) == Cleanup.Done
-        } } ?: Disconnect.Failed
+    internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
+        cloud?.inbox?.send(InboxEvent.End)
+        return turn {
+            if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
+            attempt { cloud?.disconnect(question) {
+                val copy = draw(it, emptyMap()) as? Landed
+                copy != null && retryCleanup(copy.record) == Cleanup.Done
+            } } ?: Disconnect.Failed
+        }
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
@@ -568,10 +572,11 @@ class RecordStore internal constructor(
         file.clearPreviews()
         val disconnected = live?.erase() != false
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
+        val inbox = file.inbox.cleanUp(erase = true)
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return cleared && disconnected
+        return cleared && disconnected && inbox
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
@@ -637,6 +642,8 @@ class RecordStore internal constructor(
 
     private suspend fun open() {
         file.cleanUp()
+        if (!file.inbox.cleanUp(erase = false)) return send(DID_NOT_LOAD)
+        if (cloud == null && file.read(SyncFile.PROVIDER) == RecordResult.Absent && !file.inbox.finishDisconnect()) return send(DID_NOT_LOAD)
         if (!file.checking()) file.finishChatErase()
         // A build without sync must never edit a linked file without its pending mark.
         if (cloud == null && file.read(SyncFile.PROVIDER) != RecordResult.Absent) return send(DID_NOT_LOAD)

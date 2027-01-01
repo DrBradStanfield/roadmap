@@ -5,7 +5,9 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -61,16 +63,27 @@ internal class EngineNatives(
     }
 
     private suspend fun request(method: String, url: String, headers: String, body: ByteArray?): List<Any?> {
-        val allowed = EngineHttp.check(method, url, Json.decodeFromString<Map<String, String>>(headers), body)
+        fun refused() = failed("This app does not send that request.", json("kind" to "refused"))
+        val inbox = (ports.cloud as? InboxCloud)?.inbox
+        val allowed = EngineHttp.check(method, url, Json.decodeFromString<Map<String, String>>(headers), body, inbox)
         val sender = ports.http
-        if (allowed == null || sender == null) return failed("This app does not send that request.", json("kind" to "refused"))
+        if (allowed == null || sender == null) return refused()
         val token = when (val answer = token(allowed.provider, force = false)) {
             is TokenAnswer.Token -> answer.value
             is TokenAnswer.Failed -> return failed("Not signed in.", json("kind" to "no-token", "cause" to answer.cause.wireName))
         }
-        val sent = HttpRequest(method, url, allowed.headers + ("Authorization" to "Bearer $token"), allowed.body)
+        currentCoroutineContext().ensureActive()
+        if (allowed.ticket?.live() == false) return refused()
+        val sent = HttpRequest(method, url, allowed.headers + ("Authorization" to "Bearer $token"), allowed.body, allowed.ticket)
         return when (val reply = sender.answer(sent)) {
-            is HttpReply.Answered -> listOf(reply.status, reply.statusText, Json.encodeToString(reply.headers), reply.body, null, null)
+            is HttpReply.Answered -> {
+                currentCoroutineContext().ensureActive()
+                if (allowed.ticket?.live() == false) return refused()
+                if (reply.status in 200..299 && (allowed.call == InboxCall.LIST || allowed.call == InboxCall.NEXT)) {
+                    allowed.ticket?.keep(reply.body)
+                }
+                listOf(reply.status, reply.statusText, Json.encodeToString(reply.headers), reply.body, null, null)
+            }
             is HttpReply.Unreached -> failed("The request got no answer.", json("kind" to "network", "code" to reply.code))
         }
     }
