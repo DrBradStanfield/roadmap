@@ -191,7 +191,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       notificationsOff: /\.alert\("([^"]+)"/.exec(reminders)![1],
       allowNotifications: /message: \{\s*Text\("([^"]+)"/.exec(reminders)![1],
       ok: /Button\("([^"]+)", role: \.cancel/.exec(reminders)![1],
-      uploadTip: /static let line = "([^"]+)"\s+static let actionTitle/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
+      uploadTip: liveWords.tour.bloodTests + /( You can upload[^"]+)"/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
     };
     const hint = (file: string) => /\.accessibilityHint\("([^"]+)"\)/.exec(swiftSource(file + '.swift'))![1];
     const actions = {
