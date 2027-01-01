@@ -27,8 +27,9 @@ export async function resizeImage(file: File, maxDim: number): Promise<string> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Failed to get canvas 2D context');
   ctx.drawImage(img, 0, 0, width, height);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-  return dataUrl.split(',')[1];
+  const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  if (!base64) throw new Error('Failed to encode image');
+  return base64;
 }
 
 // Never allow `image/*`. An SVG can carry script and its original is archived.

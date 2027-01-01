@@ -32,6 +32,7 @@ const FAULTS: Array<[string, Record<string, unknown>, string]> = [
   ['a context that throws', { getContext: throws('context') }, 'context'],
   ['a draw that throws', { getContext: () => ({ drawImage: throws('draw') }) }, 'draw'],
   ['a JPEG that throws', { getContext: () => ({ drawImage() {} }), toDataURL: throws('jpeg') }, 'jpeg'],
+  ['an empty JPEG', { getContext: () => ({ drawImage() {} }), toDataURL: () => 'data:,' }, 'Failed to encode image'],
 ];
 
 it.each(FAULTS)('US-12 AC7c: %s: the read fails with no time passed', async (_name, canvas, message) => {
