@@ -89,7 +89,8 @@ internal fun SettingsList(words: QuestionWords, export: RecordExport?, ready: Bo
         DeleteRow(words, ready, delete)
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
             val sync = LocalSync.current
-            if (sync == null || sync.status.status == "onPhone") {
+            if (sync?.earlier != null) Quiet(sync.word(sync.earlier, "earlier"))
+            else if (sync == null || sync.status.status == "onPhone") {
                 Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
                 Quiet(words.phoneWords.placeDetail)
             } else Quiet(sync.words.getValue("kept"))

@@ -55,6 +55,32 @@ class SyncPageTest {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
 
+    // US-83 AC60
+    @Test fun previousCloudOnSettingsAndDelete() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val shared = com.drstanfield.healthroadmap.health.QuestionWords.read(appText("shared-constants.json"))
+        val deleting = mutableStateOf(false)
+        val earlier = mutableStateOf("google-drive")
+        stage.activityRule.scenario.onActivity {
+            it.setContent {
+                val sync = SyncControls("dropbox", words, Status("onPhone"), SignInState.None, earlier = earlier.value) {}
+                CompositionLocalProvider(LocalSync provides sync) {
+                    RoadmapTheme {
+                        if (deleting.value) DeletePage(EraseControls(com.drstanfield.healthroadmap.record.Erase.Idle, shared) {}) {}
+                        else SettingsList(shared, null, true, {}) {}
+                    }
+                }
+            }
+        }
+        for (provider in listOf("Google Drive", "Dropbox")) {
+            stage.onNodeWithText("earlier stays in your $provider", substring = true).assertExists()
+            deleting.value = true
+            stage.onNodeWithText("If you connect $provider again", substring = true).assertExists()
+            earlier.value = "dropbox"
+            deleting.value = false
+        }
+    }
+
     /** US-83 AC23 */
     @Test fun recreationKeepsTheSpentOfferUntilDismissal() {
         val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
@@ -99,6 +125,20 @@ class SyncPageTest {
             }
         }
         stage.waitForIdle()
+    }
+
+    // US-83 AC63
+    @Test fun noPresenterLeavesTheVersionUnclaimed() {
+        val rules = PromptRules(3, 1, 1, 1)
+        val due = PromptHistory(offered = true, days = setOf("a"))
+        var claims = 0
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                Invitations(due, rules, Moment(true, false, true), null, { _, _ -> claims++; true })
+            }
+        }
+        stage.mainClock.advanceTimeBy(3000)
+        stage.runOnIdle { assertEquals(0, claims) }
     }
 
     /** US-83 AC23 */
@@ -180,6 +220,31 @@ class SyncPageTest {
         } finally {
             folder.leave()
         }
+    }
+
+    // US-83 AC61
+    @Test fun missingPlayServicesKeepsDisconnectOnlyForDrive() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val linked = mutableStateOf(false)
+        val onlyDrive = mutableStateOf(false)
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                RoadmapTheme {
+                    val status = if (linked.value) Status("problem", problem = buildJsonObject { put("kind", "sign-in") }) else Status("onPhone")
+                    val choices = if (onlyDrive.value) listOf("google-drive") else listOf("dropbox", "google-drive")
+                    val sync = SyncControls(choices.first(), words, status, SignInState.None, choices, unavailable = "google-drive") {}
+                    if (sync.canOffer) SyncPage(sync, SyncSheet.Page, {}) {}
+                    else CompositionLocalProvider(LocalSync provides sync) { SyncButton() }
+                }
+            }
+        }
+        stage.onNodeWithText(words.getValue("connect")).assertIsEnabled()
+        stage.onNodeWithText(words.getValue("google-drive.connect")).assertDoesNotExist()
+        onlyDrive.value = true
+        stage.onNodeWithText(words.getValue("title")).assertDoesNotExist()
+        linked.value = true
+        stage.onNodeWithText(words.getValue("google-drive.again")).assertDoesNotExist()
+        stage.onNodeWithText(words.getValue("google-drive.disconnect")).assertIsEnabled()
     }
 
     @Test fun enabledClouds() {

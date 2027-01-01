@@ -11,6 +11,10 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 internal class PageWords(
+    val editTestHint: String,
+    val stopHint: String,
+    val addHint: String,
+    val healthConnected: String,
     val correct: String,
     val correctionHint: String,
     val guideHint: String,

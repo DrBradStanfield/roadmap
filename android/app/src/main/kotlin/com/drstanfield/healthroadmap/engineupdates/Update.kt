@@ -7,11 +7,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 
 internal sealed interface Update {
     data object Idle : Update
@@ -53,24 +54,40 @@ internal class UpdateLoop(
 ) {
     private val held = MutableStateFlow<Update>(Update.Idle)
     val state = held.asStateFlow()
-    private val pulls = Channel<Long>(Channel.CONFLATED)
+    private class Request(val at: Long, val answer: CompletableDeferred<Unit> = CompletableDeferred())
+    private val pulls = Channel<Request>(1, onUndeliveredElement = { it.answer.complete(Unit) })
     private val owner = Mutex()
 
-    fun pull() {
-        if (state.value == Update.Idle || state.value is Update.Waiting) pulls.trySend(clock())
+    suspend fun pull() {
+        if (state.value == Update.Checking || state.value is Update.Pulling) {
+            state.first { it != Update.Checking && it !is Update.Pulling }
+            return
+        }
+        val request = Request(clock())
+        synchronized(pulls) {
+            if (!owner.isLocked || state.value is Update.Cover || !pulls.trySend(request).isSuccess) return
+        }
+        request.answer.await()
     }
 
     fun send(action: Update.Action, now: Long = clock(), cover: Update.Cover = Update.Frozen) =
         held.update { it.transition(action, now, cover) }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private suspend fun next(wait: Long): Request? = select {
+        pulls.onReceive { it }
+        onTimeout(wait) { null }
+    }
+
     suspend fun run(
         newer: suspend () -> Boolean,
         interval: suspend () -> Long = { checkSeconds },
         swap: suspend (Job) -> Unit,
-    ) = owner.withLock {
-        val job = currentCoroutineContext().job
-        val release = runCatching(downloader).getOrNull() ?: return@withLock
+    ) {
+        owner.lock()
         try {
+            val job = currentCoroutineContext().job
+            val release = runCatching(downloader).getOrNull() ?: return
             send(Update.Action.Check)
             if (newer() && job.isActive) {
                 send(Update.Action.Found)
@@ -79,23 +96,34 @@ internal class UpdateLoop(
             }
             while (job.isActive) {
                 val mode = state.value
-                if (mode == Update.Checking || mode is Update.Pulling) {
-                    if (mode is Update.Pulling) release.pull(job) else release.foreground(job, interval())
+                if (mode == Update.Checking) {
+                    release.foreground(job, interval())
                     send(if (job.isActive && newer()) Update.Action.Found else Update.Action.Finish)
                 }
                 if (mode is Update.Requested) send(Update.Action.Tick)
                 if (state.value is Update.Waiting && job.isActive) swap(job)
                 val wait = release.waitMillis(interval())
                 val wake = if (state.value is Update.Waiting) minOf(wait, 1000L) else wait
-                val pulled = withTimeoutOrNull(wake) { pulls.receive() }
+                val pulled = next(wake)
                 when {
-                    pulled != null -> send(Update.Action.Pull, pulled)
+                    pulled != null -> try {
+                        send(Update.Action.Pull, pulled.at)
+                        if (state.value is Update.Pulling) {
+                            release.pull(job)
+                            send(if (job.isActive && newer()) Update.Action.Found else Update.Action.Finish)
+                        }
+                    } finally {
+                        pulled.answer.complete(Unit)
+                    }
                     wake == wait -> send(Update.Action.Check)
                 }
             }
         } finally {
-            pulls.tryReceive()
-            send(Update.Action.Finish)
+            synchronized(pulls) {
+                send(Update.Action.Finish)
+                pulls.tryReceive().getOrNull()?.answer?.complete(Unit)
+                owner.unlock()
+            }
         }
     }
 }

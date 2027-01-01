@@ -71,6 +71,10 @@ class ScreeningTestsTest : ScreeningPages() {
         show()
         val old = active().first()
         openScreening("colorectal")
+        // US-83 AC64
+        val past = checkNotNull(content("colorectal").line.page).past.first()
+        val action = stage.onNode(hasText(past.line.orEmpty()) and hasClickAction()).fetchSemanticsNode()
+        assertEquals("Edits this test", action.config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label)
         tap("Aug 2023 · $FIT · Normal")
         waitFor("Edit test")
         tap("Abnormal")

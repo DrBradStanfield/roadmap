@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.healthconnect.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
@@ -27,8 +28,39 @@ internal class LiveControls(
     private val sleep = table.display.measures.single { it.metric == Metric.sleep }
     private fun word(key: String) = table.display.words.getValue(key)
 
+    suspend fun refresh() {
+        model.refresh()
+        model.state.first { it !is Checking && it !is Reading }
+    }
+
     @Composable
-    fun Manage() {
+    fun Settings() {
+        val state by model.state.collectAsState()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (val current = state) {
+                Away -> return@Column
+                is Unavailable -> {
+                    Text(word("unavailable"))
+                    if (current.reason != Availability.Missing.Unsupported) {
+                        Button({ manage(current.reason) }) { Text(word(current.reason.name.lowercase())) }
+                    }
+                    return@Column
+                }
+                NotConnected -> {
+                    Text(word("permission"))
+                    Button({ connect(Metric.entries.toSet()) }) { Text(word("connect")) }
+                }
+                Denied -> Text(word("denied"))
+                is Failed -> Text(word("failure"))
+                is NothingFound, is Showing -> Text(pageWords().healthConnected)
+                else -> Text(word("reading"))
+            }
+            Manage()
+        }
+    }
+
+    @Composable
+    private fun Manage() {
         TextButton({ manage(null) }) { Text(settings) }
     }
 

@@ -134,15 +134,20 @@ internal class SyncControls(
     private val table: Map<String, String>,
     val status: Status,
     val signIn: SignInState,
-    val choices: List<String> = listOf(provider),
+    choices: List<String> = listOf(provider),
     val hint: String? = null,
+    val earlier: String? = null,
+    unavailable: String? = null,
     val send: (SyncEvent) -> Unit,
 ) {
+    val choices = choices.filterNot { it == unavailable }
+    val canOffer get() = status.status != "onPhone" || choices.isNotEmpty()
+
     fun word(id: String, key: String) = table["$id.$key"] ?: table.getValue(key)
 
     val words = table.mapValues { (key, _) ->
         val variant = if (key == "consent" && BuildConfig.UPLOADS_ENABLED) "consentUploads" else key
-        val common = if (choices.size > 1 && status.status == "onPhone") table["both.$variant"] else null
+        val common = if (this.choices.size > 1 && status.status == "onPhone") table["both.$variant"] else null
         common ?: word(provider, key)
     }
 
@@ -166,7 +171,7 @@ internal val LocalSync = compositionLocalOf<SyncControls?> { null }
 
 @Composable
 internal fun SyncButton(ready: Boolean = true, existing: Boolean = false) {
-    val sync = LocalSync.current ?: return
+    val sync = LocalSync.current?.takeIf { it.canOffer } ?: return
     TextButton({ sync.send(if (existing) SyncEvent.Existing else SyncEvent.Open) }, enabled = ready) {
         Text(sync.words.getValue(if (existing) "existing" else "title"))
     }
@@ -193,7 +198,10 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
         val google = attempts.getValue(drive.provider)
         if (model.sheet != SyncSheet.Closed || google is SignInState.Launched) DriveConsent(drive, google, store::consentReturned)
     }
-    val provider = snapshot?.provider ?: attempts.entries.firstOrNull { it.value != SignInState.None }?.key ?: signIns.keys.first()
+    val lifecycle = activity?.lifecycle?.currentStateFlow?.collectAsState()?.value
+    val unavailable = remember(drive, lifecycle) { drive?.takeUnless { it.available() }?.provider }
+    val provider = snapshot?.provider ?: attempts.entries.firstOrNull { it.key != unavailable && it.value != SignInState.None }?.key
+        ?: signIns.keys.firstOrNull { it != unavailable } ?: signIns.keys.first()
     val state = attempts.getValue(provider)
     val attempt = if (provider == drive?.provider && state == SignInState.Failed(SignInFailure.DECLINED)) SignInState.None else state
     val context = LocalContext.current
@@ -207,8 +215,9 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     }
     LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) send(SyncEvent.Opened) }
     val status = snapshot?.answer ?: return content()
-    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, ::send)
-    if (model.sheet == SyncSheet.Closed) return CompositionLocalProvider(LocalSync provides sync, content = content)
+    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, snapshot?.earlier, unavailable, ::send)
+    if (!sync.canOffer && model.sheet != SyncSheet.Closed) LaunchedEffect(model.sheet) { send(SyncEvent.Close) }
+    if (model.sheet == SyncSheet.Closed || !sync.canOffer) return CompositionLocalProvider(LocalSync provides sync, content = content)
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
         SyncPage(sync, model.sheet, store::syncNow) { selected ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -274,7 +283,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                         Beside(words.getValue("location"), words.getValue("folder"))
                         Quiet(words.getValue("privacy"))
                     }
-                    if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart && !working) { connect(sync.provider) }
+                    if (kind == "sign-in" && sync.provider in sync.choices) MainButton(words.getValue("again"), sync.canStart && !working) { connect(sync.provider) }
                     if (!existing || status.status == "problem") {
                         MainButton(words.getValue(if (existing) "retry" else "now"), ready, now)
                         if (!existing) Quiet(words.getValue("reads"))

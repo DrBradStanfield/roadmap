@@ -20,8 +20,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.drstanfield.healthroadmap.engineupdates.Update
-import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.RecordModel
+import com.drstanfield.healthroadmap.record.Pull
+import com.drstanfield.healthroadmap.record.PullParts
+import com.drstanfield.healthroadmap.record.StoreState
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -220,14 +223,20 @@ private fun Message(heading: String?, words: String? = null, under: @Composable 
 
 private const val MY_HEALTH = "myHealth"
 
-internal val LocalUpdates = staticCompositionLocalOf<UpdateLoop?> { null }
+internal val LocalRefresh = staticCompositionLocalOf<RecordModel?> { null }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RefreshList(list: @Composable () -> Unit) {
-    val loop = LocalUpdates.current
-    if (loop == null) list() else {
-        val mode = loop.state.collectAsState().value
-        PullToRefreshBox(isRefreshing = mode is Update.Pulling, onRefresh = loop::pull) { list() }
-    }
+    val model = LocalRefresh.current ?: return list()
+    val store = model.store
+    val seen = if (store.syncPage == null) null else (store.state.collectAsState().value as? StoreState.Open)?.record?.seen
+    val parts = PullParts(
+        seen?.takeIf { it.session != null }?.let { suspend { store.pullCloud(it) } },
+        LocalLive.current?.let { it::refresh },
+        store.updater?.let { it::pull },
+    )
+    if (!parts.available) return list()
+    val mode = store.pulls.state.collectAsState().value
+    PullToRefreshBox(isRefreshing = mode == Pull.Refreshing, onRefresh = { store.pulls.start(model.viewModelScope, parts) }) { list() }
 }

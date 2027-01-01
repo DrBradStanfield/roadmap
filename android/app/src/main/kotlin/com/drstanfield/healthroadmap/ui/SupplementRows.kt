@@ -101,7 +101,10 @@ fun OwnSupplementRow(content: Content.OtherSupplement, controls: SupplementContr
 @Composable
 private fun Ticked(name: String, ticked: Boolean, ready: Boolean, change: () -> Unit, row: @Composable () -> Unit) = Box(Modifier.semantics { isTraversalGroup = true }) {
     row()
-    Checkbox(ticked, { change() }, Modifier.padding(start = 4.dp, top = if (largeText()) 12.dp else 4.dp).semantics { contentDescription = name; traversalIndex = -1f }, ready)
+    val hint = if (ticked) pageWords().stopHint else pageWords().addHint
+    val label = Modifier.padding(start = 4.dp, top = if (largeText()) 12.dp else 4.dp)
+        .spokenAction(hint).semantics { contentDescription = name; traversalIndex = -1f }
+    Checkbox(ticked, { change() }, label, ready)
 }
 
 @Composable

@@ -68,6 +68,8 @@ internal class DriveSignIn(
     private val http: HttpSender,
     private val google: GoogleAuthorization,
 ) : CloudGrant {
+    fun available() = google.available()
+
     override val provider = "google-drive"
     private val shown = MutableStateFlow<SignInState>(SignInState.None)
     override val state = shown.asStateFlow()

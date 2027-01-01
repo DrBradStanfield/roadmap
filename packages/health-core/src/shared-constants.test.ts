@@ -178,7 +178,7 @@ const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/Hea
   });
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
-  it('US-83 AC13, AC14, AC16, AC28, AC29 and AC30: record pages use the words on the iPhone', async () => {
+  it('US-83 AC13, AC14, AC16, AC28, AC29, AC30, AC62 and AC64: record pages use the words on the iPhone', async () => {
     const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'MoveTestFlow', 'MoveTestSheet', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
     const { exportFailed, ...iphone } = PAGE_WORDS;
     expect(exportFailed).toBe('Your record could not be exported.');
@@ -194,7 +194,11 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       uploadTip: liveWords.tour.bloodTests + /( You can upload[^"]+)"/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
     };
     const hint = (file: string) => /\.accessibilityHint\("([^"]+)"\)/.exec(swiftSource(file + '.swift'))![1];
+    const connected = /"Connected to"/.exec(swiftSource('Sync/SyncView.swift'))![0].slice(1, -1);
+    const ticks = /\.accessibilityHint\(ticked \? "([^"]+)" : "([^"]+)"/.exec(swiftSource('SuggestedSupplements.swift'))!;
     const actions = {
+      editTestHint: hint('ScreeningSheet'), stopHint: ticks[1], addHint: ticks[2],
+      healthConnected: connected + liveDisplay.words.connect.slice('Connect'.length),
       correct: /Button\("([^"]+)", action: open\)/.exec(swiftSource('MetricDetailView.swift'))![1],
       correctionHint: hint('HistoryRow'), guideHint: hint('QuestionCardButton'),
       browserHint: hint('SupplementProductBody'), uploadHint: hint('MyDataView+Sections'), undoHint: hint('Chat/ChatEdits'),
@@ -464,7 +468,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 });
 
 // The Swift table's digest covers its original keys. Pack the additional phone rows separately.
-it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () => {
+it('US-83 AC6, AC21, AC23, AC60: both cloud pages use the iPhone’s words', async () => {
   const provider = 'Dropbox';
   const line = (file: string, prefix: string, both = false) => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
@@ -525,6 +529,8 @@ it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () 
     disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
     deleteCloud: erase('This deletes your health') + erase(' It also erases your') +
       erase('\\n\\nA value another') + erase('\\n\\nThis cannot reach').replace('\\(history)', erase(" \\($0.label)'s version").replace('\\($0.label)', provider)),
+    earlier: status('Kept on this iPhone').replace('\\(earlier.label)', provider),
+    deleteEarlier: erase(" Your record's copy").split('\\(earlier.label)').join(provider),
     damagedCloud: erase("This app can't read"),
     'unreachable/erase': erase('\\(provider.label) could not be reached'),
     websiteDeleted: erase(' Any website chat history in \\(provider.label) was'),

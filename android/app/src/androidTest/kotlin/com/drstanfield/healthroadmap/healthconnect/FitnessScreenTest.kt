@@ -62,6 +62,30 @@ class FitnessScreenTest {
         mark.delete()
     }
 
+    @Test fun settingsAccessUS83AC62() {
+        var opened = 0
+        val controls = LiveControls(table, model, settings, {}, { opened++ })
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent { RoadmapTheme { controls.Settings() } }
+        }
+        stage.runOnIdle { model.resume() }
+        word("connect").assertExists()
+        stage.onNodeWithText(settings).performClick()
+        stage.runOnIdle {
+            assertEquals(1, opened)
+            mark.createNewFile()
+            reader.allowed = grants
+            model.refresh()
+        }
+        stage.onNodeWithText("Connected to Health Connect").assertExists()
+        stage.runOnIdle {
+            reader.status = Availability.Missing.Unsupported
+            model.refresh()
+        }
+        word("unavailable").assertExists()
+        stage.onNodeWithText(settings).assertDoesNotExist()
+    }
+
     private fun show(dark: Boolean) {
         val screen = runBlocking { openSample().use { checkNotNull(it.health()).screen } }
         val lines = checkNotNull(healthOf(screen, true)).lines

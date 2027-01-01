@@ -192,6 +192,18 @@ class RecordStore internal constructor(
 
     internal val signIns get() = cloud?.signIns
 
+    internal val pulls by lazy { Pulls() }
+
+    internal suspend fun pullCloud(seen: Seen) {
+        turn {
+            val now = open?.seen ?: return@turn null
+            val linked = cloud ?: return@turn null
+            if (eraser.state.value == Erase.Idle && seen.session != null && linked.session == seen.session &&
+                now.session == seen.session && now.erase == seen.erase && now.epoch == seen.epoch
+            ) attempt { linked.syncNow() } else null
+        }?.join()
+    }
+
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
 
     internal suspend fun leaveRecovery(question: Disconnect.Question? = null): Disconnect = turn {
