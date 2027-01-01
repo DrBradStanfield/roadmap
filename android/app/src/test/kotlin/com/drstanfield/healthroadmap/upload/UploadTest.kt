@@ -37,6 +37,7 @@ class UploadTest {
         }
     }
 
+    /** US-83 AC20 */
     @Test fun door() {
         val pending = Door.Withdrawing()
         val busy = Door.Busy()
@@ -62,6 +63,12 @@ class UploadTest {
             Triple(Door.Consent, busy, busy),
             Triple(busy, Door.Sources, Door.Sources),
             Triple(Door.Sources, busy, busy),
+            Triple(busy, Door.Changed, Door.Changed),
+            Triple(Door.Sources, Door.Changed, Door.Changed),
+            Triple(Door.Consent, Door.Changed, Door.Changed),
+            Triple(Door.Outside, Door.Changed, Door.Outside),
+            Triple(Door.Changed, busy, Door.Changed),
+            Triple(Door.Changed, Door.Outside, Door.Outside),
             Triple(busy, Door.Failed, Door.Failed),
             Triple(Door.Failed, Door.Outside, Door.Outside),
             Triple(Door.Outside, Door.Failed, Door.Outside),

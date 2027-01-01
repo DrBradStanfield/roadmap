@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.ui.BottomSheet
+import com.drstanfield.healthroadmap.ui.LocalSync
 import kotlinx.serialization.json.*
 
 internal val LocalUploads = staticCompositionLocalOf<UploadEntry?> { null }
@@ -17,7 +18,7 @@ internal val LocalUploads = staticCompositionLocalOf<UploadEntry?> { null }
 @Composable
 internal fun UploadButton(topic: String) {
     val entry = LocalUploads.current ?: return
-    if (topic in entry.topics) TextButton(entry::open) { Text(entry.word("label")) }
+    if (topic in entry.topics) TextButton(entry::open, enabled = entry.ready(LocalSync.current?.status)) { Text(entry.word("label")) }
 }
 
 @Composable
@@ -46,15 +47,13 @@ private fun Visit(entry: UploadEntry, door: Door) {
     val runner = (door as? Door.Review)?.runner
     val upload = runner?.state?.collectAsState()?.value
     val shown = upload as? Upload.Running
-    val busy = door is Door.Withdrawing || shown?.view?.closeEnabled == false || upload is Upload.Claimed
+    val busy = door.busy(upload)
     fun close() {
-        if (entry.door is Door.Withdrawing) return
-        val current = runner?.state?.value
-        if (current !is Upload.Claimed && (current as? Upload.Running)?.view?.closeEnabled != false) entry.close()
+        if (!entry.door.busy(runner?.state?.value)) entry.close()
     }
     BottomSheet(busy, ::close) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            UploadHeader(entry::word, busy, !busy, ::close, entry::withdraw)
+            UploadHeader(entry::word, door, upload, ::close, entry::withdraw)
             if (door is Door.Review && runner != null && shown != null && shown.view.phase != "consent") {
                 UploadReview(shown.view, door.controls, entry.word("close"), runner::choose, runner::stop,
                     { runner.retry("all") }, { runner.save(shown, it) }, entry::close,
@@ -70,6 +69,7 @@ private fun Visit(entry: UploadEntry, door: Door) {
                         Button({ entry.pick(false) { photos.launch(UploadPicks.images) } }) { Text(entry.word("photos")) }
                         Button({ entry.pick(true) { checkNotNull(it.shot).launch(camera) } }) { Text(entry.word("scan")) }
                     }
+                    door == Door.Changed -> Text(SharedWords.CHANGED)
                     upload == Upload.NotConfirmed -> Text(SharedWords.NOT_CONFIRMED)
                     door == Door.StillSharing -> Text(entry.word("withdrawFailed"))
                     door == Door.Failed || upload == Upload.Closed -> {
@@ -96,7 +96,8 @@ internal sealed interface SharingMenu {
 }
 
 @Composable
-internal fun UploadHeader(word: (String) -> String, busy: Boolean, canStop: Boolean, close: () -> Unit, withdraw: () -> Unit) {
+internal fun UploadHeader(word: (String) -> String, door: Door, upload: Upload?, close: () -> Unit, withdraw: () -> Unit) {
+    val busy = door.busy(upload)
     var menu by remember { mutableStateOf<SharingMenu>(SharingMenu.Closed) }
     fun dismiss() { menu = menu.transition(SharingMenu.Event.Dismiss) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -104,7 +105,7 @@ internal fun UploadHeader(word: (String) -> String, busy: Boolean, canStop: Bool
         Box {
             TextButton({ menu = menu.transition(SharingMenu.Event.Tap) }) { Text(word("menu")) }
             DropdownMenu(expanded = menu == SharingMenu.Open, onDismissRequest = ::dismiss) {
-                DropdownMenuItem(text = { Text(word("withdraw")) }, enabled = canStop, onClick = {
+                DropdownMenuItem(text = { Text(word("withdraw")) }, enabled = !busy, onClick = {
                     dismiss()
                     withdraw()
                 })
