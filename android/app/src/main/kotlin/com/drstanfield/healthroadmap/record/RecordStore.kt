@@ -138,7 +138,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val record = open ?: return Original.Problem.Failed
         // Not a turn: a slow download must not hold up a save.
         val shown = attempt { files.preview(record, document, folders, engine, copy, latestSync) }
-        if (eraser.accepts(at) && open?.session == record.session) return shown ?: Original.Problem.Failed
+        val same = open?.let { it.session == record.session && it.seen.erase == record.seen.erase && it.seen.epoch == record.seen.epoch } == true
+        if (eraser.accepts(at) && same) return shown ?: Original.Problem.Failed
         if (shown is Original.Showing) {
             shown.file.delete()
             shown.file.parentFile?.delete()
@@ -180,7 +181,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
             saved
         }
         // A merge during the flush can queue an erase behind the save turn.
-        if (result == SaveResult.Saved && turn { open?.seen?.let { it.erase != seen.erase } == true }) {
+        if (result == SaveResult.Saved && turn { !eraser.accepts(at) || open?.seen?.let { it.erase != seen.erase } == true }) {
             return SaveResult.Refused(SharedWords.CHANGED, null) to null
         }
         return result to outcome.takeIf { result == SaveResult.Saved }
