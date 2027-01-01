@@ -108,7 +108,7 @@ it('US-73 AC7: the waist ratio sent with the layout is the one the whtr series g
   expect(held).toBeGreaterThan(2);
 });
 
-/** The only things that come or go with a value, each by an existing rule. */
+/** The only things in this sweep that come or go with a value, each by an existing rule. */
 const GOES: Record<string, Record<string, readonly string[]>> = {
   // No potassium advice, and no potassium fiber drink where it is sold, for weak kidneys (US-77).
   creatinine: {
