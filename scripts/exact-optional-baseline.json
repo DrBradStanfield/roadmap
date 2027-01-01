@@ -3,7 +3,6 @@
   "packages/health-core/src/health-layout.ts": 11,
   "packages/health-core/src/upload-schema.ts": 8,
   "ios/engine/upload-doors.ts": 6,
-  "packages/health-core/src/document-save.ts": 3,
   "packages/health-core/src/mappings.ts": 3,
   "packages/health-core/src/upload-save.ts": 3,
   "ios/engine/entry.ts": 2,
