@@ -216,6 +216,39 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(activeDays(dropbox.record), ["2026-10-01", "2026-10-09"], "the edit made after it reaches the cloud")
     }
 
+    /// The phone's file reads well, so a screen that throws or cannot be decoded is the engine's fault.
+    func testAnEngineWithNoScreenForTheRecordIsMarkedBad_US25_AC92() async throws {
+        for (days, body) in [(2, "throw new Error('no screen');"), (3, "return { ok: true, value: '{}' };")] {
+            let old = try await parts()
+            let launch = await launch(old)
+            let release = fixture.staged(daysAfterBundled: days, screenOnRealRecords: body)
+            try engines.stage(release)
+            XCTAssertTrue(launch.relaunch(), body)
+            let landed = await landed(launch)
+            XCTAssertTrue(landed?.engine === old.engine, body)
+            let state = try engines.readState(bundled: 0)
+            XCTAssertTrue(state.bad.contains(release.version), body)
+            XCTAssertNil(state.trying, body)
+            XCTAssertFalse(launch.relaunch(), body)
+        }
+    }
+
+    func testLeavingTheScreenTriesNoEngine_US25_AC92() async throws {
+        let old = try await parts()
+        var inFront = true
+        let launch = Launch(deliveries: deliveries, inFront: { inFront }) { old }
+        _ = await landed(launch)
+        let version = try stage()
+        XCTAssertTrue(launch.relaunch())
+        inFront = false
+        let landed = await landed(launch)
+        XCTAssertTrue(landed?.engine === old.engine)
+        XCTAssertEqual(launch.putBacks, 1)
+        let state = try engines.readState(bundled: 0)
+        XCTAssertEqual([state.trying, state.proven.first, state.bad.first], [nil, nil, nil], "never tried")
+        XCTAssertEqual(engines.stagedVersions(), [version], "kept for the next return")
+    }
+
     func testAFailingDiskBlamesNoEngine_US25_AC92() async throws {
         let old = try await parts()
         let launch = await launch(old)
@@ -266,7 +299,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         try stage()
         await until("idle") { old.facts.ready }
         old.engine.gate.freeze()
-        let next = await old.relaunched(limit: .milliseconds(500))
+        let next = await old.relaunched(limit: .milliseconds(500)) { true }
         XCTAssertNil(next)
         XCTAssertFalse(old.engine.gate.retired)
         upload.open()
@@ -325,13 +358,49 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let launch = await launch(old)
         try stage()
         old.open.onList = false
-        try await old.engine.gate.run { launch.wantNewest() }
+        try await old.engine.gate.run { launch.wantNewest(until: .now + .seconds(30)) }
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertFalse(launch.state.relaunching)
         old.open.onList = true
         await until("relaunching") { launch.state.relaunching }
         let new = await landed(launch)
         XCTAssertFalse(new?.engine === old.engine)
+    }
+
+    func testASecondRequestMovesTheEnd_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        old.open.onList = false
+        launch.wantNewest(until: .now + .milliseconds(200))
+        launch.wantNewest(until: .now + .seconds(20))
+        try await Task.sleep(for: .milliseconds(1500))
+        old.open.onList = true
+        await until("relaunching") { launch.state.relaunching }
+        _ = await landed(launch)
+    }
+
+    func testAPickHoldsARelaunchFromTheTap_US25_AC92() async throws {
+        let old = try await parts()
+        let list = MyDataView(engine: old.engine, store: old.store, sync: old.sync)
+        XCTAssertTrue(old.facts.ready)
+        list.binding("si") { _ in .add(metric: "weight", value: 80, day: "2026-10-01") }.wrappedValue = "conventional"
+        XCTAssertFalse(old.facts.ready, "in the tap's own turn")
+        await until("saved") { old.facts.ready }
+        XCTAssertEqual(activeDays(old.store.recordJSON), ["2026-10-01"])
+    }
+
+    func testChatHoldsARelaunchForWhatHistoryLacks_US25_AC92() {
+        var chat = ChatTranscript()
+        let answer = chat.ask("What is ApoB?")
+        _ = chat.finish(answer, content: "A protein.")
+        XCTAssertTrue(chat.allInHistory)
+        var failed = chat
+        failed.fail(ChatClient.ContextRefused(), in: ChatTurn.transition(.idle(turn: 0), .send))
+        XCTAssertNotNil(failed.retryQuestion)
+        XCTAssertFalse(failed.allInHistory, "a question with Try again")
+        chat.lines[answer].settle(.failed)
+        XCTAssertFalse(chat.allInHistory, "a reply only on this screen")
     }
 
     func testNoEngineIsChosenWhileOneIsDownloading_US25_AC92() async throws {
@@ -449,6 +518,22 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(landed.map { activeDays($0.store.recordJSON) }, ["2026-10-01", "2026-10-02", "2026-10-05"])
         await until("both are counted") { sdk.events.contains("New engine without restart") }
         XCTAssertEqual(sdk.events.filter { $0 != "Record plan shown" }, ["My health refreshed by hand", "New engine without restart"])
+    }
+
+    func testAnEngineThatArrivesLateWaitsForTheNextRequest_US25_AC93() async throws {
+        let hold = StubHTTP.Gate()
+        let (updater, version) = try released(behind: hold)
+        let old = try await parts(updater: updater)
+        let launch = await launch(old)
+        await launch.refresh(old, within: .seconds(3))
+        try await Task.sleep(for: .milliseconds(3200))
+        hold.open()
+        await until("staged") { !updater.running && engines.stagedVersions() == [version] }
+        try await Task.sleep(for: .milliseconds(3200))
+        XCTAssertFalse(launch.state.relaunching)
+        XCTAssertEqual(launch.changes, 0)
+        launch.wantNewest(until: .now + .seconds(20))
+        await until("the next request runs it") { launch.changes == 1 }
     }
 
     func testAPullWithNoNewerEngineKeepsTheScreen_US25_AC93() async throws {

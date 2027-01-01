@@ -327,8 +327,12 @@ struct MyDataView: View {
         Binding(get: { shown }, set: { picked in
             guard picked != shown else { return }
             picking = true
+            // Taken with the tap, so no change of engine starts before the save asks for its own.
+            let ticket = engine.gate.admit()
             Task {
-                if case .refused(let message, _) = saved(await store.apply(edit(picked))) { send(.refused(message)) }
+                await engine.gate.carry(ticket) {
+                    if case .refused(let message, _) = saved(await store.apply(edit(picked))) { send(.refused(message)) }
+                }
                 picking = false
             }
         })

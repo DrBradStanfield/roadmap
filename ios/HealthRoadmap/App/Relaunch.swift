@@ -9,7 +9,7 @@ final class OpenWork {
     @ObservationIgnored var onList = false
     /// My health's tab, with no cover, sheet, alert, tour or keyboard.
     @ObservationIgnored var quiet: () -> Bool = { false }
-    /// Chat holds nothing typed, waiting for an answer, or still to save or undo.
+    /// Chat holds nothing typed, waiting for an answer, failed, not saved, or still to save or undo.
     @ObservationIgnored var chatDone: () -> Bool = { true }
     /// A pull on My health, which `Launch` answers.
     @ObservationIgnored var refresh: () async -> Void = {}
@@ -59,8 +59,8 @@ extension AppParts {
     /// These parts built again on a newer engine. Nil when that was given up: these are open again, and the caller asks
     /// for what the freeze refused. The caller froze the engine in the turn it read `facts`.
     /// `limit` bounds each wait for work in progress.
-    func relaunched(limit: Duration = .seconds(10)) async -> AppParts? {
-        guard let updater, let next = await updater.alone({ await replacement(limit) }) ?? nil else {
+    func relaunched(limit: Duration = .seconds(10), inFront: @MainActor () -> Bool) async -> AppParts? {
+        guard let updater, let next = await updater.alone({ await replacement(limit, inFront) }) ?? nil else {
             engine.gate.lift()
             sync.putBack()
             return nil
@@ -69,13 +69,14 @@ extension AppParts {
     }
 
     /// The new engine with the record it drew, once this one has stopped for good.
-    private func replacement(_ limit: Duration) async -> (choice: EngineBoot.Choice, store: RecordStore)? {
+    private func replacement(_ limit: Duration, _ inFront: @MainActor () -> Bool) async -> (choice: EngineBoot.Choice, store: RecordStore)? {
         let gate = engine.gate
         guard let shown = store.readable?.json, let ticket = gate.admit(.serving) else { return nil }
         let closing = Task { await gate.carry(ticket) { await sync.closeForRelaunch() } }
         guard await gate.drained(by: .now + limit), await closing.value,
               let kept = await phoneBytes(holding: shown),
-              let choice = try? await files.boot.start()
+              // iOS may end an app that left the screen, which would count against an engine on trial.
+              inFront(), let choice = try? await files.boot.start()
         else { return nil }
         if let chosen = choice.version, chosen > version, let next = await opened(choice.engine), await gate.drained(by: .now + limit),
            // Nothing wrote the phone's file since the new engine read it.

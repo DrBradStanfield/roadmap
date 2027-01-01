@@ -57,7 +57,7 @@ struct ChatView: View {
         .onChange(of: store.mark) { edits.follow(store.mark) }
         .onAppear {
             edits.send = { [analytics] in analytics?.event($0) }
-            openWork?.chatDone = { draft.isEmpty && !chat.busy && edits.nothingShown }
+            openWork?.chatDone = { draft.isEmpty && !chat.busy && transcript.allInHistory && edits.nothingShown }
         }
     }
 

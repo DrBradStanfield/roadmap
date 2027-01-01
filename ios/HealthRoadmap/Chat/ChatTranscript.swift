@@ -17,6 +17,9 @@ struct ChatTranscript {
 
     var retryQuestion: String? { lines.last { $0.role == .user && $0.failed }?.text }
 
+    /// No failed question to try again, and no reply that is only on this screen.
+    var allInHistory: Bool { error == nil && !lines.contains { $0.failed || $0.save == .unsaved } }
+
     mutating func ask(_ question: String) -> Int {
         lines.removeAll(where: \.failed)
         error = nil
