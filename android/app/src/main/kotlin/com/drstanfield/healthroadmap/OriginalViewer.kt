@@ -26,7 +26,7 @@ import kotlinx.serialization.json.Json
 class OriginalProvider : FileProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw java.io.FileNotFoundException()
-        return try { super.openFile(uri, mode) } catch (_: Exception) { throw java.io.FileNotFoundException() }
+        return runCatching { super.openFile(uri, mode) }.getOrNull() ?: throw java.io.FileNotFoundException()
     }
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
