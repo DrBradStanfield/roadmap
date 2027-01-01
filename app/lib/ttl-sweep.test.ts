@@ -10,6 +10,7 @@
  * the last `ttl + sweep interval`; the hard cap on keys is pinned in ttl-bound.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlainKey } from './ip-key.server';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 // sweepExpired, watched, so a pin can find the timer a module's own map was given (S-19 c).
@@ -55,7 +56,7 @@ describe('S-5: createRateLimiter', () => {
 
   it('never counts a request against a window at or past its end, between sweeps too (US-52 AC4f)', async () => {
     const { createRateLimiter } = await import('./rate-limiter');
-    const limit = createRateLimiter(1, W, 10 * W, OPTS); // the sweep never runs in this test
+    const limit = createRateLimiter<PlainKey>(1, W, 10 * W, OPTS); // the sweep never runs in this test
     expect(limit('k')).toBe(true);
     expect(limit('k')).toBe(false);
     vi.setSystemTime(T0 + W - 1); // the window's last instant still counts
@@ -66,7 +67,7 @@ describe('S-5: createRateLimiter', () => {
 
   it('sweeps a flood of distinct keys back to the live ones, on the same ticks', async () => {
     const { createRateLimiter } = await import('./rate-limiter');
-    const { value: limit, maps } = await tracked(() => createRateLimiter(5, W, SWEEP, OPTS));
+    const { value: limit, maps } = await tracked(() => createRateLimiter<PlainKey>(5, W, SWEEP, OPTS));
     expect(maps).toHaveLength(1);
     const [map] = maps;
     for (let i = 0; i < 1000; i++) limit(`ip-${i}`);
@@ -95,7 +96,7 @@ describe('S-5: createQuotaCounter', () => {
 
   it('never serves a used-up window at or past its end, between sweeps too (US-52 AC4f)', async () => {
     const { createQuotaCounter } = await import('./rate-limiter');
-    const quota = createQuotaCounter(3, W, 10 * W, OPTS);
+    const quota = createQuotaCounter<PlainKey>(3, W, 10 * W, OPTS);
     expect(quota.take('k', 3)).toBe(true);
     vi.setSystemTime(T0 + W - 1);
     expect(quota.remaining('k')).toBe(0); // the window's last instant still counts
@@ -106,7 +107,7 @@ describe('S-5: createQuotaCounter', () => {
 
   it('sweeps a flood of distinct keys back to the live ones, on the same ticks', async () => {
     const { createQuotaCounter } = await import('./rate-limiter');
-    const { value: quota, maps } = await tracked(() => createQuotaCounter(10, W, SWEEP, OPTS));
+    const { value: quota, maps } = await tracked(() => createQuotaCounter<PlainKey>(10, W, SWEEP, OPTS));
     expect(maps).toHaveLength(1);
     const [map] = maps;
     for (let i = 0; i < 1000; i++) quota.take(`ip-${i}`, 1);
