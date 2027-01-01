@@ -31,7 +31,7 @@ class FitnessTest {
             Triple(moved, FitnessEvent.ClearSelection, FitnessView.Viewing("W", window.view)),
         )
         for ((from, event, expected) in cases) assertEquals(expected, transition(from, event))
-        assertEquals(24.0, window.length, 0.0)
+        assertEquals(7.0, window.length, 0.0)
         assertEquals(today.minusDays(2).toEpochDay(), chart.window(moved).marked)
         val held = transition(initial, FitnessEvent.Move(window, ChartEvent.Held(today.toEpochDay().toDouble())))
         assertEquals(today.toEpochDay(), chart.window(held).held)

@@ -87,7 +87,7 @@ describe('the failure on the file: its words travel with it, and only with its o
     const now = '2026-11-20T00:00:00Z';
     const record = createEmptyFile({ deviceId: 't', now });
     for (const detail of [undefined, { stage: 'assert', code: '3' }]) {
-      const { state } = transition(open('phone'), { type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', ...(detail && { detail }) });
+      const { state } = transition(open('phone'), { type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', ...(detail ? { detail } : {}) });
       const view = uploadView(state, record, now, uploadReview(state, record, now), false, undefined, undefined, 'android');
       expect(view.files.rows[0]?.status).toBe(PHONE_FAIL_TEXT.attestFailed.split('iPhone').join('phone'));
       expect(JSON.stringify(view)).not.toMatch(/App Attest|iPhone/);
@@ -108,7 +108,7 @@ describe('the failure on the file: its words travel with it, and only with its o
   });
 
   it('the schema bounds the App Attest step and code, and the words', () => {
-    const event = (detail: unknown) => ({ type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', ...(detail && { detail }) });
+    const event = (detail: unknown) => ({ type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', ...(detail ? { detail } : {}) });
     expect(UPLOAD_EVENT.safeParse(event({ stage: 'assert', code: '3' })).success).toBe(true);
     expect(UPLOAD_EVENT.safeParse(event({ stage: 'assert', code: 'com.apple.devicecheck.error 3' })).success).toBe(false);
     expect(UPLOAD_EVENT.safeParse(event({ stage: 'a'.repeat(25), code: '3' })).success).toBe(false);
