@@ -103,7 +103,7 @@ describe('US-81 the iPhone\'s apple-health.json door', () => {
     dropbox.healthAnswers = true;
     expect(saved(dropbox).days[day].steps).toBe(100);
     expect(await a.ask('turnOff')).toEqual({ kind: 'off' });
-    expect(saved(dropbox)).toMatchObject({ sharing: { on: false }, days: {} });
+    expect(saved(dropbox)).toMatchObject({ sharing: { on: false, writer: null }, days: {} });
   });
 
   it('AC6 a yes given under another erase identity is refused before any request', async () => {
@@ -126,7 +126,7 @@ describe('US-81 the iPhone\'s apple-health.json door', () => {
     expect((await a.eraseRecord()).cancel).toEqual(['test-token-good']);
     expect(dropbox.paths).not.toContain(PATH);
     expect(await a.eraseDays()).toEqual({ kind: 'erased', warning: '' });
-    expect(saved(dropbox)).toMatchObject({ sharing: { on: false }, days: {}, meta: { eraseEpoch: 1 } });
+    expect(saved(dropbox)).toMatchObject({ sharing: { on: false, writer: null }, days: {}, meta: { eraseEpoch: 1 } });
   });
 
   it('AC6 a save already on its way lands before the erase empties the file', async () => {
@@ -175,12 +175,12 @@ describe('US-81 the iPhone\'s apple-health.json door', () => {
     };
     expect(JSON.parse(await engine.appleHealthDaysJson(JSON.stringify({ kind: 'turnOff', erase })))).toEqual({ kind: 'off' });
     for (const copy of copies.values()) {
-      expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {} });
+      expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false, writer: null }, days: {} });
       copy.text = text;
     }
     await engine.cloudErase(null, NOW, () => '');
     expect(JSON.parse(await engine.appleHealthDaysJson('{"kind":"erase"}'))).toEqual({ kind: 'erased', warning: '' });
-    for (const copy of copies.values()) expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {}, meta: { eraseEpoch: 1 } });
+    for (const copy of copies.values()) expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false, writer: null }, days: {}, meta: { eraseEpoch: 1 } });
   });
 
   it('AC6 AC7 a Drive token that lapses after the copies are found is refreshed for each read and write', async () => {
@@ -217,10 +217,55 @@ describe('US-81 the iPhone\'s apple-health.json door', () => {
     };
     const turnOff = async () => JSON.parse(await engine.appleHealthDaysJson(JSON.stringify({ kind: 'turnOff', erase }))) as object;
     expect(await turnOff()).toEqual({ kind: 'off' });
-    expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {} });
+    expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false, writer: null }, days: {} });
     copy.text = full;
     lapseAtPatch = true;
     expect(await turnOff()).toEqual({ kind: 'off' });
-    expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {} });
+    expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false, writer: null }, days: {} });
+  });
+});
+
+describe('US-83 AC58 an Android delete empties the days an iPhone saved to the same cloud', () => {
+  async function shared() {
+    const dropbox = new FakeDropbox();
+    const iPhone = await openOn(dropbox);
+    await iPhone.ask('turnOn');
+    await iPhone.save({ days: { [day]: { steps: 100 } } });
+    return { dropbox, other: await openOn(dropbox, 'phone-b') };
+  }
+
+  it('in the same step, once this phone holds its own erased copy', async () => {
+    const { dropbox, other } = await shared();
+    other.engine.placeName('phone');
+    let onPhone: unknown;
+    dropbox.beforeHealthUpload = () => { onPhone = (JSON.parse(other.state.phoneText!) as { meta: { eraseEpoch: number } }).meta.eraseEpoch; };
+    const result = await other.eraseRecord();
+    expect(onPhone).toBe(1);
+    expect(result.warning).toBeUndefined();
+    expect(saved(dropbox).days).toEqual({});
+    expect(saved(dropbox).sharing).toMatchObject({ on: false, writer: null });
+  });
+
+  it('says so when the days could not be reached, and the record is still erased', async () => {
+    const { dropbox, other } = await shared();
+    other.engine.placeName('phone');
+    dropbox.healthAnswers = false;
+    const result = await other.eraseRecord();
+    expect(result.warning).toContain('may not have been deleted');
+    expect(dropbox.record.meta.eraseEpoch).toBe(1);
+  });
+
+  it('a cloud with no such file gets none', async () => {
+    const dropbox = new FakeDropbox();
+    const other = await openOn(dropbox, 'phone-b');
+    other.engine.placeName('phone');
+    expect((await other.eraseRecord()).warning).toBeUndefined();
+    expect(dropbox.health).toBeNull();
+  });
+
+  it('the iPhone still asks for it itself, after its emails', async () => {
+    const { dropbox, other } = await shared();
+    await other.eraseRecord();
+    expect(saved(dropbox).days).not.toEqual({});
   });
 });

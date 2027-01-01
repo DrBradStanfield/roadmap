@@ -40,6 +40,7 @@ export class FakeDropbox {
   paths: string[] = [];
   /** False: the Apple Health file's endpoints answer 500, the record's still work. */
   healthAnswers = true;
+  beforeHealthUpload: (() => void) | null = null;
   /** False: the chat file's endpoints answer 500, the record's still work. */
   chatAnswers = true;
   online = true;
@@ -91,6 +92,7 @@ export class FakeDropbox {
     }
     if (!this.uploadsWork) return { status: 500, headers: {}, body: 'internal_error' };
     if (this.full) return { status: 409, headers: {}, body: '{"error_summary":"path/insufficient_space/"}' };
+    if (slot === 'health') this.beforeHealthUpload?.();
     if (slot !== 'chat') {
       this.beforeNextUpload?.();
       this.beforeNextUpload = null;
@@ -105,6 +107,7 @@ export class FakeDropbox {
 }
 
 export interface Engine {
+  placeName(name: 'iPhone' | 'phone'): string;
   appleHealthDaysJson(request: string): Promise<string>;
   moveTestJson(request: string): string;
   removeValueJson(request: string): string;

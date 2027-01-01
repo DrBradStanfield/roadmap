@@ -1,6 +1,8 @@
 import { StorageError } from '../../packages/health-core/src/adapter';
+import { eraseAppleHealth } from '../../packages/health-core/src/apple-health-erase';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { heldWord } from '../../packages/health-core/src/cloud-leave';
+import { APPLE_HEALTH_WARNING } from '../../packages/health-core/src/erase-outcome';
 import { LiveRefresh } from '../../packages/health-core/src/live-refresh';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
@@ -16,7 +18,7 @@ import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-ed
 import { eraseResult, type CloudChatStep } from './erase-result';
 import { certainlyRefused, eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
-import { ThisPhone } from './place';
+import { phonePlatform, ThisPhone } from './place';
 import { checkArgs } from './contract';
 import { inboxChanged, closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
 
@@ -266,6 +268,11 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
   if (result.success) {
     await keepErasedOnPhone(at, nowIso);
     at.unflushed = 0;
+    // The iPhone asks for this itself and keeps what it owes (US-81 AC6).
+    if (phonePlatform() === 'android') {
+      const warning = APPLE_HEALTH_WARNING[await eraseAppleHealth(at.host.store, at.session.eraseIdentity)];
+      if (warning) result.warning = [result.warning, warning].filter(Boolean).join(' ');
+    }
   } else if (erased) {
     at.session.tryClear(); // the write failed, but the person's erase stands on this phone
     at.unflushed += 1;
