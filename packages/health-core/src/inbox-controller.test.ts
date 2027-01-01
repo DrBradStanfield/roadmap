@@ -128,8 +128,9 @@ it('US-82 AC14 Agree pressed while a check runs waits its turn', async () => {
   expect(c.view.ask).toBe(false);
 });
 
-it('US-82 AC1, AC8 a check after a restart follows a setting changed on another device', async () => {
+it.each(['web', 'phone'] as const)('US-82 AC1, AC8 on the %s a check after a restart follows a setting changed on another device', async platform => {
   const { d, source } = await waitingReview();
+  d.io.platform = platform;
   const restart = () => new InboxController(d.io, source);
   d.record.profile.inbox = false;
   d.trace.length = 0;
