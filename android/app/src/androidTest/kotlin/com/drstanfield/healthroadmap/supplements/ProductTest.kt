@@ -267,7 +267,8 @@ class ProductTest : SupplementPages() {
         inlineField()
         files.disk.isFull = true
         val field = stage.onNode(hasSetTextAction())
-        field.performClick().performTextReplacement("xyz").performImeAction()
+        field.performClick().performTextReplacement("xyz")
+        field.performImeAction()
         waitFor(SharedWords.NOT_SAVED)
         tapInDialog("OK")
         stage.onNode(hasSetTextAction() and hasText("xyz")).assertExists()
@@ -282,7 +283,8 @@ class ProductTest : SupplementPages() {
         files.disk.isFull = true
         files.disk.otherWriter = { go.await() }
         try {
-            stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz").performImeAction()
+            stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz")
+            stage.onNode(hasSetTextAction()).performImeAction()
             stage.onNode(hasText("xyz")).assertExists()
             onMain { busy(item) }
         } finally {
@@ -341,7 +343,8 @@ class ProductTest : SupplementPages() {
     @Test
     fun doneSavesTheInlineField() {
         inlineField()
-        stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz").performImeAction()
+        stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz")
+        stage.onNode(hasSetTextAction()).performImeAction()
         waitUntil("the inline change is saved") { stored.singleOrNull()?.name == "xyz" }
     }
 }
