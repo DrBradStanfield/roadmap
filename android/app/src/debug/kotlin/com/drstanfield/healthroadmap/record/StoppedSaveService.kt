@@ -40,6 +40,12 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.INBOX) {
+            val steps = StoppingDisk(message.what)
+            runBlocking { place.inbox(this@StoppedSaveService, message.arg2, steps::request) }
+            place.finished.writeText("done")
+            die()
+        }
         if (message.arg1 == StoppedSave.TRIAL) trial(place, message.what)
         if (message.arg1 in StoppedSave.LIFT..StoppedSave.LEAVE) driveStore(place, message.arg1, StoppingDisk(message.what, counting = false))
         val drive = message.arg2 >= 2
@@ -239,6 +245,7 @@ internal class StoppedSave(context: Context) {
         const val PORT = 4
         const val SIGN_IN = 5
         const val OFFLINE = 6
+        const val INBOX = 13
         const val TRIAL = 12
         const val BEFORE_FRAME = -1
         const val DISCONNECT = 7

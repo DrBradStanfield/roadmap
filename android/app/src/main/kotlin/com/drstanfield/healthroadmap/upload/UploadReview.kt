@@ -48,7 +48,7 @@ internal typealias Choose = (String, JsonObject) -> Unit
 internal fun UploadReview(
     page: UploadView, controls: ReviewControls, close: String, choose: Choose,
     stop: () -> Unit, retry: () -> Unit, save: (Map<String, String>) -> Unit, finish: () -> Unit,
-    bodies: Map<String, String>, unsupported: String,
+    bodies: Map<String, String>, unsupported: String, decline: String? = null, declined: () -> Unit = {},
 ) {
     val editable = page.editable != false
     val done = page.done
@@ -143,6 +143,7 @@ internal fun UploadReview(
                     Text(page.save.label)
                 }
                 Lines(page.save.why, page.save.error)
+                if (decline != null) TextButton(declined, enabled = page.closeEnabled != false) { Text(decline) }
             }
         }
     }

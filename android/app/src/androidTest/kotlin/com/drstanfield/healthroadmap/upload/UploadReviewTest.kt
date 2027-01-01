@@ -8,6 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import com.drstanfield.healthroadmap.cloud.DropboxStoreTest
 import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.ui.InboxSheets
+import com.drstanfield.healthroadmap.ui.InboxNotice
+import com.drstanfield.healthroadmap.ui.InboxSection
 import com.drstanfield.healthroadmap.ui.LocalSync
 import com.drstanfield.healthroadmap.ui.SyncControls
 import androidx.compose.ui.Modifier
@@ -65,6 +68,47 @@ class UploadReviewTest {
         } finally {
             box.leave()
         }
+    }
+
+    /** US-83 AC43–44 */
+    @Test fun inboxAgree() = answerInbox(true)
+    @Test fun inboxNotNow() = answerInbox(false)
+
+    private fun answerInbox(agree: Boolean) = withDropbox {
+        answerCard(agree) { entry, card ->
+            val quiet = androidx.compose.runtime.mutableStateOf(false)
+            stage.activityRule.scenario.onActivity { activity ->
+                activity.setContent { InboxSheets(entry, quiet.value, false) }
+            }
+            stage.onNodeWithText(card.title).assertDoesNotExist()
+            stage.runOnIdle { quiet.value = true }
+            stage.waitUntil(10_000) { entry.door == Door.Question }
+            stage.onNodeWithText(card.title).assertExists()
+            for (line in card.paragraphs) stage.onNodeWithText(line).assertExists()
+            stage.onNodeWithText(if (agree) card.accept else card.cancel).performScrollTo().performClick()
+        }
+    }
+
+    @Test fun inboxReviewSurvivesRecreation() = withDropbox {
+        rotatingInbox { entry, decline ->
+            repeat(2) { turn ->
+                if (turn == 1) stage.activityRule.scenario.recreate()
+                stage.activityRule.scenario.onActivity { activity ->
+                    activity.setContent { InboxSheets(entry, true, false) }
+                }
+                find(decline).assertIsEnabled()
+            }
+        }
+    }
+
+    @Test fun noInboxControlsByDefault() {
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                InboxNotice()
+                InboxSection()
+            }
+        }
+        stage.onAllNodes(hasClickAction() or isToggleable()).assertCountEquals(0)
     }
 
     @Test fun uploadWaitsForLaunchAndExplainsDisconnect() = withDropbox {

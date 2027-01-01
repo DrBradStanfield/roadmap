@@ -69,6 +69,9 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
     internal val chat by lazy { ChatModel(viewModelScope, store, store.chatLine(application)) }
     internal val uploads = if (BuildConfig.UPLOADS_ENABLED && store.reminders != null)
         com.drstanfield.healthroadmap.upload.UploadEntry(application, store, viewModelScope, shared) else null
+    internal val inboxEntry = store.inbox?.let {
+        uploads ?: com.drstanfield.healthroadmap.upload.UploadEntry(application, store, viewModelScope, shared)
+    }
     val tints: RowTints = RowTints.read(shared)
     val words: QuestionWords = QuestionWords.read(shared)
 
@@ -100,8 +103,8 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }
 
-    fun resume() {
-        viewModelScope.launch { store.resume() }
+    fun resume(checkInbox: Boolean = true) {
+        viewModelScope.launch { store.resume(checkInbox) }
     }
 
     fun open(page: Page) {

@@ -15,6 +15,10 @@ class UploadTest {
         val first = Upload.Running("first", view)
         val next = Upload.Running("next", view)
         val claim = Upload.Claimed(first)
+        // US-83 AC43
+        assertEquals(true, Door.Outside.busy(claim))
+        assertEquals(true, Door.Outside.busy(Upload.Running("", view.copy(closeEnabled = false))))
+        assertEquals(false, Door.Outside.busy(next))
         val start = Upload.Starting
         val end = Upload.Closed
         val uncertain = Upload.NotConfirmed
@@ -42,6 +46,11 @@ class UploadTest {
         val pending = Door.Withdrawing()
         val busy = Door.Busy()
         for ((from, tap, expected) in listOf(
+            Triple(Door.Outside, Door.Question, Door.Question),
+            Triple(Door.Question, busy, Door.Question),
+            Triple(Door.Question, pending, Door.Question),
+            Triple(Door.Question, Door.Outside, Door.Outside),
+            Triple(Door.Sources, Door.Question, Door.Sources),
             Triple(Door.Outside, pending, Door.Outside),
             Triple(busy, pending, pending),
             Triple(busy, Door.Outside, Door.Outside),

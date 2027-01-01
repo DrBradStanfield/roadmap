@@ -42,9 +42,10 @@ internal data class SwapFacts(
     val pending: Boolean = false,
     val checking: Boolean = false,
     val chatErase: Boolean = false,
+    val inbox: Boolean = false,
 ) : Unprinted() {
     fun quiet(): Boolean {
-        if (door != Door.Outside || erase != Erase.Idle || checking || pending || chatErase) return false
+        if (inbox || door != Door.Outside || erase != Erase.Idle || checking || pending || chatErase) return false
         if (linked || connection?.provider != null || connection?.session != null) return false
         if (signIns.any { it != SignInState.None && it !is SignInState.Failed }) return false
         if (originals.any { it == Original.Loading || it is Original.Showing }) return false

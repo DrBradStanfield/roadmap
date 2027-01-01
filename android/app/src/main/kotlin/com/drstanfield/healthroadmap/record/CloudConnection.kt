@@ -62,9 +62,11 @@ internal class CloudConnection(
     private val file = providers.file
     private val grants = providers.grants
     override val inbox = reader?.let { InboxFence(::countedScope, ::inboxScope) }
+    var checkInbox: (() -> Unit)? = null
+    var publishInbox: (com.drstanfield.healthroadmap.bridge.InboxAnswer?) -> Unit = {}
     override val inboxSetup by lazy {
         if (reader == null || !launchClean) null
-        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader)
+        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader) { publishInbox(it) }
     }
 
     internal val launchClean by lazy {
@@ -81,7 +83,7 @@ internal class CloudConnection(
 
     internal fun inboxScope() = countedScope()?.takeIf { eraser.accepts(it.generation) && !file.inbox.owesOff() }
 
-    private fun countedScope(): InboxScope? {
+    internal fun countedScope(): InboxScope? {
         if (!launchClean) return null
         val at = eraser.generation.value
         val session = this.session ?: return null
@@ -357,7 +359,10 @@ internal class CloudConnection(
         }
         if (before?.firstConnect == true && !next.firstConnect) files.endFirstConnect()
         runEffects(next, returned, view)
-        if (type == "opened" && view != null) inboxView(view)
+        if (type == "opened" && view != null) {
+            inboxView(view)
+            if (next.session == view.session) checkInbox?.invoke()
+        }
         publishStatus()
     }
 

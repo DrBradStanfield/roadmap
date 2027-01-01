@@ -26,7 +26,7 @@ internal fun UploadButton(topic: String) {
 @Composable
 internal fun UploadSheet(entry: UploadEntry) {
     val door = entry.door
-    if (door == Door.Outside) return
+    if (door == Door.Outside || door == Door.Question) return
     key(entry.key) { Visit(entry, door) }
 }
 
@@ -66,6 +66,7 @@ private fun Visit(entry: UploadEntry, door: Door) {
                         ConsentPage(entry.words) { runner?.agree() ?: entry.agree() }
                     }
                     door == Door.Sources -> {
+                        entry.inbox?.view?.picker?.let { Text(it) }
                         Text(entry.word("sources"), style = MaterialTheme.typography.titleLarge)
                         Button({ entry.pick(false) { files.launch(UploadPicks.types(it.cache.rules)) } }) { Text(entry.word("files")) }
                         Button({ entry.pick(false) { photos.launch(UploadPicks.images) } }) { Text(entry.word("photos")) }

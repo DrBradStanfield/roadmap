@@ -14,6 +14,7 @@ internal sealed interface Door {
     class Withdrawing : Door
     data object StillSharing : Door
     class Busy : Door
+    data object Question : Door
     data object Consent : Door
     data object Sources : Door
     class Picking(val cache: UploadCache, val shot: Capture?) : Door
@@ -24,7 +25,8 @@ internal sealed interface Door {
 
 internal fun transition(from: Door, next: Door, upload: Upload? = null): Door = when (next) {
     Door.Outside -> next
-    is Door.Withdrawing -> if (from == Door.Outside || from is Door.Withdrawing) from else next
+    Door.Question -> if (from == Door.Outside) next else from
+    is Door.Withdrawing -> if (from == Door.Outside || from == Door.Question || from is Door.Withdrawing) from else next
     Door.Changed -> when (from) {
         is Door.Review -> if (upload.keepsResult()) from else next
         is Door.Busy, Door.Consent, Door.Sources, is Door.Picking -> next
@@ -46,6 +48,11 @@ internal class UploadEntry(
     private val app: Application, private val store: RecordStore, private val parent: CoroutineScope, shared: String,
     connect: () -> ChatLine = { ChatLine(app, store.uploads) },
 ) {
+    fun question(show: Boolean) {
+        if (show) move(Door.Question) else if (door == Door.Question) move(Door.Outside)
+    }
+    var inboxLine by mutableStateOf<com.drstanfield.healthroadmap.bridge.InboxLine?>(null)
+    val inbox get() = store.inbox
     val topics = Json.parseToJsonElement(shared).jsonObject.getValue("uploadLabsPlacements").jsonArray.map { it.jsonPrimitive.content }
     private val line by lazy(connect)
     fun word(key: String) = line.uploadConsent.getValue(key).jsonPrimitive.content
@@ -66,8 +73,10 @@ internal class UploadEntry(
         if (door != Door.Outside || !ready(store.latestSync?.answer)) return
         seen = store.open?.seen ?: return
         generation = store.eraser.generation.value
-        if (!valid()) return
+        val owner = Any()
+        if (!valid() || inbox?.claim(owner) == false) return
         visit = CoroutineScope(parent.coroutineContext + Job(parent.coroutineContext.job))
+        key.invokeOnCompletion { inbox?.release(owner) }
         visit.launch {
             launch { store.erasures.first(); changed() }
             merge(store.eraser.generation.filter { it != generation }.map {}, store.state.filter { !valid() }.map {})
@@ -87,6 +96,7 @@ internal class UploadEntry(
 
     fun close() {
         if (door == Door.Outside) return
+        if (door == Door.Question) return question(false)
         move(Door.Outside)
         visit.cancel()
     }

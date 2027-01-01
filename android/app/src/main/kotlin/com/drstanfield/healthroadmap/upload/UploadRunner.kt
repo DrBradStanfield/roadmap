@@ -77,7 +77,7 @@ private fun Map<String, UploadFile>.listed(picked: Boolean) = buildJsonArray {
 
 internal class UploadRunner(
     parent: CoroutineScope, private val store: RecordStore, private val seen: Seen,
-    private val files: UploadFiles, private val line: ChatLine,
+    private val files: UploadFiles, private val line: ChatLine?,
     private val at: Long = store.eraser.generation.value,
     private val send: suspend (UploadFile, String, UploadFlags) -> JsonObject,
 ) {
@@ -122,8 +122,10 @@ internal class UploadRunner(
     fun close() { session.cancel() }
     suspend fun withdraw(): Boolean {
         close()
-        return store.withdrawUpload(line::withdrawLabs)
+        return store.withdrawUpload(checkNotNull(line)::withdrawLabs)
     }
+
+    fun adopt(state: String) = enqueue { if (held.value == Upload.Starting) draw(state) }
 
     fun pick() = enqueue {
         if (held.value != Upload.Starting) return@enqueue
@@ -136,7 +138,7 @@ internal class UploadRunner(
         checkNotNull(engine.uploadStep(start, event("discard").toString(), record.text).valueOrNull())
         draw(start)
         step(event("picked") {
-            put("needsConsent", !line.labsAgreed())
+            put("needsConsent", !checkNotNull(line).labsAgreed())
             put("files", files.picks.listed(true))
             put("now", Instant.now().wire())
         })
@@ -144,7 +146,7 @@ internal class UploadRunner(
 
     fun agree() = enqueue {
         if ((held.value as? Upload.Running)?.view?.phase != "consent") return@enqueue
-        check(store.uploadConsent(seen, at) { ensureActive(); line.agreeLabs() })
+        check(store.uploadConsent(seen, at) { ensureActive(); checkNotNull(line).agreeLabs() })
         step(event("consented"))
     }
 
@@ -258,7 +260,7 @@ internal class UploadRunner(
         tasks[id] = launch {
             val token = coroutineContext.job
             val answer = try {
-                check(store.uploadRecord(seen, at) != null && line.labsAgreed())
+                check(store.uploadRecord(seen, at) != null && checkNotNull(line).labsAgreed())
                 make()
             } catch (_: Exception) {
                 ensureActive()

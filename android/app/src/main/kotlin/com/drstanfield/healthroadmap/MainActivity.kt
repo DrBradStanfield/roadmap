@@ -83,6 +83,8 @@ import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
+import com.drstanfield.healthroadmap.ui.InboxSheets
+import com.drstanfield.healthroadmap.ui.LocalInbox
 import com.drstanfield.healthroadmap.ui.LocalPrompts
 import com.drstanfield.healthroadmap.ui.quietForPrompts
 import com.drstanfield.healthroadmap.ui.LocalTour
@@ -242,7 +244,7 @@ open class MainActivity : ComponentActivity() {
 
     internal val dayChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action in calendarChanges) model.resume()
+            if (intent.action in calendarChanges) model.resume(checkInbox = false)
         }
     }
 
@@ -304,7 +306,8 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
         observe()
         CompositionLocalProvider(
-            LocalPrompts provides model.store.takeIf { quiet },
+            LocalInbox provides model.inboxEntry,
+            LocalPrompts provides model.store.takeIf { quiet && model.store.inbox?.review == null && model.store.inbox?.view?.ask != true },
             LocalTour provides controls, LocalUpdates provides loop,
             LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {
@@ -324,6 +327,12 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
             ) { model.send(HealthEvent.Back) }
             model.uploads?.let { UploadSheet(it) }
+            model.inboxEntry?.let {
+                val settings = state.pages.lastOrNull() == Page.AboutYou
+                val ready = clear && quietForPrompts(emptyList(), model.sheet, tour, values.state, aboutYou.state) &&
+                    model.export.state == Export.Idle && it.door == Door.Outside
+                InboxSheets(it, state is HealthState.Shown && (quiet || settings && ready), settings)
+            }
         }
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
