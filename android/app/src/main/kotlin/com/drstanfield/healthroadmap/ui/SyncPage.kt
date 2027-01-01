@@ -104,7 +104,7 @@ internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (e
     is SyncEvent.Failure -> if (state.existing) SyncSheet.ConnectFailed(event.words) else SyncSheet.Refused(event.words)
 }
 
-internal class SyncControls(val words: Map<String, String>, val status: Status, val signIn: SignInState, val send: (SyncEvent) -> Unit) {
+internal class SyncControls(val provider: String, val words: Map<String, String>, val status: Status, val signIn: SignInState, val send: (SyncEvent) -> Unit) {
     val detail: String? get() = when (status.status) {
         "onPhone" -> words["invite"]
         "connecting", "saving" -> words["sending"]
@@ -131,10 +131,13 @@ internal fun SyncButton(ready: Boolean = true, existing: Boolean = false) {
 @Composable
 internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable () -> Unit) {
     val store = model.store
-    val signIn = store.signIn ?: return content()
+    val signIns = store.signIns ?: return content()
+    val page = store.syncPage ?: return content()
+    val snapshot by page.collectAsState(null)
+    val provider = snapshot?.provider ?: signIns.keys.first()
+    val signIn = signIns.getValue(provider)
     val context = LocalContext.current
     val words = remember { Json.decodeFromString<Map<String, String>>(context.assets.open("sync-page.json").bufferedReader().use { it.readText() }) }
-    val answer by store.syncStatus.collectAsState(null)
     val attempt by signIn.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(store) { store.connectionRefused.collect { model.sync(SyncEvent.Failure(it)) } }
@@ -144,14 +147,14 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
         }
     }
     LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) model.sync(SyncEvent.Opened) }
-    val status = answer ?: return content()
-    val sync = SyncControls(words, status, attempt, model::sync)
+    val status = snapshot?.answer ?: return content()
+    val sync = SyncControls(provider, words, status, attempt, model::sync)
     if (model.sheet == SyncSheet.Closed) return CompositionLocalProvider(LocalSync provides sync, content = content)
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-        SyncPage(sync, model.sheet, store::syncNow) {
+        SyncPage(sync, model.sheet, store::syncNow) { selected ->
             scope.launch {
                 model.sync(SyncEvent.Retry)
-                val address = store.beginDropbox()
+                val address = store.beginSignIn(selected)
                 val failed = SyncEvent.Failure(words.getValue("failed"))
                 try {
                     val tab = address?.let { signInTab(context, it) }
@@ -167,7 +170,7 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
 }
 
 @Composable
-internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, connect: () -> Unit) {
+internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, connect: (String) -> Unit) {
     val back = { sync.send(SyncEvent.Close) }
     BackHandler(onBack = back)
     val words = sync.words
@@ -195,7 +198,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                         Diagram(words)
                         Text(words.getValue("explanation"))
                     }
-                    MainButton(words.getValue("connect"), sync.canStart && !working, connect)
+                    MainButton(words.getValue("connect"), sync.canStart && !working) { connect(sync.provider) }
                     if (!existing) Quiet(words.getValue("saves"))
                     Quiet(words.getValue(if (existing) "choose" else "consent"))
                 } else {
@@ -204,7 +207,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                         Beside(words.getValue("location"), words.getValue("folder"))
                         Quiet(words.getValue("privacy"))
                     }
-                    if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart && !working, connect)
+                    if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart && !working) { connect(sync.provider) }
                     if (!existing || status.status == "problem") {
                         MainButton(words.getValue(if (existing) "retry" else "now"), ready, now)
                     }

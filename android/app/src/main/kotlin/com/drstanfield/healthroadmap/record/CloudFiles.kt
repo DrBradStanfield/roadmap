@@ -156,16 +156,15 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         val found = marker()
         val owed = found.erase
         when {
-            link == null || found.generation == 0 -> ""
-            owed != null && (owed.provider != link.provider || owed.account != link.account) -> ""
+            link?.account == null || found.generation == 0 -> ""
+            owed != null && !owed.belongsTo(link) -> ""
             write == null || expected != owed?.state.orEmpty() -> owed?.state.orEmpty()
-            else -> write.also { keep(found.copy(erase = if (it.isEmpty()) null else Owed(link.provider, link.account, it))) }
+            else -> write.also { keep(found.copy(erase = if (it.isEmpty()) null else OwedErase(link.provider, link.account, it))) }
         }
     }
 
-    internal fun ownsErase(link: Link.Connected): Boolean = file.holding {
-        val owed = marker().erase
-        owed == null || (owed.account == link.account && owed.provider == link.provider)
+    internal fun canUse(link: Link.Connected): Boolean = file.holding {
+        link.account != null && marker().erase?.belongsTo(link) != false
     }
 
     fun link(): Link = file.holding {
@@ -187,7 +186,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     fun connect(provider: String, account: String, firstConnect: Boolean, keepTokens: () -> Boolean): Kept {
         val now = link()
         if (now == Link.DidNotLoad || now is Link.Connected && now.account == null) return Kept.NO
-        if (now is Link.Connected && (now.provider != provider || now.account != account || !ownsErase(now))) return Kept.OTHER_ACCOUNT
+        if (now is Link.Connected && (now.provider != provider || now.account != account || !canUse(now))) return Kept.OTHER_ACCOUNT
         if (now == Link.None && file.read(SyncFile.PENDING) != Absent) return Kept.NO
         val kept =
             file.keep(SyncFile.ACCOUNT, account) &&
@@ -246,7 +245,10 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      * Its attempt stays, because the browser can come back to an app that Android closed.
      */
     fun clearLeftovers() = file.holding {
-        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT - SyncFile.HISTORY - SyncFile.PIN).forEach { file.drop(it) }
+        if (link() == Link.None) {
+            val kept = setOf(SyncFile.PROVIDER, SyncFile.ATTEMPT, SyncFile.HISTORY)
+            (SyncFile.entries - kept).forEach { file.drop(it) }
+        }
     }
 
     private fun text(small: SyncFile): String? = (file.read(small) as? Record)?.text
@@ -261,8 +263,5 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     private fun keep(marker: Marker): Boolean = file.keep(SyncFile.PENDING, Json.encodeToString(marker))
 
     @Serializable
-    private data class Marker(val generation: Int = 0, val erase: Owed? = null)
-
-    @Serializable
-    private data class Owed(val provider: String, val account: String?, val state: String)
+    private data class Marker(val generation: Int = 0, val erase: OwedErase? = null)
 }

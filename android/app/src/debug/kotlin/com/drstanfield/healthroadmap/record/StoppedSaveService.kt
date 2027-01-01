@@ -103,7 +103,7 @@ class StoppedSaveService : Service() {
             }
         }
         val box = Dropbox(RecordFile(place.folder, disk), http, "StoppedSave")
-        val store = RecordStore(box) { EngineHost.open(assets, it) }
+        val store = RecordStore(box.providers) { EngineHost.open(assets, it) }
         store.syncStatus.first { it.status == "synced" }
         disk.counting = true
         store.eraser.send(EraseEvent.Asked)
@@ -114,7 +114,7 @@ class StoppedSaveService : Service() {
 
     private fun offline(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
         val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave")
-        val store = RecordStore(box) { EngineHost.open(assets, it) }
+        val store = RecordStore(box.providers) { EngineHost.open(assets, it) }
         store.syncStatus.first { it.status == "problem" }
         val seen = checkNotNull(store.open).seen
         val next = if (seen.units == "si") "conventional" else "si"

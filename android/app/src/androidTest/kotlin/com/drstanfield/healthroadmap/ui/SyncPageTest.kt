@@ -46,8 +46,8 @@ class SyncPageTest {
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     RoadmapTheme {
-                        val sync = SyncControls(words, status.value, SignInState.None) { events += it }
-                        SyncPage(sync, sheet.value, { presses++ }) { connects++ }
+                        val sync = SyncControls("dropbox", words, status.value, SignInState.None) { events += it }
+                        SyncPage(sync, sheet.value, { presses++ }) { assertEquals("dropbox", it); connects++ }
                     }
                 }
             }

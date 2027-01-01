@@ -1,10 +1,10 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
 import com.drstanfield.healthroadmap.cloud.SavedTokens
 import com.drstanfield.healthroadmap.cloud.SealedFiles
-import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.TokenAnswer
@@ -118,7 +118,7 @@ class StoppedPortTest {
             val restart = Dropbox(file, remote, "StoppedSave")
             lateinit var host: EngineHost
             try {
-                val store = RecordStore(restart) { ports -> EngineHost.open(context.assets, ports).also { host = it } }
+                val store = RecordStore(restart.providers) { ports -> EngineHost.open(context.assets, ports).also { host = it } }
                 withTimeout(30_000) { store.syncStatus.first { it.status == "synced" } }
                 if (interrupted) assertEquals(Erase.Finished(CloudErase.Unknown), store.eraser.state.value)
                 host.call(EngineDoor.CLOUD_FLUSH, emptyList())

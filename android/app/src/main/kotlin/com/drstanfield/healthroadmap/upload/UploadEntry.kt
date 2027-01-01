@@ -60,7 +60,7 @@ internal class UploadEntry(
     val key get() = visit.coroutineContext.job
     private fun valid() = store.uploadRecord(seen, generation) != null
 
-    fun ready(sync: CloudStep.Status?) = store.signIn == null || (sync != null && sync.status != "connecting")
+    fun ready(sync: CloudStep.Status?) = store.syncPage == null || (sync != null && sync.status != "connecting")
 
     fun open() {
         if (door != Door.Outside || !ready(store.latestSync)) return
