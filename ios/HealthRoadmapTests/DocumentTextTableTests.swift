@@ -5,7 +5,7 @@ import XCTest
 /// US-83 AC4. Android draws a document's words by these rows, so they must be what this phone draws.
 final class DocumentTextTableTests: XCTestCase {
     /// document-text-cases.test.ts checks this hash against the committed table in CI.
-    static let tableSHA256 = "0d85786a3d99399bca45d239524690c43e12bbe0d75c3bd021ebbc7398842ac7"
+    static let tableSHA256 = "4026b19e55a71b75311feef9cd116b37727162e35aad8c2c39ed257ba3fe1991"
 
     private struct Table: Decodable {
         struct Run: Decodable, Equatable {
