@@ -146,7 +146,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
 
     internal val uploads get() = engine
 
-    internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()
+    internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()?.answer
 
     internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
         it.session == seen.session && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
