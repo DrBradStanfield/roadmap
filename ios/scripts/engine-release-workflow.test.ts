@@ -14,7 +14,7 @@ import { canonicalManifest, publicKeyOf, verifyManifest } from './engine-signing
 
 type Step = { name?: string; uses?: string; run?: string; env?: Record<string, string>; with?: Record<string, unknown> };
 type Job = { if?: string; needs?: string | string[]; permissions?: Record<string, string>; environment?: string; concurrency?: unknown; steps: Step[]; env?: Record<string, string>; outputs?: Record<string, string> };
-type Workflow = { on: any; permissions: unknown; concurrency: unknown; jobs: Record<string, Job> };
+type Workflow = { on: { workflow_run: unknown; workflow_dispatch: { inputs: Record<string, unknown> } }; permissions: unknown; concurrency: unknown; jobs: Record<string, Job> };
 
 const repo = join(__dirname, '..', '..');
 const wf = yaml.load(readFileSync(join(repo, '.github/workflows/engine-release.yml'), 'utf8')) as Workflow;

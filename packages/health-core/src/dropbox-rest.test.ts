@@ -137,13 +137,13 @@ describe('a runtime without `AbortSignal.timeout` still saves (US-32 AC17)', () 
  */
 describe('a rev-conditional write refuses to re-create a deleted record (US-32 AC16)', () => {
   /** The `Dropbox-API-Arg` header of the last upload, parsed. */
-  function uploadArg(fetchSpy: Mock<(...args: any[]) => Promise<Response>>): Record<string, unknown> {
+  function uploadArg(fetchSpy: Mock<typeof fetch>): Record<string, unknown> {
     const init = fetchSpy.mock.calls.at(-1)![1] as RequestInit;
     return JSON.parse((init.headers as Record<string, string>)['Dropbox-API-Arg']);
   }
 
   it('asks for update + strict_conflict when it knows the rev it is replacing', async () => {
-    const fetchSpy = vi.fn(async () => Response.json({ rev: 'rev2' }));
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ rev: 'rev2' }));
     vi.stubGlobal('fetch', fetchSpy);
     await new DropboxAdapter('token').write(ROADMAP_FILE_NAME, { a: 1 }, 'rev1');
     const arg = uploadArg(fetchSpy);
@@ -153,7 +153,7 @@ describe('a rev-conditional write refuses to re-create a deleted record (US-32 A
   });
 
   it('asks for add — never strict_conflict — on a first-ever create', async () => {
-    const fetchSpy = vi.fn(async () => Response.json({ rev: 'rev1' }));
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ rev: 'rev1' }));
     vi.stubGlobal('fetch', fetchSpy);
     await new DropboxAdapter('token').write(ROADMAP_FILE_NAME, { a: 1 }, null);
     const arg = uploadArg(fetchSpy);
