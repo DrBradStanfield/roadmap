@@ -225,10 +225,10 @@ describe('US-31 AC8 / US-32 AC6 — locks do not expire while an owner can resum
     const b = new FileAdapter(path);
     const initial = await a.read(ROADMAP_FILE_NAME);
     // Hold A at the existing synchronous backup seam, then let B contend.
-    const originalBackup = (a as any).backup.bind(a);
+    const originalBackup = a['backup'].bind(a);
     let competing!: Promise<unknown>;
     vi.useFakeTimers();
-    vi.spyOn(a as any, 'backup').mockImplementation((...args: unknown[]) => {
+    a['backup'] = (...args) => {
       const old = new Date(Date.now() - 11_000);
       utimesSync(`${path}.lock`, old, old);
       competing = b.write(ROADMAP_FILE_NAME, { writer: 'B' }, initial.version);
@@ -236,7 +236,7 @@ describe('US-31 AC8 / US-32 AC6 — locks do not expire while an owner can resum
       void competing.catch(() => {});
       expect(existsSync(`${path}.lock`)).toBe(true);
       return originalBackup(...args);
-    });
+    };
     try {
       await a.write(ROADMAP_FILE_NAME, { writer: 'A' }, initial.version);
       await vi.runAllTimersAsync();
@@ -273,12 +273,12 @@ describe('US-31 AC8 / US-32 AC6 — locks do not expire while an owner can resum
     const { dir, path } = scratch();
     const a = new FileAdapter(path);
     const initial = await a.read(ROADMAP_FILE_NAME);
-    vi.spyOn(a as any, 'backup').mockImplementation((...args: unknown[]) => {
+    a['backup'] = () => {
       rmSync(`${path}.lock`);
       writeFileSync(`${path}.lock`, 'another owner');
       writeFileSync(path, JSON.stringify({ writer: 'B' }));
       return '';
-    });
+    };
     try {
       await expect(a.write(ROADMAP_FILE_NAME, { writer: 'A' }, initial.version)).rejects.toBeInstanceOf(StorageError);
       expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ writer: 'B' });
@@ -367,8 +367,8 @@ describe('US-31 AC8 — the temp and backup siblings cannot be pre-planted', () 
   it('names the temp file unpredictably, never after the process id, and leaves none behind', async () => {
     const { dir, path } = scratch();
     const adapter = new FileAdapter(path);
-    const first = (adapter as any).tempPath();
-    const second = (adapter as any).tempPath();
+    const first = adapter['tempPath']();
+    const second = adapter['tempPath']();
     expect(first).not.toBe(second);
     expect(first).not.toBe(`${path}.tmp-${process.pid}`);
     await rewrite(adapter, { ...createEmptyFile(CTX), n: 1 });
@@ -383,8 +383,8 @@ describe('US-31 AC8 — the temp and backup siblings cannot be pre-planted', () 
     writeFileSync(victim, 'untouched');
 
     const adapter = new FileAdapter(path);
-    const temp = (adapter as any).tempPath();
-    vi.spyOn(adapter as any, 'tempPath').mockReturnValue(temp);
+    const temp = adapter['tempPath']();
+    adapter['tempPath'] = () => temp;
     symlinkSync(victim, temp);
 
     const { version } = await adapter.read(ROADMAP_FILE_NAME);
@@ -402,7 +402,7 @@ describe('US-31 AC8 — the temp and backup siblings cannot be pre-planted', () 
 
     const adapter = new FileAdapter(path);
     const dest = join(dir, `${ROADMAP_FILE_NAME}.bak-planted`);
-    vi.spyOn(adapter as any, 'backupPath').mockReturnValue(dest);
+    adapter['backupPath'] = () => dest;
     symlinkSync(victim, dest);
 
     const { version } = await adapter.read(ROADMAP_FILE_NAME);

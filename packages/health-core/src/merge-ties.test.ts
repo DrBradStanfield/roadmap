@@ -13,12 +13,16 @@ import {
   type FileMedication,
   type RoadmapFile,
 } from './roadmap-file';
+import type { Suggestion } from './types';
 
 const OPTS = { deviceId: 'dev_merge', now: '2026-06-08T12:00:00Z' };
 
 function emptyFile(): RoadmapFile {
   return createEmptyFile({ deviceId: 'dev_base', now: '2026-01-01T00:00:00Z' });
 }
+
+/** A complete suggestion. These tests tell suggestions apart by id. */
+const suggestion = (id: string): Suggestion => ({ id, category: 'general', priority: 'info', title: 'Synthetic', description: '' });
 
 function measurement(p: Partial<FileMeasurement> & { id: string; value: number }): FileMeasurement {
   return {
@@ -119,7 +123,7 @@ describe('US-10 AC8: tied clocks on a last-write-wins row resolve the same way i
 });
 
 describe('US-10: recommendation snapshots on one date keep the richer copy, from either side', () => {
-  const snap = (n: number, tag = 's') => ({ date: '2026-06-01', suggestions: Array.from({ length: n }, (_, i) => ({ id: `${tag}${i}` }) as any) });
+  const snap = (n: number, tag = 's') => ({ date: '2026-06-01', suggestions: Array.from({ length: n }, (_, i) => suggestion(`${tag}${i}`)) });
 
   it('the local copy is richer: it replaces the remote one', () => {
     const local = emptyFile();
@@ -201,7 +205,7 @@ describe('US-10 AC8: two spellings of one erasedAt instant resolve the same way 
 });
 
 describe('US-10: recommendation snapshots on dates only one side has all survive, in a stable order', () => {
-  const snap = (date: string) => ({ date, suggestions: [{ id: `s_${date}` } as any] });
+  const snap = (date: string) => ({ date, suggestions: [suggestion(`s_${date}`)] });
 
   it('a local-only date and a remote-only date both survive the merge, in either order', () => {
     const local = emptyFile();

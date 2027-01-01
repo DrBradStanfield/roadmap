@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -396,7 +396,7 @@ describe('SyncManager.save — uncertainty survives later failures', () => {
       const path = join(dir, ROADMAP_FILE_NAME);
       writeFileSync(path, JSON.stringify(makeFile('writer')));
       const adapter = new FileAdapter(path);
-      vi.spyOn(adapter as any, 'trim').mockImplementation(() => { throw new Error('EIO /private/folder'); });
+      adapter['trim'] = () => { throw new Error('EIO /private/folder'); };
       const read = adapter.read.bind(adapter);
       let reads = 0;
       adapter.read = async (...args) => {
