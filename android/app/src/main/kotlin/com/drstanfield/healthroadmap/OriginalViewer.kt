@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -73,7 +74,9 @@ internal fun OriginalViewer(document: ShelfDocument) {
             ensureActive()
             send(result)
             if (result is Original.Showing) {
-                runCatching { viewer.launch(viewOriginal(context, copy)) }.onFailure { send(Original.Problem.NoViewer) }
+                runCatching { viewer.launch(viewOriginal(context, copy)) }.onFailure {
+                    send(if (it is ActivityNotFoundException) Original.Problem.NoViewer else Original.Problem.Failed)
+                }
             }
         } finally {
             if (state !is Original.Showing && state != Original.Done) folder.deleteRecursively()

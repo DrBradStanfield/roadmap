@@ -218,7 +218,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
     }
 }
 
-private fun Status.field(key: String) = ((problem as? JsonObject)?.get(key) as? JsonPrimitive)?.content
+internal fun Status.field(key: String) = ((problem as? JsonObject)?.get(key) as? JsonPrimitive)?.content
 
 @Composable
 private fun StatusCard(sync: SyncControls, sheet: SyncSheet) {

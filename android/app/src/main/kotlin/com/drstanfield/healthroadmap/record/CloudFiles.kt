@@ -109,13 +109,13 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     }
 
     // The engine can merge another record between checking the shelf and resolving the ID.
-    private val downloads = file.syncPaths.toMutableSet()
+    private val downloads = file.syncPaths.associateWith { 1 }.toMutableMap()
     internal fun allowsDownload(path: String) = file.holding { path in downloads }
 
     internal suspend fun <T> downloading(ref: String, read: suspend () -> T): T {
         val path = "/$ref"
-        file.holding { check(downloads.add(path)) }
-        return try { read() } finally { file.holding { downloads.remove(path) } }
+        file.holding { downloads.merge(path, 1, Int::plus) }
+        return try { read() } finally { file.holding { downloads.computeIfPresent(path) { _, held -> (held - 1).takeIf { it > 0 } } } }
     }
 
     internal fun localOriginal(ref: String, folders: Set<String>) = file.holding {

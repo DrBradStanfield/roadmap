@@ -137,7 +137,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val at = eraser.generation.value
         val record = open ?: return Original.Problem.Failed
         // Not a turn: a slow download must not hold up a save.
-        val shown = attempt { files.preview(record, document, folders, engine, copy) }
+        val shown = attempt { files.preview(record, document, folders, engine, copy, latestSync) }
         if (eraser.accepts(at) && open?.session == record.session) return shown ?: Original.Problem.Failed
         if (shown is Original.Showing) {
             shown.file.delete()
@@ -431,7 +431,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     }
 
     internal fun clearPreferences(): Boolean {
-        if (!file.clearPreviews()) return false
+        // The app's own cache, swept at launch too: never a reason to refuse an erase.
+        file.clearPreviews()
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
         if (!file.clearReminders()) return false
         eraseCount++
