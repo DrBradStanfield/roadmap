@@ -97,7 +97,9 @@ export function useProfileSave(args: {
     return () => profileTimer.cancel();
   }, [inputs, loaded, profileTimer, units]);
 
-  const markSaved = useCallback((record: Partial<HealthInputs>) => { saved.current = { ...record }; }, []);
+  // The waiting save holds the form this record replaces. Left to fire before React
+  // commits, it would write the old values back. The new form schedules its own.
+  const markSaved = useCallback((record: Partial<HealthInputs>) => { profileTimer.cancel(); saved.current = { ...record }; }, [profileTimer]);
   const savedProfile = useCallback(() => ({ ...saved.current }), []);
   const profileForm = useCallback((): ProfileForm => {
     const form = inputsRef.current;
