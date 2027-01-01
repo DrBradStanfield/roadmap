@@ -69,11 +69,15 @@ internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionW
             }
         }
         Problem((state as? AboutYou.Showing)?.words)
+        SyncButton(ready)
         ExportRow(export, ready)
         DeleteRow(words, ready, delete)
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
-            Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
-            Quiet(words.phoneWords.placeDetail)
+            val sync = LocalSync.current
+            if (sync == null || sync.status.status == "onPhone") {
+                Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
+                Quiet(words.phoneWords.placeDetail)
+            } else Quiet(sync.words.getValue("kept"))
         }
         reminders()
     }

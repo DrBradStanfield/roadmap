@@ -141,9 +141,14 @@ fun YearPicker(label: String, year: Long?, earliest: Int, ready: Boolean, modifi
 }
 
 /** Opens with what is picked in the middle, or else `start`. */
+@Composable
+fun <T> Picker(label: String, picked: T?, choices: List<T>, start: T?, name: (T) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (T) -> Unit) =
+    Picker(label, picked, choices, start, name, notSet, ready, modifier, 1, pick)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun <T> Picker(label: String, picked: T?, choices: List<T>, start: T?, name: (T) -> String, notSet: String, ready: Boolean, modifier: Modifier, pick: (T) -> Unit) {
+internal fun <T> Picker(label: String, picked: T?, choices: List<T>, start: T?, name: (T) -> String,
+    notSet: String, ready: Boolean, modifier: Modifier, maxLines: Int, pick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it && ready }, modifier) {
         OutlinedTextField(
@@ -152,7 +157,8 @@ fun <T> Picker(label: String, picked: T?, choices: List<T>, start: T?, name: (T)
             Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             ready,
             readOnly = true,
-            singleLine = true,
+            singleLine = maxLines == 1,
+            maxLines = maxLines,
             textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },

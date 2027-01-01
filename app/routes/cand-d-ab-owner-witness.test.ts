@@ -65,9 +65,9 @@ describe('US-09 AC12: /app/ab-testing is owner-gated like the routes that change
 
   it('control: the named owner still lists and pauses the shared experiment', async () => {
     mocks.auth.mockResolvedValue({ session: { shop: OWNER }, admin: adminOf() });
-    const loaded: any = await loader({ request: new Request('https://example.invalid/app/ab-testing') } as never);
+    const loaded = await loader({ request: new Request('https://example.invalid/app/ab-testing') } as never);
     expect(loaded.data.tests[0].id).toBe('dummy-shared-test');
-    const result: any = await action({ request: req() } as never);
+    const result = await action({ request: req() } as never);
     expect(mocks.update).toHaveBeenCalledWith('dummy-shared-test', 'paused');
     expect(result.data.success).toBe(true);
   });

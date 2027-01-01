@@ -45,5 +45,6 @@ interface PhoneFiles {
     fun write(text: String): RecordResult.Reason?
     fun remove()
     fun pending(op: String): Int
+    fun keepChat(text: String): Boolean = false
     fun pendingErase(write: String?, expected: String?): String
 }

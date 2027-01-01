@@ -21,12 +21,12 @@ import java.time.LocalDate
 /** Any day up to today. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayDialog(day: LocalDate, cancel: String, close: () -> Unit, pick: (LocalDate) -> Unit) {
+fun DayDialog(day: LocalDate?, cancel: String, close: () -> Unit, done: String? = null, pick: (LocalDate) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    val state = remember { DatePickerState(locale, day.millis, selectableDates = UpToToday) }
+    val state = remember { DatePickerState(locale, day?.millis, selectableDates = UpToToday) }
     DatePickerDialog(
         onDismissRequest = close,
-        confirmButton = { TextButton({ state.selectedDateMillis?.let { pick(LocalDate.ofEpochDay(Math.floorDiv(it, DAY))) } }) { Text(ValueWords.OK) } },
+        confirmButton = { TextButton({ state.selectedDateMillis?.let { pick(LocalDate.ofEpochDay(Math.floorDiv(it, DAY))) } }, enabled = state.selectedDateMillis != null) { Text(done ?: ValueWords.OK) } },
         dismissButton = { TextButton(close) { Text(cancel) } },
     ) {
         // A dialog's window has a registry of its own, which Android would keep outside the app.

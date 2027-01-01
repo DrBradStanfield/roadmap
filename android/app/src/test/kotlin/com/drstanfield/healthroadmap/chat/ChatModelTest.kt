@@ -170,7 +170,7 @@ class ChatModelTest {
     }
 
     @Test fun onlyReplacementClearsThePage() {
-        for (result in EraseOutcome.entries) {
+        for (result in listOf(EraseOutcome.Deleted, EraseOutcome.NotConfirmed, EraseOutcome.BothPending, EraseOutcome.ChatPending, EraseOutcome.NotRead, EraseOutcome.NotSaved)) {
             model.open(id)
             model.type("later")
             eraser.send(EraseEvent.Asked)
