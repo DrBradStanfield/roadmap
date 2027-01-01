@@ -73,6 +73,7 @@ export function RemindersControl({ backend }: { backend: Backend }) {
       const result = await optInToReminders(backend, { marketingEmail, email });
       send(result.refreshed ? { type: 'onRefreshed', email: result.email } : { type: 'onDone' });
     } catch (e) {
+      await null; // The running step is drawn first: the same words again are then a new alert.
       send({ type: 'onFailed', message: failure(e), needsEmail: e instanceof ReminderEmailNeeded });
     }
   };
@@ -156,7 +157,7 @@ export function RemindersControl({ backend }: { backend: Backend }) {
           </button>
         </>
       )}
-      {view.error && <span className="hr-sync-error">{view.error}</span>}
+      {view.error && <span className="hr-sync-error" role="alert">{view.error}</span>}
     </div>
   );
 }

@@ -238,7 +238,7 @@ function useReconnect(lost?: LostSignIn) {
       location.reload();
     });
   };
-  return { reconnecting: flow.kind === 'reconnecting' || flow.kind === 'reconnected', idle: flow.kind === 'idle', error, move, reconnectNow };
+  return { reconnecting: flow.kind === 'reconnecting' || flow.kind === 'reconnected', idle: flow.kind === 'idle', error, moveError, move, reconnectNow };
 }
 
 /** US-09 AC30: the title line's storage state. A record that could not be read runs the
@@ -288,7 +288,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
   const [picker, setPicker] = useState<PickerState>(() => (storageCtaSeen || safeGetItem(STORAGE_CTA_SEEN_KEY) ? { kind: 'seen' } : { kind: 'unseen' }));
   const signIn = useSignIn();
   const reconnect = lostSignIn(signIn);
-  const { reconnecting, idle, error, move, reconnectNow } = useReconnect(reconnect);
+  const { reconnecting, idle, error, moveError, move, reconnectNow } = useReconnect(reconnect);
   const writesAllowed = useSyncExternalStore(onHealthWritesChange, healthWritesAllowed);
 
   // Every route to the picker passes here, so any opening stops the pulse.
@@ -382,7 +382,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
           {/* Free while a reconnect runs too: the picker then opens at its list, which has the Stop. */}
           <button ref={logOffLink} type="button" className="hr-sync-link" onClick={openLogOff}>Log off this device</button>
         </div>
-        {error && <span className="hr-sync-error">{error}</span>}
+        {/* The bar's alert says Google's loading lines, which both show (US-09 AC79a). */}
+        {error && <span className="hr-sync-error" role={error === moveError ? 'alert' : undefined}>{error}</span>}
       </div>
     );
   } else if (state === 'cloud') {
