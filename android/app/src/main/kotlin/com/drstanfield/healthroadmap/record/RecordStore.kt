@@ -27,6 +27,8 @@ import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.InboxEvent
+import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
@@ -104,6 +106,7 @@ class RecordStore internal constructor(
     observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
     internal val promptRules: PromptRules? = null,
     private val market: Market = Market { null },
+    inboxReader: (RecordStore.() -> InboxReader)? = null,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -157,7 +160,9 @@ class RecordStore internal constructor(
 
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
-    private val cloud = providers?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
+    private val cloud = providers?.let {
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, inboxReader?.invoke(this))
+    }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
@@ -197,12 +202,24 @@ class RecordStore internal constructor(
         } ?: Disconnect.Failed
     }
 
-    internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect = turn {
-        if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
-        attempt { cloud?.disconnect(question) {
-            val copy = draw(it, emptyMap()) as? Landed
-            copy != null && retryCleanup(copy.record) == Cleanup.Done
-        } } ?: Disconnect.Failed
+    internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
+        if (question != null) cloud?.inbox?.send(InboxEvent.End)
+        return turn {
+            val result = attempt {
+                if (eraser.state.value != Erase.Idle) return@attempt Disconnect.Failed
+                cloud?.disconnect(question) {
+                    val copy = draw(it, emptyMap()) as? Landed
+                    copy != null && retryCleanup(copy.record) == Cleanup.Done
+                }
+            } ?: Disconnect.Failed
+            if (question != null && result != Disconnect.Done && result != Disconnect.NothingCopied) refreshInbox(open)
+            result
+        }
+    }
+
+    private fun refreshInbox(record: OpenRecord?) {
+        val session = record?.session ?: return
+        cloud?.inboxView(CloudRecordView(record.text, record.seen.erase, session))
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
@@ -593,6 +610,7 @@ class RecordStore internal constructor(
                 send(DID_NOT_LOAD)
             }
             if (outcome is CloudErase.Landed) attempt { keepUnits(before.seen.units) }
+            else if (outcome != CloudErase.Unknown) refreshInbox(open)
             return@turn EraseEvent.Ended(outcome)
         }
         if (cloud != null && attempt { cloud.prepareLocalChange() } != true) {
@@ -624,10 +642,11 @@ class RecordStore internal constructor(
         file.clearPreviews()
         val disconnected = live?.erase() != false
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
+        val inbox = file.inbox.cleanUp(erase = true)
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return cleared && disconnected
+        return cleared && disconnected && inbox
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
@@ -693,6 +712,10 @@ class RecordStore internal constructor(
 
     private suspend fun open() {
         file.cleanUp()
+        if (cloud != null) cloud.launchClean else {
+            file.inbox.cleanUp(erase = false)
+            if (file.read(SyncFile.PROVIDER) == RecordResult.Absent) file.inbox.finishDisconnect()
+        }
         if (!file.checking()) file.finishChatErase()
         // A build without sync must never edit a linked file without its pending mark.
         if (cloud == null && file.read(SyncFile.PROVIDER) != RecordResult.Absent) return send(DID_NOT_LOAD)
@@ -733,6 +756,7 @@ class RecordStore internal constructor(
         val choices = if (last != null && count.epoch > last.epoch) emptyMap() else open?.choices.orEmpty()
         send(if (shown.value == StoreState.NoRecord) CreateBegan else SaveBegan)
         val cleanup = attempt { follow.shown(view.record, count, chat) } ?: Cleanup.Unconfirmed
+        if (cleanup == Cleanup.Done) cloud?.inboxView(view)
         val drawn = attempt { draw(view.record, choices) } ?: DID_NOT_LOAD
         send(if (drawn is Landed) drawn.copy(confirmed = true) else drawn)
         return cleanup

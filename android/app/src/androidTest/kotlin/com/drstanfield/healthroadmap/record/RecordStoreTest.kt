@@ -49,6 +49,16 @@ class RecordStoreTest {
         stage.clear()
     }
 
+    /** US-83 AC40 */
+    @Test fun aLeftoverCannotCloseAnUnlinkedRecord() = runBlocking {
+        for (name in listOf(".inbox.json.tmp", "inbox-unlinked")) {
+            val leftover = java.io.File(stage.folder, name)
+            assertTrue(leftover.mkdir())
+            assertEquals(null, stage.store().opened().session)
+            assertTrue(leftover.delete())
+        }
+    }
+
     private fun weight(value: Double, day: String = DAY) = EngineEdit.Add("weight", value, day)
 
     private val rules by lazy { PromptRules(Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))) }

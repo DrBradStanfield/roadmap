@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.cloud
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.InboxFence
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -34,6 +35,7 @@ class PhoneSender internal constructor(readMillis: Int = 60_000, private val add
         .addNetworkInterceptor { chain ->
             val request = chain.request()
             if (request.tag(Semaphore::class.java)?.tryAcquire() != true) throw ProtocolException()
+            if (request.tag(InboxFence.Ticket::class.java)?.live() == false) throw ProtocolException()
             chain.proceed(request)
         }
         .build()
@@ -64,6 +66,7 @@ class PhoneSender internal constructor(readMillis: Int = 60_000, private val add
             override fun isOneShot() = true
             override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
         }
+        ticket?.let { request.tag(InboxFence.Ticket::class.java, it) }
         return request.tag(Semaphore::class.java, Semaphore(1)).method(method, upload).build()
     }
 

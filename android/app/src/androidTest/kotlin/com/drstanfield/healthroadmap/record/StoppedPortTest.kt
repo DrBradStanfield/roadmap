@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.instrumentation
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,12 +34,26 @@ class StoppedPortTest {
         do {
             place.reset()
             assertEquals(RecordResult.Saved, RecordFile(place.folder).create(StoppedSave.record("old", large = false)))
+            if (work == StoppedSave.DISCONNECT) place.seedInbox()
             assertTrue("no death", context.startStopped(landed.size, work, if (drive) 2 else 0).await(30, TimeUnit.SECONDS))
             landed += left("step ${landed.size}", RecordFile(place.folder))
         } while (!place.finished.exists())
         assertEquals("what had landed went back", landed.sorted(), landed)
         assertTrue("$landed", landed.last() && landed.count { !it } > 15)
         return landed
+    }
+
+    /** US-83 AC40 */
+    @Test fun launchKeepsTheListAndWithdrawalButNoPartialOrCachedFile() = runBlocking {
+        place.reset()
+        val file = RecordFile(place.folder)
+        assertEquals(RecordResult.Saved, file.create(StoreStage.sample))
+        place.seedInbox()
+        RecordStore(file) { StoreStage.engine }.opened()
+        assertEquals("[]", file.inbox.load())
+        assertTrue(file.inbox.owesOff())
+        assertFalse(File(place.folder, ".inbox.json.tmp").exists())
+        assertFalse(file.inbox.cache.exists())
     }
 
     @Test
@@ -48,6 +63,7 @@ class StoppedPortTest {
             file.cleanUp()
             port.clearLeftovers()
             if (port.link() == Link.None) {
+                place.assertInboxGone()
                 assertEquals(at, RecordResult.Absent, file.read(SyncFile.DRIVE_HINT))
                 assertEquals(at, StoppedSave.record("new", large = false), port.read())
                 assertEquals(at, Kept.YES, port.connect("dropbox", "another", true) { true })
@@ -188,6 +204,7 @@ class StoppedPortTest {
             if (drive) linkDrive(file) else assertEquals(Kept.YES, box.files.connect("dropbox", "made-up", false) {
                 box.tokens.keep(SavedTokens("test-token-good", "test-refresh-good", Long.MAX_VALUE))
             })
+            place.seedInbox()
             assertTrue(step < 400)
             assertTrue(context.startStopped(step++, StoppedSave.CLOUD_ERASE, offline + if (drive) 2 else 0).await(60, TimeUnit.SECONDS))
             val remote = place.remote()
@@ -208,6 +225,7 @@ class StoppedPortTest {
                 val saved = OnFile(google?.record ?: remote.record!!)
                 assertEquals(epoch, saved.epoch)
                 if (epoch > 0) {
+                    place.assertInboxGone()
                     assertTrue(file.firstRunUnderWay())
                     assertTrue(saved.isEmpty)
                 }
@@ -256,4 +274,21 @@ class StoppedPortTest {
             new
         }
     }
+}
+
+internal fun StoppedSave.seedInbox() {
+    val inbox = RecordFile(folder).inbox
+    inbox.save("[]")
+    inbox.oweOff()
+    File(folder, ".inbox.json.tmp").writeText("part")
+    File(inbox.cache.apply { mkdirs() }, "page").writeText("part")
+}
+
+internal fun StoppedSave.assertInboxGone() {
+    val inbox = RecordFile(folder).inbox
+    assertEquals(null, inbox.load())
+    assertFalse(inbox.owesOff())
+    assertFalse(File(folder, ".inbox.json.tmp").exists())
+    assertFalse(File(folder, "inbox-unlinked").exists())
+    assertFalse(inbox.cache.exists())
 }

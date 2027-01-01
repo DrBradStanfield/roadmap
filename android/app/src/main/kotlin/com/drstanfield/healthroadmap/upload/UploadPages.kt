@@ -35,9 +35,19 @@ internal fun cutPage(text: String, limit: Int): String {
 
 private val raster = Any()
 
+internal class PageWriteFailure : ReadFailure("unreadable")
+
+private inline fun writePage(write: () -> Unit) {
+    try {
+        write()
+    } catch (_: Exception) {
+        throw PageWriteFailure()
+    }
+}
+
 private fun Bitmap.jpeg(target: File, limits: UploadLimits) {
     val quality = (checkNotNull(limits.pdfJpegQuality) * 100).roundToInt()
-    target.outputStream().use { check(compress(Bitmap.CompressFormat.JPEG, quality, it)) }
+    writePage { target.outputStream().use { check(compress(Bitmap.CompressFormat.JPEG, quality, it)) } }
     if (target.length() > limits.fileBytes) throw ReadFailure("tooLarge")
 }
 
@@ -73,7 +83,7 @@ internal fun HeldFile.convert(rules: FileRules): Pages = synchronized(raster) {
     reading {
         if (!original && type == "image/jpeg") return Pages(listOf(this), false)
         val folder = File(file.parentFile, "pages")
-        check(folder.mkdir())
+        if (!folder.mkdir()) throw PageWriteFailure()
         try {
             if (type == "application/pdf") return pdf(folder, rules.limits)
             check(type.startsWith("image/"))
@@ -111,7 +121,7 @@ private fun HeldFile.pdf(folder: File, limits: UploadLimits): Pages {
                     val label = "[Page ${index + 1}/$total]\n"
                     val kept = cutPage(text, checkNotNull(limits.textPageChars).toInt() - label.length)
                     if (kept.length < text.length) truncated = true
-                    target.writeText(label + kept)
+                    writePage { target.writeText(label + kept) }
                     HeldFile(name, "text/plain", target, false)
                 }
             }

@@ -18,6 +18,13 @@ import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.InboxCloud
+import com.drstanfield.healthroadmap.engine.InboxEvent
+import com.drstanfield.healthroadmap.engine.InboxFence
+import com.drstanfield.healthroadmap.engine.InboxScope
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.InboxSetup
+import com.drstanfield.healthroadmap.engine.allowedDownload
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.valueOrNull
@@ -35,37 +42,73 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Only the store's turns step the connection. The engine thread never waits for one. */
 internal class CloudConnection(
     private val providers: CloudProviders,
+    private val eraser: Eraser,
     private val scope: CoroutineScope,
     private val enqueue: (suspend () -> Unit) -> Unit,
     private val show: suspend (CloudRecordView, ChatStep) -> Cleanup,
     private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
-) : CloudPort {
+    reader: InboxReader?,
+) : CloudPort, InboxCloud {
     class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?)
     private class Returned(val grant: CloudGrant, val done: SignInState.Done)
 
     private val files = providers.files
     private val file = providers.file
     private val grants = providers.grants
+    override val inbox = reader?.let { InboxFence(::countedScope, ::inboxScope) }
+    override val inboxSetup by lazy {
+        if (reader == null || !launchClean) null
+        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader)
+    }
+
+    internal val launchClean by lazy {
+        val clean = file.inbox.cleanUp(erase = false)
+        val finished = files.clearLeftovers()
+        clean && finished
+    }
+
+    private fun inboxAccount(): String? {
+        val link = files.link() as? Link.Connected ?: return null
+        if (link.provider != "dropbox" || !files.canUse(link)) return null
+        return link.account?.takeIf { it.isNotBlank() }
+    }
+
+    internal fun inboxScope() = countedScope()?.takeIf { eraser.accepts(it.generation) && !file.inbox.owesOff() }
+
+    private fun countedScope(): InboxScope? {
+        if (!launchClean) return null
+        val at = eraser.generation.value
+        val session = this.session ?: return null
+        val account = inboxAccount() ?: return null
+        val count = runCatching { file.watch() }.getOrNull() as? EraseWatch.Counted ?: return null
+        return InboxScope(session, account, at, count.identity)
+    }
+
+    fun inboxView(view: CloudRecordView) {
+        val fence = inbox ?: return
+        if (view.session != session) return
+        val current = countedScope()
+        if (current == null || current.session != view.session || current.erase != view.erase) return fence.send(InboxEvent.End)
+        val setting = runCatching { Json.parseToJsonElement(view.record).jsonObject.getValue("profile").jsonObject["inbox"] }
+            .getOrElse { return fence.send(InboxEvent.End) }
+        fence.send(InboxEvent.View(current, setting))
+    }
+
     private val sender = HttpSender { request ->
-        if (request.url.endsWith("/download")) {
-            val path = runCatching {
-                val arg = request.headers.getValue("dropbox-api-arg")
-                Json.parseToJsonElement(arg).jsonObject.getValue("path").jsonPrimitive.content
-            }.getOrNull()
-            if (path == null || !files.allowsDownload(path)) return@HttpSender HttpReply.Unreached(-1008)
-        }
+        val allowed = if (request.url.endsWith("/download")) request.allowedDownload(files::allowsDownload)
+            else request.ticket?.live() != false
+        if (!allowed) return@HttpSender HttpReply.Unreached(-1008)
         providers.http.send(request)
     }
     val ports = EnginePorts(sender, this, files)
     private lateinit var engine: EngineClient
-    private lateinit var connection: CloudStep.Connection
+    @Volatile private lateinit var connection: CloudStep.Connection
     val snapshot get() = if (::connection.isInitialized) connection else null
     private var launchDraft: LaunchDraft = LaunchDraft.Waiting
     fun accepts(seen: Seen, record: OpenRecord) = session == record.session && launchDraft.accepts(seen, record)
@@ -84,6 +127,10 @@ internal class CloudConnection(
     }
 
     override fun notify(event: String, payload: String, session: Int) {
+        if (inbox != null && event == "changed" && session.toLong() == this.session) {
+            runCatching { inboxView(Json.decodeFromString<CloudRecordView>(payload)) }
+                .onFailure { inbox.send(InboxEvent.End) }
+        }
         val order = engine.entryOrder
         enqueue {
             if (event != "changed" || order >= engine.lastEditOrder) news(event, payload, session)
@@ -110,7 +157,6 @@ internal class CloudConnection(
         engine = client
         val link = files.link()
         if (link == Link.DidNotLoad) return false
-        if (link == Link.None) files.clearLeftovers()
         val saved = link as? Link.Connected
         if (saved != null && (saved.provider !in grants || !files.canUse(saved))) return false
         send("launched") {
@@ -333,6 +379,7 @@ internal class CloudConnection(
             put("event", buildJsonObject { put("type", type); fields() })
         }
         val next = engine.cloudStep(ask.toString()) as CloudStep.Connection
+        if (before?.session != next.session || type == "disconnectStarted") inbox?.send(InboxEvent.End)
         connection = next
         launchDraft = when {
             next.provider == null || next.firstConnect || type == "disconnectStarted" -> transition(launchDraft, LaunchEvent.End)
@@ -341,6 +388,7 @@ internal class CloudConnection(
         // A first open that landed while the person was editing has joined the two copies too.
         if (before?.firstConnect == true && !next.firstConnect) next.provider?.let(file::remember)
         runEffects(next, returned, view)
+        if (type == "opened" && view != null) inboxView(view)
         publishStatus()
     }
 

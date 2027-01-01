@@ -87,6 +87,7 @@ class StoppedEraseTest {
             place.reset()
             assertTrue(place.folder.mkdir())
             record.writeBytes(old)
+            place.seedInbox()
             val schedule = seed(old)
             chat.writeText(initial)
             File(place.folder, "unit-choices.json").writeText("""{"weight":"conventional"}""")
@@ -107,6 +108,7 @@ class StoppedEraseTest {
             if (cleared.last()) assertEquals(at, ReminderMode.Off, reminders.view.value.mode)
             assertEquals(at, if (readable && !cleared.last()) 1 else 0, notices.posts)
             if (landed.last()) {
+                place.assertInboxGone()
                 assertTrue(at, !chat.readText().contains("question") && chat.readText().contains("\"deleted\":true"))
                 assertTrue(at, OnFile(bytes.decodeToString()).isEmpty)
                 val first = onMain { FirstRunModel(store) }.also { it.rests() }.state as FirstRun.Asking

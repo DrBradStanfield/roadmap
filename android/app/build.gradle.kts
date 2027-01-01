@@ -25,6 +25,7 @@ android {
         applicationId = "com.drstanfield.healthroadmap"
         buildConfigField("boolean", "CHAT_ENABLED", "false")
         buildConfigField("boolean", "UPLOADS_ENABLED", "false")
+        buildConfigField("boolean", "INBOX_ENABLED", "false")
         val drive = repo.resolve("packages/health-core/src/drive-rest-files.ts").readLines()
         for (name in listOf("GOOGLE_DRIVE_SCOPE", "DRIVE_API")) {
             val value = drive.single { it.startsWith("export const $name = ") }.split("'")[1]

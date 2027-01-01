@@ -5,6 +5,9 @@ import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.PlayAuthorization
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.InboxRead
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader
 import com.drstanfield.healthroadmap.engineupdates.Event
@@ -53,7 +56,12 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
     val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
     val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))
-    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules) {
+    val reader: (RecordStore.() -> InboxReader)? = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) {
+        { InboxRead(app, file.inbox.cache, { uploads }, { open?.seen?.units }) }
+    } else null
+    return RecordStore(
+        file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules, inboxReader = reader,
+    ) {
         EngineHost.open(app.assets, it)
     }
 }
