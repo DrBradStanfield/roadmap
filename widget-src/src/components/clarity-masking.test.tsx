@@ -171,11 +171,10 @@ describe('Clarity masking — health values never reach a session recording', ()
 });
 
 // Draw a panel with createPortal, or insert it with document.body.append: the test below reads those calls.
-// Places that need no attribute of their own, each with its reason.
-const LISTED: Record<string, string> = {
-  'src/components/MyHealth.tsx draws <SettingsSheet>': "goes into the Account tab's own element, inside the masked root (HealthTool.tab-bar.test.tsx)",
-  'src/components/FloatingChat.tsx draws <button>': 'one fixed label, no personal text, so a recording still shows which button was pressed',
-  'src/components/DocumentLightbox.tsx draws link': 'a link with no text, clicked and removed at once to start a download',
+// Places that need no attribute of their own: how many, and the reason.
+const LISTED: Record<string, [places: number, reason: string]> = {
+  'src/components/MyHealth.tsx draws <SettingsSheet>': [1, "goes into the Account tab's own element, inside the masked root (HealthTool.tab-bar.test.tsx)"],
+  'src/components/FloatingChat.tsx draws <button>': [1, 'one fixed label, no personal text, so a recording still shows which button was pressed'],
 };
 
 describe('US-09 AC8: every panel drawn into the page body', () => {
@@ -199,12 +198,22 @@ describe('US-09 AC8: every panel drawn into the page body', () => {
     return drawn.length > 0 && drawn.every((value) => masked(value!));
   }
 
+  // The nearest declaration of this name, so a shadowed name is another element.
+  const scope = (at: ts.Node) => ts.findAncestor(at.parent, (up) => ts.isBlock(up) || ts.isCaseBlock(up) || ts.isIterationStatement(up, false) || ts.isFunctionLike(up) || ts.isSourceFile(up))!;
+  const declared = (name: ts.Identifier) => all(name.getSourceFile())
+    .filter((at) => (ts.isVariableDeclaration(at) || ts.isBindingElement(at) || ts.isParameter(at)) && at.name.getText() === name.text && scope(at).pos <= name.pos && name.end <= scope(at).end)
+    .sort((a, b) => scope(b).pos - scope(a).pos)[0];
+  // The function that declares the element calls setAttribute on it.
+  const marked = (name: ts.Identifier) => all(name.getSourceFile()).some((at) => ts.isCallExpression(at) && at.getText() === `${name.text}.setAttribute('data-clarity-mask', 'true')`
+    && declared(name) === declared((at.expression as ts.PropertyAccessExpression).expression as ts.Identifier)
+    && ts.findAncestor(at, ts.isFunctionLike) === ts.findAncestor(declared(name), ts.isFunctionLike));
+
   const PAGE = /^(\w+\.)?document\.(body|documentElement)!?$/;
   const INTO = /^(append|appendChild|prepend|insertBefore|replaceChildren)$/;
   const BESIDE = /^(before|after|insertAdjacent\w+)$/;
 
   /** What this node draws outside the root with no mask, if anything. */
-  function unmasked(node: ts.Node, tree: ts.SourceFile): string | undefined {
+  function unmasked(node: ts.Node): string | undefined {
     if (ts.isIdentifier(node) && node.text === 'createPortal') {
       const callee = ts.isPropertyAccessExpression(node.parent) ? node.parent : node;
       if (ts.isImportSpecifier(node.parent) && !node.parent.propertyName) return undefined;
@@ -220,20 +229,22 @@ describe('US-09 AC8: every panel drawn into the page body', () => {
     const { expression: target, name: { text: method } } = node.expression;
     if (!BESIDE.test(method) && !(INTO.test(method) && PAGE.test(target.getText()))) return undefined;
     const drawn = method.startsWith('insertAdjacent') ? node.arguments.slice(1) : method === 'insertBefore' ? node.arguments.slice(0, 1) : node.arguments;
-    return drawn.find((part) => !ts.isIdentifier(part) || !tree.text.includes(`${part.text}.setAttribute('data-clarity-mask', 'true')`))?.getText();
+    return drawn.find((part) => !ts.isIdentifier(part) || !marked(part))?.getText();
   }
 
   it('carries the mask', () => {
     const found = files.flatMap(({ file, tree }) => all(tree).flatMap((node) => {
-      const what = unmasked(node, tree);
+      const what = unmasked(node);
       const repair = ts.isIdentifier(node) ? 'Write data-clarity-mask="true" on the outermost element drawn. If the call draws a component, declare it with function and write it on each element that it returns.'
         : what?.startsWith('into ') ? 'Insert the element with document.body.append itself, so this test can follow it.'
-          : "Give the element a name, and on that name call setAttribute('data-clarity-mask', 'true') before this line.";
+          : "Give the element a name, and on that name call setAttribute('data-clarity-mask', 'true') in the function that creates it.";
       return what === undefined ? [] : [{ repair, key: `${file} draws ${what}`, line: tree.getLineAndCharacterOfPosition(node.getStart()).line + 1 }];
     }));
-    expect(found.filter(({ key }) => !(key in LISTED)).map(({ key, line, repair }) => `widget-src/${key} outside the root, line ${line}.
+    const places = (key: string) => found.filter((place) => place.key === key).length;
+    const listed = (key: string) => LISTED[key]?.[0] ?? 0;
+    expect(found.filter(({ key }) => places(key) > listed(key)).map(({ key, line, repair }) => `widget-src/${key} outside the root, line ${line}. LISTED counts ${listed(key)} of ${places(key)} here.
   ${repair}
-  If it draws inside the masked root, or draws no text, put it in LISTED with that reason.`)).toEqual([]);
-    expect(Object.keys(LISTED).filter((key) => !found.some((place) => place.key === key)), 'Take these out of LISTED: nothing matches them.').toEqual([]);
+  If it draws inside the masked root, or draws no text, count it in LISTED with that reason.`)).toEqual([]);
+    expect(Object.keys(LISTED).filter((key) => places(key) < listed(key)), 'LISTED counts more places than there are. Lower the number, or take the line out.').toEqual([]);
   });
 });
