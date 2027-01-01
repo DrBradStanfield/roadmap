@@ -83,8 +83,6 @@ final class MyHealthTests: XCTestCase {
         return HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: series("whtr"))
     }
 
-    private func ids(_ cards: [PlanCard]) -> [String] { cards.flatMap(\.suggestions).map(\.id) }
-
     func testTheSectionsAreInBradsOrder_US73_AC2() throws {
         let order = ["weight", "sleep", "fitness", "bloodPressure", "cholesterol", "screening", "skin", "bloodTests", "supplements", "other"]
         XCTAssertEqual(HealthTopic.allCases.map(\.rawValue), order)
@@ -184,10 +182,15 @@ final class MyHealthTests: XCTestCase {
         let layout = try JSONDecoder().decode(TopicLayout.self, from: Data(#"{"sections":[{"topic":"hearing","cards":[\#(card)]}],"medicines":[],"screenings":[]}"#.utf8))
         let section = try JSONDecoder().decode(PlanSection.self, from: Data(#"{"key":"info","title":"Foundation","cards":[\#(card)]}"#.utf8))
         let planned = PlanState.planned(tiles: [], sections: [section])
-        let page = { (layout: TopicLayout?, plan: PlanState) in HealthPage(data: nil, plan: plan, layout: layout, whtr: nil) }
-        XCTAssertEqual(ids(page(layout, planned)[.other].cards), ["new-thing"])
-        XCTAssertEqual(ids(page(nil, planned)[.other].cards), ["new-thing"], "no layout: every card under Other, none dropped")
-        XCTAssertTrue(HealthTopic.allCases.allSatisfy { page(nil, .needsDetails)[$0].isEmpty }, "no plan, no cards")
+        let data = try drawn(text(sample())).myData
+        let page = { (layout: TopicLayout?, plan: PlanState) in HealthPage(data: data, plan: plan, layout: layout, whtr: nil) }
+        for (name, layout) in [("a topic it does not know", layout), ("no layout", nil)] {
+            let page = page(layout, planned)
+            XCTAssertEqual(page.drawn.cards.filter { $0.id == "new-thing" }.count, 1, "\(name): drawn once, none dropped")
+            XCTAssertEqual(page.order.last?.topic, .other, name)
+            XCTAssertEqual(page.order.last?.parts.flatMap(\.cards).map(\.id), ["new-thing"], name)
+        }
+        XCTAssertFalse(page(nil, .needsDetails).order.contains { $0.topic == .other }, "no plan, no cards")
     }
 
     func testScreeningSuggestionsSitOnTheirRows_US73_AC6() throws {

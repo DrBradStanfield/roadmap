@@ -35,6 +35,21 @@ struct DrawnTopic: Equatable, Identifiable {
             case .supplements: "supplements"
             }
         }
+
+        /// The suggestions drawn as cards, a suggested supplement's among them.
+        var cards: [Suggestion] {
+            switch self {
+            case .cards(let cards, _, _): cards.flatMap(\.suggestions)
+            case .supplements(let drawn): ((drawn.list?.rows ?? []) + (drawn.list?.group?.rows ?? [])).compactMap(\.card)
+            default: []
+            }
+        }
+
+        /// The suggestions drawn as the line under a screening.
+        var onRows: [Suggestion] {
+            guard case .screenings(let sections, let suggestions) = self else { return [] }
+            return sections.flatMap(\.groups).compactMap { suggestions[$0.id] }
+        }
     }
 
     struct Supplements: Equatable {

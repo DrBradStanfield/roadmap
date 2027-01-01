@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 let uploadLabsLabel = "Upload labs"
 
 struct LabUploadSheet: View {
-    @Environment(\.phoneWords) private var phoneWords
     let engine: HealthEngine
     let store: RecordStore
     /// Opens on the Inbox's files, already read.
@@ -38,7 +37,7 @@ struct LabUploadSheet: View {
                 .navigationTitle(uploadLabsLabel)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.close) { close() }.disabled(closeHeld) }
+                    ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.disabled(closeHeld) }
                     if case .choose = step, AIConsent.labUpload.given {
                         ToolbarItem(placement: .primaryAction) {
                             Menu {

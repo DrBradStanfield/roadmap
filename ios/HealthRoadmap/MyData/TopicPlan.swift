@@ -183,9 +183,10 @@ struct HealthPage {
     /// A jump shortcut's word, the engine's; none without it.
     func shortcut(_ topic: HealthTopic) -> String { labels[topic.rawValue]?.shortcut ?? "" }
 
+    /// The suggestions in what the view draws (`order`): as cards, and on rows.
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
-        (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
-         screenings.values.flatMap { $0 })
+        let parts = order.flatMap(\.parts)
+        return (parts.flatMap(\.cards), parts.flatMap(\.onRows))
     }
 }
 

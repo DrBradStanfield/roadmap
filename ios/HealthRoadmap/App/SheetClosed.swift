@@ -12,8 +12,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func doneToolbar(_ dismiss: DismissAction) -> some View {
-        modifier(DoneToolbar(dismiss: dismiss))
+    func doneToolbar(_ dismiss: DismissAction, word: String? = nil) -> some View {
+        modifier(DoneToolbar(word: word, dismiss: dismiss))
     }
 
     /// At partial height, iOS's default glass shows the page behind the sheet.
@@ -34,11 +34,12 @@ extension View {
 
 private struct DoneToolbar: ViewModifier {
     @Environment(\.phoneWords) private var phoneWords
+    let word: String?
     let dismiss: DismissAction
 
     func body(content: Content) -> some View {
         content.navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.done) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(word ?? phoneWords.common.done) { dismiss() } } }
     }
 }
 

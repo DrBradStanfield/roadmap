@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, expectTypeOf, it } from 'vitest';
-import { ENTRY_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { CHART_WORDS, ENTRY_WORDS, MEDICINE_WORDS, PAGE_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import constants from './__fixtures__/shared-constants.json';
 import chat from './__fixtures__/shared-chat.json';
 import { encodePhoneWords, liveWords, type BuildWords, type LiveWords } from './phone-words';
@@ -34,6 +34,15 @@ it('US-25 AC94 holds the native labels to the tables the phones already package'
     });
     if (last) expect(tip.line).toBe(bloodTests);
   });
+});
+
+it('US-25 AC94 gives every common label the word the tables hold, which Android still draws', () => {
+  expect(liveWords.common).toEqual({
+    save: ENTRY_WORDS.save, cancel: ENTRY_WORDS.cancel, units: QUESTION_WORDS.units, notSure: MEDICINE_WORDS.notSure,
+    add: SCREENING_WORDS.add, edit: SCREENING_WORDS.edit, done: SCREENING_WORDS.done,
+    today: CHART_WORDS.today, yesterday: CHART_WORDS.yesterday, close: chat.words.close, retry: chat.words.retry,
+  });
+  expect(liveWords.common).toMatchObject({ done: chat.words.done, retry: PAGE_WORDS.retry });
 });
 
 it('US-25 AC94 keeps protected destinations and sentences out of the live answer', () => {
