@@ -11,7 +11,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 internal class ReminderView(
     val mode: ReminderMode,
@@ -36,10 +38,23 @@ class Reminders internal constructor(private val delivery: Delivery) {
     internal val view = MutableStateFlow(ReminderView(Off, Permission.Ask, emptyList()))
     private var erased = 0L
 
-    private fun saved(file: RecordFile) = runCatching { file.reminders()?.let { Json.decodeFromString<Schedule>(it) } }.getOrNull()
+    @Serializable
+    private class Pause(val paused: Schedule?)
+
+    private fun saved(file: RecordFile): Pair<ReminderMode, Schedule?> = runCatching {
+        val text = file.reminders() ?: return Off to null
+        val json = Json.parseToJsonElement(text)
+        if ("paused" in json.jsonObject) {
+            val plan = Json.decodeFromJsonElement(Pause.serializer(), json).paused
+            Paused(plan?.epoch) to plan
+        } else {
+            val plan = Json.decodeFromJsonElement(Schedule.serializer(), json)
+            On(plan.epoch) to plan
+        }
+    }.getOrDefault(Off to null)
 
     internal fun restore(file: RecordFile) {
-        val mode = saved(file)?.let { On(it.epoch) } ?: Off
+        val mode = saved(file).first
         view.value = ReminderView(mode, Permission.Ask, emptyList())
     }
 
@@ -57,27 +72,53 @@ class Reminders internal constructor(private val delivery: Delivery) {
     internal fun refresh(file: RecordFile, count: Long, event: ReminderEvent?, answer: PhoneReminders?,
                          header: Long?, text: String?, restore: Boolean, now: ZonedDateTime = ZonedDateTime.now()) {
         erase(count)
-        val saved = saved(file)
+        val (kept, saved) = saved(file)
         val permission = delivery.permission()
         val before = view.value.mode
         val epoch = answer?.eraseEpoch ?: header
-        val read = transition(transition(before, Compatible), Read(epoch))
+        val read = when {
+            before.consent == saved?.epoch -> transition(before, Read(epoch))
+            before is Paused -> transition(before, TappedOff)
+            else -> transition(before, Erased)
+        }
         val next = when {
+            event is Incompatible && read is Paused -> transition(read, Read(event.epoch))
+            event is Incompatible -> transition(read, event)
+            event == Compatible -> transition(read, Compatible)
             event == TappedOff -> transition(read, TappedOff)
-            read.consent != saved?.epoch -> transition(read, Erased)
             event is Asked && !event.granted && permission == Permission.Settings -> transition(read, Denied(event.attempt))
             event is Asked -> transition(read, event.copy(epoch = answer?.eraseEpoch,
                 granted = event.granted && permission == Permission.Allowed && event.askedAt == epoch))
             event is TappedOn && answer != null -> transition(read, event.copy(epoch = epoch))
             else -> read
         }
-        if (next.consent == null && (saved != null || event == TappedOff)) {
-            if (!file.clearReminders() && file.reminders() != null) return cancel()
-        }
         val restrictions = if (next is On) delivery.restrictions() else Restrictions.None
         view.value = ReminderView(next, permission, answer?.upcoming.orEmpty(), restrictions)
-        if (answer == null || text == null || next.consent != answer.eraseEpoch) return cancel()
+        if (next is Paused) {
+            cancel()
+            if (kept != next) {
+                val pause = Pause(saved?.takeIf { it.epoch == next.consent })
+                if (!file.keepReminders(Json.encodeToString(pause))) file.clearReminders()
+            }
+            return
+        }
+        if (next !is On) {
+            if (kept != Off || event == TappedOff) file.clearReminders()
+            return cancel()
+        }
+        if (answer == null || text == null) {
+            if (saved == null) return
+            if (kept is Paused && !file.keepReminders(Json.encodeToString(saved))) return
+            if (permission == Permission.Allowed && (restore || kept is Paused)) restoreAlarm(saved, now)
+            return
+        }
         deliver(file, answer, text, saved, permission, restore, now)
+    }
+
+    private fun restoreAlarm(saved: Schedule, now: ZonedDateTime) {
+        val times = saved.times.map { LocalDateTime.parse(it) }.filter { it.atZone(now.zone) > now }
+        val due = nextReminder(times, now, saved.posted?.let { LocalDate.parse(it) })
+        due.next?.let { delivery.replace(it) }
     }
 
     private fun deliver(file: RecordFile, answer: PhoneReminders, text: String, saved: Schedule?,

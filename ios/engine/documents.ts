@@ -43,6 +43,10 @@ function withUnitStars(block: DocumentBlock): DocumentBlock {
   }
 }
 
+export function letterBlocks(content: string, title: string) {
+  return documentBlocks(content, title, IPHONE_BLOCK_RULES).map(withUnitStars);
+}
+
 function shownDocument(d: DocumentView): ShownDocument {
   return {
     id: d.id,
@@ -50,7 +54,7 @@ function shownDocument(d: DocumentView): ShownDocument {
     typeLabel: DOCUMENT_TYPE_LABELS[d.documentType] ?? d.documentType,
     day: d.documentDate,
     content: d.contentMd,
-    blocks: documentBlocks(d.contentMd, d.title, IPHONE_BLOCK_RULES).map(withUnitStars),
+    blocks: letterBlocks(d.contentMd, d.title),
     sourceFileName: d.sourceFileName,
     original: d.fileRef ? { name: d.fileRef.split('/').pop() || d.fileRef, mimeType: d.mimeType ?? '', previewName: originalPreview(d.fileRef, d.mimeType)?.name ?? null } : null,
   };

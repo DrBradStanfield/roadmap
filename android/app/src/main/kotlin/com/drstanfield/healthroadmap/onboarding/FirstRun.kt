@@ -43,6 +43,7 @@ sealed interface FirstRunEvent {
 
     /** The record the questions were over is erased, and what was typed goes with it. */
     data object Erased : FirstRunEvent
+    data object ErasedHere : FirstRunEvent
 
     /** The person has seen that everything is deleted. */
     data object StartedOver : FirstRunEvent
@@ -73,7 +74,11 @@ fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEf
         else -> state to null
     }
     is FirstRun.Asking -> state.on(event)
-    FirstRun.Failed, FirstRun.Done -> if (event == FirstRunEvent.StartedOver) FirstRun.Deciding to FirstRunEffect.Resume else state to null
+    FirstRun.Failed, FirstRun.Done -> when {
+        event == FirstRunEvent.StartedOver -> FirstRun.Deciding to FirstRunEffect.Resume
+        state == FirstRun.Done && event == FirstRunEvent.Erased -> FirstRun.Deciding to FirstRunEffect.Resume
+        else -> state to null
+    }
 }
 
 private fun FirstRun.Asking.on(event: FirstRunEvent): Pair<FirstRun, FirstRunEffect?> = when (event) {
@@ -84,7 +89,7 @@ private fun FirstRun.Asking.on(event: FirstRunEvent): Pair<FirstRun, FirstRunEff
     }
     is FirstRunEvent.BackTapped -> previous.takeIf { event.from == question.step && question.turn.open }
         ?.let { ask(plan, question.moved(it)) } ?: (this to null)
-    FirstRunEvent.Erased -> FirstRun.Deciding to FirstRunEffect.Resume
+    FirstRunEvent.Erased, FirstRunEvent.ErasedHere -> FirstRun.Deciding to FirstRunEffect.Resume
     FirstRunEvent.Finished -> if (question.busy) FirstRun.Done to null else this to null
     else -> this to null
 }

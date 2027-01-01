@@ -14,6 +14,7 @@ import { birthInBounds } from '../../packages/health-core/src/calc-basic';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
 import { isSex } from '../../packages/health-core/src/profile-codes';
 import type { DocumentFix } from '../../packages/health-core/src/upload-choices';
+import { letterBlocks } from './documents';
 import { uploadSavePlan } from '../../packages/health-core/src/upload-plan';
 import { uploadUsageCounts } from '../../packages/health-core/src/upload-usage';
 import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -194,6 +195,11 @@ export const uploadViewOf = reviewed((state, record, now, review, cloud, person)
   const page = person && uploadListPage(state, record, now, review, cloud, person);
   return { ...uploadView(state, record, now, review, cloud, undefined, person, phonePlatform()), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
 });
-export const uploadPlanOf = reviewed(uploadSavePlan);
+export const uploadPlanOf = reviewed((...args) => {
+  const plan = uploadSavePlan(...args);
+  return { ...plan, documents: plan.documents.map(({ fields, ...row }) => ({
+    ...row, fields: { ...fields, blocks: letterBlocks(fields.contentMd, fields.title) },
+  })) };
+});
 
 export const uploadUsage = (stateJson: string) => answer(() => uploadUsageCounts(readState(stateJson, true, true)));

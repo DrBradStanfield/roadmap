@@ -44,22 +44,25 @@ class FirstRunTest {
 
     @Test
     fun everyStateAnswersEveryEvent() {
-        val events = listOf(FoundNoRecord, NothingToAsk, Planned(plan, old, blank), NotPlanned, StartTapped, NotStarted("No."), Landed(plan, new), BackTapped(BIRTH), Finished, FirstRunEvent.Erased, StartedOver)
+        val events = listOf(FoundNoRecord, NothingToAsk, Planned(plan, old, blank), NotPlanned, StartTapped, NotStarted("No."), Landed(plan, new), BackTapped(BIRTH), Finished, FirstRunEvent.ErasedHere, FirstRunEvent.Erased, StartedOver)
         val first = at(SEX, revision = 0) to judge
         val again = { state: FirstRun -> List(events.size - 1) { state to null } + (Deciding to Resume) }
-        val opening = { state: FirstRun -> listOf(Welcome() to null, Done to null, first, FirstRun.Failed to null, state to null, Welcome("No.") to null, state to null, state to null, state to null, state to null, state to null) }
+        val opening = { state: FirstRun -> listOf(Welcome() to null, Done to null, first, FirstRun.Failed to null, state to null, Welcome("No.") to null, state to null, state to null, state to null, state to null, state to null, state to null) }
         val waiting = at(BIRTH)
         val saving = at(BIRTH, Entry.Saving)
         val table = mapOf(
             Deciding to opening(Deciding),
             Starting to opening(Starting),
             Welcome() to events.map { if (it == StartTapped) Starting to Create else Welcome() to null },
-            Done to again(Done),
+            Done to events.map {
+                // US-83 AC8, US-54 AC7
+                if (it == FirstRunEvent.Erased || it == StartedOver) Deciding to Resume else Done to null
+            },
             FirstRun.Failed to again(FirstRun.Failed),
             waiting to events.map {
                 when (it) {
                     is BackTapped -> at(SEX, revision = 4) to judge
-                    FirstRunEvent.Erased -> Deciding to Resume
+                    FirstRunEvent.ErasedHere, FirstRunEvent.Erased -> Deciding to Resume
                     else -> waiting to null
                 }
             },
@@ -67,7 +70,7 @@ class FirstRunTest {
                 when (it) {
                     is Landed -> at(HEIGHT, revision = 4).run { copy(question = question.copy(record = new)) } to judge
                     Finished -> Done to null
-                    FirstRunEvent.Erased -> Deciding to Resume
+                    FirstRunEvent.ErasedHere, FirstRunEvent.Erased -> Deciding to Resume
                     else -> saving to null
                 }
             },

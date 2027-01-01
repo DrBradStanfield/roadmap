@@ -4,6 +4,7 @@ import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.UploadEffect
 import com.drstanfield.healthroadmap.bridge.UploadFlags
+import com.drstanfield.healthroadmap.bridge.UploadLetterFields
 import com.drstanfield.healthroadmap.bridge.UploadView
 import com.drstanfield.healthroadmap.chat.*
 import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
@@ -33,7 +34,7 @@ internal interface UploadFiles : AutoCloseable {
 
 internal sealed interface Upload {
     data object Starting : Upload
-    class Running(val state: String, val view: UploadView, val bodies: Map<String, String> = emptyMap()) : Upload
+    class Running(val state: String, val view: UploadView, val bodies: Map<String, UploadLetterFields> = emptyMap()) : Upload
     class Claimed(val shown: Running) : Upload
     data object NotConfirmed : Upload
     data object Closed : Upload
@@ -183,7 +184,7 @@ internal class UploadRunner(
         val now = Instant.now()
         val view = checkNotNull(engine.uploadView(state, snapshot, now))
         val bodies = if (view.documents == null || view.done != null) emptyMap() else {
-            checkNotNull(engine.uploadSavePlan(state, snapshot, now)).documents.associate { it.fileId to it.fields.contentMd }
+            checkNotNull(engine.uploadSavePlan(state, snapshot, now)).documents.associate { it.fileId to it.fields }
         }
         checkNotNull(view.phase)
         checkNotNull(store.uploadRecord(seen, at))

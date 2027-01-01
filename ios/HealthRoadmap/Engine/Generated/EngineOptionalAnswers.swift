@@ -253,6 +253,7 @@ struct UploadLetter: Codable, Equatable, Hashable, Sendable {
 
 struct UploadLetterFields: Codable, Equatable, Hashable, Sendable {
     let contentMd: String
+    let blocks: [ShelfBlock]?
 }
 
 struct UploadLimits: Codable, Equatable, Hashable, Sendable {
