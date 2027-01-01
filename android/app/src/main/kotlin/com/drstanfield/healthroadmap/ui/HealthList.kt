@@ -94,7 +94,7 @@ private fun ContentRow(content: Content, card: CardOpening, tints: RowTints, toS
         if (content.opens.isPressure && content.reading.value != null) LargeValue(content.reading, content.reading.value, tint, values.words.chartWords, open) else ValueRow(content.reading, tint, open)
     }
     is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss, card)
-    is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
+    is Content.Question -> OpensPage(content.card.label, hint = pageWords().guideHint) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
     is Content.Medicine -> {
         val does = medicines.words.medicineWords.run { if (content.row.summary == null) record else change }

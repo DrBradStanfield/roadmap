@@ -1,4 +1,12 @@
 {
+  "correct": "Correct",
+  "correctionHint": "Opens a correction",
+  "guideHint": "Opens a short guide",
+  "browserHint": "Opens in your browser",
+  "uploadHint": "Upload a lab report or clinic letter",
+  "undoHint": "Puts your medications back as they were",
+  "settings": "Settings",
+  "record": "Your record",
   "notificationsOff": "Notifications are off",
   "allowNotifications": "Allow notifications for Dr Brad in Settings to get reminders.",
   "ok": "OK",

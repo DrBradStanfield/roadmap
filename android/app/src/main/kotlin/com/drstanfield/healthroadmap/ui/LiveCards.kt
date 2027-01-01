@@ -184,9 +184,10 @@ private fun Plot(metric: Fitness, rows: List<LivePoint>, view: FitnessView, send
 
 @Composable
 private fun Ranges(table: LiveTable, range: String, pick: (String) -> Unit) {
+    val select = rangePick(range, pick)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         table.display.ranges.forEachIndexed { index, span ->
-            SegmentedButton(span.range == range, { pick(span.range) },
+            SegmentedButton(span.range == range, { select(span.range) },
                 SegmentedButtonDefaults.itemShape(index, table.display.ranges.size), Modifier.heightIn(min = 48.dp), icon = {}) {
                 Text(span.range, Modifier.semantics { contentDescription = span.spoken })
             }

@@ -48,6 +48,10 @@ class HealthStateTest {
             Triple(Start, Stored(StoreState.Opening), Loading),
             Triple(Start, Opened(weight), Start),
             Triple(Closed(closed), Opened(weight), Closed(closed)),
+            // US-83 AC30
+            Triple(Closed(closed), Opened(Page.AboutYou), Closed(closed, listOf(Page.AboutYou))),
+            Triple(Closed(closed, listOf(Page.AboutYou)), Back, Closed(closed)),
+            Triple(Closed(closed, listOf(Page.AboutYou, Page.Delete)), Back, Closed(closed, listOf(Page.AboutYou))),
             Triple(Closed(closed), Back, Closed(closed)),
             Triple(home, Opened(weight), Shown(old, listOf(weight))),
             Triple(home, Back, home),

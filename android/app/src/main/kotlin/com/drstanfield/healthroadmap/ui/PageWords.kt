@@ -8,6 +8,14 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 internal class PageWords(
+    val correct: String,
+    val correctionHint: String,
+    val guideHint: String,
+    val browserHint: String,
+    val uploadHint: String,
+    val undoHint: String,
+    val settings: String,
+    val record: String,
     val notificationsOff: String,
     val allowNotifications: String,
     val ok: String,

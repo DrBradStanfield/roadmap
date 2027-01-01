@@ -170,7 +170,7 @@ const swiftTests = () => readCode(join(__dirname, '../../../ios/HealthRoadmapTes
 const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`));
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
-  it('US-83 AC13, AC14 and AC16: record pages use the words on the iPhone', async () => {
+  it('US-83 AC13, AC14, AC16, AC28, AC29 and AC30: record pages use the words on the iPhone', async () => {
     const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'MoveTestFlow', 'MoveTestSheet', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
     const { exportFailed, ...iphone } = PAGE_WORDS;
     expect(exportFailed).toBe('Your record could not be exported.');
@@ -185,7 +185,15 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       ok: /Button\("([^"]+)", role: \.cancel/.exec(reminders)![1],
       uploadTip: /static let line = "([^"]+)"\s+static let actionTitle/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
     };
-    const table = { ...refusal, parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
+    const hint = (file: string) => /\.accessibilityHint\("([^"]+)"\)/.exec(swiftSource(file + '.swift'))![1];
+    const actions = {
+      correct: /Button\("([^"]+)", action: open\)/.exec(swiftSource('MetricDetailView.swift'))![1],
+      correctionHint: hint('HistoryRow'), guideHint: hint('QuestionCardButton'),
+      browserHint: hint('SupplementProductBody'), uploadHint: hint('MyDataView+Sections'), undoHint: hint('Chat/ChatEdits'),
+      settings: /\.navigationTitle\("([^"]+)"\)/.exec(swiftSource('MyDataView.swift'))![1],
+      record: /func record\(\) -> Self \{ Self\(title: "([^"]+)"/.exec(swiftSource('SectionTitle.swift'))![1],
+    };
+    const table = { ...actions, ...refusal, parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
   });
 

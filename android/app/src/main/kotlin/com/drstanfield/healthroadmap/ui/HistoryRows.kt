@@ -1,12 +1,14 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,18 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -40,9 +38,7 @@ import com.drstanfield.healthroadmap.health.Removal
 import com.drstanfield.healthroadmap.health.ValueWords
 import com.drstanfield.healthroadmap.health.counts
 import com.drstanfield.healthroadmap.health.struck
-import kotlinx.coroutines.launch
 
-/** What swiping a row left, or TalkBack's own action for it, asks for. */
 class Remove(val removal: Removal, val ask: () -> Unit)
 
 class MoveDate(val title: String, val open: () -> Unit)
@@ -54,10 +50,14 @@ fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Un
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val counts = history.counts(row)
     val small = MaterialTheme.typography.labelSmall
-    val line = (if (correct == null) modifier else modifier.clickable(onClick = correct))
+    val words = pageWords()
+    val line = (if (correct == null) modifier else modifier.clickable(onClickLabel = words.correctionHint, onClick = correct))
         .fillMaxWidth()
         .semantics(mergeDescendants = true) {
-            remove?.let { customActions = listOf(CustomAccessibilityAction("${it.removal.words.action}, $date") { it.ask(); true }) }
+            if (remove != null) customActions = buildList {
+                if (correct != null) add(CustomAccessibilityAction("${words.correct}, $date") { correct(); true })
+                add(CustomAccessibilityAction("${remove.removal.words.action}, $date") { remove.ask(); true })
+            }
         }
         .padding(horizontal = 16.dp, vertical = 13.dp)
     val day = @Composable { room: Modifier ->
@@ -92,7 +92,7 @@ fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Un
             textDecoration = if (row.struck) TextDecoration.LineThrough else null,
         )
     }
-    Swiped(remove) {
+    Swiped(remove, correct, words.correct) {
         if (largeText()) {
             Column(line, Arrangement.spacedBy(2.dp)) {
                 day(Modifier)
@@ -107,25 +107,28 @@ fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Un
     }
 }
 
-/** A slow drag past half the row, or any quick one, asks. The row slides back at once: it goes only when the question is answered. */
 @Composable
-private fun Swiped(remove: Remove?, row: @Composable () -> Unit) {
+private fun Swiped(remove: Remove?, correct: (() -> Unit)?, label: String, row: @Composable () -> Unit) {
     if (remove == null) return row()
-    val swipe = rememberSwipeToDismissBoxState()
-    val scope = rememberCoroutineScope()
-    SwipeToDismissBox(
-        swipe,
-        backgroundContent = {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error).padding(horizontal = 16.dp), Alignment.CenterEnd) {
-                Text(remove.removal.words.action, Modifier.clearAndSetSemantics {}, MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.bodyLarge)
+    val colours = MaterialTheme.colorScheme
+    LazyRow(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        item { Box(Modifier.fillParentMaxWidth()) { row() } }
+        item {
+            Row {
+                if (correct != null) SwipeAction(label, colours.primary, colours.onPrimary, correct)
+                SwipeAction(remove.removal.words.action, colours.error, colours.onError, remove.ask)
             }
-        },
-        enableDismissFromStartToEnd = false,
-        onDismiss = {
-            remove.ask()
-            scope.launch { swipe.reset() }
-        },
-    ) { Box(Modifier.background(MaterialTheme.colorScheme.surface)) { row() } }
+        }
+    }
+}
+
+@Composable
+private fun SwipeAction(label: String, background: Color, foreground: Color, act: () -> Unit) {
+    Box(
+        Modifier.background(background).clickable(onClick = act).semantics { hideFromAccessibility() }
+            .heightIn(min = 56.dp).padding(horizontal = if (largeText()) 8.dp else 16.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = foreground) }
 }
 
 /** Asks before anything goes. */

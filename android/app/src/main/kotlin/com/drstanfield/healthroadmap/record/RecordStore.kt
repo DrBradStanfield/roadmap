@@ -1,5 +1,8 @@
 package com.drstanfield.healthroadmap.record
 
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.MutableSharedFlow
 import android.content.Intent
 import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
@@ -85,6 +88,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
+enum class SaveFeedback { Save, Tick }
+
 /**
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
@@ -136,6 +141,11 @@ class RecordStore internal constructor(
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
     val state: StateFlow<StoreState> = shown.asStateFlow()
+
+    // Several windows can be listening to the same store.
+    private val responses = MutableSharedFlow<AtomicReference<SaveFeedback?>>(extraBufferCapacity = 16)
+    internal val feedback = responses.mapNotNull { it.getAndSet(null) }
+
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
 
@@ -376,8 +386,8 @@ class RecordStore internal constructor(
     private fun OpenRecord.shows(edit: EngineEdit) = edit == EngineEdit.Units(seen.units) || edit == EngineEdit.LpaUnit(seen.lpaUnit)
 
     /** The edit is worked out in its own turn, from the record as it then stands. With none the record holds the change already, and a failure saves nothing. */
-    suspend fun save(seen: Seen, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
-        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch) }, { Made(null, if (it is RecordChanged) SaveResult.Refused(SharedWords.CHANGED, null) else null) })
+    suspend fun save(seen: Seen, feedback: SaveFeedback = SaveFeedback.Save, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
+        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch, feedback) }, { Made(null, if (it is RecordChanged) SaveResult.Refused(SharedWords.CHANGED, null) else null) })
     }
 
     private fun accepts(seen: Seen, record: OpenRecord) = cloud?.accepts(seen, record) ?: (seen.session == record.session)
@@ -385,10 +395,10 @@ class RecordStore internal constructor(
     /** For an answer the page found in the record already. */
     suspend fun confirm(seen: Seen): SaveResult = change { record -> if (accepts(seen, record) && seen.erase == record.seen.erase) held(record) else SaveResult.Refused(SharedWords.CHANGED, null) }
 
-    private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long): Made {
+    private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long, feedback: SaveFeedback = SaveFeedback.Save): Made {
         val made = if (record.session == null) engine.edit(record.text, edit, seen, Instant.now(), epoch) else engine.cloudEdit(edit, seen)
         return when (made) {
-            is EngineResult.Answer -> Made(made.value.record)
+            is EngineResult.Answer -> Made(made.value.record, feedback = feedback)
             is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
             else -> Made(null)
         }
@@ -468,7 +478,7 @@ class RecordStore internal constructor(
     }
 
     /** What the engine made of a change: the next record, or why there is none. */
-    private class Made(val record: String?, val refused: SaveResult? = null, val personal: Boolean = true, val commit: (() -> Unit) -> Unit = { it() })
+    private class Made(val record: String?, val refused: SaveResult? = null, val personal: Boolean = true, val feedback: SaveFeedback = SaveFeedback.Save, val commit: (() -> Unit) -> Unit = { it() })
 
     private suspend fun save(seen: Seen, switching: Boolean = false, tours: Boolean = true, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
         saveInTurn(record, seen, switching, tours, make)
@@ -507,7 +517,10 @@ class RecordStore internal constructor(
         }
         if (result !is SaveResult.NotSaved) {
             val personal = made.personal && !switching && !file.firstRunUnderWay()
-            if (personal && result == SaveResult.Saved) changed(true)
+            if (personal && result == SaveResult.Saved) {
+                changed(true)
+                responses.emit(AtomicReference(made.feedback))
+            }
             if (personal && tours && guide.value is Tour.Active) advance(TourEvent.Saved)
             if (switching) file.keepUnitChoices("{}")
             cloud?.edited()

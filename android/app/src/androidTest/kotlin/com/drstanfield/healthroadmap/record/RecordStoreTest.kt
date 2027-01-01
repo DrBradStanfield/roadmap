@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.record
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
@@ -42,7 +44,15 @@ class RecordStoreTest {
     fun twoFastSavesBothLand() = runBlocking {
         val store = stage.store()
         val seen = store.opened().seen
+        // US-83 AC29
+        val feedback = mutableListOf<SaveFeedback>()
+        fun listen() = launch(start = CoroutineStart.UNDISPATCHED) { store.feedback.collect { feedback.add(it) } }
+        val windows = listOf(listen(), listen())
         val results = listOf(weight(80.0), weight(81.0, NEXT_DAY)).map { async { store.save(it, seen) } }.map { it.await() }
+        kotlinx.coroutines.yield()
+        windows.forEach { it.cancel() }
+        listen().cancel()
+        assertEquals(listOf(SaveFeedback.Save, SaveFeedback.Save), feedback)
         assertEquals(listOf(Saved, Saved), results)
         val text = stage.record.readText()
         assertEquals(listOf(80.0, 81.0), listOf(DAY, NEXT_DAY).map { valueOn(text, "weight", it) })

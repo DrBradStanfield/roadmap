@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -66,7 +67,9 @@ class TourPageTest {
                 }
             }
         }
-        stage.onNodeWithText(entry.word("label")).performScrollTo().performClick()
+        val upload = stage.onNodeWithText(entry.word("label")).performScrollTo()
+        assertEquals("Upload a lab report or clinic letter", upload.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        upload.performClick()
         stage.waitUntil(20_000) { entry.door == Door.Consent || entry.door == Door.Sources }
         assertEquals(listOf(TipAction.Close), actions)
         stage.runOnIdle { entry.close() }

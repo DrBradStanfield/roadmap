@@ -128,7 +128,7 @@ internal fun TourTip(plan: TourPlan, controls: TourControls) {
                     Button({
                         send(TipAction.Close)
                         uploads.open()
-                    }, enabled = uploads.ready(LocalSync.current?.status)) { Text(uploads.word("label")) }
+                    }, Modifier.spokenAction(pageWords().uploadHint), enabled = uploads.ready(LocalSync.current?.status)) { Text(uploads.word("label")) }
                 }
                 Buttons(tip, large, ::send)
             }

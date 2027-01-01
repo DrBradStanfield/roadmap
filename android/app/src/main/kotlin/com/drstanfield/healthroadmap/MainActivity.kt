@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.drstanfield.healthroadmap.record.SaveFeedback
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import com.drstanfield.healthroadmap.engineupdates.SwapFacts
@@ -293,6 +297,12 @@ open class MainActivity : ComponentActivity() {
 /** The app's screens over what one activity holds. */
 @Composable
 internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry, observe: @Composable () -> Unit = {}) {
+    val touch = LocalHapticFeedback.current
+    LaunchedEffect(model.store, touch) {
+        model.store.feedback.collect {
+            touch.performHapticFeedback(if (it == SaveFeedback.Tick) HapticFeedbackType.SegmentTick else HapticFeedbackType.Confirm)
+        }
+    }
     val loop = model.store.updater
     val mode = loop?.state?.collectAsState()?.value
     if (mode == Update.Frozen || mode == Update.Retired) {
@@ -326,8 +336,8 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 drawn = model.store.afterDraw(LocalView.current),
                 aboutYou = { health ->
                     AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                        LocalLive.current?.Manage()
                         model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
+                        LocalLive.current?.Manage()
                     }
                 },
                 dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,

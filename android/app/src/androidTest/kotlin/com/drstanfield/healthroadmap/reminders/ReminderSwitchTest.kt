@@ -43,7 +43,7 @@ class ReminderSwitchTest : DeletePages() {
 
     private fun about() {
         waitFor("My health")
-        stage.onNodeWithContentDescription("About you").performClick()
+        stage.onNodeWithContentDescription("Settings").performClick()
         waitFor("Birth year")
     }
 

@@ -1,5 +1,13 @@
 package com.drstanfield.healthroadmap.health
 
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.drstanfield.healthroadmap.ui.ChartCard
+import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -54,6 +62,45 @@ class ChartCardTest {
             val row = health.screen.myData.rows.first { it.metric == metric }
             checkNotNull(reader.measure(row)).also { stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(it)))), dark, fontScale) }
         }
+    }
+
+    /** US-83 AC31 */
+    @Test
+    fun largeTitleHasTheRowToItself() {
+        showHealth(sample, fontScale = 2f)
+        val title = stage.onNodeWithText("My health").fetchSemanticsNode().boundsInRoot
+        val button = stage.onNode(hasContentDescription("Settings")).fetchSemanticsNode().boundsInRoot
+        assertTrue(button.top >= title.bottom)
+    }
+
+    /** US-83 AC29 */
+    @Test
+    fun changingRangeTicksOnceAndReselectingDoesNothing() {
+        val read = showPage("weight")
+        val view = mutableStateOf(ChartView())
+        val words = QuestionWords.read(appText("shared-constants.json"))
+        val colours = tints
+        val touches = mutableListOf<HapticFeedbackType>()
+        val touch = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                touches.add(hapticFeedbackType)
+            }
+        }
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalHapticFeedback provides touch) {
+                    RoadmapTheme {
+                        ChartCard(read, view.value, colours, words) { event ->
+                            view.value = ChartWindow(checkNotNull(read.chart), view.value).on(event)
+                        }
+                    }
+                }
+            }
+        }
+        range("Month").assertIsNotSelected().performClick()
+        range("Month").assertIsSelected().performClick()
+        stage.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), touches)
     }
 
     private fun pressures(vararg more: Pair<String, Int>, day: String = "2026-12-20", without: Boolean = false) =
