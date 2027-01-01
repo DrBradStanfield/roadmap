@@ -287,6 +287,8 @@ class ScreeningTestsTest : ScreeningPages() {
     @Test
     fun anEraseClosesTheTestAndItsQuestion() {
         for (asks in listOf(false, true)) {
+            // An erase leaves a first run behind, whose tour would pull the list back from the row looked for.
+            files.folder.listFiles()?.forEach { it.deleteRecursively() }
             show()
             openLatest()
             val test = (held.screenings.state as Screenings.Testing).test
