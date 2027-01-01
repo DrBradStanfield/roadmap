@@ -191,7 +191,12 @@ class SyncPageTest {
         stage.assertNothingIsCut()
         // US-83 AC55
         sheet.value = SyncSheet.Connect
+        for (reason in listOf("too-new", "storage-full", "unreachable", "busy")) {
+            status.value = Status("problem", problem = buildJsonObject { put("kind", reason) })
+            row(if (reason == "unreachable") "failed" else reason).assertExists()
+        }
         status.value = Status("problem", problem = buildJsonObject { put("kind", "sign-in") })
+        row("sign-in").assertExists()
         row("again").assertIsEnabled()
         row("retry").assertIsEnabled()
         row("disconnect").performScrollTo().performClick()

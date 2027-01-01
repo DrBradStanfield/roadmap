@@ -293,7 +293,8 @@ private fun StatusCard(sync: SyncControls, sheet: SyncSheet) {
     val words = sync.words
     val existing = sheet.existing
     val status = sync.status
-    val detail = sync.detail
+    // No record is on the phone yet, so the unreachable words, which promise one, would be untrue.
+    val detail = sync.detail.let { if (existing && it == words["unreachable"]) words["failed"] else it }
     Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp)) {
         if (!existing) {
             Text(words[status.status] ?: words.getValue("problem"), style = MaterialTheme.typography.titleLarge)
@@ -312,9 +313,8 @@ private fun StatusCard(sync: SyncControls, sheet: SyncSheet) {
         else if (sheet == SyncSheet.Unsent) Text(words.getValue("unsent"))
         else if (sheet is SyncSheet.ConnectFailed) Text(sheet.words)
         else if (sheet is SyncSheet.Refused) Text(sheet.words)
-        else if (existing && status.status == "problem") Text(status.field("eraseHeldWords") ?: words.getValue("failed"))
-        else if (!existing && detail != null) Text(detail)
-        if (sheet !is SyncSheet.Refused && sheet !is SyncSheet.ConnectFailed && sync.signIn is SignInState.Failed) Text(words.getValue("failed"))
+        else if (detail != null && (!existing || status.status == "problem")) Text(detail)
+        if (sheet !is SyncSheet.Refused && sheet !is SyncSheet.ConnectFailed && sync.signIn is SignInState.Failed && detail != words["failed"]) Text(words.getValue("failed"))
     }
 }
 

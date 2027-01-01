@@ -338,6 +338,8 @@ internal class CloudConnection(
             next.provider == null || next.firstConnect || type == "disconnectStarted" -> transition(launchDraft, LaunchEvent.End)
             else -> next.session?.let { transition(launchDraft, LaunchEvent.Opened(it)) } ?: launchDraft
         }
+        // A first open that landed while the person was editing has joined the two copies too.
+        if (before?.firstConnect == true && !next.firstConnect) next.provider?.let(file::remember)
         runEffects(next, returned, view)
         publishStatus()
     }
