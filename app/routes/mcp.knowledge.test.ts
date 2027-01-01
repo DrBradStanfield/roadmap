@@ -352,6 +352,7 @@ describe('US-41 AC8 — get_article: one entry, size-capped, sections on request
     expect(sectionOf('how-to-correctly-use-hyaluronic-acid-to-reverse-wrinkles-by-18', '**What is it?**')).toBe('**What is it?**');
     expect(read('how-to-correctly-use-hyaluronic-acid-to-reverse-wrinkles-by-18', 'What is it?').isError).toBe(true);
     // Limits: a blank section, or one past the cap, is refused before any heading is looked at.
+    expect(SECTION_CAP).toBeGreaterThan(0);
     for (const blank of [' \u00a0 ', 'x'.repeat(SECTION_CAP + 1)]) expect(read('calcium-rich-foods-diet', blank).reason).toBe('malformed');
   });
 
