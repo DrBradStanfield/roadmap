@@ -1140,6 +1140,91 @@ class DropboxStoreTest {
         }
     }
 
+    @Test fun leaveFailedRecoveryUS83AC55() = runBlocking {
+        val phone = Phone()
+        val welcome = onMain { FirstRunModel(phone.store) }
+        waitUntil("welcome") { welcome.state is FirstRun.Welcome }
+        remote.before = { HttpReply.Unreached(-1009) }
+        phone.signIn()
+        phone.problem("unreachable")
+        val calls = remote.sent.size
+        remote.before = { null }
+        val ask = phone.store.leaveRecovery() as Disconnect.Question
+        assertEquals(Disconnect.NothingCopied, phone.store.leaveRecovery(ask))
+        phone.status("onPhone")
+        assertTrue(welcome.state is FirstRun.Welcome)
+        assertEquals(Link.None, phone.box.files.link())
+        assertEquals(RecordResult.Absent, phone.box.file.read())
+        assertEquals(0, phone.disk.recordsWritten)
+        assertEquals(calls, remote.sent.size)
+    }
+
+    @Test fun recoveryProtectsThePhoneUS83AC55() = runBlocking {
+        remote.before = { HttpReply.Unreached(-1009) }
+        for (step in listOf("pending", "erase", "damaged", "unreadable")) {
+            val phone = Phone()
+            phone.status("onPhone")
+            phone.signIn()
+            phone.problem("unreachable")
+            val ask = phone.store.leaveRecovery() as Disconnect.Question
+            val file = phone.box.file
+            val record = File(phone.stage.folder, "health-roadmap.json")
+            when (step) {
+                "pending" -> phone.box.files.pending("set")
+                "erase" -> assertTrue(file.keep(SyncFile.COUNTED, "?"))
+                "damaged" -> record.writeBytes(byteArrayOf(-1))
+                "unreadable" -> assertTrue(record.mkdir())
+            }
+            val result = phone.store.leaveRecovery(ask)
+            if (step == "damaged" || step == "unreadable") assertTrue(result is Disconnect.Protected)
+            else assertEquals(Disconnect.Failed, result)
+            assertTrue(phone.box.files.link() is Link.Connected)
+            assertEquals(0, phone.disk.recordsWritten)
+        }
+    }
+
+    @Test fun anUncertainEraseBlocksRecoveryDisconnectUS83AC55() = runBlocking {
+        remote.before = { HttpReply.Unreached(-1009) }
+        val phone = Phone()
+        phone.status("onPhone")
+        phone.signIn()
+        phone.problem("unreachable")
+        phone.launch(";HealthEngine.cloudEraseHeld = async () => 'unknown';")
+        phone.problem("unreachable")
+        val ask = phone.store.leaveRecovery() as Disconnect.Question
+        assertEquals(Disconnect.Failed, phone.store.leaveRecovery(ask))
+        assertTrue(phone.box.files.link() is Link.Connected)
+    }
+
+    @Test fun aStopAfterHistoryStillChecksTheRecordUS83AC56() = runBlocking {
+        val phone = Phone().apply { connect() }
+        phone.save(EngineEdit.LpaUnit("mg/L"))
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        assertTrue(phone.box.file.keep(SyncFile.FIRST_CONNECT, DROPBOX))
+        val before = phone.text
+        val other = FakeDropbox.Kept("other", appText("sample-record.json").encodeToByteArray())
+        remote.files["/health-roadmap.json"] = other
+        phone.launch()
+        phone.refused()
+        assertTrue(before == phone.text)
+        assertTrue(remote.files["/health-roadmap.json"] === other)
+    }
+
+    @Test fun historyIsRetriedOnLaunchUS83AC56() = runBlocking {
+        val phone = Phone()
+        phone.disk.historyFails = true
+        phone.connect()
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.HISTORY))
+        assertTrue((phone.box.files.link() as Link.Connected).firstConnect)
+        assertEquals(Disconnect.Failed, phone.disconnect())
+        assertTrue((phone.box.files.link() as Link.Connected).firstConnect)
+        phone.disk.historyFails = false
+        phone.launch()
+        phone.status("synced")
+        assertEquals(DROPBOX, (phone.box.file.read(SyncFile.HISTORY) as RecordResult.Record).text)
+        assertFalse((phone.box.files.link() as Link.Connected).firstConnect)
+    }
+
     @Test
     fun welcomeOpensTheOtherPhonesRecordWithoutStartingANewOne() = runBlocking {
         val first = Phone().apply { connect() }
@@ -1193,9 +1278,15 @@ class DropboxStoreTest {
             val draft = phone.store.opened().seen
             val asked = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
+            // US-83 AC56: the edit makes the first open land and a second begin. History is there before that one ends.
+            var joined = false
             remote.before = {
                 asked.complete(Unit)
                 release.await()
+                val file = phone.box.file
+                if (phone.store.latestSync?.answer?.status == "connecting" && file.read(SyncFile.HISTORY) is RecordResult.Record &&
+                    file.read(SyncFile.FIRST_CONNECT) == RecordResult.Absent
+                ) joined = true
                 null
             }
             phone.signIn()
@@ -1206,6 +1297,7 @@ class DropboxStoreTest {
             assertTrue(before == phone.text)
             release.complete(Unit)
             phone.status("synced")
+            assertTrue(joined)
             assertEquals(expected, units(remote.record!!))
             assertTrue(phone.store.confirm(draft) is SaveResult.Refused)
             assertTrue(phone.store.opened().session != null)

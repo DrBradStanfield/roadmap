@@ -98,6 +98,32 @@ class StoppedPortTest {
         for (drive in listOf(false, true)) for (offline in 0..1) stopErase(offline, drive)
     }
 
+    @Test fun stopThroughoutRecoveryDisconnectUS83AC55() = runBlocking<Unit> {
+        var step = 0
+        do {
+            place.reset()
+            val file = RecordFile(place.folder)
+            val port = CloudFiles(file)
+            assertEquals(Kept.YES, port.connect("google-drive", "first", true) { file.keep(SyncFile.DRIVE_HINT, "hint") })
+            assertTrue(file.beginFirstRun())
+            place.cloud.writeText(StoreStage.sample)
+            assertTrue(step < 300)
+            assertTrue(context.startStopped(step++, StoppedSave.RECOVERY).await(60, TimeUnit.SECONDS))
+            file.cleanUp()
+            port.clearLeftovers()
+            assertEquals(RecordResult.Absent, file.read())
+            assertTrue(place.cloud.readText() == StoreStage.sample)
+            if (port.link() == Link.None) {
+                assertEquals(RecordResult.Absent, file.read(SyncFile.DRIVE_HINT))
+            } else {
+                assertTrue((port.link() as Link.Connected).firstConnect)
+                assertTrue(file.read(SyncFile.DRIVE_HINT) is RecordResult.Record)
+            }
+        } while (!place.finished.exists())
+        assertEquals(Link.None, CloudFiles(RecordFile(place.folder)).link())
+        assertTrue(step > 10)
+    }
+
     /** US-83 AC21 */
     @Test fun driveRestartsThroughTransferUploadAndCopyDown() = runBlocking<Unit> {
         for (work in listOf(StoppedSave.LIFT, StoppedSave.UPLOAD, StoppedSave.LEAVE)) {
@@ -113,7 +139,12 @@ class StoppedPortTest {
                 assertTrue(context.startStopped(step++, work).await(60, TimeUnit.SECONDS))
                 val remote = place.drive()
                 val box = Dropbox(file, remote, "StoppedSave", remote)
-                val linked = box.files.link() is Link.Connected
+                val link = box.files.link()
+                val linked = link is Link.Connected
+                if (work == StoppedSave.LIFT && link is Link.Connected && !link.firstConnect) {
+                    // US-83 AC56, before restart can repair the order.
+                    assertEquals("google-drive", (file.read(SyncFile.HISTORY) as RecordResult.Record).text)
+                }
                 val phone = (file.read() as RecordResult.Record).text
                 val changed = units(phone) != units(old)
                 if (work == StoppedSave.UPLOAD && changed && units(remote.record) == units(old)) {

@@ -353,13 +353,53 @@ class CloudFilesTest {
     }
 
     @Test
+    fun recoveryRequiresAbsenceUnderTheLockUS83AC55() {
+        for (step in listOf("missing", "record", "read", "pending", "erase", "checking", "first", "chat")) {
+            disk.files.clear()
+            linked()
+            put("sync-first-connect", "dropbox")
+            val saved = port.link() as Link.Connected
+            when (step) {
+                "record" -> put(RECORD, OLD)
+                "read" -> disk.failing["read $RECORD"] = 1
+                "pending" -> port.pending("set")
+                "erase" -> put("sync-counted", "?")
+                "checking" -> {
+                    assertTrue(file.look(EraseLook.Shown(EraseWatch.Counted(0, ""))))
+                    assertTrue(file.look(EraseLook.Begin))
+                }
+                "first" -> disk.files.remove("sync-first-connect")
+                "chat" -> put("chat-erase", "")
+            }
+            assertEquals(step, step == "missing", port.leaveRecovery(saved))
+            assertEquals(step, step == "missing", port.link() == Link.None)
+        }
+    }
+
+    @Test
+    fun rememberBeforeRemovingTheMarkUS83AC56() {
+        for (step in listOf("rename .sync-history.tmp sync-history", "open Record", "remove sync-first-connect")) {
+            disk.files.clear()
+            linked()
+            put("sync-first-connect", "dropbox")
+            disk.failing[step] = 2
+            assertFalse(step, file.remember("dropbox"))
+            assertTrue(step, (port.link() as Link.Connected).firstConnect)
+            disk.failing.clear()
+            assertTrue(file.remember("dropbox"))
+            assertEquals("dropbox", held("sync-history"))
+            assertFalse((port.link() as Link.Connected).firstConnect)
+        }
+    }
+
+    @Test
     fun theProviderGoesLast() {
         assertEquals(Kept.YES, port.connect("dropbox", "dbid:made-up", firstConnect = true) { true.also { disk.log += "tokens" } })
         val steps = disk.log.filter { it == "tokens" || it.startsWith("rename") }.map { it.substringAfterLast(' ') }
         assertEquals(listOf("sync-account", "tokens", "sync-first-connect", "sync-provider"), steps)
         val link = port.link() as Link.Connected
         assertEquals(listOf("dropbox", "dbid:made-up", true), listOf(link.provider, link.account, link.firstConnect))
-        assertTrue(port.endFirstConnect())
+        assertTrue(file.remember("dropbox"))
         assertFalse((port.link() as Link.Connected).firstConnect)
         assertFalse("dbid:made-up" in "$link")
     }
