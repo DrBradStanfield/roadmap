@@ -22,11 +22,12 @@ internal sealed interface Door {
     data object Failed : Door
 }
 
-internal fun transition(from: Door, next: Door): Door = when (next) {
+internal fun transition(from: Door, next: Door, upload: Upload? = null): Door = when (next) {
     Door.Outside -> next
     is Door.Withdrawing -> if (from == Door.Outside || from is Door.Withdrawing) from else next
     Door.Changed -> when (from) {
-        is Door.Busy, Door.Consent, Door.Sources, is Door.Picking, is Door.Review -> next
+        is Door.Review -> if (upload.keepsResult()) from else next
+        is Door.Busy, Door.Consent, Door.Sources, is Door.Picking -> next
         else -> from
     }
     Door.StillSharing -> if (from is Door.Withdrawing) next else from
@@ -67,9 +68,13 @@ internal class UploadEntry(
         if (!valid()) return
         visit = CoroutineScope(parent.coroutineContext + Job(parent.coroutineContext.job))
         visit.launch {
-            merge(store.erasures, store.eraser.generation.filter { it != generation }.map {},
-                store.state.filter { !valid() }.map {}).first()
-            changed()
+            launch { store.erasures.first(); changed() }
+            merge(store.eraser.generation.filter { it != generation }.map {}, store.state.filter { !valid() }.map {})
+                .collect {
+                    val upload = (door as? Door.Review)?.runner?.state?.value
+                    door = transition(door, Door.Changed, upload)
+                    if (door == Door.Changed) visit.cancel()
+                }
         }
         work { if (withContext(Dispatchers.IO) { line.labsAgreed() }) Door.Sources else Door.Consent }
     }
@@ -150,6 +155,7 @@ internal class UploadEntry(
                 return@work Door.Outside
             }
             val held = PhoneUploads(pick.cache, store.uploads, files)
+            seen = checkNotNull(store.uploadRecord(seen, generation)).seen
             val runner = UploadRunner(visit, store, seen, held, line, pick.cache.root, generation)
             runner.pick()
             Door.Review(runner)

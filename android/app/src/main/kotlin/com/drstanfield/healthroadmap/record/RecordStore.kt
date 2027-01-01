@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.UploadSaveOutcome
 import com.drstanfield.healthroadmap.bridge.UploadSaveResult
 import com.drstanfield.healthroadmap.chat.ChatHistory
@@ -43,6 +44,7 @@ import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.MoveResult
 import com.drstanfield.healthroadmap.values.ValueEngine
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -82,8 +84,9 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         private set
 
     val eraser = Eraser(::erase)
+    private val files = box?.files ?: CloudFiles(file)
     private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
-    private val follow get() = FollowErase(file, engine, eraser, ::clearPreferences)
+    private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncStatus: Flow<CloudStep.Status> = cloud?.status?.asSharedFlow() ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
@@ -128,12 +131,22 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
 
+    internal suspend fun preview(
+        document: ShelfDocument, folders: Set<String>, copy: File,
+    ): Original {
+        val at = eraser.generation.value
+        val record = open ?: return Original.Problem.Failed
+        // Not a turn: a slow download must not hold up a save.
+        val shown = attempt { files.preview(record, document, folders, engine, copy) }
+        return shown?.takeIf { eraser.accepts(at) && open?.session == record.session } ?: Original.Problem.Failed
+    }
+
     internal val uploads get() = engine
 
     internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()
 
     internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
-        it.session == seen.session && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
+        (seen.session == it.session || accepts(seen, it)) && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
     }
 
     internal suspend fun uploadConsent(seen: Seen, at: Long, write: () -> Unit) = turn {
@@ -147,18 +160,22 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = change(onThrow = SaveResult.NotConfirmed) { record ->
+            val before = files.doubtfulWrites()
             val saved = saveInTurn(record, seen) { current, _ ->
                 if (uploadRecord(seen, at) !== current) return@saveInTurn Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
-                val answer = engine.uploadSave(state, current, originals)
+                val answer = engine.uploadSave(state, current, if (current.session == null) emptyMap() else originals)
                 outcome = answer.valueOrNull()?.outcome
-                uploaded(answer, seen)
+                uploaded(answer, current.seen)
             }
             // The engine commits to the phone before flushing. Sync reports what Dropbox still owes.
-            if (saved == SaveResult.Saved && seen.session != null) attempt { cloud?.flushUpload() }
+            if (saved == SaveResult.Saved && record.session != null) {
+                if (files.doubtfulWrites() != before) return@change SaveResult.NotConfirmed
+                attempt { cloud?.flushUpload() }
+            }
             saved
         }
         // A merge during the flush can queue an erase behind the save turn.
-        if (seen.session != null && result == SaveResult.Saved && !turn { uploadRecord(seen, at) != null }) {
+        if (result == SaveResult.Saved && turn { open?.seen?.let { it.erase != seen.erase } == true }) {
             return SaveResult.Refused(SharedWords.CHANGED, null) to null
         }
         return result to outcome.takeIf { result == SaveResult.Saved }
@@ -409,6 +426,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     }
 
     internal fun clearPreferences(): Boolean {
+        if (!file.clearPreviews()) return false
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
         if (!file.clearReminders()) return false
         eraseCount++

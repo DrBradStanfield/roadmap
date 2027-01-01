@@ -139,7 +139,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
-        CompositionLocalProvider(LocalTour provides controls, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry) {
+        CompositionLocalProvider(LocalTour provides controls, LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
                 ScreeningControls(screenings.state, model.words, screenings::send),

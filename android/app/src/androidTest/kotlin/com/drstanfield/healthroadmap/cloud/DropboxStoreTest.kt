@@ -1,6 +1,9 @@
 package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
+import com.drstanfield.healthroadmap.record.Original
+import com.drstanfield.healthroadmap.record.OriginalTable
+import java.io.File
 import com.drstanfield.healthroadmap.upload.Door
 import com.drstanfield.healthroadmap.upload.FileRules
 import com.drstanfield.healthroadmap.upload.UploadCache
@@ -65,6 +68,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -75,7 +80,7 @@ class DropboxStoreTest {
 
     private inner class Phone {
         private val alias = "DropboxStoreTest-${phones.size}"
-        private val stage = SignInStage(alias)
+        val stage = SignInStage(alias)
         val disk = CountingDisk()
         val exports = java.io.File(stage.folder.parentFile, "exports")
         private val file = RecordFile(stage.folder, disk, exports)
@@ -257,6 +262,82 @@ class DropboxStoreTest {
                 entry.close()
             }
         }
+    }
+
+    /** US-83 AC20 */
+    @Test fun pickerSurvivesASecondOpenAfterAProblem() = runBlocking<Unit> {
+        val phone = Phone().apply { connect() }
+        remote.before = { HttpReply.Unreached(-1009) }
+        phone.launch()
+        phone.status("problem")
+        val seen = phone.store.opened().seen
+        assertNull(seen.session)
+        val at = phone.store.eraser.generation.value
+        remote.before = { null }
+        phone.store.resume()
+        phone.status("synced")
+        assertNotNull(phone.store.uploadRecord(seen, at)?.session)
+        phone.delete()
+        assertNull(phone.store.uploadRecord(seen, at))
+    }
+
+    /** US-83 AC20 */
+    @Test fun disconnectAfterDoneKeepsTheReceipt() = review { runner, shown ->
+        val done = runner.completed(shown)
+        val page = Door.Review(runner)
+        assertEquals(page, transition(page, Door.Changed, done))
+        assertEquals(Door.Changed, transition(page, Door.Changed, shown))
+        assertEquals(Disconnect.Done, disconnect())
+        assertTrue((runner.state.value as? Upload.Running)?.view?.done != null)
+        assertTrue(runner.keepsResult())
+    }
+
+    /** US-83 AC20 */
+    @Test fun doubtfulSessionWriteWarnsOnce() = review { runner, shown ->
+        disk.failAfterRename = true
+        runner.save(shown)
+        assertEquals(Upload.NotConfirmed, runner.state.first { it == Upload.NotConfirmed || it == Upload.Closed ||
+            it is Upload.Running && it.view.done != null })
+        assertTrue("## Plan" in text)
+    }
+
+    /** US-83 AC4 */
+    @Test fun originalComesOnlyFromTheCurrentStore() = review { runner, shown ->
+        runner.completed(shown)
+        val row = checkNotNull(store.opened().health.screen.myData.documents).others.single()
+        val table = Json.decodeFromString<OriginalTable>(appText("originals.json"))
+        val copy = File(exports.parentFile, "originals/one/document.pdf")
+        suspend fun open() = store.preview(row, table.folders, copy)
+        assertTrue(open() is Original.Showing)
+        assertTrue(copy.readBytes().contentEquals(byteArrayOf(1)))
+        assertTrue(copy.parentFile!!.deleteRecursively())
+        remote.before = { HttpReply.Unreached(-1009) }
+        assertEquals(Original.Problem.Offline, open())
+        remote.before = { null }
+        val ref = remote.files.keys.single { !it.endsWith(".json") }
+        assertFalse(box.files.allowsDownload(ref))
+        assertFalse(box.files.allowsDownload("/Scans/../a.pdf"))
+        remote.files.remove(ref)
+        assertEquals(Original.Problem.Missing, open())
+        assertFalse(copy.exists())
+        copy.parentFile!!.mkdirs()
+        copy.writeBytes(byteArrayOf(1))
+        assertEquals(Disconnect.Done, disconnect())
+        assertFalse(copy.exists())
+        assertEquals(Original.Problem.Absent, open())
+        val local = File(stage.folder, "originals$ref")
+        local.parentFile!!.mkdirs()
+        local.writeBytes(byteArrayOf(2))
+        assertTrue(open() is Original.Showing)
+        assertTrue(copy.readBytes().contentEquals(byteArrayOf(2)))
+        disk.isFull = true
+        store.erases()
+        assertTrue(local.isFile)
+        store.seenIt()
+        disk.isFull = false
+        store.erases()
+        assertFalse(copy.exists())
+        assertFalse(local.exists())
     }
 
     @Test fun uploadReachesBothCopies() = review { runner, shown ->
