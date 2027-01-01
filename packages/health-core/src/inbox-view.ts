@@ -33,7 +33,7 @@ export function inboxView(s: InboxState, setting?: boolean | null) {
   };
   const { storageError, message, results, notice, limit, progress } = view;
   const error = storageError ?? message;
-  type Line = { text: string; label?: string | null; command?: 'open' | 'show' | 'acknowledge' };
+  type Line = { text: string; label?: string | null; command?: 'open' | 'show' | 'acknowledge' | undefined };
   const retry: Line['command'] = s.phase === 'waiting' ? 'show' : s.phase === 'storageError' ? undefined : 'open';
   const line: Line | null = error ? { text: error, command: retry }
     : results ? { text: results.label, label: 'Review', command: 'show' }

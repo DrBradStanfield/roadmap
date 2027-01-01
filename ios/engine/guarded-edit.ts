@@ -15,8 +15,8 @@ export function refuse(reason: Refusal['reason'], message: string): Refusal {
  *  showed one, and the per-test units as JSON (UnitChoices, US-25 AC17e). */
 export interface Shown {
   units: string;
-  lpaUnit?: string;
-  choicesJson?: string;
+  lpaUnit?: string | undefined;
+  choicesJson?: string | undefined;
 }
 
 export interface EditTarget {

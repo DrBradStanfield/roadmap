@@ -15,7 +15,7 @@ const waits = (command: InboxCommand) => typeof command !== 'string' || ['closed
 export class InboxController {
   private session: InboxSession;
   private listeners = new Set<() => void>();
-  private running?: Promise<void>;
+  private running?: Promise<void> | undefined;
   private generation = 0;
   private version = 0;
   view: ReturnType<typeof inboxView>;
