@@ -22,6 +22,7 @@ import com.drstanfield.healthroadmap.cloud.Authorization
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.NetworkEvent
 import com.drstanfield.healthroadmap.cloud.NetworkReturn
+import com.drstanfield.healthroadmap.cloud.DAYS
 import com.drstanfield.healthroadmap.cloud.OneDriveRecord
 import com.drstanfield.healthroadmap.cloud.SignInFailure
 import com.drstanfield.healthroadmap.cloud.SignInStage
@@ -116,12 +117,11 @@ class DriveActivityTest {
         stage.onNodeWithTag("explanation", useUnmergedTree = true).assertIsDisplayed()
     }
 
-    @Test fun deleteEmptiesDriveDaysUS83AC69() {
-        val file = "apple-health.json"
-        google.copies[file] = """{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},
+    @Test fun deleteEmptiesDriveDaysUS83AC68() {
+        google.copies[DAYS] = """{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},
             "sharing":{"on":true,"generation":1,"floor":0,"writer":"source","from":null},
             "days":{"2026-10-20":{"g":1,"w":"source","n":1,"at":"2026-10-20T00:00:00Z"}}}"""
-        fun days() = Json.parseToJsonElement(google.copies.getValue(file)).jsonObject.getValue("days").jsonObject
+        fun days() = Json.parseToJsonElement(google.copies.getValue(DAYS)).jsonObject.getValue("days").jsonObject
         val code = launched()
         scenario.onActivity { it.activityResultRegistry.dispatchResult(code, Activity.RESULT_OK, Intent()) }
         val store = stage.activity.model.store
