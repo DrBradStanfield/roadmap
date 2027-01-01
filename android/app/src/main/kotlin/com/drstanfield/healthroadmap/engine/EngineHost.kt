@@ -129,6 +129,21 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         for (door in EngineBridge.DOORS) check(quickJs.evaluate<Boolean>("typeof HealthEngine.$door === 'function'"))
     }
 
+    internal fun freeze(): Boolean {
+        if (!entry.tryLock()) return false
+        if (waiting.isEmpty()) return true
+        entry.unlock()
+        return false
+    }
+
+    internal suspend fun retire() {
+        withContext(NonCancellable + dispatcher) {
+            close()
+            entry.unlock()
+        }
+        scope.coroutineContext.job.join()
+    }
+
     // A synchronous door can hand back its answer before QuickJS has left the call.
     internal suspend fun discard() = withContext(NonCancellable + dispatcher) {
         entry.withLock { close() }

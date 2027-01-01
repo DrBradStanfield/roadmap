@@ -27,6 +27,7 @@ import java.io.File
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -217,6 +218,80 @@ class StoppedTrialTest {
                 while (store.locked(0) { version !in ledger.proven }) delay(50)
             }
         }
+    }
+
+    @Test fun aReminderStoreSwapsOnlyWhenQuietAndCanReturnToTheBundle() = runBlocking {
+        for (extra in listOf("", brokenScreen)) {
+            stage(extra)
+            val background = EngineBoot(context, Event.Background, store, facts, pins)
+            val loop = UpdateLoop { error("no network") }
+            var opens = 0
+            val record = RecordStore(RecordFile(place.folder), null, null, { background }, loop) {
+                opens++
+                EngineHost.open(context.assets, it)
+            }
+            withTimeout(30000) { record.state.first { it is StoreState.Ready } }
+            val before = checkNotNull(record.open)
+            val boot = background.foreground()
+            assertTrue(boot.newer(0))
+            loop.send(Update.Action.Check)
+            loop.send(Update.Action.Found)
+            record.swap(boot, loop, Job()) { false }
+            assertSame(before, record.open)
+            assertEquals(Update.Pending, loop.state.value)
+            assertEquals(Trial.None, store.locked(0) { ledger.trial })
+            record.swap(boot, loop, Job()) { true }
+            assertEquals(Update.Idle, loop.state.value)
+            val after = checkNotNull(record.open)
+            assertTrue(after.text == sample)
+            if (extra.isEmpty()) {
+                assertEquals(1, opens)
+                assertNotSame(before, after)
+                assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+                record.frameDrawn(after.health)
+                record.firstRunUnderWay()
+                assertEquals(setOf(version), store.locked(0) { ledger.proven })
+            } else {
+                assertEquals(2, opens)
+                assertSame(before, after)
+                assertEquals(setOf(version), store.locked(0) { ledger.bad })
+            }
+            record.resume()
+            assertNotSame(after, record.open)
+        }
+    }
+
+    @Test fun openingQuestionsLeaveTheCandidateForAnotherLaunch() = runBlocking {
+        stage()
+        val file = RecordFile(place.folder)
+        assertTrue(file.beginFirstRun())
+        val record = launch(file)
+        record.frameDrawn(checkNotNull(record.open).health)
+        assertTrue(record.firstRunUnderWay())
+        candidate()
+        assertTrue(launch(file).firstRunUnderWay())
+        candidate()
+    }
+
+    @Test fun onlyTheNextOpeningWritesTheMoveAfterTheFrame() = runBlocking {
+        stage("""
+            ;const originalScreen = HealthEngine.screenJson
+            HealthEngine.screenJson = (record, ...args) => {
+              const answer = JSON.parse(originalScreen(record, ...args))
+              return JSON.stringify({ ...answer, movedRecord: record + " " })
+            }
+        """)
+        val file = RecordFile(place.folder)
+        val record = launch(file)
+        val health = checkNotNull(record.open).health
+        assertTrue(health.screen.movedRecord == sample + " ")
+        assertTrue((file.read() as? RecordResult.Record)?.text == sample)
+        record.frameDrawn(health)
+        record.firstRunUnderWay()
+        assertEquals(setOf(version), store.locked(0) { ledger.proven })
+        assertTrue((file.read() as? RecordResult.Record)?.text == sample)
+        assertTrue(launch(file).open?.text == sample + " ")
+        assertTrue((file.read() as? RecordResult.Record)?.text == sample + " ")
     }
 
     @Test fun welcomeLeavesTheCandidateForAnotherLaunch() = runBlocking {

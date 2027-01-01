@@ -7,6 +7,8 @@ import java.io.ByteArrayOutputStream
 import java.net.Proxy
 import java.time.Instant
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.CookieJar
@@ -65,24 +67,35 @@ internal class EngineDownloader(
 
     fun checkIfDue(): Outcome = checkRelease { }
 
-    fun foreground(): Outcome = checkRelease { checked(it) }
+    fun foreground(job: Job = Job()): Outcome = checkRelease(job) { checked(it) }
 
-    private fun checkRelease(claim: EngineStore.Session.(Long) -> Unit): Outcome = try {
-        fetch(claim)
+    fun pull(job: Job): Outcome = checkRelease(job, force = true) { checked(it) }
+
+    fun waitMillis(): Long = runCatching {
+        store.locked(bundled.version) {
+            val last = ledger.check
+            if (last == Check.Due) checkSeconds else last.remaining(clock().epochSecond)
+        }
+    }.getOrDefault(checkSeconds) * 1000L
+
+    private fun checkRelease(job: Job = Job(), force: Boolean = false, claim: EngineStore.Session.(Long) -> Unit): Outcome = try {
+        fetch(job, force, claim)
     } catch (_: Exception) {
         Outcome.Failed
     }
 
-    private fun fetch(claim: EngineStore.Session.(Long) -> Unit): Outcome {
+    private fun fetch(job: Job, force: Boolean, claim: EngineStore.Session.(Long) -> Unit): Outcome {
         val start = store.locked(bundled.version) {
             val at = clock().epochSecond
-            if (!ledger.check.due(at)) return@locked null
+            job.ensureActive()
+            if (!force && !ledger.check.due(at)) return@locked null
             claim(at)
             ledger
         } ?: return Outcome.NotDue
 
-        val bytes = get("manifest.json", smallLimit)
-        val signature = get("manifest.sig", smallLimit)
+        val bytes = get(job, "manifest.json", smallLimit)
+        val signature = get(job, "manifest.sig", smallLimit)
+        job.ensureActive()
         val manifest = verifier.signed(bytes, signature)
         if (manifest.version <= maxOf(bundled.version, start.marks.high)) {
             return store.locked(bundled.version) {
@@ -94,8 +107,9 @@ internal class EngineDownloader(
 
         require(start.marks.mayStage(manifest.version, bundled.version))
         manifest.checkInstall(clock())
-        val bundle = get("${manifest.sha256}.js", manifest.size)
+        val bundle = get(job, "${manifest.sha256}.js", manifest.size)
         manifest.checkBundle(bundle)
+        job.ensureActive()
         return store.locked(bundled.version) {
             if (ledger.check != start.check) return@locked Outcome.NotDue
             val now = clock()
@@ -105,24 +119,32 @@ internal class EngineDownloader(
         }
     }
 
-    private fun get(name: String, limit: Int): ByteArray {
+    private fun get(job: Job, name: String, limit: Int): ByteArray {
         val request = Request.Builder().url(base + name).get().build()
-        client.newCall(request).execute().use { response ->
-            require(response.code == 200)
-            val body = checkNotNull(response.body)
-            val length = body.contentLength()
-            require(length <= limit)
-            val input = body.byteStream()
-            val buffer = ByteArray(8192)
-            val data = ByteArrayOutputStream()
-            while (true) {
-                val count = input.read(buffer, 0, minOf(buffer.size, limit - data.size() + 1))
-                if (count < 0) break
-                require(data.size() + count <= limit)
-                data.write(buffer, 0, count)
+        val call = client.newCall(request)
+        val lifetime = Job(job)
+        lifetime.invokeOnCompletion { if (it != null) call.cancel() }
+        try {
+            lifetime.ensureActive()
+            return call.execute().use { response ->
+                require(response.code == 200)
+                val body = checkNotNull(response.body)
+                val length = body.contentLength()
+                require(length <= limit)
+                val input = body.byteStream()
+                val buffer = ByteArray(8192)
+                val data = ByteArrayOutputStream()
+                while (true) {
+                    val count = input.read(buffer, 0, minOf(buffer.size, limit - data.size() + 1))
+                    if (count < 0) break
+                    require(data.size() + count <= limit)
+                    data.write(buffer, 0, count)
+                }
+                require(length == -1L || length == data.size().toLong())
+                data.toByteArray()
             }
-            require(length == -1L || length == data.size().toLong())
-            return data.toByteArray()
+        } finally {
+            lifetime.complete()
         }
     }
 }

@@ -18,7 +18,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
+import com.drstanfield.healthroadmap.chat.HistoryList
+import com.drstanfield.healthroadmap.chat.Sharing
+import com.drstanfield.healthroadmap.chat.Tail
+import com.drstanfield.healthroadmap.engineupdates.Update
+import com.drstanfield.healthroadmap.onboarding.Tour
+import com.drstanfield.healthroadmap.ui.LocalUpdates
+import com.drstanfield.healthroadmap.ui.Waiting
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.chat.ChatPlace
@@ -81,7 +96,36 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         kept = SaveableStateRegistry(model.kept) { true }
+        if (model.store.updater != null) {
+            windows.add(this)
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    withContext(Dispatchers.IO) { model.store.foreground(this@MainActivity::quiet) }
+                }
+            }
+        }
         setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
+    }
+
+    override fun onDestroy() {
+        windows.remove(this)
+        super.onDestroy()
+    }
+
+    private fun quiet(): Boolean {
+        if (windows.singleOrNull() !== this) return false
+        val screen = model.state.value as? HealthState.Shown ?: return false
+        val idle = values.state as? Values.Idle ?: return false
+        val tour = model.store.tour.value
+        if (!hasWindowFocus() || ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != false) return false
+        if (screen.pages.isNotEmpty() || firstRun.state != FirstRun.Done || tour != Tour.New && tour != Tour.Done) return false
+        if (idle.words != null || aboutYou.state != AboutYou.Showing() || model.export.state != Export.Idle) return false
+        if (screenings.state != Screenings.Idle() || supplements.state != Supplements.Idle() || medicines.state != Medicines.Idle) return false
+        return !BuildConfig.CHAT_ENABLED || with(model.chat.state.value) {
+            place == ChatPlace.Health && model.consent.state.value !is Sharing.Checking && draft.text.isEmpty() && canAsk && tail == Tail.Empty &&
+                unsaved.isEmpty() && undeleted.isEmpty() && edits.banners.isEmpty() &&
+                (history as? HistoryList.Loaded)?.deleting.orEmpty().isEmpty()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -109,7 +153,6 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter().apply { calendarChanges.forEach { addAction(it) } }
         ContextCompat.registerReceiver(this, dayChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         model.resume()
-        model.store.foreground()
     }
 
     override fun onStop() {
@@ -123,6 +166,7 @@ class MainActivity : ComponentActivity() {
     }
 
     internal companion object {
+        private val windows = mutableSetOf<MainActivity>()
         const val SAMPLE = "sample"
     }
 }
@@ -130,6 +174,12 @@ class MainActivity : ComponentActivity() {
 /** The app's screens over what one activity holds. */
 @Composable
 internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
+    val loop = model.store.updater
+    val mode = loop?.state?.collectAsState()?.value
+    if (mode == Update.Frozen || mode == Update.Retired) {
+        Waiting()
+        return
+    }
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
@@ -140,7 +190,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
-        CompositionLocalProvider(LocalTour provides controls) {
+        CompositionLocalProvider(LocalTour provides controls, LocalUpdates provides loop) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
                 ScreeningControls(screenings.state, model.words, screenings::send),

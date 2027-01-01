@@ -13,6 +13,8 @@ internal fun ScreenPlan.planned() = if (error != null) planError == true else se
 
 internal class Running(
     val host: EngineHost,
+    val version: Long = 0,
+    val reopen: suspend () -> EngineHost,
     initial: Trial = Trial.None,
     private val finish: (Event) -> Trial = { Trial.None },
 ) {
@@ -35,19 +37,39 @@ internal class EngineBoot(
     private val launch: Event.Launch,
     private val store: EngineStore = EngineStore(context),
     private val bundled: Bundled = Json.decodeFromString(context.asset("health-engine.json")),
-    pins: Map<String, String> = Json.decodeFromString(context.asset("engine-pins.json")),
+    private val pins: Map<String, String> = Json.decodeFromString(context.asset("engine-pins.json")),
     private val step: () -> Unit = {},
 ) {
     private val verifier = Verifier(bundled, pins)
 
+    fun duringFirstRun(): EngineBoot {
+        if (launch == Event.Background) return this
+        store.locked(bundled.version) {
+            (ledger.trial as? Trial.Trying)?.let { decide(Event.Defer(it.version)) }
+        }
+        return EngineBoot(context, Event.Background, store, bundled, pins)
+    }
+
+    fun foreground() = EngineBoot(context, Event.Foreground, store, bundled, pins)
+
+    fun newer(version: Long) = store.locked(bundled.version) {
+        val next = ledger.transition(Event.Foreground, bundled.version).chosen
+        next != null && next > version
+    }
+
     suspend fun <T> downloaded(
         ports: EnginePorts,
         bundledOpens: suspend () -> Boolean = { false },
+        above: Long = 0,
         open: suspend (EngineHost) -> T,
     ): Pair<Running, T>? {
         var event: Event = launch
         while (true) {
             val candidate = store.locked(bundled.version) { choose(event) } ?: return null
+            if (candidate.version <= above) {
+                store.locked(bundled.version) { decide(Event.Defer(candidate.version)) }
+                return null
+            }
             val live = try {
                 load(candidate, ports)
             } catch (stopped: CancellationException) {
@@ -62,7 +84,7 @@ internal class EngineBoot(
             try {
                 val first = open(live)
                 step()
-                return running(live, candidate) to first
+                return running(live, candidate, ports) to first
             } catch (stopped: CancellationException) {
                 live.discard()
                 throw stopped
@@ -136,7 +158,9 @@ internal class EngineBoot(
         }
     }
 
-    private fun running(host: EngineHost, candidate: Candidate) = Running(host, candidate.trial) { event ->
+    private fun running(host: EngineHost, candidate: Candidate, ports: EnginePorts) = Running(
+        host, candidate.version, { EngineHost.open(context.asset("engine-host.js"), candidate.source, ports) }, candidate.trial,
+    ) { event ->
         step()
         val trial = store.locked(bundled.version) {
             decide(event)

@@ -40,7 +40,13 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class EngineClient(private val host: EngineHost, private val deviceId: String) {
+class EngineClient(host: EngineHost, private val deviceId: String) {
+    @Volatile private var host = host
+
+    internal fun replace(next: EngineHost) {
+        lastEditOrder = 0L
+        host = next
+    }
 
     suspend fun reminders(record: String, now: Instant): EngineResult<PhoneReminders> =
         host.call(EngineDoor.REMINDERS_JSON, listOf(record, now.wire(), deviceId)).read(PhoneReminders.serializer())

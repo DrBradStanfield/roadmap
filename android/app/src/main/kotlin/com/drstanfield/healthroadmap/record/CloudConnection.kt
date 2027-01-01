@@ -42,6 +42,8 @@ internal class CloudConnection(
     val ports = EnginePorts(box.http, this, files)
     private lateinit var engine: EngineClient
     private lateinit var connection: CloudStep.Connection
+    val phoneOnly get() = ::connection.isInitialized && connection.provider == null && connection.session == null &&
+        box.signIn.state.value == SignInState.None && files.link() == Link.None
     val session get() = if (::connection.isInitialized) connection.session else null
     val status = MutableSharedFlow<CloudStep.Status>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val refusals = Channel<String>(Channel.UNLIMITED)

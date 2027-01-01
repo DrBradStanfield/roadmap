@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.drstanfield.healthroadmap.engineupdates.Update
+import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -151,7 +157,7 @@ private fun <T : Any> Over(over: T?, content: @Composable (T?) -> Unit) = Animat
 
 @Composable
 private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss, drawn)
+    null -> RefreshList { HealthList(state.health, tints, values, supplements, medicines, open, dismiss, drawn) }
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
         if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }
@@ -202,3 +208,15 @@ private fun Message(heading: String?, words: String? = null, under: @Composable 
 }
 
 private const val MY_HEALTH = "myHealth"
+
+internal val LocalUpdates = staticCompositionLocalOf<UpdateLoop?> { null }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshList(list: @Composable () -> Unit) {
+    val loop = LocalUpdates.current
+    if (loop == null) list() else {
+        val mode = loop.state.collectAsState().value
+        PullToRefreshBox(isRefreshing = mode == Update.Pulling, onRefresh = loop::pull) { list() }
+    }
+}

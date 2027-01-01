@@ -10,6 +10,12 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -177,7 +183,7 @@ class EngineUpdateTest {
     private fun downloader(
         folder: File, at: Instant = now, status: Int = 200, streamed: Boolean = false,
         storage: EngineStore = store(folder), facts: Bundled = bundled,
-        source: Map<String, String> = files, before: (String) -> Unit = {},
+        source: Map<String, String> = files, clock: () -> Instant = { at }, before: (String) -> Unit = {},
     ): EngineDownloader {
         val client = releaseClient().newBuilder().addInterceptor { chain ->
             val request = chain.request()
@@ -204,7 +210,52 @@ class EngineUpdateTest {
         assertFalse(client.followSslRedirects)
         assertEquals(15000, client.readTimeoutMillis)
         assertEquals(60000, client.callTimeoutMillis)
-        return EngineDownloader(storage, facts, pins, client) { at }
+        return EngineDownloader(storage, facts, pins, client, clock)
+    }
+
+    @Test fun everyUpdateTransition() {
+        val idle = Update.Idle
+        val check = Update.Checking
+        val pull = Update.Pulling
+        val pending = Update.Pending
+        val frozen = Update.Frozen
+        val retired = Update.Retired
+        val rows = mapOf(
+            idle to listOf(check, pull, idle, idle, idle, idle),
+            check to listOf(check, check, pending, check, check, idle),
+            pull to listOf(pull, pull, pending, pull, pull, idle),
+            pending to listOf(check, pull, pending, frozen, pending, idle),
+            frozen to listOf(frozen, frozen, frozen, frozen, retired, idle),
+            retired to listOf(retired, retired, retired, retired, retired, idle),
+        )
+        for ((state, expected) in rows) assertEquals(expected, Update.Action.entries.map(state::transition))
+    }
+
+    @Test fun foregroundRepeatsAfterFailureAndStopsWithItsOwner() = runBlocking {
+        var time = now
+        val folder = temp.newFolder()
+        val client = downloader(folder, status = 302, clock = { time }) {
+            if (paths.size == 1) time = time.plusSeconds(300)
+        }
+        val loop = UpdateLoop { client }
+        val owner = launch { loop.run({ false }) { fail("no candidate") } }
+        withTimeout(5000) {
+            while (paths.size < 2) yield()
+            loop.pull()
+            while (paths.size < 3) yield()
+        }
+        owner.cancelAndJoin()
+        assertEquals(Update.Idle, loop.state.value)
+        assertEquals(List(3) { "manifest.json" }, paths)
+    }
+
+    @Test fun aPullBypassesTheWaitAndStartsAnother() {
+        val folder = temp.newFolder()
+        assertEquals(Outcome.Failed, downloader(folder, status = 302).foreground())
+        val next = downloader(folder, now.plusSeconds(1))
+        assertEquals(599000L, next.waitMillis())
+        assertEquals(Outcome.Staged, next.pull(Job()))
+        assertEquals(300000L, next.waitMillis())
     }
 
     @Test fun checks() {
@@ -214,7 +265,7 @@ class EngineUpdateTest {
             assertEquals(if (row.failed) Outcome.Failed else Outcome.Staged, first.checkIfDue())
             val second = downloader(folder, now.plusSeconds(row.elapsed)).checkIfDue()
             assertEquals(when {
-                !row.due -> Outcome.NotDue
+                row.elapsed in 0..299 -> Outcome.NotDue
                 row.failed -> Outcome.Staged
                 else -> Outcome.Current
             }, second)
@@ -222,11 +273,11 @@ class EngineUpdateTest {
     }
 
     @Test fun foregroundCountsAnAttemptEvenWhenItFails() {
-        for (row in table.checks.filterNot { it.failed }) {
+        for (elapsed in listOf(-1L, 0L, 299L, 300L, 301L)) {
             val folder = temp.newFolder()
             assertEquals(Outcome.Failed, downloader(folder, status = 302).foreground())
-            val second = downloader(folder, now.plusSeconds(row.elapsed)).foreground()
-            assertEquals(if (row.due) Outcome.Staged else Outcome.NotDue, second)
+            val second = downloader(folder, now.plusSeconds(elapsed)).foreground()
+            assertEquals(if (elapsed in 0..299) Outcome.NotDue else Outcome.Staged, second)
         }
     }
 
@@ -254,7 +305,7 @@ class EngineUpdateTest {
         }
     }
 
-    @Test fun currentStartsSixHoursEvenWhenInstallWouldFail() {
+    @Test fun currentStartsTenMinutesEvenWhenInstallWouldFail() {
         val facts = bundled.copy(version = manifest.version)
         for (candidate in listOf(manifest, manifest.copy(minAppBuild = 23), manifest.copy(notAfter = table.now))) {
             val row = table.vectors.first { it.bytes == Json.encodeToString(candidate) }
@@ -263,10 +314,10 @@ class EngineUpdateTest {
             files["manifest.sig"] = row.signature
             paths.clear()
             assertEquals(Outcome.Current, downloader(folder, facts = facts).checkIfDue())
-            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(21599), facts = facts).checkIfDue())
+            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(599), facts = facts).checkIfDue())
             assertEquals(listOf("manifest.json", "manifest.sig"), paths)
             store(folder).locked(facts.version) { assertTrue(ledger.staged.isEmpty()) }
-            assertEquals(Outcome.Current, downloader(folder, now.plusSeconds(21600), facts = facts).checkIfDue())
+            assertEquals(Outcome.Current, downloader(folder, now.plusSeconds(300), facts = facts).checkIfDue())
         }
     }
 
@@ -435,7 +486,7 @@ class EngineUpdateTest {
         val newer = table.vectors.single { it.accepted && Json.decodeFromString<EngineManifest>(it.bytes).version > manifest.version }
         files["manifest.json"] = newer.bytes
         files["manifest.sig"] = newer.signature
-        assertEquals(Outcome.Staged, downloader(folder, now.plusSeconds(21600)).checkIfDue())
+        assertEquals(Outcome.Staged, downloader(folder, now.plusSeconds(300)).checkIfDue())
         store(folder).locked(0) {
             assertEquals(setOf(Json.decodeFromString<EngineManifest>(newer.bytes).version), ledger.staged)
         }

@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader
 import com.drstanfield.healthroadmap.engineupdates.Event
+import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
@@ -31,10 +32,12 @@ internal class AppStores {
             else {
                 val box = dropbox(app)
                 val reminders = Reminders(PhoneDelivery(app))
-                if (BuildConfig.ENGINE_UPDATES) RecordStore(
-                    box.file, box, reminders, { EngineBoot(app, launch) }, { EngineDownloader.forApp(app).foreground() },
-                ) { EngineHost.open(app.assets, it) }
-                else RecordStore(box, reminders) { EngineHost.open(app.assets, it) }
+                if (BuildConfig.ENGINE_UPDATES) {
+                    val release by lazy { EngineDownloader.forApp(app) }
+                    RecordStore(box.file, box, reminders, { EngineBoot(app, launch) }, UpdateLoop { release }) {
+                        EngineHost.open(app.assets, it)
+                    }
+                } else RecordStore(box, reminders) { EngineHost.open(app.assets, it) }
             }
         }
     }

@@ -29,9 +29,13 @@ The sample has no sender. The app’s Dropbox port refuses tokens without a matc
 
 ## Signed engine updates
 
-`ENGINE_UPDATES` is false. When enabled, the first store chooses once. A reminder start can use a proven download.
-Only the activity asks for checks, at most once in six hours even after a failed request. The build packs the engine's
-`health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
+`ENGINE_UPDATES` is false. When enabled, a reminder start can use a proven download and never checks.
+The resumed activity runs one `UpdateLoop` with the app’s release client. It checks every five minutes, failed attempts included.
+Pulling down on My health asks for a check early. A staged engine waits for the list to be quiet and the phone’s record to match.
+The store queue drains earlier saves. The old host freezes between calls and retires before the replacement opens the record.
+If that fails, the previous source loads again. The swap waits while a cloud is linked or another window is open.
+
+The build packs the engine's `health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
 `nativeCompatBuild` in `engineupdates/EngineManifest.kt` is independent of `versionCode`. Level 22
 uses the 252 parity cases recorded in US-83 AC1 and the supplement list that `ios/engine-floor.json`
 requires. `HealthLines` reads that list and `SupplementListTest` exercises it. Rerun those tests and
@@ -39,7 +43,8 @@ requires. `HealthLines` reads that list and `SupplementListTest` exercises it. R
 
 Once an engine on trial opens the record, it runs the same code as a proven engine, so it may save.
 The trial lasts until Compose draws the first frame of My health with that engine’s screen.
-At the welcome there is no record, so the download stays a candidate for another launch.
+At the welcome and during the opening questions the download stays a candidate. Only the store’s rewrite on opening
+waits for the trial to pass. A save by the person or an open cloud session may happen sooner.
 
 Tink 1.7.0 (Apache 2.0, 1.73 MiB jar, already in the Gradle build tools) supplies Ed25519 on
 API 28 through 32 as well as later versions. OkHttp 4.12.0 (Apache 2.0, about 772 KiB jar)

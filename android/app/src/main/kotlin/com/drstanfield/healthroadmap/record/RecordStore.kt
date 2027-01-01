@@ -18,6 +18,8 @@ import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
+import com.drstanfield.healthroadmap.engineupdates.Update
+import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
 import com.drstanfield.healthroadmap.engineupdates.planned
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.RecordReader
@@ -58,7 +60,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
@@ -72,13 +76,12 @@ class RecordStore internal constructor(
     box: Dropbox?,
     internal val reminders: Reminders?,
     private val updates: () -> EngineBoot? = { null },
-    private val checkRelease: () -> Unit = {},
+    internal val updater: UpdateLoop? = null,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, null, reminders, openEngine = { open() })
     internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, openEngine = open)
 
-    private val checking = Mutex()
     private lateinit var running: Running
 
     private val scope = CoroutineScope(Dispatchers.IO)
@@ -105,12 +108,55 @@ class RecordStore internal constructor(
         turns.trySend { watched { attempt(work) } }
     }
 
-    internal fun foreground() = enqueue {
-        if (checking.tryLock()) scope.launch {
-            try {
-                runCatching(checkRelease)
-            } finally {
-                checking.unlock()
+    internal suspend fun foreground(quiet: () -> Boolean) {
+        val loop = updater ?: return
+        val boot = attempt { updates()?.foreground() } ?: return
+        loop.run(
+            newer = { turn { ::running.isInitialized && attempt { boot.newer(running.version) } == true } },
+            swap = { job ->
+                if (withContext(Dispatchers.Main) { quiet() }) withContext(NonCancellable) { swap(boot, loop, job, quiet) }
+            },
+        )
+    }
+
+    internal suspend fun swap(boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: () -> Boolean) = turn {
+        val ready = shown.value as? StoreState.Ready ?: return@turn
+        if (loop.state.value != Update.Pending || !ready.confirmed || running.awaitingFrame()) return@turn
+        if (file.firstRunUnderWay() || cloud?.phoneOnly == false) return@turn
+        val old = running
+        val id = file.deviceId() ?: return@turn
+        if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return@turn
+        withContext(Dispatchers.Main) {
+            if (job.isActive && quiet() && eraser.state.value == Erase.Idle && old.host.freeze()) {
+                loop.send(Update.Action.Freeze)
+            }
+        }
+        if (loop.state.value != Update.Frozen) return@turn
+        old.host.retire()
+        loop.send(Update.Action.Retire)
+        replaceHost(boot, old, ready.record, id, job)
+        loop.send(Update.Action.Finish)
+    }
+
+    private suspend fun replaceHost(boot: EngineBoot, old: Running, before: OpenRecord, id: String, job: Job) {
+        val ports = cloud?.ports ?: EnginePorts()
+        val next = if (job.isActive) runCatching { downloaded(id, ports, boot, old.version) }.getOrNull() else null
+        send(SaveBegan)
+        val drawn = next?.second
+        if (next != null && drawn != null && drawn.text == before.text && job.isActive) {
+            running = next.first
+            engine.replace(running.host)
+            send(Landed(drawn))
+        } else {
+            next?.first?.let {
+                it.defer()
+                it.host.discard()
+            }
+            val back = runCatching { old.reopen() }.getOrNull()
+            if (back == null) send(DID_NOT_LOAD) else {
+                running = Running(back, old.version, old.reopen)
+                engine.replace(back)
+                send(Landed(before))
             }
         }
     }
@@ -435,16 +481,17 @@ class RecordStore internal constructor(
     /** A native library that will not load throws an Error, not an Exception. */
     private suspend fun openedEngine(id: String): Pair<Running, OpenRecord?>? = try {
         val ports = cloud?.ports ?: EnginePorts()
-        val download = runCatching { downloaded(id, ports) }.getOrElse { if (it is CancellationException) throw it else null }
-        download ?: (Running(openEngine(ports)) to null)
+        val download = runCatching {
+            updates()?.let { downloaded(id, ports, if (file.firstRunUnderWay()) it.duringFirstRun() else it) }
+        }.getOrElse { if (it is CancellationException) throw it else null }
+        download ?: (Running(openEngine(ports), reopen = { openEngine(ports) }) to null)
     } catch (stopped: CancellationException) {
         throw stopped
     } catch (_: Throwable) {
         null
     }
 
-    private suspend fun downloaded(id: String, ports: EnginePorts): Pair<Running, OpenRecord?>? {
-        val boot = updates() ?: return null
+    private suspend fun downloaded(id: String, ports: EnginePorts, boot: EngineBoot, above: Long = 0): Pair<Running, OpenRecord?>? {
         val disk = file.read()
         if (disk == RecordResult.DidNotLoad || disk == RecordResult.Damaged) return null
         val choices = choices()
@@ -457,7 +504,7 @@ class RecordStore internal constructor(
         val bundledOpens: suspend () -> Boolean = {
             disk is RecordResult.Record && boot.bundledOpens { screen(it, disk.text) }
         }
-        return boot.downloaded(ports, bundledOpens) { host ->
+        return boot.downloaded(ports, bundledOpens, above) { host ->
             if (disk is RecordResult.Record) screen(host, disk.text) else {
                 screen(host, checkNotNull(newRecord(EngineClient(host, id))))
                 null
@@ -572,7 +619,7 @@ class RecordStore internal constructor(
         open?.health === health && running.awaitingFrame() && health.screen.plan.planned()
 
     internal fun frameDrawn(health: Health) {
-        if (awaitingFrame(health)) enqueue { running.drawn() }
+        if (awaitingFrame(health)) enqueue { if (awaitingFrame(health)) running.drawn() }
     }
 
     private companion object {

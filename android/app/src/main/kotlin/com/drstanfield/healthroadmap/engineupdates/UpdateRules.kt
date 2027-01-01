@@ -9,14 +9,18 @@ internal data class Marks(val high: Long = 0, val floor: Long = 0) {
     fun mayStage(version: Long, bundled: Long) = version > maxOf(high, bundled) && version >= floor
 }
 
+internal const val checkSeconds = 5L * 60
+
 @Serializable
 internal sealed interface Check {
     @Serializable data object Due : Check
     @Serializable data class Checked(val at: Long) : Check
 
-    fun due(now: Long) = when (this) {
-        Due -> true
-        is Checked -> now < at || now - at >= 21600
+    fun due(now: Long) = remaining(now) == 0L
+
+    fun remaining(now: Long) = when (this) {
+        Due -> 0L
+        is Checked -> if (now < at) 0L else (checkSeconds - (now - at)).coerceAtLeast(0)
     }
 }
 
