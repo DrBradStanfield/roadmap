@@ -836,6 +836,9 @@ class DropboxStoreTest {
         val there = inboxPhone()
         val fences = listOf(here, there).map { checkNotNull(it.connection.inbox) }
         val before = fences.map { checkNotNull(it.ticket(false)) }
+        val scope = checkNotNull(here.connection.inboxScope())
+        val view = CloudRecordView(here.store.opened().text, scope.erase, scope.session)
+        here.connection.notify("changed", Json.encodeToString(CloudRecordView.serializer(), view), scope.session.toInt())
         assertEquals("done/true/erased", here.delete())
         there.store.syncNow()
         withTimeout(30_000) { there.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == 1L } }

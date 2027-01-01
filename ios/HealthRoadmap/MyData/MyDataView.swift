@@ -49,6 +49,7 @@ struct MyDataView: View {
     @State var liveDetail: LiveMetric?
     @State var libraryPage: LibraryLink?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.phoneWords) var phoneWords
     @Environment(\.analytics) var analytics
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) var typeSize

@@ -21,7 +21,12 @@ internal suspend fun <T> providerRead(read: (CancellationSignal) -> T): T = coro
     val watcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
         try { awaitCancellation() } finally { signal.cancel() }
     }
-    try { runInterruptible(Dispatchers.IO) { read(signal) } } finally { watcher.cancel() }
+    try {
+        runInterruptible(Dispatchers.IO) { read(signal) }
+    } catch (stopped: android.os.OperationCanceledException) {
+        ensureActive()
+        throw stopped
+    } finally { watcher.cancel() }
 }
 
 internal suspend fun UploadCache.folder(
@@ -97,7 +102,7 @@ private fun UploadCache.reports(
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
         checkNotNull(query(children, columns)).use { rows ->
             while (rows.moveToNext()) {
-                check(!Thread.currentThread().isInterrupted)
+                if (Thread.interrupted()) throw InterruptedException()
                 val leaf = rows.getString(1) ?: continue
                 if (leaf.startsWith('.')) continue
                 if (--left < 0) throw ReadFailure("folderTooBig")

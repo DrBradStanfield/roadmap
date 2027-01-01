@@ -113,7 +113,7 @@ internal class FollowErase(
     suspend fun shown(text: String, now: EraseWatch.Counted, step: ChatStep = ChatStep.Check): Cleanup {
         val pending = file.watch() as? EraseWatch.ChatPending
         if (pending != null && now.epoch <= pending.target.epoch) {
-            if (now != pending.target) return Cleanup.Unconfirmed
+            if (now.epoch < pending.target.epoch) return Cleanup.Unconfirmed
             if (!clearChat(text)) return Cleanup.ChatPending
             return if (file.look(EraseLook.Shown(now))) Cleanup.Done else Cleanup.Unconfirmed
         }

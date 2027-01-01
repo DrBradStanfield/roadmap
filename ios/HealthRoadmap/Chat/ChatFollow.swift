@@ -72,6 +72,7 @@ struct ChatScroll<Latest: Equatable, Content: View>: View {
 }
 
 struct JumpToLatest: View {
+    @Environment(\.phoneWords) private var phoneWords
     let action: () -> Void
 
     var body: some View {
@@ -84,6 +85,6 @@ struct JumpToLatest: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Jump to latest")
+        .accessibilityLabel(phoneWords.chat.latest)
     }
 }

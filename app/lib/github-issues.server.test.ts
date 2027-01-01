@@ -74,14 +74,14 @@ describe('concurrent reservations', () => {
 
   // US-32 AC23/AC31: a timeout may follow an accepted POST.
   it('keeps both reservations and dedupe after timeout', async () => {
-    const fetcher = vi.fn(async () => created(1));
+    const fetcher = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => created(1));
     vi.stubGlobal('fetch', fetcher);
     const filer = githubFiler('dropbox', 'ambiguous')!;
     for (let i = 0; i < ISSUES_PER_HOUR - 1; i++) {
       await githubFiler('dropbox', i < 2 ? 'ambiguous' : `seed-${i}`)!({ ...ISSUE, title: `Seed ${i}` });
     }
     fastTimeout();
-    fetcher.mockImplementation((_url, init: RequestInit) => new Promise((_resolve, reject) => {
+    fetcher.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
     }));
     const timedOut = await filer(ISSUE);

@@ -8393,6 +8393,29 @@
    "whole:object threw cloudStepJson: ask is not the contract's type"
   ]
  },
+ "checkArgs.phoneWordsJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "whole:undefined returned \"accepted\"",
+   "whole:null returned \"accepted\"",
+   "whole:string returned \"accepted\"",
+   "whole:number returned \"accepted\"",
+   "whole:array returned \"accepted\"",
+   "whole:object returned \"accepted\""
+  ]
+ },
  "checkArgs.placeName": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"iPhone\",\"__proto__\":\"abc\"}]",

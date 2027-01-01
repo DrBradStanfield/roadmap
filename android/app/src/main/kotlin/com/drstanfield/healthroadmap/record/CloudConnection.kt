@@ -137,8 +137,8 @@ internal class CloudConnection(
         val fence = inbox ?: return
         if (session != this.session) return
         val view = runCatching { Json.decodeFromString<CloudRecordView>(payload) }.getOrNull()
+        notified = view?.takeIf { it.session == session }
         if (view == null || view.session != session) return fence.send(InboxEvent.End)
-        notified = view
         inboxView(view)
     }
 
@@ -235,6 +235,7 @@ internal class CloudConnection(
         }
         val cleared = providers.clearExcept(connection.provider)
         val view = result.view ?: return CloudErase.Unknown
+        synchronized(this) { notified = null }
         val cleanup = show(view, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         if (!cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed) {
             return CloudErase.Landed("incomplete/erase", result.warning)

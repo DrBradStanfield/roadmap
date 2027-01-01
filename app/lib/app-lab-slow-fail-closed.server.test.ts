@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import * as Sentry from '@sentry/react-router';
 
 // US-09 AC7i: the slow-import event processor (US-52 AC7d) that throws sends
@@ -31,11 +31,11 @@ vi.mock('./anthropic.server', async (original) => ({
 import { appLabImport } from './app-routes.server';
 
 const SENTINEL = 'MSG_SENTINEL_6c2d';
-type Item = [{ type: string }, Record<string, any>];
+type Item = [{ type: string }, Sentry.Event];
 const envelopes: Array<[unknown, Item[]]> = [];
 const content = () => envelopes.flatMap(([, list]) => list).filter(([h]) => h.type !== 'client_report');
 const internalCaptures: unknown[] = [];
-let errorLog: ReturnType<typeof vi.spyOn>;
+let errorLog: MockInstance<typeof console.error>;
 
 beforeAll(async () => {
   await import('../../instrument.server.mjs');
@@ -47,7 +47,7 @@ beforeAll(async () => {
     enabled: true,
     tracesSampleRate: 0,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope as unknown as [unknown, Item[]]); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope as [unknown, Item[]]); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });

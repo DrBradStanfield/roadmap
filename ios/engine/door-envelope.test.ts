@@ -56,6 +56,7 @@ const CALLS: Record<string, unknown[]> = {
   bpSysAdvance: ['120', ''],
   phoneHoldsJson: [SAMPLE, SAMPLE, NOW, 'phone'],
   cloudStepJson: [JSON.stringify({ ask: 'heldBack', held: 'definite', acknowledging: false })],
+  phoneWordsJson: [],
   placeName: ['iPhone'],
   supplementDoseSaveJson: [JSON.stringify({ text: '5', stored: null, shown: '' })],
   medicineSheetSaveJson: [JSON.stringify({ row: { key: 'ezetimibe', topic: 'cholesterol', label: 'Ezetimibe', status: 'taking', drug: 'ezetimibe', dose: 10, choices: [{ value: 'ezetimibe', label: 'Ezetimibe', doses: [10] }], typedDose: false }, held: { status: 'notTaking' } })],

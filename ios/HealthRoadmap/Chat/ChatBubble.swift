@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ChatBubble: View {
+    @Environment(\.phoneWords) private var phoneWords
     let line: ChatLine
 
     var body: some View {
@@ -11,7 +12,7 @@ struct ChatBubble: View {
                 .textSelection(.enabled)
             if !line.sources.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Sources").font(.caption.bold())
+                    Text(phoneWords.chat.sources).font(.caption.bold())
                     ForEach(line.sources, id: \.self) { Text($0).font(.caption) }
                 }
                 .foregroundStyle(.secondary)

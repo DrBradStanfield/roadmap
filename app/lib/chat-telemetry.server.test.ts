@@ -24,7 +24,7 @@ beforeEach(() => {
     // and doubled the count (CI only, 2026-10-14, after the vitest 4 upgrade).
     sendClientReports: false,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });

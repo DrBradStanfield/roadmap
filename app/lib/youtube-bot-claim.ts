@@ -40,7 +40,7 @@ export interface ClaimRow {
   posted: boolean;
   classification: string | null;
   reply_text: string | null;
-  router_handles?: string[] | null; // read only where an owed answer is posted
+  router_handles?: readonly string[] | null; // read only where an owed answer is posted
 }
 
 export function claimOf(r: ClaimRow): Claim {
@@ -51,7 +51,7 @@ export function claimOf(r: ClaimRow): Claim {
 }
 
 // Null means no write. The done marker is internal and must never be shown.
-export function releaseOf(to: Claim, thread: YouTubeThread, marker = 'POST_REFUSED'): 'delete' | Record<string, unknown> | null {
+export function releaseOf(to: Claim, thread: YouTubeThread, marker = 'POST_REFUSED'): 'delete' | (ClaimRow & Record<string, unknown>) | null {
   const unmarked = { posted: false, posted_at: null };
   switch (to.kind) {
     case 'free': return 'delete';

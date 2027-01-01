@@ -176,7 +176,11 @@ class ChatHistoryDoorsTest {
         assertTrue(access.connect { true })
         assertEquals(Cleanup.ChatPending, follow.shown(StoreStage.sample, next))
         assertTrue(blocked.delete())
-        assertEquals(Cleanup.Done, follow.shown(StoreStage.sample, next))
+        // Another phone erased at the same count a moment later.
+        val later = EraseWatch.Counted(1, "later")
+        assertEquals(Cleanup.Unconfirmed, follow.shown(StoreStage.sample, EraseWatch.Counted(0, "before")))
+        assertEquals(Cleanup.Done, follow.shown(StoreStage.sample, later))
+        assertEquals(later, file.counted())
         assertTrue(access.connected())
         assertEquals(1L, access.revision)
     }

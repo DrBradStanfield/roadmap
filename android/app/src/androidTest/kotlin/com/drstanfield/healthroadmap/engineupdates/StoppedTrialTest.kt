@@ -360,7 +360,7 @@ class StoppedTrialTest {
         assertTrue(inbox.claim(owner))
         record.swap(boot.foreground(), loop, Job()) { true }
         assertSame(before, record.open)
-        assertEquals(Update.Requested, loop.state.value)
+        assertTrue(loop.state.value is Update.Requested)
         inbox.release(owner)
     }
 

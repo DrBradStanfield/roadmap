@@ -50,7 +50,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let outside = AppParts.Outside(oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()), center: center, sender: LabReadSender(),
                                        reminderTaps: ReminderTaps(), health: health, deliveries: deliveries,
                                        healthMemory: HealthSyncMemory(defaults: UserDefaults(suiteName: suite)!))
-        let parts = AppParts(engine: choice.engine, version: choice.version, store: store, files: files, outside: outside, updater: updater)
+        let parts = AppParts(choice: choice, store: store, files: files, outside: outside, updater: updater)
         onScreen(parts)
         return parts
     }
@@ -88,6 +88,16 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let release = fixture.staged(daysAfterBundled: days, throwsOnRealRecords: throwsOnRealRecords)
         try engines.stage(release)
         return release.version
+    }
+
+    /// A release whose engine also runs `change`.
+    @discardableResult
+    private func stage(daysAfter days: Int = 2, with change: String) throws -> Int {
+        let (version, date) = fixture.version(daysAfterBundled: days)
+        let bundle = fixture.bundle(version: version) + Data((change + "\n").utf8)
+        let manifest = fixture.manifest(version: version, issued: date, bundle: bundle)
+        try engines.stage(.init(version: version, bundle: bundle, manifest: manifest, signature: fixture.signatureFile(manifest)))
+        return version
     }
 
     private func save(_ value: Double, _ day: String, in store: RecordStore) async -> RecordStore.ApplyResult {
@@ -424,6 +434,22 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         _ = await landed(launch)
     }
 
+    func testTheNewEnginesWordsComeWithIt_US25_AC94() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        let window = try await screen(launch, CountingSDK())
+        defer { window.isHidden = true }
+        await until("the tab") { ResolvedWordsTests.tabs(window).contains("Chat") }
+        try stage(with: "const wordsBefore = HealthEngine.phoneWordsJson; HealthEngine = Object.assign({}, HealthEngine, { phoneWordsJson: () => { const w = JSON.parse(wordsBefore().value); w.chat.chat = 'Ask'; return { ok: true, value: JSON.stringify(w) }; } });")
+        XCTAssertEqual(old.words, .packaged)
+        XCTAssertTrue(launch.relaunch())
+        let landed = await landed(launch)
+        let new = try XCTUnwrap(landed)
+        XCTAssertEqual([new.words.chat.chat, new.words.entry.save], ["Ask", "Save"])
+        await until("the new tab") { ResolvedWordsTests.tabs(window).contains("Ask") }
+        XCTAssertFalse(ResolvedWordsTests.tabs(window).contains("Chat"))
+    }
+
     // The request is made under a ticket, as from work a pull started: that ticket's own end is waited for.
     func testARequestWaitsForAQuietMoment_US25_AC92() async throws {
         let old = try await parts()
@@ -592,6 +618,48 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         await until("the top again") { old.facts.ready(for: .app) }
     }
 
+    /// A cover makes every screen say again what it holds, and Chat is not on screen to say it.
+    func testAnUnsentQuestionOutlastsACover_US25_AC92() async throws {
+        let consented = AIConsent.chat.given
+        AIConsent.chat.give()
+        addTeardownBlock { if !consented { await AIConsent.chat.withdraw() } }
+        let old = try await parts()
+        await XCTAssertSaved(await old.store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
+        let launch = await launch(old)
+        let window = try await screen(launch, CountingSDK())
+        defer { window.isHidden = true }
+
+        func all<T: UIView>(_ type: T.Type, in view: UIView) -> [T] { [view as? T].compactMap(\.self) + view.subviews.flatMap { all(type, in: $0) } }
+        func select(_ tab: Int) throws {
+            let bar = try XCTUnwrap(all(UITabBar.self, in: window).first)
+            let tabs = try XCTUnwrap(bar.delegate as? UITabBarController)
+            tabs.selectedIndex = tab
+            tabs.delegate?.tabBarController?(tabs, didSelect: try XCTUnwrap(tabs.viewControllers?[tab]))
+        }
+        try select(1)
+        await until("Chat") { !all(UITextView.self, in: window).isEmpty }
+        all(UITextView.self, in: window).first?.insertText("What is ApoB?")
+        await until("a draft") { !old.facts.chatDone }
+        all(UITextView.self, in: window).first?.resignFirstResponder()
+        try select(0)
+        await until("My health") { old.facts.onMyHealth }
+
+        let cover = UIViewController()
+        cover.modalPresentationStyle = .fullScreen
+        window.rootViewController?.present(cover, animated: false)
+        await until("covered") { !old.facts.onMyHealth }
+        window.rootViewController?.dismiss(animated: false)
+        await until("My health again") { old.facts.onMyHealth && old.facts.atTop }
+        old.open.seen(at: .now - .seconds(60))
+        await until("nothing but Chat holds it") {
+            var others = old.facts
+            others.chatDone = true
+            return others.ready(for: .app)
+        }
+        XCTAssertFalse(old.facts.ready(for: .app))
+        XCTAssertFalse(old.facts.ready(for: .pull))
+    }
+
     func testAFingerOnTheScreenIsNotStill_US25_AC92() {
         let open = OpenWork()
         XCTAssertEqual(open.untouched, .zero, "not on screen yet")
@@ -649,7 +717,8 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
 
     /// The app's screen, once it says nothing is in progress.
     private func screen(_ launch: Launch, _ sdk: CountingSDK, phase: ScenePhase? = nil) async throws -> UIWindow {
-        for key in ["welcomed", "onboarded"] {
+        // The backup offer counts saves across tests, and its sheet would cover My health.
+        for key in ["welcomed", "onboarded", "backup.promptShown"] {
             let before = UserDefaults.app.object(forKey: key)
             UserDefaults.app.set(true, forKey: key)
             addTeardownBlock { UserDefaults.app.set(before, forKey: key) }
@@ -841,10 +910,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
     }
 
     func testTheEngineInUseSetsTheTimeBetweenChecks_US25_AC93() async throws {
-        let (version, date) = fixture.version(daysAfterBundled: 1)
-        let bundle = fixture.bundle(version: version) + Data("HealthEngine = Object.assign({}, HealthEngine, { updateCheckMinutes: 7 });\n".utf8)
-        let manifest = fixture.manifest(version: version, issued: date, bundle: bundle)
-        try engines.stage(.init(version: version, bundle: bundle, manifest: manifest, signature: fixture.signatureFile(manifest)))
+        let version = try stage(daysAfter: 1, with: "HealthEngine = Object.assign({}, HealthEngine, { updateCheckMinutes: 7 });")
         let (updater, _) = try released(behind: StubHTTP.Gate(), checked: 0)
         let parts = try await parts(updater: updater)
         XCTAssertEqual(parts.version, version)

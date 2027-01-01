@@ -336,6 +336,11 @@ describe('purgeOldChatText — US-15 AC7 30-day question retention', () => {
     store.selectError = { message: 'PGRST303' };
     await expect(purgeOldChatText(NOW)).rejects.toThrow(/purge/i);
   });
+
+  it('US-15 AC7: a failed match-event update stops the purge', async () => {
+    store.updateError = { message: 'PGRST204' };
+    await expect(purgeOldChatText(NOW)).rejects.toThrow('chat text purge update failed');
+  });
 });
 
 describe('purgeOldChatText — US-15 AC8 bubble and embed transcripts', () => {

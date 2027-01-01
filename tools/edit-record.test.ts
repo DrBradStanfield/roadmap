@@ -290,9 +290,8 @@ describe('US-31 AC8 — the write, as the person running it sees it', () => {
 
   it('prints the adapter warning when cleanup after a landed write did not finish, and still exits 0 (US-31 AC8a)', async () => {
     const { dir, path } = writeFixture();
-    const prune = vi.spyOn(FileAdapter.prototype as any, 'pruneErased').mockImplementation(() => {
-      throw new Error('EACCES: permission denied');
-    });
+    const prune = FileAdapter.prototype['pruneErased'];
+    FileAdapter.prototype['pruneErased'] = () => { throw new Error('EACCES: permission denied'); };
     try {
       const result = await captureRun(['add', path, '--metric', 'weight', '--value', '92.4', '--date', '2026-08-14']);
       expect(result.code).toBe(0);
@@ -300,7 +299,7 @@ describe('US-31 AC8 — the write, as the person running it sees it', () => {
       expect(result.stderr).toBe(`edit_record: ${ROADMAP_FILE_NAME} was written, but cleanup did not finish: could not prune copies from before the erase. Copies from before the erase are still on disk; the next save removes them.\n`);
       expect(read(path).measurements.some((m) => m.metricType === 'weight')).toBe(true);
     } finally {
-      prune.mockRestore();
+      FileAdapter.prototype['pruneErased'] = prune;
       rmSync(dir, { recursive: true, force: true });
     }
   });
