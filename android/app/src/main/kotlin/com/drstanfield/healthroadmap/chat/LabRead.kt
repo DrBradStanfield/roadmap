@@ -78,6 +78,7 @@ internal class LabRead(
     suspend fun send(pages: UploadFile, units: String, flags: UploadFlags): JsonObject {
         check(line.labsAgreed())
         val file = File.createTempFile("lab", null, cache)
+        var sent: Call? = null
         try {
             val body = LabBody(file)
             val digest = body.prepare(pages, units, flags)
@@ -86,6 +87,7 @@ internal class LabRead(
                     val request = Request.Builder().url(EDUCATION + LAB_PATH)
                         .post(body).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
                     val call = http.newCall(request)
+                    sent = call
                     val response = interruptibleCall(call::cancel) { call.execute() }
                     if (response.code != 200) {
                         // Retire only the key that signed this request, before releasing the signing queue.
@@ -116,6 +118,7 @@ internal class LabRead(
                 else -> "unreachable"
             })
         } finally {
+            sent?.cancel()
             file.delete()
         }
     }
