@@ -24,6 +24,10 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.healthconnect.FakeLiveReader
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import com.drstanfield.healthroadmap.healthconnect.Metric
+import com.drstanfield.healthroadmap.healthconnect.Readings
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.onboarding.onMain
@@ -42,6 +46,7 @@ import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.SyncFile
+import com.drstanfield.healthroadmap.record.checking
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.seenIt
@@ -73,9 +78,11 @@ class DropboxStoreTest {
     private val remote = FakeDropbox()
     private val phones = mutableListOf<Phone>()
 
-    private inner class Phone {
+    private inner class Phone(val reader: FakeLiveReader? = null) {
         private val alias = "DropboxStoreTest-${phones.size}"
         private val stage = SignInStage(alias)
+        val mark = java.io.File(stage.folder, "live")
+        val live = reader?.let { LiveAccess(mark, it) }
         val disk = CountingDisk()
         val exports = java.io.File(stage.folder.parentFile, "exports")
         private val file = RecordFile(stage.folder, disk, exports)
@@ -101,7 +108,7 @@ class DropboxStoreTest {
         fun launch(extra: String = "") {
             if (::host.isInitialized) host.close()
             box = Dropbox(file, http, alias)
-            store = RecordStore(box, Reminders(delivery)) { ports ->
+            store = RecordStore(box, Reminders(delivery), live) { ports ->
                 host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
                 else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
                 host
@@ -161,6 +168,9 @@ class DropboxStoreTest {
         try {
             entry.open()
             withTimeout(20_000) { while (entry.door != Door.Consent && entry.door != Door.Sources) delay(20) }
+            phone.delete()
+            withTimeout(20_000) { entry.key.join() }
+            assertEquals(Door.Changed, entry.door)
         } finally {
             entry.close()
         }
@@ -196,10 +206,63 @@ class DropboxStoreTest {
             val stop = Door.Withdrawing()
             for ((from, next, expected) in listOf(
                 Triple(busy, pick, pick), Triple(pick, busy, busy), Triple(pick, Door.Failed, Door.Failed),
+                Triple(pick, Door.Changed, Door.Changed), Triple(page, Door.Changed, Door.Changed),
                 Triple(busy, page, page), Triple(page, busy, page), Triple(page, stop, stop),
                 Triple(pick, Door.Outside, Door.Outside), Triple(page, Door.Outside, Door.Outside),
                 Triple(Door.Outside, page, Door.Outside), Triple(stop, page, stop),
             )) assertEquals(expected, transition(from, next))
+        }
+    }
+
+    /** US-83 AC20 */
+    internal fun duringOriginalWrite(check: (UploadRunner) -> Unit) = review { runner, shown ->
+        val writing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.before = { request ->
+            if (request.url.endsWith("/upload") && writing.complete(Unit)) release.await()
+            null
+        }
+        runner.save(shown)
+        try {
+            writing.await()
+            assertEquals("saving", (runner.state.value as Upload.Running).view.phase)
+            check(runner)
+        } finally {
+            release.complete(Unit)
+        }
+        runner.state.first { it is Upload.Running && it.view.done != null }
+        assertTrue(remote.files.values.any { it.bytes.contentEquals(byteArrayOf(1)) })
+    }
+
+    /** US-83 AC20 */
+    internal fun afterUploadDisconnect(check: (UploadEntry) -> Unit) = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val release = CompletableDeferred<Unit>()
+            remote.before = { release.await(); null }
+            phone.launch()
+            phone.store.opened()
+            phone.status("connecting")
+            val app = instrumentation.targetContext.applicationContext as Application
+            val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json"))
+            try {
+                entry.open()
+                assertEquals(Door.Outside, entry.door)
+                release.complete(Unit)
+                phone.status("synced")
+                entry.open()
+                while (entry.door is Door.Busy) delay(20)
+                assertTrue(entry.door == Door.Consent || entry.door == Door.Sources)
+                assertEquals(Disconnect.Done, phone.disconnect())
+                entry.key.join()
+                assertEquals(Door.Changed, entry.door)
+                check(entry)
+                entry.close()
+                assertEquals(Door.Outside, entry.door)
+            } finally {
+                release.complete(Unit)
+                entry.close()
+            }
         }
     }
 
@@ -291,27 +354,35 @@ class DropboxStoreTest {
         }
     }
 
+    private suspend fun UploadRunner.completed(shown: Upload.Running): Upload.Running {
+        save(shown)
+        val result = state.first { it == Upload.NotConfirmed || it == Upload.Closed || it is Upload.Running && it.view.done != null }
+        assertTrue(result is Upload.Running)
+        return result as Upload.Running
+    }
+
+    /** US-83 AC20. The phone confirmed its write before Dropbox failed. */
     @Test fun offlineUploadStaysOnPhoneUntilSync() = review { runner, shown ->
         remote.before = { HttpReply.Unreached(-1009) }
-        runner.save(shown)
-        runner.state.first { it == Upload.NotConfirmed }
+        assertFalse(runner.completed(shown).view.done?.unstored.isNullOrBlank())
+        problem("unreachable")
         assertTrue("## Plan" in text && "## Plan" !in remote.record!!)
         assertTrue(box.files.pending("get") > 0)
         remote.before = { null }
         store.syncNow()
         status("synced")
+        assertFalse(remote.files.values.any { it.bytes.contentEquals(byteArrayOf(1)) })
         assertTrue("## Plan" in remote.record!!)
     }
 
-    @Test fun lostRecordReplyNeverClaimsAnOutcome() = review { runner, shown ->
+    @Test fun lostRecordReplyKeepsTheConfirmedPhoneOutcome() = review { runner, shown ->
         remote.before = { request ->
             if (request.url.endsWith("/upload") && request.headers.values.any { "health-roadmap.json" in it }) {
                 synchronized(remote) { remote.answer(request) }
                 HttpReply.Unreached(-1005)
             } else null
         }
-        runner.save(shown)
-        runner.state.first { it == Upload.NotConfirmed }
+        assertEquals(null, runner.completed(shown).view.done?.unstored)
         assertTrue("## Plan" in text && "## Plan" in remote.record!!)
         assertTrue(box.files.pending("get") > 0)
     }
@@ -319,8 +390,7 @@ class DropboxStoreTest {
     @Test fun expiredGrantKeepsThePhoneCopy() = review { runner, shown ->
         endGrant()
         remote.before = { said(401) }
-        runner.save(shown)
-        runner.state.first { it == Upload.NotConfirmed }
+        runner.completed(shown)
         problem("sign-in")
         assertTrue("## Plan" in text && "## Plan" !in remote.record!!)
         assertTrue(box.files.pending("get") > 0)
@@ -664,6 +734,38 @@ class DropboxStoreTest {
         }
     }
 
+    @Test fun eraseHereAndOnAnotherPhoneEndLiveAccessUS83AC22() = runBlocking {
+        withTimeout(60_000) {
+            val grants = setOf(Metric.steps)
+            fun phone() = Phone(FakeLiveReader(Readings(emptyMap()), grants))
+            val here = phone()
+            val other = phone()
+            here.connect()
+            assertEquals(SaveResult.Saved, other.store.create())
+            for (phone in listOf(here, other)) {
+                phone.consent.agreeLabs()
+                assertTrue(checkNotNull(phone.live).connect { true })
+                assertEquals(grants, checkNotNull(phone.reader).request(grants))
+            }
+            other.erase(EraseOutcome.Deleted)
+            assertFalse(other.consent.labsAgreed())
+            assertFalse(checkNotNull(other.live).connected())
+            assertEquals(1L, checkNotNull(other.live).revision)
+            assertTrue(checkNotNull(other.reader).allowed.isEmpty())
+            assertTrue(checkNotNull(here.live).connected())
+            val epoch = other.store.opened().seen.epoch
+            assertTrue(epoch > here.store.opened().seen.epoch)
+            val erased = FakeDropbox.Kept("erased", other.text.encodeToByteArray())
+            synchronized(remote) { remote.files["/health-roadmap.json"] = erased }
+            here.store.resume()
+            here.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == epoch }
+            assertFalse(here.consent.labsAgreed())
+            assertFalse(checkNotNull(here.live).connected())
+            assertEquals(1L, checkNotNull(here.live).revision)
+            assertTrue(checkNotNull(here.reader).allowed.isEmpty())
+        }
+    }
+
     @Test
     fun remindersStayOnThroughAnEditHereAndOneFromAnotherPhone() = runBlocking {
         withTimeout(60_000) {
@@ -813,6 +915,57 @@ class DropboxStoreTest {
         assertEquals("{}", box.file.unitChoices())
         assertFalse(exports.exists())
         assertEquals(1L, store.opened().seen.epoch)
+    }
+
+    @Test fun connectedEraseEndsAccessOnBothPhonesOnceUS83AC22() = runBlocking {
+        withTimeout(90_000) {
+            val grants = setOf(Metric.steps)
+            suspend fun connected(): Phone {
+                val reader = FakeLiveReader(Readings(emptyMap()), grants)
+                val phone = Phone(reader)
+                phone.prepare()
+                assertTrue(phone.consent.labsAgreed())
+                assertTrue(checkNotNull(phone.live).connect { true })
+                assertEquals(grants, reader.request(grants))
+                return phone
+            }
+            val first = connected()
+            val second = connected()
+            assertEquals("done/true/erased", first.delete())
+            first.cleared()
+            assertTrue(checkNotNull(second.live).connected())
+            assertTrue(second.consent.labsAgreed())
+            second.store.syncNow()
+            second.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == 1L }
+            second.cleared()
+            for (phone in listOf(first, second)) {
+                val live = checkNotNull(phone.live)
+                assertFalse(live.connected())
+                assertTrue(checkNotNull(phone.reader).allowed.isEmpty())
+                assertEquals(1L, live.revision)
+                assertEquals(1L, phone.store.eraseCount)
+            }
+        }
+    }
+
+    @Test fun failedLiveClearStaysOwedUntilRestartUS83AC22() = runBlocking {
+        val reader = FakeLiveReader(Readings(emptyMap()), setOf(Metric.steps))
+        val phone = Phone(reader).apply { prepare() }
+        reader.request(setOf(Metric.steps))
+        assertTrue(phone.mark.mkdir())
+        val held = java.io.File(phone.mark, "held")
+        assertTrue(held.createNewFile())
+        assertEquals("incomplete/erase", phone.delete())
+        assertTrue(phone.box.file.checking())
+        assertFalse(phone.consent.labsAgreed())
+        assertEquals(null, phone.box.file.reminders())
+        assertTrue(reader.allowed.isNotEmpty())
+        assertTrue(held.delete())
+        phone.launch()
+        phone.status("synced")
+        assertFalse(phone.box.file.checking())
+        assertFalse(phone.mark.exists())
+        assertTrue(reader.allowed.isEmpty())
     }
 
     @Test fun deleteClearsBothPhonesAndOneThatWasClosed() = runBlocking {

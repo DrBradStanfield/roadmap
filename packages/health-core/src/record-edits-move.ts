@@ -12,7 +12,7 @@ type ClinicalRow = FileMeasurement | FileLabValue;
 export interface MoveClash { moving: ClinicalRow; held: ClinicalRow }
 
 /** Answer every clash and only clashes, keyed by the held row’s id. */
-export type MoveKeep = Record<string, 'moving' | 'held'>;
+export type MoveKeep = Record<string, 'moving' | 'held' | undefined>;
 
 export interface MovePlan {
   to: string;

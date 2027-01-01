@@ -1,5 +1,9 @@
 # Lab upload
 
+## Android upload saves (US-83 AC20)
+
+The runner draws the saving page before it writes the original. Check the engine’s close control as well as the initial claim before allowing withdrawal. A launch can replace the phone session while Dropbox opens. Wait for Sync to leave the connecting state before opening a review. The engine commits to the phone before flushing to Dropbox. Keep the outcome through a failed flush because it carries the warning about missing originals.
+
 ## Android file providers
 
 Android identifies a provider by component class as well as authority. Give capture and export separate classes and test that neither can open the other’s folder (US-83 AC20).

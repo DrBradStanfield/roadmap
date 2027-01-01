@@ -102,8 +102,10 @@ function adopt(file: RoadmapFile, screening: ScreeningTestId, now: string): Road
 // written after the date and the method, and no later than the row.
 function savedResult(file: RoadmapFile, row: FileScreeningTest): boolean {
   const { result, dateKey, choice } = ruleOf(row.screening);
-  const [resultField, ...others] = [result!.key, dateKey!, choice.key].map(screeningFieldName);
-  return row.result === readScreening(answersOf(file), result!.key) && fieldWrittenAfter(file.screenings, resultField, others)
+  if (!result || !dateKey) throw new Error('Screening history needs result and date fields');
+  const resultField = screeningFieldName(result.key);
+  const others = [dateKey, choice.key].map(screeningFieldName);
+  return row.result === readScreening(answersOf(file), result.key) && fieldWrittenAfter(file.screenings, resultField, others)
     && timeOf(row.createdAt) >= timeOf(fieldWrittenAt(file.screenings, resultField));
 }
 
@@ -131,7 +133,7 @@ function editCurrent(adopted: RoadmapFile, test: ScreeningTest, replaced: readon
 }
 
 // before must already include the adopted test. written breaks ties in the same month.
-function follow(before: RoadmapFile, after: RoadmapFile, screening: ScreeningTestId, written: FileScreeningTest | null, now: string): RoadmapFile {
+function follow(before: RoadmapFile, after: RoadmapFile, screening: ScreeningTestId, written: FileScreeningTest | null | undefined, now: string): RoadmapFile {
   const current = scalarTest(before, screening);
   const cur = current ? activeIn(before, current) : undefined;
   const stillCurrent = cur !== undefined && after.screeningHistory.some((r) => r.id === cur.id && r.status === 'active');
@@ -144,7 +146,7 @@ function follow(before: RoadmapFile, after: RoadmapFile, screening: ScreeningTes
   return current ? saveRecordScreening(after, ruleOf(screening).choice.key, '', now) : after;
 }
 
-function newest(file: RoadmapFile, screening: ScreeningTestId, written: FileScreeningTest | null): FileScreeningTest | undefined {
+function newest(file: RoadmapFile, screening: ScreeningTestId, written: FileScreeningTest | null | undefined): FileScreeningTest | undefined {
   return file.screeningHistory.filter((r) => r.screening === screening && r.status === 'active').reduce<FileScreeningTest | undefined>((best, r) => {
     if (!best || r.date > best.date) return r;
     if (r.date < best.date) return best;
@@ -250,7 +252,7 @@ function entry(screening: ScreeningTestId, id: string | null, method: string, da
   const [year, month] = date.split('-').map(Number);
   return {
     id, method, methodLabel: methodsOf(screening).find((o) => o.value === method)?.label ?? method,
-    date, dateLabel: monthLabel(new Date(year, month - 1)),
+    date, dateLabel: monthLabel(new Date(Number(year), Number(month) - 1)),
     result, resultLabel: result === null ? null : resultsOf(screening).find((o) => o.value === result)?.label ?? result,
     derived, current, at,
   };

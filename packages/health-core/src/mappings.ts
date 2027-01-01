@@ -2,10 +2,10 @@ import type { AlcoholAnswer, HealthInputs } from './types';
 import { decodeSex, decodeUnitSystem, isAlcoholAnswer, isSex } from './profile-codes';
 import { CANONICAL_UNITS, FIELD_METRIC_MAP, MEASURED_FIELD_METRIC, rangeFault, UNIT_DEFS, type ValidationRange } from './units';
 export { FIELD_METRIC_MAP } from './units';
-import { birthKept } from './validation';
+import { birthKept, type MetricTypeValue } from './validation';
 import { datedPsa, type Birth } from './psa-band';
 import { comparatorOf, limitOf, withRowValue } from './lab-limits';
-import { CORE_BLOOD_UNITS } from './roadmap-file';
+import { BLOOD_KEYS } from './roadmap-file';
 
 export const FIELD_TO_METRIC: Record<string, string> = MEASURED_FIELD_METRIC;
 
@@ -30,7 +30,7 @@ export const FIELD_UNITS: Record<string, string> = Object.fromEntries(
   Object.entries(FIELD_METRIC_MAP).map(([field, metric]) => [field, CANONICAL_UNITS[metric]]),
 );
 
-export const METRIC_LABELS: Record<string, string> = {
+export const METRIC_LABELS: Record<MetricTypeValue, string> & Record<string, string> = {
   weight: 'Weight',
   waist: 'Waist',
   hba1c: 'HbA1c',
@@ -76,7 +76,7 @@ export function mergeLongitudinalInputs(
 }
 
 // The matrix draws its rows in this order.
-export const BLOOD_TEST_METRICS: ReadonlyArray<string> = Object.keys(CORE_BLOOD_UNITS);
+export const BLOOD_TEST_METRICS: ReadonlyArray<string> = BLOOD_KEYS;
 
 export const VITAL_METRICS: ReadonlyArray<string> = ['weight', 'waist', 'systolic_bp', 'diastolic_bp'];
 

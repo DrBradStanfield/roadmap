@@ -27,7 +27,7 @@ export const CURRENT_SCHEMA_VERSION = 5;
 /** Every migration, merge, erase and edit must stamp through this. Never lower a supported version.
  *  Token rows require at least v2. Older readers hide only the top-level token from agents. */
 export function recordSchemaVersion(file: {
-  schemaVersion?: unknown; erasedRows?: unknown; labValues?: readonly unknown[]; reminderOptIn?: { tokens?: readonly unknown[] };
+  schemaVersion?: unknown; erasedRows?: unknown; labValues?: readonly unknown[]; reminderOptIn?: { tokens?: readonly unknown[] } | undefined;
   screeningHistory?: readonly unknown[];
   medicationRecords?: readonly unknown[];
   medicationDecisions?: readonly unknown[];
@@ -100,10 +100,20 @@ export interface FileMeasurement {
 }
 
 /** Changing any unit string requires a schema bump so two builds do not move the same row differently. */
-export const CORE_BLOOD_UNITS: Readonly<Record<string, string>> = Object.fromEntries(
-  (['hba1c', 'creatinine', 'psa', 'apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa'] as const)
-    .map((metric) => [metric, UNIT_DEFS[metric].canonical]),
-);
+export const BLOOD_KEYS = ['hba1c', 'creatinine', 'psa', 'apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa'] as const;
+export type BloodMetric = typeof BLOOD_KEYS[number];
+
+export const CORE_BLOOD_UNITS: Readonly<Record<BloodMetric, string> & Record<string, string>> = {
+  hba1c: UNIT_DEFS.hba1c.canonical,
+  creatinine: UNIT_DEFS.creatinine.canonical,
+  psa: UNIT_DEFS.psa.canonical,
+  apob: UNIT_DEFS.apob.canonical,
+  ldl: UNIT_DEFS.ldl.canonical,
+  total_cholesterol: UNIT_DEFS.total_cholesterol.canonical,
+  hdl: UNIT_DEFS.hdl.canonical,
+  triglycerides: UNIT_DEFS.triglycerides.canonical,
+  lpa: UNIT_DEFS.lpa.canonical,
+};
 
 export interface FileLabValue {
   id: string;
@@ -240,7 +250,7 @@ export interface RoadmapFile {
   documents: FileDocument[];
   reminderPreferences: FileReminderPreference[]; // keyed by category
   recommendationSnapshots: RecommendationSnapshot[];
-  reminderOptIn?: FileReminderOptIn;
+  reminderOptIn?: FileReminderOptIn | undefined;
   erasedRows?: ErasedRows;
 }
 
