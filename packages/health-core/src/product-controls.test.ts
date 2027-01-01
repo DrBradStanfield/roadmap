@@ -4,7 +4,7 @@ import { UPLOAD_TEXT } from './upload-text';
 import { PRODUCT_LINK_HOSTS, productLinkAllowed } from './us-products';
 
 it('US-83 AC5: Android reads the phone controls and checks the original purchase address', async () => {
-  const hosts = PRODUCT_LINK_HOSTS.ios.map(host => host.replaceAll('.', '[.]')).join('|');
+  const hosts = PRODUCT_LINK_HOSTS.ios.map(host => host.split('.').join('[.]')).join('|');
   const address = `https://(?:www[.])?(?:${hosts})(?:[/?#][^\\s\\\\]*)?`;
   const allowed = new RegExp(`^${address}$`, 'i');
   for (const host of PRODUCT_LINK_HOSTS.web) {
