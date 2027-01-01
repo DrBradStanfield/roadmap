@@ -56,11 +56,13 @@ it('US-83 AC20 keeps state opaque, waits for consent and saves a reviewed letter
   expect((await step({ type: 'streamEnded', ...ref, line, now })).answered).toEqual(['f']);
   expect((await view('uploadSavePlanJson')).documents[0].fields.contentMd).toContain('Plan');
   const event = { type: 'saveStarted', reviewed: (await view()).reviewed, reviewedFits: [], reviewedLetters: [] };
+  const edit = { type: 'chose', id: file.id, now, change: { document: { title: 'Revised' } } };
+  expect((await step(edit)).effects).toEqual([]);
   expect((await step(event)).effects).toEqual([{ type: 'save', run: 1, attempt: 1 }]);
   expect((await step(event)).effects).toEqual([]);
   const saved = JSON.parse(await save());
   expect(saved.outcome.documents).toBe(1);
-  expect(JSON.parse(saved.record).documents).toHaveLength(1);
+  expect(JSON.parse(saved.record).documents).toMatchObject([{ title: 'Revised' }]);
   await step({ type: 'saved', run: 1, attempt: 1, outcome: saved.outcome });
   expect((await view()).phase).toBe('done');
   expect(JSON.parse(await call('uploadUsageJson', state))).toBeDefined();

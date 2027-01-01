@@ -27,6 +27,8 @@ import org.junit.Rule
 class UploadReviewTest {
     @get:Rule val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
     class Screen : ViewModel() { internal val controls = ReviewControls() }
+    private val unsupported = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject
+        .getValue("uploadConsent").jsonObject.getValue("unsupportedReview").jsonPrimitive.content
     private val taps = mutableListOf<String>()
     private val row = UploadViewValueRow("file", "ref", "ordinary", ticked = true)
     private val note = UploadViewFileLine("file", "source", "notice")
@@ -56,7 +58,8 @@ class UploadReviewTest {
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     UploadReview(page, controls, "close", { id, change -> taps.add(id + change) },
-                        { taps.add("stop") }, { taps.add("retry") }, { taps.add("save") }, { taps.add("finish") })
+                        { taps.add("stop") }, { taps.add("retry") }, { taps.add("save"); taps.addAll(it.values) }, { taps.add("finish") },
+                        mapOf("letter" to "**Body**"), unsupported)
                 }
             }
         }
@@ -133,9 +136,90 @@ class UploadReviewTest {
         assertEquals(listOf("finish"), taps)
     }
 
-    @Test fun unseenDocumentsBlockSave() {
-        show(view.copy(documents = UploadViewDocuments("documents", emptyList())))
-        find("documents")
+    private val review = view.copy(
+        sections = emptyList(), notices = emptyList(), progress = null, sure = null,
+        files = UploadViewFiles("files", listOf(
+            UploadViewFileRow("other", "unrelated", "status"), UploadViewFileRow("file", "matched", "status"),
+        )),
+    )
+    private val result = UploadViewFitResult("result", "a", "hint", listOf(
+        UploadViewFitOption("a", "first"), UploadViewFitOption("b", "second"),
+    ))
+    private val fit = UploadViewFit("file", "screening", "printed", "explanation", false,
+        pickerLine = "choose", screening = UploadViewFitTick(false, false, result))
+    private val document = UploadViewDocument("letter", "title", "kind", "dated", true, "k", "2026-01-01")
+    private val group = UploadViewDocuments("documents", listOf(document),
+        listOf(UploadViewKind("k", "current"), UploadViewKind("new", "different")), "set", "remove")
+
+    @Test fun fitChoices() {
+        show(review.copy(fits = listOf(fit)))
+        find("matched")
+        find("printed")
+        find("screening").assertIsOff().performClick()
+        find("choose").performClick()
+        stage.onNodeWithText("finish").assertIsNotEnabled()
+        stage.onNodeWithText("close").performClick()
+        find("first").performClick()
+        stage.onNodeWithText("second").performClick()
+        find("hint")
+        find("explanation")
+        find("save").assertIsEnabled()
+        assertEquals(listOf("""file{"document":{"screening":true}}""", """file{"document":{"result":"b"}}"""), taps)
+    }
+
+    @Test fun fitWithoutTick() {
+        show(review.copy(fits = listOf(fit.copy(screening = null))))
+        find("screening").assert(!hasClickAction())
+        find("printed")
+        find("explanation")
+    }
+
+    @Test fun letterDayAndResultUseItsOwnId() {
+        val letter = fit.copy(fileId = "letter", day = document.day, dayLabel = "day")
+        val other = document.copy(fileId = "other", title = "other")
+        show(review.copy(documents = group.copy(rows = listOf(other, document)), letters = listOf(letter)))
+        find("day ${document.day}").performClick()
+        stage.onNodeWithText("finish").performClick()
+        find("first").performClick()
+        stage.onNodeWithText("second").performClick()
+        assertEquals(listOf("""letter{"document":{"date":"${document.day}"}}""", """letter{"document":{"result":"b"}}"""), taps)
+    }
+
+    @Test fun letterTickLockedButDayAvailable() {
+        val letter = fit.copy(fileId = "letter", screening = UploadViewFitTick(false, true))
+        show(review.copy(documents = group, letters = listOf(letter)))
+        find("title")
+        find("screening").assertIsNotEnabled()
+        find("choose").performClick()
+        stage.onNodeWithText("close").performClick()
+        find("explanation")
+        find("save").assertIsEnabled()
+    }
+
+    @Test fun documentChangesAndUnfinishedTitle() {
+        show(review.copy(documents = group))
+        find("title").performClick()
+        find("current").performClick()
+        stage.onNodeWithText("different").performClick()
+        find("remove").performClick()
+        find("Body")
+        stage.onNodeWithTag("upload.review").performScrollToNode(hasSetTextAction() and hasText("title"))
+        stage.onNode(hasSetTextAction() and hasText("title")).performTextReplacement("edited")
+        find("save").performClick()
+        assertEquals(listOf("""letter{"document":{"kind":"new"}}""", """letter{"document":{"date":null}}""", "save", "edited"), taps)
+    }
+
+    @Test fun undatedDocument() {
+        show(review.copy(documents = group.copy(rows = listOf(document.copy(dateKnown = false, day = null)))))
+        find("title").performClick()
+        find("set").performClick()
+        stage.onNodeWithText("finish").assertIsNotEnabled()
+        stage.onNodeWithText("close").performClick()
+    }
+
+    @Test fun unseenRowsBlockSave() {
+        show(review.copy(sections = listOf(UploadViewSection.Unknown("future"))))
+        find(unsupported)
         find("save").assertIsNotEnabled()
     }
 }

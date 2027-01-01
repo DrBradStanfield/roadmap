@@ -54,13 +54,16 @@ class UploadRunnerTest {
             assertEquals(0, files.reads)
             runner.agree()
             val shown = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
-            runner.save(shown)
-            runner.save(shown)
+            assertTrue(shown.bodies.getValue("f").contains("Plan"))
+            runner.save(shown, mapOf("f" to "Revised"))
+            runner.save(shown, mapOf("f" to "Duplicate"))
             runner.state.first { it is Upload.Running && it.view.phase == "done" }
             runner.close()
             files.closed.await()
             assertEquals(1, files.released)
             assertEquals(1, stage.disk.recordsWritten)
+            val record = Json.parseToJsonElement(stage.record.readText()).jsonObject
+            assertTrue(record.getValue("documents").jsonArray.any { it.jsonObject["title"] == JsonPrimitive("Revised") })
         }
     }
 

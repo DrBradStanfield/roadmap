@@ -18,6 +18,7 @@ import java.time.LocalDate
 import kotlinx.serialization.json.*
 
 internal sealed interface Panel {
+    data class Document(val id: String) : Panel
     data object Sure : Panel
     data object Files : Panel
     data object NotSaved : Panel
@@ -31,20 +32,22 @@ internal fun transition(open: Set<Panel>, tap: Panel) = when {
 }
 
 internal class ReviewControls {
+    val titles = mutableStateMapOf<String, String>()
     var open by mutableStateOf(emptySet<Panel>())
         private set
     fun tap(panel: Panel) { open = transition(open, panel) }
 }
 
-internal val UploadView.supported get() = documents == null && fits.isNullOrEmpty() && letters.isNullOrEmpty() &&
-    sections.none { it is UploadViewSection.Unknown }
+internal val UploadView.supported get() = sections.none { it is UploadViewSection.Unknown } &&
+    letters.orEmpty().all { letter -> documents?.rows?.any { it.fileId == letter.fileId } == true }
 
-private typealias Choose = (String, JsonObject) -> Unit
+internal typealias Choose = (String, JsonObject) -> Unit
 
 @Composable
 internal fun UploadReview(
     page: UploadView, controls: ReviewControls, close: String, choose: Choose,
-    stop: () -> Unit, retry: () -> Unit, save: () -> Unit, finish: () -> Unit,
+    stop: () -> Unit, retry: () -> Unit, save: (Map<String, String>) -> Unit, finish: () -> Unit,
+    bodies: Map<String, String>, unsupported: String,
 ) {
     val editable = page.editable != false
     val done = page.done
@@ -70,7 +73,7 @@ internal fun UploadReview(
                 is UploadViewSection.Undated -> item("day:${section.fileId}") {
                     Heading(section.title)
                     Text(section.name)
-                    val calendar = Panel.Calendar(section.fileId)
+                    val calendar = Panel.Calendar("day:${section.fileId}")
                     val day = section.chosen
                     Button({ controls.tap(calendar) }, enabled = editable) {
                         Text(if (day == null) section.choose ?: section.label else "${section.label} $day")
@@ -100,6 +103,13 @@ internal fun UploadReview(
             }
         }
         if (done == null) {
+            val rows = ReviewDocuments(page, controls, close, choose)
+            for (fit in page.fits.orEmpty()) {
+                item("fit:${fit.fileId}") {
+                    page.files.rows.firstOrNull { it.fileId == fit.fileId }?.let { Text(it.name) }
+                    rows.Screening(fit, "fit")
+                }
+            }
             items(page.notices) { Lines(it.name, it.line) }
             page.sure?.let { sure ->
                 val expanded = Panel.Sure in controls.open
@@ -109,14 +119,25 @@ internal fun UploadReview(
                 }
                 if (expanded) items(sure.rows) { ValueRow(it, editable, choose) }
             }
-            page.documents?.let { item { Text(it.line) } }
+            page.documents?.let { documents ->
+                item { Heading(documents.line) }
+                for (doc in documents.rows) {
+                    val id = doc.fileId
+                    val letter = page.letters?.firstOrNull { it.fileId == id }
+                    item("doc:$id") { rows.Document(doc, documents, letter, bodies[id]) }
+                    if (letter != null) item("letter:$id") { rows.Screening(letter, "letter") }
+                }
+            }
         }
         item { TextButton({ controls.tap(Panel.Files) }) { Text(page.files.row) } }
         if (Panel.Files in controls.open) items(page.files.rows) { Lines(it.name, it.status) }
         item {
             if (done != null) Button(finish) { Text(page.doneLabel ?: close) }
             else {
-                Button(save, enabled = page.supported && page.save.enabled) { Text(page.save.label) }
+                if (!page.supported) Text(unsupported)
+                Button({ save(controls.titles.toMap()) }, enabled = page.supported && page.save.enabled) {
+                    Text(page.save.label)
+                }
                 Lines(page.save.why, page.save.error)
             }
         }

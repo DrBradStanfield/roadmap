@@ -1,8 +1,7 @@
 package com.drstanfield.healthroadmap.upload
 
-import com.drstanfield.healthroadmap.bridge.UploadView
-import com.drstanfield.healthroadmap.bridge.UploadViewFiles
-import com.drstanfield.healthroadmap.bridge.UploadViewSave
+import com.drstanfield.healthroadmap.bridge.*
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -46,6 +45,8 @@ class UploadTest {
     @Test fun panels() {
         val first = Panel.Calendar("a")
         val second = Panel.Calendar("b")
+        val doc = Panel.Document("b")
+        val date = Panel.Calendar("date:b")
         var open = emptySet<Panel>()
         for ((tap, expected) in listOf(
             Panel.Files to setOf(Panel.Files),
@@ -54,10 +55,36 @@ class UploadTest {
             first to setOf(Panel.Sure, first),
             second to setOf(Panel.Sure, second),
             second to setOf(Panel.Sure),
+            doc to setOf(Panel.Sure, doc),
+            second to setOf(Panel.Sure, doc, second),
+            date to setOf(Panel.Sure, doc, date),
+            date to setOf(Panel.Sure, doc),
+            doc to setOf(Panel.Sure),
             Panel.NotSaved to setOf(Panel.Sure, Panel.NotSaved),
         )) {
             open = transition(open, tap)
             assertEquals(expected, open)
+        }
+    }
+
+    @Test fun readyRowsOnTheSaveDoor() {
+        val page = UploadView(
+            summary = "", sections = emptyList(), files = UploadViewFiles("", emptyList()),
+            notices = emptyList(), save = UploadViewSave("", true), reviewed = emptyList(),
+        )
+        val fit = UploadViewFit("fit", "first", ready = true)
+        val letter = UploadViewFit("letter", "second", ready = true)
+        val waiting = UploadViewFit("waiting", "third", ready = false)
+        val fits = listOf(waiting, fit)
+        val letters = listOf(letter, waiting)
+        for ((view, lists) in listOf(
+            page to "",
+            page.copy(fits = fits) to ""","reviewedFits":["fit"]""",
+            page.copy(letters = letters) to ""","reviewedLetters":["letter"]""",
+            page.copy(fits = fits, letters = letters) to ""","reviewedFits":["fit"],"reviewedLetters":["letter"]""",
+            page.copy(fits = listOf(waiting), letters = listOf(waiting)) to ""","reviewedFits":[],"reviewedLetters":[]""",
+        )) {
+            assertEquals(Json.parseToJsonElement("""{"type":"saveStarted","reviewed":[]$lists}"""), view.saveEvent())
         }
     }
 }

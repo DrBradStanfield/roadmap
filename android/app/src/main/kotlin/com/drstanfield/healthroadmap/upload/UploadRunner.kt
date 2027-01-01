@@ -31,7 +31,7 @@ internal interface UploadFiles : AutoCloseable {
 
 internal sealed interface Upload {
     data object Starting : Upload
-    class Running(val state: String, val view: UploadView) : Upload
+    class Running(val state: String, val view: UploadView, val bodies: Map<String, String> = emptyMap()) : Upload
     class Claimed(val shown: Running) : Upload
     data object Closed : Upload
 }
@@ -45,6 +45,18 @@ internal fun transition(current: Upload, next: Upload): Upload = when {
 private fun event(type: String, fields: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject {
     put("type", type)
     fields()
+}
+
+private fun choice(id: String, change: JsonObject) = event("chose") {
+    put("id", id)
+    put("change", change)
+    put("now", Instant.now().wire())
+}
+
+internal fun UploadView.saveEvent() = event("saveStarted") {
+    put("reviewed", Json.encodeToJsonElement(reviewed.orEmpty()))
+    fits?.let { put("reviewedFits", Json.encodeToJsonElement(it.filter { f -> f.ready }.map { f -> f.fileId })) }
+    letters?.let { put("reviewedLetters", Json.encodeToJsonElement(it.filter { f -> f.ready }.map { f -> f.fileId })) }
 }
 
 private fun Map<String, UploadFile>.listed(picked: Boolean) = buildJsonArray {
@@ -131,32 +143,41 @@ internal class UploadRunner(
     fun stop() = enqueue { step(event("stop")) }
     fun retry(id: String) = enqueue { step(event("retry") { put("id", id) }) }
     fun discard() = enqueue { step(event("discard")) }
-    fun choose(id: String, change: JsonObject) = enqueue {
-        step(event("chose") { put("id", id); put("change", change); put("now", Instant.now().wire()) })
-    }
+    fun choose(id: String, change: JsonObject) = enqueue { step(choice(id, change)) }
 
-    fun save(shown: Upload.Running) {
+    fun save(shown: Upload.Running, titles: Map<String, String> = emptyMap()) {
         val claim = Upload.Claimed(shown)
-        if (!shown.view.save.enabled || held.updateAndGet { transition(it, claim) } !== claim) return
-        enqueue { if (held.value === claim) saveClaim(shown) }
-    }
-
-    private suspend fun CoroutineScope.saveClaim(shown: Upload.Running) {
-        step(event("saveStarted") {
-            put("reviewed", Json.encodeToJsonElement(shown.view.reviewed.orEmpty()))
-            shown.view.fits?.let { put("reviewedFits", Json.encodeToJsonElement(it.filter { f -> f.ready }.map { f -> f.fileId })) }
-            shown.view.letters?.let { put("reviewedLetters", Json.encodeToJsonElement(it.filter { f -> f.ready }.map { f -> f.fileId })) }
-        })
+        if (!shown.view.supported || !shown.view.save.enabled) return
+        if (held.updateAndGet { transition(it, claim) } !== claim) return
+        enqueue {
+            if (held.value !== claim) return@enqueue
+            // Publishing an intermediate page would release the claim before Save.
+            var state = shown.state
+            for (doc in shown.view.documents?.rows.orEmpty()) {
+                val title = titles[doc.fileId] ?: continue
+                if (title.isEmpty() || title == doc.title) continue
+                val edit = choice(doc.fileId, documentChange("title", JsonPrimitive(title)))
+                val next = advance(state, edit)
+                check(next.effects.isEmpty())
+                state = next.state
+            }
+            applyEvent(state, shown.view.saveEvent())
+        }
     }
 
     private fun enqueue(turn: suspend CoroutineScope.() -> Unit) { queue.trySend(turn) }
 
     private suspend fun draw(state: String) {
-        val view = checkNotNull(engine.uploadView(state, record.text, Instant.now()))
+        val text = record.text
+        val now = Instant.now()
+        val view = checkNotNull(engine.uploadView(state, text, now))
+        val bodies = if (view.documents == null || view.done != null) emptyMap() else {
+            checkNotNull(engine.uploadSavePlan(state, text, now)).documents.associate { it.fileId to it.fields.contentMd }
+        }
         checkNotNull(view.phase)
         checkNotNull(store.uploadRecord(seen, at))
         currentCoroutineContext().ensureActive()
-        held.update { transition(it, Upload.Running(state, view)) }
+        held.update { transition(it, Upload.Running(state, view, bodies)) }
     }
 
     private suspend fun CoroutineScope.step(event: JsonObject) {
@@ -166,7 +187,14 @@ internal class UploadRunner(
             is Upload.Running -> active
             else -> return
         }
-        val next = checkNotNull(engine.uploadStep(current.state, event.toString(), record.text).valueOrNull())
+        applyEvent(current.state, event)
+    }
+
+    private suspend fun advance(state: String, event: JsonObject) =
+        checkNotNull(engine.uploadStep(state, event.toString(), record.text).valueOrNull())
+
+    private suspend fun CoroutineScope.applyEvent(state: String, event: JsonObject) {
+        val next = advance(state, event)
         draw(next.state)
         ensureActive()
         if (event["type"] == JsonPrimitive("streamEnded")) {

@@ -42,7 +42,7 @@ import { LAB_TINT, LAB_TINT_DARK, MARKER_TINT, METRIC_TINT, METRIC_TINT_DARK } f
 import { categoryWords } from './plan-card-words';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
-import { UPLOAD_LABS_LABEL } from './upload-text';
+import { UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
 import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
@@ -405,6 +405,7 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   const lab = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
   const sheet = swiftSource('LabUpload/LabUploadSheet.swift');
   expect(uploadConsent.label).toBe(UPLOAD_LABS_LABEL);
+  expect(uploadConsent.unsupportedReview).toBe(UPLOAD_TEXT.unsupportedReview);
   for (const key of ['label', 'close', 'withdraw', 'sources', 'files', 'photos', 'scan', 'failure', 'again']) {
     expect(sheet).toContain(`"${uploadConsent[key]}"`);
   }

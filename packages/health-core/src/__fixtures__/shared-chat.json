@@ -8,6 +8,7 @@
     "photos": "Photos",
     "scan": "Scan",
     "failure": "Something went wrong, so this report was not read. Please try again.",
+    "unsupportedReview": "This app can’t show every row in this review, so you can’t save it.",
     "again": "Choose another file",
     "title": "Before you upload",
     "paragraphs": [

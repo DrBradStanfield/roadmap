@@ -55,7 +55,8 @@ private fun Visit(entry: UploadEntry, door: Door) {
             TextButton(::close, enabled = !busy) { Text(entry.word("close")) }
             if (door is Door.Review && runner != null && shown != null && shown.view.phase != "consent") {
                 UploadReview(shown.view, door.controls, entry.word("close"), runner::choose, runner::stop,
-                    { runner.retry("all") }, { runner.save(shown) }, entry::close)
+                    { runner.retry("all") }, { runner.save(shown, it) }, entry::close,
+                    shown.bodies, entry.word("unsupportedReview"))
             } else Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 when {
                     door == Door.Consent || shown?.view?.phase == "consent" -> {

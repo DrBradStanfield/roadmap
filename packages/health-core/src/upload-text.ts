@@ -35,6 +35,7 @@ export const IMPORT_REVIEW_TEXT = {
 export const UPLOAD_LABS_LABEL = 'Upload labs';
 
 export const UPLOAD_TEXT = {
+  unsupportedReview: 'This app can’t show every row in this review, so you can’t save it.',
   summaryFiles: (n: number, parts: readonly string[]) => `${plural(n, 'file')}${parts.length ? `: ${parts.join(', ')}` : ''}`,
   partKnown: (k: number) => IMPORT_REVIEW_TEXT.alreadySaved(k),
   partLabReports: (r: number) => plural(r, 'lab report'),
