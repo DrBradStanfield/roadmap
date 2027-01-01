@@ -59,7 +59,7 @@ struct RootView: View {
             analytics.start(in: $0, on: screenName)
             tour.presenting = { [weak window = $0] in TourGuide.presenting(over: window) }
         })
-        .background(TouchReader { [open] in open.touched() })
+        .background(TouchReader(open: open))
         .onChange(of: screenName, initial: true) { analytics.screen(screenName) }
         .environment(store)
         .environment(tour)
@@ -68,6 +68,7 @@ struct RootView: View {
         .environment(\.figureEngine, engine)
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
+            open.seen()
             tour.analytics = analytics
             tour.ended = { send(.asked) }
             health?.analytics = analytics

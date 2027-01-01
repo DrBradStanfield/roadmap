@@ -59,6 +59,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         parts.open.onList = true
         parts.open.quiet = { true }
         parts.open.atTop = { true }
+        parts.open.seen(at: .now - .seconds(30))
     }
 
     private func launch(_ parts: AppParts) async -> Launch {
@@ -248,6 +249,9 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let state = try engines.readState(bundled: 0)
         XCTAssertEqual([state.trying, state.proven.first, state.bad.first], [nil, nil, nil], "never tried")
         XCTAssertEqual(engines.stagedVersions(), [version], "kept for the next return")
+        XCTAssertEqual(launch.request, .waiting(pulled: nil), "leaving is nobody's fault")
+        inFront = true
+        await until("back in front") { launch.changes == 1 }
     }
 
     func testAFailingDiskBlamesNoEngine_US25_AC92() async throws {
@@ -316,7 +320,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
     func testOnlyAQuietAppIsReady_US25_AC92() {
         let quiet = RelaunchFacts(idle: true, proven: true, recordReads: true, onMyHealth: true, chatDone: true, unitSwitches: 0,
                                   connection: .phone(attempt: 0), erase: .idle, inboxDone: true, days: .idle(nil),
-                                  sinceTouch: nil, atTop: true, cardOpen: false)
+                                  untouched: .seconds(20), atTop: true, cardOpen: false)
         XCTAssertTrue(quiet.ready)
         let open = CloudConnection.Open(provider: .dropbox, attempt: 1, connectedAt: 1, session: 1, save: .saving)
         let rows: [(String, Bool, (inout RelaunchFacts) -> Void)] = [
@@ -343,12 +347,12 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
             XCTAssertEqual(facts.ready(for: .app), ready, why)
         }
         let reading: [(String, Bool, (inout RelaunchFacts) -> Void)] = [
-            ("a touch a moment ago", false, { $0.sinceTouch = .zero }),
-            ("a touch just under 20 seconds ago", false, { $0.sinceTouch = .milliseconds(19_999) }),
-            ("a touch 20 seconds ago", true, { $0.sinceTouch = .seconds(20) }),
+            ("a touch a moment ago", false, { $0.untouched = .zero }),
+            ("a touch just under 20 seconds ago", false, { $0.untouched = .milliseconds(19_999) }),
+            ("a touch 20 seconds ago", true, { $0.untouched = .seconds(20) }),
             ("scrolled down", false, { $0.atTop = false }),
             ("a card open", false, { $0.cardOpen = true }),
-            ("scrolled down, still for an hour", false, { ($0.atTop, $0.sinceTouch) = (false, .seconds(3600)) }),
+            ("scrolled down, still for an hour", false, { ($0.atTop, $0.untouched) = (false, .seconds(3600)) }),
         ]
         for (why, ready, change) in reading {
             var facts = quiet
@@ -362,11 +366,11 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let (now, later) = (ContinuousClock.now, ContinuousClock.now + .seconds(30))
         let (app, pull) = (EngineRequest.waiting(pulled: nil), EngineRequest.waiting(pulled: now))
         let rows: [(EngineRequest, EngineRequest.Event, EngineRequest)] = [
-            (.none, .pulled(until: now), pull), (.none, .returned, app), (.none, .cameBack, .none), (.none, .checked, app), (.none, .settled, .none), (.none, .gaveUp, .gaveUp),
-            (app, .pulled(until: now), pull), (app, .returned, app), (app, .cameBack, app), (app, .checked, app), (app, .settled, .none), (app, .gaveUp, .gaveUp),
+            (.none, .pulled(until: now), pull), (.none, .returned, app), (.none, .cameBack, .none), (.none, .checked(staged: false), app), (.none, .settled, .none), (.none, .gaveUp, .gaveUp),
+            (app, .pulled(until: now), pull), (app, .returned, app), (app, .cameBack, app), (app, .checked(staged: true), app), (app, .settled, .none), (app, .gaveUp, .gaveUp),
             (pull, .pulled(until: later), .waiting(pulled: later)), (.waiting(pulled: later), .pulled(until: now), .waiting(pulled: later)),
-            (pull, .returned, pull), (pull, .checked, pull), (pull, .settled, .none),
-            (.gaveUp, .pulled(until: now), pull), (.gaveUp, .returned, app), (.gaveUp, .cameBack, .none), (.gaveUp, .checked, .gaveUp), (.gaveUp, .settled, .gaveUp), (.gaveUp, .gaveUp, .gaveUp),
+            (pull, .returned, pull), (pull, .checked(staged: false), pull), (pull, .settled, .none),
+            (.gaveUp, .pulled(until: now), pull), (.gaveUp, .returned, app), (.gaveUp, .cameBack, .none), (.gaveUp, .checked(staged: false), .gaveUp), (.gaveUp, .checked(staged: true), app), (.gaveUp, .settled, .gaveUp), (.gaveUp, .gaveUp, .gaveUp),
         ]
         for (request, event, next) in rows { XCTAssertEqual(EngineRequest.transition(request, event), next, "\(request) \(event)") }
         XCTAssertNil(EngineRequest.none.asker(at: now))
@@ -381,7 +385,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let launch = await launch(old)
         try stage()
         old.open.touched(at: .now - .milliseconds(17_500))
-        launch.ask(.checked)
+        launch.ask(.checked(staged: false))
         try await Task.sleep(for: .milliseconds(1500))
         XCTAssertFalse(launch.state.relaunching, "touched under 20 seconds ago")
         XCTAssertEqual(launch.changes, 0)
@@ -397,10 +401,10 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let kept = try Data(contentsOf: file)
         try before.write(to: file)
         try stage()
-        launch.ask(.checked)
+        launch.ask(.checked(staged: false))
         await until("given up") { launch.putBacks == 1 }
         XCTAssertEqual(launch.request, .gaveUp)
-        launch.ask(.checked)
+        launch.ask(.checked(staged: false))
         try await Task.sleep(for: .milliseconds(1500))
         XCTAssertEqual([launch.putBacks, launch.changes], [1, 0])
         try kept.write(to: file)
@@ -530,10 +534,10 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         await until("scrolled") { !old.facts.atTop }
         list.setContentOffset(top, animated: false)
         await until("the top again") { old.facts.atTop }
-        XCTAssertNil(old.facts.sinceTouch)
+        XCTAssertGreaterThan(old.facts.untouched, .zero)
         XCTAssertEqual(watches().count, 1)
         watches().first?.touchesBegan([], with: UIEvent())
-        XCTAssertNotNil(old.facts.sinceTouch)
+        XCTAssertEqual(old.facts.untouched, .zero, "a finger on the screen")
         XCTAssertFalse(old.facts.ready(for: .app))
 
         try stage()
@@ -544,6 +548,90 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(new.engine === old.engine)
         await until("the new screen says it is ready") { new.facts.ready }
         await until("one listener") { watches().count == 1 }
+    }
+
+    /// A card on the real My health, opened and closed as VoiceOver does; then a cover that takes the whole screen.
+    func testAnOpenCardHoldsTheAppsOwnChange_US25_AC92() async throws {
+        let old = try await parts()
+        await XCTAssertSaved(await old.store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
+        let launch = await launch(old)
+        let window = try await screen(launch, CountingSDK())
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(old.facts.ready(for: .pull))
+        XCTAssertFalse(old.facts.ready(for: .app), "it came on screen a moment ago")
+        old.open.seen(at: .now - .seconds(60))
+        await until("ready for the app's own change") { old.facts.ready(for: .app) }
+
+        // Tall enough to draw every card at the list's top.
+        window.frame.size.height = 3000
+        try Automation.on(self)
+        var found: NSObject?
+        for _ in 0..<20 where found == nil {
+            try await Task.sleep(for: .milliseconds(250))
+            found = Automation.find(value: "Collapsed", in: window)
+        }
+        let card = try XCTUnwrap(found, "a card")
+        XCTAssertTrue(card.accessibilityActivate())
+        await until("open") { old.facts.cardOpen }
+        XCTAssertFalse(old.facts.ready(for: .app))
+        XCTAssertTrue(old.facts.ready(for: .pull))
+        XCTAssertEqual(card.accessibilityValue, "Expanded")
+        XCTAssertTrue(card.accessibilityActivate())
+        await until("closed") { old.facts.ready(for: .app) }
+
+        let cover = UIViewController()
+        cover.modalPresentationStyle = .fullScreen
+        window.rootViewController?.present(cover, animated: false)
+        await until("covered") { !old.facts.ready }
+        try await Task.sleep(for: .milliseconds(300))
+        window.rootViewController?.dismiss(animated: false)
+        await until("ready after a full-screen cover") { old.facts.ready }
+        XCTAssertFalse(old.facts.ready(for: .app), "My health came back a moment ago")
+        old.open.seen(at: .now - .seconds(60))
+        await until("the top again") { old.facts.ready(for: .app) }
+    }
+
+    func testAFingerOnTheScreenIsNotStill_US25_AC92() {
+        let open = OpenWork()
+        XCTAssertEqual(open.untouched, .zero, "not on screen yet")
+        open.seen(at: .now - .seconds(20))
+        XCTAssertGreaterThanOrEqual(open.untouched, .seconds(20))
+
+        let watch = TouchWatch(held: { open.held() }, lifted: { open.seen(at: .now - .seconds(20)) })
+        let (one, two) = (UITouch(), UITouch())
+        for end in [watch.touchesEnded, watch.touchesCancelled] {
+            watch.touchesBegan([one], with: UIEvent())
+            watch.touchesBegan([two], with: UIEvent())
+            XCTAssertEqual(open.untouched, .zero)
+            open.touched(at: .now - .seconds(20))
+            XCTAssertEqual(open.untouched, .zero, "a VoiceOver step lifts no finger")
+            end([one], UIEvent())
+            XCTAssertEqual(open.untouched, .zero, "one finger still down")
+            end([two], UIEvent())
+            XCTAssertGreaterThanOrEqual(open.untouched, .seconds(20))
+        }
+        watch.touchesBegan([one], with: UIEvent())
+        watch.reset()
+        XCTAssertGreaterThanOrEqual(open.untouched, .seconds(20), "a lift never heard")
+        open.held()
+        open.seen(at: .now - .seconds(20))
+        XCTAssertGreaterThanOrEqual(open.untouched, .seconds(20), "nor does one from before a return")
+    }
+
+    func testNobodyAsksWhileTheAppIsAway_US25_AC92() async throws {
+        let old = try await parts()
+        let launch = await launch(old)
+        try stage()
+        old.open.atTop = { false }
+        launch.ask(.checked(staged: true))
+        launch.left()
+        old.open.atTop = { true }
+        try await Task.sleep(for: .milliseconds(2_500))
+        XCTAssertEqual([launch.changes, launch.putBacks], [0, 0])
+        XCTAssertEqual(launch.request, .waiting(pulled: nil))
+        launch.returned()
+        await until("asked again") { launch.changes == 1 }
     }
 
     func testACardHoldsOnlyWhileItIsOpen_US25_AC92() {
@@ -576,6 +664,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
             ?? UIHostingController(rootView: AnyView(root))
         window.makeKeyAndVisible()
         await until("ready, as the screen says") { parts.facts.ready }
+        if phase == nil { launch.returned() }
         return window
     }
 
@@ -702,6 +791,34 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(launch.request, .none)
     }
 
+    func testOnlyANewReleaseOrAReturnAsksAgainAfterAChangeIsGivenUp_US25_AC92() async throws {
+        let (gate, clock) = (StubHTTP.Gate(), TestClock())
+        let (updater, version) = try released(behind: gate, checked: 0, clock: clock)
+        gate.open()
+        let old = try await parts(updater: updater)
+        try stage(daysAfter: 1)
+        let launch = await launch(old)
+        launch.ask(.gaveUp)
+        old.open.atTop = { false }
+        await launch.stayCurrent(old, in: .active) { _ in throw CancellationError() }
+        XCTAssertEqual(launch.request, .gaveUp, "no new release: the same engine is not tried again")
+
+        launch.left()
+        launch.returned()
+        await launch.stayCurrent(old, in: .active) { _ in throw CancellationError() }
+        XCTAssertEqual(launch.request, .waiting(pulled: nil), "back from Control Centre, before a check is due")
+
+        launch.ask(.gaveUp)
+        clock.now += 300
+        await launch.stayCurrent(old, in: .active) { _ in throw CancellationError() }
+        XCTAssertEqual(engines.stagedVersions().max(), version)
+        XCTAssertEqual(launch.request, .waiting(pulled: nil), "a fix was published")
+        old.open.atTop = { true }
+        await until("the fix runs") { launch.changes == 1 }
+        let landed = await landed(launch)
+        XCTAssertEqual(landed?.version, version)
+    }
+
     func testAnAppThatIsNotInFrontNeverChecks_US25_AC93() async throws {
         let (gate, clock) = (StubHTTP.Gate(), TestClock())
         let (updater, _) = try released(behind: gate, checked: 86_400, clock: clock)
@@ -747,6 +864,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let window = try await screen(launch, CountingSDK(), phase: .active)
         defer { window.isHidden = true }
         await until("a check") { !clock.requests.isEmpty }
+        old.open.seen(at: .now - .seconds(60))
         gate.open()
         await until("the new engine draws") { launch.changes == 1 }
         let landed = await landed(launch)

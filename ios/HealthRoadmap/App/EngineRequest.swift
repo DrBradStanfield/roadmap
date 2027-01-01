@@ -12,10 +12,10 @@ enum EngineRequest: Equatable {
         case pulled(until: ContinuousClock.Instant)
         /// Back after five minutes or more.
         case returned
-        /// Back sooner.
+        /// Back sooner, from another app or from under Control Centre.
         case cameBack
-        /// A check nobody asked for.
-        case checked
+        /// A check nobody asked for. `staged`: it brought an engine the phone did not have.
+        case checked(staged: Bool)
         /// No newer engine, or its change began.
         case settled
         case gaveUp
@@ -25,7 +25,7 @@ enum EngineRequest: Equatable {
         switch (request, event) {
         case (.waiting(let end?), .pulled(let until)): .waiting(pulled: max(end, until))
         case (_, .pulled(let until)): .waiting(pulled: until)
-        case (.none, .returned), (.none, .checked), (.gaveUp, .returned): .waiting(pulled: nil)
+        case (.none, .returned), (.none, .checked), (.gaveUp, .returned), (.gaveUp, .checked(staged: true)): .waiting(pulled: nil)
         case (.gaveUp, .cameBack), (.waiting, .settled): .none
         case (_, .gaveUp): .gaveUp
         case (.waiting, .returned), (.waiting, .checked), (.waiting, .cameBack), (.gaveUp, .checked), (.gaveUp, .settled), (.none, .cameBack), (.none, .settled): request

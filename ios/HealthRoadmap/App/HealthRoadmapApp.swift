@@ -128,7 +128,7 @@ final class Launch {
     /// The app came to the foreground: after a failed build, build again.
     func foreground() { send(.foreground) }
 
-    func left(at now: Date = .now) { leftAt = now }
+    func left(at now: Date = .now) { leftAt = leftAt ?? now }
 
     /// Back on screen. After five minutes away the person is not in the middle of something, so a newer engine may run.
     func returned(at now: Date = .now) {
@@ -161,26 +161,27 @@ final class Launch {
             let interval = EngineRelease.checkInterval(minutes: await parts.engine.updateCheckMinutes())
             let found = await updater.checkIfDue(every: interval)
             guard !Task.isCancelled else { return }
-            switch found {
-            case .notDue, .busy: break
-            case .upToDate, .staged, .refused, .failed: if parts.mayHaveNewer { ask(.checked) }
-            }
+            let staged = if case .staged = found { true } else { false }
+            // Also when no check was due: the last one may have brought an engine just as the app left the screen.
+            if parts.mayHaveNewer { ask(.checked(staged: staged)) }
             guard (try? await wait(updater.untilDue(every: interval))) != nil else { return }
         }
     }
 
-    /// Runs the newest engine on the phone at the first moment that suits who asked, tried each second.
+    /// Runs the newest engine on the phone at the first moment that suits who asked, tried each second while the app is in
+    /// front. `returned` starts the tries again.
     func ask(_ event: EngineRequest.Event) {
         request = .transition(request, event)
-        guard request.asker(at: .now) != nil, asking == nil else { return }
+        guard request.asker(at: .now) != nil, leftAt == nil, asking == nil else { return }
         asking = Task { [weak self] in
             while self?.tryNewest() == true { try? await Task.sleep(for: .seconds(1)) }
             self?.asking = nil
         }
     }
 
-    /// False once nobody asks.
+    /// False once nobody asks, or the app has left the front.
     private func tryNewest() -> Bool {
+        guard leftAt == nil else { return false }
         guard case .ready(let parts) = state, let asker = request.asker(at: .now) else {
             request = .transition(request, .settled)
             return false
@@ -201,7 +202,13 @@ final class Launch {
         old.engine.gate.freeze()
         send(.relaunch)
         let hold = BackgroundTask(name: "Change the engine")
-        let task = Task { () throws -> AppParts in await old.relaunched(inFront: inFront) ?? old }
+        var left = false
+        let task = Task { () throws -> AppParts in
+            await old.relaunched(inFront: {
+                left = !self.inFront()
+                return !left
+            }) ?? old
+        }
         building = task
         Task {
             defer { hold.end() }
@@ -210,7 +217,7 @@ final class Launch {
             guard parts.engine === old.engine else { return changes += 1 }
             putBacks += 1
             // An engine that was to blame is marked bad, so it is not the newer one any more.
-            if updater.newer(than: old.version) != nil { request = .transition(request, .gaveUp) }
+            if updater.newer(than: old.version) != nil { ask(left ? .checked(staged: false) : .gaveUp) }
         }
         return true
     }
@@ -276,6 +283,7 @@ enum LaunchState<Parts> {
 private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
     switch phase {
     case .active:
+        parts.open.seen()
         launch.returned()
         Task {
             await parts.sync.foreground()
@@ -291,7 +299,7 @@ private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
             task.end()
         }
     default:
-        break
+        launch.left()
     }
 }
 

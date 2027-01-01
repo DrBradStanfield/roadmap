@@ -22,15 +22,15 @@ struct RelaunchFacts {
     var erase: DataEraser.Phase
     var inboxDone: Bool
     var days: AppleHealthDays.Phase
-    /// Nil when the screen has not been touched since it was made.
-    var sinceTouch: Duration?
+    /// Since the last touch, or since the screen came up with none.
+    var untouched: Duration
     var atTop: Bool
     var cardOpen: Bool
 
     func ready(for asker: EngineAsker) -> Bool {
         switch asker {
         case .pull: ready
-        case .app: ready && atTop && !cardOpen && sinceTouch.map { $0 >= Self.rest } ?? true
+        case .app: ready && atTop && !cardOpen && untouched >= Self.rest
         }
     }
 
@@ -52,7 +52,7 @@ extension AppParts {
         RelaunchFacts(idle: engine.gate.idle, proven: engine.trial?.confirmed ?? true, recordReads: store.hold == .readable,
                       onMyHealth: open.onList && open.quiet(), chatDone: open.chatDone(), unitSwitches: store.unitSwitches,
                       connection: sync.connection, erase: eraser.phase, inboxDone: inbox.review == nil && !inbox.busy, days: days.phase,
-                      sinceTouch: open.touchedAt.map { .now - $0 }, atTop: open.atTop(), cardOpen: open.cardOpen)
+                      untouched: open.untouched, atTop: open.atTop(), cardOpen: open.cardOpen)
     }
 
     /// A download still running may be one.
