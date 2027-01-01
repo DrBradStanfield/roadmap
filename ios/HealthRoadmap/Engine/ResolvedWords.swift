@@ -19,7 +19,7 @@ struct ResolvedWords: Equatable, Sendable {
 
     static let packaged = ResolvedWords(answer: nil)
 
-    /// `resolvePhoneWords` in phone-words.ts is the same rule. It runs here because the engine's answer is what it checks.
+    /// The rule runs here, not in the engine, because the engine's answer is what it checks.
     init(answer: String?) {
         let given = answer.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any] ?? [:]
         let words = Self.table.map { group, packaged in

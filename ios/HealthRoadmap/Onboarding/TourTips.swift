@@ -164,14 +164,14 @@ extension TourTip {
 
 struct SnapshotTip: TourTip {
     static let step = TourStep.snapshot
-    static func line(_ words: ResolvedWords) -> String { words.tour.snapshot }
+    static func line(_ words: ResolvedWords) -> String { "Your numbers, grouped by topic. Tap any row for its history and what it means." }
     /// Above, so the card never covers the numbers it describes.
     static let side = Edge.top
 }
 
 struct FoundationTip: TourTip {
     static let step = TourStep.foundation
-    static func line(_ words: ResolvedWords) -> String { words.tour.foundation }
+    static func line(_ words: ResolvedWords) -> String { "Each card comes with the reason and the evidence. Tap a card to read it." }
 }
 
 struct BloodTestsTip: TourTip {

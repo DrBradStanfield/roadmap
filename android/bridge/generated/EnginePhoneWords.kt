@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class PhoneWords(
+    val common: PhoneWordsCommon? = null,
     val entry: PhoneWordsEntry? = null,
     val bloodTest: PhoneWordsBloodTest? = null,
     val welcome: PhoneWordsWelcome? = null,
@@ -49,17 +50,27 @@ data class PhoneWordsChat(
     val thinking: String? = null,
     val answering: String? = null,
     val sources: String? = null,
-    val retry: String? = null,
     val latest: String? = null,
-    val empty: String? = null,
+    val empty: String? = null
+)
+
+@Serializable
+data class PhoneWordsCommon(
     val done: String? = null,
-    val close: String? = null
+    val cancel: String? = null,
+    val save: String? = null,
+    val close: String? = null,
+    val retry: String? = null,
+    val add: String? = null,
+    val edit: String? = null,
+    val units: String? = null,
+    val notSure: String? = null,
+    val today: String? = null,
+    val yesterday: String? = null
 )
 
 @Serializable
 data class PhoneWordsEntry(
-    val save: String? = null,
-    val cancel: String? = null,
     val day: String? = null,
     val unit: String? = null,
     val printedUnit: String? = null,
@@ -76,8 +87,6 @@ data class PhoneWordsGuides(
 @Serializable
 data class PhoneWordsHistory(
     val previous: String? = null,
-    val today: String? = null,
-    val yesterday: String? = null,
     val latest: String? = null,
     val none: String? = null,
     val empty: String? = null,
@@ -91,8 +100,7 @@ data class PhoneWordsMedicine(
     val status: String? = null,
     val medicine: String? = null,
     val dose: String? = null,
-    val other: String? = null,
-    val notSure: String? = null
+    val other: String? = null
 )
 
 @Serializable
@@ -100,21 +108,17 @@ data class PhoneWordsQuestions(
     val back: String? = null,
     val progress: String? = null,
     val month: String? = null,
-    val year: String? = null,
-    val units: String? = null
+    val year: String? = null
 )
 
 @Serializable
 data class PhoneWordsScreening(
-    val add: String? = null,
     val addTest: String? = null,
-    val edit: String? = null,
     val editTest: String? = null,
     val past: String? = null,
     val latest: String? = null,
     val next: String? = null,
-    val `when`: String? = null,
-    val done: String? = null
+    val `when`: String? = null
 )
 
 @Serializable
@@ -128,8 +132,6 @@ data class PhoneWordsSupplement(
 
 @Serializable
 data class PhoneWordsTour(
-    val snapshot: String? = null,
-    val foundation: String? = null,
     val bloodTests: String? = null,
     val next: String? = null,
     val done: String? = null,

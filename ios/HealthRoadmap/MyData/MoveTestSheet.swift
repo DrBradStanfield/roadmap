@@ -50,7 +50,7 @@ struct MoveTestSheet: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(phoneWords.entry.cancel) { if model.cancel() { dismiss() } }.disabled(model.saving)
+                    Button(phoneWords.common.cancel) { if model.cancel() { dismiss() } }.disabled(model.saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Move") { move() }.disabled(!model.canMove)
