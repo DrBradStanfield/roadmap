@@ -11,6 +11,11 @@ final class OpenWork {
     @ObservationIgnored var quiet: () -> Bool = { false }
     /// Chat holds nothing typed, waiting for an answer, or still to save or undo.
     @ObservationIgnored var chatDone: () -> Bool = { true }
+    /// A pull on My health, which `Launch` answers.
+    @ObservationIgnored var refresh: () async -> Void = {}
+
+    /// The screens are gone. Their closures hold the parts, which must be freed.
+    func forget() { (quiet, chatDone, refresh) = ({ false }, { true }, {}) }
 }
 
 /// Everything that must hold in the turn an engine is frozen to be replaced (US-25 AC92).

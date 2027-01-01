@@ -14,8 +14,8 @@ enum EngineRelease {
     static let maxBundleBytes = 8 * 1024 * 1024
     /// Largest manifest or signature in bytes.
     static let maxSmallBytes = 16 * 1024
-    /// Minimum seconds between checks.
-    static let checkInterval: TimeInterval = 6 * 60 * 60
+    /// Minimum seconds between checks nobody asked for.
+    static let checkInterval: TimeInterval = 60 * 60
     /// Releases dated further ahead of the phone's clock than this are refused.
     static let clockSkew: TimeInterval = 2 * 24 * 60 * 60
 

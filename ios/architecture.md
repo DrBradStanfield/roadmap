@@ -367,7 +367,9 @@ A signature means "the key holder approved this bundle", nothing more.
   the engine's own merge says whether the phone's file holds the record on screen (`phoneHoldsJson`, an optional door the
   website's rules and an over-the-air engine keep right), so an edit crosses in the file, never in memory.
   `RootView` stays under the cover and is replaced by identity, so a relaunch given up leaves the screen as it was.
-  `EngineUpdater.alone` lets one check or choice of an engine run at a time.
+  `EngineUpdater.alone` lets one check or choice of an engine run at a time. `RootView` clears the closures it gave
+  `OpenWork` and the tour as it goes, or they would keep the old engine in memory. Measured once on the simulator, without the
+  screens, with a made-up record of 6,000 rows: 20 relaunches took 0.4 to 0.5 s each and memory did not climb.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
   events. `bridge.test.ts` (Node) and `EngineBridgeContractTests` (XCTest) fail if either
@@ -479,15 +481,15 @@ A signature means "the key holder approved this bundle", nothing more.
 - **The bundled engine has a version** (`health-engine.json`, beside the bundle): the
   source commit's UTC minute, not the build time, so a release built later from the same
   source is newer, and an App Store update whose engine is newer deletes older downloads.
-- **The check** (`EngineUpdater`): on coming on screen, launch included, at most once in 6
-  hours. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
+- **The check** (`EngineUpdater`): on coming on screen, launch included, and every 10 minutes in front, at most once an
+  hour; a pull on My health checks at once (US-25 AC93). A check with no answer leaves the hour unused. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
   plain User-Agent, no redirects, 15 s timeouts, no health data, no device id. Only a
   verified manifest leads to the third GET, the bundle, read up to its declared size (8 MiB
   cap) and refused unless its SHA-256 matches. It is staged in `Application
   Support/Engine` (left out of backups, as the record is) with its manifest and signature.
   Failures are silent and keep the current engine. The GETs, the signature and hash checks
   and the staging run off the main actor (US-25 AC21); both of the check's read-modify-writes
-  of the state (stamping `lastCheck`, then recording the release) run on the main actor with
+  of the state (recording the release, then stamping `lastCheck`) run on the main actor with
   no suspension inside, as `EngineTrial.confirm()` does, so the two are serialized and neither
   overwrites the other (review R1). The last write re-reads the state and changes only
   `highWater`, `floor` and `lastCheck`, so a trial confirmed during a download is kept (review R4).
@@ -1988,6 +1990,8 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
   US-82 adds "Inbox turned on", "Inbox file read" (once a check, however many files) and "Inbox results saved" (once a review; Brad 2026-12-24).
   US-04 adds "Value removed" once per confirmed removal (2026-12-26), never which test or value.
+  US-25 AC93 adds "My health refreshed by hand" on each pull and "New engine without restart" when a newer engine took over
+  with the app open (2027-01-01), never which engine.
   The engine names the step and the app maps it to a word; no count, file name or value goes with it.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent

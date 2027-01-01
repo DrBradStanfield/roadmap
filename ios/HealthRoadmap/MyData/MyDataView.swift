@@ -219,6 +219,8 @@ struct MyDataView: View {
             .padding(.top, 8)
         }
         .listStyle(.plain)
+        // iOS cancels this task when the list goes, so the work must not be the task's own.
+        .refreshable { await Task { await open?.refresh() }.value }
         .listSectionSpacing(0)
         .environment(\.defaultMinListRowHeight, 0)
         .scrollContentBackground(.hidden)

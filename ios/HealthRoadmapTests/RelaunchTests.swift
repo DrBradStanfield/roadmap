@@ -41,7 +41,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
     private func marker(_ name: String) -> URL { folder.appending(path: name) }
     private func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: marker(name).path(percentEncoded: false)) }
 
-    private func parts(connected: Bool = false) async throws -> AppParts {
+    private func parts(connected: Bool = false, updater: EngineUpdater? = nil) async throws -> AppParts {
         if connected { try Data("dropbox".utf8).write(to: marker("sync-provider")) }
         let boot = EngineBoot(folder: engines, bundled: fixture.bundled, keys: fixture.keys, appBuild: 5, session: StubHTTP.session(), foreground: true)
         let files = LaunchFiles(boot: boot, record: folder, deviceId: "ios-test")
@@ -50,7 +50,7 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let outside = AppParts.Outside(oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()), center: center, sender: LabReadSender(),
                                        reminderTaps: ReminderTaps(), health: health, deliveries: deliveries,
                                        healthMemory: HealthSyncMemory(defaults: UserDefaults(suiteName: suite)!))
-        let parts = AppParts(engine: choice.engine, version: choice.version, store: store, files: files, outside: outside)
+        let parts = AppParts(engine: choice.engine, version: choice.version, store: store, files: files, outside: outside, updater: updater)
         onScreen(parts)
         return parts
     }
@@ -365,20 +365,11 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
 
     /// The app's own screen over these parts: its views, not the test, say when nothing is in progress.
     func testMyHealthIsCoveredThenDrawnAgain_US25_AC92() async throws {
-        let keys = ["welcomed", "onboarded"]
-        let before = keys.map { UserDefaults.app.object(forKey: $0) }
-        keys.forEach { UserDefaults.app.set(true, forKey: $0) }
-        defer { for (key, value) in zip(keys, before) { UserDefaults.app.set(value, forKey: key) } }
         let old = try await parts()
-        (old.open.onList, old.open.quiet) = (false, { false })
         await XCTAssertSaved(await old.store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
         let launch = await launch(old)
-        let analytics = Analytics(sdk: CountingSDK(), projectId: nil)
-        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
-        window.rootViewController = UIHostingController(rootView: LaunchScreen(launch: launch, analytics: analytics))
-        window.makeKeyAndVisible()
+        let window = try await screen(launch, CountingSDK())
         defer { window.isHidden = true }
-        await until("ready, as the screen says") { old.facts.ready }
 
         let sheet = UIViewController()
         window.rootViewController?.present(sheet, animated: false)
@@ -395,6 +386,84 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         await until("the new screen says it is ready") { new.facts.ready }
     }
 
+    /// The app's screen, once it says nothing is in progress.
+    private func screen(_ launch: Launch, _ sdk: CountingSDK) async throws -> UIWindow {
+        for key in ["welcomed", "onboarded"] {
+            let before = UserDefaults.app.object(forKey: key)
+            UserDefaults.app.set(true, forKey: key)
+            addTeardownBlock { UserDefaults.app.set(before, forKey: key) }
+        }
+        guard case .ready(let parts) = launch.state else { throw CancellationError() }
+        (parts.open.onList, parts.open.quiet) = (false, { false })
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        let analytics = Analytics(sdk: sdk, projectId: "p", testing: false)
+        window.rootViewController = UIHostingController(rootView: LaunchScreen(launch: launch, analytics: analytics))
+        window.makeKeyAndVisible()
+        await until("ready, as the screen says") { parts.facts.ready }
+        return window
+    }
+
+    // MARK: The pull
+
+    /// An updater whose release, two days newer, waits behind `hold`. It checked a minute ago.
+    private func released(behind hold: StubHTTP.Gate) throws -> (EngineUpdater, version: Int) {
+        let release = fixture.staged(daysAfterBundled: 2)
+        let now = ManifestCheck.versionDate(release.version)!.addingTimeInterval(3600)
+        var state = EngineFolder.State()
+        state.lastCheck = now - 60
+        try engines.write(state)
+        let fake = dropbox!
+        StubHTTP.handler = { request in
+            guard request.url.host() == EngineRelease.baseURL.host() else { return fake.answer(request) }
+            return switch request.url.lastPathComponent {
+            case "manifest.json": .init(body: release.manifest, gate: hold)
+            case "manifest.sig": .init(body: release.signature)
+            default: .init(body: release.bundle)
+            }
+        }
+        return (EngineUpdater(folder: engines, bundled: fixture.bundled.facts, session: StubHTTP.session(configuration: EngineHTTP.configuration()),
+                              keys: fixture.keys, appBuild: 5, now: { now }), release.version)
+    }
+
+    func testAPullReadsTheCloudAndAppleHealthThenDrawsTheNewestEngine_US25_AC93() async throws {
+        HealthSyncMemory(defaults: UserDefaults(suiteName: suite)!).connected = true
+        dropbox.put(try record(days: ["2026-10-01"], device: "web"))
+        let hold = StubHTTP.Gate()
+        let (updater, version) = try released(behind: hold)
+        let old = try await parts(connected: true, updater: updater)
+        let (launch, sdk) = (await launch(old), CountingSDK())
+        let window = try await screen(launch, sdk)
+        defer { window.isHidden = true }
+
+        dropbox.put(try record(days: ["2026-10-01", "2026-10-02"], device: "web"))
+        health.pending[.weight] = [HealthSample(id: UUID(), metric: "weight", value: 79, at: try! Date("2026-10-05T08:00:00Z", strategy: .iso8601))]
+        await old.open.refresh()
+        await drawn(old.store) { self.activeDays(old.store.recordJSON) == ["2026-10-01", "2026-10-02", "2026-10-05"] }
+        XCTAssertFalse(launch.state.relaunching, "the pull never waits for a download")
+        XCTAssertEqual(launch.changes, 0)
+
+        hold.open()
+        await until("the new engine draws") { launch.changes == 1 }
+        let landed = await landed(launch)
+        XCTAssertEqual(landed?.version, version)
+        XCTAssertEqual(landed.map { activeDays($0.store.recordJSON) }, ["2026-10-01", "2026-10-02", "2026-10-05"])
+        await until("both are counted") { sdk.events.contains("New engine without restart") }
+        XCTAssertEqual(sdk.events.filter { $0 != "Record plan shown" }, ["My health refreshed by hand", "New engine without restart"])
+    }
+
+    func testAPullWithNoNewerEngineKeepsTheScreen_US25_AC93() async throws {
+        let old = try await parts()
+        let (launch, sdk) = (await launch(old), CountingSDK())
+        let window = try await screen(launch, sdk)
+        defer { window.isHidden = true }
+        await old.open.refresh()
+        try await Task.sleep(for: .milliseconds(1500))
+        guard case .ready(let same) = launch.state else { return XCTFail("rebuilt") }
+        XCTAssertTrue(same.engine === old.engine)
+        XCTAssertEqual([launch.changes, launch.putBacks], [0, 0])
+        XCTAssertFalse(sdk.events.contains("New engine without restart"))
+    }
+
     // A phone keeps one engine in memory however many it changes to.
     func testTheOldPartsAreFreed_US25_AC92() async throws {
         weak var engine: HealthEngine?
@@ -404,6 +473,9 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         (engine, store, sync) = (first?.engine, first?.store, first?.sync)
         let launch = Launch(deliveries: deliveries, inFront: { true }) { defer { first = nil }; return first! }
         await until("built") { if case .ready = launch.state { true } else { false } }
+        // On screen: the views' own closures must not hold the old parts.
+        let window = try await screen(launch, CountingSDK())
+        defer { window.isHidden = true }
         try stage()
         XCTAssertTrue(launch.relaunch())
         await until("relaunched") { !launch.state.relaunching }

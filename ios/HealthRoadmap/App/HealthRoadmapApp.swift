@@ -31,6 +31,16 @@ struct LaunchScreen: View {
                 .task { await parts.sync.start() }
                 // Initial: the app may have come on screen while its parts were built.
                 .onChange(of: scenePhase, initial: true) { _, phase in follow(phase, parts, launch) }
+                .task(id: scenePhase) {
+                    // A check that got no answer is tried again well inside the hour.
+                    while scenePhase == .active, (try? await Task.sleep(for: .seconds(600))) != nil { await parts.updater?.checkIfDue() }
+                }
+                .onAppear {
+                    parts.open.refresh = {
+                        analytics.event(.myHealthPulled)
+                        await launch.refresh(parts)
+                    }
+                }
                 .onChange(of: launch.putBacks) {
                     follow(scenePhase, parts, launch)
                     Task { await parts.days.save() }
@@ -44,6 +54,7 @@ struct LaunchScreen: View {
                 // Over every control for as long as the engine refuses work, so no tap is lost unseen.
                 .accessibilityHidden(launch.state.relaunching)
                 .overlay { if launch.state.relaunching { LaunchView() } }
+                .onChange(of: launch.changes) { analytics.event(.engineChanged) }
         case .failed(let error):
             // No delete or disconnect here: both need the parts that failed to start (US-25 AC69).
             ContentUnavailableView {
@@ -75,6 +86,7 @@ final class Launch {
     @ObservationIgnored private var leftAt: Date?
     /// Relaunches given up, with the same parts open again.
     private(set) var putBacks = 0
+    private(set) var changes = 0
     private let inFront: @MainActor () -> Bool
     private let build: @MainActor () async throws -> AppParts
 
@@ -124,6 +136,19 @@ final class Launch {
         return leftAt.map { now.timeIntervalSince($0) >= 300 } ?? false
     }
 
+    /// A pull on My health: the cloud and Apple Health are read again, then the newest engine is asked for. Returns once
+    /// both are read. The engine's check and any relaunch go on alone, so the list never waits for a download.
+    func refresh(_ parts: AppParts) async {
+        Task {
+            await parts.updater?.checkIfDue(asked: true)
+            wantNewest()
+        }
+        async let cloud: Void = parts.sync.syncNow()
+        async let health: Void = parts.health.refresh()
+        async let cards: Void = parts.live.refresh(force: true)
+        _ = await (cloud, health, cards)
+    }
+
     /// Runs the newest engine on the phone as soon as nothing is in progress: tried each second for half a minute, as
     /// what a return starts takes a few seconds, then not again until the next request.
     func wantNewest(tries: Int = 30) {
@@ -152,7 +177,7 @@ final class Launch {
             defer { hold.end() }
             guard let parts = try? await task.value else { return }
             send(.built(parts))
-            if parts.engine === old.engine { putBacks += 1 }
+            if parts.engine === old.engine { putBacks += 1 } else { changes += 1 }
         }
         return true
     }
@@ -213,7 +238,7 @@ enum LaunchState<Parts> {
 }
 
 /// An app can become active during startup, so catch up on launch as well as return (US-25 AC11c). Ask iOS for background time to save before suspension.
-/// Check for engine updates at most once in 6 hours (US-25 AC18) and refresh the storefront after Settings changes (US-61).
+/// Check for engine updates at most once an hour (US-25 AC93) and refresh the storefront after Settings changes (US-61).
 @MainActor
 private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
     switch phase {

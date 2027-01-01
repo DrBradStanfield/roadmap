@@ -75,6 +75,10 @@ struct RootView: View {
                 if case .idle = offer, cover == .none, tab == .health { quiet && !tour.state.isRunning && !Self.typing(in: window) } else { false }
             }
         }
+        .onDisappear {
+            open.forget()
+            tour.forget()
+        }
         .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed); recordChanged() }) {
             CloudPromptView { send(.backUpTapped) }
                 .onAppear {

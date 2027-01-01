@@ -80,6 +80,9 @@ final class Analytics {
         case medicineListImported = "Medicine list imported", medicinesReviewed = "Medicines reviewed and saved"
         case jumpPillTapped = "Jump pill tapped", bloodTestAdded = "Blood test added"
         case valueRemoved = "Value removed"
+        case myHealthPulled = "My health refreshed by hand"
+        // A newer engine took over with the app open. Never which.
+        case engineChanged = "New engine without restart"
         // Once per pick. Save all means two or more files.
         case labSaveAll = "Lab save all", labSaveOne = "Lab save one"
         case labReviewShowAll = "Lab review show all", labReviewNotSavedOpened = "Lab review not saved opened", labReviewUntick = "Lab review untick"
