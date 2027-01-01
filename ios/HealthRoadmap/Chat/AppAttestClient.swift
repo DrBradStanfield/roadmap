@@ -17,7 +17,7 @@ actor AppAttestClient {
 
         var errorDescription: String? {
             switch self {
-            case .notSupported: "Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot."
+            case .notSupported: "Chat and lab upload need a device that can prove the app is genuine. This device cannot."
             case .device(let stage, let code): "This iPhone could not prove the app is genuine, so nothing was sent. Please try again. (App Attest \(stage) \(code))"
             case .server(_, let message): message
             case .badResponse: "The server's answer could not be read."

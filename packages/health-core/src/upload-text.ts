@@ -175,7 +175,7 @@ export const PHONE_FAIL_TEXT = {
   // A 422 means the reader declined the file or stopped short.
   declined: 'The AI could not read this file.',
   noAnswer: 'The server could not answer just now. Please try again later.',
-  cannotAttest: 'Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.',
+  cannotAttest: 'Chat and lab upload need a device that can prove the app is genuine. This device cannot.',
   attestFailed: 'This iPhone could not prove the app is genuine, so nothing was sent. Please try again.',
   badAnswer: "The server's answer could not be read.",
   network: {

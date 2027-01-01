@@ -137,7 +137,7 @@ describe('failLine: each failed file\'s words', () => {
     expect(failLine({ reason: 'network' }, 'web')).toBe(FAIL_TEXT.network);
   });
   it('the iPhone\'s lines where they differ; the web\'s unchanged', () => {
-    expect(failLine({ reason: 'cannotAttest' }, 'phone')).toBe('Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.');
+    expect(failLine({ reason: 'cannotAttest' }, 'phone')).toBe('Chat and lab upload need a device that can prove the app is genuine. This device cannot.');
     expect(failLine({ reason: 'declined' }, 'phone')).toBe('The AI could not read this file.');
     expect(failLine({ reason: 'tooLong' }, 'phone')).toBe(PHONE_FAIL_TEXT.declined);
     expect(failLine({ reason: 'appRefused' }, 'phone')).toBe('The server could not answer just now. Please try again later.');
