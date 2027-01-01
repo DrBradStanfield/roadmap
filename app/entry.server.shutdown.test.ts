@@ -20,7 +20,7 @@ const ALL = ['discord', 'purge', 'reminders', 'trending', 'youtube'];
 let before: Record<Signal, NodeJS.SignalsListener[]>;
 const ours = (signal: Signal) => process.listeners(signal).filter((l) => !before[signal].includes(l as NodeJS.SignalsListener));
 // Only the server's own listeners: the test runner may have some too.
-const send = (signal: Signal) => ours(signal).forEach((l) => (l as NodeJS.SignalsListener)(signal, 0));
+const send = (signal: Signal) => ours(signal).forEach((l) => (l as NodeJS.SignalsListener)(signal));
 
 beforeEach(async () => {
   before = { SIGINT: process.listeners('SIGINT'), SIGTERM: process.listeners('SIGTERM') };

@@ -91,7 +91,7 @@ beforeEach(() => {
   }));
   Sentry.init({
     dsn: 'https://public@example.invalid/1', defaultIntegrations: false,
-    transport: () => ({ send: async (envelope) => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }),
+    transport: () => ({ send: async (envelope: unknown) => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }),
   });
 });
 

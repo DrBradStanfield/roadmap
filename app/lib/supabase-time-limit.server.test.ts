@@ -76,7 +76,7 @@ describe('US-09 AC31b: the limit', () => {
 
   it('a slow answer under the limit arrives whole, and warns of nothing later', async () => {
     let finish = () => {};
-    replies = [(res) => { stalledBody(res); finish = () => res.end('7}]'); }];
+    replies = [(res, req) => { stalledBody(res, req); finish = () => res.end('7}]'); }];
     const after = follow((await load()).supabaseAdmin!.from('t').select('id'));
     expect(await after(9_000, 1, 1)).toBe(WAITING);
     finish();
@@ -168,7 +168,7 @@ describe('US-09 AC31b: the daily jobs\' lock', () => {
     db.rows = [{ lock_name: lockName, locked_by: null, locked_at: null, lock_date: null, run_state: null }];
     let dropped = false;
     otherwise = async (res, req) => {
-      if (req.method === 'GET') return res.end(JSON.stringify(db.rows));
+      if (req.method === 'GET') { res.end(JSON.stringify(db.rows)); return; }
       const body = JSON.parse(Buffer.concat(await req.toArray()).toString());
       const drop = !dropped && body.run_state === lost;
       if (!drop || lands) {

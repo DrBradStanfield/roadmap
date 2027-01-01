@@ -65,7 +65,7 @@ async function web(body: Record<string, unknown>) {
   });
   expect((await action({ request, params: {} } as Parameters<typeof action>[0])).status).toBe(200);
   await new Promise((resolve) => setImmediate(resolve));
-  const timing = log.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).findLast((l) => l.evt === 'chat_timing');
+  const timing = log.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).filter((l) => l.evt === 'chat_timing').at(-1);
   return { row: edge.events.pop(), logged: timing?.routerSkipped };
 }
 async function youtube() {

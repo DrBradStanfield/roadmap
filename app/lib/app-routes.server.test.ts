@@ -556,7 +556,9 @@ describe('US-52 AC1b: only failing registrations spend the IP\'s attempts', () =
 
 describe('US-52 AC4f: the gate with its limit maps full of other callers', () => {
   /** Fill a map to its bound with other callers' live entries. */
-  const fill = (map: { take: (key: string, n: number) => boolean }, n = MAX_TRACKED_KEYS) => { for (let i = 0; i < n; i++) map.take(`other-${i}`, 1); };
+  const fill = <K extends string>(map: { take: (key: K, n: number) => boolean }, other: (i: number) => K, n = MAX_TRACKED_KEYS) => { for (let i = 0; i < n; i++) map.take(other(i), 1); };
+  const otherIp = (i: number) => ipBucket(`10.0.${i >> 8}.${i & 255}`);
+  const otherChallenge = (i: number) => `other-${i}`;
   const reg = (challenge: string, attestation: string, ip: string) => register(new Request(`${BASE}/api/app/v1/attest/register`, {
     method: 'POST', headers: { 'fly-client-ip': ip }, body: JSON.stringify({ keyId: device.keyId, attestation, challenge }),
   }), store);
@@ -564,20 +566,20 @@ describe('US-52 AC4f: the gate with its limit maps full of other callers', () =>
 
   it('a new IP is served though the failure map is full; an IP at its 200 stays limited while in the map', async () => {
     await registered();
-    appLimits.failures.take('198.51.100.88', 200); // at its backstop
-    fill(appLimits.failures, MAX_TRACKED_KEYS - 1);
+    appLimits.failures.take(ipBucket('198.51.100.88'), 200); // at its backstop
+    fill(appLimits.failures, otherIp, MAX_TRACKED_KEYS - 1);
     expect((await appChat(signed('/api/app/v1/chat', chatBody, { ip: '198.51.100.88' }), store)).status).toBe(429);
     expect((await appChat(signed('/api/app/v1/chat', chatBody, { ip: '198.51.100.77' }), store)).status).toBe(200);
   });
 
   it('a new IP registers though the registration map is full', async () => {
-    fill(appLimits.register);
+    fill(appLimits.register, otherIp);
     expect((await registered()).status).toBe(200);
   });
 
   it('the machine cap still refuses at its number with the failure map full', async () => {
     await registered();
-    fill(appLimits.failures);
+    fill(appLimits.failures, otherIp);
     appLimits.machine.chat.take('machine', appLimits.machine.chat.remaining('machine'));
     expect((await appChat(signed('/api/app/v1/chat', chatBody, { ip: '198.51.100.66' }), store)).status).toBe(429);
     expect(mocks.getChatCompletion).not.toHaveBeenCalled();
@@ -587,7 +589,7 @@ describe('US-52 AC4f: the gate with its limit maps full of other callers', () =>
     const spent = await fresh();
     expect((await reg(spent, 'AA==', '198.51.100.30')).status).toBe(401); // spends it
     expect((await reg(spent, device.attest(spent).toString('base64'), '198.51.100.31')).status).toBe(401); // held: refused
-    fill(appLimits.challenges); // the set reaches its bound: the oldest entry, `spent`, is forgotten
+    fill(appLimits.challenges, otherChallenge); // the set reaches its bound: the oldest entry, `spent`, is forgotten
     const challenge = await fresh();
     expect((await reg(challenge, device.attest(challenge).toString('base64'), '198.51.100.33')).status).toBe(200);
     const replay = await reg(spent, device.attest(spent).toString('base64'), '198.51.100.32');
@@ -599,7 +601,7 @@ describe('US-52 AC4f: the gate with its limit maps full of other callers', () =>
   it('a forgotten challenge used again with a key not registered takes the ordinary registration path (US-52 AC1a limit, AC16)', async () => {
     const spent = await fresh();
     expect((await reg(spent, 'AA==', '198.51.100.40')).status).toBe(401); // spends it
-    fill(appLimits.challenges); // at the bound: `spent`, the oldest entry, is forgotten
+    fill(appLimits.challenges, otherChallenge); // at the bound: `spent`, the oldest entry, is forgotten
     const again = await reg(spent, device.attest(spent).toString('base64'), '198.51.100.41');
     expect(again.status).toBe(200); // checked and registered as any new key
     expect(store.rows.has(device.keyId)).toBe(true);
