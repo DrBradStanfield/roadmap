@@ -22,6 +22,7 @@ export function kotlinFiles(): Record<string, string> {
     [`${FOLDER}/EngineSupplements.kt`]: engineContractKotlin('supplements'),
     [`${FOLDER}/EngineInbox.kt`]: engineContractKotlin('inbox'),
     [`${FOLDER}/EngineUpload.kt`]: engineContractKotlin('upload'),
+    [`${FOLDER}/EnginePhoneWords.kt`]: engineContractKotlin('phoneWords'),
     [`${FOLDER}/EngineCloudStep.kt`]: engineContractKotlin('cloudStep'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };

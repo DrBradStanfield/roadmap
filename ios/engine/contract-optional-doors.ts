@@ -22,6 +22,7 @@ import { INBOX_ANSWER } from './contract-inbox';
 import { MEDICINE_SHEET_SAVE } from './contract-medicine-sheet';
 import { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
 import { CLOUD_STEP } from './contract-cloud-step';
+import { PHONE_WORDS_ANSWER } from './contract-phone-words';
 import { PLACE_NAMES } from './place';
 
 export const OPTIONAL_DOORS = {
@@ -296,6 +297,10 @@ export const OPTIONAL_DOORS = {
   cloudStepJson: {
     kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: CLOUD_STEP,
     returns: "US-83 AC6: one step of health-core cloud-connection or cloud-leave, for an app that keeps no copy of the rules. The ask is CLOUD_STEP_ASK (contract-cloud-step.ts): connection and leave take the last answer's state (none for the first) and an event, status and press read a state, heldBack and afterClose decide a Disconnect. The app keeps the state as text, runs the effects in order and never reads the state.",
+  },
+  phoneWordsJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [], result: PHONE_WORDS_ANSWER,
+    returns: "US-25: ordinary phone labels without a record. Keep packaged wording for a missing door, group or label, blank text or changed placeholders.",
   },
   placeName: {
     kind: 'sync', envelope: true, optionalDoor: true, args: [['name', z.enum(PLACE_NAMES)]],
