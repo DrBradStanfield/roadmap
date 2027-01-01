@@ -361,5 +361,6 @@ export async function main(argv: string[], root: string, log: (s: string) => voi
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  main(process.argv.slice(2), repo).then(code => process.exit(code));
+  process.stdout.on('error', (e: NodeJS.ErrnoException) => { if (e.code !== 'EPIPE') throw e; }); // the reader closed the pipe early
+  main(process.argv.slice(2), repo).then(code => { process.exitCode = code; }); // process.exit drops text that still waits for a pipe
 }
