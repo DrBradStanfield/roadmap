@@ -2383,6 +2383,41 @@ class DropboxStoreTest {
         assertTrue(reader.allowed.isEmpty())
     }
 
+    /** US-83 AC58 */
+    @Test fun deleteEmptiesTheDailySummariesLast() = runBlocking {
+        val path = "/apple-health.json"
+        fun days() = Json.parseToJsonElement(remote.files.getValue(path).bytes.decodeToString()).jsonObject.getValue("days").jsonObject
+        for (reached in listOf(true, false)) {
+            val optIn = buildJsonObject {
+                put("status", "active"); put("token", "test-token-good"); put("email", "person@example.com")
+                put("provider", "dropbox"); put("updatedAt", "2026-09-01T00:00:00.000Z"); put("deviceId", "other")
+            }
+            val record = JsonObject(Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to optIn))
+            remote.files.clear()
+            remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", record.toString().encodeToByteArray())
+            remote.files[path] = FakeDropbox.Kept("seed", """{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},"sharing":{"on":true,"generation":1,"floor":0,"writer":"iphone","from":null},"days":{"2026-10-20":{"steps":100,"g":1,"w":"iphone","n":1,"at":"2026-10-20T00:00:00Z"}}}""".encodeToByteArray())
+            val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+            remote.before = {
+                when {
+                    "/reminders-v2/" in it.url -> said(200).also { order += "email" }
+                    it.headers.values.any { value -> path in value } -> {
+                        order += if (phones.last().box.file.counted()?.epoch == 1L) "days after the phone" else "days before the phone"
+                        if (reached) null else HttpReply.Unreached(-1009)
+                    }
+                    else -> null
+                }
+            }
+            val phone = Phone().apply { connect() }
+            val words = phone.delete()
+            assertEquals(listOf("email", "days after the phone"), order.distinct())
+            assertEquals(reached, days().isEmpty())
+            assertEquals(words, !reached, "may not have been deleted" in words)
+            assertTrue(words, words.startsWith("done/true/erased"))
+            assertEquals(1L, OnFile(remote.record!!).epoch)
+            phone.host.close()
+        }
+    }
+
     /** US-83 AC6, US-25 AC16c */
     @Test fun deleteStopsTheEmailRemindersOrSaysHowTo() = runBlocking {
         fun row(token: String) = buildJsonObject {
