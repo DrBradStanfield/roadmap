@@ -291,6 +291,7 @@ class RecordStore internal constructor(
 
     private suspend fun replaceHost(boot: EngineBoot, old: Running, before: OpenRecord, id: String, job: Job) {
         val ports = cloud?.ports ?: EnginePorts()
+        val wanted = attempt { boot.newer(old.version) }
         val next = if (job.isActive) runCatching { downloaded(id, ports, boot, old.version) }.getOrNull() else null
         send(SaveBegan)
         val drawn = next?.second
@@ -299,11 +300,10 @@ class RecordStore internal constructor(
             engine.replace(running.host)
             send(Landed(drawn))
         } else {
-            if (job.isActive) attempt { boot.newer(old.version) }?.let { refused = it }
-            next?.first?.let {
-                it.defer()
-                it.host.discard()
-            }
+            if (job.isActive && wanted != null) refused = wanted
+            next?.first?.host?.discard()
+            // Only an engine that could not open is bad. A swap cut short by storage or by leaving is not that.
+            attempt { boot.defer() }
             val back = runCatching { old.reopen() }.getOrNull()
             if (back == null) send(DID_NOT_LOAD) else {
                 running = Running(back, old.version, old.reopen)
