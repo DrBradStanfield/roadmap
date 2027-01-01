@@ -164,9 +164,10 @@ class RecordStore internal constructor(
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
     private val cloud = providers?.let {
-        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, inboxReader?.invoke(this))
+        val reader = if (inboxEnabled) inboxReader?.invoke(this) else null
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, reader)
     }
-    internal val inbox = cloud?.takeIf { inboxEnabled && it.inbox != null }?.let { Inbox(this, scope, it, file.inbox) }
+    internal val inbox = cloud?.takeIf { it.inbox != null }?.let { Inbox(this, scope, it, file.inbox) }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
@@ -209,7 +210,7 @@ class RecordStore internal constructor(
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
         if (question != null) {
             cloud?.inbox?.send(InboxEvent.End)
-            inbox?.reset()
+            inbox?.interrupt()
         }
         return turn {
             val result = attempt {
@@ -375,17 +376,28 @@ class RecordStore internal constructor(
     }
 
     internal suspend fun withdrawUpload(write: () -> Unit): Boolean {
-        inbox?.stopSharing()
-        if (inbox != null && withContext(Dispatchers.IO) { runCatching { file.inbox.oweOff() }.isFailure }) return false
-        return turn {
-            val stopped = runCatching(write).isSuccess
-            inbox?.run("off")
-            stopped
-        }
+        suspend fun withdraw() = turn { runCatching(write).isSuccess }
+        val active = inbox ?: return withdraw()
+        val result = CompletableDeferred<Boolean>()
+        active.off {
+            if (runCatching { file.inbox.oweOff() }.isFailure) false
+            else {
+                result.complete(withdraw())
+                true
+            }
+        }.invokeOnCompletion { result.complete(false) }
+        return result.await()
     }
 
     internal suspend fun saveUpload(
         seen: Seen, state: String, at: Long = eraser.generation.value, originals: Map<String, UploadFile> = emptyMap(),
+    ): Pair<SaveResult, UploadSaveOutcome?> {
+        suspend fun write() = writeUpload(seen, state, at, originals)
+        return inbox?.save { write() } ?: write()
+    }
+
+    private suspend fun writeUpload(
+        seen: Seen, state: String, at: Long, originals: Map<String, UploadFile>,
     ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = change(onThrow = SaveResult.NotConfirmed) { record ->

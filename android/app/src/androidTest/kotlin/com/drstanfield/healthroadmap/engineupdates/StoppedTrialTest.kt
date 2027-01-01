@@ -352,6 +352,18 @@ class StoppedTrialTest {
         }
     }
 
+    /** US-83 AC44 */
+    private suspend fun swapWaitsForInbox(record: RecordStore, boot: EngineBoot, loop: UpdateLoop) {
+        val before = checkNotNull(record.open)
+        val inbox = checkNotNull(record.inbox)
+        val owner = Any()
+        assertTrue(inbox.claim(owner))
+        record.swap(boot.foreground(), loop, Job()) { true }
+        assertSame(before, record.open)
+        assertEquals(Update.Requested, loop.state.value)
+        inbox.release(owner)
+    }
+
     @Test fun connectionAndEraseFollowTheSwapAndALinkBlocksTheNextPull() = runBlocking<Unit> {
         stage()
         val file = RecordFile(place.folder)
@@ -362,7 +374,7 @@ class StoppedTrialTest {
         val boot = EngineBoot(context, Event.Background, store, facts, pins)
         val loop = UpdateLoop { error("no network") }
         val record = RecordStore(file, box.providers, null, null, { boot }, loop,
-            inboxReader = { InboxReader { _, _, _, _ -> error("read") } },
+            inboxEnabled = true, inboxReader = { InboxReader { _, _, _, _ -> error("read") } },
         ) { EngineHost.open(context.assets, it) }
         withTimeout(60000) {
             record.state.first { it is StoreState.Ready }
@@ -370,6 +382,7 @@ class StoppedTrialTest {
             val before = checkNotNull(record.open)
             loop.send(Update.Action.Pull)
             loop.send(Update.Action.Found)
+            swapWaitsForInbox(record, boot, loop)
             record.swap(boot.foreground(), loop, Job()) { true }
             val swapped = checkNotNull(record.open)
             assertNotSame(before, swapped)

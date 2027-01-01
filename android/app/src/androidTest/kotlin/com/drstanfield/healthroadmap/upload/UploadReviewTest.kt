@@ -71,6 +71,20 @@ class UploadReviewTest {
     }
 
     /** US-83 AC43–44 */
+    /** US-83 AC43 */
+    @Test fun settingsWaitsForAgree() = withDropbox {
+        settingsCard { entry, card ->
+            stage.activityRule.scenario.onActivity { activity ->
+                activity.setContent { InboxSheets(entry, entry.door == Door.Outside, true) }
+            }
+            stage.waitUntil(10_000) { entry.door == Door.Question }
+            stage.onNodeWithText(card.accept).performScrollTo().performClick()
+            stage.waitForIdle()
+            stage.onNodeWithText(card.title).assertDoesNotExist()
+            assertEquals(Door.Outside, entry.door)
+        }
+    }
+
     @Test fun inboxAgree() = answerInbox(true)
     @Test fun inboxNotNow() = answerInbox(false)
 
@@ -86,6 +100,30 @@ class UploadReviewTest {
             stage.onNodeWithText(card.title).assertExists()
             for (line in card.paragraphs) stage.onNodeWithText(line).assertExists()
             stage.onNodeWithText(if (agree) card.accept else card.cancel).performScrollTo().performClick()
+        }
+    }
+
+    /** US-83 AC43 */
+    @Test fun anotherSheetClosesThePreparedReview() = withDropbox {
+        preparedReview { entry, decline ->
+            stage.activityRule.scenario.onActivity { activity ->
+                activity.setContent { InboxSheets(entry, false, false) }
+            }
+            stage.onNodeWithText(decline).assertDoesNotExist()
+        }
+    }
+
+    @Test fun failedReviewUsesSharedWords() = withDropbox {
+        preparedReview { entry, decline ->
+            stage.activityRule.scenario.onActivity { activity ->
+                activity.setContent { InboxSheets(entry, true, false) }
+            }
+            find(decline).assertExists()
+            checkNotNull(entry.inbox?.review).door.runner.close()
+            val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("words").jsonObject
+            val failure = words.getValue("TryAgainLater").jsonPrimitive.content
+            stage.waitUntil(10_000) { stage.onAllNodesWithText(failure).fetchSemanticsNodes().isNotEmpty() }
+            stage.onNodeWithText(entry.word("close")).performClick()
         }
     }
 

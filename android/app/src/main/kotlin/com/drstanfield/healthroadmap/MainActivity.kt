@@ -331,19 +331,21 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
             ) { model.send(HealthEvent.Back) }
             model.uploads?.let { UploadSheet(it) }
-            model.inboxEntry?.let {
-                val settings = state.pages.lastOrNull() == Page.AboutYou
-                val ready = clear && quietForPrompts(emptyList(), model.sheet, tour, values.state, aboutYou.state) &&
-                    model.export.state == Export.Idle && it.door == Door.Outside
-                InboxSheets(it, state is HealthState.Shown && (quiet || settings && ready), settings)
-            }
         }
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
     SyncHost(model, firstRun.state) {
-        if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
-            ChatTabs(model.chat, model.consent, kept, health)
-        } else health(kept)
+        val tabs = BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle
+        if (tabs) ChatTabs(model.chat, model.consent, kept, health) else health(kept)
+        model.inboxEntry?.let {
+            val home = !tabs || model.chat.state.collectAsState().value.place == ChatPlace.Health
+            val settings = state.pages.lastOrNull() == Page.AboutYou
+            val ready = clear && quietForPrompts(emptyList(), model.sheet, tour, values.state, aboutYou.state) &&
+                model.export.state == Export.Idle
+            CompositionLocalProvider(LocalSaveableStateRegistry provides kept) {
+                InboxSheets(it, home && state is HealthState.Shown && (quiet || settings && ready), settings)
+            }
+        }
     }
 }
 

@@ -47,6 +47,7 @@ internal class ChatLine(
             }
         }
 
+    val tryAgainLater get() = GateReason.TryAgainLater.words(table)
     val uploadConsent get() = table.uploadConsent
     fun labsAgreed() = files.labsAgreed()
     fun agreeLabs() = files.agreeLabs()
