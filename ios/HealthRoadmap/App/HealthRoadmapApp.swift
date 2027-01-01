@@ -31,10 +31,7 @@ struct LaunchScreen: View {
                 .task { await parts.sync.start() }
                 // Initial: the app may have come on screen while its parts were built.
                 .onChange(of: scenePhase, initial: true) { _, phase in follow(phase, parts, launch) }
-                .task(id: scenePhase) {
-                    // A check that got no answer is tried again well inside the hour.
-                    while scenePhase == .active, (try? await Task.sleep(for: .seconds(600))) != nil { await parts.updater?.checkIfDue() }
-                }
+                .task(id: scenePhase) { await launch.stayCurrent(parts, in: scenePhase) }
                 .onAppear {
                     parts.open.refresh = {
                         analytics.event(.myHealthPulled)
@@ -142,19 +139,32 @@ final class Launch {
     /// A pull on My health: the cloud and Apple Health are read again, then the newest engine is asked for. Returns once
     /// both are read. The engine's check and any relaunch go on alone, so the list never waits for a download.
     func refresh(_ parts: AppParts, within limit: Duration = .seconds(30)) async {
-        Task { await check(parts, asked: true, thenRun: true, within: limit) }
+        // The limit runs from the pull: the screen is never covered long after it, so an engine that arrives later waits.
+        let end = ContinuousClock.now + limit
+        Task {
+            await parts.updater?.checkIfDue(asked: true)
+            wantNewest(until: end)
+        }
         async let cloud: Void = parts.sync.syncNow()
         async let health: Void = parts.health.refresh()
         async let cards: Void = parts.live.refresh(force: true)
         _ = await (cloud, health, cards)
     }
 
-    /// The engine's check, then the newest engine if asked. `limit` runs from now: the screen is never covered long after
-    /// the person asked or came back, so an engine that arrives later waits for the next request.
-    func check(_ parts: AppParts, asked: Bool, thenRun: Bool, within limit: Duration = .seconds(30)) async {
-        let end = ContinuousClock.now + limit
-        await parts.updater?.checkIfDue(asked: asked)
-        if thenRun { wantNewest(until: end) }
+    /// The checks nobody asks for (US-25 AC93): now if one is due, then each time one falls due, for as long as the app
+    /// stays in front. The view's task ends it when the phase changes. Every check asks for the newest engine, so one that
+    /// found no quiet moment is asked for again at the next.
+    func stayCurrent(_ parts: AppParts, in phase: ScenePhase, within limit: Duration = .seconds(30),
+                     wait: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
+        guard phase == .active, let updater = parts.updater else { return }
+        while !Task.isCancelled {
+            let interval = EngineRelease.checkInterval(minutes: await parts.engine.updateCheckMinutes())
+            switch await updater.checkIfDue(every: interval) {
+            case .notDue, .busy: break
+            case .upToDate, .staged, .refused, .failed: wantNewest(until: .now + limit)
+            }
+            guard (try? await wait(updater.untilDue(every: interval))) != nil else { return }
+        }
     }
 
     /// Runs the newest engine on the phone as soon as nothing is in progress: tried each second until `end`. A request made
@@ -168,7 +178,7 @@ final class Launch {
     private func relaunchWhenQuiet() async {
         defer { asking = nil }
         while ContinuousClock.now < askedUntil {
-            guard case .ready(let parts) = state, inFront(), parts.mayHaveNewer, !relaunch() else { return }
+            guard case .ready(let parts) = state, parts.mayHaveNewer, !relaunch() else { return }
             try? await Task.sleep(for: .seconds(1))
         }
     }
@@ -247,18 +257,17 @@ enum LaunchState<Parts> {
 }
 
 /// An app can become active during startup, so catch up on launch as well as return (US-25 AC11c). Ask iOS for background time to save before suspension.
-/// Check for engine updates at most once an hour (US-25 AC93) and refresh the storefront after Settings changes (US-61).
+/// Ask for the newest engine after a long time away (US-25 AC92) and refresh the storefront after Settings changes (US-61).
 @MainActor
 private func follow(_ phase: ScenePhase, _ parts: AppParts, _ launch: Launch) {
     switch phase {
     case .active:
-        let longAway = launch.returned()
+        if launch.returned() { launch.wantNewest(until: .now + .seconds(30)) }
         Task {
             await parts.sync.foreground()
             await parts.inbox.run(.auto)
         }
         Task { await parts.health.foreground() }
-        Task { await launch.check(parts, asked: false, thenRun: longAway) }
         Task { await parts.store.follow(storefront: await AppStoreCountry.current()) }
     case .background:
         launch.left()

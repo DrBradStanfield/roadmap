@@ -1,6 +1,6 @@
 // Keep bridge-contract.json's layout. Its bytes are the bridge id.
 import * as z from '../../packages/health-core/src/zod';
-import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
+import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, OPTIONAL_VALUES, VALUES, type Arg, type Door } from './contract';
 import { readerAnswers } from './contract-reader-answers';
 
 const answers: Partial<Record<string, z.ZodMiniType>> = readerAnswers;
@@ -88,7 +88,7 @@ export function bridgeOptionalJson(): string {
     }]);
   const optionalDoors = doors.filter(([, door]) => door.optionalDoor)
     .map(([name, door]) => [name, { args: names(door.args), ...(door.optionalArgs && { optionalArgs: names(door.optionalArgs) }), returns: door.returns }]);
-  const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields() };
+  const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields(), optionalValues: OPTIONAL_VALUES };
   return JSON.stringify(file, null, 2) + '\n';
 }
 
