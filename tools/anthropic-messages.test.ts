@@ -2,7 +2,7 @@ import { readCode } from '../tests/source-code.mjs';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { postMessages } from './anthropic-messages';
+import { postMessages, printBeforePaying } from './anthropic-messages';
 
 // Use only a fake fetch for these paid API requests.
 describe('postMessages (US-15 AC94)', () => {
@@ -59,4 +59,11 @@ describe('postMessages (US-15 AC94)', () => {
     const direct = own.filter((f) => readCode(join(__dirname, f)).includes('api.anthropic.com/v1/messages'));
     expect(direct).toEqual([]);
   });
+});
+
+it('US-64 AC62: printBeforePaying leaves no listener, so a reader that closes later still ends the tool', async () => {
+  const write = vi.spyOn(process.stdout, 'write').mockImplementation(((_: string, done: () => void) => { done(); return true; }) as typeof process.stdout.write);
+  const before = process.stdout.listenerCount('error');
+  await printBeforePaying('last line\n').finally(() => write.mockRestore());
+  expect(process.stdout.listenerCount('error')).toBe(before);
 });

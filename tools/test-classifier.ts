@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { postMessages } from './anthropic-messages';
+import { postMessages, printBeforePaying } from './anthropic-messages';
 import { positiveInt } from './search-knowledge';
 import { CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL as PRODUCTION_CLASSIFIER_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams, parseClassification, summaryLine, toStat, type CallStat, type Classification } from '../packages/health-core/src/models';
 const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
@@ -127,7 +127,7 @@ async function runAll(): Promise<RunResult[]> {
   console.log(`Tests:       ${TESTS.length}`);
   console.log(`Runs each:   ${runs}`);
   console.log(`Concurrency: ${concurrency}\n`);
-  process.stdout.write('Running...');
+  await printBeforePaying('Running...');
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
   console.log('\n');
   return out;
