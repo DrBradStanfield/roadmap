@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { pageInbox, type InboxController } from '../storage/web-inbox';
 import { useModalDialog } from '../lib/use-dialog';
@@ -16,8 +16,8 @@ const occupied = () => !!document.activeElement?.closest('textarea,input:not([ty
   || [...document.querySelectorAll('dialog[open]:not(.inbox-consent),[role=dialog]:not([aria-modal=false]),[role=alertdialog],[aria-modal=true]')]
     .some(dialog => dialog.checkVisibility?.({ visibilityProperty: true }) ?? !dialog.closest('[hidden]'));
 
-function Question({ controller }: { controller: InboxController }) {
-  const ref = useModalDialog(document.activeElement as HTMLElement);
+function Question({ controller, opener }: { controller: InboxController; opener: HTMLElement }) {
+  const ref = useModalDialog(opener);
   const consent = controller.view.consent!;
   const cancel = () => void controller.end('off');
   return <dialog ref={ref} className="mh-sheet inbox-consent" aria-label={consent.title} onCancel={cancel}>
@@ -47,9 +47,11 @@ export function Inbox({ controller, place }: { controller: InboxController; plac
   if (!editing) shown.current = controller.view.line;
   const line = shown.current;
   const { pending, run } = controller;
+  const [inboxSwitch, setInboxSwitch] = useState<HTMLElement | null>(null);
   if (!controller.visible()) return null;
-  const question = ask && !editing && <Question controller={controller}/>;
-  if (place === 'plan') return (settings.checked && question) || line && (
+  const question = (opener: HTMLElement) => ask && !editing && <Question controller={controller} opener={opener}/>;
+  // In the plan the question opens by itself, or from a line it replaces. Closing it returns to what held the focus.
+  if (place === 'plan') return (settings.checked && question(document.activeElement as HTMLElement)) || line && (
     <div className="hr-sync hr-page-notice inbox-notice" data-clarity-mask="true" aria-live="polite">
       {line.command && !line.label
         ? <button type="button" className="hr-sync-link" disabled={pending} onClick={() => void run(line.command!)}>{line.text}</button>
@@ -60,10 +62,10 @@ export function Inbox({ controller, place }: { controller: InboxController; plac
   );
   if (place !== 'settings') return place === 'picker' && picker ? <p>{picker}</p> : null;
   return <>
-    {!settings.checked && question}
+    {!settings.checked && inboxSwitch && question(inboxSwitch)}
     <label className="hr-sync inbox-switch">
       <span>{settings.label}</span>
-      <input type="checkbox" role="switch" checked={settings.checked} disabled={pending && !settings.checked}
+      <input ref={setInboxSwitch} type="checkbox" role="switch" checked={settings.checked} disabled={pending && !settings.checked}
         onChange={() => settings.checked ? void controller.end('off') : void run('open')}/>
     </label>
     {(storageError ?? message) && <p role="alert">{storageError ?? message}</p>}
