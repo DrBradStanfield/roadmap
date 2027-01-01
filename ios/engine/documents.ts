@@ -30,8 +30,8 @@ export function documentShelf(file: RoadmapFile): DocumentShelf {
   return selectDocuments(file, shownDocument);
 }
 
-/** A star between two digits is a lab unit (10*3/uL), never emphasis: escaped for the phones' own markdown, and left alone in code, where an escape would show. */
-const keepUnitStars = (text: string) => text.replace(/(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)|(\d)\*(?=\d)/g, (all, _marks, digit?: string) => (digit === undefined ? all : `${digit}\\*`));
+/** A star between two digits is a lab unit (10*3/uL), never emphasis, and so are the two stars of 10**9/L: escaped for the phones' own markdown, and left alone in code, where an escape would show. */
+const keepUnitStars = (text: string) => text.replace(/(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)|\d\*(?=\d)|10\*\*(?=\d+ ?\/)/g, (all, marks?: string) => (marks ? all : all.replace(/\*/g, '\\*')));
 
 /** After the split, so a stray mark in one line or cell cannot reach the next. */
 function withUnitStars(block: DocumentBlock): DocumentBlock {

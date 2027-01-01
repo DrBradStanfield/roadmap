@@ -108,6 +108,20 @@ describe('My health documents (US-73 AC12)', () => {
     ]);
   });
 
+  it.each([
+    ['one unit', 'WBC 5.1 10**9/L', String.raw`WBC 5.1 10\*\*9/L`],
+    ['two units in one line', 'WBC 5.1 10**9/L, platelets 250 x10**9/L', String.raw`WBC 5.1 10\*\*9/L, platelets 250 x10\*\*9/L`],
+    ['one star and two stars', '5.1 10*9/L, 5.1*10**9/L', String.raw`5.1 10\*9/L, 5.1\*10\*\*9/L`],
+    ['code', '`10**9/L`, ``10**9/L``', '`10**9/L`, ``10**9/L``'],
+    ['bold round a unit', '**10*9/L** **WBC 10**9/L**', String.raw`**10\*9/L** **WBC 10\*\*9/L**`],
+    ['bold beside a unit', '**LDL** 10**9/L **high**', String.raw`**LDL** 10\*\*9/L **high**`],
+    ['a unit already escaped', String.raw`10\*\*9/L, 10\*9/L`, String.raw`10\*\*9/L, 10\*9/L`],
+    ...['2**3', 'take **5** mg', '10 **5** 3', '1**2**3', '10**5**3', '**Vitamin B12**250', '**Ward 10**3'].map((same) => [same, same, same]),
+  ])('US-14 AC19: two stars in a unit, %s', (_name, written, sent) => {
+    const { others } = shelf([doc('labs', { title: 'Labs', extractedText: `${written}\n\n| Unit | ${written} |` })]);
+    expect(others[0].blocks).toEqual([{ kind: 'paragraph', text: sent }, { kind: 'table', rows: [['Unit', sent]] }]);
+  });
+
   it('US-14 AC19: a stray mark reaches no other cell, and a title with a unit is still not drawn twice', () => {
     const { others } = shelf([doc('odd', { title: 'WBC 10*3/uL', extractedText: '# WBC 10*3/uL\n- Patient`s 1*2\n- ``a ` 1*2``\n\n| Patient`s | `10*3` |' })]);
     expect(others[0].blocks).toEqual([
