@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.PlayAuthorization
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordResult
@@ -24,6 +25,7 @@ internal class AppStores {
 
     fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
         if (stores.isEmpty()) {
+            File(app.cacheDir, "originals").deleteRecursively()
             app.exports.deleteRecursively()
             com.drstanfield.healthroadmap.upload.sweepUploads(app)
         }
@@ -33,7 +35,7 @@ internal class AppStores {
             else {
                 val live = if (BuildConfig.HEALTH_CONNECT) LiveAccess(File(app.noBackupFilesDir, "health-connected"), PhoneReader(app)) else null
                 if (!BuildConfig.DROPBOX_SYNC) localStore(app, live)
-                else RecordStore(dropbox(app), Reminders(PhoneDelivery(app)), live) { EngineHost.open(app.assets, it) }
+                else RecordStore(dropbox(app).providers, Reminders(PhoneDelivery(app)), live) { EngineHost.open(app.assets, it) }
             }
         }
     }
@@ -51,7 +53,10 @@ private fun localStore(app: Application, live: LiveAccess?): RecordStore {
 private var dropbox: Dropbox? = null
 
 /** The person's own Dropbox, one for the app. The made-up record has none. */
-internal fun dropbox(app: Application): Dropbox = synchronized(appStores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
+internal fun dropbox(app: Application): Dropbox = synchronized(appStores) {
+    dropbox ?: Dropbox(RecordFile(app), google = if (BuildConfig.GOOGLE_DRIVE_SYNC) PlayAuthorization(app) else null)
+        .also { dropbox = it }
+}
 
 private fun sampleFile(app: Application): RecordFile {
     val folder = File(app.noBackupFilesDir, "Sample").apply { deleteRecursively() }

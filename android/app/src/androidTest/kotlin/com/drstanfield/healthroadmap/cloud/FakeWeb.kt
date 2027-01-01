@@ -4,7 +4,6 @@ import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpRequest
 import java.io.BufferedInputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -46,7 +45,7 @@ internal class FakeWeb(private val then: (HttpRequest) -> Then) : AutoCloseable 
     }
 
     fun sender(readMillis: Int = 10_000) = PhoneSender(readMillis) {
-        URL("http://127.0.0.1:${server.localPort}/${it.host}${it.file}").openConnection() as HttpURLConnection
+        URL("http://127.0.0.1:${server.localPort}/${it.host}${it.file}")
     }
 
     private fun serve(socket: Socket): Unit = socket.use {

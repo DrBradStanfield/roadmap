@@ -5,6 +5,7 @@
  * system serves only the prompt path; every other read is real.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 const spies = vi.hoisted(() => ({
   file: 'app/lib/chat-system-prompt.md',
@@ -34,11 +35,11 @@ vi.mock('../lib/route-helpers.server', async (original) => ({
 }));
 // api.chat.ts imports these from their defining modules (S-14).
 const supa = vi.hoisted(() => {
-  const query: any = {};
-  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert']) {
+  const query: FakeQuery = {};
+  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert'] as const) {
     query[method] = (...args: unknown[]) => { spies.dbCalls.push(`${method}(${args.map(String).join(',')})`); return query; };
   }
-  query.then = (resolve: any, reject: any) => Promise.resolve({ data: { id: CONVERSATION }, error: null }).then(resolve, reject);
+  query.then = (resolve, reject) => Promise.resolve({ data: { id: CONVERSATION }, error: null }).then(resolve, reject);
   return {
     logAudit: spies.audit,
     createUserClient: vi.fn(() => ({ from: () => query })),
@@ -134,7 +135,7 @@ describe('US-15 AC65: chat refuses when its system prompt is missing', () => {
 
   // US-15 AC72: each other chat doc missing or empty gives the same refusal.
   it.each(['health_roadmap_algorithm.md', 'docs/products.md', 'app/lib/chat-posture-doctor.md', 'app/lib/chat-posture-brand.md']
-    .flatMap((file) => [[file, 'absent', absent], [file, 'empty', () => '']] as const))('US-15 AC72: %s %s: the same 503, no model call', async (file, _how, read) => {
+    .flatMap((file) => [[file, 'absent', absent], [file, 'empty', (): string => '']] as const))('US-15 AC72: %s %s: the same 503, no model call', async (file, _how, read) => {
     spies.file = file;
     const res = await post(read, { stream: true });
     expect(res.status).toBe(503);

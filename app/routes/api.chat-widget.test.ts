@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import type { MatchEventRow } from '../lib/chat-router.server';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 import * as Sentry from '@sentry/react-router';
 import { MAX_HISTORY_MESSAGES, MAX_HISTORY_TURN_CHARS } from '../../packages/health-core/src/chat-history';
 
@@ -6,9 +8,9 @@ import { MAX_HISTORY_MESSAGES, MAX_HISTORY_TURN_CHARS } from '../../packages/hea
 // The only row is the router telemetry row, with every number blanked.
 
 const mocks = vi.hoisted(() => ({
-  from: vi.fn(),
+  from: vi.fn<(table: string) => FakeQuery>(),
   auth: vi.fn(),
-  buildConversationMessages: vi.fn(() => []),
+  buildConversationMessages: vi.fn<typeof import('../lib/chat.server').buildConversationMessages>(() => []),
   classify: vi.fn(async (..._args: unknown[]) => ({ classification: 'SKIP', latencyMs: 0 })),
   completion: {
     content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
@@ -49,10 +51,12 @@ import { action } from './api.chat';
 
 const id = '12345678-1234-4234-8234-123456789abc';
 const question = 'my LDL is 4.2 and BP 140/90, I take metformin 500mg and B12';
-let inserts: Array<{ table: string; row: Record<string, unknown> }>;
+type RouterContext = Partial<MatchEventRow['router_context']>;
+type Row = Record<string, unknown> & { router_context?: RouterContext };
+let inserts: Array<{ table: string; row: Row }>;
 let envelopes: unknown[];
-let consoleError: ReturnType<typeof vi.spyOn>;
-let consoleLog: ReturnType<typeof vi.spyOn>;
+let consoleError: MockInstance<typeof console.error>;
+let consoleLog: MockInstance<typeof console.log>;
 
 beforeEach(() => {
   inserts = [];
@@ -66,10 +70,10 @@ beforeEach(() => {
   mocks.buildConversationMessages.mockClear();
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: id, customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
-    const query: any = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete']) query[method] = () => query;
-    query.insert = (row: Record<string, unknown>) => { inserts.push({ table, row }); return query; };
-    query.then = (resolve: any, reject: any) =>
+    const query: FakeQuery = {};
+    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete'] as const) query[method] = () => query;
+    query.insert = (row: Row) => { inserts.push({ table, row }); return query; };
+    query.then = (resolve, reject) =>
       Promise.resolve({ data: table === 'chat_conversations' ? { id } : [], error: null }).then(resolve, reject);
     return query;
   });
@@ -77,7 +81,7 @@ beforeEach(() => {
   consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
   Sentry.init({
     dsn: 'https://public@example.invalid/1', defaultIntegrations: false,
-    transport: () => ({ send: async (envelope) => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }),
+    transport: () => ({ send: async (envelope: unknown) => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }),
   });
 });
 
@@ -93,7 +97,11 @@ async function post(body: Record<string, unknown>) {
 }
 
 const tables = () => inserts.map((i) => i.table);
-const matchEvent = () => inserts.find((i) => i.table === 'chat_match_events')!.row as any;
+const matchEvent = (): Row & { router_context: RouterContext } => {
+  const { row } = inserts.find((i) => i.table === 'chat_match_events')!;
+  if (!row.router_context) throw new Error('The match event has no router_context');
+  return { ...row, router_context: row.router_context };
+};
 
 describe('US-15 AC7 — widget turns store no message content', () => {
   it('writes only a chat_match_events row, the question with its numbers masked, topic names kept (US-15 AC33)', async () => {
@@ -150,7 +158,7 @@ describe('US-15 AC7 — widget turns store no message content', () => {
   it('cuts a forged turn at MAX_HISTORY_TURN_CHARS but lets a real reply through uncut', async () => {
     const reply = 'point 3: '.padEnd(800, 'x');
     await post({ message: 'expand point 3', localFirst: true, history: [{ role: 'user', content: 'x'.repeat(200_000) }, { role: 'assistant', content: reply }] });
-    const kept = mocks.buildConversationMessages.mock.calls[0][0] as Array<{ role: string; content: string }>;
+    const kept = mocks.buildConversationMessages.mock.calls[0][0];
     expect(kept[0].content).toHaveLength(MAX_HISTORY_TURN_CHARS);
     expect(kept[1].content).toBe(reply);
     expect(reply.length).toBeGreaterThan(500);
@@ -159,7 +167,7 @@ describe('US-15 AC7 — widget turns store no message content', () => {
   it('caps the client history at the BYOK bound and treats junk as empty', async () => {
     const long = Array.from({ length: MAX_HISTORY_MESSAGES + 6 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `turn ${i}` }));
     await post({ message: 'next', localFirst: true, history: long });
-    const kept = mocks.buildConversationMessages.mock.calls[0][0] as Array<{ role: string; content: string }>;
+    const kept = mocks.buildConversationMessages.mock.calls[0][0];
     expect(kept).toHaveLength(MAX_HISTORY_MESSAGES);
     expect(kept[0]).toEqual({ role: 'user', content: 'turn 6' });
     for (const junk of ['not an array', 7, { role: 'user', content: 'x' }, null]) {
@@ -250,7 +258,7 @@ describe('US-15 AC26 — the match-event row does not grow with the message cap'
     const realFrom = mocks.from.getMockImplementation()!;
     mocks.from.mockImplementation((table: string) => {
       const query = realFrom(table);
-      if (table === 'chat_messages') query.then = (resolve: any, reject: any) =>
+      if (table === 'chat_messages') query.then = (resolve, reject) =>
         Promise.resolve({ data: [{ role: 'user', content: long('y'), created_at: new Date().toISOString() }], error: null }).then(resolve, reject);
       return query;
     });

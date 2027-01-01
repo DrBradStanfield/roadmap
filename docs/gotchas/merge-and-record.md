@@ -1,5 +1,13 @@
 # Merge and record
 
+## Google can ask for consent on the retry
+
+After access is revoked, Drive can reject a cached token and Google can ask for consent when replacing it. Keep the attempt with the consent request so accepting it cannot restart the one retry. See `DriveSignInTest.consentOnTheOneRetryKeepsTheAttempt` (US-83 AC21).
+
+## Android renews Drive access after an erase
+
+The Drive account hint belongs to the link. Keep it through record cleanup so Google can renew access for a waiting erase after a restart. Drive’s permission ID still decides which account can receive it. See `DropboxStoreTest.driveDeliversAnOwedEraseAfterRestart` (US-83 AC21).
+
 ## Android retries a refused write
 
 `record-session.ts` sets the pending marker once and can try the phone write twice. Each try reads the record again. If the marker failed, `CloudFiles` must refuse both writes until a `set` succeeds. See `CloudFilesTest.aChangeThatCannotBeMarkedIsNotWritten` (US-83 AC6).

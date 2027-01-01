@@ -8,8 +8,6 @@ import com.drstanfield.healthroadmap.cloud.SignInEvent.Left
 import com.drstanfield.healthroadmap.cloud.SignInEvent.NotBegun
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.record.CloudFiles
-import com.drstanfield.healthroadmap.record.Kept
-import com.drstanfield.healthroadmap.record.Link
 import com.drstanfield.healthroadmap.record.SyncFile
 import java.net.URLDecoder
 import java.security.MessageDigest
@@ -25,9 +23,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Who signed in. Never a data class: its text would print the account. */
-class SignedIn internal constructor(val account: String, internal val tokens: SavedTokens)
+class SignedIn internal constructor(val account: String, internal val keepTokens: () -> Boolean)
 
-enum class SignInFailure { DECLINED, NO_ANSWER, REFUSED, NO_ACCOUNT, NOT_KEPT }
+enum class SignInFailure { DECLINED, NO_ANSWER, REFUSED, NO_ACCOUNT, NOT_KEPT, UNAVAILABLE, OTHER }
 
 /** Where the one sign-in is. A process that ended starts at None, and the attempt on file can still come back. */
 sealed interface SignInState {
@@ -37,6 +35,12 @@ sealed interface SignInState {
     data object Away : SignInState
 
     data class Exchanging(val attempt: Int) : SignInState
+
+    class Consent internal constructor(
+        val sender: () -> android.content.IntentSender,
+        internal val key: Long,
+        internal val attempt: DriveAttempt = DriveAttempt.First,
+    ) : SignInState
 
     class Done(val signedIn: SignedIn, val key: Long = 0) : SignInState
 
@@ -70,13 +74,17 @@ internal fun transition(state: SignInState, event: SignInEvent): SignInState = w
 /** Signs in to Dropbox in a browser tab. One for the app: a new attempt replaces the last. */
 internal class DropboxSignIn(
     private val sealed: SealedFiles,
-    private val files: CloudFiles,
+    override val files: CloudFiles,
     private val tokens: DropboxTokens,
     private val http: HttpSender,
     private val now: () -> Long = System::currentTimeMillis,
-) {
+) : CloudGrant {
+    override val provider = DropboxWeb.ID
+    override suspend fun accessToken(force: Boolean) = tokens.accessToken(force)
+    override fun endGrant() = synchronized(tokens) { sealed.drop(SyncFile.TOKENS) }
+
     private val shown = MutableStateFlow<SignInState>(SignInState.None)
-    val state: StateFlow<SignInState> = shown.asStateFlow()
+    override val state: StateFlow<SignInState> = shown.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Touched only while holding this.
@@ -87,7 +95,7 @@ internal class DropboxSignIn(
     private class Attempt(val pkce: Pkce, val startedAt: Long, val key: Long)
 
     /** The address to open, or null when the attempt could not be kept. */
-    suspend fun begin(key: Long = 0): String? = locked {
+    override suspend fun begin(key: Long): String? = locked {
         val pkce = Pkce.random()
         if (sealed.keep(SyncFile.ATTEMPT, Json.encodeToString(Attempt(pkce, now(), key)))) {
             send(Began)
@@ -98,9 +106,9 @@ internal class DropboxSignIn(
         }
     }
 
-    suspend fun notKept() = locked { send(NotBegun) }
+    override suspend fun notKept() = locked { send(NotBegun) }
 
-    suspend fun leave(): Boolean = locked {
+    override suspend fun leave(): Boolean = locked {
         sealed.drop(SyncFile.ATTEMPT).also { send(Left) }
     }
 
@@ -134,22 +142,14 @@ internal class DropboxSignIn(
             when {
                 refresh == null -> SignInState.Failed(SignInFailure.REFUSED)
                 account == null -> SignInState.Failed(SignInFailure.NO_ACCOUNT)
-                else -> SignInState.Done(SignedIn(account, SavedTokens(access, refresh, tokens.expiry(this))), attempt.key)
+                else -> {
+                    val saved = SavedTokens(access, refresh, tokens.expiry(this))
+                    SignInState.Done(SignedIn(account) { tokens.keep(saved) }, attempt.key)
+                }
             }
         }
         Granted.NoAnswer -> SignInState.Failed(SignInFailure.NO_ANSWER)
         Granted.Refused, Granted.Other -> SignInState.Failed(SignInFailure.REFUSED)
-    }
-
-    /** For the connection's `signInReturned`. */
-    suspend fun isAnotherAccount(signedIn: SignedIn): Boolean = withContext(Dispatchers.IO) {
-        (files.link() as? Link.Connected)?.let { it.provider == DropboxWeb.ID && it.account != signedIn.account } ?: false
-    }
-
-    /** The connection's `keep`. Tokens of another account than the one on file are never saved. */
-    suspend fun keep(signedIn: SignedIn, firstConnect: Boolean): Kept = locked {
-        if ((shown.value as? SignInState.Done)?.signedIn !== signedIn) return@locked Kept.NO
-        files.connect(DropboxWeb.ID, signedIn.account, firstConnect) { tokens.keep(signedIn.tokens) }
     }
 
     private fun send(event: SignInEvent) {

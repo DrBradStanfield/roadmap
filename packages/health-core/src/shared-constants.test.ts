@@ -24,6 +24,8 @@
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { DOCUMENT_FOLDERS } from './document-path';
+import { ORIGINAL_WORDS } from './entry-words';
 import { sleepRules } from './live-sleep';
 import { fitnessRules, liveDisplay } from './live-maths';
 import { liveCases } from './live-maths-cases';
@@ -178,6 +180,14 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
     const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
+  });
+
+  it('US-83 AC4: Android opens the same originals in the iPhone’s words', async () => {
+    const page = swiftSource('DocumentPage.swift');
+    for (const key of ['open', 'offline', 'signIn', 'opening', 'missing'] as const)
+      expect(page).toContain(ORIGINAL_WORDS[key]);
+    const originals = { words: ORIGINAL_WORDS, folders: [...new Set(Object.values(DOCUMENT_FOLDERS))] };
+    await expect(JSON.stringify(originals, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/originals.json');
   });
 
   it('US-83 AC22: fitness ranges and summaries', async () => {
