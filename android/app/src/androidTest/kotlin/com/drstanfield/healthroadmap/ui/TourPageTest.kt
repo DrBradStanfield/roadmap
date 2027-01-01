@@ -62,8 +62,10 @@ class TourPageTest {
         val entry = UploadEntry(activity.application, run.store, activity.lifecycleScope, shared)
         stage.activityRule.scenario.onActivity {
             it.setContent {
-                CompositionLocalProvider(LocalUploads provides entry) {
-                    TourTip(plan, TourControls(tip) { event -> actions += event.action })
+                RoadmapTheme {
+                    CompositionLocalProvider(LocalUploads provides entry) {
+                        TourTip(plan, TourControls(tip) { event -> actions += event.action })
+                    }
                 }
             }
         }
