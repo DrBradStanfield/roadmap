@@ -48,7 +48,7 @@ describe('US-77: each number in the record screening table is the repo\'s', () =
 
   it('intervals: only the methods whose interval the authority states, at the screening table\'s months', () => {
     const months = Object.assign({}, ...RECORD_SCREENING_ROWS.map(methodMonths)) as Record<string, number>;
-    expect(months).toEqual({ fit_annual: 12, colonoscopy_10yr: 120, annual: 12, biennial: 24, hpv_every_5yr: 60, pap_every_3yr: 36, annual_ldct: 12 });
+    expect(months).toEqual({ fit_annual: 12, colonoscopy_10yr: 120, annual: 12, biennial: 24, hpv_every_5yr: 60, hpv_self_every_3yr: 36, cotest_every_5yr: 60, pap_every_3yr: 36, annual_ldct: 12 });
     for (const [method, m] of Object.entries(months)) expect(m, method).toBe(SCREENING_INTERVALS[method]);
   });
 
@@ -163,6 +163,8 @@ describe('US-77: due or up to date, by the authority\'s interval from the record
     [{ breastFrequency: 'biennial', breastLastDate: '2025-01' }, 'screening-breast-upcoming', 'Next mammogram due Jan 2027.'],
     [{ breastFrequency: 'annual', breastLastDate: '2025-01' }, 'screening-breast-overdue', 'Your next mammogram was due Jan 2026. Please schedule your screening.'],
     [{ cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2022-06' }, 'screening-cervical-upcoming', 'Next screening due Jun 2027.'],
+    [{ cervicalMethod: 'hpv_self_every_3yr', cervicalLastDate: '2026-04' }, 'screening-cervical-upcoming', 'Next screening due Apr 2029.'],
+    [{ cervicalMethod: 'cotest_every_5yr', cervicalLastDate: '2026-04' }, 'screening-cervical-upcoming', 'Next screening due Apr 2031.'],
     [{ cervicalMethod: 'pap_every_3yr', cervicalLastDate: '2022-06' }, 'screening-cervical-overdue', 'Your next cervical screening was due Jun 2025. Please schedule your screening.'],
     [{ ...SMOKER, lungScreening: 'annual_ldct', lungLastDate: '2026-03' }, 'screening-lung-upcoming', 'Next low-dose CT due Mar 2027.'],
   ] as Array<[ScreeningInputs, string, string]>)('%j: %s', (s, id, description) => {

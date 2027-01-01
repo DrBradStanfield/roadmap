@@ -25,8 +25,8 @@ export function getPostFollowupDueDate(
 const MONTH_ASKED: Partial<Record<ScreeningId, string>> = { breast: 'breast follow-up', cervical: 'colposcopy', lung: 'follow-up scan' };
 
 // Dr Brad's rule: a follow-up marked "Completed" with no usable month never reads as up to date. Every plan shows this card instead of a due card.
-export function followupMonthCard(type: ScreeningId, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined): Suggestion | null {
-  const test = MONTH_ASKED[type];
+export function followupMonthCard(type: ScreeningId, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined, method: string | undefined): Suggestion | null {
+  const test = type === 'cervical' ? ruleOf('cervical').choice.options.find(o => o.value === method)?.followup?.name ?? MONTH_ASKED.cervical : MONTH_ASKED[type];
   return test === undefined || followupStatus !== 'completed' || followupDate || !opensFollowup(ruleOf(type), result) ? null : {
     id: `screening-${type}-followup`, category: 'screening', priority: 'attention', title: `Add your ${test} date`,
     description: `You've marked your ${test} as done. Add the month it was done to see when your next screening is due.`,
@@ -35,7 +35,7 @@ export function followupMonthCard(type: ScreeningId, result: string | undefined,
 
 // For the reminder: until the month is given, 12 months after the test.
 export function completedFollowupDue(type: ScreeningId, method: string | undefined, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined, lastDate: string | undefined, s: ScreeningInputs): Date | null {
-  return followupMonthCard(type, result, followupStatus, followupDate) ? getScreeningNextDueDate(lastDate, 12)
+  return followupMonthCard(type, result, followupStatus, followupDate, method) ? getScreeningNextDueDate(lastDate, 12)
     : followupCardDue(type, method, result, followupStatus, followupDate, s);
 }
 
@@ -46,6 +46,8 @@ export const SCREENING_INTERVALS: Record<string, number> = {
   annual: 12,
   biennial: 24,
   hpv_every_5yr: 60,
+  hpv_self_every_3yr: 36,
+  cotest_every_5yr: 60,
   pap_every_3yr: 36,
   annual_ldct: 12,
   will_screen: 12, // Prostate PSA default

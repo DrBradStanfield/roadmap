@@ -469,7 +469,7 @@
         "breastFollowupStatus": { "anyOf": [{ "$ref": "#/$defs/ScreeningFollowupStatus" }, { "type": "null" }] },
         "breastFollowupDate": { "type": ["string", "null"] },
 
-        "cervicalMethod": { "enum": ["hpv_every_5yr", "pap_every_3yr", "other", "not_yet_started", null] },
+        "cervicalMethod": { "enum": ["hpv_every_5yr", "hpv_self_every_3yr", "cotest_every_5yr", "pap_every_3yr", "other", "not_yet_started", null] },
         "cervicalLastDate": { "type": ["string", "null"] },
         "cervicalResult": { "anyOf": [{ "$ref": "#/$defs/ScreeningResult" }, { "type": "null" }] },
         "cervicalFollowupStatus": { "anyOf": [{ "$ref": "#/$defs/ScreeningFollowupStatus" }, { "type": "null" }] },

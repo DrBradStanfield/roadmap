@@ -1246,6 +1246,8 @@ Lung timing (Brad, 2027-01-01). Inside and outside the routine ages and regardle
 | `annual` (breast) | 12 |
 | `biennial` (breast) | 24 |
 | `hpv_every_5yr` | 60 |
+| `hpv_self_every_3yr` | 36 |
+| `cotest_every_5yr` | 60 |
 | `pap_every_3yr` | 36 |
 | `annual_ldct` | 12 |
 | `will_screen`, PSA < 2.5 | 24 |
@@ -1266,6 +1268,8 @@ After abnormal result + completed follow-up investigation:
 | `breast_annual` | 12 | Resume annual |
 | `breast_biennial` | 24 | Resume biennial |
 | `cervical_hpv_every_5yr` | 12 | HPV+ -> colposcopy -> 1 year |
+| `cervical_hpv_self_every_3yr` | 12 | Positive self-collected HPV -> clinician-collected test -> 1 year |
+| `cervical_cotest_every_5yr` | 12 | Abnormal co-test -> colposcopy -> 1 year |
 | `cervical_pap_every_3yr` | 12 | Abnormal Pap -> 1 year |
 | `cervical_other` | 12 | Default 1 year |
 | `lung_annual_ldct` | 12 | Resume annual LDCT |

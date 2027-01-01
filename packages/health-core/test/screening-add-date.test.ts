@@ -23,6 +23,8 @@ const ROWS: Array<[ScreeningId, string, string, string, boolean]> = [
   ['breast', 'breastFrequency', 'annual', 'mammogram', true],
   ['breast', 'breastFrequency', 'biennial', 'mammogram', true],
   ['cervical', 'cervicalMethod', 'hpv_every_5yr', 'HPV test', true],
+  ['cervical', 'cervicalMethod', 'hpv_self_every_3yr', 'self-collected HPV test', true],
+  ['cervical', 'cervicalMethod', 'cotest_every_5yr', 'HPV and Pap co-test', true],
   ['cervical', 'cervicalMethod', 'pap_every_3yr', 'Pap test', true],
   ['cervical', 'cervicalMethod', 'other', 'cervical screening', false],
   ['lung', 'lungScreening', 'annual_ldct', 'low-dose CT', true],
@@ -142,6 +144,7 @@ it.each<[ScreeningId, 'female' | 'male', Answers, string, string]>([
 
 it.each([
   ['cervical', 'cervicalMethod', 'hpv_every_5yr', 'colposcopy'], ['cervical', 'cervicalMethod', 'pap_every_3yr', 'colposcopy'],
+  ['cervical', 'cervicalMethod', 'hpv_self_every_3yr', 'follow-up cervical test'], ['cervical', 'cervicalMethod', 'cotest_every_5yr', 'colposcopy'],
   ['cervical', 'cervicalMethod', 'other', 'colposcopy'], ['lung', 'lungScreening', 'annual_ldct', 'follow-up scan'],
 ] as const)('US-07 AC1n: %s on %s %s, completed with no month, asks for the %s date and never reads as up to date', (id, key, method, test) => {
   const answers: Answers = { [key]: method, [`${id}LastDate`]: '2026-06', [`${id}Result`]: 'abnormal', [`${id}FollowupStatus`]: 'completed' };

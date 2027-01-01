@@ -65,7 +65,7 @@ describe('US-06, US-23: the table\'s upload gate and reminder labels keep today\
     const today = {
       colorectal_fit_annual: 36, colorectal_colonoscopy_10yr: 36, colorectal_other: 36,
       breast_annual: 12, breast_biennial: 24,
-      cervical_hpv_every_5yr: 12, cervical_pap_every_3yr: 12, cervical_other: 12,
+      cervical_hpv_every_5yr: 12, cervical_hpv_self_every_3yr: 12, cervical_cotest_every_5yr: 12, cervical_pap_every_3yr: 12, cervical_other: 12,
       lung_annual_ldct: 12, dexa_dexa_scan: 12,
     };
     expect(postFollowupIntervals()).toEqual(today);
