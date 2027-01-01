@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, it, vi } from 'vitest';
 import { callResult, checkGolden, sampleSeeds, schemaTarget, type Schema, type Target } from '../../packages/health-core/src/zod-golden.test-helpers';
+import * as z from '../../packages/health-core/src/zod';
 import { zod3Message } from '../../packages/health-core/src/validation';
 import { UPLOAD_EVENT, UPLOAD_STATE } from '../../packages/health-core/src/upload-schema';
 import { initialUpload } from '../../packages/health-core/src/upload-flow';
@@ -16,13 +17,14 @@ const run = (fn: (x: never) => unknown, seeds: unknown[]): Target => ({ seeds: (
 const obj = (x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 
 const doorTargets = Object.fromEntries(Object.entries(DOORS).map(([name, door]) => {
-  const types = [...door.args, ...('optionalArgs' in door ? door.optionalArgs ?? [] : [])].map(([, type]) => type);
+  const args = [...door.args, ...('optionalArgs' in door ? door.optionalArgs ?? [] : [])], types = args.map(([, type]) => type);
   // Key by position so a deleted argument leaves a gap without shifting the rest.
   const seed = Object.fromEntries(types.map((t, i) => [i, sampleSeeds(t)[0]]));
-  return [`checkArgs.${name}`, run((values: unknown) => {
+  const schema = z.object(Object.fromEntries(types.map((t, i) => [i, t])));
+  return [`checkArgs.${name}`, { schema, argNames: args.map(([arg]) => arg), ...run((values: unknown) => {
     checkArgs(name as DoorName, Array.from(types, (_, i) => obj(values)[i]));
     return 'accepted';
-  }, [seed])];
+  }, [seed]) }];
 }));
 
 const phoneStates = () => sampleSeeds(UPLOAD_STATE).map((s) => { const { reader: _, ...rest } = obj(s); return rest; });
@@ -45,6 +47,8 @@ function wireEvents(): unknown[] {
   out.push({ type: 'streamEnded', run: 1, id: 'f1', line: '{"status":200,"body":{}}', now: NOW });
   return out;
 }
+const WEB_ONLY = 'Only the website has it, and the engine refuses it from the app.';
+const ENGINE_ONLY = 'The engine works it out and refuses it from the app.';
 const PHONE_START = JSON.stringify(initialUpload('phone'));
 
 const targets: Record<string, Target> = {
@@ -65,8 +69,23 @@ const targets: Record<string, Target> = {
   'supplementCheck(held, renamed)': schemaTarget(supplementCheck({ supplementName: 'Fish oil' }, 'Krill oil'), { error: zod3Message }),
   'supplementCheck(held, same)': schemaTarget(supplementCheck({ supplementName: 'Fish oil' }, 'Fish oil'), { error: zod3Message }),
   uploadStart: run((name: string) => uploadStart(name), ['phone', 'web']),
-  readState: { schema: UPLOAD_STATE, seeds: phoneStates, run: (x) => callResult(() => readState(JSON.stringify(x))) },
-  uploadStep: { schema: UPLOAD_EVENT, seeds: wireEvents, run: (x) => callResult(() => uploadStep(PHONE_START, JSON.stringify(x), '', 'device-1')) },
+  readState: { schema: UPLOAD_STATE, seeds: phoneStates, run: (x, asked) => callResult(() => readState(JSON.stringify(x), asked, asked)), asks: true, untried: {
+    '].reader': WEB_ONLY,
+    '.choices.columnDays': WEB_ONLY,
+    '.choices.typed': WEB_ONLY,
+    '.choices.editUnits': WEB_ONLY,
+  } },
+  uploadStep: { schema: UPLOAD_EVENT, seeds: wireEvents, run: (x, asked) => callResult(() => uploadStep(PHONE_START, JSON.stringify(x), '', 'device-1', asked, asked)), asks: true, untried: {
+    '[type=hashed].known': ENGINE_ONLY,
+    '[type=answered].legacy': ENGINE_ONLY,
+    '[type=sendFailed].failure': ENGINE_ONLY,
+    '[type=sendFailed].detail': ENGINE_ONLY,
+    '[type=runRefused]': WEB_ONLY,
+    '[type=replacesLost]': ENGINE_ONLY,
+    '[type=chose].change[columnDay]': WEB_ONLY,
+    '[type=chose].change[typed]': WEB_ONLY,
+    '[type=saveStarted].erase': 'The app may not send it: a Save on the phone reads it from its own session.',
+  } },
 };
 
 describe('zod build change: the engine parse boundary behaves as before (golden from the classic build)', () => {
