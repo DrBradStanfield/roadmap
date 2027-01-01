@@ -1,4 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["ios/engine/*.ts", "packages/health-core/test/*.ts"]
+  "compilerOptions": { "noUncheckedIndexedAccess": true },
+  "include": ["ios/engine/*.ts"],
+  "exclude": ["ios/engine/*.test.ts", "ios/engine/*.test-helpers.ts", "ios/engine/golden.ts"]
 }

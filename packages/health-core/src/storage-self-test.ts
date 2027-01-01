@@ -2,7 +2,7 @@ import { createCoreRow } from './blood-tests';
 import {
   createEmptyFile,
   createMeasurement,
-  type FileLabValue,
+  type BloodMetric, type FileLabValue,
   type FileMeasurement,
   type FileMedication,
   type RoadmapFile,
@@ -27,7 +27,7 @@ function measurement(id: string, metricType: string, value: number, day: string)
   return createMeasurement({ id, metricType, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
 }
 
-function bloodTest(id: string, metric: string, value: number, day: string): FileLabValue {
+function bloodTest(id: string, metric: BloodMetric, value: number, day: string): FileLabValue {
   return createCoreRow({ id, metric, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
 }
 

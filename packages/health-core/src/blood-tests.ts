@@ -3,8 +3,7 @@ import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf } from './merge';
 import { isActive, rowIsNewer } from './merge-rows';
 import { measurementValueFault } from './record-edit-rules';
-import { CORE_BLOOD_UNITS, createLabValue, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { type MetricType } from './units';
+import { CORE_BLOOD_UNITS, createLabValue, type BloodMetric, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { reportedToCanonical } from './units-reported';
 
 export { isBloodTestKey, isCoreRow, labRowSlot };
@@ -12,14 +11,14 @@ export { isBloodTestKey, isCoreRow, labRowSlot };
 /** An old row named "creatinine" may be urine, so it is not folded. */
 export const FOLD_CREATININE = false;
 
-export function bloodTestKeyOf(name: string): MetricType | null {
+export function bloodTestKeyOf(name: string): BloodMetric | null {
   const metric = resolveCoreMetricName(name);
   return isBloodTestKey(metric) ? metric : null;
 }
 
 /** The caller checks only the converted value against the allowed range. */
 export function coreStored(
-  metric: MetricType, value: number, unit: string, referenceLow?: number | null, referenceHigh?: number | null,
+  metric: BloodMetric, value: number, unit: string, referenceLow?: number | null, referenceHigh?: number | null,
 ): Pick<FileLabValue, 'value' | 'unit' | 'referenceLow' | 'referenceHigh'> | null {
   const si = (n: number) => reportedToCanonical(metric, n, unit)?.valueSI;
   const valueSI = si(value);
@@ -29,7 +28,7 @@ export function coreStored(
 }
 
 export function createCoreRow(
-  fields: Pick<FileLabValue, 'id' | 'value' | 'recordedAt' | 'createdAt'> & { metric: string }
+  fields: Pick<FileLabValue, 'id' | 'value' | 'recordedAt' | 'createdAt'> & { metric: BloodMetric }
     & Partial<Pick<FileLabValue, 'referenceLow' | 'referenceHigh' | 'source' | 'status' | 'correctsId' | 'comparator'>>,
 ): FileLabValue {
   const { metric, ...rest } = fields;
@@ -38,7 +37,7 @@ export function createCoreRow(
 
 const LAB_FIELDS = ['metricName', 'unit', 'referenceLow', 'referenceHigh', 'core'];
 
-function movable(row: FileMeasurement): boolean {
+function movable(row: FileMeasurement): row is FileMeasurement & { metricType: BloodMetric } {
   return isBloodTestKey(row.metricType) && !LAB_FIELDS.some((field) => field in row);
 }
 
