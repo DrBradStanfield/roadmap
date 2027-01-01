@@ -28,12 +28,12 @@ const LONGEST_NAME = Math.max(...[...metricWords].map((name) => name.length));
 function splitTrailingNumber(word: string): string[] {
   // Only a-z, digits, comma or dot may reach this scan. It treats anything from "a" up as a letter.
   let end = word.length;
-  while (end > 0 && word[end - 1] < 'a') end--;
+  while (end > 0 && word.charAt(end - 1) < 'a') end--;
   const number = end > 0 && TRAILING_NUMBER.exec(word.slice(end));
-  if (!number || metricWords.has(word)) return [word];
+  if (!number || !number[1] || metricWords.has(word)) return [word];
   for (let cut = LONGEST_NAME; cut > end; cut--) {
     const value = metricWords.has(word.slice(0, cut)) && TRAILING_NUMBER.exec(word.slice(cut));
-    if (value) return [word.slice(0, cut), value[1]];
+    if (value && value[1]) return [word.slice(0, cut), value[1]];
   }
   return [word.slice(0, end), number[1]];
 }

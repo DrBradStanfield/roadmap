@@ -26,6 +26,9 @@
  */
 import { DOCUMENT_FOLDERS } from './document-path';
 import { ORIGINAL_WORDS } from './entry-words';
+import { sleepRules } from './live-sleep';
+import { fitnessRules, liveDisplay } from './live-maths';
+import { liveCases } from './live-maths-cases';
 import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -133,6 +136,7 @@ function tour() {
 function generate() {
   return {
     reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
+    liveDisplay, liveCases: liveCases(),
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
@@ -184,6 +188,23 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(page).toContain(ORIGINAL_WORDS[key]);
     const originals = { words: ORIGINAL_WORDS, folders: [...new Set(Object.values(DOCUMENT_FOLDERS))] };
     await expect(JSON.stringify(originals, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/originals.json');
+  });
+
+  it('US-83 AC22: fitness ranges and summaries', async () => {
+    await expect(JSON.stringify({ ...fitnessRules, sleep: sleepRules }, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/fitness-rules.json');
+    const fitness = liveDisplay.measures.filter(m => m.topic === 'fitness');
+    expect(fitness.map(m => fitnessRules.fitness[m.key].opening)).toEqual(['M', 'W', 'D']);
+    expect(fitness.map(m => fitnessRules.fitness[m.key].bucket)).toEqual(['average', 'average', 'total']);
+  });
+
+  it('US-83 AC22: live dates, coverage, empty buckets and trends', () => {
+    const { nights, overlaps, summaries, trends } = liveCases();
+    for (const row of nights) expect(row.result).toBe(row.expected);
+    expect(overlaps.map(row => row.seconds)).toEqual([0, 8, 2]);
+    expect(summaries.map(row => row.average)).toEqual([null, null, 0, 2, 1.5]);
+    expect(summaries.map(row => row.asleep)).toEqual([null, null, null, 3, 1.5]);
+    expect(summaries.map(row => row.total)).toEqual([null, null, 0, 6, 3]);
+    expect(trends.map(row => row.selected)).toEqual([[], [0], [29, 0], [48, 47, 46, 45, 44, 30, 0]]);
   });
 
   it('equals the committed table', async () => {

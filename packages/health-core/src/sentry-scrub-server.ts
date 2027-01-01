@@ -78,7 +78,8 @@ export function scrubSpanData(data: Loose, urlRule: (url: string) => string | un
 
 // Sentry names outgoing calls "METHOD <full URL>". The path can identify a document.
 // Keep only the origin of the URL on both root and child spans.
-function originOf(url: string): string | undefined {
+function originOf(url: string | undefined): string | undefined {
+  if (url === undefined) return undefined;
   try { return new URL(url).origin; } catch { return undefined; }
 }
 

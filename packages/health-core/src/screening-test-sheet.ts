@@ -16,7 +16,7 @@ export type TestEvent =
   | { kind: 'landed'; landing: Landing } | { kind: 'removed'; landing: Landing };
 
 export function startTestEntry(methods: readonly string[], month: string): TestEntry {
-  return methods.length === 1
+  return methods.length === 1 && methods[0] !== undefined
     ? { step: { kind: 'month' }, draft: { method: methods[0], month, result: '' }, message: null }
     : { step: { kind: 'method' }, draft: { method: '', month, result: '' }, message: null };
 }

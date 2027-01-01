@@ -92,6 +92,7 @@ function prepare({ choices, offers }: Draft): Resolution[] | Problem {
   const answered = new Set<string>();
   for (const [i, choice] of choices.entries()) {
     const offer = offers[i];
+    if (!offer) throw new Error('Review choice needs an offer');
     const { key, drugs } = offer;
     if (choice.kind === 'untouched') continue;
     if (choice.kind === 'dismiss' || choice.kind === 'remove') {

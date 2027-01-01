@@ -126,11 +126,13 @@ export function groupLabValues(rows: LabValueRow[]): LabValueGroup[] {
     if (!groupMap || groupMap.size === 0) continue;
     const series: LabSeries[] = Array.from(groupMap.entries()).map(([seriesKey, s]) => {
       const points = [...s.points].sort(compareReadings);
+      const latest = points.at(-1);
+      if (!latest) throw new Error('Lab series needs a reading');
       const units = new Set(points.map(p => p.unit));
       return {
         seriesKey,
         label: s.label,
-        unit: points[points.length - 1].unit,
+        unit: latest.unit,
         mixedUnits: units.size > 1,
         points,
       };
