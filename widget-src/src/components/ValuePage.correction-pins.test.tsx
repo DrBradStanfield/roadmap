@@ -262,7 +262,7 @@ describe('a unit change under typed text (US-05 AC2)', () => {
     expect(p.alert()).toBeNull();
     await submit(p);
     await settled();
-    expect(onSave.mock.calls[0][0][0]).toMatchObject({ expected: { waist: null }, unit: 'conventional' });
+    expect(onSave.mock.calls[0][0][0]).toMatchObject({ values: { waist: expect.closeTo(81.28, 2) }, expected: { waist: null }, unit: 'conventional' });
   });
 
   it('a unit change with nothing typed changes nothing', () => {

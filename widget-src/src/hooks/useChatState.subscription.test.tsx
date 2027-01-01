@@ -19,6 +19,7 @@ vi.mock('../lib/subscription-card', () => ({ confirmSubscriptionChange: mocks.co
 vi.mock('../lib/chat-sync', () => ({ postSync: mocks.postSync, postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test' }));
 
 import { useChatState } from './useChatState';
+import { sendMessage } from '../lib/chat-api';
 
 async function withCard() {
   const hook = renderHook(() => useChatState({ isLoggedIn: true }));
@@ -46,6 +47,17 @@ describe('US-59 AC9 — subscription cards in useChatState', () => {
     await act(async () => { resolve({ status: 'done' }); await first; });
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
     expect(hook.result.current.state.cardsById.m1).toMatchObject({ phase: 'closed', result: { status: 'done' } });
+  });
+
+  it('with two cards open, Confirm sends the one pressed', async () => {
+    const hook = await withCard();
+    const cancel: SubscriptionCard = { ...card, token: 'tok-cancel-S2-xxxxxxxxxxxxxxx', action: 'cancel' };
+    vi.mocked(sendMessage).mockResolvedValueOnce({ result: { conversationId: 'c1', messageId: 'm2', content: 'Press Confirm below to cancel it.', subscriptionCard: cancel }, error: null });
+    act(() => hook.result.current.actions.handleInputChange('Cancel the other one'));
+    await act(async () => { await hook.result.current.actions.handleSend(); });
+    mocks.confirm.mockResolvedValue({ status: 'done' });
+    await act(async () => { await hook.result.current.actions.confirmSubscription('m2'); });
+    expect(mocks.confirm.mock.calls).toEqual([[cancel]]);
   });
 
   it('busy leaves it open to try again; a refusal closes it', async () => {
