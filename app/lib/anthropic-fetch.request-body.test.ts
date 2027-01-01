@@ -50,7 +50,7 @@ function answer(req: IncomingMessage, step: Step | undefined, finish: (status: n
   });
   req.on('end', () => {
     sent.push({ path: req.url, headers: req.rawHeaders, body: Buffer.concat(parts) });
-    if (step === 'drop') return req.socket.destroy();
+    if (step === 'drop') { req.socket.destroy(); return; }
     const ok: Exclude<Step, string> = typeof step === 'object' ? step : { status: 200 };
     finish(ok.status, ok.body ?? (JSON.parse(sent.at(-1)!.body.toString()).stream ? STREAMED : reply()), ok.location);
   });

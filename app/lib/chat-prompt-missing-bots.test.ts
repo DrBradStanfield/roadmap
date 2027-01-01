@@ -3,7 +3,7 @@
  * do not start, so they make no model call and post nothing. Every other start
  * gate is open here; the control shows the same setup starts with the prompt.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 const state = vi.hoisted(() => {
   // Both bots read their config at module load, and both auto-start on import.
@@ -38,8 +38,8 @@ vi.mock('discord.js', () => ({
 import { startDiscordBot, stopDiscordBot } from './discord-bot.server';
 import { startYouTubeBot, stopYouTubeBot } from './youtube-bot.server';
 
-let log: ReturnType<typeof vi.spyOn>;
-let warn: ReturnType<typeof vi.spyOn>;
+let log: MockInstance<typeof console.log>;
+let warn: MockInstance<typeof console.warn>;
 beforeEach(() => {
   vi.useFakeTimers();
   log = vi.spyOn(console, 'log').mockImplementation(() => {});
