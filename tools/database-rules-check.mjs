@@ -1,5 +1,6 @@
 // US-32 AC72a: applies supabase/rls-policies.sql twice to a throwaway Postgres, then runs the refresh rotation
-// checks, the two-session ones included, and app_attest_use, which counts the iPhone app's requests (US-52 AC4).
+// checks, the two-session ones included, app_attest_use and android_attest_use, which count the phone apps' requests (US-52 AC4, US-84), and a
+// two-person read of the stored chats (US-15 AC6a).
 // Needs Docker: node tools/database-rules-check.mjs
 // It cannot reach Supabase: the database has no network, psql runs inside its container, and this script reads no
 // address, password or environment variable.
@@ -51,11 +52,12 @@ export function twoSessionSteps(text) {
   return steps;
 }
 
+const asSteps = (rows) => rows.map(([who, sql, note, want]) => ({ who, sql, note, want, pause: 0 }));
 /** The two phones' keys: the function is asked by argument name, as the server asks. */
 const attestSteps = (table, fn, signature, columns, values) => {
   const use = (count, kind = 'chat', cap = 2, key = 'phone') => `SELECT ${fn}(p_key_id => '${key}', p_count => ${count}, p_kind => '${kind}', p_cap => ${cap});`;
   const COUNTS = `SELECT sign_count, chat_uses, lab_uses FROM ${table} WHERE key_id = 'phone';`;
-  return [
+  return asSteps([
     ['A', `SELECT has_function_privilege(r, '${fn}(${signature})', 'EXECUTE') FROM unnest(ARRAY['anon','authenticated','service_role']) r;`, 'only the server may call it', 'f\nf\nt'],
     ['A', use(1, 'chat', 2, 'nobody'), 'a key nobody registered', 'unknown'],
     ['A', `SELECT count(*) FROM ${table};`, 'and none is made for it', '0'],
@@ -85,13 +87,26 @@ const attestSteps = (table, fn, signature, columns, values) => {
     ['B', use(13, 'lab'), 'waits, then the second is over the cap', 'limit'],
     ['A', 'COMMIT;'],
     ['A', COUNTS, 'and the cap holds', '13|1|2'],
-  ].map(([who, sql, note, want]) => ({ who, sql, note, want, pause: 0 }));
+  ]);
 };
 /** US-52 AC4, AC4b; US-84 AC3, AC4: each as the server calls it, by the same two sessions: who, statement, what it shows, answer. */
 export const ATTEST_STEPS = [
   ...attestSteps('app_attest_keys', 'app_attest_use', 'text,bigint,text,integer', 'key_id, public_key, environment', "'phone', 'invented', 'production'"),
   ...attestSteps('android_attest_keys', 'android_attest_use', 'text,bigint,integer,text', 'key_id, public_key', "'phone', 'invented'"),
 ];
+
+const ID = { A: '00000000-0000-4000-8000-00000000000a', B: '00000000-0000-4000-8000-00000000000b' };
+const message = (who, chat) => `INSERT INTO chat_messages (conversation_id, user_id, role, content) VALUES ('${ID[chat]}', '${ID[who]}', 'user', 'message of ${who}');`;
+const READ = 'SELECT title FROM chat_conversations UNION ALL SELECT content FROM chat_messages ORDER BY 1;';
+/** US-15 AC6a: two signed-in people, each with one stored chat. It comes last: both sessions stay signed in as a person. */
+const CHAT_STEPS = asSteps([
+  ['A', `RESET ROLE; INSERT INTO auth.users (id, email) VALUES ('${ID.A}', 'a@example.test'), ('${ID.B}', 'b@example.test');`],
+  ...['A', 'B'].map((who) => [who, `SET ROLE authenticated; SET request.jwt.claim.sub = '${ID[who]}'; INSERT INTO chat_conversations (id, user_id, title) VALUES ('${ID[who]}', '${ID[who]}', 'chat of ${who}'); ${message(who, who)}`]),
+  // The server adds a message from each person to the other's chat. Neither person reads it.
+  ['B', `RESET ROLE; ${message('A', 'B')} ${message('B', 'A')} SET ROLE authenticated;`],
+  ...['A', 'B'].map((who) => [who, READ, `person ${who} reads their own chat and message only`, `chat of ${who}\nmessage of ${who}`]),
+  ...[['B', 'A'], ['A', 'B']].map(([who, chat]) => ['B', `DO $$ BEGIN ${message(who, chat)} RAISE 'stored'; EXCEPTION WHEN insufficient_privilege THEN NULL; END $$; SELECT 'refused';`, `person B cannot add a message of ${who} to person ${chat}'s chat`, 'refused']),
+]);
 
 const psql = (name, ...flags) => ['exec', '-i', name, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', ...flags];
 const runFile = (name, file, ...flags) => {
@@ -127,7 +142,7 @@ async function twoSessions(name) {
     if (!want || got !== want) throw new Error(`session ${who}: ${sql}\nexpected ${want} (${note}), got ${got}`);
     console.log(`ok   ${who}: ${note}`);
   };
-  for (const step of [...twoSessionSteps(read(FILES.checks)), ...ATTEST_STEPS]) {
+  for (const step of [...twoSessionSteps(read(FILES.checks)), ...ATTEST_STEPS, ...CHAT_STEPS]) {
     await sleep(step.pause);
     for (const who of step.who === 'both' ? ['A', 'B'] : [step.who]) {
       const answer = sessions[who](step.sql);
