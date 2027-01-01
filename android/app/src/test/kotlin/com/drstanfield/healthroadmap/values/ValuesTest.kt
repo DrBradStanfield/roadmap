@@ -215,7 +215,7 @@ class ValuesTest {
             Values.Searching(TestSearch("eight", listed, Turn(5))), ValuesEvent.SearchTyped("eight"), ValuesEvent.Found(5, listed), ValuesEffect.Search(TestSearch("eight", listed, Turn(5))), ValueEvent.UnitNamed("eight"),
             Values.Removing(removal, 5), ValuesEvent.RemoveTapped(removal), ValuesEffect.Remove(removal), removal,
         )
-        for (thing in things) for (part in listOf("80", "2026", "eight")) assertFalse("$thing", part in thing.toString())
+        for (thing in things) for (part in listOf("80", "2026", "eight")) assertFalse("$thing", part in thing.toString().replace(Regex("@[0-9a-f]+"), ""))
         assertSame(shown, open.sheet.shown)
     }
 }

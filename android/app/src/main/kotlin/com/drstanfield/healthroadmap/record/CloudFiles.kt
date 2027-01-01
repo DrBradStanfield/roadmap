@@ -22,6 +22,28 @@ sealed interface Link {
 
 enum class Kept { YES, OTHER_ACCOUNT, NO }
 
+internal sealed interface Copy {
+    data object Idle : Copy
+    data object Waiting : Copy
+    class Saved(val text: String) : Copy
+}
+
+internal sealed interface CopyEvent {
+    data object Begin : CopyEvent
+    data object End : CopyEvent
+    class Written(val result: RecordResult, val text: String) : CopyEvent
+}
+
+internal fun transition(state: Copy, event: CopyEvent): Copy = when (event) {
+    CopyEvent.Begin -> Copy.Waiting
+    CopyEvent.End -> Copy.Idle
+    is CopyEvent.Written -> when {
+        state == Copy.Idle -> state
+        event.result == RecordResult.Saved -> Copy.Saved(event.text)
+        else -> Copy.Waiting
+    }
+}
+
 internal sealed interface CloudWrite {
     val over: OnDisk
 
@@ -55,6 +77,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     // Touched only while holding the file.
     private var writeState: CloudWrite = CloudWrite.Allowed(DidNotLoad)
     private var highest = 0
+    private var copy: Copy = Copy.Idle
 
     override fun read(): String? = file.holding {
         val found = file.read()
@@ -77,8 +100,11 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
             over == Absent -> file.create(text)
             else -> NotSaved(DidNotLoad)
         }
+        copy = transition(copy, CopyEvent.Written(result, text))
         (result as? NotSaved)?.reason
     }
+
+    override fun keepChat(text: String) = file.clearHistory(text)
 
     override fun remove() {
         file.remove()
@@ -119,6 +145,11 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         }
     }
 
+    internal fun ownsErase(link: Link.Connected): Boolean = file.holding {
+        val owed = marker().erase
+        owed == null || (owed.account == link.account && owed.provider == link.provider)
+    }
+
     fun link(): Link = file.holding {
         when (val provider = file.read(SyncFile.PROVIDER)) {
             is Record -> when (val first = file.read(SyncFile.FIRST_CONNECT)) {
@@ -138,7 +169,8 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     fun connect(provider: String, account: String, firstConnect: Boolean, keepTokens: () -> Boolean): Kept {
         val now = link()
         if (now == Link.DidNotLoad || now is Link.Connected && now.account == null) return Kept.NO
-        if (now is Link.Connected && (now.provider != provider || now.account != account)) return Kept.OTHER_ACCOUNT
+        if (now is Link.Connected && (now.provider != provider || now.account != account || !ownsErase(now))) return Kept.OTHER_ACCOUNT
+        if (now == Link.None && file.read(SyncFile.PENDING) != Absent) return Kept.NO
         val kept =
             file.keep(SyncFile.ACCOUNT, account) &&
                 keepTokens() &&
@@ -160,6 +192,34 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         }
     }
 
+    internal class Checked(val text: String, val pending: OnDisk)
+
+    // A missing cloud file also answers "copied". Confirm the phone's own file when no write landed.
+    private fun checked(): Checked? {
+        val text = (file.read() as? Record)?.text ?: return null
+        val saved = copy as? Copy.Saved
+        if (saved != null && saved.text != text) return null
+        if (saved == null && file.replace(text, text) != RecordResult.Saved) return null
+        return Checked(text, file.read(SyncFile.PENDING))
+    }
+
+    internal suspend fun copyDown(close: suspend () -> Boolean): Checked? {
+        file.holding { copy = transition(copy, CopyEvent.Begin) }
+        return try {
+            if (!close()) null else file.holding { checked() }
+        } finally {
+            file.holding { copy = transition(copy, CopyEvent.End) }
+        }
+    }
+
+    internal fun disconnect(checked: Checked): Boolean = file.holding {
+        val saved = link() as? Link.Connected ?: return@holding false
+        val account = saved.account ?: return@holding false
+        if (!file.unlink(checked, saved.provider, account)) return@holding false
+        clearLeftovers()
+        true
+    }
+
     fun endFirstConnect(): Boolean = file.drop(SyncFile.FIRST_CONNECT)
 
     /**
@@ -167,7 +227,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      * Its attempt stays, because the browser can come back to an app that Android closed.
      */
     fun clearLeftovers() = file.holding {
-        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT - SyncFile.HISTORY).forEach { file.drop(it) }
+        if (link() == Link.None) (SyncFile.entries - SyncFile.PROVIDER - SyncFile.ATTEMPT - SyncFile.HISTORY - SyncFile.PIN).forEach { file.drop(it) }
     }
 
     private fun text(small: SyncFile): String? = (file.read(small) as? Record)?.text

@@ -104,14 +104,16 @@ final class RecordStore {
     }
 
     // Route every record change through here in request order.
+    // The ticket is taken now, so a freeze lets a waiting job finish. A job refused one runs and the engine refuses its calls.
     @discardableResult
-    func chain<T: Sendable>(_ job: @escaping @MainActor () async -> T) -> Task<T, Never> {
+    func chain<T: Sendable>(_ work: PartsGate.Work = .new, _ job: @escaping @MainActor () async -> T) -> Task<T, Never> {
+        let (gate, ticket) = (engine.gate, engine.gate.admit(work))
         let previous = tail
         chained += 1
         let turn = chained
         let task = Task { @MainActor in
             await previous?()
-            let result = await job()
+            let result = await gate.carry(ticket) { await job() }
             if self.chained == turn { self.tail = nil }
             return result
         }
@@ -189,7 +191,7 @@ final class RecordStore {
 
     @discardableResult
     func showPhone() -> Task<Void, Never> {
-        chain {
+        chain(.serving) {
             self.land(.phoneRequested)
             let (file, deviceId, units) = (self.file, self.deviceId, self.unitChoices.json)
             do {
@@ -230,7 +232,7 @@ final class RecordStore {
             do {
                 result = try await self.engine.perform { try $0.readForErase(file, historyJSON: historyJSON, deviceId: deviceId, readable: readable, phoneOnly: phoneOnly, confirmed: confirmed) }
             } catch { return error as? PhoneErase ?? .unreadable }
-            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory) }
+            let chatErased = (try? await self.engine.perform { _ in keepChat(result.chatHistory) }) ?? false
             do {
                 try InboxFile(folder: file.deletingLastPathComponent()).remove()
                 // Mark the erase pending so a connection in flight merges it over the old copy.

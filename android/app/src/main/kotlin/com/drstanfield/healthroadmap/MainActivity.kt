@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import com.drstanfield.healthroadmap.upload.LocalUploads
+import com.drstanfield.healthroadmap.upload.UploadSheet
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -12,7 +16,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import com.drstanfield.healthroadmap.healthconnect.openHealth
 import com.drstanfield.healthroadmap.ui.LiveControls
 import com.drstanfield.healthroadmap.ui.LocalLive
@@ -33,8 +36,11 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.drstanfield.healthroadmap.chat.ChatPlace
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.ui.ChatTabs
 import com.drstanfield.healthroadmap.health.pages
 import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.medicines.MedicinesModel
@@ -42,9 +48,8 @@ import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
-import com.drstanfield.healthroadmap.record.Erase
-import com.drstanfield.healthroadmap.reminders.OPEN_HEALTH
 import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.reminders.OPEN_HEALTH
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.supplements.SupplementsModel
@@ -52,15 +57,18 @@ import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
+import com.drstanfield.healthroadmap.ui.LocalTour
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.ReminderRow
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
 import com.drstanfield.healthroadmap.ui.SupplementControls
+import com.drstanfield.healthroadmap.ui.TourControls
+import com.drstanfield.healthroadmap.ui.SyncHost
 import com.drstanfield.healthroadmap.ui.ValueControls
-import com.drstanfield.healthroadmap.ui.reminderSwitch
 import com.drstanfield.healthroadmap.values.Values
+import com.drstanfield.healthroadmap.ui.reminderSwitch
 import com.drstanfield.healthroadmap.values.ValuesModel
 
 class MainActivity : ComponentActivity() {
@@ -132,7 +140,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private lateinit var kept: SaveableStateRegistry
+    internal lateinit var kept: SaveableStateRegistry
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -141,18 +150,22 @@ class MainActivity : ComponentActivity() {
         kept = SaveableStateRegistry(model.kept) { true }
         if (model.store.live != null) (live.state.value as? LiveState.Requesting)?.let { sheet(it.ticket) }
         setContent {
-            if (model.store.live != null) ObserveHealth()
             val controls = model.fitness?.let { LiveControls(it, live, model.words.reminderWords.openSettings, ::connect) { reason -> openHealth(reason) } }
             CompositionLocalProvider(LocalLive provides controls) {
-                RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) }
+                RoadmapTheme {
+                    Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) {
+                        if (controls != null) ObserveHealth()
+                    }
+                }
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == OPEN_HEALTH && BuildConfig.CHAT_ENABLED) model.chat.go(ChatPlace.Tap.Health)
         if (intent.action != OPEN_HEALTH || firstRun.state != FirstRun.Done || aboutYou.state !is AboutYou.Showing) return
-        if (values.state !is Values.Idle || screenings.state !is Screenings.Idle || supplements.state !is Supplements.Idle) return
+        if ((values.state !is Values.Idle && values.state !is Values.Moved) || screenings.state !is Screenings.Idle || supplements.state !is Supplements.Idle) return
         if (medicines.state != Medicines.Idle || model.store.eraser.state.value != Erase.Idle || Page.Delete in model.state.value.pages) return
         repeat(model.state.value.pages.size) { model.send(HealthEvent.Back) }
     }
@@ -192,26 +205,42 @@ class MainActivity : ComponentActivity() {
 
 /** The app's screens over what one activity holds. */
 @Composable
-internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry) {
+internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRunModel, aboutYou: AboutYouModel, screenings: ScreeningsModel, supplements: SupplementsModel, medicines: MedicinesModel, kept: SaveableStateRegistry, observe: @Composable () -> Unit = {}) {
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
     ShareRecord(model)
-    RoadmapApp(
-        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-        ScreeningControls(screenings.state, model.words, screenings::send),
-        SupplementControls(supplements.state, model.words, supplements),
-        MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-        aboutYou = { health ->
-            AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                LocalLive.current?.Manage()
-                model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-            }
-        },
-        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
-    ) { model.send(HealthEvent.Back) }
-    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+    val tour by model.store.tour.collectAsState()
+    val clear = state.pages.isEmpty() && firstRun.state == FirstRun.Done && erase == Erase.Idle &&
+        aboutYou.state is AboutYou.Showing && values.state is Values.Idle && medicines.state == Medicines.Idle &&
+        screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
+    val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
+    val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
+        observe()
+        CompositionLocalProvider(LocalTour provides controls, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry) {
+            RoadmapApp(
+                state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+                ScreeningControls(screenings.state, model.words, screenings::send),
+                SupplementControls(supplements.state, model.words, supplements),
+                MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, registry,
+                aboutYou = { health ->
+                    AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
+                        LocalLive.current?.Manage()
+                        model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
+                    }
+                },
+                dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
+                cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
+            ) { model.send(HealthEvent.Back) }
+            model.uploads?.let { UploadSheet(it) }
+        }
+        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+    }
+    SyncHost(model, firstRun.state) {
+        if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
+            ChatTabs(model.chat, model.consent, kept, health)
+        } else health(kept)
+    }
 }
 
 internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)

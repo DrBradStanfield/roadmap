@@ -78,6 +78,7 @@ export const readerAnswers = {
   cloudClose: word('CloudCloseAnswer', cloudWords.cloudClose, { none: 'notOpen' }),
   cloudEraseHeld: word('EraseHeldAnswer', cloudWords.cloudEraseHeld, { none: 'notHeld', unknown: 'deliveryUnknown' }),
   bpSysAdvance: word('BpAdvance', BP_ADVANCE_WORDS),
+  phoneHoldsJson: flag,
   cloudOpen: view,
   cloudErase: erase,
   healthWritesJson: z.array(write),

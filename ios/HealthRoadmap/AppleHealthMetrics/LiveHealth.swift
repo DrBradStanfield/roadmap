@@ -34,6 +34,7 @@ final class LiveHealth {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// The cards' last readings (AC2); nil keeps none.
     @ObservationIgnored private let kept: URL?
+    @ObservationIgnored private let gate: PartsGate
     /// Bumped by `forget()`: a read begun before it lands nowhere.
     @ObservationIgnored private var generation = 0
     /// Read and write cached page history off the main thread (AC7a).
@@ -41,12 +42,13 @@ final class LiveHealth {
     /// Removing history must invalidate outstanding reads and make any open page reload.
     private(set) var removals: [LiveMetric: Int] = [:]
 
-    init(store: any LiveHealthStore, now: @escaping @Sendable () -> Date = { .now }, calendar: Calendar = .autoupdatingCurrent, kept: URL? = nil) {
+    init(store: any LiveHealthStore, now: @escaping @Sendable () -> Date = { .now }, calendar: Calendar = .autoupdatingCurrent, kept: URL? = nil, gate: PartsGate = PartsGate()) {
         self.store = store
         self.now = now
         self.calendar = calendar
         self.kept = kept
-        history = LiveHistory(folder: kept?.deletingLastPathComponent())
+        self.gate = gate
+        history = LiveHistory(folder: kept?.deletingLastPathComponent(), gate: gate)
         // Heart rate is no longer shown, so no longer read or kept: its history goes once (US-73).
         if kept != nil { Task { [history] in await history.forgetDropped() } }
         available = store.isAvailable
@@ -67,6 +69,8 @@ final class LiveHealth {
                 MainActor.assumeIsolated { self?.wake() }
             }
         }
+        nonisolated(unsafe) let listening = observers
+        gate.atRetirement { listening.forEach(NotificationCenter.default.removeObserver) }
     }
 
     /// Unlock and foreground events often arrive together. Treat wakes within about 2 s as one refresh (AC2, AC13, E1).
@@ -82,6 +86,10 @@ final class LiveHealth {
     /// Coalesce refreshes within about 2 s unless forced after the sheet (AC2, E1, N2). Cancelled reads write nothing (N1).
     /// Keep the queued request’s own ticket so an erase invalidates earlier requests but spares a later reconnect.
     func refresh(force: Bool = false) async {
+        try? await gate.run { await readCards(force: force) }
+    }
+
+    private func readCards(force: Bool) async {
         guard available, let asked = ticket() else { return }
         if let started {
             if force || ContinuousClock.now - started >= .seconds(2) { queued = asked }
@@ -147,11 +155,13 @@ final class LiveHealth {
     /// "Delete all my data" (AC2): the kept readings and histories go, and nothing shows until
     /// the next read.
     func forget() async {
-        generation += 1
-        keep([:])
-        send(.forgot)
-        await history.removeAll()
-        removed(LiveMetric.allCases)
+        try? await gate.run {
+            generation += 1
+            keep([:])
+            send(.forgot)
+            await history.removeAll()
+            removed(LiveMetric.allCases)
+        }
     }
 
     /// What a read began under: the connection generation and the `forget()`s so far.

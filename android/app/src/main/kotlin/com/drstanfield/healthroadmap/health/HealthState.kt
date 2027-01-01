@@ -5,6 +5,7 @@ import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
 import com.drstanfield.healthroadmap.bridge.MetricHistory
+import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RemovableValue
@@ -97,6 +98,7 @@ class MeasureRead(
     val tiles: List<StatTile>,
     val guides: List<LibraryLink>,
     val removals: Map<String, Removal>,
+    val movable: MoveTestAnswer.Eligible? = null,
 )
 
 class GuideRead(val page: LibraryPage, val reading: LibraryReading, val figures: Map<LibraryFigureKey, Figure>)

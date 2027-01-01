@@ -89,6 +89,11 @@ export function releaseErasedCopySession(s: RecordSession, mirror: DeviceMirror,
   mirror.pending.clear();
 }
 
+/** `copy` already holds everything in `other`. Compared with a merge of itself, which alone reorders rows. */
+export function copyHolds(copy: RoadmapFile, other: RoadmapFile, ctx: SyncContext): boolean {
+  return contentOf(mergeFiles(copy, other, ctx)) === contentOf(mergeFiles(copy, copy, ctx));
+}
+
 // A missing copy counts as empty. Null means the copy holds more, is unreadable,
 // or shares the working copy's erase when preErase is set.
 export function coveredCopySession(s: RecordSession, sync: SyncStorage, preErase = false): { version: string | null } | null {

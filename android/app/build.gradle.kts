@@ -16,7 +16,10 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
+        buildConfigField("boolean", "DROPBOX_SYNC", "false")
         applicationId = "com.drstanfield.healthroadmap"
+        buildConfigField("boolean", "CHAT_ENABLED", "false")
+        buildConfigField("boolean", "UPLOADS_ENABLED", "false")
         minSdk = 28
         targetSdk = 37
         buildConfigField("boolean", "HEALTH_CONNECT", healthConnect.toString())
@@ -123,6 +126,10 @@ val enginePins = tasks.register<CopyAsset>("enginePins") {
 val sampleAsset = tasks.register<SampleRecord>("sampleAsset") {
     source = repo.resolve("ios/HealthRoadmap/App/DemoSample.swift")
 }
+val syncPage = tasks.register<CopyAsset>("syncPage") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/sync-page.json")
+    asset = "sync-page.json"
+}
 val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
@@ -155,6 +162,7 @@ androidComponents {
     onVariants { variant ->
         val manifest = if (healthConnect) "healthConnect" else "noHealthConnect"
         variant.sources.manifests.addStaticManifestFile("src/$manifest/AndroidManifest.xml")
+        variant.sources.assets?.addGeneratedSourceDirectory(syncPage, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
@@ -173,7 +181,6 @@ dependencies {
     implementation(libs.health.connect)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.quickjs)
     implementation("com.google.crypto.tink:tink:1.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

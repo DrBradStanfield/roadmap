@@ -37,6 +37,7 @@ internal class EngineNatives(
         "utf8Encode" -> (args[0] as String).encodeToByteArray()
         "utf8Decode" -> (args[0] as ByteArray).decodeToString()
         "accessToken" -> later(args[2]) { accessToken(args[0] as String, args[1] as Boolean) }
+        "keepChat" -> if (ports.phone?.keepChat(args[0] as String) == true) "" else "failed"
         "phoneRead" -> phoneRead()
         "phoneWrite" -> phoneWrite(args[0] as String)
         "phoneRemove" -> ports.phone?.remove()

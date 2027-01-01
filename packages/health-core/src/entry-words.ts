@@ -92,6 +92,9 @@ export const ERASE_WORDS = {
 };
 
 export const PAGE_WORDS = {
+  move: 'Move',
+  moveHint: ' Tap a date to move the whole blood test to another day.',
+  moveFailed: 'Could not save. Check your connection and try again.',
   exportTitle: 'Export my record',
   exportFailed: 'Your record could not be exported.',
   fileName: 'health-roadmap.json',

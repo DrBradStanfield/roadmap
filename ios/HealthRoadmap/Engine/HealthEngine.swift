@@ -42,6 +42,10 @@ actor HealthEngine {
     private let exports: JSValue
     nonisolated let hasMedicineDoors: Bool
     let natives: EngineNatives
+    /// Every way in asks it, and so does each part built on this engine.
+    nonisolated let gate: PartsGate
+    /// Ends each caller still waiting on a door's promise.
+    private var waiting: [UUID: (any Error) -> Void] = [:]
     // Set while a downloaded engine is on trial.
     @MainActor var trial: EngineTrial?
     // App Store storefront country code. Nil until StoreKit provides one.
@@ -59,6 +63,8 @@ actor HealthEngine {
     init(source: String, sourceURL: URL?, session: URLSession = EngineHTTP.shared, quarantined: Bool = false) throws {
         let queue = DispatchSerialQueue(label: "engine", qos: .userInitiated)
         self.queue = queue
+        let gate = PartsGate()
+        self.gate = gate
         (context, exports, natives, hasMedicineDoors) = try queue.sync {
             guard let context = JSContext() else { throw EngineError.missingBundle }
 
@@ -67,7 +73,7 @@ actor HealthEngine {
             // Bare JSContext lacks crypto.randomUUID(), which health-core needs for row IDs.
             let randomUUID: @convention(block) () -> String = { UUID().uuidString.lowercased() }
             context.setObject(["randomUUID": randomUUID], forKeyedSubscript: "crypto" as NSString)
-            let natives = EngineNatives(session: session, queue: queue, quarantined: quarantined)
+            let natives = EngineNatives(session: session, queue: queue, gate: gate, quarantined: quarantined)
             natives.install(in: context)
             context.evaluateScript(source, withSourceURL: sourceURL)
             if let exception = context.exception { throw EngineError.loadFailed(exception.toString()) }
@@ -88,14 +94,26 @@ actor HealthEngine {
         natives.phone = phone
     }
 
-    func perform<T: Sendable>(_ body: @Sendable (isolated HealthEngine) throws -> T) rethrows -> T {
-        try body(self)
+    func perform<T: Sendable>(_ body: @Sendable (isolated HealthEngine) throws -> T) throws -> T {
+        try gate.check()
+        return try body(self)
     }
 
-    // CloudSync relies on FIFO order to attach before later engine calls.
+    /// Stops this engine for good: no timer, request or token answer reaches its JavaScript again, and whoever still
+    /// waits on a door gets an error. False, and nothing changes, unless the gate is frozen and its admitted work done.
+    func retire() -> Bool {
+        guard gate.retire() else { return false }
+        natives.retire()
+        let ends = Array(waiting.values)
+        waiting = [:]
+        for end in ends { end(PartsGate.Closed()) }
+        return true
+    }
+
+    // CloudSync relies on FIFO order to attach before later engine calls. A retired engine runs none of it.
     nonisolated func enqueue(_ body: @escaping @Sendable (isolated HealthEngine) -> Void) {
         let run = unsafeBitCast(body, to: (@Sendable (HealthEngine) -> Void).self)
-        queue.async { run(self) }
+        queue.async { [gate] in if !gate.retired { run(self) } }
     }
 
     // screen, plan and history take per-test units as JSON. Use "{}" for none.
@@ -168,6 +186,10 @@ actor HealthEngine {
         try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).map(Self.readBpSysAdvance)
     }
 
+    func phoneHolds(_ phoneJSON: String, shown: String, now: Date, deviceId: String) throws -> Bool {
+        try doorPhoneHoldsJson(phoneJson: phoneJSON, shownJson: shown, nowIso: now.formatted(Self.iso), deviceId: deviceId).map(Self.readPhoneHoldsJson) ?? false
+    }
+
     func documentOriginal(id: String) async throws -> Data? {
         try await doorDocumentOriginal(id: id) { EngineNatives.data($0) ?? Data() }
     }
@@ -181,11 +203,13 @@ actor HealthEngine {
 
     // Optional doors are outside the bridge hash. Treat a missing door as unavailable.
     func optionalCall(_ name: String, _ arguments: [Any]) throws -> String? {
+        try gate.check()
         guard optionalCall(name) else { return nil }
         return try call(name, arguments)
     }
 
     func optionalCall<T: Sendable>(_ name: String, _ arguments: [Any], read: @escaping (JSValue) throws -> T) async throws -> T? {
+        try gate.check()
         guard optionalCall(name) else { return nil }
         return try await callAsync(name, arguments, read: read)
     }
@@ -265,6 +289,7 @@ actor HealthEngine {
 
     func evaluate(_ script: String) throws -> JSValue {
         checkJSThread()
+        try gate.check()
         let result = context.evaluateScript(script)
         if let exception = context.exception {
             context.exception = nil
@@ -280,9 +305,15 @@ actor HealthEngine {
     func settle<T: Sendable>(_ value: JSValue, read: @escaping (JSValue) throws -> T) async throws -> T {
         checkJSThread()
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<T, Error>) in
-            let fulfilled: @convention(block) (JSValue) -> Void = { answer in done.resume(with: Result { try read(try self.answered(answer)) }) }
+            let id = UUID()
+            waiting[id] = { done.resume(throwing: $0) }
+            let fulfilled: @convention(block) (JSValue) -> Void = { answer in
+                guard self.waiting.removeValue(forKey: id) != nil else { return }
+                done.resume(with: Result { try read(try self.answered(answer)) })
+            }
             // A rejection must resume the continuation or Swift waits forever.
             let rejected: @convention(block) (JSValue) -> Void = { error in
+                guard self.waiting.removeValue(forKey: id) != nil else { return }
                 let message = error.isObject ? error.objectForKeyedSubscript("message")?.toString() : nil
                 done.resume(throwing: EngineError.callFailed(message ?? error.toString()))
             }
@@ -293,6 +324,7 @@ actor HealthEngine {
 
     private func callValue(_ name: String, _ arguments: [Any]) throws -> JSValue {
         checkJSThread()
+        try gate.check()
         guard let function = exports.objectForKeyedSubscript(name), !function.isUndefined else {
             throw EngineError.callFailed("HealthEngine.\(name) is not defined")
         }

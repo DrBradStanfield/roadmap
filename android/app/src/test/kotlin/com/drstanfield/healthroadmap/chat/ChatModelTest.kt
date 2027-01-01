@@ -1,10 +1,14 @@
 package com.drstanfield.healthroadmap.chat
 
 import com.drstanfield.healthroadmap.bridge.ChatConversation
+import com.drstanfield.healthroadmap.bridge.ChatEditReview
+import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.ChatMessage
+import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.record.*
 import java.util.UUID
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.JsonArray
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -29,7 +33,25 @@ class ChatModelTest {
         if (waitAt == step) go.await()
     }
 
+    private var proposals = 0
+    private var writes = 0
     private val book = object : ChatBook {
+        override val seen = Seen("", 0, "", "", emptyMap())
+
+        override suspend fun take(at: Long, asked: Seen, edits: JsonArray): EditEvent {
+            assertSame(seen, asked)
+            proposals++
+            pause("preview")
+            return Taken(seen, EngineEdit.ChatEdits("medications", edits, ""),
+                ChatEditsPreview(review = ChatEditReview(emptyList())), SaveResult.Saved)
+        }
+
+        override suspend fun apply(at: Long, writing: ChatEdits.Writing): SaveResult {
+            writes++
+            pause("apply")
+            return SaveResult.Saved
+        }
+
         override suspend fun list(at: Long): List<ChatConversation>? {
             pause("list")
             return rows
@@ -71,6 +93,36 @@ class ChatModelTest {
     }
 
     private val shown get() = (state.history as HistoryList.Loaded).rows
+
+    @Test fun doubleTapAndOpeningHistoryNeverRepeatAnEdit() {
+        reply = done.copy(edits = JsonArray(emptyList()))
+        waitAt = "apply"
+        model.starter("question")
+        val tap = Apply(state.edits.banners.single())
+        repeat(2) { model.edit(tap) }
+        assertFalse(state.canAsk)
+        go.complete(Unit)
+        model.edit(tap)
+        model.open(id)
+        assertTrue(state.edits.banners.isEmpty())
+        assertEquals(1, proposals)
+        assertEquals(1, writes)
+    }
+
+    @Test fun answeredStaysLockedThroughPreview() {
+        reply = done.copy(edits = JsonArray(emptyList()))
+        waitAt = "preview"
+        model.starter("question")
+        model.stop()
+        model.starter("second")
+        assertEquals(ChatTurn.Phase.Answered, state.turn.phase)
+        go.complete(Unit)
+        assertTrue(state.canAsk)
+        assertEquals(1, proposals)
+        assertEquals(1, state.edits.banners.size)
+        model.newChat()
+        assertTrue(state.edits.banners.isEmpty())
+    }
 
     @Test fun failedDeleteRestoresTheHiddenRow() {
         model.history()
@@ -118,7 +170,7 @@ class ChatModelTest {
     }
 
     @Test fun onlyReplacementClearsThePage() {
-        for (result in EraseOutcome.entries) {
+        for (result in listOf(EraseOutcome.Deleted, EraseOutcome.NotConfirmed, EraseOutcome.BothPending, EraseOutcome.ChatPending, EraseOutcome.NotRead, EraseOutcome.NotSaved)) {
             model.open(id)
             model.type("later")
             eraser.send(EraseEvent.Asked)

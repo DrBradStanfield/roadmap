@@ -504,6 +504,46 @@
       }
     ]
   },
+  "tour": {
+    "saves": 3,
+    "visible": 44,
+    "tips": [
+      {
+        "step": "snapshot",
+        "line": "Your numbers, grouped by topic. Tap any row for its history and what it means.",
+        "counter": "1/3",
+        "spoken": "Tip 1 of 3",
+        "next": "Next",
+        "skip": "Skip tour",
+        "rows": [
+          "waist",
+          "weight",
+          "hba1c"
+        ],
+        "topic": "snapshot"
+      },
+      {
+        "step": "foundation",
+        "line": "Each card comes with the reason and the evidence. Tap a card to read it.",
+        "counter": "2/3",
+        "spoken": "Tip 2 of 3",
+        "next": "Next",
+        "skip": "Skip tour",
+        "rows": [],
+        "topic": "weight"
+      },
+      {
+        "step": "bloodTests",
+        "line": "The more data you add, the fuller your record.",
+        "counter": "3/3",
+        "spoken": "Tip 3 of 3",
+        "next": "Done",
+        "skip": null,
+        "rows": [],
+        "topic": "bloodTests"
+      }
+    ]
+  },
   "entryWords": {
     "save": "Save",
     "cancel": "Cancel",

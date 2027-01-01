@@ -12,12 +12,14 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
 
+internal const val EDUCATION = "https://health-tool-edu.fly.dev"
+
 internal enum class Route(val path: String) {
     Challenge("/api/android/v1/attest/challenge"),
     Register("/api/android/v1/attest/register"),
     Chat("/api/android/v1/chat");
 
-    val url get() = "https://health-tool-edu.fly.dev$path"
+    val url get() = "$EDUCATION$path"
 }
 
 internal class Refusal(val word: String) : Exception()

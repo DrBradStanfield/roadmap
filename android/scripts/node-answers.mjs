@@ -31,7 +31,9 @@ const argument = (arg) => {
   return new Uint8Array(arg.bytes).buffer;
 };
 for (const { id, door, args } of JSON.parse(readFileSync(join(out, 'cases.json'), 'utf8'))) {
-  const answer = await doors[door](...args.map(argument));
+  const values = args.map(argument);
+  if (door === 'uploadSaveJson') values[6] = () => null;
+  const answer = await doors[door](...values);
   let settled = null;
   if (answer.ok && answer.value === '') {
     await new Promise((done) => setTimeout(done, 0));

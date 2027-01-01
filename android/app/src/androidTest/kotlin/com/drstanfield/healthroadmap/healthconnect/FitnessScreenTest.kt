@@ -3,6 +3,10 @@ package com.drstanfield.healthroadmap.healthconnect
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.LocalDensity
@@ -25,6 +29,8 @@ import com.drstanfield.healthroadmap.values.Values
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
@@ -156,6 +162,52 @@ class FitnessScreenTest {
         }
     }
 
+    private val sleep = table.display.measures.single { it.metric == Metric.sleep }
+
+    private fun night(daysAgo: Long): SleepSession {
+        val start = LocalDate.now().minusDays(daysAgo).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        return SleepSession(start, start.plusSeconds(12345), null, emptyList())
+    }
+
+    @Test fun emptySleepWeekSpeaksTheVisibleMessageUS83AC22() = with(stage) {
+        val week = table.display.ranges[1].range
+        val view = FitnessView.Viewing(week, ChartView(LocalDate.now().toEpochDay(), back = 9.0))
+        val rows = listOf(night(21), night(1))
+        activityRule.scenario.onActivity { activity ->
+            activity.setContent { RoadmapTheme { Column { SleepPage(table, sleep, rows, view) {} } } }
+        }
+        val empty = table.display.words.getValue("emptyRange").replace("{metric}", sleep.title)
+        onNodeWithText(empty).assertExists()
+        assertTrue(onNode(chart).fetchSemanticsNode().config[SemanticsProperties.StateDescription] == empty)
+    }
+
+    @Test fun turningThePhoneKeepsTheEarlierNightUS83AC22() = with(stage) {
+        mark.createNewFile()
+        reader.allowed = setOf(Metric.sleep)
+        reader.rows = Readings(emptyMap(), listOf(night(3), night(1)))
+        val factory = viewModelFactory {
+            initializer { LiveModel(LiveAccess(mark, reader), emptyFlow(), { 0L }, { true }, Dispatchers.Unconfined, Dispatchers.Unconfined) }
+        }
+        fun openSleep() {
+            activityRule.scenario.onActivity { activity ->
+                val held = ViewModelProvider(activity, factory)["sleep", LiveModel::class.java]
+                held.resume()
+                val controls = LiveControls(table, held, settings, {}, {})
+                activity.setContent { RoadmapTheme { controls.PageFor(sleep.key) {} } }
+            }
+        }
+        openSleep()
+        word("after").assertIsNotEnabled()
+        word("before").performScrollTo().performClick()
+        word("before").assertIsNotEnabled()
+        activityRule.scenario.recreate()
+        openSleep()
+        word("before").assertIsNotEnabled()
+        word("after").assertIsEnabled().performScrollTo().performClick()
+        word("after").assertIsNotEnabled()
+        Unit
+    }
+
     @Test fun sleepAndWithdrawalLeaveStorageAloneUS83AC22() = with(stage) {
         mark.createNewFile()
         val start = now.minusSeconds(172800)
@@ -168,7 +220,7 @@ class FitnessScreenTest {
         show(true)
         val before = files()
         runOnIdle { model.resume() }
-        val title = table.display.measures.single { it.metric == Metric.sleep }.title
+        val title = sleep.title
         val target = hasContentDescription("$title,", substring = true) and hasClickAction()
         list.performScrollToNode(hasTestTag("sleep.liveMetrics"))
         onNode(target).performClick()

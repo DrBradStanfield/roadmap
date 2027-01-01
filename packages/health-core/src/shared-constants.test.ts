@@ -35,6 +35,7 @@ import { describe, expect, it } from 'vitest';
 import { LAB_EGFR, egfrSubject } from './plan-rows';
 import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PAGE_WORDS, PHONE_WORDS, QUESTION_WORDS, REMINDER_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import { SCREENING_GUIDES } from './screening-page';
+import { MOVE_CHANGED } from './move-test-view';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
 import { cutText, MAX_HISTORY_MESSAGES } from './chat-history';
@@ -45,6 +46,7 @@ import { LAB_TINT, LAB_TINT_DARK, MARKER_TINT, METRIC_TINT, METRIC_TINT_DARK } f
 import { categoryWords } from './plan-card-words';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
+import { UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
 import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
@@ -100,6 +102,35 @@ function welcomeWords() {
   };
 }
 
+// US-83 AC5. Only the first sentence of the last tip applies without lab upload.
+function tour() {
+  const tips = swiftSource('Onboarding/TourTips.swift');
+  const state = swiftSource('Onboarding/TourState.swift');
+  const view = swiftSource('MyDataView.swift');
+  const order = /case notStarted, (.*), done/.exec(state)![1].split(', ');
+  const lines = new Map([...tips.matchAll(/static let step = TourStep\.(\w+)\s+static let line = "([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const [done, next] = /nextTitle: String .*\? "([^"]+)" : "([^"]+)"/.exec(tips)!.slice(1);
+  const skip = /button\("([^"]+)", skip/.exec(tips)![1];
+  const rows = /let rows = \[(page\..*?)\]/.exec(view)![1].split(', ').map(row => row.slice(5));
+  const counter = (name: string, index: number) => new RegExp('var ' + name + ': String .*?"([^"]+)"').exec(tips)![1]
+    .replace('\\(step.rawValue)', String(index + 1)).replace('\\(tipCount)', String(order.length));
+  return {
+    saves: Number(/endsTour: Bool .*>= (\d+)/.exec(swiftSource('Onboarding/CloudPrompt.swift'))![1]),
+    visible: Number(/min\(frame.height, (\d+)\)/.exec(state)![1]),
+    tips: order.map((step, index) => {
+      const line = lines.get(step)!;
+      const last = index === order.length - 1;
+      return {
+        step, line: step === 'bloodTests' ? line.slice(0, line.indexOf('. ') + 1) : line,
+        counter: counter('counter', index), spoken: counter('spokenCounter', index),
+        next: last ? done : next, skip: last ? null : skip,
+        rows: step === 'snapshot' ? rows : [],
+        topic: step === 'foundation' ? /firstWeightCard: String.*self\[\.(\w+)\]/.exec(swiftSource('TopicPlan.swift'))![1] : step,
+      };
+    }),
+  };
+}
+
 function generate() {
   return {
     reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
@@ -122,6 +153,7 @@ function generate() {
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
     welcomeWords: welcomeWords(),
+    tour: tour(),
     entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, reminderWords: REMINDER_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, documentWords: DOCUMENT_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
@@ -137,13 +169,14 @@ const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/Hea
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
   it('US-83 AC13, AC14 and AC16: record pages use the words on the iPhone', async () => {
-    const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
+    const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'MoveTestFlow', 'MoveTestSheet', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
     const { exportFailed, ...iphone } = PAGE_WORDS;
     expect(exportFailed).toBe('Your record could not be exported.');
     for (const word of Object.values(iphone)) expect(said).toContain('"' + word + '"');
+    expect(said).toContain(MOVE_CHANGED);
     const page = egfrSubject(false, false);
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
-    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS };
+    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
   });
 
@@ -397,7 +430,88 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
   });
 });
 
-it('US-84: the shared chat table matches the phone request and refusal words', () => {
+// The Swift table's digest covers its original keys. Pack the additional phone rows separately.
+it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
+  const provider = 'Dropbox';
+  const line = (file: string, prefix: string) => {
+    const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
+    const found = source.split('"').find(text => text.startsWith(prefix));
+    if (!found) throw new Error(prefix);
+    return found.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
+      .split('This iPhone').join('This phone').split(' or Google Drive').join('');
+  };
+  const page = (prefix: string) => line('SyncView', prefix);
+  const status = (prefix: string) => line('SyncStatusText', prefix);
+  const diagram = (prefix: string) => line('SyncDiagram', prefix);
+  const welcome = (prefix: string) => line('App/WelcomeView.swift', prefix);
+  const problem = (prefix: string) => line('SyncProblem', prefix);
+  const folder = line('CloudProvider', 'Dropbox ›');
+  const erase = (prefix: string) => line('MyData/EraseText.swift', prefix).split('\\n').join('\n');
+  const website = {
+    erased: erase(' Any website chat history in \\(provider.label) is'),
+    unreadable: erase(" The website's chat history"),
+    unreachable: erase(' Your website conversations'),
+  };
+  const outcomes: Record<string, string> = {};
+  for (const chat of [true, false]) {
+    const done = chat ? erase('Your health record, chat') : erase('Your health record and reminders');
+    const local = chat ? erase(' Your chat history and reminders') : erase(' Your reminders are');
+    for (const [where, words] of Object.entries(website)) {
+      outcomes[`done/${chat}/${where}`] = done + words + erase(' Your other devices');
+      outcomes[`waiting/${chat}/${where}`] = erase('Your record is erased on this iPhone, but the') + local + words;
+      outcomes[`refused/${chat}/${where}`] = erase('Your record is erased on this iPhone, but \\(') + local + words;
+    }
+  }
+  const words = {
+    title: page('Sync'), existing: welcome('I already'), record: welcome('Your record'),
+    choose: welcome('Choose the cloud'), opening: welcome('Opening your'), retry: welcome('Try again'),
+    onPhone: PHONE_WORDS.place, invite: status('Connect Dropbox'), connecting: status('Connecting to'),
+    saving: SAVING_TO(provider), synced: SYNCED_TO(provider), problem: NOT_SYNCED, disconnecting: status('Disconnecting'),
+    sending: status('Your changes are'), failed: status("Couldn't connect"), again: SIGN_IN_AGAIN(provider),
+    'sign-in': problem('\\(provider.label) needs'), 'too-new': problem('A newer version'),
+    'storage-full': problem('Your \\(provider.label) is full'), busy: problem('Changes kept'),
+    unreachable: `${NOT_REACHED(provider)}. ${CHANGES_WAIT_ON(PLACE.android)}`,
+    about: page('What sync does'), explanation: page('Sync keeps'), connect: page('Connect \\(provider.label)'),
+    saves: page('Saves to').replace('\\(provider.folder)', folder),
+    consent: page('You sign in').split(' To add')[0].replace(" or Google's", ''),
+    phone: diagram('This iPhone'), website: diagram('The website'), cloud: diagram('Your cloud'),
+    picture: diagram('Your record moves'), connected: page('Connected to'), provider, folder, location: page('Folder'),
+    privacy: page('The website and'), now: page('Sync now'), reads: page('The app reads'),
+    disconnect: page('Disconnect from').replace(/\?$/, ''), question: page('Disconnect from'),
+    stays: page('Your record stays'), yes: page('Disconnect from').split(' ')[0], cancel: page('Cancel'),
+    unsent: erase('Your record is erased on this iPhone, but the'),
+    nothingCopied: page('\\(provider.label) could not be reached, so changes'),
+    disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
+    deleteCloud: erase('This deletes your health') + erase(' It also erases your') +
+      erase('\\n\\nA value another') + erase('\\n\\nThis cannot reach').replace('\\(history)', erase(" \\($0.label)'s version").replace('\\($0.label)', provider)),
+    damagedCloud: erase("This app can't read"),
+    'unreachable/erase': erase('\\(provider.label) could not be reached'),
+    websiteDeleted: erase(' Any website chat history in \\(provider.label) was'),
+    emailReminder: 'To stop email reminders, use the unsubscribe link in the email.',
+    'incomplete/erase': 'The erase started, but the app could not confirm every copy. Sync with Dropbox and check again.',
+    'unknown/erase': 'The app could not confirm what was deleted. Sync with Dropbox and try again.',
+    ...outcomes,
+    last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
+  };
+  expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);
+  await expect(`${JSON.stringify(words, null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/sync-page.json');
+});
+
+it('US-84: a citation keeps one level of balanced parentheses in its address', () => {
+  const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const token = new RegExp(table.links.token);
+  const rows = JSON.parse(readFileSync(join(__dirname, '__fixtures__/chat-link-cases.json'), 'utf8'));
+  for (const row of rows) {
+    if (row.shown) {
+      const match = token.exec(row.text);
+      expect(match?.[2]).toBe(row.ios[0]);
+      expect(row.text.replace(token, '$1')).toBe(row.shown);
+    }
+  }
+  expect(token.exec('[Source](https://example.org/a(b(c)))')?.[2]).toBeUndefined();
+});
+
+it('US-84: the shared chat table matches the phone request, chat screen and refusal words', () => {
   const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
   const client = swiftSource('Chat/ChatClient.swift');
   const keys = /static let contextKeys: Set<String> = \[([^\]]+)\]/.exec(client)![1];
@@ -411,10 +525,31 @@ it('US-84: the shared chat table matches the phone request and refusal words', (
   const gate = readCode(join(__dirname, '../../../app/lib/app-gate.server.ts'));
   const unsigned = /const unauthorized = .*?refuse\(401, reason, '([^']+)'/.exec(gate)![1];
   expect(table.words.NewKeyNextTap).toBe(unsigned + ' Please try again.');
-  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
+  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient', 'AIConsent', 'ChatHistoryList',
+    'ChatHistoryStore', 'ChatLimits', 'ChatTranscript', 'ChatBubble', 'ChatFollow', 'ChatEdits'].map(file =>
     swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
   for (const [key, sentence] of Object.entries(table.words)) {
-    if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
+    if (key === 'sharing') expect(swiftSource('Chat/AIConsent.swift')).toContain(`static let chatSharing = "${String(sentence).replace('this phone', 'this iPhone')}"`);
+    else if (['education', 'doctor', 'note'].includes(key)) expect(swiftSource('App/EducationNote.swift')).toContain(`"${sentence}"`);
+    else if (['menu', 'delete'].includes(key)) expect(sentence).toBe(key[0].toUpperCase() + key.slice(1));
+    else if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
     else if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
   }
+});
+
+it('US-83 AC20: upload consent follows the five phone paragraphs in order', () => {
+  const { uploadConsent } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const swift = swiftSource('Chat/AIConsent.swift');
+  const lab = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
+  const sheet = swiftSource('LabUpload/LabUploadSheet.swift');
+  expect(uploadConsent).not.toHaveProperty('connected');
+  expect(uploadConsent.label).toBe(UPLOAD_LABS_LABEL);
+  expect(uploadConsent.unsupportedReview).toBe(UPLOAD_TEXT.unsupportedReview);
+  for (const key of ['label', 'close', 'withdraw', 'sources', 'files', 'photos', 'scan', 'failure', 'again']) {
+    expect(sheet).toContain(`"${uploadConsent[key]}"`);
+  }
+  expect(uploadConsent.paragraphs).toHaveLength(5);
+  expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
+  expect(swift).toContain(` : "${uploadConsent.title}"`);
+  expect(swift).toContain(`Text("${uploadConsent.agree}")`);
 });

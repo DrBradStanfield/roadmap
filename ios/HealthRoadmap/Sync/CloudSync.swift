@@ -6,46 +6,6 @@ import Observation
 @MainActor
 @Observable
 final class CloudSync: CloudPort {
-    enum Status: Equatable {
-        /// Not connected: the record is the phone's file.
-        case onPhone
-        case connecting
-        case synced(Date)
-        case saving
-        case problem(SyncProblem)
-        case disconnecting
-    }
-
-    /// What a Disconnect did, for the screen that asked.
-    enum DisconnectOutcome: Equatable {
-        /// On the phone. `copied`: the cloud record was merged down first.
-        case done(copied: Bool)
-        /// An erase or another Disconnect is running: nothing changed.
-        case refused
-        /// The provider file could not be removed: still connected, nothing else touched.
-        case failed
-        /// A switch's copy-down could not reach the cloud with a session open, or the engine
-        /// threw: still connected, nothing removed (US-25 AC11n). A plain Disconnect never stops.
-        case unreachable
-        /// An erase made here is unsent over a failure that may pass: still open, nothing
-        /// closed or removed (US-25 AC16i). The next Disconnect asks again.
-        case eraseUnsent
-        /// The provider refused an erase made here and none of it reached the cloud: still open,
-        /// nothing closed or removed (US-25 AC35, AC36). Disconnect and a switch ask the person
-        /// first; a yes calls again with `acknowledging`.
-        case eraseRefused
-    }
-
-    /// What a switch did (US-25 AC11n).
-    enum SwitchOutcome {
-        /// No sign-in started: the Disconnect was refused, failed or stopped (`unreachable`).
-        case stopped(DisconnectOutcome)
-        /// Disconnected, then connected.
-        case moved
-        /// Disconnected, then the connect threw this.
-        case failed(Error)
-    }
-
     /// The one source for the provider, the status and the open session.
     private(set) var connection = CloudConnection.phone(attempt: 0)
     /// The connected cloud; nil when the record is the phone's file.
@@ -106,17 +66,24 @@ final class CloudSync: CloudPort {
         engine.enqueue { [phone] in $0.attach(self, phone: phone) }
         store.onEdit = { [weak self] in _ = self?.send(.edited) }
         network = NetworkReturn { [weak self] in Task { await self?.online() } }
+        engine.gate.atRetirement { [weak network] in network?.stop() }
     }
+
+    // Each way in asks the gate first (PartsGate): one that starts finishes, and a refused one changes nothing.
 
     /// At launch: open the cloud record, if a cloud is connected.
     func start() async {
-        await run(send(.openStarted))
+        _ = try? await engine.gate.run { await run(send(.openStarted)) }
     }
 
     /// Sign in and connect. On a first connect the phone's record is merged up
     /// into the cloud's. Signing in again as a different account is refused:
     /// it would merge one person's record into another's.
     func connect(_ provider: CloudProvider, authenticate: OAuthClient.Authenticate) async throws {
+        try await engine.gate.run { try await signInAndOpen(provider, authenticate: authenticate) }
+    }
+
+    private func signInAndOpen(_ provider: CloudProvider, authenticate: OAuthClient.Authenticate) async throws {
         #if DEBUG
         // A demo record never reaches anyone's cloud (DemoRecord).
         guard !DemoRecord.isOn else { throw OAuthClient.Failure.refused("A demo record never syncs.") }
@@ -151,10 +118,12 @@ final class CloudSync: CloudPort {
 
     /// The app came to the foreground: re-read, or try again to open.
     func foreground() async {
-        if recordOpen {
-            try? await engine.cloudVisible()
-        } else {
-            await run(send(.openStarted))
+        try? await engine.gate.run {
+            if recordOpen {
+                try? await engine.cloudVisible()
+            } else {
+                await run(send(.openStarted))
+            }
         }
     }
 
@@ -168,12 +137,18 @@ final class CloudSync: CloudPort {
     /// The app is leaving the screen: stop re-reading, and save what waits.
     func background() async {
         guard recordOpen else { return }
-        try? await engine.cloudHidden()
-        _ = try? await engine.cloudFlush()
+        try? await engine.gate.run {
+            try? await engine.cloudHidden()
+            _ = try? await engine.cloudFlush()
+        }
     }
 
     /// "Sync now": save what waits and read the cloud again.
     func syncNow() async {
+        try? await engine.gate.run { await saveAndRead() }
+    }
+
+    private func saveAndRead() async {
         guard let session = connection.shownSession else {
             await run(send(.openStarted))
             return
@@ -193,6 +168,10 @@ final class CloudSync: CloudPort {
     /// then cannot read the cloud record, so it cannot list what it erases, and
     /// refuses as the web does (US-09 AC23).
     func erase(chatHistory: String?, keepChat: @escaping @Sendable (String) -> Bool) async throws -> HealthEngine.CloudErase? {
+        try await engine.gate.run { try await eraseOpen(chatHistory, keepChat) }
+    }
+
+    private func eraseOpen(_ chatHistory: String?, _ keepChat: @escaping @Sendable (String) -> Bool) async throws -> HealthEngine.CloudErase? {
         guard let session = connection.shownSession else { return nil }
         send(.syncStarted)
         let result: HealthEngine.CloudErase
@@ -236,6 +215,10 @@ final class CloudSync: CloudPort {
     /// `forSwitch` (AC11n): an unreachable copy-down, or an engine throw, stops the switch still connected.
     /// With no session open (`notOpen`) there is nothing to copy, so the switch goes on. The caller's connect follows with no await between them.
     func disconnectOutcome(forSwitch: Bool = false, acknowledging: Bool = false) async -> DisconnectOutcome {
+        (try? await engine.gate.run { await close(forSwitch: forSwitch, acknowledging: acknowledging) }) ?? .refused
+    }
+
+    private func close(forSwitch: Bool, acknowledging: Bool) async -> DisconnectOutcome {
         guard provider != nil else { return .done(copied: true) }
         guard !eraseRunning() else { return .refused }
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
@@ -270,11 +253,31 @@ final class CloudSync: CloudPort {
         return .done(copied: closed == .copied)
     }
 
+    /// Before a change of engine (US-25 AC92): saves what waits, then closes the session. True once no session is open and
+    /// what the cloud did not take is marked pending on the phone.
+    func closeForRelaunch() async -> Bool {
+        guard case .open = connection else { return true }
+        guard send(.disconnectStarted).isEmpty, case .closing(let closing) = connection else { return false }
+        let saved = (try? await engine.cloudFlush()) ?? false
+        guard connection == .closing(closing), (try? await engine.cloudClose(copyDown: false)) != nil else { return false }
+        return saved || files.exists(files.pending)
+    }
+
+    /// The change was given up. The caller asks for `foreground`, which opens the cloud again.
+    func putBack() {
+        guard case .closing(let closing) = connection else { return }
+        _ = runNow(send(.closeFailed(attempt: closing.attempt)))
+    }
+
     /// One step from the connected cloud to `provider` (US-25 AC11n): Disconnect, then connect,
     /// with no await between the Disconnect's end and connect's first step, so no erase or other
     /// connect starts between them. Throws only the erase refusal, before anything changes.
     /// `acknowledging`: the person said yes to the not-erased question (US-25 AC36).
     func switchTo(_ provider: CloudProvider, acknowledging: Bool = false, authenticate: OAuthClient.Authenticate) async throws -> SwitchOutcome {
+        try await engine.gate.run { try await move(to: provider, acknowledging: acknowledging, authenticate: authenticate) }
+    }
+
+    private func move(to provider: CloudProvider, acknowledging: Bool, authenticate: OAuthClient.Authenticate) async throws -> SwitchOutcome {
         guard !eraseRunning() else { throw Self.waitForErase }
         // No cloud to switch from: one tapped during a switch's own sign-in.
         guard self.provider != nil else { return .stopped(.refused) }
@@ -447,7 +450,8 @@ final class CloudSync: CloudPort {
     func accessToken(provider: String, force: Bool) async -> TokenAnswer {
         guard let cloud = CloudProvider(rawValue: provider) else { return .failed("Unknown cloud.", cause: .signIn) }
         do {
-            return .token(try await oauth.accessToken(cloud, force: force))
+            // A refresh saves its tokens after the provider answers, so a freeze waits for it.
+            return .token(try await engine.gate.run(.serving) { try await oauth.accessToken(cloud, force: force) })
         } catch OAuthClient.Failure.signInAgain {
             return .failed("\(cloud.label) needs you to sign in again.", cause: .signIn)
         } catch OAuthClient.Failure.noAnswer(let why) {

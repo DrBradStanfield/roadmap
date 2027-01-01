@@ -53,6 +53,7 @@ class AppStoreTest {
         try {
             write()
             val first = start.recordStore(app, false)
+            assertTrue(first.reminders != null)
             assertTrue(!copy.exists())
             write()
             assertSame(first, start.recordStore(app, false))

@@ -21,8 +21,8 @@ internal fun ByteArray.base64(): String = Base64.getEncoder().encodeToString(thi
 internal class Proof(val key: PrivateKey, publicBytes: ByteArray, val chain: List<ByteArray>) {
     val id = publicBytes.digest()
 
-    fun headers(counter: Long, body: ByteArray): Map<String, String> {
-        val line = "android\nPOST\n${Route.Chat.path}\n$counter\n${body.digest()}"
+    fun headers(counter: Long, path: String, digest: String): Map<String, String> {
+        val line = "android\nPOST\n$path\n$counter\n$digest"
         val signature = Signature.getInstance("SHA256withECDSA").run {
             initSign(key)
             update(line.toByteArray())

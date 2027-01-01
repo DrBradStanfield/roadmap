@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.chat
 
 import com.drstanfield.healthroadmap.chat.ChatThreadRead.Event as Read
 import com.drstanfield.healthroadmap.chat.ChatTurn.Event as Turn
+import com.drstanfield.healthroadmap.health.InlineRun
 import java.security.MessageDigest
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -21,6 +22,64 @@ class ChatTableTest {
     private fun turn(row: JsonObject) = ChatTurn(
         ChatTurn.Phase.valueOf(row.field("phase").replaceFirstChar { it.uppercase() }), row.field("turn").toLong()
     )
+
+    @Test fun links() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        for (row in table("link", 20, "3a25ed2f24f134c41fba515d44297dd0ba604b35cf3f26a09ddf5af2ca271f69")) {
+            val links = mutableListOf<String>()
+            val shown = buildString {
+                chat.answer(row.field("text")) { run, target ->
+                    append(run.text)
+                    target?.let { links += it }
+                }
+            }
+            row["shown"]?.let { assertEquals(it.jsonPrimitive.content, shown) }
+            assertEquals(row.getValue("ios").jsonArray.map { it.jsonPrimitive.content }, links)
+        }
+    }
+
+    // US-84
+    @Test fun answerWords() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        val runs = mutableListOf<InlineRun>()
+        chat.answer("**Call** [*here*](tel:123) or `write` to **a@example.org**.") { run, _ -> runs += run }
+        assertEquals("Call here or write to a@example.org.", runs.joinToString("") { it.text })
+        assertTrue(runs.single { it.text == "Call" }.bold)
+        assertTrue(runs.single { it.text == "here" }.italic)
+        assertTrue(runs.single { it.text == "write" }.code)
+        assertTrue(runs.single { it.text == "a@example.org" }.bold)
+    }
+
+    // US-14 AC19, the words of ChatLinkTests.swift
+    @Test fun aLabUnitKeepsItsStar() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        val shown = buildString { chat.answer("White cells 6.1 10*3/uL, platelets 250 10*9/L, *high*, `10*3`") { run, _ -> append(run.text) } }
+        assertEquals("White cells 6.1 10*3/uL, platelets 250 10*9/L, high, 10*3", shown)
+    }
+
+    @Test fun places() {
+        val places = listOf(ChatPlace.Health, ChatPlace.Conversation, ChatPlace.Menu, ChatPlace.History)
+        val rows = listOf(listOf(0, 1, 0, 0), listOf(0, 1, 2, 3), listOf(0, 1, 2, 2), listOf(0, 1, 3, 3))
+        for ((i, place) in places.withIndex()) {
+            assertEquals(rows[i].map { places[it] }, ChatPlace.Tap.entries.map(place::transition))
+        }
+    }
+
+    @Test fun sharing() {
+        for (action in Sharing.Action.entries) {
+            val busy = Sharing.Checking(action)
+            val failed = Sharing.Failed(action)
+            assertEquals(Sharing.Ask, busy.completed(Result.success(false)))
+            assertEquals(Sharing.Agreed, busy.completed(Result.success(true)))
+            assertEquals(failed, busy.completed(Result.failure(IllegalStateException())))
+            for (tap in Sharing.Action.entries) {
+                assertEquals(busy, busy.transition(tap))
+                assertEquals(if (tap == action) busy else failed, failed.transition(tap))
+                assertEquals(if (tap == Sharing.Action.Agree) Sharing.Checking(tap) else Sharing.Ask, Sharing.Ask.transition(tap))
+                assertEquals(if (tap == Sharing.Action.Withdraw) Sharing.Checking(tap) else Sharing.Agreed, Sharing.Agreed.transition(tap))
+            }
+        }
+    }
 
     @Test fun turns() {
         for (row in table("phone-turn", 75, "d3f548237b5818c0f7b325cc290ebeb568b245f390d7ef56627684b31f83b91f")) {

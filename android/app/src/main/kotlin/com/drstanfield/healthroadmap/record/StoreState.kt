@@ -15,6 +15,29 @@ class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: S
     fun inUnitsOf(now: Seen) = Seen(erase, epoch, now.units, now.lpaUnit, now.choices, session)
 }
 
+internal sealed interface LaunchDraft {
+    data object Waiting : LaunchDraft
+    data class Open(val session: Long) : LaunchDraft
+    data object Ended : LaunchDraft
+}
+
+internal sealed interface LaunchEvent {
+    data class Opened(val session: Long) : LaunchEvent
+    data object End : LaunchEvent
+}
+
+internal fun transition(state: LaunchDraft, event: LaunchEvent): LaunchDraft = when (event) {
+    LaunchEvent.End -> LaunchDraft.Ended
+    is LaunchEvent.Opened -> when (state) {
+        LaunchDraft.Waiting -> LaunchDraft.Open(event.session)
+        is LaunchDraft.Open -> if (state.session == event.session) state else LaunchDraft.Ended
+        LaunchDraft.Ended -> state
+    }
+}
+
+internal fun LaunchDraft.accepts(seen: Seen, record: OpenRecord) = seen.session == record.session ||
+    (this is LaunchDraft.Open && seen.session == null && record.session == session && seen.erase == record.seen.erase)
+
 sealed interface StoreState {
     data object Opening : StoreState
 

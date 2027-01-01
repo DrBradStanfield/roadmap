@@ -134,6 +134,7 @@ describe('bridge contract (US-25 AC18)', () => {
     placeName: { args: ['name'], call: ['iPhone'], words: [''], envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
+    phoneHoldsJson: { args: ['phoneJson', 'shownJson', 'nowIso', 'deviceId'], call: [provider, provider, now, 'phone'], shape: 'boolean', envelope: true }, // US-25 AC92
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
     medicationRecordsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true },
     medicationImportJson: {

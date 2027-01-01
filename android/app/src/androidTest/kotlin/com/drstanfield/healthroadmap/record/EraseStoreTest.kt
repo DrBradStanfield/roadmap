@@ -4,6 +4,7 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.record.Erase.Finished
 import com.drstanfield.healthroadmap.record.EraseOutcome.Deleted
 import com.drstanfield.healthroadmap.record.EraseOutcome.NotConfirmed
@@ -41,6 +42,39 @@ class EraseStoreTest {
     private fun weight(value: Double) = EngineEdit.Add("weight", value, "2026-10-20")
 
     @Test
+    fun deletingClearsTheTourOnDiskAndInTheOpenStore() = runBlocking {
+        val store = stage.store()
+        store.opened()
+        assertEquals(Tour.New, store.tour.value)
+        assertTrue(store.beginFirstRun())
+        assertTrue(store.endFirstRun())
+        assertTrue(store.tour.value is Tour.Waiting)
+        val again = stage.store()
+        again.opened()
+        assertEquals(store.tour.value, again.tour.value)
+        assertEquals(Finished(Deleted), again.erases())
+        assertEquals(Tour.New, again.tour.value)
+        assertEquals("", RecordFile(stage.folder).tourMark())
+    }
+
+    @Test
+    fun aValueCountsTowardsTheEndOfTheTourAndAUnitDoesNot() = runBlocking {
+        val store = stage.store()
+        store.opened()
+        store.beginFirstRun()
+        store.endFirstRun()
+        fun saves() = (store.tour.value as Tour.Active).place.saves
+        val other = if (store.opened().seen.units == "si") "conventional" else "si"
+        val lpa = if (store.opened().seen.lpaUnit == "mg/dL") "nmol/L" else "mg/dL"
+        for (unit in listOf(EngineEdit.Units(other), EngineEdit.LpaUnit(lpa))) {
+            assertEquals(SaveResult.Saved, store.save(unit, store.opened().seen))
+            assertEquals(0, saves())
+        }
+        assertEquals(SaveResult.Saved, store.save(weight(80.0), store.opened().seen))
+        assertEquals(1, saves())
+    }
+
+    @Test
     fun anEraseLeavesAnEmptyRecordThatNamesEveryRowAndKeepsTheUnits() = runBlocking {
         val store = stage.store()
         assertEquals(SaveResult.Saved, store.save(EngineEdit.Units("conventional"), store.opened().seen))
@@ -68,6 +102,19 @@ class EraseStoreTest {
         assertEquals(Finished(Deleted), store.erases())
         assertEquals(2L, onFile.epoch)
         assertTrue("the rows of both erases are named", onFile.erasedIds.containsAll(ids + later))
+    }
+
+    @Test
+    fun uploadFromBeforeEraseCannotWrite() = runBlocking {
+        val store = stage.store()
+        val seen = store.opened().seen
+        store.eraser.send(EraseEvent.Asked)
+        assertEquals(Finished(Deleted), store.eraser.rests())
+        val (result, outcome) = store.saveUpload(seen, "{}")
+        assertEquals(com.drstanfield.healthroadmap.health.SharedWords.CHANGED, (result as SaveResult.Refused).words)
+        assertEquals(null, outcome)
+        assertEquals(1, disk.recordsWritten)
+        assertTrue(onFile.isEmpty)
     }
 
     @Test

@@ -3,7 +3,7 @@ import Foundation
 import os
 
 /// Update requests send no health data, device ID or cookies.
-/// Verify the manifest before fetching the bundle. Stage it for next launch only.
+/// Verify the manifest before fetching the bundle. Staging changes nothing that runs: a launch or a relaunch (Launch) picks it up.
 @MainActor
 final class EngineUpdater {
     enum Outcome: Equatable {
@@ -18,7 +18,7 @@ final class EngineUpdater {
     private let appId: String
     private let appBuild: Int
     private let now: @Sendable () -> Date
-    private var running = false
+    private(set) var running = false
 
     private static let log = Logger(subsystem: "com.drstanfield.healthroadmap", category: "engine-update")
 
@@ -42,22 +42,42 @@ final class EngineUpdater {
         return URLSession(configuration: configuration, delegate: NoRedirects.shared, delegateQueue: nil)
     }
 
+    /// `asked`: a person asked, so the hour between checks does not count.
     @discardableResult
-    func checkIfDue() async -> Outcome {
-        guard !running else { return .busy }
+    func checkIfDue(asked: Bool = false) async -> Outcome {
+        await alone {
+            let outcome = await check(asked: asked)
+            switch outcome {
+            case .upToDate, .staged, .refused: keepCheckTime()
+            // No answer leaves the hour unused.
+            case .failed, .notDue, .busy: break
+            }
+            if outcome != .notDue { Self.log.notice("engine update check: \(String(describing: outcome), privacy: .public)") }
+            return outcome
+        } ?? .busy
+    }
+
+    /// Checks and choices of an engine run one at a time: a choice never reads the folder while a download is being
+    /// staged in it. Nil when one is running.
+    func alone<T>(_ body: () async -> T) async -> T? {
+        guard !running else { return nil }
         running = true
         defer { running = false }
-        let outcome = await check()
-        if outcome != .notDue { Self.log.notice("engine update check: \(String(describing: outcome), privacy: .public)") }
-        return outcome
+        return await body()
+    }
+
+    /// The newest engine on the phone that may take over from `version`.
+    func newer(than version: Int) -> Int? {
+        guard let state = try? folder.readState(bundled: bundled.version) else { return nil }
+        return folder.stagedVersions().first { $0 > max(version, bundled.version) && $0 >= state.floor && !state.bad.contains($0) }
     }
 
     private enum Start: Sendable { case stop(Outcome), go(EngineFolder.State, Date) }
 
     @concurrent
-    nonisolated private func check() async -> Outcome {
+    nonisolated private func check(asked: Bool) async -> Outcome {
         let state: EngineFolder.State, time: Date
-        switch await start() {
+        switch await start(asked: asked) {
         case .stop(let outcome): return outcome
         case .go(let read, let at): (state, time) = (read, at)
         }
@@ -83,31 +103,34 @@ final class EngineUpdater {
 
         do {
             try folder.stage(EngineFolder.Staged(version: manifest.version, bundle: bundle, manifest: manifestBytes, signature: signatureFile))
-            try await record(version: manifest.version, minVersion: manifest.minVersion, at: time)
+            try await record(version: manifest.version, minVersion: manifest.minVersion)
         } catch {
             return .failed
         }
         return .staged(manifest.version)
     }
 
-    /// Both state reads and their writes must stay on MainActor without suspension
-    /// so neither the check nor EngineTrial.confirm() overwrites the other.
-    private func start() -> Start {
-        guard var state = try? folder.readState(bundled: bundled.version) else { return .stop(.failed) }
+    private func start(asked: Bool) -> Start {
+        guard let state = try? folder.readState(bundled: bundled.version) else { return .stop(.failed) }
         let time = now()
-        if let last = state.lastCheck, time.timeIntervalSince(last) < EngineRelease.checkInterval, time >= last { return .stop(.notDue) }
-        state.lastCheck = time
-        guard (try? folder.write(state)) != nil else { return .stop(.failed) }
+        if !asked, let last = state.lastCheck, time.timeIntervalSince(last) < EngineRelease.checkInterval, time >= last { return .stop(.notDue) }
         return .go(state, time)
     }
 
+    /// Each state read and its write must stay on MainActor without suspension
+    /// so neither the check nor EngineTrial.confirm() overwrites the other.
+    private func keepCheckTime() {
+        guard var latest = try? folder.readState(bundled: bundled.version) else { return }
+        latest.lastCheck = now()
+        try? folder.write(latest)
+    }
+
     /// Read again because a trial may have been confirmed during the download.
-    /// Owns only highWater, floor and lastCheck.
-    private func record(version: Int, minVersion: Int, at time: Date) throws {
+    /// Owns only highWater and floor.
+    private func record(version: Int, minVersion: Int) throws {
         var latest = try folder.readState(bundled: bundled.version)
         latest.highWater = max(latest.highWater, version)
         latest.floor = max(latest.floor, minVersion)
-        latest.lastCheck = time
         try folder.write(latest)
     }
 
