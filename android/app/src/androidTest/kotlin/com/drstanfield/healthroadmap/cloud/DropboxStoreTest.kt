@@ -2397,12 +2397,14 @@ class DropboxStoreTest {
             remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", record.toString().encodeToByteArray())
             val phone = Phone().apply { connect() }
             assertEquals(0, asked.size)
-            assertEquals("done/true/erased$line", phone.delete())
+            assertEquals("${tokens.size} $reply", "done/true/erased$line", phone.delete())
             assertTrue(clear)
             assertEquals(minOf(tokens.size, 8), asked.size)
             assertTrue(asked.all { it.method == "POST" && it.body!!.isEmpty() })
             if (tokens == one) assertEquals("https://health-tool-edu.fly.dev/reminders-v2/unsubscribe?token=test+token%2Bgood", asked.single().url)
             assertEquals(1L, OnFile(remote.record!!).epoch)
+            // An open phone would send its erase into the next row's record.
+            phone.host.close()
         }
     }
 
