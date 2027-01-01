@@ -11,6 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.drstanfield.healthroadmap.healthconnect.openHealth
+import com.drstanfield.healthroadmap.ui.LiveControls
+import com.drstanfield.healthroadmap.ui.LocalLive
 import androidx.compose.runtime.DisposableEffect
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
@@ -95,7 +99,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ObserveHealth() {
         val state by model.state.collectAsState()
-        if (state is HealthState.Shown && state.pages.isEmpty() && firstRun.state == FirstRun.Done) {
+        if (state is HealthState.Shown && (state.pages.isEmpty() || state.pages.last() is Page.Fitness) && firstRun.state == FirstRun.Done) {
             DisposableEffect(live) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) live.resume()
@@ -120,7 +124,10 @@ class MainActivity : ComponentActivity() {
         if (model.store.live != null) (live.state.value as? LiveState.Requesting)?.let { sheet(it.ticket) }
         setContent {
             if (model.store.live != null) ObserveHealth()
-            RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) }
+            val controls = model.fitness?.let { LiveControls(it, live, model.words.reminderWords.openSettings, ::connect) { reason -> openHealth(reason) } }
+            CompositionLocalProvider(LocalLive provides controls) {
+                RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) }
+            }
         }
     }
 
@@ -179,6 +186,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
         aboutYou = { health ->
             AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
+                LocalLive.current?.Manage()
                 model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
             }
         },

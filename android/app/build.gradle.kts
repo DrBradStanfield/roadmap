@@ -39,9 +39,11 @@ android {
         kotlin.directories += rootDir.resolve("bridge/generated").path
     }
     sourceSets.named("test") {
+        kotlin.directories += file("src/sharedTest/kotlin").path
         resources.directories += repo.resolve("packages/health-core/src/__fixtures__").path
     }
     sourceSets.named("androidTest") {
+        kotlin.directories += file("src/sharedTest/kotlin").path
         assets.directories += repo.resolve("packages/health-core/src/__fixtures__").path
     }
 }
@@ -125,6 +127,10 @@ val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
 }
+val fitnessRules = tasks.register<CopyAsset>("fitnessRules") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/fitness-rules.json")
+    asset = "fitness-rules.json"
+}
 val chatConstants = tasks.register<CopyAsset>("chatConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-chat.json")
     asset = "shared-chat.json"
@@ -153,6 +159,7 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
+        if (healthConnect) variant.sources.assets?.addGeneratedSourceDirectory(fitnessRules, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(chatConstants, CopyAsset::folder)
         if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)

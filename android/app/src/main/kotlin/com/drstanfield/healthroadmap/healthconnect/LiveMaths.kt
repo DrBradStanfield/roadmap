@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 // Replay health-core's table locally. Readings must never cross the engine bridge.
 @Serializable
 internal class LiveMaths(
+    val measures: List<Measure>, val words: Map<String, String>,
+    val ranges: List<Span>,
     val summaries: Map<String, SummaryRule>,
     private val nightHour: Int,
     private val trendDays: Long,

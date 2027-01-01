@@ -1,0 +1,180 @@
+package com.drstanfield.healthroadmap.healthconnect
+
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engine.testText
+import com.drstanfield.healthroadmap.health.*
+import com.drstanfield.healthroadmap.medicines.Medicines
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.supplements.Supplements
+import com.drstanfield.healthroadmap.ui.*
+import com.drstanfield.healthroadmap.values.Values
+import java.io.File
+import java.security.MessageDigest
+import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class FitnessScreenTest {
+    @get:Rule val stage = createAndroidComposeRule<MainActivity>(object : MotionDurationScale { override val scaleFactor = 0f })
+    private val shared = appText("shared-constants.json")
+    private val table = LiveTable(shared, testText("fitness-rules.json"))
+    private val words = QuestionWords.read(shared)
+    private val settings = words.reminderWords.openSettings
+    private val measures = table.display.measures.filter { it.key in table.rules.fitness }
+    private val grants = measures.map { it.metric }.toSet()
+    private val now = Instant.now().minusSeconds(1)
+    private val points = listOf(LivePoint(now, Math.PI), LivePoint(now.minusSeconds(172800), Math.E))
+    private val reader = FakeLiveReader(Readings(grants.associateWith { points }), grants)
+    private val mark = File(instrumentation.targetContext.cacheDir, java.util.UUID.randomUUID().toString())
+    private val model = LiveModel(LiveAccess(mark, reader), emptyFlow(), { 0L }, { true }, Dispatchers.Unconfined, Dispatchers.Unconfined)
+    private val chart = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+    private val list get() = stage.onNodeWithTag(HEALTH_LIST)
+
+    @After fun close() {
+        model.leave()
+        mark.delete()
+    }
+
+    private fun show(dark: Boolean) {
+        val screen = runBlocking { openSample().use { checkNotNull(it.health()).screen } }
+        val lines = checkNotNull(healthOf(screen, true)).lines
+        val ordinary = checkNotNull(healthOf(screen)).lines
+        assertEquals(ordinary.map { it.key }, lines.filter { line -> ordinary.any { it.key == line.key } }.map { it.key })
+        assertTrue(ordinary.filter { it.content is Content.Card } == lines.filter { it.content is Content.Card })
+        assertEquals("fitness.liveMetrics", lines.single { it.content == Content.Fitness }.key)
+        var state by mutableStateOf<HealthState>(HealthState.Shown(Health(screen, lines)))
+        val controls = LiveControls(table, model, settings, { model.connect {} }, {})
+        val values = ValueControls(Values.Idle(), words) {}
+        val colours = tints
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f), LocalLive provides controls) {
+                    RoadmapTheme(dark) {
+                        RoadmapApp(state, colours, values, EraseControls(Erase.Idle, words) {},
+                            ScreeningControls(Screenings.Idle(), words) {}, SupplementControls(Supplements.Idle(), words, null),
+                            MedicineControls(Medicines.Idle, words, null), { null }, { state = state.on(HealthEvent.Opened(it)) }) {
+                            state = state.on(HealthEvent.Back)
+                        }
+                    }
+                }
+            }
+        }
+        list.performScrollToIndex(lines.indexOfFirst { it.content == Content.Fitness })
+    }
+
+    private fun word(key: String) = stage.onNodeWithText(table.display.words.getValue(key))
+    private fun row(key: String) = hasContentDescription(measures.first { it.key == key }.title + ",", substring = true) and hasClickAction()
+
+    @Test fun accessStatesUS83AC22() = with(stage) {
+        show(false)
+        word("connect").assertDoesNotExist()
+        for ((reason, key) in listOf(Availability.Missing.Install to "install", Availability.Missing.Update to "update",
+            Availability.Missing.Unsupported to "unavailable")) {
+            reader.status = reason
+            runOnIdle { model.refresh() }
+            word(key).assertExists()
+        }
+        reader.status = Availability.Available
+        val checking = CompletableDeferred<Unit>()
+        reader.beforeStatus = { checking.await() }
+        runOnIdle { model.refresh() }
+        word("reading").assertExists()
+        runOnIdle { checking.complete(Unit) }
+        word("permission").assertExists()
+        word("connect").performClick()
+        word("reading").assertExists()
+        runOnIdle { model.answer((model.state.value as LiveState.Requesting).ticket, emptySet()) }
+        word("reading").assertExists()
+        runOnIdle { model.resume() }
+        word("denied").assertExists()
+        onNodeWithText(settings).assertExists()
+        reader.allowed = setOf(Metric.sleep)
+        runOnIdle { model.refresh() }
+        onNodeWithText(settings).assertExists()
+        word("connect").assertDoesNotExist()
+        reader.allowed = setOf(Metric.steps)
+        reader.rows = Readings(emptyMap())
+        runOnIdle { model.refresh() }
+        word("empty").assertExists()
+        reader.rows = Readings(mapOf(Metric.steps to points))
+        val reading = CompletableDeferred<Unit>()
+        reader.beforeRead = { reading.await(); error("failed") }
+        runOnIdle { model.refresh() }
+        word("reading").assertExists()
+        runOnIdle { reading.complete(Unit) }
+        reader.beforeRead = {}
+        word("failure").performClick()
+        onNode(row("steps")).assertExists()
+        onNode(row("vo2Max")).assertDoesNotExist()
+        assertNothingIsCut()
+        Unit
+    }
+
+    private fun files() = instrumentation.targetContext.noBackupFilesDir.walkTopDown().filter { it.isFile }.associate {
+        it.path to MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toList()
+    }
+
+    @Test fun pagesAndWithdrawalLeaveStorageAloneUS83AC22() = with(stage) {
+        mark.createNewFile()
+        reader.allowed = grants
+        show(true)
+        val before = files()
+        runOnIdle { model.resume() }
+        for (measure in measures) {
+            val target = row(measure.key)
+            list.performScrollToNode(target)
+            onNode(target).performClick()
+            waitForIdle()
+            onNodeWithText(table.rules.fitness.getValue(measure.key).opening).assertIsSelected()
+            for (span in table.display.ranges) {
+                onNodeWithText(span.range).performClick().assertIsSelected()
+                word("history").assertExists()
+                word("disclosure").assertExists()
+                val said = onNode(chart).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+                assertTrue(measure.spokenUnit in said)
+            }
+            onNode(chart).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+            assertNothingIsCut()
+            val saved = Bundle()
+            activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, saved) }
+            val bytes = bytesOf(saved)
+            assertTrue(points.none { it.value.toString() in bytes || it.at.toString() in bytes })
+            runOnIdle { model.leave() }
+            onNode(chart).assertDoesNotExist()
+            runOnIdle { model.resume() }
+            onNodeWithText(table.display.ranges.last().range).assertIsSelected()
+            reader.allowed = grants - measure.metric
+            runOnIdle { model.refresh() }
+            onNode(chart).assertDoesNotExist()
+            word("denied").assertExists()
+            onNodeWithText(settings).assertExists()
+            onNodeWithContentDescription(SharedWords.BACK).performClick()
+            waitForIdle()
+            list.performScrollToNode(row(measures.first { it != measure }.key))
+            onNode(target).assertDoesNotExist()
+            reader.allowed = grants
+            runOnIdle { model.refresh() }
+        }
+        assertTrue(before == files())
+        assertEquals(0L, mark.length())
+    }
+}

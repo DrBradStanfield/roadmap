@@ -3,7 +3,7 @@ package com.drstanfield.healthroadmap.healthconnect
 import java.time.Instant
 
 internal class FakeLiveReader(
-    private val rows: Readings,
+    var rows: Readings,
     private val answer: Grants,
     var status: Availability = Availability.Available,
 ) : LiveReader {

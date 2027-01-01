@@ -386,7 +386,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {
         val answer = engine.screen(text, Instant.now(), choices)
-        val health = answer.valueOrNull()?.let(::healthOf) ?: return CannotOpen(closed(answer))
+        val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
 

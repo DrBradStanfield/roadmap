@@ -2,6 +2,16 @@ import { measures, sleepWords } from './apple-health-display';
 import { CHART_RANGES } from './chart-days';
 import { TREND_DAYS, TREND_FALLBACK, TREND_MINIMUM, trendWindow } from './recent-trend';
 
+export const fitnessRules = {
+  periods: { D: 'P1D', W: 'P1W', M: 'P1M' },
+  hourly: 'D', dailySummary: 'average',
+  fitness: {
+    vo2Max: { opening: 'M', bucket: 'average', rounding: 'HALF_EVEN' },
+    restingHeartRate: { opening: 'W', bucket: 'average', rounding: 'HALF_UP' },
+    steps: { opening: 'D', bucket: 'total', rounding: 'HALF_UP' },
+  },
+} as const;
+
 export const liveDisplay = {
   measures, hour: sleepWords.hour, minute: sleepWords.minute,
   ranges: [{ range: 'D', spoken: 'Day' }, ...CHART_RANGES.filter(r => r.range === 'W' || r.range === 'M')],
