@@ -280,9 +280,14 @@ export function customSupplementMatch<T extends RecordedSupplement>(name: string
   const active = named.filter(s => s.status === 'active');
   const pool = active.length ? active : named;
   const exact = pool.filter(s => s.supplementName.trim() === typed);
+  return newestSupplement(exact.length ? exact : pool);
+}
+
+/** The first of the rows changed last. */
+export function newestSupplement<T extends { updatedAt?: string }>(rows: readonly T[]): T | undefined {
   // By instant: a stamp may carry an offset, so its text order is not its time order.
   const at = (s: T) => { const t = stampInstant(s.updatedAt); return Number.isNaN(t) ? -Infinity : t; };
-  return (exact.length ? exact : pool).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
+  return rows.reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
 }
 
 // Adding an active supplement keeps its dose.

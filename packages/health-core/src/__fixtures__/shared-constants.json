@@ -152,6 +152,55 @@
   },
   "recordChangedSinceAsked": "Not saved: your record changed since you asked.",
   "chatDeleted": "Your chat history was deleted.",
+  "welcomeWords": {
+    "title": "Health by Dr Brad",
+    "start": "Get started",
+    "education": "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines.",
+    "numbers": "Add your numbers",
+    "record": "Keep your record",
+    "privacy": "Your data stays yours",
+    "recorded": "Recorded",
+    "never": "Never on our servers",
+    "steps": [
+      "Blood pressure",
+      "Cholesterol",
+      "Weight"
+    ],
+    "si": [
+      {
+        "label": "Weight",
+        "value": "74.2",
+        "unit": "kg"
+      },
+      {
+        "label": "Blood pressure",
+        "value": "124/80",
+        "unit": "mmHg"
+      },
+      {
+        "label": "LDL",
+        "value": "2.9",
+        "unit": "mmol/L"
+      }
+    ],
+    "conventional": [
+      {
+        "label": "Weight",
+        "value": "164",
+        "unit": "lb"
+      },
+      {
+        "label": "Blood pressure",
+        "value": "124/80",
+        "unit": "mmHg"
+      },
+      {
+        "label": "LDL",
+        "value": "112",
+        "unit": "mg/dL"
+      }
+    ]
+  },
   "entryWords": {
     "save": "Save",
     "cancel": "Cancel",
@@ -239,7 +288,8 @@
     "clearDate": "Clear this date",
     "removeTest": "Remove this test",
     "removeTitle": "Remove this test?",
-    "remove": "Remove"
+    "remove": "Remove",
+    "done": "Done"
   },
   "supplementWords": {
     "dose": "Dose",
@@ -278,6 +328,8 @@
     "latest": "Latest",
     "none": "None",
     "empty": "No values to draw yet.",
+    "all": "Show All Data",
+    "allTitle": "All Recorded Data",
     "changes": "Recorded medication changes",
     "ranges": {
       "W": "Week",
@@ -290,6 +342,11 @@
     "step": "Step {number}",
     "showStep": "Show this step in the illustration",
     "paused": "Paused"
+  },
+  "documentWords": {
+    "scans": "Scan results",
+    "others": "Documents",
+    "noDate": "Date unknown"
   },
   "phoneWords": {
     "place": "On this phone only",

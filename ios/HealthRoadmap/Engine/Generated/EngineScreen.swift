@@ -410,6 +410,7 @@ struct SupplementListRow: Decodable, Equatable, Sendable {
     var savedName: String?
     var savedKey: String?
     var confirmInCard: Bool?
+    var stoppedKey: String?
 }
 
 struct SupplementListWords: Decodable, Equatable, Sendable {

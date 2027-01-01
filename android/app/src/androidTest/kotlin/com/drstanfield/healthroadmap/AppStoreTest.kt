@@ -40,6 +40,50 @@ class AppStoreTest {
 
     private fun launch(intent: Intent) = ActivityScenario.launch<MainActivity>(intent)
 
+    /** US-83 AC16 */
+    @Test
+    fun onlyTheFirstStoreOfAnAppStartClearsLeftovers() {
+        val app = instrumentation.targetContext.applicationContext as android.app.Application
+        val copy = File(app.cacheDir, "exports/leftover/health-roadmap.json")
+        fun write() {
+            checkNotNull(copy.parentFile).mkdirs()
+            copy.writeText("{}")
+        }
+        val start = AppStores()
+        try {
+            write()
+            val first = start.recordStore(app, false)
+            assertTrue(!copy.exists())
+            write()
+            assertSame(first, start.recordStore(app, false))
+            assertTrue(copy.exists())
+        } finally {
+            copy.delete()
+            copy.parentFile?.delete()
+        }
+    }
+
+    /** US-83 AC16 */
+    @Test
+    fun closingTheWindowKeepsTheFileForTheReceiver() {
+        val copy = launch(sampleIntent).use { screen ->
+            screen.ask { activity ->
+                val export = activity.model.export
+                export.start("health-roadmap.json")
+                val file = (export.state as Export.Writing).file
+                shareRecord(activity, file, "{}")
+                export.ready(file)
+                file
+            }
+        }
+        try {
+            assertEquals("{}", copy.readText())
+        } finally {
+            copy.delete()
+            copy.parentFile?.delete()
+        }
+    }
+
     @Test
     fun twoScreensShareOneStoreAndBothShowASave() = launch(sampleIntent).use { first ->
         val store = first.ask { it.model.store }

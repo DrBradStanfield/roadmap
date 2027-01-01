@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.supplements
 
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -19,7 +21,9 @@ import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.ui.Figures
 import com.drstanfield.healthroadmap.ui.HealthList
+import com.drstanfield.healthroadmap.ui.LocalFigures
 import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
@@ -181,7 +185,13 @@ class SupplementListTest : SupplementPages() {
         val listed = runBlocking { checkNotNull(EngineClient(StoreStage.engine, "test").screen(files.record.readText(), Instant.now(), market = "US").valueOrNull()?.let(::healthOf)) }
         val asks = listed.lines.firstNotNullOf { line -> (line.content as? Content.Supplement)?.takeIf { it.confirm != null } }
         stage.activityRule.scenario.onActivity { activity ->
-            activity.setContent { RoadmapTheme(false) { HealthList(listed, tints, ValueControls(Values.Idle(), held.record.words) {}, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null) } }
+            activity.setContent {
+                RoadmapTheme(false) {
+                    CompositionLocalProvider(LocalSaveableStateRegistry provides null, LocalFigures provides Figures(held.record.words.figureWords, held.record::figure)) {
+                        HealthList(listed, tints, ValueControls(Values.Idle(), held.record.words) {}, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null)
+                    }
+                }
+            }
         }
         toList(tick(asks.row.title))
         stage.onNode(tick(asks.row.title)).performClick()

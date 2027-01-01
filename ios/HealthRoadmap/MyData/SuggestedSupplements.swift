@@ -92,11 +92,16 @@ struct SuggestedSupplementsSection: View {
         return search.options.first { $0.kind == "custom" }?.name
     }
 
-    /// A stopped row comes back as it was. An untick must keep it in history.
+    /// A stopped entry comes back as it was. An untick must keep it in history. A tick on a row the record
+    /// now holds ticked saves nothing.
     nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit? {
         guard ticked else { return active(row, supplements).map(stop) }
-        if let before = supplements.stopped.first(where: { $0.key == row.key }) {
-            return .supplement(key: row.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
+        let list = supplements.list?.value
+        let now = (list?.rows ?? []).first { $0.key == row.key } ?? list?.group?.rows.first { $0.key == row.key }
+        if now?.ticked == true { return nil }
+        let row = now ?? row
+        if let before = supplements.stopped.first(where: { $0.key == row.stoppedKey ?? row.key }) {
+            return .supplement(key: before.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
         }
         let preset = row.dose ? supplements.choices.first { $0.key == row.key } : nil
         return .supplement(key: row.key, name: row.name, dose: preset?.dose, unit: preset?.unit, stopped: false)

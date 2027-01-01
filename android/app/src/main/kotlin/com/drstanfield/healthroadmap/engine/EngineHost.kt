@@ -40,6 +40,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     private val waiting = mutableMapOf<Long, CompletableDeferred<DoorResult>>()
     private var unanswered: Long? = null
     private var lastId = 0L
+    internal val entryOrder get() = lastId
 
     /** Cancelling the caller stops the wait, never the door: an edit under way always finishes. */
     suspend fun call(door: EngineDoor, args: List<Any?>): DoorResult {
@@ -81,7 +82,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         unanswered = null
         when (kind) {
             "promised" -> Unit
-            "text" -> finish(id, EngineResult.Answer(DoorAnswer.Text(payload as String)))
+            "text" -> finish(id, EngineResult.Answer(DoorAnswer.Text(payload as String, id)))
             "bytes" -> finish(id, EngineResult.Answer(DoorAnswer.Bytes(payload as ByteArray)))
             "failure" -> finish(id, failure(payload as String))
             "missing" -> finish(id, EngineResult.Missing(payload as String))
@@ -143,6 +144,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
             val host = EngineHost(executor, ports)
             try {
                 host.load(prelude, engine)
+                host.call(EngineDoor.PLACE_NAME, listOf("phone"))
             } catch (failed: Throwable) {
                 host.close()
                 throw failed

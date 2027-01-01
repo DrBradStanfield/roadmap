@@ -4,15 +4,15 @@ import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.SharedWords
 
 /** The record's text and what the engine drew from it. Never a data class: its text would print the record. */
-class OpenRecord(val text: String, val health: Health, val choices: Map<String, String>) {
+class OpenRecord(val text: String, val health: Health, val choices: Map<String, String>, val session: Long? = null) {
     /** What a sheet opened now shows. The sheet keeps it until its save. */
-    val seen: Seen get() = health.screen.myData.run { Seen(health.erase, eraseEpoch ?: 0, unitSystem, lpaUnit.orEmpty(), choices) }
+    val seen: Seen get() = health.screen.myData.run { Seen(health.erase, eraseEpoch ?: 0, unitSystem, lpaUnit.orEmpty(), choices, session) }
 }
 
 /** An edit's numbers are read in these, whatever has changed since the sheet opened. `erase` is the record's erase identity, `choices` the per-test units. */
-class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: String, val choices: Map<String, String>) {
+class Seen(val erase: String, val epoch: Long, val units: String, val lpaUnit: String, val choices: Map<String, String>, val session: Long? = null) {
     /** The same erase, in the units `now` shows. */
-    fun inUnitsOf(now: Seen) = Seen(erase, epoch, now.units, now.lpaUnit, now.choices)
+    fun inUnitsOf(now: Seen) = Seen(erase, epoch, now.units, now.lpaUnit, now.choices, session)
 }
 
 sealed interface StoreState {

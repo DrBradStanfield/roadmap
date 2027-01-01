@@ -12,9 +12,14 @@ import { SyncManager, type DocumentSpec } from './sync-manager';
 
 type CloudHost = Extract<RecordHost, { tier: 'cloud' }>;
 
+const DIFFERENT = 'This account already has a different record.';
+const USE_THAT = 'To use that record, export this one first if you want to keep it, then delete this app and install it again.';
+
 export class DifferentRecordError extends Error {
+  /** Shown when a switch to another cloud is refused. */
+  readonly switchMessage = [DIFFERENT, USE_THAT].join(' ');
   constructor() {
-    super('This account already has a different record. Nothing was changed. To use that record, delete this app and install it again.');
+    super([DIFFERENT, 'Nothing was changed.', USE_THAT].join(' '));
   }
 }
 
@@ -29,31 +34,41 @@ function isBlank(file: RoadmapFile): boolean {
 const rootsOf = (file: RoadmapFile): string[] => [...rowRootIds(file), ...(file.erasedRows?.ids ?? [])].map(rootIdOf);
 
 // Only a shared row proves one record. Imports write the same field clocks into anyone's.
-function sameRecordOrBlank(device: RoadmapFile, account: RoadmapFile): boolean {
-  if (isBlank(device) || isBlank(account)) return true;
+function sameRecord(device: RoadmapFile, account: RoadmapFile): boolean {
   const known = new Set(rootsOf(device));
   return rootsOf(account).some((id) => known.has(id));
 }
 
-// In the merge, so every attempt checks the read its write is based on.
-const SAME_RECORD_DOC: DocumentSpec<RoadmapFile> = {
-  ...ROADMAP_DOC,
-  merge(device, account, ctx) {
-    if (!sameRecordOrBlank(device, account)) throw new DifferentRecordError();
-    return ROADMAP_DOC.merge(device, account, ctx);
-  },
-};
+function neverErased(file: RoadmapFile): boolean {
+  return !file.meta.eraseEpoch && !file.meta.erasedAt && !file.erasedRows?.ids.length;
+}
 
-/** An unreadable device copy must never block the connection. With `sameRecordOnly`, one that cannot be read now stops it:
- *  a later read would join the records unchecked. */
-export async function liftDeviceCopy(host: CloudHost, { sameRecordOnly = false } = {}): Promise<'lifted' | 'empty' | 'unreadable'> {
+export const JOIN_RULES = ['merge', 'same-record', 'never-erased'] as const;
+export type JoinRule = typeof JOIN_RULES[number];
+
+// Check the pair again on every retry, against the read that the write is based on.
+function guardedDocument(rule: Exclude<JoinRule, 'merge'>): DocumentSpec<RoadmapFile> {
+  return {
+    ...ROADMAP_DOC,
+    merge(device, account, ctx) {
+      if (!isBlank(device) && !isBlank(account)) {
+        const allowed = rule === 'same-record' ? sameRecord(device, account) : neverErased(device) && neverErased(account);
+        if (!allowed) throw new DifferentRecordError();
+      }
+      return ROADMAP_DOC.merge(device, account, ctx);
+    },
+  };
+}
+
+export async function liftDeviceCopy(host: CloudHost, rule: JoinRule = 'merge'): Promise<'lifted' | 'empty' | 'unreadable'> {
   let body: unknown;
   let version: string | null;
   try {
     ({ body, version } = await host.mirror.adapter.read(ROADMAP_FILE_NAME));
   } catch (error) {
     const notJson = error instanceof StorageError && error.cause instanceof SyntaxError;
-    if (sameRecordOnly && !notJson) throw error;
+    // A later read would join the records unchecked.
+    if (rule !== 'merge' && !notJson) throw error;
     return 'unreadable';
   }
   // Record the lifted revision so the next session merges any copy written after this read.
@@ -63,8 +78,8 @@ export async function liftDeviceCopy(host: CloudHost, { sameRecordOnly = false }
   }
   try {
     const ctx = contextOf(host);
-    const { verified } = sameRecordOnly
-      ? await new SyncManager(host.store, ctx.deviceId, SAME_RECORD_DOC, { now: () => ctx.now }).save(ROADMAP_DOC.migrate(body, ctx))
+    const { verified } = rule !== 'merge'
+      ? await new SyncManager(host.store, ctx.deviceId, guardedDocument(rule), { now: () => ctx.now }).save(ROADMAP_DOC.migrate(body, ctx))
       : await saveRecordInto(host.store, body, ctx);
     if (verified) host.mirror.verified?.(verified.meta.eraseEpoch ?? 0);
   } catch (error) {

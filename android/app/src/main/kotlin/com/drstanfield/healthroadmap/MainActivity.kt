@@ -1,6 +1,10 @@
 package com.drstanfield.healthroadmap
 
+import android.os.Build
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.drstanfield.healthroadmap.health.HealthEvent
@@ -62,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         kept = SaveableStateRegistry(model.kept) { true }
         setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
@@ -75,9 +81,27 @@ class MainActivity : ComponentActivity() {
         repeat(model.state.value.pages.size) { model.send(HealthEvent.Back) }
     }
 
+    internal val dayChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action in calendarChanges) model.resume()
+        }
+    }
+
+    override fun onPause() {
+        unregisterReceiver(dayChanged)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        val filter = IntentFilter().apply { calendarChanges.forEach { addAction(it) } }
+        ContextCompat.registerReceiver(this, dayChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         model.resume()
+    }
+
+    override fun onStop() {
+        model.store.hidden()
+        super.onStop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -96,18 +120,21 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val state by model.state.collectAsState()
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
+    ShareRecord(model)
     RoadmapApp(
         state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
         ScreeningControls(screenings.state, model.words, screenings::send),
         SupplementControls(supplements.state, model.words, supplements),
         MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
         aboutYou = { health ->
-            AboutYouPage(health, aboutYou, model.words, { model.open(Page.Delete) }) {
+            AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
                 model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
             }
         },
         dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
+        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
     ) { model.send(HealthEvent.Back) }
     AlcoholOver(aboutYou.state, model.words, aboutYou::send)
 }
+
+internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
