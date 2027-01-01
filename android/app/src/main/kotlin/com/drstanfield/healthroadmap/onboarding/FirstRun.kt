@@ -23,6 +23,7 @@ sealed interface FirstRun {
     /** The engine could not plan the questions. The next launch asks again. */
     data object Failed : FirstRun
 
+    data object WaitingForIdle : FirstRun
     data object Done : FirstRun
 }
 
@@ -45,7 +46,7 @@ sealed interface FirstRunEvent {
     data object Erased : FirstRunEvent
     data object ErasedHere : FirstRunEvent
 
-    /** The person has seen that everything is deleted. */
+    /** The erase result has been dismissed. */
     data object StartedOver : FirstRunEvent
 }
 
@@ -74,7 +75,8 @@ fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEf
         else -> state to null
     }
     is FirstRun.Asking -> state.on(event)
-    FirstRun.Failed, FirstRun.Done -> when {
+    FirstRun.Failed, FirstRun.Done, FirstRun.WaitingForIdle -> when {
+        state == FirstRun.Done && event == FirstRunEvent.ErasedHere -> FirstRun.WaitingForIdle to null
         event == FirstRunEvent.StartedOver -> FirstRun.Deciding to FirstRunEffect.Resume
         state == FirstRun.Done && event == FirstRunEvent.Erased -> FirstRun.Deciding to FirstRunEffect.Resume
         else -> state to null

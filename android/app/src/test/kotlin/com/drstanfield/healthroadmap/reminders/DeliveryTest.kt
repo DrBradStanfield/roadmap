@@ -68,6 +68,8 @@ class DeliveryTest {
         turn(morning.plusDays(1), answer = null, boot = true)
         assertEquals(morning.plusDays(4).plusHours(1), alarm)
         assertEquals(0, posts)
+        turn(morning.plusDays(1), answer = dates(4))
+        assertEquals(1, posts)
     }
 
     @Test fun onlyCloudEvidenceReleasesAPause() {
@@ -75,10 +77,10 @@ class DeliveryTest {
         turn(morning, Incompatible(null))
         assertNull(alarm)
         turn(morning, boot = true)
-        turn(morning, Incompatible(0))
         assertEquals(ReminderMode.Paused(0), reminders.view.value.mode)
         assertNull(alarm)
-        turn(morning, Compatible)
+        turn(morning, Incompatible(0))
+        assertEquals(ReminderMode.On(0), reminders.view.value.mode)
         assertEquals(morning.plusHours(1), alarm)
         turn(morning, Incompatible(1))
         turn(morning, boot = true)

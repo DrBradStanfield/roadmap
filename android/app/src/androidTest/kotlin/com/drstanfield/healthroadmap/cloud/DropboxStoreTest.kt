@@ -1938,6 +1938,11 @@ class DropboxStoreTest {
         phone.save(EngineEdit.LpaUnit("mg/L"))
         assertEquals(Disconnect.Done, phone.disconnect())
         remote.files["/health-roadmap.json"] = FakeDropbox.Kept("other", appText("sample-record.json").encodeToByteArray())
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        phone.store.remind(ReminderEvent.Incompatible(null))
+        assertEquals(ReminderMode.Paused(epoch), phone.store.reminders!!.view.value.mode)
         val before = phone.text
         val writes = phone.disk.recordsWritten
         val uploads = remote.sent.count { it.url.endsWith("/upload") }
@@ -1949,6 +1954,7 @@ class DropboxStoreTest {
         assertTrue(message.endsWith("then delete this app and install it again."))
         assertTrue(before == phone.text && cloud == remote.record)
         assertEquals(Link.None, phone.box.files.link())
+        assertEquals(ReminderMode.On(epoch), phone.store.reminders!!.view.value.mode)
     }
 
     @Test
@@ -2257,6 +2263,19 @@ class DropboxStoreTest {
         assertEquals(Disconnect.Done, phone.disconnect())
         store.remind()
         assertEquals(ReminderMode.On(seen.epoch), reminders.view.value.mode)
+    }
+
+    @Test fun launchReleasesASavedPauseWithoutAProviderUS83AC9() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        phone.store.remind(ReminderEvent.Incompatible(null))
+        assertEquals(ReminderMode.Paused(epoch), phone.store.reminders!!.view.value.mode)
+        assertTrue(phone.box.file.drop(SyncFile.PROVIDER))
+        phone.launch()
+        phone.store.firstRunUnderWay()
+        assertEquals(ReminderMode.On(epoch), phone.store.reminders!!.view.value.mode)
     }
 
     @Test fun newerCloudPausesOnRefreshAndOpenUS83AC9() = runBlocking {

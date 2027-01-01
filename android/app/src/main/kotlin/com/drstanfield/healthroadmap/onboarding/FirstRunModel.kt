@@ -45,10 +45,11 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
             }
         }
         viewModelScope.launch {
-            while (true) {
-                store.eraser.state.first { it.recordDeleted }
-                store.eraser.state.first { !it.recordDeleted }
-                send(FirstRunEvent.StartedOver)
+            store.eraser.state.collect { erase ->
+                if (erase.recordDeleted || state == FirstRun.WaitingForIdle) {
+                    store.eraser.state.first { it == Erase.Idle }
+                    send(FirstRunEvent.StartedOver)
+                }
             }
         }
     }

@@ -54,9 +54,14 @@ class FirstRunTest {
             Deciding to opening(Deciding),
             Starting to opening(Starting),
             Welcome() to events.map { if (it == StartTapped) Starting to Create else Welcome() to null },
+            FirstRun.WaitingForIdle to again(FirstRun.WaitingForIdle),
             Done to events.map {
                 // US-83 AC8, US-54 AC7
-                if (it == FirstRunEvent.Erased || it == StartedOver) Deciding to Resume else Done to null
+                when (it) {
+                    FirstRunEvent.ErasedHere -> FirstRun.WaitingForIdle to null
+                    FirstRunEvent.Erased, StartedOver -> Deciding to Resume
+                    else -> Done to null
+                }
             },
             FirstRun.Failed to again(FirstRun.Failed),
             waiting to events.map {

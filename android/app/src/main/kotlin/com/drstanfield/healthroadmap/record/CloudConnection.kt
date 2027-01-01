@@ -365,11 +365,11 @@ internal class CloudConnection(
                     put("close", if (answer.copied) "copied" else "closed")
                 }
                 phone()
-                remind(ReminderEvent.Compatible)
             } else {
                 send("closeFailed") { put("attempt", closing) }
                 visible()
             }
+            if (answer.outcome == "done" || files.link() == Link.None) remind(ReminderEvent.Compatible)
             answer
         }
     }
@@ -539,6 +539,7 @@ internal class CloudConnection(
     private suspend fun failed(error: EngineFailure.Cloud?) {
         if (error?.reason == CloudReason.DIFFERENT_RECORD) {
             file.drop(SyncFile.PROVIDER)
+            if (files.link() == Link.None) remind(ReminderEvent.Compatible)
             keepFailed(problem(error))
             refusals.trySend(error.message)
         } else send("openFailed") {

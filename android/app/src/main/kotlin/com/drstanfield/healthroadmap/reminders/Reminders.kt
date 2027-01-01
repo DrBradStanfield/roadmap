@@ -82,7 +82,6 @@ class Reminders internal constructor(private val delivery: Delivery) {
             else -> transition(before, Erased)
         }
         val next = when {
-            event is Incompatible && read is Paused -> transition(read, Read(event.epoch))
             event is Incompatible -> transition(read, event)
             event == Compatible -> transition(read, Compatible)
             event == TappedOff -> transition(read, TappedOff)
