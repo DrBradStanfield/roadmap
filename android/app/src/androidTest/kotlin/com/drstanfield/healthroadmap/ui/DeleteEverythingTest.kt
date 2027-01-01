@@ -74,6 +74,15 @@ class DeleteEverythingTest : DeletePages() {
     }
 
     @Test
+    fun aNewActivityOpensBeforeTheEraseIsRead() {
+        show()
+        openDelete()
+        askTwice()
+        waitFor(DELETED)
+        onMain { Held() }
+    }
+
+    @Test
     fun aRefusalStaysOnThePageAndLosesNothing() {
         show()
         openDelete()

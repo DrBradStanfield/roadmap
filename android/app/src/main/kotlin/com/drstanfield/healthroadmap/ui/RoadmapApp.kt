@@ -148,6 +148,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     (values.state as? Values.Removing)?.removal?.run { RemoveDialog(words.title, value.body, words.remove, words.keep, { values.send(ValuesEvent.Confirmed) }) { values.send(ValuesEvent.Closed) } }
     ScreeningOver(screenings)
     SupplementsOver(supplements)
+    supplements.refusal?.let { (key, words) -> MessageDialog(words, notSaved = true) { supplements.read(key) } }
 }
 
 /** What slides up over a page. It goes at once when it closes: what is left of it on screen would take taps meant for the page. */

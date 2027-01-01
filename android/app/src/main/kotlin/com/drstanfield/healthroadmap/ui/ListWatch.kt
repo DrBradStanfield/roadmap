@@ -36,7 +36,14 @@ private val cardsSaver = listSaver<Cards, String>(
 @Composable
 internal fun rememberCards() = rememberSaveable(stateSaver = cardsSaver) { mutableStateOf<Cards>(Cards.Closed) }
 
-internal class CardOpening(private val cards: MutableState<Cards>, private val key: String) {
+internal class CardOpening(private val cards: MutableState<Cards>, private val key: String, private val products: ProductPositions? = null, private val index: Int = 0) {
+    val body get() = products?.measure(key) ?: Modifier
+
+    fun close() {
+        value = false
+        products?.restore(index)
+    }
+
     var value: Boolean
         get() = key in cards.value.keys
         set(open) { cards.value = cards.value.transition(key, open) }

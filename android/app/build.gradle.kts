@@ -166,6 +166,18 @@ val originals = tasks.register<CopyAsset>("originals") {
     source = repo.resolve("packages/health-core/src/__fixtures__/originals.json")
     asset = "originals.json"
 }
+val productControls = tasks.register<CopyAsset>("productControls") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/product-controls.json")
+    asset = "product-controls.json"
+}
+val productPhotos = fileTree(repo.resolve("ios/HealthRoadmap/Assets.xcassets")) {
+    include("supplement-*.imageset/*.jpg", "supplement-*.imageset/*.png")
+}.files.sortedBy { it.name }.mapIndexed { index, photo ->
+    tasks.register<CopyAsset>("productPhoto$index") {
+        source = photo
+        asset = photo.name
+    }
+}
 val pageWords = tasks.register<CopyAsset>("pageWords") {
     source = repo.resolve("packages/health-core/src/__fixtures__/page-words.json")
     asset = "page-words.json"
@@ -191,6 +203,8 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(originals, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(productControls, CopyAsset::folder)
+        productPhotos.forEach { variant.sources.assets?.addGeneratedSourceDirectory(it, CopyAsset::folder) }
         variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
         if (healthConnect) variant.sources.assets?.addGeneratedSourceDirectory(fitnessRules, CopyAsset::folder)
