@@ -146,8 +146,9 @@ struct SuggestionRow: View {
     var extra: AnyView?
     var lead: AnyView?
     var open: Binding<Bool>?
-    @State private var ownExpanded = false
-    private var expanded: Bool { open?.wrappedValue ?? ownExpanded }
+    @State private var ownOpen: OpenCard?
+    private var expanded: Bool { open?.wrappedValue ?? (ownOpen != nil) }
+    @Environment(OpenWork.self) private var openWork: OpenWork?
     @State private var art: SceneArt?
     @Environment(\.figureEngine) private var figureEngine
     @State private var dismissFlow = AlcoholDismissFlow.idle
@@ -172,6 +173,13 @@ struct SuggestionRow: View {
         let next = AlcoholDismissFlow.transition(dismissFlow, event)
         dismissFlow = next.state
         if let answer = next.saves { save?(answer) }
+    }
+
+    private func toggle() {
+        guard ownOpen == nil else { return ownOpen = nil }
+        let card = OpenCard()
+        openWork?.opened(card)
+        ownOpen = card
     }
 
     /// Mark sourced cards for App Review 1.4.1.
@@ -209,7 +217,7 @@ struct SuggestionRow: View {
                 lead
                 Button {
                     withAnimation(.opening) {
-                        if let open { open.wrappedValue.toggle() } else { ownExpanded.toggle() }
+                        if let open { open.wrappedValue.toggle() } else { toggle() }
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {

@@ -370,6 +370,8 @@ A signature means "the key holder approved this bundle", nothing more.
   `EngineUpdater.alone` lets one check or choice of an engine run at a time. `RootView` clears the closures it gave
   `OpenWork` and the tour as it goes, or they would keep the old engine in memory. Measured once on the simulator, without the
   screens, with a made-up record of 6,000 rows: 20 relaunches took 0.4 to 0.5 s each and memory did not climb.
+  Who asks is one state (`EngineRequest`). A pull runs at the first quiet moment; the app's own request also waits for a still
+  reader at the top of My health. Those facts are read when asked, from the list and the window, never kept as flags.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
   events. `bridge.test.ts` (Node) and `EngineBridgeContractTests` (XCTest) fail if either
