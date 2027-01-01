@@ -123,7 +123,7 @@ internal fun ExportRow(export: RecordExport, ready: Boolean) {
     Column(Modifier.padding(horizontal = 16.dp)) {
         if (export.state == Export.Failed) Quiet(words.exportFailed)
         TextButton({ export.start(words.fileName) }, enabled = enabled) {
-            Text(if (export.state == Export.Failed) phoneWord("common.retry") else words.exportTitle, style = MaterialTheme.typography.bodyLarge)
+            Text(if (export.state == Export.Failed) words.retry else words.exportTitle, style = MaterialTheme.typography.bodyLarge)
         }
         Quiet(words.warning.replace("{file}", words.fileName))
     }
