@@ -23,13 +23,11 @@ for (const sign of [-1, 1]) {
     ellipse([fine(x + sign * 0.05), fine(ground - 0.015)], 0.042, 0.015),
   );
 }
-function waistEdge(offset: number): Point[] {
-  return Array.from({ length: 25 }, (_, i) => {
-    const a = Math.PI * i / 24;
-    return finePoint([x + 0.098 * Math.cos(a), 0.42 + 0.012 * Math.sin(a) + offset]);
-  });
+function waistPoint(i: number, offset: number): Point {
+  const a = Math.PI * i / 24;
+  return finePoint([x + 0.098 * Math.cos(a), 0.42 + 0.012 * Math.sin(a) + offset]);
 }
-const [start, ...edge] = waistEdge(-0.012);
+const waistEdge = (from: number, offset: number) => Array.from({ length: 25 - from }, (_, i) => waistPoint(i + from, offset));
 const phases = { rise: { from: 0.55, to: 0.9 } };
 const tickGap = 0.022, tabClearance = 0.016;
 const rise = (x: number, dy = 0) => across<Point>('rise', finePoint([x, ground + dy]), finePoint([x, half + dy]));
@@ -54,7 +52,7 @@ export const waistHeight: Scene = {
       { at: 0.2, colour: 'bodySide' }, { at: 0.4, colour: 'body' },
       { at: 0.6, colour: 'body' }, { at: 0.8, colour: 'bodySide' },
     ] } },
-    { name: 'band', shapes: [polygon(start, ...edge, ...waistEdge(0.012).reverse())],
+    { name: 'band', shapes: [polygon(waistPoint(0, -0.012), ...waistEdge(1, -0.012), ...waistEdge(0, 0.012).reverse())],
       opacity: smooth([0, 0], [0.15, 1], [phases.rise.from, 1], [phases.rise.to, 0.5]),
       fill: { kind: 'linear', from: [x - 0.1, 0], to: [x + 0.1, 0], stops: [
         { at: 0, colour: 'tapeDark' }, { at: 0.5, colour: 'tapeLight' }, { at: 1, colour: 'tapeDark' },

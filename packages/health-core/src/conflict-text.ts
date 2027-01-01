@@ -13,7 +13,7 @@ const atPlaces = (s: ConflictSide, places: number): string => (s.comparator ? li
 /** Round a limit away from its band when showing an extra decimal to expose a conflict. */
 export function finerSides(report: ConflictSide | null, saved: ConflictSide | null): { number: string; text: string; saved: string } | null {
   if (!report || !saved || report.unit !== saved.unit || report.text !== saved.text) return null;
-  const places = (/\.(\d+)$/.exec(saved.text)?.[1].length ?? 0) + 1;
+  const places = (/\.(\d+)$/.exec(saved.text)?.[1]?.length ?? 0) + 1;
   const number = atPlaces(report, places);
   return { number, text: withComparator(number, report.comparator), saved: `${withComparator(atPlaces(saved, places), saved.comparator)} ${saved.unit}` };
 }

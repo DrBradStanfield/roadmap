@@ -6,7 +6,7 @@ export function cutText(text: string, max: number): string {
   const space = text.slice(0, max + 1).search(/\s\S*$/);
   if (space > 0) return text.slice(0, space);
   let end = max;
-  while (end > 0 && /[\d.,]/.test(text[end - 1]) && /[\d.,]/.test(text[end])) end--;
+  while (end > 0 && /[\d.,]/.test(text.charAt(end - 1)) && /[\d.,]/.test(text.charAt(end))) end--;
   if (/[\ud800-\udbff]/.test(text[end - 1] ?? '')) end--;
   return text.slice(0, end);
 }

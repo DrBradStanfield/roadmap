@@ -317,6 +317,24 @@ describe('US-16 AC2g (H39): the machine tracks the latest read of a heard erase'
     return async () => { await act(async () => { release(); }); await settle(); };
   }
 
+  it.each(['identity moved', 'no record'])('US-16 AC7: a dropped retry reports failure (%s)', async reason => {
+    const page = setup();
+    page.fx.fail = true;
+    await announced(B);
+    page.fx.fail = false;
+    if (reason === 'identity moved') page.fx.during = () => { rec.identity = C; };
+    else page.fx.reloadValues.mockResolvedValueOnce(null);
+    await announced(B);
+    expect(page.now().erase.store.getSnapshot().heard?.reach).toEqual({ kind: 'failed' });
+    expect(page.now().erase.recordHidden).toBe(true);
+    page.fx.during = null;
+    const land = held(page, false);
+    await announced(C);
+    expect(page.now().erase.recordHidden).toBe(true);
+    await land();
+    expect(page.now().erase.recordHidden).toBe(false);
+  });
+
   it('US-16 AC2g (H39): another writer\'s erase whose read fails: unreachable until a read lands; no new alert (Q4)', async () => {
     const page = setup();
     page.fx.fail = true;

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import type { FakeAnswer, FakeQuery } from './supabase-query.test-helpers';
 import { articleRow } from './trending-article.test-helpers';
 
 // Pins for the three daily crons' tick (untangle S-4, US-28): which lock each
@@ -48,7 +49,7 @@ const DAY_MS = 24 * HOUR_MS;
 const HANG = () => new Promise<never>(() => {});
 
 const okAdmin = {
-  graphql: async (query: string, opts?: { variables?: any }) => {
+  graphql: async (query: string, opts?: { variables?: { metafields?: Array<{ value: string }> } }) => {
     let body: unknown;
     if (query.includes('shopifyqlQuery')) {
       body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {
@@ -249,7 +250,7 @@ describe('trending cron lock per store', () => {
 // memory, their rows were blanked by the first pass, and the archive insert is
 // the last step, one statement, after every blanking pass.
 describe('chat purge restart mid-run (US-28 AC7)', () => {
-  interface Row { id: string; created_at: string; message: string | null; classification: string; router_context: Record<string, unknown>; conversation_id: null }
+  type Row = { id: string; created_at: string; message: string | null; classification: string; router_context: Record<string, unknown>; conversation_id: null };
   const old = (id: string): Row => ({
     id, created_at: '2026-07-01T00:00:00Z', message: `question ${id}`, classification: 'ROUTE',
     router_context: { platform: 'widget' }, conversation_id: null,
@@ -259,41 +260,42 @@ describe('chat purge restart mid-run (US-28 AC7)', () => {
     const events: Row[] = [old('dead-run-1'), old('dead-run-2')];
     const inserts: { question: string }[][] = [];
     const selectFilters: string[] = [];
-    let messagesPass: () => Promise<unknown> = HANG; // the first process dies here
+    let messagesPass: () => Promise<FakeAnswer> = HANG; // the first process dies here
     db.from = (table) => {
-      const q: { op: string; payload?: any; id?: string; holds?: string[]; blank?: string[] } = { op: 'select' };
-      const answer = async (): Promise<unknown> => {
+      const q: { op: string; patch?: Pick<Row, 'message'>; questions?: { question: string }[]; id?: string; holds?: string[]; blank?: string[] } = { op: 'select' };
+      const answer = async (): Promise<FakeAnswer> => {
         if (table === 'chat_match_events' && q.op === 'select') {
           // Honour the `.or()` the purge gave: a row qualifies if any named column holds text.
           // The blank check's `.is(col, null)` filters instead: a row qualifies if every named column is null.
           const holds = q.holds ?? [];
           const rows = q.blank
-            ? events.filter((r) => q.blank!.every((col) => (r as any)[col] == null))
-            : events.filter((r) => holds.some((col) => (r as any)[col] != null));
+            ? events.filter((r: Record<string, unknown>) => q.blank!.every((col) => r[col] == null))
+            : events.filter((r: Record<string, unknown>) => holds.some((col) => r[col] != null));
           return { data: rows.map((r) => ({ ...r })), error: null };
         }
         if (table === 'chat_match_events' && q.op === 'update') {
-          Object.assign(events.find((r) => r.id === q.id)!, { message: q.payload.message });
-          return { error: null };
+          Object.assign(events.find((r) => r.id === q.id)!, { message: q.patch!.message });
+          return { data: null, error: null };
         }
-        if (table === 'chat_question_archive') { inserts.push(q.payload); return { error: null }; }
+        if (table === 'chat_question_archive') { inserts.push(q.questions!); return { data: null, error: null }; }
         if (table === 'chat_messages') return messagesPass();
         return noRows();
       };
-      const builder: unknown = new Proxy({}, {
-        get: (_t, key) => key === 'then'
-          ? (ok: (v: unknown) => unknown, fail: (e: unknown) => unknown) => answer().then(ok, fail)
-          : (...args: any[]) => {
-            if (key === 'update' || key === 'insert') { q.op = key; q.payload = args[0]; }
-            if (key === 'eq') q.id = args[1];
-            if (key === 'is') q.blank = [...(q.blank ?? []), args[0]];
-            if (key === 'or' && table === 'chat_match_events') {
-              selectFilters.push(args[0]);
-              q.holds = String(args[0]).split(',').map((f) => f.replace(/\.not\.is\.null$/, ''));
-            }
-            return builder;
-          },
-      });
+      const builder: FakeQuery = {
+        then: (ok, fail) => answer().then(ok, fail),
+        update: (patch: Pick<Row, 'message'>) => { q.op = 'update'; q.patch = patch; return builder; },
+        insert: (questions: { question: string }[]) => { q.op = 'insert'; q.questions = questions; return builder; },
+        eq: (_col: string, id: string) => { q.id = id; return builder; },
+        is: (col: string) => { q.blank = [...(q.blank ?? []), col]; return builder; },
+        or: (filter: string) => {
+          if (table === 'chat_match_events') {
+            selectFilters.push(filter);
+            q.holds = filter.split(',').map((f) => f.replace(/\.not\.is\.null$/, ''));
+          }
+          return builder;
+        },
+      };
+      for (const method of ['select', 'returns', 'in', 'lt', 'not', 'limit'] as const) builder[method] = () => builder;
       return builder;
     };
 

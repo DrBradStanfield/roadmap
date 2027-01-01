@@ -51,7 +51,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const HANG = () => new Promise<never>(() => {});
 
 const okAdmin = {
-  graphql: async (query: string, opts?: { variables?: any }) => {
+  graphql: async (query: string, opts?: { variables?: { metafields?: Array<{ value: string }> } }) => {
     let body: unknown;
     if (query.includes('shopifyqlQuery')) {
       body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {

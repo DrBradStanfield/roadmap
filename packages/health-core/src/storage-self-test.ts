@@ -133,7 +133,7 @@ export async function runStorageSelfTest(): Promise<SelfTestResult[]> {
 
     const actives = merged.file.labValues.filter((m) => m.status === 'active' && m.metricName === 'ldl');
     const total = merged.file.labValues.filter((m) => m.metricName === 'ldl').length;
-    const pass = actives.length === 1 && actives[0].id === 'y_ldl' && total === 2;
+    const pass = actives.length === 1 && actives.some(row => row.id === 'y_ldl') && total === 2;
     check('Same-day double entry resolves to one active', pass, `active=${actives[0]?.id}, totalRowsKept=${total}`);
   } catch (e) {
     check('Same-day double entry resolves to one active', false, `threw: ${(e as Error).message}`);
