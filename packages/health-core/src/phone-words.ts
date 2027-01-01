@@ -82,7 +82,7 @@ function placeholders(text: string) {
 function resolveGroup(packaged: Readonly<Record<string, string>>, answer: unknown) {
   const fields = answer && typeof answer === 'object' ? answer : {};
   return Object.freeze(Object.fromEntries(Object.entries(packaged).map(([key, original]) => {
-    const word: unknown = Object.hasOwn(fields, key) ? Reflect.get(fields, key) : undefined;
+    const word: unknown = Object.prototype.hasOwnProperty.call(fields, key) ? Reflect.get(fields, key) : undefined;
     const valid = typeof word === 'string' && word.trim() && placeholders(word) === placeholders(original);
     return [key, valid ? word : original];
   })));
