@@ -986,6 +986,25 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         await until("the old sync is freed") { sync == nil }
     }
 
+    /// An engine swapped in an open app lays My health out its own way.
+    func testANewEnginesOrderIsDrawnInTheOpenApp_US73_AC33() async throws {
+        let old = try await parts()
+        await XCTAssertSaved(await save(80, "2026-10-01", in: old.store))
+        let before = HealthPage(old.store).order.map(\.topic)
+        XCTAssertEqual(before.first, .weight)
+        let launch = await launch(old)
+        try stage(with: """
+        HealthEngine = Object.assign({}, HealthEngine, { screenJson: (screen => (...args) => {
+          const answer = screen(...args), sent = JSON.parse(answer.value);
+          sent.layout?.topics.reverse();
+          return { ...answer, value: JSON.stringify(sent) };
+        })(HealthEngine.screenJson) });
+        """)
+        XCTAssertTrue(launch.relaunch())
+        let landed = await landed(launch)
+        XCTAssertEqual(HealthPage(try XCTUnwrap(landed).store).order.map(\.topic), before.reversed())
+    }
+
     func testARelaunchCountsThePlanShownOnce_US25_AC92() {
         let sdk = CountingSDK()
         let analytics = Analytics(sdk: sdk, projectId: "p", testing: false)

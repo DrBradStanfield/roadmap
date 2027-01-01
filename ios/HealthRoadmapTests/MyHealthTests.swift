@@ -233,10 +233,15 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(try page(inches).underTheRatio, "40.0 in")
         let noHeight = try record(measurements: [Self.measurement("w1", "waist", 84, "2026-06-01")]) { $0.removeValue(forKey: "heightCm") }
         XCTAssertNil(try page(noHeight).underTheRatio, "no ratio: the row is the waist itself")
+        // An engine that sends no layout sends no ratio: the page reads the series.
         let shown = try drawn(try kidneysAndWaist())
+        var data = shown.myData
+        data.whtr = nil
+        let own = try page(try kidneysAndWaist()).whtr?.history
+        XCTAssertEqual(HealthPage(data: data, plan: shown.plan, layout: shown.topics, whtr: own).underTheRatio, "84 cm")
         let earlier = #"{"metric":"whtr","label":"Waist-to-height","unit":"","excluded":false,"rows":[{"id":"a","value":"0.50","day":"2026-03-01","status":"active","current":false,"correction":false,"number":0.5}]}"#
         let history = try JSONDecoder().decode(MetricHistory.self, from: Data(earlier.utf8))
-        XCTAssertNil(HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: history).underTheRatio, "a waist from another day is not this ratio's")
+        XCTAssertNil(HealthPage(data: data, plan: shown.plan, layout: shown.topics, whtr: history).underTheRatio, "a waist from another day is not this ratio's")
     }
 
     func testTheCoreRowsPrintNoLine_US77_AC7() throws {

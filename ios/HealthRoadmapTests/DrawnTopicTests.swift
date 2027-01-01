@@ -1,26 +1,73 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// My health's order has two producers, today's in the app and the engine's layout, and one view that draws either (US-73 AC32).
-/// Only today's is drawn. These tests name each place where the engine's would draw something else.
+/// My health's order has two producers, the engine's layout and the app's own, and one view that draws either (US-73 AC32).
+/// The engine's is drawn when it holds everything the record does; else the whole page is the app's own (US-73 AC33).
 @MainActor
 final class DrawnTopicTests: XCTestCase {
     private nonisolated static let now = "2026-10-21T12:30:00.000Z"
 
-    /// Both producers on one answer of the engine, whose layout `change` may rewrite first.
-    private func both(_ json: String, change: (inout [String: Any]) -> Void = { _ in }) throws -> (today: [DrawnTopic], engine: [DrawnTopic]) {
+    /// One answer of the engine, whose layout a test may rewrite.
+    private struct Answer {
+        let data: MyData, plan: PlanState?, topics: TopicLayout?, questions: QuestionCards?, whtr: MetricHistory?
+        let layout: [String: Any]
+
+        func read(_ layout: [String: Any]) throws -> HealthLayout {
+            try JSONDecoder().decode(HealthLayout.self, from: JSONSerialization.data(withJSONObject: layout))
+        }
+
+        /// The page as the app draws it, from this layout or, with none, in the app's own order.
+        func page(_ layout: [String: Any]?) throws -> [DrawnTopic] {
+            HealthPage(data: data, plan: plan, layout: topics, whtr: whtr, questions: questions, engine: try layout.map(read)).order
+        }
+
+        /// The engine's order alone, whether or not it would be drawn.
+        func engines(_ layout: [String: Any]) throws -> [DrawnTopic] { try read(layout).drawn(data, plan, questions) }
+    }
+
+    private func answer(_ json: String, now: String = DrawnTopicTests.now) throws -> Answer {
         let engine = try HealthEngine()
-        let now = try Date(Self.now, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
-        let raw = try engine.blocking { try $0.call("screenJson", [json, Self.now, "test", "{}", $0.undefinedArgument, $0.undefinedArgument, true]) }
-        var sent = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
-        var layout = try XCTUnwrap(sent["layout"] as? [String: Any], "the engine sent a layout")
-        change(&layout)
-        sent["layout"] = layout
-        let answer = try JSONDecoder().decode(ScreenAnswer.self, from: JSONSerialization.data(withJSONObject: sent))
-        let whtr = try? engine.blocking { [now] in try $0.history(recordJSON: json, metric: HealthPage.whtrSummary, now: now, deviceId: "test", series: "whtr") }
-        let (plan, questions) = (answer.plan.state, answer.plan.questions)
-        let page = HealthPage(data: answer.myData, plan: plan, layout: answer.plan.topics, whtr: whtr, questions: questions)
-        return (page.order, try XCTUnwrap(answer.layout?.value, "the layout reads").drawn(answer.myData, plan, questions))
+        let day = try Date(now, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        let raw = try engine.blocking { try $0.call("screenJson", [json, now, "test", "{}", $0.undefinedArgument, $0.undefinedArgument, true, true]) }
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        let answer = try JSONDecoder().decode(ScreenAnswer.self, from: Data(raw.utf8))
+        let whtr = try? engine.blocking { try $0.history(recordJSON: json, metric: HealthPage.whtrSummary, now: day, deviceId: "test", series: "whtr") }
+        return Answer(data: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, questions: answer.plan.questions, whtr: whtr,
+                      layout: try XCTUnwrap(sent["layout"] as? [String: Any], "the engine sent a layout"))
+    }
+
+    private struct Table: Decodable {
+        struct Case: Decodable { let name: String, record: OpaqueJSON, items: [String] }
+        let now: String, cases: [Case]
+    }
+
+    /// health-core's list of what each record holds (ios/engine/layout-items.test.ts).
+    private func table() throws -> Table {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "layout-items-cases", withExtension: "json"), "run ios/scripts/build-engine.mjs")
+        return try JSONDecoder().decode(Table.self, from: Data(contentsOf: url))
+    }
+
+    /// A record with a value of every metric, lab tests, guides, medicines and a stopped supplement.
+    private func everything() throws -> Answer {
+        let table = try table()
+        let row = try XCTUnwrap(table.cases.first { $0.name == "everything" })
+        return try answer(text(row.record), now: table.now)
+    }
+
+    private func text(_ record: OpaqueJSON) throws -> String { String(decoding: try JSONEncoder().encode(record), as: UTF8.self) }
+
+    private static func topics(_ layout: [String: Any]) -> [[String: Any]] { layout["topics"] as? [[String: Any]] ?? [] }
+    private static func groups(_ topic: [String: Any]) -> [[String: Any]] { topic["groups"] as? [[String: Any]] ?? [] }
+    private static func lines(_ group: [String: Any]) -> [[String: Any]] { group["lines"] as? [[String: Any]] ?? [] }
+
+    /// The layout with one group's lines rewritten.
+    private static func with(_ layout: [String: Any], _ topic: Int, _ group: Int, _ change: ([[String: Any]]) -> [[String: Any]]) -> [String: Any] {
+        var (layout, all) = (layout, topics(layout))
+        var inside = groups(all[topic])
+        inside[group]["lines"] = change(lines(inside[group]))
+        all[topic]["groups"] = inside
+        layout["topics"] = all
+        return layout
     }
 
     private func sample() throws -> [String: Any] {
@@ -104,10 +151,11 @@ final class DrawnTopicTests: XCTestCase {
         }
     }
 
-    func testTheEnginesOrderDrawsWhatTodaysDoes_US73_AC32() throws {
+    func testTheEnginesOrderDrawsWhatTheAppsOwnDoes_US73_AC32() throws {
         for (name, json) in try records() {
-            let (today, engine) = try both(json)
-            XCTAssertEqual(differences(today, engine), [], name)
+            let answer = try answer(json)
+            let engine = try answer.engines(answer.layout)
+            XCTAssertEqual(differences(try answer.page(nil), engine), [], name)
             if name == "supplements" {
                 let drawn = try XCTUnwrap(engine.lazy.flatMap(\.parts).compactMap { if case .supplements(let drawn) = $0 { drawn } else { nil } }.first)
                 XCTAssertFalse(drawn.others.isEmpty, "one the list does not hold")
@@ -116,31 +164,97 @@ final class DrawnTopicTests: XCTestCase {
         }
     }
 
+    func testTheAppListsWhatHealthCoreDoes_US73_AC33() throws {
+        let table = try table()
+        XCTAssertGreaterThan(table.cases.count, 8)
+        for row in table.cases {
+            let answer = try answer(text(row.record), now: table.now)
+            XCTAssertEqual(HealthPage.held(answer.data, answer.plan, answer.topics, answer.questions).sorted(), row.items.sorted(), row.name)
+            let layout = try answer.read(answer.layout)
+            XCTAssertNotNil(HealthPage.engineOrder(layout, answer.data, answer.plan, answer.topics, answer.questions), "\(row.name): the engine's order is drawn")
+        }
+    }
+
+    /// Any one thing missing, sent twice or unknown, and the whole page is the app's own.
+    func testALayoutThatIsNotWholeIsNotDrawn_US73_AC33() throws {
+        let answer = try everything()
+        let own = try answer.page(nil)
+        var (kinds, checked) = (Set<String>(), 0)
+        func refused(_ layout: [String: Any], _ why: String) throws {
+            XCTAssertNil(HealthPage.engineOrder(try answer.read(layout), answer.data, answer.plan, answer.topics, answer.questions), why)
+            XCTAssertEqual(try answer.page(layout), own, why)
+            checked += 1
+        }
+        for (t, topic) in Self.topics(answer.layout).enumerated() {
+            for (g, group) in Self.groups(topic).enumerated() {
+                for (l, line) in Self.lines(group).enumerated() {
+                    let name = "\(topic["id"] ?? "") \(line["kind"] ?? "") \(line["id"] ?? "")"
+                    kinds.insert(line["kind"] as? String ?? "")
+                    let without = Self.with(answer.layout, t, g) { lines in lines.enumerated().filter { $0.offset != l }.map(\.element) }
+                    let twice = Self.with(answer.layout, t, g) { $0 + [line] }
+                    // The supplement list always ends with its one Add row, and a group's blood-test Add row is one.
+                    if line["id"] as? String == "addSupplement" { XCTAssertEqual(try answer.page(without), own) } else { try refused(without, "\(name) left out") }
+                    if line["kind"] as? String == "action" { XCTAssertEqual(try answer.page(twice), own) } else { try refused(twice, "\(name) twice") }
+                }
+            }
+            var fewer = answer.layout
+            fewer["topics"] = Self.topics(answer.layout).enumerated().filter { $0.offset != t }.map(\.element)
+            try refused(fewer, "\(topic["id"] ?? "") left out")
+        }
+        try refused(Self.with(answer.layout, 0, 0) { $0 + [["kind": "row", "id": "not-in-the-record"]] }, "an unknown row")
+        XCTAssertEqual(kinds, ["row", "derived", "suggestion", "screening", "question", "medicine", "supplement", "stopped", "action", "slot"], "every kind was tried")
+        XCTAssertGreaterThan(checked, 100)
+    }
+
+    /// Topics, groups and rows follow the engine. A card moved out of US-73 AC4's order does not.
+    func testTheEnginesOrderIsDrawn_US73_AC33() throws {
+        let answer = try everything()
+        let own = try answer.page(nil)
+        var reversed = answer.layout
+        reversed["topics"] = Array(Self.topics(answer.layout).reversed())
+        XCTAssertEqual(try answer.page(reversed).map(\.topic), own.map(\.topic).reversed())
+
+        let (t, cholesterol) = try XCTUnwrap(Self.topics(answer.layout).enumerated().first { $0.element["id"] as? String == "cholesterol" }.map { ($0.offset, $0.element) })
+        var topics = Self.topics(answer.layout)
+        topics[t]["groups"] = Array(Self.groups(cholesterol).reversed())
+        reversed["topics"] = topics
+        let drawn = { (page: [DrawnTopic]) in page.first { $0.topic == .cholesterol }?.parts ?? [] }
+        XCTAssertEqual(drawn(try answer.page(reversed)).map(\.kind), drawn(own).map(\.kind).reversed())
+
+        let rows = try answer.page(Self.with(answer.layout, t, 0) { $0.reversed() })
+        let ids = { (parts: [DrawnTopic.Part]) in parts.flatMap { part in if case .values(let values, _) = part { values.map(\.id) } else { [String]() } } }
+        XCTAssertEqual(ids(drawn(rows)), ids(drawn(own)).reversed())
+
+        let (f, g) = try XCTUnwrap(Self.topics(answer.layout).enumerated().lazy.compactMap { at, topic in
+            Self.groups(topic).firstIndex { Self.lines($0).filter { $0["kind"] as? String == "suggestion" }.count > 1 }.map { (at, $0) }
+        }.first)
+        XCTAssertEqual(try answer.page(Self.with(answer.layout, f, g) { $0.reversed() }), own, "cards in another order")
+    }
+
     /// No badge, foot, notice, target or other sentence in the engine's layout is ever drawn.
     func testTheLayoutsOwnWordsAreNeverDrawn_US73_AC32() throws {
         for (name, json) in try records() {
-            let engine = try both(json).engine
-            var flags = 0
-            let flagged = try both(json) { sent in
-                sent["notice"] = ["title": "FLAG", "text": "FLAG"]
-                sent["topics"] = (sent["topics"] as? [[String: Any]] ?? []).map { topic in
-                    var topic = topic
-                    topic["groups"] = (topic["groups"] as? [[String: Any]] ?? []).map { group in
-                        var group = group
-                        for key in ["badge", "foot", "heading", "category"] { group[key] = "FLAG" }
-                        group["lines"] = (group["lines"] as? [[String: Any]] ?? []).map { line in
-                            var line = line
-                            for key in ["target", "label", "title", "summary", "due", "line", "add", "heading", "day", "addDose", "action"] { line[key] = "FLAG" }
-                            flags += 1
-                            return line
-                        }
-                        return group
+            let answer = try answer(json)
+            var (flags, sent) = (0, answer.layout)
+            sent["notice"] = ["title": "FLAG", "text": "FLAG"]
+            sent["topics"] = Self.topics(sent).map { topic in
+                var topic = topic
+                topic["groups"] = Self.groups(topic).map { group in
+                    var group = group
+                    for key in ["badge", "foot", "heading", "category"] { group[key] = "FLAG" }
+                    group["lines"] = Self.lines(group).map { line in
+                        var line = line
+                        for key in ["target", "label", "title", "summary", "due", "line", "add", "heading", "day", "addDose", "action"] { line[key] = "FLAG" }
+                        flags += 1
+                        return line
                     }
-                    return topic
+                    return group
                 }
-            }.engine
+                return topic
+            }
             XCTAssertGreaterThan(flags, 0, name)
-            XCTAssertEqual(flagged, engine, name)
+            XCTAssertEqual(try answer.page(sent), try answer.page(answer.layout), name)
+            XCTAssertEqual(try answer.engines(sent), try answer.engines(answer.layout), name)
         }
     }
 }

@@ -109,8 +109,7 @@ private struct LayoutParts {
     private func derived(_ id: String, opens page: MyData.Row) throws -> DrawnTopic.Value {
         switch id {
         case "whtr":
-            guard let ratio = data.whtr?.value, let latest = ratio.latest else { break }
-            return .init(ratio: ratio.label, latest: latest.value, day: latest.day, previous: ratio.previous, trend: ratio.trend ?? [], waist: page)
+            if let drawn = data.whtr?.value.flatMap({ DrawnTopic.Value(ratio: $0, waist: page) }) { return drawn }
         case "egfr": if let egfr = data.egfr?.value { return .init(egfr: egfr, opens: page) }
         case "nonHdl": if let tile = tiles[id] { return .init(nonHdl: tile, opens: page) }
         default: break
