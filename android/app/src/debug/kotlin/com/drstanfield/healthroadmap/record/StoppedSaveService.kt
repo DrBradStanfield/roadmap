@@ -31,6 +31,7 @@ import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import java.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.engineupdates.asset
 import com.drstanfield.healthroadmap.engine.EngineClient
@@ -106,9 +107,8 @@ class StoppedSaveService : Service() {
             place.finished.writeText("mirrored")
             die()
         }
-        place.cloud.writeText(text)
-        place.phone.writeText((file.read() as RecordResult.Record).text)
-        place.count.writeText((file.read(SyncFile.COUNTED) as RecordResult.Record).text)
+        // The first open writes the upgraded record after it says synced.
+        while (file.read(SyncFile.PENDING) != RecordResult.Absent) delay(10)
         loop.send(Update.Action.Check)
         loop.send(Update.Action.Found)
         launch {
@@ -116,6 +116,9 @@ class StoppedSaveService : Service() {
             cover.drawn.complete(Unit)
         }
         record.swap(boot.foreground(), loop, Job(), {
+            place.cloud.writeText(checkNotNull(remote.record))
+            place.phone.writeText((file.read() as RecordResult.Record).text)
+            place.count.writeText((file.read(SyncFile.COUNTED) as RecordResult.Record).text)
             place.finished.writeText("restart")
             die()
         }) { true }
