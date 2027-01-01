@@ -1,0 +1,161 @@
+package com.drstanfield.healthroadmap.healthconnect
+
+import androidx.lifecycle.ViewModel
+import com.drstanfield.healthroadmap.healthconnect.LiveEvent.*
+import com.drstanfield.healthroadmap.healthconnect.LiveState.*
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
+
+internal class LostGrant(val metric: Metric) : SecurityException()
+
+internal class LiveAccess(private val mark: File, val reader: LiveReader) {
+    @Volatile var revision = 0L
+        private set
+    val disconnected = MutableSharedFlow<Unit>()
+
+    fun connected() = mark.isFile
+
+    @Synchronized
+    fun connect(allowed: () -> Boolean) = allowed() && (mark.createNewFile() || connected())
+
+    @Synchronized
+    private fun clear(): Boolean {
+        if (!mark.delete() && mark.exists()) return false
+        revision++
+        return true
+    }
+
+    suspend fun erase(): Boolean {
+        if (!clear()) return false
+        try {
+            reader.revoke()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // With the mark gone even a surviving grant cannot start a read.
+        } finally {
+            disconnected.emit(Unit)
+        }
+        return true
+    }
+}
+
+internal class LiveModel(
+    private val access: LiveAccess,
+    erasures: Flow<Unit>,
+    private val generation: () -> Long,
+    private val allowed: (Long) -> Boolean,
+    main: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+    private val scope = CoroutineScope(main + SupervisorJob())
+    private val work = CoroutineScope(main + SupervisorJob(scope.coroutineContext.job))
+    private val reader = access.reader
+    private val held = MutableStateFlow<LiveState>(Away)
+    val state = held.asStateFlow()
+
+    init {
+        scope.launch { merge(erasures, access.disconnected).collect { stop(Erase) } }
+    }
+
+    override fun onCleared() = scope.cancel()
+
+    private fun send(event: LiveEvent) {
+        held.value = transition(held.value, event)
+    }
+
+    private fun stop(event: LiveEvent) {
+        work.coroutineContext.cancelChildren()
+        send(event)
+    }
+
+    fun leave() {
+        if (held.value !is Requesting && held.value !is Answered) stop(Leave)
+    }
+
+    fun resume() {
+        if (held.value == Away || held.value is Answered) refresh()
+    }
+
+    fun refresh() {
+        val sheet = held.value as? Answered
+        if (held.value is Requesting) return
+        val ticket = Ticket()
+        stop(Return(ticket))
+        run(ticket, Failure.Availability) {
+            val status = withContext(io) { reader.availability() }
+            if (status is Availability.Missing) send(Missing(ticket, status))
+            else run(ticket, Failure.Permission) {
+                val connected = withContext(io) {
+                    if (sheet == null) access.connected() else access.connect {
+                        sheet.ticket.revision == access.revision && allowed(sheet.ticket.generation)
+                    }
+                }
+                if (!connected) send(Unmarked(ticket))
+                else if (sheet != null && sheet.grants.isEmpty()) permissions(ticket, emptySet())
+                else {
+                    val current = withContext(io) { reader.grants() }
+                    permissions(ticket, sheet?.grants?.intersect(current) ?: current)
+                }
+            }
+        }
+    }
+
+    fun connect(launch: (Ticket) -> Unit) {
+        val ticket = Ticket(generation(), access.revision)
+        if (!allowed(ticket.generation)) return
+        send(Connect(ticket))
+        if (held.value != Requesting(ticket)) return
+        try {
+            launch(ticket)
+        } catch (_: Exception) {
+            send(ErrorResult(ticket, Failure.Permission))
+        }
+    }
+
+    fun answer(ticket: Ticket, grants: Grants) = send(Sheet(ticket, grants))
+
+    private fun permissions(ticket: Ticket, grants: Grants) {
+        val read = Ticket()
+        send(Permissions(ticket, grants, read))
+        (held.value as? Reading)?.takeIf { it.ticket == read }?.let(::read)
+    }
+
+    private fun read(state: Reading): Unit = run(state.ticket, Failure.Read) {
+        try {
+            val rows = withContext(io) {
+                val zone = ZoneId.systemDefault()
+                val start = LocalDate.now(zone).minusMonths(1).atStartOfDay(zone).toInstant()
+                reader.read(state.grants, start, Instant.now())
+            }
+            val checked = withContext(io) { if (access.connected()) reader.grants() else emptySet() }
+            send(Finished(state.ticket, checked, rows))
+        } catch (lost: LostGrant) {
+            send(Revoked(state.ticket, setOf(lost.metric), Ticket()))
+            (held.value as? Reading)?.let(::read)
+        }
+    }
+
+    private fun run(ticket: Ticket, reason: Failure, action: suspend () -> Unit) {
+        work.launch {
+            try {
+                action()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: SecurityException) {
+                send(Permissions(ticket, emptySet(), Ticket()))
+                send(Revoked(ticket, Metric.entries.toSet(), Ticket()))
+            } catch (_: Exception) {
+                send(ErrorResult(ticket, reason))
+            }
+        }
+    }
+}
