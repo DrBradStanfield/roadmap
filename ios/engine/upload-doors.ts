@@ -60,7 +60,7 @@ function localFailure(local: z.infer<typeof LOCAL>): { failure: UploadFailure; d
     default: return { failure: 'network', detail: { network: local.kind } };
   }
 }
-export const readFailure = ({ status, body, contentType, local }: { status: number | null; body: string | null; contentType: string | null; local?: z.infer<typeof LOCAL> }) =>
+export const readFailure = ({ status, body, contentType, local }: { status: number | null; body: string | null; contentType: string | null; local?: z.infer<typeof LOCAL> | undefined }) =>
   (local ? localFailure(local) : appGateFailure(status, body, contentType));
 
 const E = UPLOAD_EVENTS;

@@ -164,7 +164,7 @@ export interface Readings {
   deleted?: readonly { day: string; measure: Measure }[];
 }
 
-function hasValue(entry: Day): boolean {
+function hasValue(entry: { [K in Measure]?: unknown }): boolean {
   return keys.some(k => entry[k] !== undefined);
 }
 

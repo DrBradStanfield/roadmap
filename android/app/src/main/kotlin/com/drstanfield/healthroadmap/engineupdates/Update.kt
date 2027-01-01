@@ -101,7 +101,7 @@ internal class UpdateLoop(
             while (job.isActive) {
                 val mode = state.value
                 if (mode == Update.Checking || mode is Update.Pulling) {
-                    release.foreground(job, interval())
+                    if (mode is Update.Pulling) release.pull(job) else release.foreground(job, interval())
                     send(if (job.isActive && newer()) Update.Action.Found else Update.Action.Finish)
                 }
                 if (mode is Update.Requested) send(Update.Action.Tick)
