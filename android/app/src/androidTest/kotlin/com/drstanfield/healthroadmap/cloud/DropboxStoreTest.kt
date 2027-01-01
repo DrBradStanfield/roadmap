@@ -726,6 +726,8 @@ class DropboxStoreTest {
     }
 
     @Test fun anotherAccountCannotTakeTheOldReview() = runBlocking {
+        // Only a shared row lets a second account open, and an Inbox answer alone is not one.
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("first", appText("sample-record.json").encodeToByteArray())
         val phone = screens()
         val inbox = phone.idleInbox()
         inbox.run("enable").join()
