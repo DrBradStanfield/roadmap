@@ -10,41 +10,63 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
 import com.drstanfield.healthroadmap.cloud.Authorization
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.GoogleAuthorization
 import com.drstanfield.healthroadmap.cloud.OneDriveRecord
 import com.drstanfield.healthroadmap.cloud.SignInFailure
 import com.drstanfield.healthroadmap.cloud.SignInStage
 import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.health.Content
+import com.drstanfield.healthroadmap.health.HealthState
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.sampleIntent
+import com.drstanfield.healthroadmap.medicines.Medicines
+import com.drstanfield.healthroadmap.onboarding.FirstRun
+import com.drstanfield.healthroadmap.onboarding.PromptHistory
+import com.drstanfield.healthroadmap.onboarding.PromptRules
 import com.drstanfield.healthroadmap.record.Disconnect
+import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.RecordFile
+import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.supplements.Supplements
+import com.drstanfield.healthroadmap.values.Values
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import com.drstanfield.healthroadmap.onboarding.PromptHistory
-import com.drstanfield.healthroadmap.onboarding.PromptRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -54,6 +76,32 @@ import org.junit.Test
 class SyncPageTest {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
+
+    // US-83 AC60
+    @Test fun previousCloudOnSettingsAndDelete() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val shared = com.drstanfield.healthroadmap.health.QuestionWords.read(appText("shared-constants.json"))
+        val deleting = mutableStateOf(false)
+        val earlier = mutableStateOf("google-drive")
+        stage.activityRule.scenario.onActivity {
+            it.setContent {
+                val sync = SyncControls("dropbox", words, Status("onPhone"), SignInState.None, earlier = earlier.value) {}
+                CompositionLocalProvider(LocalSync provides sync) {
+                    RoadmapTheme {
+                        if (deleting.value) DeletePage(EraseControls(com.drstanfield.healthroadmap.record.Erase.Idle, shared) {}) {}
+                        else SettingsList(shared, null, true, {}) {}
+                    }
+                }
+            }
+        }
+        for (provider in listOf("Google Drive", "Dropbox")) {
+            stage.onNodeWithText("earlier stays in your $provider", substring = true).assertExists()
+            deleting.value = true
+            stage.onNodeWithText("If you connect $provider again", substring = true).assertExists()
+            earlier.value = "dropbox"
+            deleting.value = false
+        }
+    }
 
     /** US-83 AC23 */
     @Test fun recreationKeepsTheSpentOfferUntilDismissal() {
@@ -99,6 +147,20 @@ class SyncPageTest {
             }
         }
         stage.waitForIdle()
+    }
+
+    // US-83 AC63
+    @Test fun noPresenterLeavesTheVersionUnclaimed() {
+        val rules = PromptRules(3, 1, 1, 1)
+        val due = PromptHistory(offered = true, days = setOf("a"))
+        var claims = 0
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                Invitations(due, rules, Moment(true, false, true), null, { _, _ -> claims++; true })
+            }
+        }
+        stage.mainClock.advanceTimeBy(3000)
+        stage.runOnIdle { assertEquals(0, claims) }
     }
 
     /** US-83 AC23 */
@@ -180,6 +242,121 @@ class SyncPageTest {
         } finally {
             folder.leave()
         }
+    }
+
+    private fun withDrive(dropbox: Boolean, test: suspend (RecordModel, OneDriveRecord) -> Unit) = runBlocking {
+        val files = StoreStage("SyncHostTest")
+        files.record.writeText(StoreStage.sample)
+        val remote = OneDriveRecord(StoreStage.sample)
+        val google = object : GoogleAuthorization by remote {
+            override fun available() = false
+        }
+        val box = Dropbox(RecordFile(files.folder), remote, "SyncHostTest", google, dropbox)
+        val app = stage.activity.application
+        lateinit var host: EngineHost
+        val store = RecordStore(box) { ports -> EngineHost.open(app.assets, ports).also { host = it } }
+        try {
+            withTimeout(30000) { store.syncStatus.first { it.status == "onPhone" } }
+            val model = stage.runOnIdle { RecordModel(app, store) }
+            test(model, remote)
+        } finally {
+            stage.activityRule.scenario.onActivity { it.setContent {} }
+            host.close()
+            files.clear()
+        }
+    }
+
+    private suspend fun connect(store: RecordStore) = withTimeout(30000) {
+        val drive = checkNotNull(store.drive)
+        store.beginSignIn(drive.provider)
+        val consent = drive.state.first { it is SignInState.Consent } as SignInState.Consent
+        drive.returned(consent, Intent())
+        store.syncStatus.first { it.status == "synced" }
+    }
+
+    @Test fun openingCloudKeepsTheScrolledOpenCardUS83AC59() = withDrive(true) { model, _ ->
+        val record = model.store.opened()
+        check(record.session == null)
+        val health = record.health
+        val card = health.lines.mapNotNull { it.content as? Content.Card }.last().suggestion
+        val words = model.words
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalRefresh provides model) {
+                    RoadmapTheme {
+                        RoadmapApp(HealthState.Shown(health), model.tints, ValueControls(Values.Idle(), words) {},
+                            EraseControls(Erase.Idle, words) {}, ScreeningControls(Screenings.Idle(), words) {},
+                            SupplementControls(Supplements.Idle(), words, null), MedicineControls(Medicines.Idle, words, null),
+                            { null }, {}) {}
+                    }
+                }
+            }
+        }
+        val list = stage.onNodeWithTag(HEALTH_LIST)
+        list.performScrollToNode(hasText(card.title))
+        stage.onNodeWithText(card.title).performClick()
+        list.performScrollToNode(hasText(card.title))
+        stage.onNodeWithText(card.description).assertExists()
+        val before = stage.onNodeWithText(card.title).assertIsDisplayed().fetchSemanticsNode().positionInRoot
+        connect(model.store)
+        check(model.store.opened().session != null)
+        stage.onNodeWithText(card.description).assertExists()
+        assertEquals(before, stage.onNodeWithText(card.title).assertIsDisplayed().fetchSemanticsNode().positionInRoot)
+    }
+
+    private fun showSync(model: RecordModel) {
+        stage.activityRule.scenario.onActivity { activity ->
+            model.sync(SyncEvent.Open)
+            activity.setContent { RoadmapTheme { SyncHost(model, FirstRun.Done) { SyncButton() } } }
+        }
+    }
+
+    @Test fun hostHidesDriveWhenGoogleIsUnavailableUS83AC61() = withDrive(true) { model, _ ->
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        showSync(model)
+        stage.onNodeWithText(words.getValue("connect")).assertIsEnabled()
+        stage.onNodeWithText(words.getValue("google-drive.connect")).assertDoesNotExist()
+    }
+
+    @Test fun driveOnlyKeepsDisconnectNoticeUntilBackUS83AC61() = withDrive(false) { model, remote ->
+        connect(model.store)
+        remote.before = { HttpReply.Unreached(-1009) }
+        showSync(model)
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        stage.onNodeWithText(words.getValue("google-drive.disconnect")).performScrollTo().performClick()
+        stage.waitUntil(30000) { model.sheet is SyncSheet.Question }
+        stage.runOnIdle { model.sync(SyncEvent.Confirm((model.sheet as SyncSheet.Question).prompt)) }
+        stage.waitUntil(30000) { model.sheet is SyncSheet.NothingCopied }
+        val notice = words["google-drive.nothingCopied"] ?: words.getValue("nothingCopied")
+        stage.onNodeWithText(notice).assertIsDisplayed()
+        stage.onNodeWithContentDescription(SharedWords.BACK).performClick()
+        stage.onNodeWithText(notice).assertDoesNotExist()
+        stage.runOnIdle { assertEquals(SyncSheet.Closed, model.sheet) }
+    }
+
+    // US-83 AC61
+    @Test fun missingPlayServicesKeepsDisconnectOnlyForDrive() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val linked = mutableStateOf(false)
+        val onlyDrive = mutableStateOf(false)
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                RoadmapTheme {
+                    val status = if (linked.value) Status("problem", problem = buildJsonObject { put("kind", "sign-in") }) else Status("onPhone")
+                    val choices = if (onlyDrive.value) listOf("google-drive") else listOf("dropbox", "google-drive")
+                    val sync = SyncControls(choices.first(), words, status, SignInState.None, choices, unavailable = "google-drive") {}
+                    if (sync.canOffer) SyncPage(sync, SyncSheet.Page, {}) {}
+                    else CompositionLocalProvider(LocalSync provides sync) { SyncButton() }
+                }
+            }
+        }
+        stage.onNodeWithText(words.getValue("connect")).assertIsEnabled()
+        stage.onNodeWithText(words.getValue("google-drive.connect")).assertDoesNotExist()
+        onlyDrive.value = true
+        stage.onNodeWithText(words.getValue("title")).assertDoesNotExist()
+        linked.value = true
+        stage.onNodeWithText(words.getValue("google-drive.again")).assertDoesNotExist()
+        stage.onNodeWithText(words.getValue("google-drive.disconnect")).assertIsEnabled()
     }
 
     @Test fun enabledClouds() {

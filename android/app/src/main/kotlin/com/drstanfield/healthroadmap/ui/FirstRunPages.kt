@@ -17,24 +17,27 @@ import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent
 
 @Composable
-fun FirstRunPages(state: FirstRun, words: QuestionWords, send: (FirstRunEvent) -> Unit, units: suspend () -> String? = { null }) = when (state) {
-    FirstRun.Deciding, FirstRun.Done -> Waiting()
-    FirstRun.Failed -> Unavailable()
-    is FirstRun.Welcome, FirstRun.Starting -> WelcomePage(state, words, units) { send(FirstRunEvent.StartTapped) }
-    is FirstRun.Asking -> {
-        BackHandler(state.previous != null) { send(FirstRunEvent.BackTapped(state.question.step)) }
-        // The page that slides away keeps its own last state, so its Back and its Continue name a question already left.
-        AnimatedContent(
-            state,
-            transitionSpec = {
-                val towards = if (targetState.question.step == initialState.previous) SlideDirection.End else SlideDirection.Start
-                slideIntoContainer(towards) togetherWith slideOutOfContainer(towards)
-            },
-            contentKey = { it.question.step },
-            label = "question",
-        ) { asked ->
-            val back = { send(FirstRunEvent.BackTapped(asked.question.step)) }
-            QuestionStep(asked.question, words, back.takeIf { asked.previous != null }) { send(FirstRunEvent.Asked(it)) }
+fun FirstRunPages(state: FirstRun, words: QuestionWords, send: (FirstRunEvent) -> Unit, units: suspend () -> String? = { null }) {
+    SelectionFeedback((state as? FirstRun.Asking)?.question?.step)
+    when (state) {
+        FirstRun.Deciding, FirstRun.Done -> Waiting()
+        FirstRun.Failed -> Unavailable()
+        is FirstRun.Welcome, FirstRun.Starting -> WelcomePage(state, words, units) { send(FirstRunEvent.StartTapped) }
+        is FirstRun.Asking -> {
+            BackHandler(state.previous != null) { send(FirstRunEvent.BackTapped(state.question.step)) }
+            // The page that slides away keeps its own last state, so its Back and its Continue name a question already left.
+            AnimatedContent(
+                state,
+                transitionSpec = {
+                    val towards = if (targetState.question.step == initialState.previous) SlideDirection.End else SlideDirection.Start
+                    slideIntoContainer(towards) togetherWith slideOutOfContainer(towards)
+                },
+                contentKey = { it.question.step },
+                label = "question",
+            ) { asked ->
+                val back = { send(FirstRunEvent.BackTapped(asked.question.step)) }
+                QuestionStep(asked.question, words, back.takeIf { asked.previous != null }) { send(FirstRunEvent.Asked(it)) }
+            }
         }
     }
 }

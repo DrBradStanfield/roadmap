@@ -52,11 +52,11 @@ internal fun transition(state: Prompt, event: PromptEvent): Prompt = when (event
     }
 }
 
-internal fun transition(state: Prompt, history: PromptHistory, moment: Moment, rules: PromptRules, version: String): Prompt = when {
+internal fun transition(state: Prompt, history: PromptHistory, moment: Moment, rules: PromptRules, version: String, canReview: Boolean = true): Prompt = when {
     state == Backup && moment.disconnected -> Backup
     !moment.quiet -> Idle
     moment.disconnected && !history.offered && history.saves >= rules.saves -> WaitingBackup
-    moment.card && history.days.size >= rules.days && history.version != version -> WaitingReview
+    canReview && moment.card && history.days.size >= rules.days && history.version != version -> WaitingReview
     else -> Idle
 }
 
@@ -78,7 +78,7 @@ internal fun Prompts(list: LazyListState, health: Health) {
     val history by store.prompts.collectAsState()
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val lifecycle by activity.lifecycle.currentStateFlow.collectAsState()
-    val sync = LocalSync.current
+    val sync = LocalSync.current?.takeIf { it.canOffer }
     val card by remember(list, health) {
         val keys = health.lines.filter { it.content is Content.Card }.mapTo(mutableSetOf<Any>()) { it.key }
         derivedStateOf { list.layoutInfo.visibleItemsInfo.any { keys.contains(it.key) } }
@@ -92,11 +92,12 @@ internal fun Prompts(list: LazyListState, health: Health) {
 @Composable
 internal fun Invitations(
     history: PromptHistory, rules: PromptRules, moment: Moment, sync: SyncControls?,
-    claim: (PromptHistory, PromptHistory) -> Boolean, review: () -> Unit = {},
+    claim: (PromptHistory, PromptHistory) -> Boolean, review: (() -> Unit)? = null,
 ) {
     var state by rememberSaveable(stateSaver = promptSaver) { mutableStateOf<Prompt>(Idle) }
     val version = BuildConfig.VERSION_NAME
-    val next = transition(state, history, moment, rules, version)
+    val next = transition(state, history, moment, rules, version, review != null)
+    val presenter by rememberUpdatedState(review)
     LaunchedEffect(next, history) {
         state = next
         val seconds = when (next) {
@@ -108,12 +109,12 @@ internal fun Invitations(
         val shown = transition(state, PromptEvent.Elapsed)
         val spent = when (shown) {
             Backup -> history.copy(offered = true)
-            Review -> history.copy(version = version)
+            Review -> if (presenter != null) history.copy(version = version) else return@LaunchedEffect
             else -> return@LaunchedEffect
         }
         if (claim(history, spent)) {
             state = shown
-            if (shown == Review) review()
+            if (shown == Review) presenter?.invoke()
         }
     }
     if (state == Backup && sync != null) {

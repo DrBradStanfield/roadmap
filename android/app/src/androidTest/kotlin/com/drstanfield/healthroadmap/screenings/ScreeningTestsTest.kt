@@ -71,6 +71,10 @@ class ScreeningTestsTest : ScreeningPages() {
         show()
         val old = active().first()
         openScreening("colorectal")
+        // US-83 AC64
+        val past = checkNotNull(content("colorectal").line.page).past.first()
+        val action = stage.onNode(hasText(past.line.orEmpty()) and hasClickAction()).fetchSemanticsNode()
+        assertEquals("Edits this test", action.config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label)
         tap("Aug 2023 · $FIT · Normal")
         waitFor("Edit test")
         tap("Abnormal")
@@ -283,6 +287,8 @@ class ScreeningTestsTest : ScreeningPages() {
     @Test
     fun anEraseClosesTheTestAndItsQuestion() {
         for (asks in listOf(false, true)) {
+            // An erase leaves a first run behind, whose tour would pull the list back from the row looked for.
+            files.folder.listFiles()?.forEach { it.deleteRecursively() }
             show()
             openLatest()
             val test = (held.screenings.state as Screenings.Testing).test

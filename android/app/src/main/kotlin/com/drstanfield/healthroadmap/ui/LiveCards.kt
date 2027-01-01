@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.healthconnect.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
@@ -27,8 +28,45 @@ internal class LiveControls(
     private val sleep = table.display.measures.single { it.metric == Metric.sleep }
     private fun word(key: String) = table.display.words.getValue(key)
 
+    suspend fun refresh() {
+        model.refresh()
+        model.state.first { it !is Checking && it !is Reading }
+    }
+
     @Composable
-    fun Manage() {
+    fun Settings() {
+        val state by model.state.collectAsState()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (val current = state) {
+                Away -> return@Column
+                is Unavailable -> {
+                    Missing(current.reason)
+                    return@Column
+                }
+                NotConnected -> {
+                    Text(word("permission"))
+                    Button({ connect(Metric.entries.toSet()) }) { Text(word("connect")) }
+                    Quiet(word("disclosure"))
+                }
+                Denied -> Text(word("denied"))
+                is Failed -> Button(model::refresh) { Text(word("failure")) }
+                is NothingFound, is Showing -> Text(pageWords().healthConnected)
+                else -> Text(word("reading"))
+            }
+            Manage()
+        }
+    }
+
+    @Composable
+    private fun Missing(reason: Availability.Missing) {
+        when (reason) {
+            Availability.Missing.Unsupported -> Text(word("unavailable"))
+            else -> Button({ manage(reason) }) { Text(word(reason.name.lowercase())) }
+        }
+    }
+
+    @Composable
+    private fun Manage() {
         TextButton({ manage(null) }) { Text(settings) }
     }
 
@@ -85,10 +123,7 @@ internal class LiveControls(
                 Text(word("permission"))
                 Button({ connect(Metric.entries.toSet()) }) { Text(word("connect")) }
             }
-            is Unavailable -> when (state.reason) {
-                Availability.Missing.Unsupported -> Text(word("unavailable"))
-                else -> Button({ manage(state.reason) }) { Text(word(state.reason.name.lowercase())) }
-            }
+            is Unavailable -> Missing(state.reason)
             is Checking, is Requesting, is Answered, is Reading -> Text(word("reading"))
             is Failed -> Button(model::refresh) { Text(word("failure")) }
             Denied -> {

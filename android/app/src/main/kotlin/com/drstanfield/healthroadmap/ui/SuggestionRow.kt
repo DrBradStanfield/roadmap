@@ -69,6 +69,7 @@ internal fun Opening(
     details: @Composable () -> Unit,
 ) {
     val open = opened.value
+    SelectionFeedback(open)
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Column {
         Column(

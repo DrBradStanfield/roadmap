@@ -30,6 +30,7 @@ internal sealed interface Authorization {
 internal enum class AuthorizationUse { SignIn, Renew }
 
 internal interface GoogleAuthorization {
+    fun available(): Boolean = true
     suspend fun authorize(hint: String?, rejected: String?, use: AuthorizationUse): Authorization
     fun returned(data: Intent): Authorization
 }
@@ -58,8 +59,12 @@ internal fun playFailure(code: Int?) = when (code) {
 internal class PlayAuthorization(private val context: Context) : GoogleAuthorization {
     private val client by lazy { Identity.getAuthorizationClient(context) }
 
+    private fun availability() = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+
+    override fun available() = runCatching { availability() == ConnectionResult.SUCCESS }.getOrDefault(false)
+
     override suspend fun authorize(hint: String?, rejected: String?, use: AuthorizationUse) = answer {
-        val availability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+        val availability = availability()
         if (availability != ConnectionResult.SUCCESS) return@answer Authorization.Failed(playUnavailable(availability))
         withTimeoutOrNull(GOOGLE_TASK_MS) {
             if (rejected != null) client.clearToken(ClearTokenRequest.builder().setToken(rejected).build()).resultOnce()

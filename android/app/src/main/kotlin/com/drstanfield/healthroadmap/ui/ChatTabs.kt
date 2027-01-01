@@ -36,6 +36,7 @@ internal fun ChatTabs(model: ChatModel, consent: ChatConsent, kept: SaveableStat
     val historyScroll = key(state.generation, place == ChatPlace.History) { rememberScrollState() }
     val consentScroll = key(sharing) { rememberScrollState() }
     val home = place == ChatPlace.Health
+    SelectionFeedback(home)
     Surface {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             Box(Modifier.weight(1f)) {

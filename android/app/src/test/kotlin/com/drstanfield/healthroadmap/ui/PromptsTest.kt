@@ -13,6 +13,15 @@ class PromptsTest {
     private val due = PromptHistory(3, days = setOf("a", "b", "c"))
     private val quiet = Moment(quiet = true, disconnected = true, card = true)
 
+    // US-83 AC63
+    @Test fun onlyWaitForAReviewWithAPresenter() {
+        for (present in listOf(false, true)) {
+            val history = due.copy(offered = true)
+            assertEquals(if (present) WaitingReview else Idle, transition(Idle, history, quiet, rules, "v", present))
+            assertEquals(WaitingBackup, transition(Idle, due, quiet, rules, "v", present))
+        }
+    }
+
     @Test fun onlyPersonalSavesCountAndDaysAreDistinct() {
         val first = PromptHistory().changed("a", false, rules)
         val two = first.changed("a", true, rules).changed("b", true, rules)

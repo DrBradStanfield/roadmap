@@ -61,7 +61,7 @@ import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.ui.ListWatch
 import com.drstanfield.healthroadmap.ui.LocalListWatch
 import com.drstanfield.healthroadmap.ui.LocalPhoneWords
-import com.drstanfield.healthroadmap.ui.LocalUpdates
+import com.drstanfield.healthroadmap.ui.LocalRefresh
 import com.drstanfield.healthroadmap.ui.Waiting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -167,7 +167,7 @@ open class MainActivity : ComponentActivity() {
     @Composable
     private fun ObserveHealth() {
         val state by model.state.collectAsState()
-        if (state is HealthState.Shown && (state.pages.isEmpty() || state.pages.last() is Page.Fitness) && firstRun.state == FirstRun.Done) {
+        if (state is HealthState.Shown && (state.pages.isEmpty() || state.pages.last() is Page.Fitness || state.pages.last() == Page.AboutYou) && firstRun.state == FirstRun.Done) {
             DisposableEffect(live) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) live.resume()
@@ -327,7 +327,8 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         CompositionLocalProvider(
             LocalInbox provides model.inboxEntry,
             LocalPrompts provides model.store.takeIf { quiet && model.store.inbox?.review == null && model.store.inbox?.view?.ask != true },
-            LocalTour provides controls, LocalUpdates provides loop,
+            LocalTour provides controls,
+            LocalRefresh provides model.takeIf { loop != null || it.store.live != null || it.store.syncPage != null },
             LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {
             RoadmapApp(
@@ -339,7 +340,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 aboutYou = { health ->
                     AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
                         model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-                        LocalLive.current?.Manage()
+                        LocalLive.current?.Settings()
                     }
                 },
                 dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,

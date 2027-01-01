@@ -43,9 +43,14 @@ class SupplementListTest : SupplementPages() {
     @Test
     fun aTickSavesTheUsualDoseAndAnUntickKeepsTheHistory() {
         show(taking())
+        // US-83 AC64
+        toList(tick("Creatine"))
+        fun hint() = stage.onNode(tick("Creatine")).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label
+        assertEquals("Adds it to your supplements", hint())
         tapTick("Creatine")
         assertEquals(listOf(Taken("creatine", "Creatine", 5.0, "g")), stored)
         stage.onNode(tick("Creatine")).assertIsOn()
+        assertEquals("Stops it in your supplements", hint())
         waitFor("5 g")
         tapTick("Creatine")
         assertEquals(listOf(Taken("creatine", "Creatine", 5.0, "g", "stopped")), stored)

@@ -38,6 +38,7 @@ import com.drstanfield.healthroadmap.engine.valueOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -69,7 +70,7 @@ internal class CloudConnection(
     private val phone: suspend () -> Unit,
     reader: InboxReader?,
 ) : CloudPort, InboxCloud {
-    class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?)
+    class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?, val earlier: String?)
     private class Returned(val grant: CloudGrant, val done: SignInState.Done)
 
     private val files = providers.files
@@ -380,10 +381,13 @@ internal class CloudConnection(
         publishStatus()
     }
 
-    suspend fun syncNow() {
-        val current = session ?: return visible()
+    suspend fun syncNow(): Job? {
+        val current = session ?: run {
+            visible()
+            return null
+        }
         send("syncStarted")
-        scope.launch {
+        return scope.launch {
             val flush = engine.cloudFlush()
             val refresh = engine.cloudRefresh()
             val saved = (flush.valueOrNull() as? DoorAnswer.Text)?.text
@@ -484,7 +488,8 @@ internal class CloudConnection(
             put("pending", files.pending("get") > 0)
         }
         val hint = drive?.takeIf { it.provider == connection.provider }?.hint
-        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status, hint))
+        val earlier = if (connection.provider == null) (file.read(SyncFile.HISTORY) as? RecordResult.Record)?.text else null
+        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status, hint, earlier?.takeIf { it in grants }))
     }
 
     private fun open(effect: Effect.Open) {

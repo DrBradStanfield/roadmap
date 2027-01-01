@@ -82,7 +82,7 @@ fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, ti
         if (sheet.past.isNotEmpty()) {
             Card {
                 CardLabel(phoneWord("screening.past"))
-                for (past in sheet.past) OpensPage(past.line.orEmpty(), ready = ready) { test(past) }
+                for (past in sheet.past) OpensPage(past.line.orEmpty(), ready = ready, hint = pageWords().editTestHint) { test(past) }
             }
         }
         if (group.notes.isNotEmpty() || sheet.asked.isNotEmpty()) {
