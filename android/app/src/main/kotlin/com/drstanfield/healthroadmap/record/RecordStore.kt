@@ -43,6 +43,7 @@ import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.MoveResult
 import com.drstanfield.healthroadmap.values.ValueEngine
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -66,9 +67,10 @@ import kotlinx.serialization.json.put
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
  */
-class RecordStore private constructor(private val file: RecordFile, box: Dropbox?, internal val reminders: Reminders?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
-    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, null, reminders, { open() })
-    internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, open)
+class RecordStore private constructor(private val file: RecordFile, box: Dropbox?, internal val reminders: Reminders?, internal val live: LiveAccess?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
+    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
+    internal constructor(file: RecordFile, reminders: Reminders?, live: LiveAccess?, open: suspend () -> EngineHost) : this(file, null, reminders, live, { open() })
+    internal constructor(box: Dropbox, reminders: Reminders? = null, live: LiveAccess? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, live, open)
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
@@ -408,12 +410,13 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         cloud?.edited()
     }
 
-    internal fun clearPreferences(): Boolean {
+    internal suspend fun clearPreferences(): Boolean {
+        val disconnected = live?.erase() != false
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return cleared
+        return cleared && disconnected
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
@@ -613,7 +616,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {
         val answer = engine.screen(text, Instant.now(), choices)
-        val health = answer.valueOrNull()?.let(::healthOf) ?: return CannotOpen(closed(answer))
+        val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
 

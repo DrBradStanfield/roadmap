@@ -8,6 +8,8 @@ plugins {
 
 val repo: File = rootDir.parentFile
 
+val healthConnect = false
+
 android {
     namespace = "com.drstanfield.healthroadmap"
     compileSdk = 37
@@ -20,6 +22,7 @@ android {
         buildConfigField("boolean", "UPLOADS_ENABLED", "false")
         minSdk = 28
         targetSdk = 37
+        buildConfigField("boolean", "HEALTH_CONNECT", healthConnect.toString())
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -31,17 +34,19 @@ android {
     }
 
     buildFeatures {
-        compose = true
         buildConfig = true
+        compose = true
     }
 
     sourceSets.named("main") {
         kotlin.directories += rootDir.resolve("bridge/generated").path
     }
     sourceSets.named("test") {
+        kotlin.directories += file("src/sharedTest/kotlin").path
         resources.directories += repo.resolve("packages/health-core/src/__fixtures__").path
     }
     sourceSets.named("androidTest") {
+        kotlin.directories += file("src/sharedTest/kotlin").path
         assets.directories += repo.resolve("packages/health-core/src/__fixtures__").path
     }
 }
@@ -129,6 +134,10 @@ val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
 }
+val fitnessRules = tasks.register<CopyAsset>("fitnessRules") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/fitness-rules.json")
+    asset = "fitness-rules.json"
+}
 val chatConstants = tasks.register<CopyAsset>("chatConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-chat.json")
     asset = "shared-chat.json"
@@ -151,12 +160,15 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 
 androidComponents {
     onVariants { variant ->
+        val manifest = if (healthConnect) "healthConnect" else "noHealthConnect"
+        variant.sources.manifests.addStaticManifestFile("src/$manifest/AndroidManifest.xml")
         variant.sources.assets?.addGeneratedSourceDirectory(syncPage, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
+        if (healthConnect) variant.sources.assets?.addGeneratedSourceDirectory(fitnessRules, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(chatConstants, CopyAsset::folder)
         if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
@@ -166,9 +178,9 @@ androidComponents {
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
+    implementation(libs.health.connect)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.quickjs)
     implementation("com.google.crypto.tink:tink:1.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
