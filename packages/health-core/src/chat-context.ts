@@ -135,7 +135,7 @@ function recordOf(payload: unknown, now = new Date()) {
 
 type RecordParts = ReturnType<typeof recordOf>;
 
-type DerivedValues = Pick<HealthResults, 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol'> & { eGFR?: number | string };
+type DerivedValues = { [K in 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol']?: HealthResults[K] | undefined } & { eGFR?: number | string | undefined };
 
 // The plan judges the exact value. Where the row's rounding would put it on the other side of a line, give the saved
 // value itself, never a shorter one: a save that gets it back must know it as the value it holds (restatesHeld).
@@ -159,7 +159,7 @@ function judgedText(key: string, metric: MetricType, row: { value: number; compa
 }
 
 function contextJson(r: RecordParts, age: number | undefined, derivedValues: DerivedValues | undefined, plan: {
-  missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string }>;
+  missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string | undefined }>;
 } = {}): string {
   const { inputs, unitSystem, knownMinor, excludedFields, measurementHistory, hasHistory } = r;
   // The payload is SI. Print each number in the unit of the person's own results row, and name it.

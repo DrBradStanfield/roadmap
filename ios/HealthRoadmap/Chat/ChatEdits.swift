@@ -180,7 +180,7 @@ struct ChatEditBanners: View {
                         .accessibilityHint("Puts your medications back as they were")
                 }
                 Spacer()
-                Button(phoneWords.chat.close, systemImage: "xmark") { edits.close() }
+                Button(phoneWords.common.close, systemImage: "xmark") { edits.close() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .disabled(edits.busy)
@@ -199,14 +199,14 @@ struct ChatEditBanners: View {
                 Text(refusal).font(.footnote).foregroundStyle(.red)
             }
             if review.refusal == nil {
-                Button("Save") { Task { await edits.save() } }
+                Button(phoneWords.common.save) { Task { await edits.save() } }
                     .buttonStyle(.accent)
                     .disabled(edits.busy)
                 Button("Not now") { edits.notNow() }
                     .frame(maxWidth: .infinity)
                     .disabled(edits.busy)
             } else {
-                Button(phoneWords.chat.close) { edits.notNow() }
+                Button(phoneWords.common.close) { edits.notNow() }
                     .frame(maxWidth: .infinity)
             }
         }

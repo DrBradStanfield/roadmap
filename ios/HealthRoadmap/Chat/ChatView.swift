@@ -104,7 +104,7 @@ struct ChatView: View {
                     // A conversation that could not be read must never look empty.
                     Text("Couldn't open this conversation.").foregroundStyle(.red).font(.footnote)
                     HStack {
-                        Button(phoneWords.chat.retry, systemImage: "arrow.clockwise") { open(id) }
+                        Button(phoneWords.common.retry, systemImage: "arrow.clockwise") { open(id) }
                         Button(phoneWords.chat.newChat, systemImage: "square.and.pencil") { startNew() }
                     }
                     .font(.footnote)
@@ -126,7 +126,7 @@ struct ChatView: View {
                         .accessibilityIdentifier("chat.error")
                     #endif
                     if let question = transcript.retryQuestion {
-                        Button(phoneWords.chat.retry, systemImage: "arrow.clockwise") { ask(question) }
+                        Button(phoneWords.common.retry, systemImage: "arrow.clockwise") { ask(question) }
                             .font(.footnote)
                             .buttonStyle(.bordered)
                     }

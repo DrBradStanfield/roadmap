@@ -4,6 +4,8 @@ struct SuggestedSupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
     let list: SupplementList
+    let others: [SupplementsView.Row]
+    let stopped: [SupplementsView.Row]
     let add: String
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     let show: (MyDataView.Up) -> Void
@@ -12,18 +14,17 @@ struct SuggestedSupplementsSection: View {
     @State private var renameRefused: String?
 
     var body: some View {
-        let others = supplements.active.filter { list.others.contains($0.key) }
         Section {
             listRows
-            BandCard(others, below: 1 + supplements.stopped.count) { row in
+            BandCard(others, below: 1 + stopped.count) { row in
                 HStack(spacing: 0) {
                     SupplementTick(title: row.name, ticked: true, busy: state.busy) { save { _ in Self.stop(row) } }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
                         .buttonStyle(.plain)
                 }
             }
-            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
-            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { row in
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + stopped.count))
+            StoppedSupplements(rows: stopped, above: others.count + 1, busy: state.busy) { row in
                 save { _ in .supplement(key: row.key, name: row.name, dose: row.dose, unit: row.unit, stopped: false) }
             }
             lines

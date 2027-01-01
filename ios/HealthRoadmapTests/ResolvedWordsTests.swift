@@ -46,13 +46,25 @@ final class ResolvedWordsTests: XCTestCase {
 
     func testOnlyAUsableLabelIsTaken_US25_AC94() async throws {
         let words = try await engine(answering("""
-        { entry: { save: 'Keep', cancel: '  ', day: 7, now: 'Now {value}', correct: '{day}: correct it', forged: 'New' },
+        { common: { save: 'Keep', cancel: '  ', forged: 'New' }, entry: { day: 7, correct: '{day}: correct it' },
           erase: { title: 'Forged' }, chat: { thinking: '', history: 'Past {chats}' } }
         """)).words()
-        XCTAssertEqual([words.entry.save, words.entry.cancel, words.entry.day], ["Keep", "Cancel", "Day"])
-        XCTAssertEqual(words.entry.now, "Now {value} {unit}", "a label that lost a place")
+        XCTAssertEqual([words.common.save, words.common.cancel, words.entry.day], ["Keep", "Cancel", "Day"])
         XCTAssertEqual(words.entry.correct.filled(["day": "1 Oct"]), "1 Oct: correct it")
         XCTAssertEqual([words.chat.thinking, words.chat.history], ["Thinking…", "History"])
+    }
+
+    /// A label keeps the names and the number of its places, in any order. Each case is the JSON of `entry.now`.
+    func testALabelKeepsItsPlaces_US25_AC94() {
+        let packaged = "Now {value} {unit}"
+        let cases = [
+            (#""{unit}: {value}""#, "{unit}: {value}"), (#""Is {value} {unit} now""#, "Is {value} {unit} now"),
+            ("null", packaged), ("42", packaged), (#""""#, packaged), (#"" \n ""#, packaged), (#""Now""#, packaged), (#""{value}""#, packaged),
+            (#""{value} {other}""#, packaged), (#""{value} {unit} {unit}""#, packaged), (#""{{value}} {unit}""#, packaged), (#""{value} {unit""#, packaged),
+        ]
+        for (sent, drawn) in cases {
+            XCTAssertEqual(ResolvedWords(answer: "{\"entry\":{\"now\":\(sent)}}").entry.now, drawn, sent)
+        }
     }
 
     func testAPlaceIsFilledOnceAndOnlyByName_US25_AC94() {
@@ -62,7 +74,7 @@ final class ResolvedWordsTests: XCTestCase {
 
     func testTheViewsHelpersSayTheEnginesWords_US25_AC94() async throws {
         let words = try await engine(answering("""
-        { entry: { save: 'Keep' }, history: { previous: 'was {value}', today: 'This day' }, chat: { thinking: 'Working' }, tour: { spoken: '{count}: {index}' } }
+        { common: { today: 'This day' }, history: { previous: 'was {value}' }, chat: { thinking: 'Working' }, tour: { spoken: '{count}: {index}' } }
         """)).words()
         XCTAssertEqual(ValueRow.spoken("81", previous: "74", words: words), "81, was 74")
         XCTAssertEqual(DayText.when(.now, now: .now, calendar: .current, words: words), "This day")

@@ -8,7 +8,7 @@ import type { UploadPlatform } from './upload-rules';
 import { UPLOAD_EXTRACTION } from './upload-schema';
 
 type File = Extract<InboxState, { phase: 'checking' }>['file'];
-type Read = (LabAnswer & { pages?: { count: number; truncated: boolean } })
+type Read = (LabAnswer & { pages?: { count: number; truncated: boolean } | undefined })
   | { failure: 'timeout' | 'dropped' | 'unreachable' | 'offline' | 'daily_limit' | 'unreadable' };
 // Longer than the server's own retries, so a slow report is not cut off and paid for twice.
 export const READ_TIMEOUT_MS = 180_000;
@@ -21,7 +21,7 @@ export interface InboxPorts {
   create(account: string): Promise<void>;
   live(): Live | null;
   now(): string;
-  list(account: string, cursor?: string): Promise<{ files: File[]; cursor?: string; missing?: true }>;
+  list(account: string, cursor?: string): Promise<{ files: File[]; cursor?: string | undefined; missing?: true }>;
   download(account: string, id: string, rev?: string): Promise<Original | 'missing' | 'uploading' | 'failed-download' | 'offline'>;
   hash(bytes: Uint8Array): Promise<string>;
   // Enforce timeoutMs. A background interruption is dropped, never timeout.
@@ -40,8 +40,8 @@ type Command = 'enable' | 'open' | 'switch' | 'show' | 'closed' | 'declined' | '
 
 export class InboxSession {
   private state: InboxState = { phase: 'loading' };
-  private pending?: Promise<void>;
-  private writing?: Promise<boolean>;
+  private pending?: Promise<void> | undefined;
+  private writing?: Promise<boolean> | undefined;
   constructor(private readonly io: InboxPorts) {}
 
   async end(type: 'off' | 'logout' | 'erase' = 'erase') {

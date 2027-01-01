@@ -34,9 +34,9 @@ struct FeetInchesSheet: View {
             .navigationTitle("Height")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(phoneWords.entry.save, action: submit).disabled(state.busy)
+                    Button(phoneWords.common.save, action: submit).disabled(state.busy)
                 }
             }
             .onAppear {
