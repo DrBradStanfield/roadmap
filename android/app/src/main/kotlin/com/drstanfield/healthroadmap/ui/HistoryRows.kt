@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
 import com.drstanfield.healthroadmap.health.Removal
@@ -63,7 +67,12 @@ fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Un
                 Modifier.clickable(role = Role.Button, onClick = move.open).heightIn(min = 48.dp)
                     .semantics { contentDescription = "${move.title}, $date" },
                 contentAlignment = Alignment.CenterStart,
-            ) { Text(date, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge) }
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(date, Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+                    Icon(painterResource(R.drawable.calendar), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
             when {
                 row.struck -> Text(ValueWords.MISTAKE, style = small, color = quiet)
                 !counts -> Text(ValueWords.NOT_USED, style = small, color = tone("attention"))

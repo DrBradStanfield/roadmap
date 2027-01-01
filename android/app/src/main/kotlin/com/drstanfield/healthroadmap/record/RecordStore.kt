@@ -145,7 +145,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         var refusal: MoveResult = MoveResult.Changed
         val result = save(seen) { record, epoch ->
             if (epoch < 0) return@save Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
-            val answer = engine.moveTest(record.text, seen) {
+            val answer = engine.moveTest(record.text, seen.inUnitsOf(record.seen)) {
                 put("kind", "move")
                 put("from", plan.from)
                 put("to", plan.to)

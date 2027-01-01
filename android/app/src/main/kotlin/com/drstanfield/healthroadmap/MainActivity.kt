@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action != OPEN_HEALTH || firstRun.state != FirstRun.Done || aboutYou.state !is AboutYou.Showing) return
-        if (values.state !is Values.Idle || screenings.state !is Screenings.Idle || supplements.state !is Supplements.Idle) return
+        if ((values.state !is Values.Idle && values.state !is Values.Moved) || screenings.state !is Screenings.Idle || supplements.state !is Supplements.Idle) return
         if (medicines.state != Medicines.Idle || model.store.eraser.state.value != Erase.Idle || Page.Delete in model.state.value.pages) return
         repeat(model.state.value.pages.size) { model.send(HealthEvent.Back) }
     }
