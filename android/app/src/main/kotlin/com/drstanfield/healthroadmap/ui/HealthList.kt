@@ -70,6 +70,8 @@ private fun Over(line: Line) {
 
 @Composable
 private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
+    Content.Sleep -> LocalLive.current?.SleepCard(open) ?: Unit
+    Content.Fitness -> LocalLive.current?.Card(open) ?: Unit
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }

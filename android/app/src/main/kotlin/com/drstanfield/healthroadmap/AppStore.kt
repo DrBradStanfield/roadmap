@@ -10,6 +10,8 @@ import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SyncFile
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
 import com.drstanfield.healthroadmap.reminders.Reminders
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import com.drstanfield.healthroadmap.healthconnect.PhoneReader
 import java.io.File
 
 private val appStores = AppStores()
@@ -28,15 +30,18 @@ internal class AppStores {
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
-            else if (!BuildConfig.DROPBOX_SYNC) localStore(app)
-            else RecordStore(dropbox(app), Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
+            else {
+                val live = if (BuildConfig.HEALTH_CONNECT) LiveAccess(File(app.noBackupFilesDir, "health-connected"), PhoneReader(app)) else null
+                if (!BuildConfig.DROPBOX_SYNC) localStore(app, live)
+                else RecordStore(dropbox(app), Reminders(PhoneDelivery(app)), live) { EngineHost.open(app.assets, it) }
+            }
         }
     }
 }
 
-private fun localStore(app: Application): RecordStore {
+private fun localStore(app: Application, live: LiveAccess?): RecordStore {
     val file = RecordFile(app)
-    return RecordStore(file, Reminders(PhoneDelivery(app))) {
+    return RecordStore(file, Reminders(PhoneDelivery(app)), live) {
         // A build without sync must never edit a linked file without its pending mark.
         check(file.read(SyncFile.PROVIDER) == RecordResult.Absent)
         EngineHost.open(app.assets)

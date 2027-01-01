@@ -7,19 +7,22 @@ import com.drstanfield.healthroadmap.values.BLOOD_PRESSURE
 import java.time.LocalDate
 
 /** Days since 1970. A limit ("<5") is drawn hollow, off the line. */
-data class ChartPoint(val day: Long, val value: Double, val limit: Boolean)
+data class ChartPoint(val day: Long, val value: Double, val limit: Boolean) : com.drstanfield.healthroadmap.entry.Unprinted()
 
 /** Built once for each history, never while a finger moves. `lines` is one series, or systolic then diastolic, each oldest first. `rows` are those drawn, newest first. */
-class ChartData(val lines: List<List<ChartPoint>>, val rows: List<Pair<Long, MetricHistoryRow>>, val markers: List<Pair<Long, HistoryMarker>>) {
+class ChartData(val lines: List<List<ChartPoint>>, val rows: List<Pair<Long, MetricHistoryRow>>, val markers: List<Pair<Long, HistoryMarker>>, val live: LiveAxis? = null) {
+    class LiveAxis(val first: Long, val end: Long, val length: Long, val bars: Boolean, val tick: (Long) -> String)
     /** The points a line joins. */
     val joined: List<List<ChartPoint>> = lines.map { line -> line.filterNot { it.limit } }
-    val days: List<Long> = rows.map { it.first }.distinct()
+    val days: List<Long> = if (live == null) rows.map { it.first }.distinct() else lines.single().asReversed().map { it.day }
     private val spanned = days + markers.map { it.first }
-    val first: Long = spanned.min()
-    val newest: Long = spanned.max()
+    val first: Long = live?.first ?: spanned.min()
+    val newest: Long = live?.end ?: spanned.max()
+    val places = if (live == null) rows.map { it.first } else days
     val opening: ChartRange = ChartRange.opening(spanned)
     val range: TrendRange = lines.flatten().map { it.value }.let { values ->
-        chartRoom(values) ?: if (values.min() < values.max()) TrendRange(values.min(), values.max()) else TrendRange.of(values)
+        if (live?.bars == true) TrendRange(0.0, maxOf(1.0, values.max()))
+        else chartRoom(values) ?: if (values.min() < values.max()) TrendRange(values.min(), values.max()) else TrendRange.of(values)
     }
     private val byDay = rows.reversed().toMap()
 
