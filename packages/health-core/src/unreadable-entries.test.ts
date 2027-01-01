@@ -14,7 +14,7 @@ import { callTool, runToolOverSync } from './mcp-tools';
 import { readableView } from './readable-rows';
 import { correctValue } from './record-edits';
 import { recordSync } from './roadmap-doc';
-import { createEmptyFile, createMeasurement } from './roadmap-file';
+import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 
 const DAY = '2026-09-01T00:00:00.000Z';
 const LATER = '2026-09-05T00:00:00.000Z';
@@ -37,7 +37,9 @@ function cloudWith(json: string): { cloud: MemoryCloud; sync: ReturnType<typeof 
   return { cloud, sync: recordSync(new MemoryAdapter(cloud), CTX.deviceId, LATER) };
 }
 
-const stored = (cloud: MemoryCloud) => JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json) as Record<string, any>;
+/** The record as stored. Its lists and fields may hold values this build cannot read. */
+type StoredRecord = Record<keyof RoadmapFile, unknown> & { measurements: Array<{ id: string }>; profile: Record<string, unknown> };
+const stored = (cloud: MemoryCloud): StoredRecord => JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json);
 const ids = (rows: Array<{ id: string }>) => rows.map((r) => r.id).sort();
 const read = (raw: unknown) => migrateFile(raw, CTX);
 

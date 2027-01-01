@@ -164,7 +164,7 @@ describe('diffInputsToMeasurements', () => {
   it('ignores undefined current values', () => {
     const prev = { weightKg: 70 };
     const curr = { weightKg: undefined };
-    const changes = diffInputsToMeasurements(curr as any, prev);
+    const changes = diffInputsToMeasurements(curr, prev);
     expect(changes).toHaveLength(0);
   });
 });

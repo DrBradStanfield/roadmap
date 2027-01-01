@@ -3,7 +3,7 @@ import { migrateFile, SchemaTooNewError } from './migrate';
 import { mergeFiles, stampInstant } from './merge';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { labSlotKey } from './lab-catalog';
-import { BASE_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION, ERASED_ROWS_SCHEMA_VERSION, createEmptyFile, createMeasurement, stableStringify, type FileLabValue, type FileMeasurement } from './roadmap-file';
+import { BASE_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION, ERASED_ROWS_SCHEMA_VERSION, createEmptyFile, createMeasurement, stableStringify, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 
 const OPTS = { deviceId: 'dev_x', now: '2026-06-08T00:00:00Z' };
 
@@ -66,7 +66,7 @@ describe('migrateFile', () => {
   });
 
   it('preserves unknown fields (forward-compat rule 1)', () => {
-    const f = migrateFile({ schemaVersion: 1, brandNewSection: [1, 2, 3] }, OPTS) as any;
+    const f: RoadmapFile & { brandNewSection?: unknown } = migrateFile({ schemaVersion: 1, brandNewSection: [1, 2, 3] }, OPTS);
     expect(f.brandNewSection).toEqual([1, 2, 3]);
   });
 
