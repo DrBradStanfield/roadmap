@@ -1284,7 +1284,7 @@ class DropboxStoreTest {
                 asked.complete(Unit)
                 release.await()
                 val file = phone.box.file
-                if (phone.store.latestSync?.status == "connecting" && file.read(SyncFile.HISTORY) is RecordResult.Record &&
+                if (phone.store.latestSync?.answer?.status == "connecting" && file.read(SyncFile.HISTORY) is RecordResult.Record &&
                     file.read(SyncFile.FIRST_CONNECT) == RecordResult.Absent
                 ) joined = true
                 null
