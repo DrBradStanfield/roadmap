@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 // US-15 AC45: every web chat turn counts against its IP's day and the
 // machine's day. A guest that keeps its session token never meets the new
@@ -22,9 +23,9 @@ vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn(
 vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null, createUserClient: supa.createUserClient }));
 // api.chat.ts imports these from their defining modules (S-14).
 const supa = vi.hoisted(() => {
-  const query: any = {};
-  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert']) query[method] = () => query;
-  query.then = (resolve: any, reject: any) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
+  const query: FakeQuery = {};
+  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert'] as const) query[method] = () => query;
+  query.then = (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
   return {
     logAudit: vi.fn(),
     createUserClient: vi.fn(() => ({ from: () => query })),

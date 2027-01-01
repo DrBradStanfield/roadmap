@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 // US-50 AC14: on the storefront chat, an article the router picks is replaced
 // by its topic masters before content loads, unless the chat is open on that
@@ -6,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // row records the replaced handles and the masters that loaded reduced.
 
 const mocks = vi.hoisted(() => ({
-  from: vi.fn(),
+  from: vi.fn<(table: string) => FakeQuery>(),
   auth: vi.fn(),
   route: vi.fn(),
   sentry: vi.fn(),
@@ -63,10 +64,10 @@ beforeEach(() => {
   mocks.route.mockResolvedValue({ handles: ['tm-d-video'], rawJson: null, usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }, latencyMs: 1, cacheHit: false, error: null });
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: id, customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
-    const query: any = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete']) query[method] = () => query;
+    const query: FakeQuery = {};
+    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete'] as const) query[method] = () => query;
     query.insert = (row: Record<string, unknown>) => { inserts.push({ table, row }); return query; };
-    query.then = (resolve: any, reject: any) =>
+    query.then = (resolve, reject) =>
       Promise.resolve({ data: table === 'chat_conversations' ? { id } : [], error: null }).then(resolve, reject);
     return query;
   });
@@ -85,7 +86,7 @@ async function post(body: Record<string, unknown>) {
 }
 
 const loaded = () => mocks.load.mock.calls.at(-1)![0];
-const matchEvent = () => inserts.find((i) => i.table === 'chat_match_events')!.row as any;
+const matchEvent = () => inserts.find((i) => i.table === 'chat_match_events')!.row;
 
 describe('US-50 AC14: the storefront chat loads the master, not the older post', () => {
   it('replaces the routed post with its master, and logs the replaced and reduced handles', async () => {
