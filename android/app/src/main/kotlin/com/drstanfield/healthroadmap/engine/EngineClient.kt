@@ -10,6 +10,7 @@ import com.drstanfield.healthroadmap.bridge.CloudStepEffect
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.InboxAnswer
 import com.drstanfield.healthroadmap.bridge.LibraryFigureArt
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
@@ -57,6 +58,13 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
         host = next
     }
     internal suspend fun documentOriginal(id: String) = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf(id))
+
+    internal suspend fun inboxRun(request: String): InboxAnswer? {
+        val current = host
+        val port = current.inbox ?: return null
+        if (!port.admits(request)) return null
+        return current.call(EngineDoor.INBOX_RUN_JSON, listOf(request)).read(InboxAnswer.serializer()).valueOrNull()
+    }
 
     internal suspend fun uploadRules() = text(EngineDoor.UPLOAD_VERDICTS_JSON, "{}")
 

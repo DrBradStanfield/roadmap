@@ -19,6 +19,7 @@ internal class EngineNatives(
     private val scope: CoroutineScope,
     private val callBack: suspend (id: Long, args: List<Any?>) -> Unit,
 ) {
+    val inbox = (ports.cloud as? InboxCloud)?.inboxSetup?.let { InboxPort(it, scope, callBack) }
     private val waiting = mutableMapOf<Long, Job>()
 
     /** A JavaScript callback arrives as the id engine-host.js keeps it under, which is also the request's or timer's id. */
@@ -30,6 +31,7 @@ internal class EngineNatives(
     }
 
     private fun answer(name: String, args: List<Any?>): Any? = when (name) {
+        "inbox" -> checkNotNull(inbox).answer(args[0] as String, args[1] as ByteArray?, args[2]?.let(::idOf))
         "http" -> later(args[4]) { request(args[0] as String, args[1] as String, args[2] as String, args[3] as ByteArray?) }
         "setTimer" -> later(args[1]) {
             delay((args[0] as Number).toLong())

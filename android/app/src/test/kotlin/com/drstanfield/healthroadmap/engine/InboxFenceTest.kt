@@ -13,7 +13,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** US-83 AC23 */
+/** US-83 AC40 */
 class InboxFenceTest {
     private val first = InboxScope(1, "first", 0, "before")
     private var current: InboxScope? = first

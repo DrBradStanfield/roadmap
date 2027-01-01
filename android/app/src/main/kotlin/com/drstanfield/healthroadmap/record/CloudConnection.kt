@@ -1,6 +1,5 @@
 package com.drstanfield.healthroadmap.record
 
-import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudFlushAnswer
 import com.drstanfield.healthroadmap.bridge.CloudReason
@@ -23,6 +22,8 @@ import com.drstanfield.healthroadmap.engine.InboxCloud
 import com.drstanfield.healthroadmap.engine.InboxEvent
 import com.drstanfield.healthroadmap.engine.InboxFence
 import com.drstanfield.healthroadmap.engine.InboxScope
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.InboxSetup
 import com.drstanfield.healthroadmap.engine.allowedDownload
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.TokenCause
@@ -53,6 +54,7 @@ internal class CloudConnection(
     private val show: suspend (CloudRecordView, ChatStep) -> Cleanup,
     private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
+    reader: InboxReader?,
 ) : CloudPort, InboxCloud {
     class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?)
     private class Returned(val grant: CloudGrant, val done: SignInState.Done)
@@ -60,9 +62,19 @@ internal class CloudConnection(
     private val files = providers.files
     private val file = providers.file
     private val grants = providers.grants
-    override val inbox = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) InboxFence(::inboxScope) else null
+    override val inboxSetup = reader?.let {
+        InboxSetup(file.inbox, InboxFence(::inboxScope), ::inboxScope, file::labsAgreed, it)
+    }
+    override val inbox = inboxSetup?.fence
 
-    private fun inboxScope(): InboxScope? {
+    internal val launchClean by lazy {
+        val clean = file.inbox.cleanUp(erase = false)
+        val finished = files.clearLeftovers()
+        clean && finished
+    }
+
+    internal fun inboxScope(): InboxScope? {
+        if (!launchClean) return null
         val at = eraser.generation.value
         val session = this.session ?: return null
         val link = files.link() as? Link.Connected ?: return null
@@ -145,7 +157,6 @@ internal class CloudConnection(
         engine = client
         val link = files.link()
         if (link == Link.DidNotLoad) return false
-        if (link == Link.None && !files.clearLeftovers()) return false
         val saved = link as? Link.Connected
         if (saved != null && (saved.provider !in grants || !files.canUse(saved))) return false
         send("launched") {

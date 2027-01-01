@@ -8,7 +8,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** US-83 AC23 */
+/** US-83 AC40 */
 class InboxFileTest {
     private val disk = FakeDisk()
     private val folder = File("/data/no_backup/Record")

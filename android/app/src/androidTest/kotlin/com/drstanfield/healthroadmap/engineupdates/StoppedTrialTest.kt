@@ -12,6 +12,7 @@ import com.drstanfield.healthroadmap.cloud.GRANT
 import com.drstanfield.healthroadmap.cloud.back
 import com.drstanfield.healthroadmap.cloud.said
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.appText
@@ -341,7 +342,9 @@ class StoppedTrialTest {
         }, "StoppedSave")
         val boot = EngineBoot(context, Event.Background, store, facts, pins)
         val loop = UpdateLoop { error("no network") }
-        val record = RecordStore(file, box, null, { boot }, loop) { EngineHost.open(context.assets, it) }
+        val record = RecordStore(file, box.providers, null, null, { boot }, loop,
+            inboxReader = { InboxReader { _, _, _, _ -> error("read") } },
+        ) { EngineHost.open(context.assets, it) }
         withTimeout(60000) {
             record.state.first { it is StoreState.Ready }
             val book = StoredChats(record)
@@ -355,6 +358,10 @@ class StoppedTrialTest {
             assertFalse(record.firstRunUnderWay())
             assertEquals(setOf(version), store.locked(0) { ledger.proven })
 
+            // US-83 AC42. Off without a connection calls the replacement port's remove and load.
+            file.inbox.save("[]")
+            assertNotNull(record.uploads.inboxRun("""{"kind":"off"}"""))
+            assertEquals(null, file.inbox.load())
             val address = checkNotNull(record.beginSignIn(box.signIn.provider))
             assertTrue(box.signIn.returned(back(address, "code=made-up")))
             record.syncStatus.first { it.status == "synced" }

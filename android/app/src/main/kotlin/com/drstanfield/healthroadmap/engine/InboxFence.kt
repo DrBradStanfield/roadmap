@@ -72,6 +72,7 @@ private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.takeI
 
 internal interface InboxCloud {
     val inbox: InboxFence?
+    val inboxSetup: InboxSetup? get() = null
 }
 
 internal class InboxFence(private val current: () -> InboxScope?) {

@@ -27,6 +27,10 @@ import com.drstanfield.healthroadmap.chat.ChatReply
 import com.drstanfield.healthroadmap.chat.Question
 import com.drstanfield.healthroadmap.chat.StoredChats
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.inboxAnswer
+import com.drstanfield.healthroadmap.upload.UploadFiles
+import com.drstanfield.healthroadmap.record.CloudConnection
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.TokenAnswer
@@ -81,6 +85,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -129,7 +134,10 @@ class DropboxStoreTest {
         }
     }
 
-    private inner class Phone(val reader: FakeLiveReader? = null, cache: File? = null, private val drive: OneDriveRecord? = null) {
+    private inner class Phone(
+        val reader: FakeLiveReader? = null, cache: File? = null,
+        private val drive: OneDriveRecord? = null, val inbox: InboxReader? = null,
+    ) {
         private val alias = "DropboxStoreTest-${phones.size}"
         val stage = SignInStage(alias)
         val mark = java.io.File(stage.folder, "live")
@@ -144,6 +152,7 @@ class DropboxStoreTest {
                 else -> remote.send(it)
             }
         }
+        lateinit var connection: CloudConnection
         lateinit var host: EngineHost
         lateinit var box: Dropbox
         lateinit var second: Second
@@ -168,7 +177,8 @@ class DropboxStoreTest {
             box = Dropbox(file, http, alias, drive)
             second = Second(box.files)
             val providers = if (drive == null) CloudProviders(file, http, box.files, box.signIn, second) else box.providers
-            store = RecordStore(providers, Reminders(delivery), live) { ports ->
+            store = RecordStore(file, providers, Reminders(delivery), live, inboxReader = inbox?.let { fake -> { fake } }) { ports ->
+                connection = ports.cloud as CloudConnection
                 host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
                 else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
                 host
@@ -218,6 +228,147 @@ class DropboxStoreTest {
         }
 
         suspend fun refused() = withTimeout(30_000) { assertTrue(store.connectionRefused.first().isNotBlank()) }
+    }
+
+    /** US-83 AC40 */
+    @Test fun failedInboxSweepClosesOnlyTheInbox() = runBlocking {
+        val phone = Phone(inbox = InboxReader { _, _, _, _ -> error("read") }).apply { connect() }
+        val leftover = File(phone.stage.folder, ".inbox.json.tmp")
+        assertTrue(leftover.mkdir())
+        phone.launch()
+        phone.status("synced")
+        assertNotNull(phone.store.opened().session)
+        assertNull(phone.connection.inboxScope())
+        assertNull(checkNotNull(phone.connection.inbox).ticket(download = false))
+        assertNull(phone.askInbox("auto"))
+        assertTrue(leftover.delete())
+        phone.launch()
+        phone.status("synced")
+        assertNotNull(phone.connection.inboxScope())
+        assertNotNull(checkNotNull(phone.connection.inbox).ticket(download = false))
+    }
+
+    /** US-83 AC40 */
+    @Test fun anInterruptedUnlinkCannotCloseTheRecord() = runBlocking {
+        val phone = Phone()
+        assertEquals(SaveResult.Saved, phone.store.create())
+        assertTrue(File(phone.stage.folder, "inbox-unlinked").mkdir())
+        phone.launch()
+        assertNull(phone.store.opened().session)
+        assertFalse(phone.connection.launchClean)
+        assertNull(phone.host.inbox)
+        assertNull(phone.askInbox("enable"))
+    }
+
+    private fun inboxFolder() {
+        remote.before = { request ->
+            when {
+                request.url.endsWith("/list_folder") -> said(200, """
+                    {"has_more":false,"entries":[{".tag":"file","name":"file.pdf","id":"id:one","rev":"a",
+                    "size":4,"content_hash":"${"a".repeat(64)}"}]}
+                """)
+                request.headers["dropbox-api-arg"] in listOf("""{"path":"rev:a"}""", """{"path":"id:one"}""") ->
+                    HttpReply.Answered(200, "OK", mapOf(
+                        "dropbox-api-result" to """{"id":"id:one","rev":"a"}""", "content-type" to "application/pdf",
+                    ), "file".encodeToByteArray())
+                else -> null
+            }
+        }
+    }
+
+    private suspend fun Phone.askInbox(kind: String) = withTimeout(30_000) {
+        store.uploads.inboxRun("""{"kind":"$kind"}""")
+    }
+
+    /** US-83 AC42 */
+    @Test fun thePortKeepsTheOriginalForReview() = runBlocking {
+        var reads = 0
+        val phone = Phone(inbox = InboxReader { name, bytes, _, request ->
+            reads++
+            assertTrue(request.allowed())
+            assertTrue(request.timeoutMs > 0)
+            assertEquals("file.pdf", name)
+            assertEquals("file", bytes.decodeToString())
+            letterRead().inboxAnswer(UploadFiles.Pages(1, false))
+        }).apply { connect() }
+        inboxFolder()
+        val before = remote.sent.size
+        assertNotNull(phone.askInbox("auto"))
+        val asked = remote.sent.drop(before).map { it.url }
+        assertTrue("the folder is listed before an answer", asked.any { it.endsWith("/list_folder") })
+        assertFalse("no file is fetched before a yes", asked.any { it.endsWith("/download") })
+        assertEquals(0, reads)
+        val waiting = checkNotNull(phone.askInbox("enable"))
+        assertEquals("show", waiting.view?.line?.command)
+        assertEquals(1, reads)
+        assertTrue(remote.sent.any { it.url.endsWith("/list_folder") })
+        val port = checkNotNull(phone.host.inbox)
+        assertEquals(waiting.view, port.view?.view)
+        val review = checkNotNull(phone.askInbox("show")?.review)
+        val id = Json.parseToJsonElement(review.state).jsonObject.getValue("files").jsonArray.single()
+            .jsonObject.getValue("id").jsonPrimitive.content
+        assertEquals("file", port.takeHeld().getValue(id).bytes().use { it.readBytes().decodeToString() })
+        assertTrue(port.takeHeld().isEmpty())
+        assertEquals(1, reads)
+    }
+
+    /** US-83 AC42 */
+    @Test fun noAutomaticRequestWhenOff() = runBlocking {
+        var reads = 0
+        val phone = Phone(inbox = InboxReader { _, _, _, _ -> reads++; error("read") }).apply { connect() }
+        inboxFolder()
+        assertEquals(false, phone.askInbox("off")?.view?.settings?.checked)
+        phone.store.uploads.cloudFlush()
+        val before = remote.sent.size
+        assertNull(phone.askInbox("auto"))
+        assertNull(phone.askInbox("open"))
+        assertEquals(before, remote.sent.size)
+        assertEquals(0, reads)
+    }
+
+    /** US-83 AC42 */
+    @Test fun unconfirmedInboxWriteReachesTheEngine() = runBlocking {
+        val phone = Phone(inbox = InboxReader { _, _, _, _ -> error("read") }).apply { connect() }
+        inboxFolder()
+        phone.disk.failAfterInboxRename = true
+        val answer = checkNotNull(phone.askInbox("enable"))
+        assertTrue(File(phone.stage.folder, "inbox.json").isFile)
+        assertEquals("We couldn't save your Inbox changes on this device. Reopen your health plan.", answer.view?.line?.text)
+    }
+
+    /** US-83 AC41 */
+    @Test fun leavingCutsOffTheReadAfterCloudHidden() = runBlocking {
+        val reading = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val phone = Phone(inbox = InboxReader { _, _, _, _ ->
+            reading.complete(Unit)
+            try { awaitCancellation() } finally { stopped.complete(Unit) }
+        }).apply { connect() }
+        phone.launch("""
+            ;(() => {
+              const hide = HealthEngine.cloudHidden, start = HealthEngine.inboxStart;
+              const order = [];
+              HealthEngine.cloudHidden = () => {
+                const result = hide();
+                order.push('hidden');
+                return result;
+              };
+              HealthEngine.inboxStart = port => start((request, bytes, done) =>
+                port(request, bytes, done && (text => {
+                  order.push(JSON.parse(text).local.kind);
+                  done(text);
+                })));
+              HealthEngine.numberJson = () => ({ ok: true, value: order.join() === 'hidden,dropped' ? '1' : '0' });
+            })();
+        """)
+        phone.status("synced")
+        inboxFolder()
+        val answer = async { phone.askInbox("enable") }
+        withTimeout(20_000) { reading.await() }
+        phone.store.hidden()
+        withTimeout(20_000) { stopped.await() }
+        assertFalse(checkNotNull(answer.await()).busy)
+        assertEquals(1.0, phone.store.number("order"))
     }
 
     /** US-83 AC20 */

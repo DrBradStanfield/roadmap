@@ -32,6 +32,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     }
     private val natives = EngineNatives(ports, scope) { id, args -> entry.withLock { enter("callBack", listOf(id) + args) } }
     private val entry = Mutex()
+    internal var inbox: InboxPort? = null
+        private set
 
     lateinit var version: String
         private set
@@ -68,6 +70,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         waiting[id] = result
         unanswered = id
         val thrown = enter("call", listOf(door.wireName) + args)
+        if (door == EngineDoor.CLOUD_HIDDEN) inbox?.hidden()
         if (thrown != null && unanswered == id) finish(id, EngineResult.Broken(thrown))
     }
 
@@ -149,6 +152,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
 
     internal suspend fun retire() {
         withContext(NonCancellable + dispatcher) {
+            inbox?.retire()
             close()
             entry.unlock()
         }
@@ -183,6 +187,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
             try {
                 host.load(prelude, engine)
                 host.call(EngineDoor.PLACE_NAME, listOf("phone"))
+                val port = host.natives.inbox
+                if (port != null && host.call(EngineDoor.INBOX_START, emptyList()).valueOrNull() != null) host.inbox = port
             } catch (failed: Throwable) {
                 host.discard()
                 throw failed

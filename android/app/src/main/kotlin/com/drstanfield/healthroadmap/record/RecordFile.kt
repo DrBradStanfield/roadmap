@@ -282,6 +282,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
         runCatching { disk.lock(lockFile()).use { put(reminders, text) } == Saved }.getOrDefault(false)
     }
 
+    internal fun labsAgreed() = com.drstanfield.healthroadmap.chat.ChatFiles(consent).labsAgreed()
     internal fun clearUploadConsent() = com.drstanfield.healthroadmap.chat.ChatFiles(consent).clearLabs()
 
     internal fun clearReminders(): Boolean = synchronized(saving) {

@@ -99,8 +99,11 @@ internal fun sweepUploads(context: Context) {
     }
 }
 
-internal class UploadCache(internal val context: Context, internal val rules: FileRules) : AutoCloseable {
-    internal val root = File(context.cacheDir, "uploads").apply { mkdir() }.child()
+internal class UploadCache(
+    internal val context: Context, internal val rules: FileRules,
+    folder: File = File(context.cacheDir, "uploads"),
+) : AutoCloseable {
+    internal val root = folder.apply { mkdirs() }.child()
     internal val camera = File(context.cacheDir, "upload-camera").apply { mkdir() }.child()
 
     internal fun hold(name: String, type: String, original: Boolean, write: (File) -> Unit): HeldFile = reading {

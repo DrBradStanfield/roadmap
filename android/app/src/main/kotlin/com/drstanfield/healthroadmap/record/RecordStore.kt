@@ -25,6 +25,7 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.InboxEvent
+import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
@@ -64,6 +65,7 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -94,6 +96,7 @@ class RecordStore internal constructor(
     private val updates: () -> EngineBoot? = { null },
     internal val updater: UpdateLoop? = null,
     observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
+    inboxReader: (RecordStore.() -> InboxReader)? = null,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -125,7 +128,9 @@ class RecordStore internal constructor(
 
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
-    private val cloud = providers?.let { CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
+    private val cloud = providers?.let {
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, inboxReader?.invoke(this))
+    }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
@@ -244,7 +249,11 @@ class RecordStore internal constructor(
         }
     }
 
-    internal fun hidden() = enqueue { cloud?.hidden() }
+    internal fun hidden() {
+        if (cloud?.inbox != null && cloud.session != null) {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { cloud.hidden() }
+        } else enqueue { cloud?.hidden() }
+    }
 
     init {
         scope.launch {
@@ -642,8 +651,10 @@ class RecordStore internal constructor(
 
     private suspend fun open() {
         file.cleanUp()
-        if (!file.inbox.cleanUp(erase = false)) return send(DID_NOT_LOAD)
-        if (cloud == null && file.read(SyncFile.PROVIDER) == RecordResult.Absent && !file.inbox.finishDisconnect()) return send(DID_NOT_LOAD)
+        if (cloud != null) cloud.launchClean else {
+            file.inbox.cleanUp(erase = false)
+            if (file.read(SyncFile.PROVIDER) == RecordResult.Absent) file.inbox.finishDisconnect()
+        }
         if (!file.checking()) file.finishChatErase()
         // A build without sync must never edit a linked file without its pending mark.
         if (cloud == null && file.read(SyncFile.PROVIDER) != RecordResult.Absent) return send(DID_NOT_LOAD)
