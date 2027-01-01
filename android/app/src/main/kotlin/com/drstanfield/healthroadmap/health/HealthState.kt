@@ -67,6 +67,10 @@ sealed interface Page {
         override val key get() = "screening.${content.line.id}"
     }
 
+    data class Fitness(val metric: String) : Page {
+        override val key get() = "fitness.$metric"
+    }
+
     data object AboutYou : Page {
         override val key = "aboutYou"
     }
@@ -167,5 +171,5 @@ private fun Page.on(health: Health): Page? = when (this) {
     is Page.Document -> health.screen.myData.documents?.run { scans + others }.orEmpty().find { it.id == document.id }?.let(Page::Document)
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
     is Page.Screening -> health.lines.firstNotNullOfOrNull { line -> (line.content as? Content.Screening)?.takeIf { it.key == content.key } }?.let { copy(content = it) }
-    is Page.Guide, Page.AboutYou, Page.Delete -> this
+    is Page.Fitness, is Page.Guide, Page.AboutYou, Page.Delete -> this
 }

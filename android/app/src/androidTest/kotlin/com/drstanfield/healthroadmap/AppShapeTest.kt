@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.drstanfield.healthroadmap.reminders.ReminderReceiver
+import com.drstanfield.healthroadmap.healthconnect.Availability
+import com.drstanfield.healthroadmap.healthconnect.healthIntent
 import java.io.File
 import com.drstanfield.healthroadmap.cloud.SignInReturnActivity
 import org.junit.Assert.assertEquals
@@ -24,9 +26,39 @@ class AppShapeTest {
     )
 
     @Test
-    fun onlyTheLauncherAndTheSignInsReturnAreExported() {
+    fun onlyTheExpectedComponentsAreExportedUS83AC22() {
         val parts = listOf<Array<out ComponentInfo>?>(app.activities, app.services, app.receivers, app.providers).flatMap { it.orEmpty().toList() }
-        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name), parts.filter { it.exported }.map { it.name }.toSet())
+        val expected = mutableSetOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name)
+        val rationale = "${context.packageName}.healthconnect.PermissionsRationaleActivity"
+        val alias = "${context.packageName}.ViewPermissionUsageActivity"
+        val service = "androidx.health.platform.client.impl.sdkservice.HealthDataSdkService"
+        assertEquals(BuildConfig.HEALTH_CONNECT, app.services.orEmpty().any { it.name == service })
+        if (BuildConfig.HEALTH_CONNECT) {
+            expected += setOf(rationale, alias, service)
+            val usage = app.activities.orEmpty().single { it.name == alias }
+            assertEquals(rationale, usage.targetActivity)
+            assertEquals("android.permission.START_VIEW_PERMISSION_USAGE", usage.permission)
+        }
+        val intents = mapOf(
+            Intent("androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE") to rationale,
+            Intent("android.intent.action.VIEW_PERMISSION_USAGE").addCategory("android.intent.category.HEALTH_PERMISSIONS") to alias,
+        )
+        for ((intent, name) in intents) {
+            val matches = context.packageManager.queryIntentActivities(intent.setPackage(context.packageName), 0)
+            assertEquals(if (BuildConfig.HEALTH_CONNECT) listOf(name) else emptyList(), matches.map { it.activityInfo.name })
+        }
+        assertEquals(expected, parts.filter { it.exported }.map { it.name }.toSet())
+    }
+
+    @Test
+    fun installAndUpdateUseTheProviderOrSystemSettings() {
+        for (reason in listOf(Availability.Missing.Install, Availability.Missing.Update)) {
+            val intent = checkNotNull(healthIntent(reason, 33))
+            assertEquals("com.android.vending", intent.`package`)
+            assertEquals("market://details?id=com.google.android.apps.healthdata", intent.dataString)
+            assertEquals(checkNotNull(healthIntent(null, 34)).action, checkNotNull(healthIntent(reason, 34)).action)
+        }
+        assertTrue(healthIntent(Availability.Missing.Unsupported, 33) == null)
     }
 
     /** US-83 AC20 */
@@ -60,9 +92,11 @@ class AppShapeTest {
     }
 
     @Test
-    fun onlyInternetAndLocalReminders() {
+    fun onlyExpectedPermissionsAndLocalReminders() {
         val asked = app.requestedPermissions.orEmpty().filterNot { it.startsWith(context.packageName) }
-        assertEquals(setOf("android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"), asked.toSet())
+        val base = setOf("android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED")
+        val reads = setOf("STEPS", "RESTING_HEART_RATE", "VO2_MAX", "SLEEP").map { "android.permission.health.READ_$it" }
+        assertEquals(if (BuildConfig.HEALTH_CONNECT) base + reads else base, asked.toSet())
         val receiver = listOf(ReminderReceiver::class.java.name)
         assertEquals(receiver, app.receivers.orEmpty().map { it.name })
         for (action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED)) {

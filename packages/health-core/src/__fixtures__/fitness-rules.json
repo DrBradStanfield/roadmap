@@ -1,0 +1,62 @@
+{
+  "periods": {
+    "D": "P1D",
+    "W": "P1W",
+    "M": "P1M"
+  },
+  "hourly": "D",
+  "dailySummary": "average",
+  "fitness": {
+    "vo2Max": {
+      "opening": "M",
+      "bucket": "average",
+      "rounding": "HALF_EVEN"
+    },
+    "restingHeartRate": {
+      "opening": "W",
+      "bucket": "average",
+      "rounding": "HALF_UP"
+    },
+    "steps": {
+      "opening": "D",
+      "bucket": "total",
+      "rounding": "HALF_UP"
+    }
+  },
+  "sleep": {
+    "unstaged": "session",
+    "rankSourcesBy": [
+      "rem",
+      "light",
+      "deep"
+    ],
+    "rows": [
+      "awake",
+      "rem",
+      "light",
+      "deep"
+    ],
+    "headlines": [
+      {
+        "field": "asleep",
+        "draw": [
+          "asleep",
+          "awake"
+        ],
+        "title": "timeAsleep",
+        "average": "averageAsleep",
+        "summary": "asleep"
+      },
+      {
+        "field": "session",
+        "draw": [
+          "session"
+        ],
+        "title": "session",
+        "average": "session",
+        "summary": "asleep"
+      }
+    ],
+    "stageSummary": "average"
+  }
+}
