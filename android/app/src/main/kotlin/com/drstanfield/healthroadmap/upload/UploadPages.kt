@@ -13,7 +13,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal class Pages(val files: List<HeldFile>, val truncated: Boolean) : Unprinted()
+internal class Pages(val files: List<HeldFile>, val truncated: Boolean, val total: Int = files.size) : Unprinted()
 
 internal fun dimensions(width: Int, height: Int, side: Int, scale: Double): Pair<Int, Int> {
     require(width > 0 && height > 0 && side > 0 && scale > 0)
@@ -69,8 +69,14 @@ internal fun UploadCache.photo(uri: Uri): HeldFile = synchronized(raster) {
     }
 }
 
+internal fun UploadCache.scan(name: String, pages: List<HeldFile>): HeldFile {
+    check(pages.isNotEmpty() && pages.size <= checkNotNull(rules.limits.pdfPages))
+    return HeldFile(name, rules.type(name), File(root.child(), "source"), false, pages.sumOf { it.length }, pages)
+}
+
 internal fun HeldFile.convert(rules: FileRules): Pages = synchronized(raster) {
     reading {
+        if (scan.isNotEmpty()) return Pages(scan, false)
         if (!original && type == "image/jpeg") return Pages(listOf(this), false)
         val folder = File(file.parentFile, "pages")
         check(folder.mkdir())
@@ -93,12 +99,13 @@ private fun HeldFile.pdf(folder: File, limits: UploadLimits): Pages {
         PdfRenderer(descriptor)
     } catch (error: Throwable) {
         descriptor.close()
+        if (error is SecurityException) throw ReadFailure("locked")
         throw error
     }
     return renderer.use {
         val total = it.pageCount
         val count = minOf(total, checkNotNull(limits.pdfPages).toInt())
-        check(count > 0)
+        if (count == 0) throw ReadFailure("empty")
         var truncated = count < total
         val pages = List(count) { index ->
             val target = File(folder, index.toString())
@@ -116,7 +123,7 @@ private fun HeldFile.pdf(folder: File, limits: UploadLimits): Pages {
                 }
             }
         }
-        Pages(pages, truncated)
+        Pages(pages, truncated, total)
     }
 }
 

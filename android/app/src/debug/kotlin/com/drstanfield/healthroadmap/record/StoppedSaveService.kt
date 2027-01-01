@@ -27,6 +27,10 @@ import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineStore
 import com.drstanfield.healthroadmap.engineupdates.Event
 import com.drstanfield.healthroadmap.engineupdates.asset
+import com.drstanfield.healthroadmap.engine.EngineClient
+import com.drstanfield.healthroadmap.upload.Capture
+import com.drstanfield.healthroadmap.upload.FileRules
+import com.drstanfield.healthroadmap.upload.UploadCache
 import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
@@ -40,6 +44,15 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.CAMERA) {
+            val rules = runBlocking {
+                EngineHost.open(assets).use { FileRules(checkNotNull(EngineClient(it, "").uploadRules())) }
+            }
+            val cache = UploadCache(this, rules)
+            cache.hold("page.jpg", "image/jpeg", false) { it.writeBytes(byteArrayOf(1)) }
+            Capture(cache)
+            die()
+        }
         if (message.arg1 == StoppedSave.TRIAL) trial(place, message.what)
         if (message.arg1 in StoppedSave.LIFT..StoppedSave.LEAVE) driveStore(place, message.arg1, StoppingDisk(message.what, counting = false))
         val drive = message.arg2 >= 2
@@ -240,6 +253,7 @@ internal class StoppedSave(context: Context) {
         const val SIGN_IN = 5
         const val OFFLINE = 6
         const val TRIAL = 12
+        const val CAMERA = 13
         const val BEFORE_FRAME = -1
         const val DISCONNECT = 7
         const val CLOUD_ERASE = 8

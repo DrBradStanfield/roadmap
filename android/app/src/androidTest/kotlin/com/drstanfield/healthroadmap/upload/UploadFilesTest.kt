@@ -102,6 +102,7 @@ class UploadFilesTest {
         }
         capture.close()
         assertEquals(listOf("empty.pdf", "gone.pdf", "Photo.jpg", "", "good.pdf"), picked.map { it.name })
+        assertEquals("empty", assertThrows(ReadFailure::class.java) { picked.first().stream() }.reason)
         for (item in picked.take(4)) {
             assertEquals(0L, item.length)
             assertThrows(ReadFailure::class.java) { item.stream() }
@@ -198,6 +199,7 @@ class UploadFilesTest {
         val small = JSONObject(answer).apply { getJSONObject("limits").put("pdfPages", 2).put("textPageChars", 30) }
         val pages = pdf.convert(FileRules(small.toString()))
         assertTrue(pages.truncated)
+        assertEquals(3, pages.total)
         assertEquals(2, pages.files.size)
         assertEquals("image/jpeg", pages.files.first().type)
         val next = pages.files.last()

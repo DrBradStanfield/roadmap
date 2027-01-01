@@ -1,12 +1,34 @@
 package com.drstanfield.healthroadmap.upload
 
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class UploadRulesTest {
+    /** US-83 AC51 */
+    @Test fun reportBytesFollowThePagesAndForgetRemovesThem() {
+        val folder = Files.createTempDirectory("scan").toFile()
+        try {
+            for (order in listOf("a", "ba", "bac")) {
+                val pages = order.map { letter ->
+                    val page = File(folder.child(), "source").apply { writeText(letter.toString()) }
+                    HeldFile("page.jpg", "image/jpeg", page, false)
+                }
+                val scan = HeldFile("report.pdf", "application/pdf", File(folder.child(), "source"),
+                    false, pages.sumOf { it.length }, pages)
+                assertEquals(order, scan.bytes().bufferedReader().use { it.readText() })
+                scan.forget()
+                assertEquals(0, checkNotNull(folder.list()).size)
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test fun cameraFinishesOnce() {
         for ((from, launch, finish) in listOf(
             Triple(Shot.Ready, Shot.Waiting, Shot.Closed),

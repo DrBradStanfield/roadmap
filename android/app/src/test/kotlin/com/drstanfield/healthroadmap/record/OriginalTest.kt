@@ -9,6 +9,12 @@ import org.junit.Test
 
 /** US-83 AC4, US-73 AC12 */
 class OriginalTest {
+    /** US-83 AC53 */
+    @Test fun chooseAgainOnlyForTheOriginal() {
+        val retry = setOf(Original.Problem.Absent, Original.Problem.Missing, Original.Problem.Changed)
+        for (problem in Original.Problem.entries) assertEquals(problem in retry, problem.canChoose)
+    }
+
     @Test fun viewerTable() {
         val loading = Original.Loading
         val showing = Original.Showing(File("copy"))

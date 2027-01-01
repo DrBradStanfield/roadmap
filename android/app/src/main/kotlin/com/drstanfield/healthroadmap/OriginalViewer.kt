@@ -18,6 +18,7 @@ import com.drstanfield.healthroadmap.record.Original
 import com.drstanfield.healthroadmap.record.OriginalTable
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.transition
+import com.drstanfield.healthroadmap.upload.LocalUploads
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -58,7 +59,13 @@ internal fun OriginalViewer(document: ShelfDocument) {
     Button({ send(Original.Loading) }, enabled = state != Original.Loading && state !is Original.Showing) {
         Text(if (state == Original.Loading) stringResource(R.string.loading) else table.words.getValue("open"))
     }
-    (state as? Original.Problem)?.let { Text(table.words.getValue(it.key)) }
+    (state as? Original.Problem)?.let { problem ->
+        Text(table.words.getValue(problem.key))
+        val entry = LocalUploads.current
+        if (entry != null && problem.canChoose) {
+            Button(entry::open) { Text(entry.word("again")) }
+        }
+    }
     if (state != Original.Loading && state !is Original.Showing) return
     LaunchedEffect(document) {
         val extension = original.previewName?.substringAfterLast('.', "")?.lowercase()
