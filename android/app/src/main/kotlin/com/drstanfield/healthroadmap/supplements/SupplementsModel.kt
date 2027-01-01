@@ -24,12 +24,15 @@ class SupplementsModel(private val store: RecordStore) : ViewModel() {
     var state: Supplements by mutableStateOf(Supplements.Idle())
         private set
 
+    private val brands = mutableStateMapOf<String, Brand>()
+
     init {
         viewModelScope.launch { store.erasures.collect { send(SupplementsEvent.Erased) } }
     }
 
     fun send(event: SupplementsEvent) {
         if (event == SupplementsEvent.Erased) brands.clear()
+        if (event is SupplementsEvent.Landed && event.words == null) (event.tap.change as? SupplementChange.Stop)?.let { brands.remove(it.key) }
         val (next, effect) = transition(state, event)
         state = next
         if (effect != null) viewModelScope.launch { send(carryOut(effect)) }
@@ -38,8 +41,6 @@ class SupplementsModel(private val store: RecordStore) : ViewModel() {
     fun tap(change: SupplementChange) {
         store.open?.let { send(SupplementsEvent.Tapped(Tap(change, it.seen))) }
     }
-
-    private val brands = mutableStateMapOf<String, Brand>()
 
     internal fun current(key: String) = store.open?.health?.screen?.myData?.supplements?.active?.find { it.key == key }
 
