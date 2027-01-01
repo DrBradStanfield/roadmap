@@ -112,6 +112,22 @@ describe('US-62 AC10: typed, unsaved Add input is never dropped silently', () =>
     fireEvent.click(view.getByRole('button', { name: 'Lab eGFR results' }));
     expect(view.container.querySelector('.md-page-title')!.textContent).not.toBe('Creatinine');
   });
+
+  it.each([['Creatinine', 'Lab eGFR results'], ['eGFR', 'Creatinine']])('US-14 AC15 Back from a page reached by a link on the %s page returns to the row', async (row, link) => {
+    const view = await show(RECORDS['a low lab eGFR']);
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    vi.stubGlobal('scrollY', 900);
+    const opener = rowNamed(view, '[data-topic="bloodTests"]', row)!;
+    fireEvent.click(opener);
+    vi.stubGlobal('scrollY', 0);
+    (document.activeElement as HTMLElement).blur(); // Safari's click on the link leaves the focus on the page
+    fireEvent.click(view.getByRole('button', { name: link }));
+    act(() => { history.back(); });
+    await waitFor(() => expect(view.container.querySelector('.md-page')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 900, behavior: 'instant' });
+  });
 });
 
 describe('US-62 AC25, AC26: the onboarding first, the foot last', () => {
