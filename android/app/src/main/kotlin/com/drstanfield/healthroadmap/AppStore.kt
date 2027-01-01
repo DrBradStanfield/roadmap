@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.PlayAuthorization
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordResult
@@ -46,7 +47,10 @@ private fun localStore(app: Application): RecordStore {
 private var dropbox: Dropbox? = null
 
 /** The person's own Dropbox, one for the app. The made-up record has none. */
-internal fun dropbox(app: Application): Dropbox = synchronized(appStores) { dropbox ?: Dropbox(RecordFile(app)).also { dropbox = it } }
+internal fun dropbox(app: Application): Dropbox = synchronized(appStores) {
+    dropbox ?: Dropbox(RecordFile(app), google = if (BuildConfig.GOOGLE_DRIVE_SYNC) PlayAuthorization(app) else null)
+        .also { dropbox = it }
+}
 
 private fun sampleFile(app: Application): RecordFile {
     val folder = File(app.noBackupFilesDir, "Sample").apply { deleteRecursively() }

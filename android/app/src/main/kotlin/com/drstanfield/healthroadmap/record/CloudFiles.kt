@@ -20,12 +20,6 @@ sealed interface Link {
     class Connected(val provider: String, val account: String?, val firstConnect: Boolean) : Link
 }
 
-internal fun pinFile(provider: String) = when (provider) {
-    "dropbox" -> SyncFile.PIN
-    "google-drive" -> SyncFile.DRIVE_PIN
-    else -> error("Unknown provider")
-}
-
 enum class Kept { YES, OTHER_ACCOUNT, NO }
 
 internal sealed interface Copy {
@@ -233,7 +227,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      */
     fun clearLeftovers() = file.holding {
         if (link() == Link.None) {
-            val kept = setOf(SyncFile.PROVIDER, SyncFile.ATTEMPT, SyncFile.HISTORY, SyncFile.PIN, SyncFile.DRIVE_PIN)
+            val kept = setOf(SyncFile.PROVIDER, SyncFile.ATTEMPT, SyncFile.HISTORY)
             (SyncFile.entries - kept).forEach { file.drop(it) }
         }
     }

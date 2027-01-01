@@ -51,8 +51,7 @@ internal enum class SyncFile(val fileName: String) {
     PROVIDER("sync-provider"),
     ACCOUNT("sync-account"),
     HISTORY("sync-history"),
-    PIN("sync-pin"),
-    DRIVE_PIN("sync-pin-google-drive"),
+    DRIVE_HINT("sync-drive-hint"),
     COUNTED("sync-counted"),
 
     /** The provider's id until its first open lands. */
@@ -285,7 +284,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
                 if ((read() as? Record)?.text != checked.text || !unchanged ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
-                if (put(pinFile(provider).file, account) != Saved) return@runCatching false
+                if (read(SyncFile.DRIVE_HINT) != Absent) disk.remove(SyncFile.DRIVE_HINT.file)
                 disk.remove(SyncFile.PROVIDER.file)
                 if (!synced()) synced()
                 true
@@ -313,7 +312,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { (listOf(record, device, choices, firstRun, reminders, chat, pending, tour) + SyncFile.entries.map { it.file }).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use {
+                    val files = listOf(record, device, choices, firstRun, reminders, chat, pending, tour) + SyncFile.entries.map { it.file }
+                    files.forEach { runCatching { disk.remove(temporary(it)) } }
+                    for (name in listOf("sync-pin", "sync-pin-google-drive")) {
+                        val old = File(folder, name)
+                        runCatching { disk.remove(old) }
+                        runCatching { disk.remove(temporary(old)) }
+                    }
+                }
             }
         }
     }

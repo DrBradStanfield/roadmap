@@ -19,6 +19,11 @@ android {
         applicationId = "com.drstanfield.healthroadmap"
         buildConfigField("boolean", "CHAT_ENABLED", "false")
         buildConfigField("boolean", "UPLOADS_ENABLED", "false")
+        val drive = repo.resolve("packages/health-core/src/drive-rest-files.ts").readLines()
+        for (name in listOf("GOOGLE_DRIVE_SCOPE", "DRIVE_API")) {
+            val value = drive.single { it.startsWith("export const $name = ") }.split("'")[1]
+            buildConfigField("String", name, "\"$value\"")
+        }
         minSdk = 28
         targetSdk = 37
         versionCode = 1
@@ -169,6 +174,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.quickjs)
     implementation("com.google.crypto.tink:tink:1.7.0")

@@ -44,7 +44,7 @@ class CloudFilesTest {
 
     @Test
     fun disconnectNeedsAConfirmedCopyAndAnUnchangedFileAndMark() = runBlocking {
-        for (stop in listOf("missing", "changed", "remove", "mark", "pin", "done")) {
+        for (stop in listOf("missing", "changed", "remove", "mark", "hint", "done")) {
             disk.files.clear()
             linked()
             put(RECORD, OLD)
@@ -54,12 +54,14 @@ class CloudFilesTest {
                 true
             }
             if (stop == "missing") assertEquals(OLD, checked?.text)
-            if (stop == "pin") disk.failing["rename .sync-pin.tmp sync-pin"] = 1
             if (stop == "changed") put(RECORD, OLD)
             if (stop == "remove") disk.failing["remove sync-provider"] = 1
             if (stop == "mark") port.pending("set")
+            put("sync-drive-hint", "hint")
+            if (stop == "hint") disk.failing["remove sync-drive-hint"] = 1
             assertEquals(stop, stop in listOf("missing", "done"), checked != null && port.disconnect(checked))
             assertEquals(stop, stop !in listOf("missing", "done"), port.link() is Link.Connected)
+            if (port.link() == Link.None) assertNull(held("sync-drive-hint"))
         }
     }
 
@@ -279,22 +281,17 @@ class CloudFilesTest {
     }
 
     @Test
-    fun anOlderLinkAndPinBelongToDropbox() = runBlocking {
+    fun anOlderLinkBelongsToDropbox() = runBlocking {
         linked()
         put("sync-pending", """{"generation":1,"erase":{"provider":"dropbox","account":"dbid:made-up","state":"owed"}}""")
         assertEquals("owed", port.pendingErase(null, null))
         assertEquals("", port.pendingErase("", "owed"))
         assertEquals(0, port.pending("clear-if:1"))
-        put("sync-pin", "earlier")
         put(RECORD, OLD)
         assertEquals("dropbox", (port.link() as Link.Connected).provider)
-        assertEquals("earlier", held("sync-pin"))
-        assertNull(held("sync-pin-google-drive"))
         for ((provider, account) in listOf("dropbox" to "dbid:made-up", "google-drive" to "second")) {
             linked(provider, account)
             assertTrue(port.disconnect(checkNotNull(port.copyDown { true })))
-            assertEquals(account, held(if (provider == "dropbox") "sync-pin" else "sync-pin-google-drive"))
-            assertEquals("dbid:made-up", held("sync-pin"))
         }
     }
 

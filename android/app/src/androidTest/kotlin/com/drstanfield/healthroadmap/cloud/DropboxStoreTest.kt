@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
+import android.content.Intent
 import com.drstanfield.healthroadmap.upload.Door
 import com.drstanfield.healthroadmap.upload.FileRules
 import com.drstanfield.healthroadmap.upload.UploadCache
@@ -110,13 +111,19 @@ class DropboxStoreTest {
         }
     }
 
-    private inner class Phone {
+    private inner class Phone(private val drive: OneDriveRecord? = null) {
         private val alias = "DropboxStoreTest-${phones.size}"
         private val stage = SignInStage(alias)
         val disk = CountingDisk()
         val exports = java.io.File(stage.folder.parentFile, "exports")
         private val file = RecordFile(stage.folder, disk, exports)
-        private val http = HttpSender { if (it.url.endsWith("/oauth2/token")) stage.send(it) else remote.send(it) }
+        private val http = HttpSender {
+            when {
+                it.url.endsWith("/oauth2/token") -> stage.send(it)
+                drive != null && it.url.startsWith("https://www.googleapis.com/") -> drive.send(it)
+                else -> remote.send(it)
+            }
+        }
         lateinit var host: EngineHost
         lateinit var box: Dropbox
         lateinit var second: Second
@@ -138,9 +145,10 @@ class DropboxStoreTest {
 
         fun launch(extra: String = "") {
             if (::host.isInitialized) host.close()
-            box = Dropbox(file, http, alias)
+            box = Dropbox(file, http, alias, drive)
             second = Second(box.files)
-            store = RecordStore(CloudProviders(file, http, box.files, box.signIn, second), Reminders(delivery)) { ports ->
+            val providers = if (drive == null) CloudProviders(file, http, box.files, box.signIn, second) else box.providers
+            store = RecordStore(providers, Reminders(delivery)) { ports ->
                 host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
                 else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
                 host
@@ -373,6 +381,53 @@ class DropboxStoreTest {
         return store.disconnect(question)
     }
 
+    @Test fun afterDriveEraseDropboxIsEmpty() = afterDriveErase { null }
+
+    @Test fun afterDriveEraseDropboxHasAnOldCopy() = afterDriveErase { it }
+
+    @Test fun afterDriveEraseDropboxHasAnotherRecord() = afterDriveErase {
+        val other = Phone()
+        assertEquals(SaveResult.Saved, other.store.create())
+        other.save(EngineEdit.LpaUnit("mg/L"))
+        other.text
+    }
+
+    private fun afterDriveErase(copy: suspend (String) -> String?) = runBlocking<Unit> {
+        val old = appText("sample-record.json")
+        val drive = OneDriveRecord(old)
+        val phone = Phone(drive)
+        phone.status("onPhone")
+        val grant = checkNotNull(phone.box.drive)
+        phone.store.beginSignIn(grant.provider)
+        val consent = grant.state.value as SignInState.Consent
+        grant.returned(consent, Intent())
+        phone.status("synced")
+        assertTrue(OnFile(phone.text).ids.isNotEmpty())
+        assertEquals("hint", grant.hint)
+        assertTrue(phone.delete().startsWith("done/"))
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.DRIVE_HINT))
+        assertTrue(OnFile(drive.record).isEmpty)
+        assertEquals(Disconnect.Done, phone.disconnect())
+        val erased = phone.text
+        val removed = OnFile(erased).erasedIds
+        assertTrue(removed.isNotEmpty())
+        val cloud = copy(old)
+        if (cloud != null) remote.files["/health-roadmap.json"] = FakeDropbox.Kept("before", cloud.encodeToByteArray())
+        phone.signIn()
+        if (cloud != null && cloud != old) {
+            phone.refused()
+            assertEquals(Link.None, phone.box.files.link())
+            assertTrue(phone.text == erased && remote.record == cloud)
+        } else {
+            phone.status("synced")
+            for (text in listOf(phone.text, checkNotNull(remote.record))) {
+                val saved = OnFile(text)
+                assertTrue(saved.isEmpty && saved.epoch > 0)
+                assertTrue(saved.erasedIds.containsAll(removed))
+            }
+        }
+    }
+
     @Test
     fun disconnectThenConnectDropsBothOldGrants() = runBlocking {
         val phone = Phone()
@@ -392,7 +447,6 @@ class DropboxStoreTest {
         assertTrue(phone.second.requests > 0)
         assertEquals("Bearer test-token-second", remote.sent.last().headers["Authorization"])
         assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.TOKENS))
-        assertEquals(ACCOUNT, (phone.box.file.read(SyncFile.PIN) as RecordResult.Record).text)
     }
 
     @Test
