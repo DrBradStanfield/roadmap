@@ -142,6 +142,10 @@ val chatConstants = tasks.register<CopyAsset>("chatConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-chat.json")
     asset = "shared-chat.json"
 }
+val originals = tasks.register<CopyAsset>("originals") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/originals.json")
+    asset = "originals.json"
+}
 val pageWords = tasks.register<CopyAsset>("pageWords") {
     source = repo.resolve("packages/health-core/src/__fixtures__/page-words.json")
     asset = "page-words.json"
@@ -166,6 +170,7 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(originals, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(pageWords, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
         if (healthConnect) variant.sources.assets?.addGeneratedSourceDirectory(fitnessRules, CopyAsset::folder)

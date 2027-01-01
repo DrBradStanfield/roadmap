@@ -24,6 +24,7 @@ internal class AppStores {
 
     fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
         if (stores.isEmpty()) {
+            File(app.cacheDir, "originals").deleteRecursively()
             app.exports.deleteRecursively()
             com.drstanfield.healthroadmap.upload.sweepUploads(app)
         }

@@ -38,6 +38,8 @@ internal sealed interface Upload {
     data object Closed : Upload
 }
 
+internal fun Upload?.keepsResult() = (this as? Upload.Running)?.view?.done != null || this == Upload.NotConfirmed
+
 internal fun transition(current: Upload, next: Upload): Upload = when {
     current == Upload.Closed || current == Upload.NotConfirmed || next == Upload.Starting -> current
     next is Upload.Claimed && current !== next.shown -> current
@@ -92,14 +94,15 @@ internal class UploadRunner(
         try {
             coroutineScope {
                 launch {
-                    merge(store.erasures, store.eraser.generation.filter { it != at }.map {}).first()
+                    merge(store.erasures, store.eraser.generation.filter { it != at && !keepsResult() }.map {}).first()
                     held.update { transition(it, Upload.Closed) }
                     this@coroutineScope.cancel()
                 }
                 launch {
-                    store.state.map { store.uploadRecord(seen, at)?.text }.distinctUntilChanged().collect { text ->
+                    store.state.map { store.uploadRecord(seen, at)?.let { it.text to it.session } }.distinctUntilChanged().collect { text ->
+                        if (keepsResult()) return@collect
                         if (text == null) this@coroutineScope.cancel()
-                        else enqueue { (held.value as? Upload.Running)?.let { draw(it.state, it) } }
+                        else enqueue { if (!keepsResult()) (held.value as? Upload.Running)?.let { draw(it.state, it) } }
                     }
                 }
                 for (turn in queue) turn(this)
@@ -113,6 +116,8 @@ internal class UploadRunner(
             files.close()
         }
     }
+
+    fun keepsResult() = held.value.keepsResult()
 
     fun close() { session.cancel() }
     suspend fun withdraw(): Boolean {
@@ -231,8 +236,7 @@ internal class UploadRunner(
                 send(files.pages(effect.id), seen.units, effect.flags)
             }
             is UploadEffect.Save -> launch {
-                val originals = if (seen.session == null) emptyMap() else files.originals()
-                val (result, outcome) = store.saveUpload(seen, state, at, originals)
+                val (result, outcome) = store.saveUpload(seen, state, at, files.originals())
                 if (result == SaveResult.NotConfirmed) {
                     held.update { transition(it, Upload.NotConfirmed) }
                     close()
