@@ -6,7 +6,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const RECORDS = fileURLToPath(new URL('./doi-records.tsv', import.meta.url));
-const TITLE_LENGTH = 80;
+const LENGTH = 80;
 
 /** @typedef {{ author: string, year: string, title: string }} DoiRecord */
 
@@ -22,31 +22,57 @@ export function readRecords(file = RECORDS) {
   }));
 }
 
-/** @param {unknown} text */
-const plain = (text) => String(text ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').trim();
+const ENTITIES = new Map([['amp', '&'], ['lt', '<'], ['gt', '>'], ['quot', '"'], ['apos', "'"]]);
 
 /**
- * doi.org passes the question to the registry that holds the DOI: Crossref, DataCite or a smaller one.
- * @param {string} doi
- * @param {typeof fetch} get
- * @returns {Promise<DoiRecord | null>} null when no registry knows the DOI
+ * The registry is outside text that agents read: no tags, control or direction characters, and a fixed length.
+ * It repeats until nothing changes, because one entity or tag can hide another.
+ * @param {unknown} value
  */
-async function lookUp(doi, get) {
-  const answer = await get(`https://doi.org/${encodeURIComponent(doi)}`, {
-    headers: { Accept: 'application/vnd.citationstyles.csl+json' }, signal: AbortSignal.timeout(20_000),
-  });
+function plain(value) {
+  let text = String(value ?? '');
+  for (let before; before !== text;) {
+    before = text;
+    text = text.replace(/\s+/g, ' ').replace(/[\p{C}\p{Default_Ignorable_Code_Point}]/gu, '')
+      .replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (_, decimal, hex, name) =>
+        (name ? ENTITIES.get(name.toLowerCase()) : String.fromCodePoint(Math.min(Number(decimal ?? `0x${hex}`), 0x10ffff))) ?? ' ')
+      .replace(/<(?:sub|alt-)title>/gi, ' ').replace(/<[/!?a-z][^>]*(?:>|$)/gi, '');
+  }
+  text = text.trim();
+  return text.length > LENGTH ? text.slice(0, LENGTH + 1).replace(/ \S*$/, '').slice(0, LENGTH) : text;
+}
+
+/**
+ * @param {string} url
+ * @param {typeof fetch} get
+ * @returns {Promise<DoiRecord | null>} null when the registry does not know the DOI
+ */
+async function ask(url, get) {
+  const answer = await get(url, { headers: { Accept: 'application/vnd.citationstyles.csl+json, application/json' }, signal: AbortSignal.timeout(20_000) });
   if (answer.status === 404) return null;
   if (!answer.ok) throw new Error(`the registry answered ${answer.status}`);
-  const paper = await answer.json();
+  const body = await answer.json();
+  const paper = body.message ?? body;
   const first = paper.author?.[0];
   const date = paper['published-print'] ?? paper.issued;
-  const title = plain([paper.title].flat()[0]);
   return {
     author: plain(first?.family || first?.literal || first?.name),
-    year: plain(date?.['date-parts']?.[0]?.[0]),
-    title: title.length > TITLE_LENGTH ? title.slice(0, title.lastIndexOf(' ', TITLE_LENGTH)) : title,
+    year: /^\d{4}$/.exec(date?.['date-parts']?.[0]?.[0])?.[0] ?? '',
+    title: plain([paper.title].flat()[0]),
   };
+}
+
+/**
+ * doi.org passes the question to the registry that holds the DOI: Crossref, DataCite or a smaller one. A smaller one
+ * can leave out the author or the year, and Crossref may have them.
+ * @param {string} doi
+ * @param {typeof fetch} get
+ */
+async function lookUp(doi, get) {
+  const record = await ask(`https://doi.org/${encodeURIComponent(doi)}`, get);
+  if (!record || (record.author && record.year)) return record;
+  const more = await ask(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, get);
+  return { ...record, author: record.author || more?.author || '', year: record.year || more?.year || '' };
 }
 
 /**
@@ -70,7 +96,7 @@ export async function saveRecords(dois, file = RECORDS, get = fetch) {
       }
       console.error(`No registry knows ${doi}. Correct the DOI in the text.`);
     } catch (error) {
-      console.error(`${doi} was not looked up: ${error instanceof Error ? error.message : error}. Run the command again later.`);
+      console.error(`${doi} was not looked up: ${plain(error instanceof Error ? error.message : error)}. Run the command again later.`);
     }
     complete = false;
   }
