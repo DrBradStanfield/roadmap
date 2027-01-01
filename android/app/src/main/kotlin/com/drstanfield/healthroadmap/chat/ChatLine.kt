@@ -112,10 +112,14 @@ internal class ChatLine(
     }
 
     private fun refuse(reader: BufferedReader): Nothing {
-        val reason = runCatching { Json.parseToJsonElement(reader.readText()).jsonObject["reason"]?.jsonPrimitive?.content }
+        throw Refusal(gate(runCatching { reader.readText() }.getOrDefault("")).name)
+    }
+
+    internal fun gate(body: String): GateReason {
+        val reason = runCatching { Json.parseToJsonElement(body).jsonObject["reason"]?.jsonPrimitive?.content }
         val gate = GateReason.from(reason.getOrNull())
         if (gate == GateReason.NewKeyNextTap) files.retire(key)
-        throw Refusal(gate.name)
+        return gate
     }
 
     private fun answer(reader: BufferedReader, type: String?, show: (ChatReply) -> Unit): ChatReply {

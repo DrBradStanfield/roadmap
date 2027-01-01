@@ -109,6 +109,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         uploadRecord(seen, at) != null && runCatching(write).isSuccess
     }
 
+    internal suspend fun withdrawUpload(write: () -> Unit) = turn { runCatching(write).isSuccess }
+
     internal suspend fun saveUpload(seen: Seen, state: String, at: Long = eraser.generation.value): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = save(seen) { record, _ ->
@@ -266,12 +268,12 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         erased.answer
     }
 
-    private fun clearPreferences(): Boolean {
-        file.clearUploadConsent()
+    internal fun clearPreferences(): Boolean {
+        val cleared = runCatching { file.clearUploadConsent() }.isSuccess
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return true
+        return cleared
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {

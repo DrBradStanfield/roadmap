@@ -37,12 +37,14 @@ internal class FileRules(answer: String) : Unprinted() {
         json.parseToJsonElement(answer).jsonObject.getValue("limits").jsonObject.getValue("zipBytes").jsonPrimitive.long
     }
 
-    fun type(name: String): String {
+    fun type(name: String) = listedType(name) ?: throw ReadFailure("unsupported")
+
+    fun listedType(name: String): String? {
         val leaf = name.substringAfterLast('/')
-        if (leaf.lastIndexOf('.') <= 0) throw ReadFailure("unsupported")
+        if (leaf.lastIndexOf('.') <= 0) return null
         val extension = leaf.substringAfterLast('.').lowercase()
         if (extension == "zip") return "application/zip"
-        return types[extension] ?: throw ReadFailure("unsupported")
+        return types[extension]
     }
 }
 
@@ -63,9 +65,9 @@ internal class HeldFile(
     override val name: String,
     override val type: String,
     internal val file: File,
-    val original: Boolean
+    val original: Boolean,
+    override val length: Long = file.length(),
 ) : UploadFile, Unprinted() {
-    override val length = file.length()
     override fun bytes() = stream()
     fun stream() = reading("bytesUnreadable") { file.inputStream() }
     fun digest() = reading("bytesUnreadable") {

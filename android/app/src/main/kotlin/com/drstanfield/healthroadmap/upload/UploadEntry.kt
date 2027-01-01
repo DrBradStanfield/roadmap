@@ -10,6 +10,9 @@ import kotlinx.serialization.json.*
 
 internal sealed interface Door {
     data object Outside : Door
+    data object Connected : Door
+    class Withdrawing : Door
+    data object StillSharing : Door
     class Busy : Door
     data object Consent : Door
     data object Sources : Door
@@ -20,8 +23,14 @@ internal sealed interface Door {
 
 internal fun transition(from: Door, next: Door): Door = when (next) {
     Door.Outside -> next
-    is Door.Busy -> if (from is Door.Review || from is Door.Busy) from else next
-    Door.Failed -> if (from == Door.Outside) from else next
+    Door.Connected -> if (from == Door.Outside) next else from
+    is Door.Withdrawing -> if (from == Door.Outside || from is Door.Withdrawing) from else next
+    Door.StillSharing -> if (from is Door.Withdrawing) next else from
+    is Door.Busy -> when (from) {
+        Door.Outside, Door.Consent, Door.Sources, is Door.Picking -> next
+        else -> from
+    }
+    Door.Failed -> if (from is Door.Busy || from is Door.Picking) next else from
     else -> if (from is Door.Busy) next else from
 }
 
@@ -46,12 +55,13 @@ internal class UploadEntry(
         if (door != Door.Outside) return
         seen = store.open?.seen ?: return
         generation = store.eraser.generation.value
-        if (!valid()) return
+        if (seen.session == null && !valid()) return
         visit = CoroutineScope(parent.coroutineContext + Job(parent.coroutineContext.job))
         visit.launch {
             merge(store.erasures, store.eraser.generation.filter { it != generation }.map {}).first()
             close()
         }
+        if (seen.session != null) return move(Door.Connected)
         work { if (withContext(Dispatchers.IO) { line.labsAgreed() }) Door.Sources else Door.Consent }
     }
 
@@ -73,14 +83,28 @@ internal class UploadEntry(
         }
     }
 
-    fun consent(agree: Boolean) {
-        if (door != (if (agree) Door.Consent else Door.Sources)) return
+    fun withdraw() {
+        val runner = (door as? Door.Review)?.runner
+        val pending = Door.Withdrawing()
+        move(pending)
+        if (door !== pending) return
+        visit.cancel()
+        parent.launch(start = CoroutineStart.UNDISPATCHED) {
+            val stopped = runner?.withdraw() ?: store.withdrawUpload(line::withdrawLabs)
+            if (door === pending) {
+                if (stopped) close() else move(Door.StillSharing)
+            }
+        }
+    }
+
+    fun agree() {
+        if (door != Door.Consent) return
         work {
             check(store.uploadConsent(seen, generation) {
                 ensureActive()
-                if (agree) line.agreeLabs() else line.withdrawLabs()
+                line.agreeLabs()
             })
-            if (agree) Door.Sources else Door.Consent
+            Door.Sources
         }
     }
 

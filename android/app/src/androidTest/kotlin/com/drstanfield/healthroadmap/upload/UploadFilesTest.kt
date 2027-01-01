@@ -53,6 +53,34 @@ class UploadFilesTest {
         override fun launch(input: Uri, options: ActivityOptionsCompat?) = take(input)
     }
 
+    /** US-83 AC20 */
+    @Test fun mixedPickKeepsListingsAndBoundsUnknownSizes() {
+        val limits = JSONObject(answer)
+        limits.getJSONObject("limits").put("fileBytes", 2).put("folderBytes", 2)
+        UploadCache(context, FileRules(limits.toString())).use { cache ->
+            val picked = cache.readAll(listOf("a.other", "b", "c.pdf", "d.pdf", "e.pdf")) { name ->
+                val length = when (name) {
+                    "c.pdf" -> 99L
+                    "d.pdf" -> 0L
+                    else -> 2L
+                }
+                cache.document(name, length, { "application/octet-stream" }) {
+                    check(name == "d.pdf" || name == "e.pdf")
+                    ByteArray(if (name == "d.pdf") 4 else 2).inputStream()
+                }
+            }
+            assertEquals(listOf("a.other", "b", "c.pdf", "d.pdf", "e.pdf"), picked.map { it.name })
+            assertEquals("application/octet-stream", picked[1].type)
+            val zip = cache.document("archive", rules.zipBytes + 1, { "application/zip" }) { error("Too large") }
+            assertEquals("application/zip", zip.type)
+            assertEquals(rules.zipBytes + 1, zip.length)
+            assertFalse(zip.file.exists())
+            assertEquals(listOf(2L, 2L, 99L, 3L, 2L), picked.map { it.length })
+            assertTrue(picked.take(4).none { it.file.exists() })
+            assertEquals(2L, picked.last().stream().use { it.readBytes().size.toLong() })
+        }
+    }
+
     @Test fun privateCameraAndPickers() {
         val picker = UploadPicks.documents.createIntent(context, UploadPicks.types(rules))
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.action)

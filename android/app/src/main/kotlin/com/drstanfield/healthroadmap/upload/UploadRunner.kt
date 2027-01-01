@@ -112,9 +112,9 @@ internal class UploadRunner(
     }
 
     fun close() { session.cancel() }
-    @Synchronized fun withdraw() {
+    suspend fun withdraw(): Boolean {
         close()
-        line.withdrawLabs()
+        return store.withdrawUpload(line::withdrawLabs)
     }
 
     fun pick() = enqueue {

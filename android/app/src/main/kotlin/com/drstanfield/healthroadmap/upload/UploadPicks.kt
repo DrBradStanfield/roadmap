@@ -9,6 +9,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.InputStream
+
+class CaptureProvider : FileProvider()
 
 internal object UploadPicks {
     val documents = ActivityResultContracts.OpenMultipleDocuments()
@@ -29,13 +32,25 @@ internal fun UploadCache.document(uri: Uri): HeldFile = reading("bytesUnreadable
             if (size < 0 || it.isNull(size)) 0L else it.getLong(size)
     }
     val (name, length) = checkNotNull(row)
-    val type = rules.type(name)
-    val limit = if (type == "application/zip") rules.zipBytes else rules.limits.fileBytes
-    if (length > limit) throw ReadFailure("tooLarge")
-    hold(name, type, type != "application/zip") { file ->
-        checkNotNull(resolver.openInputStream(uri)).use { input ->
-            file.outputStream().use { input.copyLimited(it, limit) }
+    document(name, length, { resolver.getType(uri) }) { checkNotNull(resolver.openInputStream(uri)) }
+}
+
+internal fun UploadCache.document(
+    name: String, length: Long, mime: () -> String?, open: () -> InputStream,
+): HeldFile {
+    val known = rules.listedType(name)
+    val type = known ?: runCatching(mime).getOrNull().orEmpty()
+    val zip = type == "application/zip"
+    val limit = if (zip) rules.zipBytes else rules.limits.fileBytes
+    fun listing(size: Long) = HeldFile(name, type, File(root.child(), "source"), !zip, size)
+    if (length > limit || (known == null && !zip)) return listing(length.coerceAtLeast(0))
+    return try {
+        hold(name, type, !zip) { file ->
+            open().use { input -> file.outputStream().use { input.copyLimited(it, limit) } }
         }
+    } catch (failure: ReadFailure) {
+        if (failure.reason != "tooLarge") throw failure
+        listing(limit + 1)
     }
 }
 

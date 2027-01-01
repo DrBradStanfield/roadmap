@@ -38,6 +38,43 @@ class UploadRunnerTest {
         override fun close() { closed.complete(Unit) }
     }
 
+    /** US-83 AC20 */
+    @Test fun onlyTheAcceptedFileReachesTheReader() = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val store = stage.store()
+            val held = Held()
+            val seen = store.opened().seen
+            fun listed(filename: String, size: Long) = object : UploadFile {
+                override val name = filename
+                override val type = "application/pdf"
+                override val length = size
+                override fun bytes(): Nothing = error("Listing only")
+            }
+            val cap = checkNotNull(store.uploads.uploadVerdicts("{}")).limits.fileBytes
+            val files = object : UploadFiles by held {
+                override val picks = mapOf(
+                    "unknown" to listed("a.other", 1), "missing" to listed("b", 1),
+                    "large" to listed("c.pdf", cap + 1), "f" to held,
+                )
+                override fun file(id: String) = held.also { assertEquals("f", id) }
+            }
+            line.agreeLabs()
+            val started = CompletableDeferred<Unit>()
+            val runner = UploadRunner(this, store, seen, files, line) { _, _, _ ->
+                started.complete(Unit)
+                awaitCancellation()
+            }
+            runner.pick()
+            started.await()
+            val rows = (runner.state.value as Upload.Running).view.files.rows.associateBy { it.fileId }
+            assertEquals(4, rows.size)
+            assertEquals(rows.getValue("unknown").status, rows.getValue("missing").status)
+            assertNotEquals(rows.getValue("unknown").status, rows.getValue("large").status)
+            assertEquals(1, held.reads)
+            runner.close()
+        }
+    }
+
     @Test fun oneLetterOneWrite() = runBlocking<Unit> {
         withTimeout(60_000) {
             val store = stage.store()
@@ -65,6 +102,42 @@ class UploadRunnerTest {
             val record = Json.parseToJsonElement(stage.record.readText()).jsonObject
             assertTrue(record.getValue("documents").jsonArray.any { it.jsonObject["title"] == JsonPrimitive("Revised") })
         }
+    }
+
+    /** US-83 AC20 */
+    @Test fun withdrawDuringReadCancelsAndRejectsAnotherSend() = runBlocking<Unit> {
+        withTimeout(60_000) {
+            val store = stage.store()
+            val files = Held()
+            val opened = CompletableDeferred<Unit>()
+            val stopped = CompletableDeferred<Unit>()
+            line.agreeLabs()
+            var sends = 0
+            val runner = UploadRunner(this, store, store.opened().seen, files, line) { _, _, _ ->
+                sends++
+                opened.complete(Unit)
+                try { awaitCancellation() } finally { stopped.complete(Unit) }
+            }
+            runner.pick()
+            opened.await()
+            assertTrue(runner.withdraw())
+            runner.retry("all")
+            stopped.await()
+            files.closed.await()
+            assertEquals(1, sends)
+            assertFalse(line.labsAgreed())
+            assertSame(Upload.Closed, runner.state.value)
+        }
+    }
+
+    /** US-83 AC20 */
+    @Test fun eraseCallbackClearsConsentWithoutALocalErase() = runBlocking<Unit> {
+        val store = stage.store()
+        store.opened()
+        line.agreeLabs()
+        assertTrue(store.clearPreferences())
+        assertFalse(line.labsAgreed())
+        assertTrue(store.clearPreferences())
     }
 
     @Test fun eraseCancelsRead() = runBlocking<Unit> {

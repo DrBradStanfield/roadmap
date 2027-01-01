@@ -26,9 +26,32 @@ class UploadTest {
         )) assertSame(expected, transition(from, event))
     }
 
+    /** US-83 AC20 */
+    @Test fun menuAndConnectedEntry() {
+        for ((from, tap) in listOf(SharingMenu.Open to SharingMenu.Closed, SharingMenu.Closed to SharingMenu.Open)) {
+            assertSame(tap, from.transition(SharingMenu.Event.Tap))
+            assertSame(SharingMenu.Closed, from.transition(SharingMenu.Event.Dismiss))
+        }
+        assertSame(Door.Connected, transition(Door.Outside, Door.Connected))
+        assertSame(Door.Outside, transition(Door.Connected, Door.Outside))
+        assertSame(Door.Sources, transition(Door.Sources, Door.Connected))
+    }
+
     @Test fun door() {
+        val pending = Door.Withdrawing()
         val busy = Door.Busy()
         for ((from, tap, expected) in listOf(
+            Triple(Door.Outside, pending, Door.Outside),
+            Triple(busy, pending, pending),
+            Triple(Door.Consent, pending, pending),
+            Triple(Door.Sources, pending, pending),
+            Triple(pending, Door.Withdrawing(), pending),
+            Triple(pending, busy, pending),
+            Triple(pending, Door.Failed, pending),
+            Triple(pending, Door.Sources, pending),
+            Triple(pending, Door.StillSharing, Door.StillSharing),
+            Triple(Door.StillSharing, pending, pending),
+            Triple(pending, Door.Outside, Door.Outside),
             Triple(Door.Outside, Door.Sources, Door.Outside),
             Triple(Door.Outside, busy, busy),
             Triple(busy, Door.Busy(), busy),

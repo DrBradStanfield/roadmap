@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { expect, it } from 'vitest';
 import { engine } from '../../ios/engine/bundle';
+import { UPLOAD_TEXT } from '../../packages/health-core/src/upload-text';
 import table from '../../packages/health-core/src/__fixtures__/upload-decisions.json';
 
 const host = readFileSync(join(__dirname, '../app/src/main/assets/engine-host.js'), 'utf8');
@@ -28,6 +29,26 @@ it('US-83 AC20 returns the phone verdicts through the Android host', async () =>
   expect(result.limits).toMatchObject(table.limits.phone);
   expect(result.files).toEqual(table.fileSizes.rows.map(r => r.phone === 'fits' ? 'keep' : 'tooLarge'));
   expect(result.zipMembers.map((v: string) => v === 'keep')).toEqual(table.zipMembers.rows.map(r => r.phone));
+});
+
+it('US-83 AC20 explains each refused listing and hashes only the accepted file', async () => {
+  const start = await call('uploadStartJson', 'phone');
+  const file = (id: string, name: string, bytes = 1) => ({ id, name, bytes, kind: 'file', original: false });
+  const files = [
+    file('a', 'a.other'), file('b', 'b'), file('c', 'c.pdf', table.limits.phone.fileBytes + 1), file('d', 'd.pdf'),
+  ];
+  const pick = JSON.stringify({ type: 'picked', files, now, needsConsent: false });
+  const { state, effects } = JSON.parse(await call('uploadStepJson', start, pick, '', 'phone', true, true, 'split'));
+  expect(effects).toEqual([
+    { type: 'forget', run: 1, ids: ['a', 'b', 'c'] },
+    { type: 'hash', run: 1, id: 'd' },
+  ]);
+  const view = JSON.parse(await call('uploadViewJson', state, '', now, false, 'phone', true, true));
+  expect(view.files.rows.slice(0, 3)).toMatchObject([
+    { name: 'a.other', status: UPLOAD_TEXT.statusRefused('unsupported') },
+    { name: 'b', status: UPLOAD_TEXT.statusRefused('unsupported') },
+    { name: 'c.pdf', status: UPLOAD_TEXT.statusRefused('tooLarge') },
+  ]);
 });
 
 it('US-83 AC20 keeps state opaque, waits for consent and saves a reviewed letter once', async () => {

@@ -64,9 +64,16 @@ internal class LabBody(private val file: File) : RequestBody() {
     }
 }
 
-internal class LabRead(private val line: ChatLine, private val cache: File) {
-    private val http = EducationPost.client.newBuilder().retryOnConnectionFailure(false)
-        .readTimeout(600, SECONDS).writeTimeout(600, SECONDS).build()
+internal class LabRead(
+    private val line: ChatLine, private val cache: File,
+    private val http: OkHttpClient = EducationPost.client.newBuilder().retryOnConnectionFailure(false)
+        .readTimeout(600, SECONDS).writeTimeout(600, SECONDS).build(),
+) {
+
+    private sealed interface Opened {
+        class Failed(val answer: JsonObject) : Opened
+        class Stream(val call: Call, val response: Response) : Opened
+    }
 
     suspend fun send(pages: UploadFile, units: String, flags: UploadFlags): JsonObject {
         check(line.labsAgreed())
@@ -74,16 +81,26 @@ internal class LabRead(private val line: ChatLine, private val cache: File) {
         try {
             val body = LabBody(file)
             val digest = body.prepare(pages, units, flags)
-            val (call, response) = withTimeout(600_000L) {
+            val opened: Opened = withTimeout(600_000L) {
                 line.openLab(digest) { headers ->
                     val request = Request.Builder().url(EDUCATION + LAB_PATH)
                         .post(body).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
                     val call = http.newCall(request)
-                    call to interruptibleCall(call::cancel) { call.execute() }
+                    val response = interruptibleCall(call::cancel) { call.execute() }
+                    if (response.code != 200) {
+                        // Retire only the key that signed this request, before releasing the signing queue.
+                        return@openLab response.use {
+                            withTimeout(120_000L) { Opened.Failed(interruptibleCall(call::cancel) { read(it) }) }
+                        }
+                    }
+                    Opened.Stream(call, response)
                 }
             }
-            return response.use {
-                withTimeout(120_000L) { interruptibleCall(call::cancel) { read(it) } }
+            return when (opened) {
+                is Opened.Failed -> opened.answer
+                is Opened.Stream -> opened.response.use {
+                    withTimeout(120_000L) { interruptibleCall(opened.call::cancel) { read(it) } }
+                }
             }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
@@ -119,7 +136,7 @@ internal class LabRead(private val line: ChatLine, private val cache: File) {
             put("type", "sendFailed")
             put("status", response.code)
             put("contentType", response.header("Content-Type"))
-            put("body", body.string())
+            put("body", body.string().also { line.gate(it) })
         }
     }
 }

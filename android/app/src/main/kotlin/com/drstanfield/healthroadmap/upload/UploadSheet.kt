@@ -45,14 +45,15 @@ private fun Visit(entry: UploadEntry, door: Door) {
     val runner = (door as? Door.Review)?.runner
     val upload = runner?.state?.collectAsState()?.value
     val shown = upload as? Upload.Running
-    val busy = shown?.view?.closeEnabled == false || upload is Upload.Claimed
+    val busy = door is Door.Withdrawing || shown?.view?.closeEnabled == false || upload is Upload.Claimed
     fun close() {
+        if (entry.door is Door.Withdrawing) return
         val current = runner?.state?.value
         if (current !is Upload.Claimed && (current as? Upload.Running)?.view?.closeEnabled != false) entry.close()
     }
     BottomSheet(busy, ::close) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            TextButton(::close, enabled = !busy) { Text(entry.word("close")) }
+            UploadHeader(entry::word, busy, ::close, entry::withdraw)
             if (door is Door.Review && runner != null && shown != null && shown.view.phase != "consent") {
                 UploadReview(shown.view, door.controls, entry.word("close"), runner::choose, runner::stop,
                     { runner.retry("all") }, { runner.save(shown, it) }, entry::close,
@@ -60,21 +61,52 @@ private fun Visit(entry: UploadEntry, door: Door) {
             } else Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 when {
                     door == Door.Consent || shown?.view?.phase == "consent" -> {
-                        ConsentPage(entry.words) { runner?.agree() ?: entry.consent(true) }
+                        ConsentPage(entry.words) { runner?.agree() ?: entry.agree() }
                     }
                     door == Door.Sources -> {
                         Text(entry.word("sources"), style = MaterialTheme.typography.titleLarge)
                         Button({ entry.pick(false) { files.launch(UploadPicks.types(it.cache.rules)) } }) { Text(entry.word("files")) }
                         Button({ entry.pick(false) { photos.launch(UploadPicks.images) } }) { Text(entry.word("photos")) }
                         Button({ entry.pick(true) { checkNotNull(it.shot).launch(camera) } }) { Text(entry.word("scan")) }
-                        TextButton({ entry.consent(false) }) { Text(entry.word("withdraw")) }
                     }
+                    door == Door.Connected -> Text(entry.word("connected"))
+                    door == Door.StillSharing -> Text(entry.word("withdrawFailed"))
                     door == Door.Failed || upload == Upload.Closed -> {
                         Text(entry.word("failure"))
                         Button({ entry.close(); entry.open() }) { Text(entry.word("again")) }
                     }
                     else -> CircularProgressIndicator()
                 }
+            }
+        }
+    }
+}
+
+internal sealed interface SharingMenu {
+    data object Open : SharingMenu
+    data object Closed : SharingMenu
+
+    enum class Event { Tap, Dismiss }
+
+    fun transition(event: Event): SharingMenu = when (event) {
+        Event.Tap -> if (this == Closed) Open else Closed
+        Event.Dismiss -> Closed
+    }
+}
+
+@Composable
+internal fun UploadHeader(word: (String) -> String, busy: Boolean, close: () -> Unit, withdraw: () -> Unit) {
+    var menu by remember { mutableStateOf<SharingMenu>(SharingMenu.Closed) }
+    fun dismiss() { menu = menu.transition(SharingMenu.Event.Dismiss) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(close, enabled = !busy) { Text(word("close")) }
+        Box {
+            TextButton({ menu = menu.transition(SharingMenu.Event.Tap) }) { Text(word("menu")) }
+            DropdownMenu(expanded = menu == SharingMenu.Open, onDismissRequest = ::dismiss) {
+                DropdownMenuItem(text = { Text(word("withdraw")) }, onClick = {
+                    dismiss()
+                    withdraw()
+                })
             }
         }
     }
@@ -87,13 +119,13 @@ internal fun ConsentPage(words: JsonObject, agree: () -> Unit) {
     Button(agree) { Text(words.getValue("agree").jsonPrimitive.content) }
 }
 
-private fun <T> UploadCache.readAll(items: List<T>, read: (T) -> HeldFile): List<HeldFile> {
+internal fun <T> UploadCache.readAll(items: List<T>, read: (T) -> HeldFile): List<HeldFile> {
     check(items.size <= checkNotNull(rules.limits.filesPerPick))
     var left = rules.limits.folderBytes
     return items.map {
         check(!Thread.currentThread().isInterrupted)
         val file = read(it)
-        left -= file.length
+        left -= file.file.length()
         check(left >= 0)
         file
     }

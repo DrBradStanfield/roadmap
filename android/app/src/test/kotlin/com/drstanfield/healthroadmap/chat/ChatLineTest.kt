@@ -13,6 +13,7 @@ import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.*
 import org.junit.Rule
@@ -352,6 +353,32 @@ class ChatLineTest {
         assertTrue(runCatching { client.openLab(digest) { } }.isFailure)
         ask()
         assertEquals(listOf("2"), counters)
+    }
+
+    /** US-83 AC20 */
+    @Test fun refusedLabRetiresOnlyForTheNextTap() = runBlocking {
+        val client = line()
+        client.agreeLabs()
+        val pages = object : UploadFile {
+            override val name = ""
+            override val type = "application/json"
+            override val length = 2L
+            override fun bytes() = "[]".byteInputStream()
+        }
+        var posts = 0
+        val body = """{"reason":"unknown"}"""
+        val http = EducationPost.client.newBuilder().addInterceptor { chain ->
+            posts++
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(401).message("").body(body.toResponseBody()).build()
+        }.build()
+        val answer = LabRead(client, folder.root, http).send(pages, "si", UploadFlags(true, false, true))
+        assertEquals(JsonPrimitive(body), answer["body"])
+        assertEquals(1, posts)
+        assertNull(stored)
+        assertEquals(1, generations)
+        client.openLab(hash(byteArrayOf())) { assertEquals("1", it["X-Android-Counter"]) }
+        assertEquals(2, generations)
     }
 
     @Test fun readIgnoresKeepAlivesAndPreservesUnicode() {

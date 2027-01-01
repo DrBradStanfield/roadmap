@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap.cloud
 
+import android.app.Application
+import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.upload.UploadEntry
+import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.EngineHost
@@ -113,6 +117,21 @@ class DropboxStoreTest {
         }
 
         suspend fun refused() = withTimeout(30_000) { assertTrue(store.connectionRefused.first().isNotBlank()) }
+    }
+
+    /** US-83 AC20 */
+    @Test fun connectedUploadExplainsWhyItCannotStart() = runBlocking<Unit> {
+        val phone = Phone()
+        phone.connect()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json"))
+        try {
+            entry.open()
+            assertEquals(Door.Connected, entry.door)
+            assertTrue(entry.word("connected").isNotBlank())
+        } finally {
+            entry.close()
+        }
     }
 
     @After

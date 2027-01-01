@@ -40,7 +40,7 @@
         </provider>
 
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".upload.CaptureProvider"
             android:authorities="${applicationId}.capture"
             android:exported="false"
             android:grantUriPermissions="true">

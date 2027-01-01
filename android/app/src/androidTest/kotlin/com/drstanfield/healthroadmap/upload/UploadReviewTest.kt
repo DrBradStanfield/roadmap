@@ -52,6 +52,18 @@ class UploadReviewTest {
         save = UploadViewSave("save", true, "why", "problem"), doneLabel = "finish",
     )
 
+    @Test fun menuWithdrawsEvenWhenCloseIsDisabled() {
+        val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
+        fun word(key: String) = words.getValue(key).jsonPrimitive.content
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent { UploadHeader(::word, true, { taps.add("close") }, { taps.add("withdraw") }) }
+        }
+        stage.onNodeWithText(word("close")).assertIsNotEnabled()
+        stage.onNodeWithText(word("menu")).performClick()
+        stage.onNodeWithText(word("withdraw")).performClick()
+        stage.runOnIdle { assertEquals(listOf("withdraw"), taps) }
+    }
+
     private fun show(page: UploadView = view) {
         stage.activityRule.scenario.onActivity { activity ->
             val controls = ViewModelProvider(activity)[Screen::class.java].controls
