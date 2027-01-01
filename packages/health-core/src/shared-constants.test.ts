@@ -97,6 +97,35 @@ function welcomeWords() {
   };
 }
 
+// US-83 AC5. Only the first sentence of the last tip applies without lab upload.
+function tour() {
+  const tips = swiftSource('Onboarding/TourTips.swift');
+  const state = swiftSource('Onboarding/TourState.swift');
+  const view = swiftSource('MyDataView.swift');
+  const order = /case notStarted, (.*), done/.exec(state)![1].split(', ');
+  const lines = new Map([...tips.matchAll(/static let step = TourStep\.(\w+)\s+static let line = "([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const [done, next] = /nextTitle: String .*\? "([^"]+)" : "([^"]+)"/.exec(tips)!.slice(1);
+  const skip = /button\("([^"]+)", skip/.exec(tips)![1];
+  const rows = /let rows = \[(page\..*?)\]/.exec(view)![1].split(', ').map(row => row.slice(5));
+  const counter = (name: string, index: number) => new RegExp('var ' + name + ': String .*?"([^"]+)"').exec(tips)![1]
+    .replace('\\(step.rawValue)', String(index + 1)).replace('\\(tipCount)', String(order.length));
+  return {
+    saves: Number(/endsTour: Bool .*>= (\d+)/.exec(swiftSource('Onboarding/CloudPrompt.swift'))![1]),
+    visible: Number(/min\(frame.height, (\d+)\)/.exec(state)![1]),
+    tips: order.map((step, index) => {
+      const line = lines.get(step)!;
+      const last = index === order.length - 1;
+      return {
+        step, line: step === 'bloodTests' ? line.slice(0, line.indexOf('. ') + 1) : line,
+        counter: counter('counter', index), spoken: counter('spokenCounter', index),
+        next: last ? done : next, skip: last ? null : skip,
+        rows: step === 'snapshot' ? rows : [],
+        topic: step === 'foundation' ? /firstWeightCard: String.*self\[\.(\w+)\]/.exec(swiftSource('TopicPlan.swift'))![1] : step,
+      };
+    }),
+  };
+}
+
 function generate() {
   return {
     reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
@@ -118,6 +147,7 @@ function generate() {
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
     welcomeWords: welcomeWords(),
+    tour: tour(),
     entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, reminderWords: REMINDER_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, documentWords: DOCUMENT_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,

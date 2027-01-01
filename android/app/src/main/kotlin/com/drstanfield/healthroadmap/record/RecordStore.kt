@@ -21,6 +21,10 @@ import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.healthOf
 import com.drstanfield.healthroadmap.medicines.MedicineEngine
 import com.drstanfield.healthroadmap.onboarding.QuestionEngine
+import com.drstanfield.healthroadmap.onboarding.Tour
+import com.drstanfield.healthroadmap.onboarding.TourEvent
+import com.drstanfield.healthroadmap.onboarding.mark
+import com.drstanfield.healthroadmap.onboarding.transition as tourTransition
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
 import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.FoundNone
@@ -66,6 +70,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
 
+    private val guide = MutableStateFlow<Tour>(Tour.New)
+    val tour = guide.asStateFlow()
     internal var eraseCount = 0L
         private set
 
@@ -86,6 +92,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     init {
         scope.launch {
+            guide.value = tourTransition(guide.value, TourEvent.Read(file.tourMark()))
             open()
             reminders?.restore(file)
             for (turn in turns) turn()
@@ -113,7 +120,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     suspend fun number(typed: String): Double? = engine.number(typed)
 
     /** `seen` is what the sheet showed as it opened. */
-    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units) { record, epoch ->
+    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = save(seen, switching = edit is EngineEdit.Units, tours = edit !is EngineEdit.Units && edit !is EngineEdit.LpaUnit) { record, epoch ->
         if (seen.erase == record.seen.erase && record.shows(edit)) Made(record.text) else made(record, edit, seen, epoch)
     }
 
@@ -175,19 +182,19 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     /** What the engine made of a change: the next record, or why there is none. */
     private class Made(val record: String?, val refused: SaveResult.Refused? = null, val commit: (() -> Unit) -> Unit = { it() })
 
-    private suspend fun save(seen: Seen, switching: Boolean = false, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
-        val first = put(seen, switching, record, make)
+    private suspend fun save(seen: Seen, switching: Boolean = false, tours: Boolean = true, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
+        val first = put(seen, switching, tours, record, make)
         val others = (shown.value as? StoreState.Ready)?.record
         // Another writer changed the file first, so the edit is worked out once more on what it wrote.
         if (first is SaveResult.NotSaved && others != null && others !== record) {
             send(SaveBegan)
-            put(seen, switching, others, make)
+            put(seen, switching, tours, others, make)
         } else {
             first
         }
     }
 
-    private suspend fun put(seen: Seen, switching: Boolean, record: OpenRecord, make: suspend (OpenRecord, Long) -> Made): SaveResult {
+    private suspend fun put(seen: Seen, switching: Boolean, tours: Boolean, record: OpenRecord, make: suspend (OpenRecord, Long) -> Made): SaveResult {
         if (seen.session != record.session || record.session != cloud?.session) return SaveResult.Refused(SharedWords.CHANGED, null)
         // The engine compares epochs only. No record is at -1, so it refuses another erase identity in its own words.
         val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1L
@@ -204,6 +211,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
             else -> written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
         }
         if (result !is SaveResult.NotSaved) {
+            if (tours && guide.value is Tour.Active && !file.firstRunUnderWay()) advance(TourEvent.Saved)
             if (switching) file.keepUnitChoices("{}")
             cloud?.edited()
         }
@@ -257,6 +265,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val erased = attempt {
             EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
+        if (erased.record != null) guide.value = tourTransition(guide.value, TourEvent.Erased)
         when {
             erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = (erased.answer as? EraseEvent.Ended)?.outcome in setOf(EraseOutcome.Deleted, EraseOutcome.ChatPending)))
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
@@ -292,7 +301,22 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     suspend fun beginFirstRun(): Boolean = turn(file::beginFirstRun)
 
-    suspend fun endFirstRun(): Boolean = turn(file::endFirstRun)
+    suspend fun endFirstRun(): Boolean = turn {
+        if (file.firstRunUnderWay()) advance(TourEvent.Started)
+        file.endFirstRun()
+    }
+
+    fun tip(event: TourEvent.AtList) {
+        turns.trySend { advance(event) }
+    }
+
+    private fun advance(event: TourEvent) {
+        val before = guide.value
+        val next = tourTransition(before, event)
+        // If the phone is full, losing the remaining tips is better than repeating one.
+        if (before.mark != next.mark && !file.keepTour(next.mark)) file.clearTour()
+        guide.value = next
+    }
 
     /** The app is back in front: the day may have changed, and a record that did not load may load now. */
     suspend fun resume() {
