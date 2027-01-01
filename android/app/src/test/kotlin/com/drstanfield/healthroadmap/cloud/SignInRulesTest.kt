@@ -111,7 +111,7 @@ class SignInRulesTest {
     @Test
     fun nothingThatHoldsASecretPrintsIt() {
         val tokens = SavedTokens("test-token-good", "test-refresh-good", 1)
-        val signedIn = SignedIn("dbid:made-up", tokens)
+        val signedIn = SignedIn("dbid:made-up") { tokens.access.isNotEmpty() }
         val held = listOf(tokens, signedIn, SignInState.Done(signedIn), Ended(1, SignInState.Done(signedIn)), Pkce("made-up-verifier", "made-up-state"), TokenReply("test-token-good", null, 1.0, "dbid:made-up"))
         for (value in held) for (secret in listOf("test-", "dbid", "made-up")) assertFalse("$value", secret in "$value")
     }

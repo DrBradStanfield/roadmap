@@ -8,6 +8,11 @@ import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+@Serializable
+internal class OwedErase(val provider: String, val account: String?, val state: String) {
+    fun belongsTo(link: Link.Connected) = provider == link.provider && account != null && account == link.account
+}
+
 internal sealed interface CloudErase : EraseOutcome {
     fun words(get: (String) -> String): String
 

@@ -5,61 +5,59 @@ import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.engine.HttpSender
 import java.io.IOException
 import java.net.ConnectException
-import java.net.HttpURLConnection
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.security.cert.CertificateException
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
 
-/** Sends one request once. The app sets no cookie handler and no cache. */
-class PhoneSender internal constructor(private val readMillis: Int = 60_000, private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }) : HttpSender {
+class PhoneSender internal constructor(readMillis: Int = 60_000, private val address: (URL) -> URL = { it }) : HttpSender {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(CONNECT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(readMillis.toLong(), TimeUnit.MILLISECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .build()
 
-    /** A caller that is cancelled gets no answer, and its request is not sent or is cut off. */
     override suspend fun send(request: HttpRequest): HttpReply = suspendCancellableCoroutine { waiting ->
-        val threads = Dispatchers.IO.asExecutor()
-        threads.execute {
+        Dispatchers.IO.asExecutor().execute {
             val reply = try {
-                val connection = open(URL(request.url))
-                waiting.invokeOnCancellation { threads.execute(connection::disconnect) }
-                if (waiting.isActive) connection.exchange(request) else null
+                val call = client.newCall(request.build())
+                waiting.invokeOnCancellation { call.cancel() }
+                call.execute().use { response ->
+                    val headers = response.headers.toMultimap().mapValues { it.value.joinToString(", ") }
+                    HttpReply.Answered(response.code, response.message, headers, response.body?.bytes() ?: ByteArray(0))
+                }
             } catch (error: Exception) {
                 HttpReply.Unreached(codeOf(error))
             }
-            reply?.let(waiting::resume)
+            waiting.resume(reply)
         }
     }
 
-    private fun HttpURLConnection.exchange(request: HttpRequest): HttpReply {
-        requestMethod = request.method
-        instanceFollowRedirects = false
-        useCaches = false
-        connectTimeout = CONNECT_MILLIS
-        readTimeout = readMillis
-        setRequestProperty("User-Agent", "HealthRoadmap")
-        for ((name, value) in request.headers) if (!name.equals("content-length", ignoreCase = true)) setRequestProperty(name, value)
-        try {
-            if (request.method != "GET") {
-                val body = request.body ?: ByteArray(0)
-                doOutput = true
-                // A body of fixed length is never kept, so the system cannot send it a second time when a connection breaks.
-                setFixedLengthStreamingMode(body.size)
-                outputStream.use { it.write(body) }
-            }
-            val status = responseCode
-            val headers = headerFields.entries.mapNotNull { (name, values) -> name?.lowercase()?.to(values.joinToString(", ")) }.toMap()
-            val bytes = (if (status >= 400) errorStream else inputStream)?.use { it.readBytes() } ?: ByteArray(0)
-            return HttpReply.Answered(status, responseMessage.orEmpty(), headers, bytes)
-        } catch (error: Exception) {
-            disconnect()
-            throw error
+    private fun HttpRequest.build(): Request {
+        val request = Request.Builder().url(address(URL(url))).header("User-Agent", "HealthRoadmap")
+        for ((name, value) in headers) if (!name.equals("content-length", ignoreCase = true)) request.header(name, value)
+        val bytes = body ?: ByteArray(0)
+        val upload = if (method == "GET") null else object : RequestBody() {
+            override fun contentType() = null
+            override fun contentLength() = bytes.size.toLong()
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
         }
+        return request.method(method, upload).build()
     }
 
     internal companion object {

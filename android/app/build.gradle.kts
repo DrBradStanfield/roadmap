@@ -15,6 +15,7 @@ android {
 
     defaultConfig {
         buildConfigField("boolean", "DROPBOX_SYNC", "false")
+        buildConfigField("boolean", "GOOGLE_DRIVE_SYNC", "false")
         applicationId = "com.drstanfield.healthroadmap"
         minSdk = 28
         targetSdk = 37

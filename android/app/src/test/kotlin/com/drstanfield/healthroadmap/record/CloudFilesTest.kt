@@ -279,6 +279,43 @@ class CloudFilesTest {
     }
 
     @Test
+    fun anOlderLinkAndPinBelongToDropbox() = runBlocking {
+        linked()
+        put("sync-pending", """{"generation":1,"erase":{"provider":"dropbox","account":"dbid:made-up","state":"owed"}}""")
+        assertEquals("owed", port.pendingErase(null, null))
+        assertEquals("", port.pendingErase("", "owed"))
+        assertEquals(0, port.pending("clear-if:1"))
+        put("sync-pin", "earlier")
+        put(RECORD, OLD)
+        assertEquals("dropbox", (port.link() as Link.Connected).provider)
+        assertEquals("earlier", port.pin("dropbox"))
+        assertNull(port.pin("google-drive"))
+        for ((provider, account) in listOf("dropbox" to "dbid:made-up", "google-drive" to "second")) {
+            linked(provider, account)
+            assertTrue(port.disconnect(checkNotNull(port.copyDown { true })))
+            assertEquals(account, CloudFiles(file).pin(provider))
+            assertEquals("dbid:made-up", port.pin("dropbox"))
+            assertTrue(port.hasPin())
+        }
+    }
+
+    @Test
+    fun theSameAccountTextCannotMoveAnEraseBetweenProviders() {
+        for ((owner, other) in listOf("dropbox" to "google-drive", "google-drive" to "dropbox")) {
+            disk.files.clear()
+            linked(owner)
+            port.pending("set")
+            assertEquals("owed", port.pendingErase("owed", ""))
+            linked(other)
+            assertFalse(port.canUse(port.link() as Link.Connected))
+            assertEquals("", port.pendingErase(null, null))
+            assertEquals("", port.pendingErase("other", ""))
+            linked(owner)
+            assertEquals("owed", CloudFiles(file).pendingErase(null, null))
+        }
+    }
+
+    @Test
     fun anOwedEraseIsHeldForItsOwnAccountAndGoesWithTheMarker() {
         linked()
         assertEquals("nothing waits", "", port.pendingErase("owed", ""))

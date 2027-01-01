@@ -4,7 +4,6 @@ import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpReply.Answered
 import com.drstanfield.healthroadmap.engine.HttpReply.Unreached
 import com.drstanfield.healthroadmap.engine.HttpRequest
-import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
@@ -46,6 +45,24 @@ class PhoneSenderTest {
     }
 
     @Test
+    fun patchReturnsTheAnswer() {
+        val request = HttpRequest("PATCH", "https://www.googleapis.com/upload/drive/v3/files/test", mapOf("content-type" to "application/json"), bytes)
+        val (replies, asked) = ask(request) { answer(200, "saved") }
+        assertEquals("saved", (replies.single() as Answered).body.decodeToString())
+        assertEquals("application/json", asked.single().headers["content-type"])
+        assertEquals(request.url, asked.single().url)
+    }
+
+    @Test
+    fun patchSendsTheBodyOnceEvenWhenTheAnswerIsLost() {
+        val request = HttpRequest("PATCH", "https://www.googleapis.com/upload/drive/v3/files/test", emptyMap(), bytes)
+        val (replies, asked) = ask(request) { Then.HangUp }
+        assertTrue(replies.single() is Unreached)
+        assertEquals("PATCH", asked.single().method)
+        assertArrayEquals(bytes, asked.single().body)
+    }
+
+    @Test
     fun nothingIsKeptFromOneRequestToTheNext() {
         val get = HttpRequest("GET", "https://www.googleapis.com/drive/v3/files", emptyMap(), null)
         val (_, asked) = ask(get, times = 2) { answer(200, "x", mapOf("set-cookie" to "a=b", "cache-control" to "max-age=600", "etag" to "e")) }
@@ -61,7 +78,7 @@ class PhoneSenderTest {
 
     @Test
     fun aRedirectIsHandedBackAndNeverFollowed() {
-        for (status in listOf(301, 302, 303, 307, 308)) for (method in listOf("POST", "GET")) {
+        for (status in listOf(301, 302, 303, 307, 308)) for (method in listOf("POST", "GET", "PATCH")) {
             val (replies, asked) = ask(HttpRequest(method, upload, mapOf("authorization" to "Bearer test-token-good"), null)) { answer(status, headers = mapOf("location" to "/elsewhere")) }
             assertEquals("$method $status", status, (replies.single() as Answered).status)
             assertEquals("$method $status", 1, asked.size)
@@ -99,7 +116,7 @@ class PhoneSenderTest {
         assertEquals(Unreached(-1004), shut.sender().send(post()))
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             thread(isDaemon = true) { server.accept().use { it.getOutputStream().write("not a handshake".encodeToByteArray()); it.getInputStream().readBytes() } }
-            val sender = PhoneSender { URL("https://127.0.0.1:${server.localPort}/").openConnection() as HttpURLConnection }
+            val sender = PhoneSender { URL("https://127.0.0.1:${server.localPort}/") }
             assertEquals(Unreached(-1200), sender.send(post()))
         }
     }

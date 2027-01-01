@@ -10,4 +10,5 @@ internal class Dropbox(val file: RecordFile, val http: HttpSender = PhoneSender(
     val files = CloudFiles(file)
     val tokens = DropboxTokens(sealed, http)
     val signIn = DropboxSignIn(sealed, files, tokens, http)
+    val providers = CloudProviders(file, http, files, signIn)
 }

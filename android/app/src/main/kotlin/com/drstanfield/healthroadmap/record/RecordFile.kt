@@ -52,6 +52,7 @@ internal enum class SyncFile(val fileName: String) {
     ACCOUNT("sync-account"),
     HISTORY("sync-history"),
     PIN("sync-pin"),
+    DRIVE_PIN("sync-pin-google-drive"),
     COUNTED("sync-counted"),
 
     /** The provider's id until its first open lands. */
@@ -271,7 +272,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
                 if ((read() as? Record)?.text != checked.text || !unchanged ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
-                if (put(SyncFile.PIN.file, account) != Saved) return@runCatching false
+                if (put(pinFile(provider).file, account) != Saved) return@runCatching false
                 disk.remove(SyncFile.PROVIDER.file)
                 if (!synced()) synced()
                 true

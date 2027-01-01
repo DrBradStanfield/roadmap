@@ -8,6 +8,8 @@ import com.drstanfield.healthroadmap.chat.StoredChats
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.TokenAnswer
+import com.drstanfield.healthroadmap.engine.TokenCause
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.onboarding.FirstRun
@@ -15,6 +17,7 @@ import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.CloudErase
+import com.drstanfield.healthroadmap.record.CloudFiles
 import com.drstanfield.healthroadmap.record.CountingDisk
 import com.drstanfield.healthroadmap.record.Disconnect
 import com.drstanfield.healthroadmap.record.Erase
@@ -39,6 +42,7 @@ import com.drstanfield.healthroadmap.reminders.Reminders
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -57,6 +61,39 @@ class DropboxStoreTest {
     private val remote = FakeDropbox()
     private val phones = mutableListOf<Phone>()
 
+    private class Second(override val files: CloudFiles) : CloudGrant {
+        override val provider = "google-drive"
+        override val state = MutableStateFlow<SignInState>(SignInState.None)
+        val tokens = mutableListOf<String>()
+        var requests = 0
+
+        override suspend fun begin(key: Long): String {
+            state.value = transition(state.value, SignInEvent.Claimed(1))
+            val signed = SignedIn(ACCOUNT) { tokens.add("test-token-second") }
+            state.value = transition(state.value, SignInEvent.Ended(1, SignInState.Done(signed, key)))
+            return "test"
+        }
+
+        override suspend fun notKept() {
+            state.value = transition(state.value, SignInEvent.NotBegun)
+        }
+
+        override suspend fun leave(): Boolean {
+            state.value = transition(state.value, SignInEvent.Left)
+            return true
+        }
+
+        override suspend fun accessToken(force: Boolean): TokenAnswer {
+            requests++
+            return tokens.firstOrNull()?.let { TokenAnswer.Token(it) } ?: TokenAnswer.Failed(TokenCause.SIGN_IN)
+        }
+
+        override fun endGrant(): Boolean {
+            tokens.clear()
+            return true
+        }
+    }
+
     private inner class Phone {
         private val alias = "DropboxStoreTest-${phones.size}"
         private val stage = SignInStage(alias)
@@ -66,6 +103,7 @@ class DropboxStoreTest {
         private val http = HttpSender { if (it.url.endsWith("/oauth2/token")) stage.send(it) else remote.send(it) }
         lateinit var host: EngineHost
         lateinit var box: Dropbox
+        lateinit var second: Second
         lateinit var store: RecordStore
         val alarms = mutableListOf<String>()
         private val delivery = object : Delivery {
@@ -84,7 +122,8 @@ class DropboxStoreTest {
         fun launch(extra: String = "") {
             if (::host.isInitialized) host.close()
             box = Dropbox(file, http, alias)
-            store = RecordStore(box, Reminders(delivery)) { ports ->
+            second = Second(box.files)
+            store = RecordStore(CloudProviders(file, http, box.files, box.signIn, second), Reminders(delivery)) { ports ->
                 host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
                 else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
                 host
@@ -98,7 +137,7 @@ class DropboxStoreTest {
 
         suspend fun signIn(grant: String = GRANT) {
             stage.reply = { said(200, grant) }
-            assertTrue(box.signIn.returned(back(store.beginDropbox()!!, "code=made-up")))
+            assertTrue(box.signIn.returned(back(store.beginSignIn(DROPBOX)!!, "code=made-up")))
         }
 
         fun endGrant() {
@@ -145,6 +184,47 @@ class DropboxStoreTest {
     }
 
     @Test
+    fun disconnectThenConnectDropsBothOldGrants() = runBlocking {
+        val phone = Phone()
+        phone.second.tokens.add("test-token-leftover")
+        phone.connect()
+        assertTrue(phone.second.tokens.isEmpty())
+        assertTrue(phone.box.file.read(SyncFile.TOKENS) is RecordResult.Record)
+        phone.second.tokens.add("test-token-leftover")
+        assertEquals(Disconnect.Done, phone.disconnect())
+        assertTrue(phone.second.tokens.isEmpty())
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.TOKENS))
+        assertTrue(phone.box.tokens.keep(SavedTokens("test-token-old", "test-refresh-old", Long.MAX_VALUE)))
+        remote.before = { HttpReply.Unreached(-1009) }
+        phone.store.beginSignIn(phone.second.provider)
+        phone.status("problem")
+        assertEquals(phone.second.provider, (phone.box.files.link() as Link.Connected).provider)
+        assertTrue(phone.second.requests > 0)
+        assertEquals("Bearer test-token-second", remote.sent.last().headers["Authorization"])
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.TOKENS))
+        assertEquals(ACCOUNT, phone.box.files.pin(DROPBOX))
+    }
+
+    @Test
+    fun aDifferentProviderCannotOpenAnOwedEraseEvenWithTheSameAccount() = runBlocking {
+        val phone = Phone().apply { prepare() }
+        remote.before = { if (it.url.endsWith("/upload")) HttpReply.Unreached(-1009) else null }
+        phone.second.tokens.add("test-token-leftover")
+        assertTrue(phone.delete().startsWith("waiting/"))
+        assertTrue(phone.second.tokens.isEmpty())
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.TOKENS))
+        val owed = phone.box.files.pendingErase(null, null)
+        assertTrue(owed.isNotEmpty())
+        assertTrue(phone.box.file.keep(SyncFile.PROVIDER, phone.second.provider))
+        phone.launch()
+        withTimeout(30_000) { phone.store.state.first { it is StoreState.Closed } }
+        assertEquals(0, phone.second.requests)
+        assertEquals("", phone.box.files.pendingErase(null, null))
+        assertTrue(phone.box.file.keep(SyncFile.PROVIDER, DROPBOX))
+        assertEquals(owed, phone.box.files.pendingErase(null, null))
+    }
+
+    @Test
     fun aReturnFromADifferentConnectionCannotReplaceTheGrant() = runBlocking {
         val phone = Phone().apply { connect() }
         val before = phone.store.opened().session
@@ -159,7 +239,7 @@ class DropboxStoreTest {
     @Test
     fun aReturnAfterRestartSaysTheGrantWasNotKept() = runBlocking {
         val phone = Phone().apply { connect() }
-        val address = phone.store.beginDropbox()!!
+        val address = phone.store.beginSignIn(DROPBOX)!!
         phone.launch()
         phone.status("synced")
         assertTrue(phone.box.signIn.returned(back(address, "code=late")))
@@ -393,7 +473,7 @@ class DropboxStoreTest {
     @Test
     fun startingHereLeavesTheBrowserAttempt() = runBlocking {
         val phone = Phone()
-        val late = back(phone.store.beginDropbox()!!, "code=late")
+        val late = back(phone.store.beginSignIn(DROPBOX)!!, "code=late")
         assertTrue(phone.store.beginFirstRun())
         assertFalse(phone.box.signIn.returned(late))
         assertEquals(Link.None, phone.box.files.link())
@@ -562,7 +642,7 @@ class DropboxStoreTest {
         first.status("synced")
         val second = Phone()
         assertEquals(SaveResult.Saved, second.store.create())
-        val late = back(second.store.beginDropbox()!!, "code=late")
+        val late = back(second.store.beginSignIn(DROPBOX)!!, "code=late")
         second.erase(EraseOutcome.Deleted)
         assertFalse(second.box.signIn.returned(late))
         val before = second.text
@@ -657,6 +737,8 @@ class DropboxStoreTest {
             assertEquals(ACCOUNT, (phone.box.files.link() as Link.Connected).account)
             remote.before = { null }
             phone.launch()
+            phone.problem("sign-in")
+            phone.signIn()
             phone.status("synced")
             phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
             assertEquals(1L, OnFile(remote.record!!).epoch)
@@ -687,6 +769,9 @@ class DropboxStoreTest {
         phone.disk.chatFails = true
         assertEquals("done/false/erased", phone.delete())
         phone.disk.chatFails = false
+        phone.signIn()
+        withTimeout(30_000) { phone.box.signIn.state.first { it == SignInState.None } }
+        phone.status("synced")
         assertEquals("done/true/erased", phone.delete())
         assertTrue(StoredChats(phone.store).list(phone.store.eraser.generation.value)!!.isEmpty())
     }
@@ -699,6 +784,8 @@ class DropboxStoreTest {
         assertEquals(null, StoredChats(phone.store).list(phone.store.eraser.generation.value))
         phone.disk.chatFails = false
         phone.launch()
+        phone.problem("sign-in")
+        phone.signIn()
         phone.status("synced")
         phone.cleared()
     }

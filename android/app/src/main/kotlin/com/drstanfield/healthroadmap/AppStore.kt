@@ -26,7 +26,7 @@ internal class AppStores {
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
             else if (!BuildConfig.DROPBOX_SYNC) localStore(app)
-            else RecordStore(dropbox(app), Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
+            else RecordStore(dropbox(app).providers, Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
         }
     }
 }
