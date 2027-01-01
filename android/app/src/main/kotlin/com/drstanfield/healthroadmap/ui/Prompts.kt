@@ -130,7 +130,7 @@ private fun BackupOffer(sync: SyncControls, close: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally,
         ) {
-            Icon(painterResource(R.drawable.backup), null, tint = MaterialTheme.colorScheme.primary)
+            Icon(painterResource(R.drawable.second_copy), null, tint = MaterialTheme.colorScheme.primary)
             Text(words.getValue("backupTitle"), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(words.getValue("backupDetail"), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Button({
