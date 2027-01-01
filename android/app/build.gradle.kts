@@ -8,6 +8,8 @@ plugins {
 
 val repo: File = rootDir.parentFile
 
+val healthConnect = false
+
 android {
     namespace = "com.drstanfield.healthroadmap"
     compileSdk = 37
@@ -17,7 +19,7 @@ android {
         applicationId = "com.drstanfield.healthroadmap"
         minSdk = 28
         targetSdk = 37
-        buildConfigField("boolean", "HEALTH_CONNECT", "false")
+        buildConfigField("boolean", "HEALTH_CONNECT", healthConnect.toString())
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -145,6 +147,7 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 
 androidComponents {
     onVariants { variant ->
+        if (healthConnect) variant.sources.manifests.addStaticManifestFile("src/healthConnect/AndroidManifest.xml")
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
@@ -159,6 +162,7 @@ androidComponents {
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
+    implementation(libs.health.connect)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

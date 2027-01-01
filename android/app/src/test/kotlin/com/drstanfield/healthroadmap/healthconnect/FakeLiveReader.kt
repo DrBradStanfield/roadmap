@@ -5,23 +5,36 @@ import java.time.Instant
 internal class FakeLiveReader(
     private val rows: Readings,
     private val answer: Grants,
-    private val status: Availability = Availability.Available,
+    var status: Availability = Availability.Available,
 ) : LiveReader {
-    private var allowed: Grants = emptySet()
+    var allowed: Grants = emptySet()
 
-    override suspend fun availability() = status
-    override suspend fun grants() = allowed
-    override suspend fun request(metrics: Grants): Grants {
+    var beforeStatus: suspend () -> Unit = {}
+    var beforeRead: suspend (Grants) -> Unit = {}
+    var beforeRevoke: () -> Unit = {}
+    var check: (Grants) -> Grants = { it }
+    val calls = mutableListOf<String>()
+
+    override suspend fun availability(): Availability {
+        calls += "availability"
+        beforeStatus()
+        return status
+    }
+    override suspend fun grants() = check(allowed).also { calls += "grants" }
+    suspend fun request(metrics: Grants): Grants {
         allowed = answer intersect metrics
         return allowed
     }
 
     override suspend fun read(metrics: Grants, from: Instant, until: Instant): Readings {
-        if (!allowed.containsAll(metrics)) throw SecurityException()
+        calls += "read"
+        beforeRead(metrics)
+        (metrics - allowed).firstOrNull()?.let { throw LostGrant(it) }
         return Readings(metrics.associateWith { metric -> rows[metric].filter { it.at >= from && it.at < until } })
     }
 
     override suspend fun revoke() {
+        beforeRevoke()
         allowed = emptySet()
     }
 }

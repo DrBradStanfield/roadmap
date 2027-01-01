@@ -29,11 +29,12 @@ class LiveStateTest {
         assertFalse(BuildConfig.HEALTH_CONNECT)
         val checking = Checking(check)
         val requesting = Requesting(sheet)
+        val answered = Answered(sheet, steps)
         val partial = Reading(next, steps)
         val result = Finished(read, all, rows)
         val revoke = Revoked(read, all - steps, next)
         val empty = NothingFound(read, all)
-        val states = listOf(NotConnected, Denied, Away, checking, requesting, reading, showing,
+        val states = listOf(NotConnected, Denied, Away, checking, requesting, answered, reading, showing,
             failed, NothingFound(read, all), Unavailable(missing))
         for (state in states) {
             assertEquals(NotConnected, transition(state, Erase))
@@ -48,6 +49,11 @@ class LiveStateTest {
             Triple(checking, ErrorResult(check, Failure.Availability), Failed(check, Failure.Availability, emptySet())),
             Triple(NotConnected, Connect(sheet), requesting),
             Triple(requesting, Connect(next), requesting),
+            Triple(requesting, Sheet(sheet, steps), answered),
+            Triple(requesting, Sheet(next, steps), requesting),
+            Triple(answered, Return(check), Checking(check, steps)),
+            Triple(answered, Sheet(next, all), answered),
+            Triple(NotConnected, Sheet(sheet, steps), NotConnected),
             Triple(requesting, Return(check), requesting),
             Triple(requesting, Permissions(sheet, emptySet(), read), Denied),
             Triple(requesting, Permissions(sheet, steps, next), partial),

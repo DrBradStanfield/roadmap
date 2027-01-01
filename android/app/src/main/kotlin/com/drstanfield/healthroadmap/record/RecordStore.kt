@@ -31,6 +31,7 @@ import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.ValueEngine
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -54,9 +55,9 @@ import kotlinx.serialization.json.put
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
  */
-class RecordStore private constructor(private val file: RecordFile, box: Dropbox?, internal val reminders: Reminders?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
-    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, null, reminders, { open() })
-    internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, open)
+class RecordStore private constructor(private val file: RecordFile, box: Dropbox?, internal val reminders: Reminders?, internal val live: LiveAccess?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
+    constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, null, reminders, null, { open() })
+    internal constructor(box: Dropbox, reminders: Reminders? = null, live: LiveAccess? = null, open: suspend (EnginePorts) -> EngineHost) : this(box.file, box, reminders, live, open)
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
@@ -228,7 +229,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val before = open
         send(SaveBegan)
         val erased = attempt {
-            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearConnections, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         when {
             erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = (erased.answer as? EraseEvent.Ended)?.outcome in setOf(EraseOutcome.Deleted, EraseOutcome.ChatPending)))
@@ -237,7 +238,8 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         erased.answer
     }
 
-    private fun clearReminders(): Boolean {
+    private suspend fun clearConnections(): Boolean {
+        if (live?.erase() == false) return false
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
@@ -277,7 +279,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
                 SaveResult.Saved
             }
             is StoreState.Open -> change { record ->
-                (draw(record.text, record.choices) as? Landed)?.let(::send)
+                (draw(record.text, record.choices) as? Landed)?.let { send(it) }
                 SaveResult.Saved
             }
             else -> remind()
@@ -407,7 +409,9 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     private suspend fun phoneUnits(): String? = engine.phoneUnitSystem(Locale.getDefault(), ZoneId.systemDefault().id)
 
-    private fun send(event: StoreEvent) {
+    private suspend fun send(event: StoreEvent) {
+        val before = open
+        if (event is Landed && before != null && before.health.erase != event.record.health.erase) live?.erase()
         shown.value = transition(shown.value, event)
     }
 

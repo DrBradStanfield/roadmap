@@ -5,13 +5,16 @@ import com.drstanfield.healthroadmap.healthconnect.LiveEvent.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
 
 // A fresh identity per operation, even across erase and reconnect.
-internal class Ticket
+internal class Ticket(val generation: Long = 0, val revision: Long = 0) {
+    val key = java.util.UUID.randomUUID().toString()
+}
 
 internal sealed interface LiveState {
     data object NotConnected : LiveState
     data class Unavailable(val reason: Availability.Missing) : LiveState
     data class Checking(val ticket: Ticket, val previous: Grants = emptySet()) : LiveState
     data class Requesting(val ticket: Ticket) : LiveState
+    data class Answered(val ticket: Ticket, val grants: Grants) : LiveState
     data object Denied : LiveState
     data object Away : LiveState
 
@@ -32,6 +35,7 @@ internal sealed interface LiveEvent {
     data class Missing(val ticket: Ticket, val reason: Availability.Missing) : LiveEvent
     data class Unmarked(val ticket: Ticket) : LiveEvent
     data class Connect(val ticket: Ticket) : LiveEvent
+    data class Sheet(val ticket: Ticket, val grants: Grants) : LiveEvent
     data class Permissions(val ticket: Ticket, val grants: Grants, val read: Ticket) : LiveEvent
     data class Finished(val ticket: Ticket, val checked: Grants, val readings: Readings) : Unprinted(), LiveEvent
     data class ErrorResult(val ticket: Ticket, val reason: Failure) : LiveEvent
@@ -61,10 +65,15 @@ private fun Granted.without(event: Revoked): LiveState {
 internal fun transition(state: LiveState, event: LiveEvent): LiveState = when (event) {
     Erase -> NotConnected
     Leave -> Away
-    is Return -> if (state is Requesting) state else Checking(event.ticket, (state as? Granted)?.grants.orEmpty())
+    is Return -> when (state) {
+        is Requesting -> state
+        is Answered -> Checking(event.ticket, state.grants)
+        else -> Checking(event.ticket, (state as? Granted)?.grants.orEmpty())
+    }
     is Missing -> if (state is Checking && state.ticket == event.ticket) Unavailable(event.reason) else state
     is Unmarked -> if (state is Checking && state.ticket == event.ticket) NotConnected else state
     is Connect -> if (state == NotConnected) Requesting(event.ticket) else state
+    is Sheet -> if (state == Requesting(event.ticket)) Answered(event.ticket, event.grants) else state
     is Permissions -> when {
         (state !is Checking || state.ticket != event.ticket) && state != Requesting(event.ticket) -> state
         event.grants.isEmpty() -> Denied

@@ -8,6 +8,8 @@ import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
 import com.drstanfield.healthroadmap.reminders.Reminders
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import com.drstanfield.healthroadmap.healthconnect.PhoneReader
 import java.io.File
 
 private val appStores = AppStores()
@@ -23,7 +25,10 @@ internal class AppStores {
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
-            else RecordStore(dropbox(app), Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
+            else {
+                val live = if (BuildConfig.HEALTH_CONNECT) LiveAccess(File(app.noBackupFilesDir, "health-connected"), PhoneReader(app)) else null
+                RecordStore(dropbox(app), Reminders(PhoneDelivery(app)), live) { EngineHost.open(app.assets, it) }
+            }
         }
     }
 }

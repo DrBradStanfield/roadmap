@@ -11,6 +11,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.drstanfield.healthroadmap.health.HealthState
+import com.drstanfield.healthroadmap.healthconnect.LiveModel
+import com.drstanfield.healthroadmap.healthconnect.LiveState
+import com.drstanfield.healthroadmap.healthconnect.Ticket
+import com.drstanfield.healthroadmap.healthconnect.granted
+import com.drstanfield.healthroadmap.healthconnect.permissions
+import com.drstanfield.healthroadmap.record.erasures
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
@@ -63,6 +74,42 @@ class MainActivity : ComponentActivity() {
 
     internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
+    internal val live: LiveModel by viewModels {
+        viewModelFactory { initializer {
+            val store = model.store
+            LiveModel(checkNotNull(store.live), store.erasures, { store.eraser.generation.value }, store.eraser::accepts)
+        } }
+    }
+
+    private fun sheet(ticket: Ticket) = activityResultRegistry.register(
+        ticket.key, PermissionController.createRequestPermissionResultContract(),
+    ) { answer ->
+        live.answer(ticket, granted(answer))
+        if (lifecycle.currentState == Lifecycle.State.RESUMED) live.resume()
+    }
+
+    internal fun connect() {
+        if (model.store.live != null) live.connect { sheet(it).launch(permissions.values.toSet()) }
+    }
+
+    @Composable
+    private fun ObserveHealth() {
+        val state by model.state.collectAsState()
+        if (state is HealthState.Shown && state.pages.isEmpty() && firstRun.state == FirstRun.Done) {
+            DisposableEffect(live) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) live.resume()
+                    if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) live.leave()
+                }
+                lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycle.removeObserver(observer)
+                    if (!isChangingConfigurations) live.leave()
+                }
+            }
+        }
+    }
+
     private lateinit var kept: SaveableStateRegistry
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +117,11 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         kept = SaveableStateRegistry(model.kept) { true }
-        setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
+        if (model.store.live != null) (live.state.value as? LiveState.Requesting)?.let { sheet(it.ticket) }
+        setContent {
+            if (model.store.live != null) ObserveHealth()
+            RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
