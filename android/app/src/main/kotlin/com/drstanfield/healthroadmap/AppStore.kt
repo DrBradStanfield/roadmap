@@ -54,7 +54,7 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val release by lazy { EngineDownloader.forApp(app) }
     val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
     val reader: (RecordStore.() -> InboxReader)? = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) {
-        { InboxRead(app, file.inbox.cache, { uploads }, { checkNotNull(open).seen.units }) }
+        { InboxRead(app, file.inbox.cache, { uploads }, { open?.seen?.units }) }
     } else null
     val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
     val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))

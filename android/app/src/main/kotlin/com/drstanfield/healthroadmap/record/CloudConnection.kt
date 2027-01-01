@@ -39,7 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -62,10 +61,11 @@ internal class CloudConnection(
     private val files = providers.files
     private val file = providers.file
     private val grants = providers.grants
-    override val inboxSetup = reader?.let {
-        InboxSetup(file.inbox, InboxFence(::inboxScope), ::inboxScope, file::labsAgreed, it)
+    override val inbox = reader?.let { InboxFence(::countedScope, ::inboxScope) }
+    override val inboxSetup by lazy {
+        if (reader == null || !launchClean) null
+        else InboxSetup(file.inbox, checkNotNull(inbox), ::inboxAccount, file::labsAgreed, reader)
     }
-    override val inbox = inboxSetup?.fence
 
     internal val launchClean by lazy {
         val clean = file.inbox.cleanUp(erase = false)
@@ -73,31 +73,31 @@ internal class CloudConnection(
         clean && finished
     }
 
-    internal fun inboxScope(): InboxScope? {
+    private fun inboxAccount(): String? {
+        val link = files.link() as? Link.Connected ?: return null
+        if (link.provider != "dropbox" || !files.canUse(link)) return null
+        return link.account?.takeIf { it.isNotBlank() }
+    }
+
+    internal fun inboxScope() = countedScope()?.takeIf { eraser.accepts(it.generation) && !file.inbox.owesOff() }
+
+    private fun countedScope(): InboxScope? {
         if (!launchClean) return null
         val at = eraser.generation.value
         val session = this.session ?: return null
-        val link = files.link() as? Link.Connected ?: return null
-        val account = link.account?.takeIf { it.isNotBlank() } ?: return null
-        if (link.provider != "dropbox" || !files.canUse(link) || file.inbox.owesOff()) return null
+        val account = inboxAccount() ?: return null
         val count = runCatching { file.watch() }.getOrNull() as? EraseWatch.Counted ?: return null
-        if (!eraser.accepts(at)) return null
         return InboxScope(session, account, at, count.identity)
     }
 
-    private fun inboxView(view: CloudRecordView, opening: Boolean) {
+    fun inboxView(view: CloudRecordView) {
         val fence = inbox ?: return
         if (view.session != session) return
-        val current = inboxScope()
-        if (current == null || current.erase != view.erase) return fence.send(InboxEvent.End)
+        val current = countedScope()
+        if (current == null || current.session != view.session || current.erase != view.erase) return fence.send(InboxEvent.End)
         val setting = runCatching { Json.parseToJsonElement(view.record).jsonObject.getValue("profile").jsonObject["inbox"] }
             .getOrElse { return fence.send(InboxEvent.End) }
-        if (opening) fence.send(InboxEvent.Open(current))
-        when (setting) {
-            JsonPrimitive(true) -> fence.send(InboxEvent.Agree(current))
-            null -> fence.send(InboxEvent.Unanswered)
-            else -> fence.send(InboxEvent.Off)
-        }
+        fence.send(InboxEvent.View(current, setting))
     }
 
     private val sender = HttpSender { request ->
@@ -128,7 +128,7 @@ internal class CloudConnection(
 
     override fun notify(event: String, payload: String, session: Int) {
         if (inbox != null && event == "changed" && session.toLong() == this.session) {
-            runCatching { inboxView(Json.decodeFromString<CloudRecordView>(payload), opening = false) }
+            runCatching { inboxView(Json.decodeFromString<CloudRecordView>(payload)) }
                 .onFailure { inbox.send(InboxEvent.End) }
         }
         val order = engine.entryOrder
@@ -357,7 +357,7 @@ internal class CloudConnection(
         }
         if (before?.firstConnect == true && !next.firstConnect) files.endFirstConnect()
         runEffects(next, returned, view)
-        if (type == "opened" && view != null) inboxView(view, opening = true)
+        if (type == "opened" && view != null) inboxView(view)
         publishStatus()
     }
 

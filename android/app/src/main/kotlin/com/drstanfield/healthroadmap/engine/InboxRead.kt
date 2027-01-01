@@ -8,7 +8,9 @@ import com.drstanfield.healthroadmap.chat.LabRead
 import com.drstanfield.healthroadmap.chat.UploadFile
 import com.drstanfield.healthroadmap.chat.labFailure
 import com.drstanfield.healthroadmap.upload.FileRules
+import com.drstanfield.healthroadmap.upload.PageWriteFailure
 import com.drstanfield.healthroadmap.upload.PhoneUploads
+import com.drstanfield.healthroadmap.upload.ReadFailure
 import com.drstanfield.healthroadmap.upload.UploadCache
 import com.drstanfield.healthroadmap.upload.UploadFiles
 import java.io.File
@@ -22,7 +24,7 @@ internal fun interface InboxReader {
 
 internal class InboxRead(
     private val phone: Context, private val folder: File, private val client: () -> EngineClient,
-    private val units: () -> String,
+    private val units: () -> String?,
     private val send: suspend (File, InboxRequest, UploadFile, String, UploadFlags) -> JsonObject =
         { cache, request, pages, system, flags ->
             LabRead(ChatLine(phone, client()), cache, inbox = request).send(pages, system, flags)
@@ -37,13 +39,19 @@ internal class InboxRead(
                 val source = cache.hold(name, rules.type(name), true) { it.writeBytes(bytes) }
                 val files = PhoneUploads(cache, engine, listOf(source))
                 val id = files.picks.keys.single()
-                val pages = files.convert(id)
+                val pages = try {
+                    files.convert(id)
+                } catch (failure: ReadFailure) {
+                    currentCoroutineContext().ensureActive()
+                    if (failure is PageWriteFailure || !request.allowed()) return droppedRead()
+                    return buildJsonObject { put("failure", "unreadable") }
+                }
                 currentCoroutineContext().ensureActive()
-                return send(cache.root, request, files.pages(id), units(), flags).inboxAnswer(pages)
+                return send(cache.root, request, files.pages(id), units() ?: "si", flags).inboxAnswer(pages)
             }
         } catch (_: Exception) {
             currentCoroutineContext().ensureActive()
-            return if (request.allowed()) buildJsonObject { put("failure", "unreadable") } else droppedRead()
+            return droppedRead()
         }
     }
 }

@@ -10,9 +10,11 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 internal class InboxSetup(
-    val file: InboxFile, val fence: InboxFence, val current: () -> InboxScope?,
+    val file: InboxFile, val fence: InboxFence, val account: () -> String?,
     val agreed: () -> Boolean, val reader: InboxReader,
 )
+
+internal class InboxDelivery(val answer: InboxAnswer, val originals: Map<String, UploadFile>)
 
 internal class InboxPort(
     private val setup: InboxSetup, private val scope: CoroutineScope,
@@ -22,24 +24,20 @@ internal class InboxPort(
     private class Read(val callback: Long, val job: Job)
     private val reads = mutableMapOf<String, Read>()
     private val held = mutableMapOf<String, UploadFile>()
-    var view: InboxAnswer? = null
+    @Volatile var view: InboxAnswer? = null
         private set
 
-    suspend fun admits(request: String) = withContext(Dispatchers.IO) {
-        when (Json.parseToJsonElement(request).jsonObject.text("kind")) {
-            "auto", "open" -> setup.fence.ticket(download = false) != null
-            "enable" -> setup.current() != null
-            else -> true
-        }
+    fun deliver(result: EngineResult<DoorAnswer>): InboxDelivery? {
+        val answer = result.read(InboxAnswer.serializer()).valueOrNull() ?: return null
+        val originals = if (answer.review == null) emptyMap() else held.toMap().also { held.clear() }
+        return InboxDelivery(answer, originals)
     }
-
-    fun takeHeld() = held.toMap().also { held.clear() }
 
     fun answer(text: String, bytes: ByteArray?, callback: Long?): String = try {
         val request = Json.parseToJsonElement(text).jsonObject
         buildJsonObject {
             when (request.text("kind")) {
-                "account" -> put("account", setup.current()?.account)
+                "account" -> put("account", setup.account())
                 "folders" -> put("folders", true)
                 "agreed" -> put("agreed", setup.agreed())
                 "load" -> put("text", setup.file.load())

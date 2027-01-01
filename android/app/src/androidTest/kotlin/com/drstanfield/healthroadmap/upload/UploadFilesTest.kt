@@ -233,7 +233,7 @@ class UploadFilesTest {
             val client = EngineClient(host, "phone")
             val flags = UploadFlags(true, false, true)
             val request = InboxRequest(1234) { true }
-            val read = InboxRead(context, folder, { client }, { "si" }) { cache, limit, pages, units, asked ->
+            val read = InboxRead(context, folder, { client }, { null }) { cache, limit, pages, units, asked ->
                 assertEquals(folder, cache.parentFile)
                 assertEquals(cache, (pages as HeldFile).file.parentFile?.parentFile?.parentFile)
                 assertEquals(1234L, limit.timeoutMs)
@@ -248,13 +248,30 @@ class UploadFilesTest {
             assertEquals(letterRead()["line"], result["line"])
             assertEquals(Json.parseToJsonElement("""{"count":1,"truncated":false}"""), result["pages"])
             assertEquals(Json.parseToJsonElement("""{"failure":"unreadable"}"""), read.read("file.pdf", bytes, flags, request))
+            val dropped = labFailure("dropped").inboxAnswer(null)
+            val missing = InboxRead(context, folder, { error("rules unavailable") }, { "si" })
+            assertEquals(dropped, missing.read("page.png", bytes, flags, request))
+            val failed = InboxRead(context, folder, { client }, { "si" }) { _, _, _, _, _ -> throw ReadFailure("late") }
+            assertEquals(dropped, failed.read("page.png", bytes, flags, request))
+            assertEquals(dropped, read.read("page.png", byteArrayOf(), flags, request))
             assertTrue(checkNotNull(folder.list()).isEmpty())
+            assertTrue(folder.delete())
+            folder.writeText("occupied")
+            assertEquals(dropped, read.read("page.png", bytes, flags, request))
+            assertTrue(folder.delete())
         }
         val failure = labFailure("timeout").inboxAnswer(null)
         assertEquals(Json.parseToJsonElement("""{"status":null,"body":null,"contentType":null,"local":{"kind":"timeout"}}"""), failure)
         val refused = Json.parseToJsonElement("""{"type":"sendFailed","status":503,"body":"","contentType":null}""")
         assertEquals(Json.parseToJsonElement("""{"status":503,"body":"","contentType":null}"""),
             (refused as kotlinx.serialization.json.JsonObject).inboxAnswer(null))
+    }
+
+    /** US-83 AC41 */
+    @Test fun noRoomForPagesIsNotADecodeFailure() {
+        val source = files.hold("file.pdf", "application/pdf", true) { it.writeText("file") }
+        File(source.file.parentFile, "pages").writeText("occupied")
+        assertThrows(PageWriteFailure::class.java) { source.convert(rules) }
     }
 
     @Test fun brokenPdfAndInterruptedRead() {
