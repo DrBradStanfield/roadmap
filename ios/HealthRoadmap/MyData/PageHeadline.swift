@@ -12,6 +12,7 @@ struct Headline: Equatable {
 }
 
 struct PageHeadline: View {
+    @Environment(\.phoneWords) private var phoneWords
     let headline: Headline
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -19,7 +20,7 @@ struct PageHeadline: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(headline.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
             layout(spacing: 6).callAsFunction {
-                if headline.parts.isEmpty { Text("None").font(Self.large) }
+                if headline.parts.isEmpty { Text(phoneWords.history.none).font(Self.large) }
                 ForEach(headline.parts, id: \.self) { part in
                     layout(spacing: 4).callAsFunction {
                         Text(part.number).font(Self.large).monospacedDigit().contentTransition(.numericText())

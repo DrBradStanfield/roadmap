@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingPage<Content: View, Actions: View>: View {
+    @Environment(\.phoneWords) private var phoneWords
     let symbol: String
     let tint: Color
     let title: String
@@ -29,7 +30,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
         VStack(spacing: 0) {
             if let progress, let index = OnboardingStep.questions.firstIndex(of: progress) {
                 ProgressView(value: Double(index + 1), total: Double(OnboardingStep.questions.count))
-                    .accessibilityLabel("Question \(index + 1) of \(OnboardingStep.questions.count)")
+                    .accessibilityLabel(phoneWords.questions.progress.filled(["index": "\(index + 1)", "count": "\(OnboardingStep.questions.count)"]))
                     .padding(.bottom, 12)
             }
             GeometryReader { screen in

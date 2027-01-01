@@ -4,13 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // answers its headers once the App Attest counter is spent, then streams the
 // read's answer as NDJSON. Model calls are mocked: no spend.
 
-const mocks = vi.hoisted(() => ({ verified: 0, gateOpts: [] as Array<{ admit?: unknown }>, extract: vi.fn(), rootPem: '', extractOne: null as null | ((...a: unknown[]) => Promise<never>) }));
+const mocks = vi.hoisted(() => ({ verified: 0, extract: vi.fn(), rootPem: '', extractOne: null as null | ((...a: unknown[]) => Promise<never>) }));
 vi.mock('@sentry/react-router', async (original) => ({ ...await original<typeof import('@sentry/react-router')>(), captureException: vi.fn(), captureMessage: vi.fn() }));
-vi.mock('./app-gate.server', async (original) => {
-  const real = await original<typeof import('./app-gate.server')>();
-  // A pass-through that records each call's options: which routes ask for capacity admission.
-  return { ...real, appGate: (request: Request, opts: Parameters<typeof real.appGate>[1]) => { mocks.gateOpts.push(opts); return real.appGate(request, opts); } };
-});
 vi.mock('./lab-extract-one.server', async (original) => {
   const real = await original<typeof import('./lab-extract-one.server')>();
   // A stand-in only where a test sets one: a read that throws past extractOneFileResult's own catch.

@@ -221,9 +221,8 @@ describe('writeTrendingMetafield — commit verification', () => {
 
   function fakeAdmin(metafieldsSetResult: unknown) {
     return {
-      graphql: vi.fn(async (_query: string, _opts?: unknown) => ({
-        json: async () => ({ data: { metafieldsSet: metafieldsSetResult } }),
-      })),
+      graphql: vi.fn(async (_query: PropertyKey, _opts?: unknown) =>
+        Response.json({ data: { metafieldsSet: metafieldsSetResult } })),
     };
   }
 
@@ -292,7 +291,9 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
   // traffic, and echoes the metafield value back as written.
   let trafficRows: Record<string, unknown>[] = [articleRow];
   const okAdmin = {
-    graphql: vi.fn(async (query: string, opts?: { variables?: any }) => {
+    // The Admin API types a query as a key of its operations, so as any property key.
+    graphql: vi.fn(async (key: PropertyKey, opts?: { variables?: { metafields?: Array<{ value: string }> } }) => {
+      const query = String(key);
       let body: unknown;
       if (query.includes('shopifyqlQuery')) {
         body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {
@@ -306,7 +307,7 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
           { id: 'gid://shopify/Metafield/1', value, updatedAt: '2026-08-28T00:00:00Z' },
         ] } } };
       }
-      return { json: async () => body };
+      return Response.json(body);
     }),
   };
 
@@ -332,7 +333,7 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
     vi.mocked(Sentry.captureException).mockClear();
     okAdmin.graphql.mockClear();
     stop = cron.stopTrendingCron;
-    const adminMock = vi.mocked(unauthenticated.admin).mockReset();
+    const adminMock = vi.mocked(unauthenticated.admin, { partial: true }).mockReset();
     const lockMock = vi.mocked(tryAcquireCronLock).mockReset();
     return { cron, adminMock, lockMock, Sentry };
   }
@@ -343,7 +344,7 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
     lockMock.mockResolvedValue('won');
     adminMock
       .mockRejectedValueOnce(new Error('unauthenticated.admin failed'))
-      .mockResolvedValue({ admin: okAdmin } as any);
+      .mockResolvedValue({ admin: okAdmin });
 
     cron.startTrendingCron();
     await vi.advanceTimersByTimeAsync(HOUR_MS); // 04:30: lock won, run fails
@@ -354,7 +355,7 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
     await vi.advanceTimersByTimeAsync(HOUR_MS); // 05:30: the day is still open
     expect(lockMock).toHaveBeenCalledTimes(2);
     expect(adminMock).toHaveBeenCalledTimes(2);
-    const metafieldWrites = okAdmin.graphql.mock.calls.filter(([q]) => q.includes('metafieldsSet'));
+    const metafieldWrites = okAdmin.graphql.mock.calls.filter(([q]) => String(q).includes('metafieldsSet'));
     expect(metafieldWrites).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(HOUR_MS); // 06:30: done for the day
@@ -367,9 +368,9 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
     ['traffic on no indexed article', [{ landing_page_path: '/pages/roadmap', sessions: '900' }]],
   ])('US-28 AC6a: %s writes nothing, is reported, and the next tick tries again', async (_case, rows) => {
     const { cron, adminMock, lockMock, Sentry } = await loadTick();
-    const written = () => okAdmin.graphql.mock.calls.filter(([q]) => q.includes('metafieldsSet')).map(([, o]) => o?.variables?.metafields[0].value);
+    const written = () => okAdmin.graphql.mock.calls.filter(([q]) => String(q).includes('metafieldsSet')).map(([, o]) => o?.variables?.metafields?.[0].value);
     lockMock.mockResolvedValue('won');
-    adminMock.mockResolvedValue({ admin: okAdmin } as unknown as Awaited<ReturnType<typeof adminMock>>);
+    adminMock.mockResolvedValue({ admin: okAdmin });
     trafficRows = rows;
 
     cron.startTrendingCron();
@@ -392,7 +393,7 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
     lockMock
       .mockRejectedValueOnce(new Error('cron lock acquire failed (trending_cron)'))
       .mockResolvedValue('won');
-    adminMock.mockResolvedValue({ admin: okAdmin } as any);
+    adminMock.mockResolvedValue({ admin: okAdmin });
 
     cron.startTrendingCron();
     await vi.advanceTimersByTimeAsync(HOUR_MS); // 04:30: acquire throws

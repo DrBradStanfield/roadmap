@@ -13,10 +13,10 @@ final class ChatHistoryStore {
             if case .loaded(let rows) = self { rows } else { [] }
         }
 
-        var notice: String? {
+        func notice(_ words: ResolvedWords) -> String? {
             switch self {
             case .unavailable: "Chat history unavailable"
-            case .loaded(let rows): rows.isEmpty ? "No saved conversations yet." : nil
+            case .loaded(let rows): rows.isEmpty ? words.chat.empty : nil
             }
         }
 

@@ -4,6 +4,7 @@
 // values stay, and the whole-tool error never shows.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 
 vi.mock('../lib/roadmap-data', () => ({ getShownErase: () => '' }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -14,13 +15,13 @@ vi.mock('./HistoryPanel', () => {
 });
 
 const CHART_TEXT = 'The chart could not load. Check your connection, then reload the page to see it.';
-const ldl = (id: string, value: number, day: string) =>
-  ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' }) as any;
+const ldl = (id: string, value: number, day: string): ApiMeasurement =>
+  ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' });
 
 // Each test is a fresh page load: a new ValuePage module, so its lazy chart import starts unasked.
 let ValuePage: typeof import('./ValuePage').ValuePage;
 let Sentry: typeof import('../lib/sentry').Sentry;
-const page = (history: any[]) => (
+const page = (history: ApiMeasurement[]) => (
   <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={history} labValues={[]}
     ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
 );

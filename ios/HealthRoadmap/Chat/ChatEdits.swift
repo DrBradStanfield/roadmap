@@ -149,6 +149,7 @@ final class ChatEdits {
 
 /// Mask these lines with the rest of the window. They can hold health values.
 struct ChatEditBanners: View {
+    @Environment(\.phoneWords) private var phoneWords
     let edits: ChatEdits
 
     var body: some View {
@@ -179,7 +180,7 @@ struct ChatEditBanners: View {
                         .accessibilityHint("Puts your medications back as they were")
                 }
                 Spacer()
-                Button("Close", systemImage: "xmark") { edits.close() }
+                Button(phoneWords.chat.close, systemImage: "xmark") { edits.close() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .disabled(edits.busy)
@@ -205,7 +206,7 @@ struct ChatEditBanners: View {
                     .frame(maxWidth: .infinity)
                     .disabled(edits.busy)
             } else {
-                Button("Close") { edits.notNow() }
+                Button(phoneWords.chat.close) { edits.notNow() }
                     .frame(maxWidth: .infinity)
             }
         }

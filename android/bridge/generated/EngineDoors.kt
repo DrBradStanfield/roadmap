@@ -92,6 +92,7 @@ enum class EngineDoor(
     INBOX_START("inboxStart", DoorKind.SYNC, true, true, false, listOf("port"), listOf(), null),
     INBOX_RUN_JSON("inboxRunJson", DoorKind.PROMISE, true, true, false, listOf("request"), listOf(), "InboxAnswer"),
     CLOUD_STEP_JSON("cloudStepJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "CloudStep"),
+    PHONE_WORDS_JSON("phoneWordsJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "PhoneWords"),
     PLACE_NAME("placeName", DoorKind.SYNC, true, true, false, listOf("name"), listOf(), null),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }

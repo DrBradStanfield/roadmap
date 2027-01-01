@@ -10,6 +10,7 @@ const HEALTH_CORE = 'packages/health-core/src/';
 
 /** What the iPhone's other doors add, by why. */
 export const IPHONE_INPUTS = {
+  words: ['entry-words.ts', 'phone-words.ts'],
   /** The full guides use the screening notes and sources already in the record plan. */
   library: [
     'library/care.ts', 'library/catalogue.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',

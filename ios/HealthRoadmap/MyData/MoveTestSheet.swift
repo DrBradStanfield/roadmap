@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MoveTestSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     enum Finished: Equatable {
         case moved(day: String, words: String)
         // The test changed underneath. Nothing moved.
@@ -49,7 +50,7 @@ struct MoveTestSheet: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if model.cancel() { dismiss() } }.disabled(model.saving)
+                    Button(phoneWords.entry.cancel) { if model.cancel() { dismiss() } }.disabled(model.saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Move") { move() }.disabled(!model.canMove)

@@ -10,7 +10,7 @@ vi.mock('@sentry/react-router', async (original) => ({
 }));
 const mode = vi.hoisted(() => ({ throw: null as unknown, drop: false, outputs: [] as unknown[], crumbThrow: null as unknown }));
 vi.mock('../../instrument-scrub.mjs', async (original) => {
-  const real = await original<Record<string, any>>();
+  const real = await original<typeof import('../../instrument-scrub.mjs')>();
   return {
     ...real,
     scrubBreadcrumbData: (data: unknown) => {
@@ -29,7 +29,9 @@ vi.mock('../../instrument-scrub.mjs', async (original) => {
 
 const SENTINEL = 'MSG_SENTINEL_9a3f';
 const FIXED = (name: string) => `Sentry scrub failed (${name}); event dropped`;
-type Item = [{ type: string }, Record<string, any>];
+// A client report is not an event. Its counts are the one field read here.
+type Item = [{ type: string }, Sentry.Event & { discarded_events?: Array<{ category: string; reason: string }> }];
+type ErrorItem = [Item[0], Sentry.Event & { exception: { values: Sentry.Exception[] } }];
 const envelopes: Array<[unknown, Item[]]> = [];
 const items = () => envelopes.flatMap(([, list]) => list);
 // A client report holds counts and reasons only, and a session holds a status
@@ -37,7 +39,7 @@ const items = () => envelopes.flatMap(([, list]) => list);
 // neither carries event content. Every other item is content the SDK sent.
 const content = () => items().filter(([h]) => h.type !== 'client_report' && h.type !== 'session');
 const discarded = () => items().filter(([h]) => h.type === 'client_report')
-  .flatMap(([, p]) => p.discarded_events as Array<{ category: string; reason: string }>);
+  .flatMap(([, p]) => p.discarded_events!);
 async function settle(until: () => void) {
   await vi.waitFor(async () => { await Sentry.flush(100); until(); }, { timeout: 2000 });
 }
@@ -68,7 +70,7 @@ beforeAll(async () => {
     enabled: true,
     tracesSampleRate: 1,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope as unknown as [unknown, Item[]]); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope as [unknown, Item[]]); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });
@@ -174,7 +176,7 @@ describe('US-09 AC7i: a server scrub hook that throws sends nothing', () => {
     // The very object each hook returned is what went out.
     for (const payload of sent) expect(mode.outputs).toContain(payload);
     // The message is scrubbed (stack frames keep their source lines, which quote this file).
-    const [, event] = content().find(([h]) => h.type === 'event')!;
+    const [, event] = content().find((item): item is ErrorItem => item[0].type === 'event' && item[1].exception?.values !== undefined)!;
     expect(event.exception.values[0].value).not.toContain('3.2');
     expect(errorLog).not.toHaveBeenCalled();
   });

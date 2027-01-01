@@ -52,6 +52,7 @@ import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -184,7 +185,10 @@ class ProductTest : SupplementPages() {
         click(close)
         stage.onNode(close).assertDoesNotExist()
         stage.onNode(hasTestTag("supplement.photo")).assertDoesNotExist()
-        assertEquals(list.fetchSemanticsNode().positionInRoot.y, stage.onNodeWithTag(line.key).fetchSemanticsNode().positionInRoot.y, 1f)
+        // A card that opens a band has the band's gap of 6 dp above it.
+        val gap = with(stage.density) { 6.dp.toPx() }
+        val below = stage.onNodeWithTag(line.key).fetchSemanticsNode().positionInRoot.y - list.fetchSemanticsNode().positionInRoot.y
+        assertTrue("$below", below in -1f..gap + 1f)
     }
 
     @Test

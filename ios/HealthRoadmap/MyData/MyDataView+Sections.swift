@@ -175,7 +175,7 @@ extension MyDataView {
         }
         let labs = page.labs.map { ValueLine(id: $0.id, page: $0, label: Self.valueRow($0, tint: MetricChart.labTint, column: page.bloodColumn)) }
         valueCard(tests + labs, below: 1)
-        AddRow(title: "Add blood test") { send(.show(.addingTest(nil))) }
+        AddRow(title: phoneWords.bloodTest.addTitle) { send(.show(.addingTest(nil))) }
             .bandRow(BandRow(tests.count + labs.count, of: tests.count + labs.count + 1))
     }
 

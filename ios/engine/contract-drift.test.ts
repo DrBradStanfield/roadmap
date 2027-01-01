@@ -70,3 +70,11 @@ describe('US-25 AC18c: a typed answer holds its contract shape (I-2 step 3)', ()
     expect(CONVERSION.parse(JSON.parse(entry.convertJson('weight', 80, 'si', 'conventional')))).toMatchObject({ feetInches: null });
   });
 });
+
+it('US-25 AC94 reads an absent words door through the optional guard and every label as optional', () => {
+  const swift = read('HealthRoadmap/Engine/Generated/EnginePhoneWords.swift');
+  expect(swift).toContain('try optionalCall("phoneWordsJson", [])');
+  const fields = swift.split('\n').filter(line => line.startsWith('    let '));
+  expect(fields.length).toBeGreaterThan(0);
+  expect(fields.filter(line => !line.endsWith('?'))).toEqual([]);
+});

@@ -240,6 +240,7 @@ describe('one typecheck list (CI tidy, 2026-11-26)', () => {
       'tsc --noEmit -p packages/health-core/tsconfig.json',
       'tsc --noEmit -p packages/health-core/tsconfig.tests.json',
       'tsc --noEmit -p tsconfig.server.json',
+      'tsc --noEmit -p tsconfig.server-tests.json',
       'tsc --noEmit -p tsconfig.engine.json',
       'tsc --noEmit -p tsconfig.engine-tests.json',
       'tsc --noEmit -p tsconfig.tools.json',

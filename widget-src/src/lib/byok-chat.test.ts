@@ -6,11 +6,23 @@
  * number must cost its own field and nothing else.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { ChatTurnMessage, ToolResultBlock } from '@roadmap/health-core/run-roadmap';
 
+/** The fields of a request to Anthropic that these tests read. */
+interface SentBody {
+  model: string; max_tokens: number; thinking: { type: string }; system: string; tool_choice?: { type: string };
+  tools: Array<{ name: string; description: string; input_schema: { properties: Record<string, { type?: string; description?: string }> } }>;
+  messages: ChatTurnMessage[];
+}
+/** A second request, which ends on the tool results. */
+type RoundBody = { messages: { at(index: -1): { content: ToolResultBlock[] } } } & SentBody;
+function assertRound(body: SentBody): asserts body is RoundBody {
+  if (!Array.isArray(body.messages.at(-1)?.content)) throw new Error('The request does not end on tool results');
+}
 const state = vi.hoisted(() => ({
-  sent: null as { system: string } | null,
+  sent: null as SentBody | null,
   /** Every request body, and replies to hand back in order (then the default). */
-  bodies: [] as Array<Record<string, any>>,
+  bodies: [] as SentBody[],
   replies: [] as Array<{ text: string; blocks: unknown[] } | Error>,
   /** The chat-history store getChatHistory hands back: null, as when it could not be opened. */
   store: null as null | { getMessages: (id: string) => Array<{ role: string; content: string }>; recordExchange: () => Promise<unknown>; heldChanges?: () => unknown[]; eraseMarks: () => string[] },
@@ -22,7 +34,7 @@ vi.mock('./byok-anthropic', () => ({
   ByokAnthropicError: class ByokAnthropicError extends Error {
     constructor(readonly code: string, message: string) { super(message); }
   },
-  callAnthropicDirectRaw: async (_key: string, body: { system: string }) => {
+  callAnthropicDirectRaw: async (_key: string, body: SentBody) => {
     state.sent = body;
     state.bodies.push(body);
     const reply = state.replies.shift() ?? { text: 'ok', blocks: [] };
@@ -223,6 +235,7 @@ describe('US-15 AC33: run_roadmap in the Pages chat', () => {
     expect(result!.proposedEdits).toEqual([{ kind: 'field', field: 'ldlC', displayValue: 4.1, unitSystem: 'si', date: null }]);
     expect(state.bodies).toHaveLength(2);
     const second = state.bodies[1];
+    assertRound(second);
     expect(second.tool_choice).toEqual({ type: 'none' });
     expect(second.messages.at(-2)).toEqual({ role: 'assistant', content: [RUN, FIELD] });
     const [runResult, fieldResult] = second.messages.at(-1).content;
@@ -235,9 +248,10 @@ describe('US-15 AC33: run_roadmap in the Pages chat', () => {
     const run = { ...RUN, input: { values: [], sex: 'male', height: { value: 170, unit: 'cm' }, age: 17 } };
     state.replies = [{ text: '', blocks: [run] }, { text: 'Under 18.', blocks: [{ type: 'text', text: 'Under 18.' }] }];
     await sendMessage('I am 17, LDL 4.1 mmol/L', null, null);
-    const tool = state.bodies[0].tools.find((t: { name: string }) => t.name === 'run_roadmap');
+    const tool = state.bodies[0].tools.find((t: { name: string }) => t.name === 'run_roadmap')!;
     expect(tool.input_schema.properties.age.type).toBe('integer');
     expect(tool.input_schema.properties.birthYear.description).toMatch(/do not compute/i);
+    assertRound(state.bodies[1]);
     const result = JSON.parse(state.bodies[1].messages.at(-1).content[0].content);
     expect(result.applied).toEqual(['sex', 'heightCm', 'age']);
     expect(result.roadmap.profile.knownMinor).toBe(true);
@@ -248,6 +262,7 @@ describe('US-15 AC33: run_roadmap in the Pages chat', () => {
     state.replies = [{ text: '', blocks: [suspect] }, { text: 'Is that mmol/L?', blocks: [{ type: 'text', text: 'Is that mmol/L?' }] }];
     const { result } = await sendMessage('my LDL is 3.4 mg/dL', null, SNAPSHOT);
     expect(state.bodies).toHaveLength(2);
+    assertRound(state.bodies[1]);
     expect(state.bodies[1].messages.at(-1).content[0].content).toMatch(/^Not saved: this value looks like it may be in a different unit/);
     expect(result!.content).toBe('Is that mmol/L?');
     expect(result).not.toHaveProperty('proposedEdits');
@@ -303,7 +318,7 @@ describe('US-15 AC34: the Pages chat request on Haiku 5.5', () => {
 
   it('sends Haiku 5.5 with thinking disabled, no temperature, ending on the user turn', async () => {
     await sendMessage('hi', null, SNAPSHOT);
-    const body = state.sent as unknown as Record<string, any>;
+    const body = state.sent!;
     expect(body.model).toBe('claude-haiku-5-5');
     expect(body.max_tokens).toBe(2048);
     expect(body.thinking).toEqual({ type: 'disabled' });
@@ -358,7 +373,7 @@ describe('US-15 AC47a: a Pages chat follow-up keeps its conversation when the hi
   it('sends the turns the chat shows when no store is open', async () => {
     const { error } = await sendMessage('And my HDL?', 'conv-1', null, SHOWN);
     expect(error).toBeNull();
-    expect(state.bodies[0].messages.map((m: { role: string; content: string }) => [m.role, m.content])).toEqual([
+    expect(state.bodies[0].messages.map((m) => [m.role, m.content])).toEqual([
       ['user', 'What is my LDL target?'],
       ['assistant', 'Synthetic answer about LDL.'],
       ['user', 'And my HDL?'],
@@ -373,7 +388,7 @@ describe('US-15 AC47a: a Pages chat follow-up keeps its conversation when the hi
       createdAt: '2026-01-01T00:00:00Z',
     }));
     await sendMessage('And my HDL?', 'conv-1', null, shown);
-    const sent = state.bodies[0].messages.map((m: { content: string }) => m.content);
+    const sent = state.bodies[0].messages.map((m) => m.content);
     expect(sent).toHaveLength(21);
     expect(sent[0]).toBe('Shown turn 3');
     expect(sent[20]).toBe('And my HDL?');
@@ -382,7 +397,7 @@ describe('US-15 AC47a: a Pages chat follow-up keeps its conversation when the hi
   it('control: an open store is still the history, not the copy on screen', async () => {
     state.store = { getMessages: () => [{ role: 'user', content: 'Stored question' }, { role: 'assistant', content: 'Stored answer' }], recordExchange: async () => [], eraseMarks: () => [] };
     await sendMessage('And my HDL?', 'conv-1', null, SHOWN);
-    expect(state.bodies[0].messages.map((m: { content: string }) => m.content)).toEqual(['Stored question', 'Stored answer', 'And my HDL?']);
+    expect(state.bodies[0].messages.map((m) => m.content)).toEqual(['Stored question', 'Stored answer', 'And my HDL?']);
   });
 
   it('control: a new conversation sends no earlier turns', async () => {

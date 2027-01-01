@@ -378,9 +378,9 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(TourStep.allCases.filter(\.isTip), [.snapshot, .foundation, .bloodTests])
         XCTAssertEqual([SnapshotTip.step, FoundationTip.step, BloodTestsTip.step], [.snapshot, .foundation, .bloodTests],
                        "each tip carries its own step")
-        XCTAssertEqual(SnapshotTip.line, "Your numbers, grouped by topic. Tap any row for its history and what it means.")
-        XCTAssertEqual(FoundationTip.line, "Each card comes with the reason and the evidence. Tap a card to read it.")
-        XCTAssertEqual(BloodTestsTip.line, "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.")
+        XCTAssertEqual(SnapshotTip.line(.packaged), "Your numbers, grouped by topic. Tap any row for its history and what it means.")
+        XCTAssertEqual(FoundationTip.line(.packaged), "Each card comes with the reason and the evidence. Tap a card to read it.")
+        XCTAssertEqual(BloodTestsTip.line(.packaged), "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.")
         XCTAssertEqual(BloodTestsTip.actionTitle, "Upload labs")
     }
 
@@ -389,9 +389,9 @@ final class TourTipsTests: XCTestCase {
         XCTAssertNil(FoundationTip.actionTitle)
         XCTAssertEqual(BloodTestsTip.actionTitle, "Upload labs", "tip 3's lab upload, above the row")
         XCTAssertEqual([SnapshotTip.counter, FoundationTip.counter, BloodTestsTip.counter], ["1/3", "2/3", "3/3"])
-        XCTAssertEqual([SnapshotTip.spokenCounter, FoundationTip.spokenCounter, BloodTestsTip.spokenCounter],
+        XCTAssertEqual([SnapshotTip.spokenCounter(.packaged), FoundationTip.spokenCounter(.packaged), BloodTestsTip.spokenCounter(.packaged)],
                        ["Tip 1 of 3", "Tip 2 of 3", "Tip 3 of 3"], "what VoiceOver reads")
-        XCTAssertEqual([SnapshotTip.nextTitle, FoundationTip.nextTitle, BloodTestsTip.nextTitle], ["Next", "Next", "Done"])
+        XCTAssertEqual([SnapshotTip.nextTitle(.packaged), FoundationTip.nextTitle(.packaged), BloodTestsTip.nextTitle(.packaged)], ["Next", "Next", "Done"])
         XCTAssertEqual([SnapshotTip.skippable, FoundationTip.skippable, BloodTestsTip.skippable], [true, true, false], "nothing is left to skip on the last tip")
         XCTAssertEqual([SnapshotTip.side, FoundationTip.side, BloodTestsTip.side], [.top, .bottom, .bottom], "tip 1 sits above the numbers it describes")
     }

@@ -140,7 +140,7 @@ describe('runJobs and the fix queue', () => {
     json: async () => ({ content: [{ type: 'text', text }], usage: { input_tokens: 1000, output_tokens: 100 } }),
   }) as unknown as Response;
   it('stops at --max-calls and sends the pinned model with no sampling params', async () => {
-    const bodies: any[] = [];
+    const bodies: Array<{ model: string; temperature?: number }> = [];
     const fetchImpl = async (_u: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return answer('{"findings": []}'); };
     const r = await runJobs(jobs, { apiKey: 'k', fetchImpl, maxCalls: 1, maxUsd: 5, date: 'd' });
     expect(bodies).toHaveLength(1);
