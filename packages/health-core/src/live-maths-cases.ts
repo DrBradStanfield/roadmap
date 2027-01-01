@@ -2,14 +2,14 @@ import { covered, liveSummary, liveTrend, nightDay } from './live-maths';
 import { localDay } from './merge';
 
 export function liveCases() {
-  const nights = [
+  const nights = ([
     ['2026-03-08T21:59:59Z', 'America/New_York', '2026-03-08'],
     ['2026-03-08T22:00:00Z', 'America/New_York', '2026-03-09'],
     ['2026-03-08T22:00:00Z', 'America/Los_Angeles', '2026-03-08'],
     ['2026-11-01T23:00:00Z', 'America/New_York', '2026-11-02'],
     ['2026-12-31T18:00:00Z', 'UTC', '2027-01-01'],
     ['2027-01-01T00:00:00Z', 'UTC', '2027-01-01'],
-  ].map(([instant, zone, expected]) => {
+  ] as const).map(([instant, zone, expected]) => {
     const parts = new Intl.DateTimeFormat('en-GB', {
       timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
     }).formatToParts(new Date(instant));
