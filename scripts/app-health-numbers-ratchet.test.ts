@@ -4,9 +4,9 @@
 //
 // All three languages are read as text. Not seen: a neutral name (`value > 130`), a value under a new name (`if let v = bmi, v > 25`),
 // a number in a table or given to a helper, a comparison with an engine limit, and the .liquid files. 0 passes: "more than 0" asks whether there is a value.
-// Nor: arithmetic beside the sign, a limit chosen by sex or unit, `toFixed`, `===`, a `when` inside a `when`,
+// Nor: arithmetic beside the sign, a limit chosen by sex or unit, `toFixed`, `===`, a `when` inside a `when`, Kotlin `downTo`,
 // Swift `case let ... where`, a name that ends in height or a time unit, a box written inside a string, a bracket that runs over two lines,
-// a box whose name is not in double quotes, the rest of a line after a lone quote mark in page text, and code after a lone backtick there if a later one closes it.
+// a box whose name is not in double quotes or whose limit is a named constant (`min={MIN}`), the rest of a line after a lone quote mark in page text, and code after a lone backtick there if a later one closes it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,10 +44,10 @@ const nest = (open: string, close: string, not: string, depth: number): string =
 const CALL = nest('\\(', '\\)', '\\n', 4);
 const BRACES = nest('\\{', '\\}', '', 8);
 const NAME = String.raw`(?:[A-Za-z_$]|(?<![\w$)\]][?!]+)${CALL})(?:[\w$]|\.(?=[A-Za-z_])|${CALL}|\[[^\[\]\n]*\]|[?!]+(?:\.(?=[A-Za-z_])|(?=[\[) ])))*`;
-const SIDE = `(?<![\\w$.)\\]])(${NAME}|${NUM})(?:\\s*(?:\\?\\?|\\?:)\\s*(?:${NAME}|${NUM})){0,2}`; // with its fallback: egfr ?? 100, egfr ?: 100
+const SIDE = `(?<![\\w$.)\\]])(${NAME}|${NUM})((?:\\s*(?:\\?\\?|\\?:)\\s*(?:${NAME}|${NUM})){0,2})`; // with its fallback: egfr ?? 100, egfr ?: 100
 const RANGE = '(?:\\.\\.[.<]?|until\\b)';
 const FORMS = [
-  `${SIDE}\\s*[<>]=?\\s*\\(*${SIDE}`, // bmi > 25, 25 < bmi
+  `${SIDE}\\s*[<>]=?\\s*(?=(${NAME})?)\\(*${SIDE}`, // bmi > 25, 25 < bmi, 60 > (old ?? egfr)
   `(?<!\\bfor \\(?)${SIDE}\\s+!?in\\s+\\(?${SIDE}\\s*${RANGE}(?:\\s*(${NUM}|${NAME}))?`, // age in 0 until 18
   `(?:${SIDE}\\s*)?${RANGE}(?:\\s*(${NUM}|${NAME}))?(?:\\s*\\))?\\s*(?:\\.contains\\(|~=\\s*)(${NAME})`, // (50...75).contains(age), 50...75 ~= age
   `\\b(?:min|max|minOf|maxOf)\\(\\s*${SIDE}\\s*,\\s*${SIDE}\\s*\\)`, // Math.min(age, 90)
@@ -59,19 +59,19 @@ const CODE = /\/\*[\s\S]*?\*\/|(?<!:)\/\/.*|(?<=[(=,:!&|?;\n] ?|return )\/(?![/*
 const TEXT = /\\\(|\$\{|\\[\s\S]|"""|["'`\n]|[^\\$"'`\n]+|[\s\S]/y;
 /** The source without its comments and the words in quotes. A quoted single word stays (`id="age"`), and so does code inside `${ }` or Swift's `\( )`. */
 function codeOf(file: string, source: string): string {
-  const opens = /swift$/.test(file) ? '\\(' : '${';
   const inside: string[] = []; // what closes each quote and bracket that is open here
   let code = '';
   for (let i = 0; i < source.length;) {
     const end = inside.at(-1);
     const quoted = /^["'`]/.test(end ?? '');
+    const opens = /swift$/.test(file) ? '\\(' : end === '`' || /kt$/.test(file) ? '${' : '';
     const pattern = quoted ? TEXT : CODE;
     pattern.lastIndex = i;
     const [t] = pattern.exec(source)!;
     i += t.length;
-    code += (quoted && t !== end) || /^\/./.test(t) ? blank(t) : t;
+    code += (quoted && t !== end) || (t === end && !quoted && /^["'`]/.test(inside.at(-2) ?? '')) || /^\/./.test(t) ? blank(t) : t;
     if (t === end || (quoted && t === '\n' && /^["']$/.test(end!))) inside.pop();
-    else if (quoted ? t === opens : /^(?:"""|["'`])$/.test(t) || (end && /^[{(]$/.test(t))) inside.push(quoted ? (opens === '${' ? '}' : ')') : t.replace('{', '}').replace('(', ')'));
+    else if (quoted ? t === opens : /^(?:"""|["'`])$/.test(t) || (end && /^[{(]$/.test(t))) inside.push(quoted ? (t === '${' ? '}' : ')') : t.replace('{', '}').replace('(', ')'));
   }
   if (inside.length) throw new Error(`${file} ends inside a quote, so this check would not see the code after it. Find the quote mark that stands alone. In page text write {'\`'}, in a regular expression \\x60.`);
   return code;
@@ -172,6 +172,12 @@ describe('app code never compares a health value with a number of its own (US-64
     ['4 the same in Kotlin', 'a.kt', 'a("BMI > 25 $bmi > 25 \\" bmi > 25 ${if (bmi > 25) "a" else "b"} bmi > 25", \'"\', """a "quoted" BMI > 25\n age > 65 ${age > 65}""", bmi > 25) // "', 3],
     ['4 the same in Swift', 'a.swift', 'a("BMI > 25 \\" bmi > 25 \\(bmi > 25 ? "a" : f("b")) bmi > 25", """\n a "quoted" BMI > 25 \\(age > 65)\n age > 70\n""", bmi > 25) // "', 3],
     ['4 a comment mark in page text', 'a.tsx', '<p>image/*</p>\nconst a = bmi > 25;', 1],
+    ['a template in a box', 'a.tsx', "<input className={`box${on ? ` ${ON}` : ''}`} id=\"systolicBp\" min={60} max={250} />", 2],
+    ['a template in a call', 'a.swift', 'let a = age(for: "\\(k) x") > 65', 1],
+    ['${ in plain quotes', 'a.ts', "const a = s.includes('${') || s.includes(\"${\");\nconst b = bmi > 25;", 1],
+    ['a bracket after the sign', 'a.ts', 'a = 60 > (reported ?? egfr);\nb = 60 > ((old ?? reported) ?? egfr);\nc = ((old ?? (reported ?? egfr))) < 60;\nd = 60 > (bmi\n ?? 0);\ne = bmi > (25);', 5],
+    ['the same in Swift', 'a.swift', 'let a = 60 > (reported ?? egfr)\nlet b = 60 > ((old ?? reported) ?? egfr)\nlet c = 60 > reported ?? egfr\nlet d = reported ?? egfr < 60', 4],
+    ['the same in Kotlin', 'a.kt', 'val a = 60 > (reported ?: egfr)\nval b = 60 > ((old ?: reported) ?: egfr)\nval c = 60 > reported ?: egfr\nval d = reported ?: egfr < 60', 4],
   ])('%s', (_, file, code, n) => expect(scan(file, code)).toHaveLength(n));
 
   it('a limit in another file counts, a second copy is new, and the message names the place', () => {
