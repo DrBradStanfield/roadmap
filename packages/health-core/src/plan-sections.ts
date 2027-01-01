@@ -35,7 +35,9 @@ export function plainSuggestion(s: Suggestion): boolean {
 }
 
 function card<S extends Suggestion>(suggestions: S[]): TopicCard<S> {
-  return { category: suggestions[0].category, priority: highestPriority(suggestions),
+  const [first] = suggestions;
+  if (!first) throw new Error('Plan card needs a suggestion');
+  return { category: first.category, priority: highestPriority(suggestions),
     suggestions: suggestions.map(s => {
       const figure = CARD_FIGURES.get(s.id);
       return figure ? { ...s, figure } : plainSuggestion(s) ? { ...s, plain: true } : s;
@@ -153,12 +155,12 @@ export function topicOf(s: Pick<Suggestion, 'id' | 'category'>): TopicId {
 export function questionKeys(id: string): string[] {
   const prefix = ['weight-med-', 'weight-', 'med-'].find((p) => id.startsWith(p));
   const key = (prefix ? id.slice(prefix.length) : id).replace(/-/g, '_');
-  const drug = key.split('_')[0];
+  const drug = key.replace(/_[\s\S]*$/, '');
   return [key, `${drug}_escalation`, drug];
 }
 
 function screeningGroupOf(s: Pick<Suggestion, 'id' | 'category'>): string | null {
-  return s.category === 'screening' && s.id.startsWith('screening-') ? s.id.slice('screening-'.length).split('-')[0] : null;
+  return s.category === 'screening' && s.id.startsWith('screening-') ? s.id.slice('screening-'.length).replace(/-[\s\S]*$/, '') : null;
 }
 
 const RANK: Record<Suggestion['priority'], number> = { urgent: 0, attention: 1, info: 2 };
@@ -207,7 +209,7 @@ function ordered<S extends Suggestion>(topic: TopicId, cards: TopicCard<S>[]): T
   const isFibre = (s: Suggestion) => s.id === 'fiber';
   const isProtein = (s: Suggestion) => s.id === 'protein-target';
   return after(sorted.map((card) => ({ ...card, suggestions: after(card.suggestions, isFibre, isProtein) })),
-    (card) => card.suggestions.length === 1 && isFibre(card.suggestions[0]), (card) => card.suggestions.some(isProtein));
+    (card) => card.suggestions.length === 1 && card.suggestions.some(isFibre), (card) => card.suggestions.some(isProtein));
 }
 
 function after<T>(list: T[], moved: (item: T) => boolean, anchor: (item: T) => boolean): T[] {

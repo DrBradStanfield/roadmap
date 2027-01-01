@@ -101,8 +101,12 @@ function screeningSchedule(
   if (!s) return;
   const { age, sex } = profile;
 
-  const [COLORECTAL, BREAST, CERVICAL, LUNG, PROSTATE, DEXA] =
-    (['colorectal', 'breast', 'cervical', 'lung', 'prostate', 'dexa'] as const).map(ruleOf);
+  const COLORECTAL = ruleOf('colorectal');
+  const BREAST = ruleOf('breast');
+  const CERVICAL = ruleOf('cervical');
+  const LUNG = ruleOf('lung');
+  const PROSTATE = ruleOf('prostate');
+  const DEXA = ruleOf('dexa');
   const push = (r: ScreeningRule, method: string | undefined, due: Date | null): void => {
     const { category, label } = r.reminder!;
     const own = r.choice.options.find((o) => o.value === method)?.reminderLabel;

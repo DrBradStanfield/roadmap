@@ -18,8 +18,9 @@ import { type MeasurementSource, METRIC_TYPES } from './validation';
 export function labPlausibleFault(entry: LabCatalogEntry, typed: number, unit: string): { message: string; bound: 'above' | 'below' } | null {
   const fault = labPlausibleBound(entry, typed, unit);
   if (!fault) return null;
-  const converted = canonicalLabValue(entry, typed, unit)!;
   const range = LAB_PLAUSIBLE_RANGES[entry.key];
+  const converted = canonicalLabValue(entry, typed, unit);
+  if (!converted || !range) throw new Error('Lab range fault needs bounds and a conversion');
   const typedUnit = normalizeLabUnit(unit);
   const conversion = typedUnit.toLowerCase() === entry.unit.toLowerCase() ? '' : `${labNumberText(typed)} ${typedUnit} is ${labNumberText(converted.value)} ${entry.unit}. `;
   return { message: `${conversion}${entry.label} ${fault} ${labNumberText(fault === 'below' ? range.min : range.max)} ${entry.unit} is almost certainly a typing or unit mistake: check the number and its unit`, bound: fault };

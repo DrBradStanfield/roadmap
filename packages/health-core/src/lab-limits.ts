@@ -64,7 +64,8 @@ const PRINTED: Record<string, Comparator> = { '<': '<', '>': '>', '≤': '<=', '
 // The caller must check whether the rest is a number.
 export function readPrintedLimit(text: string): { comparator: Comparator; rest: string } | null {
   const m = /^\s*([<>≤≥])\s*([^<>≤≥=]*)$/.exec(text);
-  return m && m[2].trim() ? { comparator: PRINTED[m[1]], rest: m[2] } : null;
+  const comparator = m?.[1] && PRINTED[m[1]];
+  return comparator && m?.[2]?.trim() ? { comparator, rest: m[2] } : null;
 }
 
 // In "3.1 < 4.0" the second number is the target. Never read it as the result.
@@ -132,7 +133,7 @@ export const LIMIT_LABEL_CUTOFFS: Readonly<Record<LimitField, readonly number[]>
   labEgfr: values(EGFR_THRESHOLDS),
 };
 
-export const isLimitField = (field: string): field is LimitField => Object.prototype.hasOwnProperty.call(LIMIT_CUTOFFS, field);
+export const isLimitField = (field: string | undefined): field is LimitField => field !== undefined && Object.prototype.hasOwnProperty.call(LIMIT_CUTOFFS, field);
 
 const SI_PLACES: Readonly<Record<LimitField, number>> = {
   hba1c: UNIT_DEFS.hba1c.decimalPlaces.si, ldlC: UNIT_DEFS.ldl.decimalPlaces.si, totalCholesterol: UNIT_DEFS.total_cholesterol.decimalPlaces.si,
@@ -231,7 +232,7 @@ export function dropLimits(inputs: Record<string, unknown>, fields: Iterable<str
   }
 }
 
-export function limitOf(inputs: Pick<Partial<HealthInputs>, 'limits'> | undefined, field: string): InputLimit | undefined {
+export function limitOf(inputs: Pick<Partial<HealthInputs>, 'limits'> | undefined, field: string | undefined): InputLimit | undefined {
   return isLimitField(field) ? inputs?.limits?.[field] : undefined;
 }
 
