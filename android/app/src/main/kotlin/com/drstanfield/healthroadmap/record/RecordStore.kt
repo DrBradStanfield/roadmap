@@ -121,7 +121,7 @@ class RecordStore internal constructor(
 
     internal suspend fun swap(boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: () -> Boolean) = turn {
         val ready = shown.value as? StoreState.Ready ?: return@turn
-        if (loop.state.value != Update.Pending || !ready.confirmed || running.awaitingFrame()) return@turn
+        if (loop.state.value !is Update.Waiting || !ready.confirmed || running.awaitingFrame()) return@turn
         if (file.firstRunUnderWay() || cloud?.phoneOnly == false) return@turn
         val old = running
         val id = file.deviceId() ?: return@turn

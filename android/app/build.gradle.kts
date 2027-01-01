@@ -1,3 +1,4 @@
+import java.util.Properties
 import javax.inject.Inject
 
 plugins {
@@ -7,6 +8,10 @@ plugins {
 }
 
 val repo: File = rootDir.parentFile
+
+val updateTiming = Properties().apply {
+    repo.resolve("packages/health-core/src/__fixtures__/engine-update.properties").inputStream().use { load(it) }
+}
 
 android {
     namespace = "com.drstanfield.healthroadmap"
@@ -19,6 +24,8 @@ android {
         minSdk = 28
         targetSdk = 37
         buildConfigField("boolean", "ENGINE_UPDATES", "false")
+        buildConfigField("long", "UPDATE_CHECK_SECONDS", updateTiming.getProperty("checkSeconds").toLong().toString() + "L")
+        buildConfigField("long", "UPDATE_QUIET_MILLIS", updateTiming.getProperty("quietMillis").toLong().toString() + "L")
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -218,17 +218,72 @@ class EngineUpdateTest {
         val check = Update.Checking
         val pull = Update.Pulling
         val pending = Update.Pending
+        val requested = Update.Requested
         val frozen = Update.Frozen
         val retired = Update.Retired
         val rows = mapOf(
             idle to listOf(check, pull, idle, idle, idle, idle),
             check to listOf(check, check, pending, check, check, idle),
-            pull to listOf(pull, pull, pending, pull, pull, idle),
+            pull to listOf(pull, pull, requested, pull, pull, idle),
+            requested to listOf(check, pull, requested, frozen, requested, idle),
             pending to listOf(check, pull, pending, frozen, pending, idle),
             frozen to listOf(frozen, frozen, frozen, frozen, retired, idle),
             retired to listOf(retired, retired, retired, retired, retired, idle),
         )
         for ((state, expected) in rows) assertEquals(expected, Update.Action.entries.map(state::transition))
+    }
+
+    @Test fun openCards() {
+        val a = Cards.Open(setOf("a"))
+        val both = Cards.Open(setOf("a", "b"))
+        val rows = listOf(
+            Cards.Closed to listOf(a, Cards.Closed),
+            a to listOf(a, Cards.Closed),
+            both to listOf(both, Cards.Open(setOf("b"))),
+        )
+        for ((cards, expected) in rows) assertEquals(expected, listOf(true, false).map { cards.transition("a", it) })
+    }
+
+    @Test fun lastInputStartsTheWait() {
+        val still = ListMotion.Still(0)
+        val touch = ListMotion.Moving(setOf(Input.Touch))
+        val scroll = ListMotion.Moving(setOf(Input.Scroll))
+        val both = ListMotion.Moving(Input.entries.toSet())
+        val end = ListMotion.Still(123)
+        val rows = mapOf(
+            still to listOf(touch, end, scroll, end),
+            touch to listOf(touch, end, both, touch),
+            scroll to listOf(both, scroll, scroll, end),
+            both to listOf(both, scroll, both, touch),
+        )
+        for ((motion, expected) in rows) {
+            val actual = Input.entries.flatMap { listOf(motion.transition(it, true, 123), motion.transition(it, false, 123)) }
+            assertEquals(expected, actual)
+        }
+    }
+
+    @Test fun quietList() {
+        val still = ListMotion.Still(100)
+        val finger = still.transition(Input.Touch, true, 200)
+        val both = finger.transition(Input.Scroll, true, 300)
+        val fling = both.transition(Input.Touch, false, 400)
+        val stopped = fling.transition(Input.Scroll, false, 500)
+        assertEquals(ListMotion.Still(500), stopped)
+        val rows = listOf(
+            ListFacts(still, true, emptySet()) to true,
+            ListFacts(still, false, emptySet()) to false,
+            ListFacts(still, true, setOf("a")) to false,
+            ListFacts(finger, true, emptySet()) to false,
+            ListFacts(both, true, emptySet()) to false,
+            ListFacts(fling, true, emptySet()) to false,
+            ListFacts(stopped, true, emptySet()) to false,
+        )
+        for ((facts, automatic) in rows) {
+            assertEquals(automatic, facts.quiet(Update.Pending, 20100))
+            assertFalse(facts.quiet(Update.Pending, 20099))
+            assertTrue(facts.quiet(Update.Requested, 501))
+            assertFalse(facts.quiet(Update.Checking, 20100))
+        }
     }
 
     @Test fun foregroundRepeatsAfterFailureAndStopsWithItsOwner() = runBlocking {
@@ -262,10 +317,10 @@ class EngineUpdateTest {
         for (row in table.checks) {
             val folder = temp.newFolder()
             val first = downloader(folder, status = if (row.failed) 302 else 200)
-            assertEquals(if (row.failed) Outcome.Failed else Outcome.Staged, first.checkIfDue())
-            val second = downloader(folder, now.plusSeconds(row.elapsed)).checkIfDue()
-            assertEquals(when {
-                row.elapsed in 0..299 -> Outcome.NotDue
+            assertEquals(if (row.failed) Outcome.Failed else Outcome.Staged, first.foreground())
+            val second = downloader(folder, now.plusSeconds(row.elapsed)).foreground()
+            assertEquals("failed=${row.failed}, elapsed=${row.elapsed}", when {
+                !row.due -> Outcome.NotDue
                 row.failed -> Outcome.Staged
                 else -> Outcome.Current
             }, second)

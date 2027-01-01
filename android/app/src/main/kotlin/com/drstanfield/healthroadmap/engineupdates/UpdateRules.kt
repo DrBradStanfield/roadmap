@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engineupdates
 
+import com.drstanfield.healthroadmap.BuildConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -9,7 +10,7 @@ internal data class Marks(val high: Long = 0, val floor: Long = 0) {
     fun mayStage(version: Long, bundled: Long) = version > maxOf(high, bundled) && version >= floor
 }
 
-internal const val checkSeconds = 5L * 60
+internal val checkSeconds = BuildConfig.UPDATE_CHECK_SECONDS
 
 @Serializable
 internal sealed interface Check {

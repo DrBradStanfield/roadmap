@@ -29,6 +29,8 @@ import com.drstanfield.healthroadmap.chat.Sharing
 import com.drstanfield.healthroadmap.chat.Tail
 import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.onboarding.Tour
+import com.drstanfield.healthroadmap.ui.ListWatch
+import com.drstanfield.healthroadmap.ui.LocalListWatch
 import com.drstanfield.healthroadmap.ui.LocalUpdates
 import com.drstanfield.healthroadmap.ui.Waiting
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +90,8 @@ class MainActivity : ComponentActivity() {
 
     internal val medicines: MedicinesModel by viewModels { viewModelFactory { initializer { MedicinesModel(model.store) } } }
 
+    private val listWatch = ListWatch()
+
     internal lateinit var kept: SaveableStateRegistry
         private set
 
@@ -104,7 +108,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        setContent { RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) } }
+        setContent {
+            CompositionLocalProvider(LocalListWatch provides listWatch.takeIf { model.store.updater != null }) {
+                RoadmapTheme { Screens(model, values, firstRun, aboutYou, screenings, supplements, medicines, kept) }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -114,6 +122,7 @@ class MainActivity : ComponentActivity() {
 
     private fun quiet(): Boolean {
         if (windows.singleOrNull() !== this) return false
+        if (!listWatch.quiet(model.store.updater?.state?.value ?: return false)) return false
         val screen = model.state.value as? HealthState.Shown ?: return false
         val idle = values.state as? Values.Idle ?: return false
         val tour = model.store.tour.value

@@ -167,6 +167,7 @@ class StoppedTrialTest {
               if (JSON.parse(record).measurements.length) throw Error()
               return screen(record, ...args)
             }
+            void 0
         """.trimIndent().let { "\n;$it" }
 
     @Test fun aBrokenRealDrawFallsBackBeforeOpeningTheStore() = runBlocking {
@@ -277,13 +278,17 @@ class StoppedTrialTest {
         stage("""
             ;const originalScreen = HealthEngine.screenJson
             HealthEngine.screenJson = (record, ...args) => {
-              const answer = JSON.parse(originalScreen(record, ...args))
-              return JSON.stringify({ ...answer, movedRecord: record + " " })
+              const result = originalScreen(record, ...args)
+              if (!result.ok) return result
+              const answer = JSON.parse(result.value)
+              return { ...result, value: JSON.stringify({ ...answer, movedRecord: record + " " }) }
             }
+            void 0
         """)
         val file = RecordFile(place.folder)
         val record = launch(file)
         val health = checkNotNull(record.open).health
+        assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
         assertTrue(health.screen.movedRecord == sample + " ")
         assertTrue((file.read() as? RecordResult.Record)?.text == sample)
         record.frameDrawn(health)

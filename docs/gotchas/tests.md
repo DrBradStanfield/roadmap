@@ -1,5 +1,10 @@
 # Tests
 
+## Android engine trials and saved rows
+
+- **2027-01-01 (US-83 AC12).** Replay the check table through `foreground`, which reserves the interval before the request. The downloader tests use `checkIfDue` to exercise retries without that reservation. A test that replaces the bundled `screenJson` must keep its failure envelope and edit only the JSON in a successful answer’s `value`. Otherwise the isolated check can reject the engine before the trial opens the record.
+- A Compose test that draws My health directly uses Android’s saved-state registry. A figure can register before it loads. Save the pause or step as a string and let a fresh loop start at `Ready`.
+
 ## WebKit processes outlived scratch scripts
 
 - **2026-12-17 WebKit processes outlived three scratch scripts' parent.** Symptom: twelve processes each used 8 to 14 percent of a core after 10 to 12 days. Root cause: killing the parent left the `pw_run.sh` trees running. No check looked for them. Fix: `sh tools/mac-leftovers.sh` lists test browsers, their runner and sim-run test loops older than a day. It prints no command: the owner checks each line. Evidence: the Mac process list on 2026-12-17 and `tools/mac-leftovers.test.ts`.

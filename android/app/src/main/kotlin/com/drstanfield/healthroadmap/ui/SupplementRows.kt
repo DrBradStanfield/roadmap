@@ -10,8 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,9 +41,8 @@ private val BESIDE_TICK = 52.dp
 
 /** A suggested supplement: a tick, its card, and once ticked the person's own entry, which opens its page. */
 @Composable
-fun SupplementRow(content: Content.Supplement, controls: SupplementControls) {
+internal fun SupplementRow(content: Content.Supplement, controls: SupplementControls, open: CardOpening) {
     val row = content.row
-    val open = rememberSaveable { mutableStateOf(false) }
     val tick = { controls.change(SupplementChange.Tick(row.key)) }
     Column {
         Ticked(row.title, row.ticked, controls.ready, { if (content.taken != null) controls.change(SupplementChange.Stop(content.taken.key)) else if (content.confirm != null) open.value = true else tick() }) {

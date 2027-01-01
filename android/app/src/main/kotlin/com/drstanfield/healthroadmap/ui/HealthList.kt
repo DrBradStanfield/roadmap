@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -35,6 +36,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit = {}) {
     val list = rememberLazyListState()
+    val cards = rememberCards()
+    val keys = remember(health) { health.lines.mapTo(mutableSetOf()) { it.key } }
     val tour = LocalTour.current
     val anchor = tourAnchor(health, list, values.words.tour, tour)
     val scope = rememberCoroutineScope()
@@ -42,7 +45,7 @@ fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplemen
         if (line >= 0) scope.launch { list.animateScrollToItem(line) }
     }
     LazyColumn(
-        Modifier.fillMaxSize().testTag(HEALTH_LIST).drawWithContent {
+        Modifier.fillMaxSize().watchList(list, cards, keys).testTag(HEALTH_LIST).drawWithContent {
             drawContent()
             drawn(health)
         },
@@ -54,7 +57,7 @@ fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplemen
                 Column(Modifier.testTag(line.key)) {
                     if (index == anchor) TourTip(values.words.tour, tour)
                     Over(line)
-                    ContentRow(line.content, tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
+                    ContentRow(line.content, CardOpening(cards, line.key), tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
                 }
             }
         }
@@ -73,7 +76,7 @@ private fun Over(line: Line) {
 }
 
 @Composable
-private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
+private fun ContentRow(content: Content, card: CardOpening, tints: RowTints, toScreening: (String) -> Unit, toTopic: (String) -> Unit, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) = when (content) {
     Content.Title -> Title { open(Page.AboutYou) }
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
@@ -84,14 +87,14 @@ private fun ContentRow(content: Content, tints: RowTints, toScreening: (String) 
         val tint = tintOf(tints, content.tinted)
         if (content.opens.isPressure && content.reading.value != null) LargeValue(content.reading, content.reading.value, tint, values.words.chartWords, open) else ValueRow(content.reading, tint, open)
     }
-    is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss)
+    is Content.Card -> SuggestionRow(content.suggestion, content.question, { open(Page.Question(it)) }, dismiss, card)
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
     is Content.Screening -> ScreeningRow(content) { open(Page.Screening(content)) }
     is Content.Medicine -> {
         val does = medicines.words.medicineWords.run { if (content.row.summary == null) record else change }
         Beside(content.row.label, content.row.summary, Modifier.clickable(onClickLabel = does, role = Role.Button) { medicines.open(content.row.key) }, opens = R.drawable.chevron_right, add = content.add)
     }
-    is Content.Supplement -> SupplementRow(content, supplements)
+    is Content.Supplement -> SupplementRow(content, supplements, card)
     is Content.OtherSupplement -> OwnSupplementRow(content, supplements)
     is Content.Stopped -> StoppedRow(content, supplements)
     is Content.Action -> when (content.line.id) {

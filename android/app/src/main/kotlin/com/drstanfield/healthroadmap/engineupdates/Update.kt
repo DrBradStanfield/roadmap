@@ -15,17 +15,23 @@ internal sealed interface Update {
     data object Idle : Update
     data object Checking : Update
     data object Pulling : Update
-    data object Pending : Update
+    sealed interface Waiting : Update
+    data object Pending : Waiting
+    data object Requested : Waiting
     data object Frozen : Update
     data object Retired : Update
 
     enum class Action { Check, Pull, Found, Freeze, Retire, Finish }
 
     fun transition(action: Action): Update = when (action) {
-        Action.Check -> if (this == Idle || this == Pending) Checking else this
-        Action.Pull -> if (this == Idle || this == Pending) Pulling else this
-        Action.Found -> if (this == Checking || this == Pulling) Pending else this
-        Action.Freeze -> if (this == Pending) Frozen else this
+        Action.Check -> if (this == Idle || this is Waiting) Checking else this
+        Action.Pull -> if (this == Idle || this is Waiting) Pulling else this
+        Action.Found -> when (this) {
+            Checking -> Pending
+            Pulling -> Requested
+            else -> this
+        }
+        Action.Freeze -> if (this is Waiting) Frozen else this
         Action.Retire -> if (this == Frozen) Retired else this
         Action.Finish -> Idle
     }
@@ -38,7 +44,7 @@ internal class UpdateLoop(private val downloader: () -> EngineDownloader) {
     private val owner = Mutex()
 
     fun pull() {
-        if (state.value == Update.Idle || state.value == Update.Pending) pulls.trySend(Unit)
+        if (state.value == Update.Idle || state.value is Update.Waiting) pulls.trySend(Unit)
     }
 
     fun send(action: Update.Action) = held.update { it.transition(action) }
@@ -59,9 +65,9 @@ internal class UpdateLoop(private val downloader: () -> EngineDownloader) {
                     if (mode == Update.Pulling) release.pull(job) else release.foreground(job)
                     send(if (job.isActive && newer()) Update.Action.Found else Update.Action.Finish)
                 }
-                if (state.value == Update.Pending && job.isActive) swap(job)
+                if (state.value is Update.Waiting && job.isActive) swap(job)
                 val wait = release.waitMillis()
-                val wake = if (state.value == Update.Pending) minOf(wait, 1000L) else wait
+                val wake = if (state.value is Update.Waiting) minOf(wait, 1000L) else wait
                 when {
                     withTimeoutOrNull(wake) { pulls.receive() } != null -> send(Update.Action.Pull)
                     wake == wait -> send(Update.Action.Check)
