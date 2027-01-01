@@ -651,7 +651,11 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         window.rootViewController?.dismiss(animated: false)
         await until("My health again") { old.facts.onMyHealth && old.facts.atTop }
         old.open.seen(at: .now - .seconds(60))
-        XCTAssertFalse(old.facts.chatDone)
+        await until("nothing but Chat holds it") {
+            var others = old.facts
+            others.chatDone = true
+            return others.ready(for: .app)
+        }
         XCTAssertFalse(old.facts.ready(for: .app))
         XCTAssertFalse(old.facts.ready(for: .pull))
     }
