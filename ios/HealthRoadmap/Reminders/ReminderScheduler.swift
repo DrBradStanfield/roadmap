@@ -16,9 +16,10 @@ final class ReminderScheduler {
     // Nil until first asked.
     private(set) var permission: NotificationPermission?
     // A launch mid-request starts off.
-    private var mode: ReminderMode = .off {
+    private var saved: SavedReminders = .unread {
         didSet { save() }
     }
+    private var mode: ReminderMode { if case .known(let mode) = saved { mode } else { .off } }
     var optedIn: Bool { mode.consent != nil }
     // Identifies late answers to older permission requests.
     private var attempts = 0
@@ -34,41 +35,51 @@ final class ReminderScheduler {
     private let center: NotificationScheduling
     private let optInFile: URL
     private let pauseFile: URL
+    private let files: SyncFiles
     // First-seen day per follow-up reminder. Never sent anywhere.
     private let firstSeenFile: URL
     private let compute: @MainActor (_ firstSeen: [String: String]) async throws -> PhoneReminders
     private let erasures: @MainActor () -> Int
+    private let gate: PartsGate
     // Refreshes must never interleave their removes and adds.
     private var last: Task<Void, Never>?
 
     // Use the record's folder, which backups leave out.
-    init(center: NotificationScheduling, folder: URL, erasures: @escaping @MainActor () -> Int,
+    init(center: NotificationScheduling, folder: URL, erasures: @escaping @MainActor () -> Int, gate: PartsGate = PartsGate(),
          compute: @escaping @MainActor (_ firstSeen: [String: String]) async throws -> PhoneReminders) {
         self.center = center
         self.compute = compute
         self.erasures = erasures
+        self.gate = gate
         seenErasures = erasures()
         optInFile = folder.appending(path: Self.optInName)
         firstSeenFile = folder.appending(path: Self.firstSeenName)
-        let saved: ReminderMode = (try? String(contentsOf: optInFile, encoding: .utf8)).flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
-        let files = SyncFiles(folder: folder)
+        files = SyncFiles(folder: folder)
         pauseFile = files.remindersPaused
-        if files.linkedProvider != nil, files.exists(pauseFile) {
-            mode = ReminderMode.transition(saved, .incompatible(epoch: nil)).0
-        } else { mode = saved }
+        saved = load()
         save()
+    }
+
+    private func load() -> SavedReminders {
+        let optIn = try? String(contentsOf: optInFile, encoding: .utf8)
+        if optIn == nil, files.exists(optInFile) { return .unread }
+        let mode: ReminderMode = optIn.flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
+        guard files.linkedProvider != nil, files.exists(pauseFile) else { return .known(mode) }
+        return .known(ReminderMode.transition(mode, .incompatible(epoch: nil)).0)
     }
 
     // Cloud evidence applies immediately, even while permission is pending.
     func cloudRead(_ event: ReminderEvent) {
-        let before = mode
+        guard !gate.retired else { return }
+        let before = saved
         _ = send(event)
-        guard mode != before else { return }
+        guard saved != before else { return }
         recordSourceChanged()
-        Task { await refresh() }
+        Task { await refresh(.serving) }
     }
 
     private func save() {
+        guard case .known(let mode) = saved else { return }
         if let epoch = mode.consent {
             try? Data(String(epoch).utf8).write(to: optInFile, options: .atomic)
         } else {
@@ -88,21 +99,26 @@ final class ReminderScheduler {
         else if let data = try? JSONEncoder().encode(seen) { try? data.write(to: firstSeenFile, options: .atomic) }
     }
 
-    func refresh() async {
+    func refresh(_ work: PartsGate.Work = .new) async {
+        guard let ticket = gate.admit(work) else { return }
         let previous = last
-        let task = Task { await previous?.value; await reschedule() }
+        let task = Task { [gate] in
+            await gate.carry(ticket) { await previous?.value; await reschedule() }
+        }
         last = task
         await task.value
     }
 
     func optIn() async -> Bool {
-        attempts += 1
-        await run(send(.tappedOn(attempt: attempts)))
+        try? await gate.run {
+            attempts += 1
+            await run(send(.tappedOn(attempt: attempts)))
+        }
         return optedIn
     }
 
     func optOut() async {
-        await run(send(.tappedOff))
+        try? await gate.run { await run(send(.tappedOff)) }
     }
 
     // A permission request must never fall back to the old record's erase epoch.
@@ -112,8 +128,9 @@ final class ReminderScheduler {
     }
 
     private func send(_ event: ReminderEvent) -> ReminderEffect? {
-        let (next, effect) = ReminderMode.transition(mode, event)
-        if next != mode { mode = next }
+        if saved == .unread { saved = load() }
+        let (next, effect) = SavedReminders.transition(saved, event)
+        if next != saved { saved = next }
         return effect
     }
 
@@ -145,14 +162,18 @@ final class ReminderScheduler {
         reminders = next
         if let next, generation == started { lastEpoch = next.eraseEpoch }
         // An erase ends the opt-in even when its record cannot be read.
-        // A failed read alone cancels only this round.
+        // A failed read alone ends nothing.
         let count = erasures()
         if count != seenErasures { seenErasures = count; _ = send(.erased) }
         _ = send(.read(epoch: next?.eraseEpoch))
         permission = await center.permission()
+        guard case .known = saved else { return }
         // Clear first-seen days so each follow-up fires on its first morning after opting in again.
         if !optedIn || permission != .allowed { keepFirstSeen([:]) } else if let seen = next?.firstSeen { keepFirstSeen(seen) }
 
+        // Only a schedule worked out from a readable record replaces what is pending. One that cannot be read leaves it.
+        // Off, erased or paused still removes, whatever could be read.
+        if next == nil, case .on = mode { return }
         let ours = await center.pendingIdentifiers().filter { $0.hasPrefix(Self.prefix) }
         center.removePending(ours)
         guard let next, case .on = mode, permission == .allowed else { return }

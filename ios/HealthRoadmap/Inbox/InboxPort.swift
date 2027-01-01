@@ -52,6 +52,12 @@ final class InboxPort {
         return held
     }
 
+    /// Only `EngineNatives.retire` calls it.
+    func retire() {
+        for read in reads.values { read.task.cancel() }
+        (reads, held) = ([:], LabFileReader.Held())
+    }
+
     private func answer(_ request: Request, _ bytes: Data?, _ done: JSValue) throws -> [String: Any] {
         switch (request.kind, request.id, request.name, bytes) {
         case ("account", _, _, _):
@@ -98,15 +104,17 @@ final class InboxPort {
     }
 
     private func read(_ id: String, _ name: String, _ bytes: Data, _ flags: UploadFlags, within limit: Duration, done: JSValue) {
-        guard let engine else { return }
+        guard let engine, let ticket = engine.gate.admit(.serving) else { return }
         let port = EngineQueueOnly(self)
         let task = Task.detached { [setup] in
-            let background = await BackgroundTask(name: "Read an Inbox file")
-            let answer = try? await Self.read(name, bytes, flags, within: limit, engine: engine, setup: setup)
-            await background.end()
-            guard let answer else { return }
-            engine.enqueue { _ in
-                port.value.reads.removeValue(forKey: id)?.done.call(withArguments: [answer])
+            await engine.gate.carry(ticket) {
+                let background = await BackgroundTask(name: "Read an Inbox file")
+                let answer = try? await Self.read(name, bytes, flags, within: limit, engine: engine, setup: setup)
+                await background.end()
+                guard let answer else { return }
+                engine.enqueue { _ in
+                    port.value.reads.removeValue(forKey: id)?.done.call(withArguments: [answer])
+                }
             }
         }
         reads[id] = (task, done)

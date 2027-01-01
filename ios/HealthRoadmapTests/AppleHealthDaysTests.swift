@@ -153,6 +153,25 @@ final class AppleHealthDaysTests: XCTestCase {
         XCTAssertEqual(saved[today]?["steps"] as? Int, 9500)
     }
 
+    func testRetiredPartsReadAndSaveNoDaysAndKeepTheAnswer_US25_AC90() async throws {
+        let app = try await turnedOn()
+        let gate = app.store.engine.gate
+        gate.freeze()
+        let drained = await gate.drained(by: .now + .seconds(5))
+        XCTAssertTrue(drained)
+        let retired = await app.store.engine.retire()
+        XCTAssertTrue(retired)
+        let (rev, reads, phase) = (dropbox.health?.rev, health.reads, app.days.phase)
+        health.set(.steps, days: [LivePoint(start: utc.startOfDay(for: clock.now), value: 9500)])
+        clock.advance(3600)
+        await app.days.save()
+        await app.days.turn(false)
+        XCTAssertEqual(health.reads, reads)
+        XCTAssertEqual(app.days.phase, phase)
+        XCTAssertEqual(dropbox.health?.rev, rev)
+        XCTAssertNotNil(memory.consent, "the yes stays for the parts that follow")
+    }
+
     func testOnlyChangedDaysAreSent_AndNoneSendsNothing_AC4() async throws {
         let app = try await turnedOn()
         let requests = dropbox.healthRequests

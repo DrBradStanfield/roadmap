@@ -9,6 +9,7 @@ final class LaunchStateTests: XCTestCase {
         switch state {
         case .building: "building"
         case .ready(let parts): "ready(\(parts))"
+        case .relaunching(let parts): "relaunching(\(parts))"
         case .failed: "failed"
         }
     }
@@ -24,6 +25,14 @@ final class LaunchStateTests: XCTestCase {
             (.ready(1), .foreground, "ready(1)", false, "built parts are never rebuilt"),
             (.ready(1), .built(2), "ready(1)", false, "built parts are never replaced"),
             (.ready(1), .failed(Failed()), "ready(1)", false, "built parts never turn into a failure"),
+            (.ready(1), .relaunch, "relaunching(1)", false, "a newer engine, asked for with nothing in progress (AC92)"),
+            (.relaunching(1), .built(2), "ready(2)", false, "the new parts take over"),
+            (.relaunching(1), .built(1), "ready(1)", false, "or the old ones are open again"),
+            (.relaunching(1), .relaunch, "relaunching(1)", false, "one relaunch at a time"),
+            (.relaunching(1), .foreground, "relaunching(1)", false, "a return starts no second build"),
+            (.relaunching(1), .failed(Failed()), "relaunching(1)", false, "a relaunch never ends on the failure screen"),
+            (.building, .relaunch, "building", false, "nothing to replace yet"),
+            (.failed(Failed()), .relaunch, "failed", false, "nothing to replace"),
         ]
         for (state, event, next, build, why) in rows {
             let (after, starts) = State.transition(state, event)

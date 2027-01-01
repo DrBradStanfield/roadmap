@@ -10,6 +10,7 @@ actor LiveHistory {
 
     /// Where the files go; nil keeps them in memory only.
     private let folder: URL?
+    private let gate: PartsGate
     private var days: [LiveMetric: KeptDays] = [:]
     private var hours: [LiveMetric: KeptHours] = [:]
     private var sleep: KeptSleep?
@@ -22,8 +23,9 @@ actor LiveHistory {
     /// Counts `removeAll`s: a save that began before one keeps nothing.
     private(set) var wipes = 0
 
-    init(folder: URL?) {
+    init(folder: URL?, gate: PartsGate = PartsGate()) {
         self.folder = folder
+        self.gate = gate
     }
 
 
@@ -272,13 +274,15 @@ actor LiveHistory {
 
     /// Atomic, readable after the first unlock; never on the main thread.
     private func write<T: Encodable>(_ value: T, to name: String) {
-        guard let folder, let data = try? JSONEncoder().encode(value) else { return }
+        guard let folder, let data = try? JSONEncoder().encode(value), let ticket = gate.admit() else { return }
+        defer { gate.end(ticket) }
         counted()
         try? data.write(to: folder.appending(path: name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     private func delete(_ name: String) {
-        guard let folder else { return }
+        guard let folder, let ticket = gate.admit() else { return }
+        defer { gate.end(ticket) }
         counted()
         try? FileManager.default.removeItem(at: folder.appending(path: name))
     }

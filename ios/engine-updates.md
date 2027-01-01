@@ -37,8 +37,10 @@ esbuild and the parity check and never holds a key; the signer runs no repo code
      without asking.
 4. `git add ios/engine-release && git commit -m "Engine release <version>" && git pull --ff-only && git push`
 
-Phones see a release the next time the app comes on screen (at most one check in 6
-hours) and run it from the launch after that. Build options: `--min-version <v>` raises
+Phones see a release the next time the app comes on screen (at most one check an
+hour, or at once on a pull down on My health). They run it from the launch after that, or without one: on that pull, or the
+next time the person comes back after 5 minutes away and nothing is in progress (US-25 AC92, AC93; app builds before them
+check every 6 hours and wait for a launch). Build options: `--min-version <v>` raises
 the floor, so no phone runs anything older (use it to kill a bad release);
 `--min-app-build <n>` keeps a release from app builds too old for it. The floor and the
 highest version each phone accepted also live in its Keychain, so a damaged state

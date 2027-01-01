@@ -135,9 +135,10 @@ extension AppleHealthSync {
         if let medicationImport, medicationImport.summary.isCurrent { return medicationImport }
         let summary = MedicationImport.Summary(self)
         summary.send(.tapped)
+        let (gate, ticket) = (store.engine.gate, store.engine.gate.admit())
         let task = Task { @MainActor in
             do {
-                try await readMedicines(summary, request: request)
+                try await gate.carry(ticket) { try await readMedicines(summary, request: request) }
             } catch MedicationFailure.moved {
                 summary.send(.erased)
             } catch {
