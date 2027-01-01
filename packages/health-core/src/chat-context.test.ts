@@ -703,6 +703,20 @@ describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
     expect(card).toEqual({ id: 'weight-med-glp1-switch', category: 'medication', priority: 'attention', title: 'Consider discussing Tirzepatide with your doctor' });
     expect(JSON.stringify(context)).not.toContain('2400');
   });
+
+  it('US-15 AC31: a card has its description at a 1,000 mg dose; at 1,001 mg it has only its title, and the prompt never shows the dose', () => {
+    const at = (dose: number) => {
+      const context = build(LPA, [med('statin', 'atorvastatin', dose), med('ezetimibe', 'yes')]);
+      return { text: JSON.stringify(context), card: context.currentSuggestions.find((s: { id: string }) => s.id === 'med-statin-switch') };
+    };
+    const title = 'Consider discussing a more potent statin with your doctor';
+    const allowed = at(1000);
+    expect(allowed.card).toMatchObject({ title, description: expect.stringContaining('You take the highest dose of Atorvastatin') });
+    expect(allowed.text).toContain('Atorvastatin 1000mg');
+    const refused = at(1001);
+    expect(refused.text).not.toContain('1001');
+    expect(refused.card).toEqual({ id: 'med-statin-switch', category: 'medication', priority: 'attention', title });
+  });
 });
 
 // US-07 AC8 (adversary S2 on PR 402): the outdated lab eGFR mark crosses the chat boundary,
