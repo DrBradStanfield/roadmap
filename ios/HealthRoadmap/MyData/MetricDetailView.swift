@@ -75,7 +75,7 @@ struct MetricDetailView: View {
                 EmptyView()
             }
             if let egfr = Self.egfrShown(on: row, in: store.myData) {
-                Section { MyDataView.egfrValueRow(egfr) }
+                Section { DrawnTopic.Value(egfr: egfr, opens: row).row(nil) }
             }
             if let other = Self.otherEgfr(row, in: store.myData) {
                 Section {
