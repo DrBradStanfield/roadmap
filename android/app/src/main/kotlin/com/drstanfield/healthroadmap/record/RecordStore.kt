@@ -60,6 +60,7 @@ import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
 import com.drstanfield.healthroadmap.record.StoreState.Closed
 import com.drstanfield.healthroadmap.record.StoreState.Why
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
+import com.drstanfield.healthroadmap.reminders.ReminderMode
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
 import com.drstanfield.healthroadmap.values.MoveResult
@@ -167,7 +168,7 @@ class RecordStore internal constructor(
     private val files = providers?.files ?: CloudFiles(file)
     private val cloud = providers?.let {
         val reader = if (inboxEnabled) inboxReader?.invoke(this) else null
-        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, reader)
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, reader) { event -> refreshReminders(event) }
     }
     internal val inbox = cloud?.takeIf { it.inbox != null }?.let { Inbox(this, scope, it, file.inbox) }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
@@ -414,6 +415,10 @@ class RecordStore internal constructor(
             guide.value = tourTransition(guide.value, TourEvent.Read(file.tourMark()))
             open()
             reminders?.restore(file)
+            // Disconnect may have removed the link just before the process stopped.
+            if (reminders?.view?.value?.mode is ReminderMode.Paused && file.read(SyncFile.PROVIDER) == RecordResult.Absent) {
+                refreshReminders(ReminderEvent.Compatible)
+            }
             for (turn in turns) turn()
         }
     }
@@ -432,7 +437,11 @@ class RecordStore internal constructor(
 
     internal suspend fun preview(
         document: ShelfDocument, folders: Set<String>, copy: File,
-    ): Original {
+    ): Original = withContext(Dispatchers.IO) {
+        previewOnDisk(document, folders, copy)
+    }
+
+    private suspend fun previewOnDisk(document: ShelfDocument, folders: Set<String>, copy: File): Original {
         val at = eraser.generation.value
         val record = open ?: return Original.Problem.Failed
         // Not a turn: a slow download must not hold up a save.
@@ -484,7 +493,6 @@ class RecordStore internal constructor(
     ): Pair<SaveResult, UploadSaveOutcome?> {
         var outcome: UploadSaveOutcome? = null
         val result = change(onThrow = SaveResult.NotConfirmed) { record ->
-            val before = files.doubtfulWrites()
             val saved = saveInTurn(record, seen) { current, _ ->
                 if (uploadRecord(seen, at) !== current) return@saveInTurn Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
                 val answer = engine.uploadSave(state, current, if (current.session == null) emptyMap() else originals)
@@ -493,7 +501,6 @@ class RecordStore internal constructor(
             }
             // The engine commits to the phone before flushing. Sync reports what Dropbox still owes.
             if (saved == SaveResult.Saved && record.session != null) {
-                if (files.doubtfulWrites() != before) return@change SaveResult.NotConfirmed
                 attempt { cloud?.flushUpload() }
             }
             saved
@@ -654,14 +661,16 @@ class RecordStore internal constructor(
         if (!accepts(seen, record)) return SaveResult.Refused(SharedWords.CHANGED, null)
         // The engine compares epochs only. No record is at -1, so it refuses another erase identity in its own words.
         val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1L
+        val before = if (record.session != null) files.doubtfulWrites() else null
         val made = make(record, epoch)
         val next = made.record ?: return made.refused ?: SaveResult.NotSaved()
-        if (next == record.text) return held(record)
+        val doubtful = before != null && files.doubtfulWrites() != before
+        if (next == record.text) return if (doubtful) SaveResult.NotConfirmed else held(record)
         val drawn = draw(next, if (switching) emptyMap() else record.choices)
         val result = when {
             record.session != null -> {
                 send(drawn)
-                SaveResult.Saved
+                if (doubtful) SaveResult.NotConfirmed else SaveResult.Saved
             }
             drawn !is Landed -> return SaveResult.NotSaved()
             else -> written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
@@ -777,7 +786,10 @@ class RecordStore internal constructor(
             // With a cloud open, the phone's copy is written later and merged, so its bytes differ from the record shown.
             val text = open?.takeIf { it.session != null }?.text ?: (file.read() as? RecordResult.Record)?.text
             val newer = (shown.value as? Closed)?.why == Why.Newer
-            val answer = if (text != null && (newer || text == open?.text)) engine.reminders(text, Instant.now()) else null
+            if (cloud != null && event == null && file.checking()) return@attempt target.cancel()
+            val answer = if (text != null && (newer || text == open?.text)) {
+                attempt { engine.reminders(text, Instant.now()) }
+            } else null
             target.refresh(file, eraseCount, event, if (newer) null else answer?.valueOrNull(),
                 (answer as? EngineResult.Failure)?.reminderEpoch, text, restore)
         } ?: target.cancel()

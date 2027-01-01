@@ -241,7 +241,8 @@ data class UploadLetter(
 
 @Serializable
 data class UploadLetterFields(
-    val contentMd: String
+    val contentMd: String,
+    val blocks: kotlin.collections.List<ShelfBlock>? = null
 )
 
 @Serializable

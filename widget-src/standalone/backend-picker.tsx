@@ -344,7 +344,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
           </>
         )}
 
-        {error && <span className="hr-sync-error">{error}</span>}
+        {error && <span className="hr-sync-error" role="alert">{error}</span>}
       </div>
     </dialog>,
     document.body,

@@ -33,6 +33,18 @@ class DocumentTextTest {
         for (row in table.inline) assertEquals(row.text, row.runs, joined(inlineRuns(row.text)))
     }
 
+    @Test fun escapedStarsStayInsideItalicsUS14AC19() {
+        val cases = checkNotNull(javaClass.getResource("/document-escapes.json")).readText()
+        for (row in Json.decodeFromString<List<Inline>>(cases)) assertEquals(row.runs, joined(inlineRuns(row.text)))
+    }
+
+    @Test fun unclosedMarksSearchOncePerKindUS83AC4() {
+        val text = "*a **b ***c _d __e ___f ~~g [h ".repeat(256)
+        var searches = 0
+        assertEquals(listOf(InlineRun(text)), inlineRuns(text, onSearch = { searches++ }))
+        assertEquals(8, searches)
+    }
+
     @Test
     fun aWideTableStacksAsHealthCoreSays() {
         assertTrue(table.stacked.isNotEmpty())

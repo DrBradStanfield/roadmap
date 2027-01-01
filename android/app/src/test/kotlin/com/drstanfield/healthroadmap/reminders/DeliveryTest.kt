@@ -62,13 +62,50 @@ class DeliveryTest {
         assertNull(alarm)
     }
 
+    @Test fun unreadableBootRestoresOnlyTheNextAlarm() {
+        enable(morning)
+        alarm = null
+        turn(morning.plusDays(1), answer = null, boot = true)
+        assertEquals(morning.plusDays(4).plusHours(1), alarm)
+        assertEquals(0, posts)
+        turn(morning.plusDays(1), answer = dates(4))
+        assertEquals(1, posts)
+    }
+
+    @Test fun onlyCloudEvidenceReleasesAPause() {
+        enable(morning)
+        turn(morning, Incompatible(null))
+        assertNull(alarm)
+        turn(morning, boot = true)
+        assertEquals(ReminderMode.Paused(0), reminders.view.value.mode)
+        assertNull(alarm)
+        turn(morning, Incompatible(0))
+        assertEquals(ReminderMode.On(0), reminders.view.value.mode)
+        assertEquals(morning.plusHours(1), alarm)
+        turn(morning, Incompatible(1))
+        turn(morning, boot = true)
+        assertEquals(ReminderMode.Paused(null), reminders.view.value.mode)
+        turn(morning, Compatible)
+        assertEquals(ReminderMode.Off, reminders.view.value.mode)
+        assertNull(alarm)
+    }
+
+    @Test fun higherLocalCountEndsConsentWithoutReleasingTheCloudPause() {
+        enable(morning)
+        turn(morning, Incompatible(null))
+        turn(morning, answer = null, header = 1)
+        turn(morning, boot = true)
+        assertEquals(ReminderMode.Paused(null), reminders.view.value.mode)
+        assertNull(alarm)
+    }
+
     @Test fun changedBytesAndUnreadableRecords() {
         enable(morning)
         turn(morning.plusDays(1), answer = dates(8), boot = true, text = "changed")
         assertEquals(0, posts)
         assertEquals(morning.plusDays(8).plusHours(1), alarm)
         turn(morning, answer = null)
-        assertNull(alarm)
+        assertEquals(morning.plusDays(8).plusHours(1), alarm)
         assertEquals(0L, reminders.view.value.mode.consent)
         turn(morning, answer = null, header = 1)
         assertNull(file.reminders())

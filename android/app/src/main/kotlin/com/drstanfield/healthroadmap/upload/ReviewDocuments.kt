@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.*
 import com.drstanfield.healthroadmap.health.shown
 import com.drstanfield.healthroadmap.ui.DayDialog
+import com.drstanfield.healthroadmap.ui.LocalDates
 import com.drstanfield.healthroadmap.ui.DocumentBody
 import com.drstanfield.healthroadmap.ui.Picker
 import java.time.LocalDate
@@ -42,7 +43,7 @@ internal class ReviewDocuments(
                 Column(Modifier.weight(1f)) { Printed(row) }
                 Checkbox(tick.checked, null, enabled = enabled)
             }
-            val label = if (row.day != null && row.dayLabel != null) "${row.dayLabel} ${row.day}" else row.pickerLine
+            val label = if (row.day != null && row.dayLabel != null) "${row.dayLabel} ${LocalDates.current.day(row.day)}" else row.pickerLine
             if (label != null) Day(id, source, row.day, label, title)
             tick.result?.let { result ->
                 val picked = result.options.firstOrNull { it.value == result.value }
@@ -63,15 +64,17 @@ internal class ReviewDocuments(
     }
 
     @Composable
-    fun Document(doc: UploadViewDocument, group: UploadViewDocuments, letter: UploadViewFit?, body: String?) {
+    fun Document(doc: UploadViewDocument, group: UploadViewDocuments, letter: UploadViewFit?, body: UploadLetterFields?) {
         val id = doc.fileId
         val panel = Panel.Document(id)
+        val day = doc.day.takeIf { doc.dateKnown }
+        val date = day?.let { LocalDates.current.day(it) } ?: doc.date
         val draft = controls.titles[id] ?: doc.title
         TextButton({ controls.tap(panel) }) {
             Column(Modifier.fillMaxWidth()) {
                 Text(draft.ifEmpty { doc.title })
                 Text(doc.kind)
-                Text(doc.date)
+                Text(date)
             }
         }
         if (panel !in controls.open) return
@@ -84,13 +87,12 @@ internal class ReviewDocuments(
                     choose(id, documentChange("kind", JsonPrimitive(it.key)))
                 }
             }
-            val day = doc.day.takeIf { doc.dateKnown }
-            val label = if (day == null) group.setDate else doc.date
+            val label = if (day == null) group.setDate else date
             if (letter?.screening == null && label != null) Day(id, "date", day, label, draft)
             if (day != null) group.removeDate?.let {
                 TextButton({ choose(id, documentChange("date", JsonNull)) }, enabled = editable) { Text(it) }
             }
-            if (body != null) DocumentBody(ShelfDocument(id, doc.title, doc.kind, doc.day, body).shown)
+            if (body != null) DocumentBody(ShelfDocument(id, doc.title, doc.kind, doc.day, body.contentMd, body.blocks).shown)
         }
     }
 

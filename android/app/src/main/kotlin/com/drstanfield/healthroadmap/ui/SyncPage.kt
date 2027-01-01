@@ -53,6 +53,7 @@ import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.cloud.signInTab
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.record.Disconnect
+import com.drstanfield.healthroadmap.record.Erase
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -222,7 +223,7 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
         return CompositionLocalProvider(LocalSync provides sync, content = content)
     }
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-        SyncPage(sync, sheet, store::syncNow) { selected ->
+        SyncPage(sync, sheet, store::syncNow, store.eraser.state.collectAsState().value) { selected ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 model.sync(SyncEvent.Retry)
                 val address = store.beginSignIn(selected, sync.signIn)
@@ -242,7 +243,7 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
 }
 
 @Composable
-internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, connect: (String) -> Unit) {
+internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, erase: Erase = Erase.Idle, connect: (String) -> Unit) {
     val back = { sync.send(SyncEvent.Close) }
     BackHandler(onBack = back)
     val words = sync.words
@@ -255,6 +256,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
         is SyncSheet.RecoveryQuestion -> sheet.prompt
         else -> null
     }
+    val canLeave = !working && status.status != "disconnecting" && erase != Erase.Erasing && sync.signIn !is SignInState.Exchanging
     val ready = !working && status.status !in listOf("connecting", "saving", "disconnecting")
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
@@ -268,7 +270,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                         Text(words.getValue("question"))
                         if (!existing) Quiet(words.getValue("stays"))
                     }
-                    MainButton(words.getValue("yes"), ready) { sync.send(SyncEvent.Confirm(prompt)) }
+                    MainButton(words.getValue("yes"), canLeave) { sync.send(SyncEvent.Confirm(prompt)) }
                     TextButton({ sync.send(if (existing) SyncEvent.Existing else SyncEvent.Open) }) { Text(words.getValue("cancel")) }
                 } else if (status.status == "onPhone") {
                     if (!existing) {
@@ -291,7 +293,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                     if (!existing || status.status == "problem") {
                         MainButton(words.getValue(if (existing) "retry" else "now"), ready, now)
                         if (!existing) Quiet(words.getValue("reads"))
-                        TextButton({ sync.send(SyncEvent.Leave) }, enabled = ready && sync.canStart) { Text(words.getValue("disconnect")) }
+                        TextButton({ sync.send(SyncEvent.Leave) }, enabled = canLeave) { Text(words.getValue("disconnect")) }
                     }
                 }
             }

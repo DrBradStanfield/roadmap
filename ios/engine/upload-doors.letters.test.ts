@@ -40,6 +40,13 @@ const chose = (s: object, document: object) => step(s, { type: 'chose', id: 'f',
 const save = async (s: object, r = record(), app = NEW) =>
   JSON.parse(await uploadSaveJson(JSON.stringify(s), JSON.stringify(r), '', NOW, 'phone', '{}', () => null, ...app)) as { ok: boolean; reason?: string; record: string; outcome: Record<string, unknown> };
 const ready = (rows?: FitLine[]) => rows?.filter((r) => r.ready).map((r) => r.fileId);
+it('US-83 AC20 sends the saved document blocks for review', () => {
+  const letter = scan('colorectal', 'colonoscopy', DAY);
+  letter.document.contentMarkdown = '# Results\n\n| A | B |\n|---|---|\n| X | Y |';
+  const plan = JSON.parse(planText(opened([read('f', letter)]), record(), NEW));
+  expect(plan.documents[0].fields.blocks).toMatchObject([{ kind: 'heading' }, { kind: 'table' }]);
+});
+
 /** What the app does at Save: the page's own ready rows go back. */
 const tapped = (s: UploadState, r = record()) => {
   const page = view(s, r);

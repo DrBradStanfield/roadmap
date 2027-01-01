@@ -77,6 +77,7 @@ import com.drstanfield.healthroadmap.chat.ChatFiles
 import com.drstanfield.healthroadmap.reminders.Delivery
 import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
+import com.drstanfield.healthroadmap.reminders.ReminderMode
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import java.time.ZonedDateTime
@@ -1256,7 +1257,9 @@ class DropboxStoreTest {
         val table = Json.decodeFromString<OriginalTable>(appText("originals.json"))
         val copy = File(exports.parentFile, "originals/one/document.pdf")
         suspend fun open() = store.preview(row, table.folders, copy)
-        assertTrue(open() is Original.Showing)
+        disk.mainRead = false
+        assertTrue(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { open() } is Original.Showing)
+        assertFalse(disk.mainRead)
         assertTrue(copy.readBytes().contentEquals(byteArrayOf(1)))
         assertTrue(copy.parentFile!!.deleteRecursively())
         remote.before = { HttpReply.Unreached(-1009) }
@@ -1278,7 +1281,9 @@ class DropboxStoreTest {
         local.writeBytes(byteArrayOf())
         assertEquals(Original.Problem.Failed, open())
         local.writeBytes(byteArrayOf(2))
-        assertTrue(open() is Original.Showing)
+        disk.mainRead = false
+        assertTrue(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { open() } is Original.Showing)
+        assertFalse(disk.mainRead)
         assertTrue(copy.readBytes().contentEquals(byteArrayOf(2)))
         disk.isFull = true
         store.erases()
@@ -1933,6 +1938,11 @@ class DropboxStoreTest {
         phone.save(EngineEdit.LpaUnit("mg/L"))
         assertEquals(Disconnect.Done, phone.disconnect())
         remote.files["/health-roadmap.json"] = FakeDropbox.Kept("other", appText("sample-record.json").encodeToByteArray())
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        phone.store.remind(ReminderEvent.Incompatible(null))
+        assertEquals(ReminderMode.Paused(epoch), phone.store.reminders!!.view.value.mode)
         val before = phone.text
         val writes = phone.disk.recordsWritten
         val uploads = remote.sent.count { it.url.endsWith("/upload") }
@@ -1944,6 +1954,7 @@ class DropboxStoreTest {
         assertTrue(message.endsWith("then delete this app and install it again."))
         assertTrue(before == phone.text && cloud == remote.record)
         assertEquals(Link.None, phone.box.files.link())
+        assertEquals(ReminderMode.On(epoch), phone.store.reminders!!.view.value.mode)
     }
 
     @Test
@@ -2219,6 +2230,89 @@ class DropboxStoreTest {
             assertEquals(1L, checkNotNull(here.live).revision)
             assertTrue(checkNotNull(here.reader).allowed.isEmpty())
         }
+    }
+
+    @Test fun doubtfulCloudEditUS83AC20() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val seen = phone.store.opened().seen
+        phone.disk.failAfterRename = true
+        val unit = if (seen.units == "si") "conventional" else "si"
+        assertEquals(SaveResult.NotConfirmed, phone.store.save(EngineEdit.Units(unit), seen))
+    }
+
+    @Test fun anUnreadableEraseCountCancelsTheAlarmUS83AC9() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        assertEquals("replace", phone.alarms.last())
+        assertTrue(phone.box.file.keep(SyncFile.COUNTED, "?"))
+        phone.alarms.clear()
+        phone.store.remind()
+        assertEquals(listOf("cancel"), phone.alarms)
+        assertEquals(ReminderMode.On(epoch), checkNotNull(phone.store.reminders).view.value.mode)
+    }
+
+    @Test fun onlyAReadOrDisconnectResumesCloudRemindersUS83AC9() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val store = phone.store
+        val seen = store.opened().seen
+        val session = checkNotNull(seen.session).toInt()
+        val reminders = checkNotNull(store.reminders)
+        store.remind(ReminderEvent.TappedOn(1))
+        store.remind(ReminderEvent.Asked(1, true, null, seen.epoch, null))
+        fun pause() = phone.connection.notify("failed", """{"kind":"too-new","detail":"test"}""", session)
+        pause()
+        phone.connection.notify("synced", "read", session + 1)
+        phone.connection.notify("synced", "", session)
+        store.remind()
+        assertEquals(ReminderMode.Paused(seen.epoch), reminders.view.value.mode)
+        phone.connection.notify("synced", "read", session)
+        store.remind()
+        assertEquals(ReminderMode.On(seen.epoch), reminders.view.value.mode)
+        pause()
+        store.remind()
+        assertEquals(ReminderMode.Paused(seen.epoch), reminders.view.value.mode)
+        assertEquals(Disconnect.Done, phone.disconnect())
+        store.remind()
+        assertEquals(ReminderMode.On(seen.epoch), reminders.view.value.mode)
+    }
+
+    @Test fun launchReleasesASavedPauseWithoutAProviderUS83AC9() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        phone.store.remind(ReminderEvent.Incompatible(null))
+        assertEquals(ReminderMode.Paused(epoch), phone.store.reminders!!.view.value.mode)
+        assertTrue(phone.box.file.drop(SyncFile.PROVIDER))
+        phone.launch()
+        phone.store.firstRunUnderWay()
+        assertEquals(ReminderMode.On(epoch), phone.store.reminders!!.view.value.mode)
+    }
+
+    @Test fun newerCloudPausesOnRefreshAndOpenUS83AC9() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val epoch = phone.store.opened().seen.epoch
+        phone.store.remind(ReminderEvent.TappedOn(1))
+        phone.store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
+        val path = "/health-roadmap.json"
+        val record = Json.parseToJsonElement(phone.text).jsonObject
+        fun newer(count: JsonPrimitive) {
+            val meta = JsonObject(record.getValue("meta").jsonObject + ("eraseEpoch" to count))
+            val text = JsonObject(record + mapOf("schemaVersion" to JsonPrimitive(999), "meta" to meta))
+            remote.files[path] = FakeDropbox.Kept(if (count.isString) "first" else "second", text.toString().encodeToByteArray())
+        }
+        newer(JsonPrimitive("unknown"))
+        phone.store.syncNow()
+        phone.problem("too-new")
+        phone.store.remind(restore = true)
+        assertEquals(ReminderMode.Paused(epoch), phone.store.reminders!!.view.value.mode)
+        newer(JsonPrimitive(epoch + 1))
+        phone.launch()
+        phone.problem("too-new")
+        phone.store.remind()
+        assertEquals(ReminderMode.Paused(null), phone.store.reminders!!.view.value.mode)
     }
 
     @Test
