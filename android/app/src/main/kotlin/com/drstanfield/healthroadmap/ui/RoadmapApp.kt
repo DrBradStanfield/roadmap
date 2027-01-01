@@ -85,6 +85,7 @@ fun RoadmapApp(
                 } else {
                     Message(state.record.heading, state.record.words) {
                         Spacer(Modifier.height(16.dp))
+                        if (LocalSync.current?.status?.status == "problem") SyncButton()
                         DeleteRow(erase.words) { open(Page.Delete) }
                     }
                 }

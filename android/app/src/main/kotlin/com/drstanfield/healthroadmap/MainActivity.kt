@@ -42,6 +42,7 @@ import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
 import com.drstanfield.healthroadmap.ui.SupplementControls
+import com.drstanfield.healthroadmap.ui.SyncHost
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.ui.reminderSwitch
 import com.drstanfield.healthroadmap.values.Values
@@ -121,20 +122,22 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val erase by model.store.eraser.state.collectAsState()
     val toggle = reminderSwitch(model.store)
     ShareRecord(model)
-    RoadmapApp(
-        state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
-        ScreeningControls(screenings.state, model.words, screenings::send),
-        SupplementControls(supplements.state, model.words, supplements),
-        MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
-        aboutYou = { health ->
-            AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
-                model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-            }
-        },
-        dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
-        cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
-    ) { model.send(HealthEvent.Back) }
-    AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+    SyncHost(model, firstRun.state) {
+        RoadmapApp(
+            state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
+            ScreeningControls(screenings.state, model.words, screenings::send),
+            SupplementControls(supplements.state, model.words, supplements),
+            MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
+            aboutYou = { health ->
+                AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
+                    model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
+                }
+            },
+            dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
+            cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
+        ) { model.send(HealthEvent.Back) }
+        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+    }
 }
 
 internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)

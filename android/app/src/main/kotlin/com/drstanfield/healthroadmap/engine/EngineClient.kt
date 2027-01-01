@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
+import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect
@@ -60,10 +61,10 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
             ),
         ).read(EditOutcome.serializer())
 
-    internal suspend fun cloudOpen(provider: String, open: CloudStepEffect.Open) =
+    internal suspend fun cloudOpen(provider: String, open: CloudStepEffect.Open, joinRule: String) =
         host.call(
             EngineDoor.CLOUD_OPEN,
-            listOf(provider, deviceId, open.firstConnect, open.mergePhone, true, "never-erased"),
+            listOf(provider, deviceId, open.firstConnect, open.mergePhone, true, joinRule),
         ).read(CloudRecordView.serializer())
 
     // A refresh can queue its drawing while the store is still preparing a later edit.
@@ -79,11 +80,22 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
         return made
     }
 
-    internal suspend fun cloudClose() = host.call(EngineDoor.CLOUD_CLOSE, listOf(false))
+    internal suspend fun cloudErase(history: String?): CloudEraseAnswer? {
+        val answer = host.call(EngineDoor.CLOUD_ERASE, listOf(history, Instant.now().wire(), true))
+        val result = answer.read(CloudEraseAnswer.serializer()).valueOrNull()
+        if (result?.erased == true) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        return result
+    }
+
+    internal suspend fun cloudClose(copyDown: Boolean = false) = host.call(EngineDoor.CLOUD_CLOSE, listOf(copyDown))
+
+    internal suspend fun eraseHeld() = (host.call(EngineDoor.CLOUD_ERASE_HELD, emptyList()).valueOrNull() as? DoorAnswer.Text)?.text
 
     internal suspend fun cloudVisible() = host.call(EngineDoor.CLOUD_VISIBLE, emptyList())
 
     internal suspend fun cloudHidden() = host.call(EngineDoor.CLOUD_HIDDEN, emptyList())
+
+    internal suspend fun cloudRefresh() = host.call(EngineDoor.CLOUD_REFRESH, emptyList())
 
     internal suspend fun cloudFlush() = host.call(EngineDoor.CLOUD_FLUSH, emptyList())
 
