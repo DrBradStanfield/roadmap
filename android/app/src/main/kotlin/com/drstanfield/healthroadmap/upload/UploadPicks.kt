@@ -22,11 +22,11 @@ internal object UploadPicks {
     fun types(rules: FileRules) = (rules.types.values + "application/zip").distinct().toTypedArray()
 }
 
-internal fun UploadCache.document(uri: Uri): HeldFile = reading("bytesUnreadable") {
+internal fun UploadCache.document(uri: Uri, signal: android.os.CancellationSignal = android.os.CancellationSignal()): HeldFile = reading("bytesUnreadable") {
     check(uri.scheme == "content")
     val resolver = context.contentResolver
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-    val row = resolver.query(uri, columns, null, null, null)?.use {
+    val row = resolver.query(uri, columns, null, null, null, signal)?.use {
         check(it.moveToFirst())
         val size = it.getColumnIndex(OpenableColumns.SIZE)
         checkNotNull(it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))) to

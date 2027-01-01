@@ -112,7 +112,6 @@ export const ORIGINAL_WORDS = {
   signIn: 'Your cloud storage needs you to sign in again. Sign in from Sync, then try again.',
   opening: 'Your record is still opening from your cloud storage. Try again in a moment.',
   missing: "This document's original is no longer in your cloud storage.",
-  changed: 'The original file has changed.',
   absent: 'The original file could not be found on this phone.',
   noViewer: 'No app on this phone can open this type of file.',
   failed: 'Could not open the original file. Try again.',

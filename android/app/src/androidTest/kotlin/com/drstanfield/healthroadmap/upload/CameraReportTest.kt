@@ -4,6 +4,8 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.drstanfield.healthroadmap.bridge.UploadVerdict
+import kotlinx.serialization.json.jsonArray
 import android.util.Base64
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.ActivityOptionsCompat
@@ -36,10 +38,40 @@ class CameraReportTest {
         override fun unregister() = Unit
         override fun launch(input: Uri, options: ActivityOptionsCompat?) {
             val bitmap = Bitmap.createBitmap(width, 40, Bitmap.Config.ARGB_8888)
+            if (width > 1000) {
+                val random = kotlin.random.Random(1)
+                bitmap.setPixels(IntArray(width * 40) { random.nextInt() or -16777216 }, 0, width, 0, 0, width, 40)
+            }
             checkNotNull(app.contentResolver.openOutputStream(input)).use {
                 check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it))
             }
             bitmap.recycle()
+        }
+    }
+
+    @Test fun stepsUseTheCombinedSizeAndLeaveTheSources() = runBlocking<Unit> {
+        val store = stage.store()
+        store.opened()
+        UploadCache(app, FileRules(checkNotNull(store.uploads.uploadRules()))).use { cache ->
+            val pages = List(5) { Capture(cache).run { launch(camera(2000)); checkNotNull(result(true)) } }
+            val sizes = mutableListOf<Long>()
+            suspend fun fit(limit: Long) = cache.fit("scan.pdf", pages, line.uploadConsent.getValue("scanSteps").jsonArray) {
+                sizes.add(it.length)
+                if (it.length > limit) UploadVerdict.TOO_LARGE else UploadVerdict.KEEP
+            }
+            val failure = runCatching { fit(1) }.exceptionOrNull() as ReadFailure
+            assertEquals("scanTooLarge", failure.reason)
+            assertEquals(4, sizes.size)
+            assertEquals(pages.sumOf { it.length }, sizes.first())
+            assertTrue(sizes.last() < sizes.first())
+            val limit = sizes.last()
+            assertTrue(pages.all { it.length < limit })
+            sizes.clear()
+            val report = fit(limit)
+            assertTrue(sizes.size > 1)
+            assertEquals(report.scan.sumOf { it.length }, report.length)
+            assertTrue(report.length <= limit)
+            assertTrue(pages.all { it.file.exists() })
         }
     }
 
@@ -84,6 +116,27 @@ class CameraReportTest {
         }
     }
 
+    internal fun withPage(check: (UploadEntry) -> Unit) = runBlocking<Unit> {
+        withTimeout(30_000) {
+            val store = stage.store()
+            store.opened()
+            line.agreeLabs()
+            val entry = UploadEntry(app, store, this, appText("shared-constants.json")) { line }
+            entry.open()
+            try {
+                while (entry.door is Door.Busy) delay(10)
+                entry.camera(camera(90))
+                while (entry.door is Door.Busy) delay(10)
+                entry.taken(entry.door as Door.Camera, true)
+                while (entry.door is Door.Busy) delay(10)
+                assertTrue(entry.door is Door.Pages)
+                check(entry)
+            } finally {
+                entry.close()
+            }
+        }
+    }
+
     @Test fun cancelAnotherThenCloseOrErase() = runBlocking<Unit> {
         withTimeout(60_000) {
             val store = stage.store()
@@ -110,6 +163,30 @@ class CameraReportTest {
                     assertSame(Door.Outside, transition(from, Door.Outside))
                     assertSame(Door.Outside, transition(Door.Outside, from))
                 }
+                assertTrue(first.cache.camera.delete())
+                first.cache.camera.writeBytes(byteArrayOf())
+                entry.camera(camera(90))
+                val full = settled() as Door.Pages
+                assertEquals(pages.pages, full.pages)
+                assertEquals("pageFailed", full.message)
+                assertTrue(first.cache.camera.delete())
+                assertTrue(first.cache.camera.mkdir())
+                entry.camera(camera(90))
+                val broken = settled() as Door.Camera
+                broken.cache.camera.listFiles()!!.single().writeBytes(byteArrayOf(1))
+                entry.taken(broken, true)
+                val recovered = settled() as Door.Pages
+                assertEquals(pages.pages, recovered.pages)
+                assertEquals("pageFailed", recovered.message)
+                val ask = Door.Discard(recovered)
+                for ((from, next, expected) in listOf(
+                    Triple(broken, recovered, recovered), Triple(recovered, ask, ask), Triple(ask, recovered, recovered),
+                    Triple(ask, Door.Outside, Door.Outside), Triple(Door.Outside, ask, Door.Outside),
+                )) assertSame(expected, transition(from, next))
+                entry.dismiss()
+                assertTrue(entry.door is Door.Discard)
+                entry.keep()
+                assertSame(recovered, entry.door)
                 entry.camera(camera(90))
                 val another = settled() as Door.Camera
                 entry.taken(another, false)

@@ -72,7 +72,8 @@ class UploadRunnerTest {
             val rows = (runner.state.value as Upload.Running).view.files.rows.associateBy { it.fileId }
             assertEquals(4, rows.size)
             val notices = (runner.state.value as Upload.Running).view.notices.associate { it.fileId to it.line }
-            assertEquals(rows.filterKeys { it != "f" }.mapValues { it.value.status }, notices)
+            assertTrue(notices.isEmpty())
+            assertEquals(setOf("unknown", "missing", "large"), rows.filterValues { it.notFullyRead == true }.keys)
             assertEquals(rows.getValue("unknown").status, rows.getValue("missing").status)
             assertNotEquals(rows.getValue("unknown").status, rows.getValue("large").status)
             assertEquals(1, held.reads)
@@ -85,7 +86,10 @@ class UploadRunnerTest {
         withTimeout(60_000) {
             val store = stage.store()
             val held = Held()
+            val started = CompletableDeferred<Unit>()
+            val release = java.util.concurrent.CountDownLatch(1)
             val files = object : UploadFiles by held {
+                private var attempts = 0
                 override val picks = listOf("empty", "locked", "long").associateWith { id ->
                     object : UploadFile by held {
                         override val name = "$id.pdf"
@@ -94,7 +98,11 @@ class UploadRunnerTest {
                     }
                 }
                 override fun file(id: String): UploadFile {
-                    if (id == "empty") throw ReadFailure(id)
+                    if (id == "empty") {
+                        if (++attempts == 1) throw ReadFailure(id)
+                        started.complete(Unit)
+                        release.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    }
                     return picks.getValue(id)
                 }
                 override suspend fun convert(id: String): UploadFiles.Pages {
@@ -113,7 +121,13 @@ class UploadRunnerTest {
                 fun word(key: String) = line.uploadConsent.getValue(key).jsonPrimitive.content
                 assertEquals(mapOf("empty.pdf" to word("empty"), "locked.pdf" to word("locked")), messages)
                 assertTrue(review.view.notices.any { it.name == "long.pdf" && it.line == word("tooManyPages") })
+                runner.retry("empty")
+                started.await()
+                val row = (runner.state.value as Upload.Running).view.files.rows.single { it.fileId == "empty" }
+                assertNotEquals(word("empty"), row.status)
+                assertEquals(false, row.notFullyRead)
             } finally {
+                release.countDown()
                 runner.close()
             }
         }

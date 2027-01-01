@@ -10,7 +10,8 @@ import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.record.StoreStage
 import java.io.InputStream
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
+import android.os.CancellationSignal
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,7 +23,8 @@ class FolderPickTest {
     private val root = DocumentsContract.buildTreeDocumentUri("test", "root")
     private val names = listOf("10.pdf", ".a.pdf", "2.JPG", "3.png", "4.heic", "5.jpeg", "6.zip", "7.txt")
 
-    private fun listing(uri: Uri, columns: Array<String>) = MatrixCursor(columns).apply {
+    private fun listing(uri: Uri, columns: Array<String>, signal: CancellationSignal) = MatrixCursor(columns).apply {
+        signal.throwIfCanceled()
         when {
             columns.size == 1 -> addRow(arrayOf<Any>("folder"))
             DocumentsContract.getDocumentId(uri) == "root" -> {
@@ -31,8 +33,50 @@ class FolderPickTest {
             }
             else -> {
                 assertEquals("sub", DocumentsContract.getDocumentId(uri))
+                addRow(arrayOf("sub", "loop", Document.MIME_TYPE_DIR, null))
                 for (name in names) addRow(arrayOf(name, name, "application/octet-stream", null))
             }
+        }
+    }
+
+    @Test fun loadingSubfolderWaitsForNotificationOrTimesOut() = runBlocking<Unit> {
+        UploadCache(context, FileRules(checkNotNull(engine.uploadRules()))).use { cache ->
+            for (notify in listOf(false, true)) {
+                var calls = 0
+                val result = runCatching {
+                    cache.folder(root, 9, { uri, columns, signal ->
+                        if (columns.size == 1 || DocumentsContract.getDocumentId(uri) != "sub" || calls++ > 0)
+                            listing(uri, columns, signal)
+                        else object : MatrixCursor(columns) {
+                            override fun getExtras() = android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
+                            override fun registerContentObserver(observer: android.database.ContentObserver) {
+                                super.registerContentObserver(observer)
+                                if (notify) observer.onChange(false)
+                            }
+                        }
+                    }, { byteArrayOf(1).inputStream() }, waitMs = 500) { checkNotNull(engine.uploadVerdicts(it)).files }
+                }
+                if (notify) assertEquals(5, result.getOrThrow().size)
+                else assertEquals("folderLoading", (result.exceptionOrNull() as ReadFailure).reason)
+            }
+        }
+    }
+
+    @Test fun closingCancelsTheQuery() = runBlocking<Unit> {
+        UploadCache(context, FileRules(checkNotNull(engine.uploadRules()))).use { cache ->
+            val started = CompletableDeferred<CancellationSignal>()
+            val job = launch {
+                cache.folder(root, 9, { _, _, signal ->
+                    started.complete(signal)
+                    val stopped = java.util.concurrent.CountDownLatch(1)
+                    signal.setOnCancelListener { stopped.countDown() }
+                    stopped.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    null
+                }) { error("Cancelled") }
+            }
+            val signal = started.await()
+            job.cancelAndJoin()
+            assertTrue(signal.isCanceled)
         }
     }
 
@@ -43,7 +87,7 @@ class FolderPickTest {
             for (size in listOf(2L, null)) {
                 var reads = 0
                 val failure = runCatching {
-                    cache.folder(root, 8, { _, columns ->
+                    cache.folder(root, 8, { _, columns, _ ->
                         MatrixCursor(columns).apply {
                             if (columns.size == 1) addRow(arrayOf<Any>("folder"))
                             else for (key in listOf("a.pdf", "b.pdf", "c.pdf")) addRow(arrayOf<Any?>(key, key, "", size))
@@ -75,11 +119,11 @@ class FolderPickTest {
             suspend fun read(limit: Int) = cache.folder(tree, limit, ::listing, ::open) {
                 checkNotNull(engine.uploadVerdicts(it)).files
             }
-            val reports = read(8)
+            val reports = read(9)
             assertEquals(listOf("2.JPG", "3.png", "4.heic", "5.jpeg", "10.pdf"), opened)
             assertEquals(opened.map { "folder/nested/$it" }, reports.map { it.name })
             assertTrue(reports.all { it.length == 1L && it.original })
-            assertEquals("folderTooBig", (runCatching { read(7) }.exceptionOrNull() as ReadFailure).reason)
+            assertEquals("folderTooBig", (runCatching { read(8) }.exceptionOrNull() as ReadFailure).reason)
             assertEquals(5, opened.size)
         }
         assertEquals(before, context.contentResolver.persistedUriPermissions.map { it.uri })

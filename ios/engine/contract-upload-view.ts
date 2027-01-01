@@ -50,7 +50,7 @@ export const UPLOAD_VIEW = z.object({
     kinds: maybe(z.array(z.object({ key: words, word: words }).check(z.meta({ id: 'UploadViewKind' })))),
     setDate: maybe(words), removeDate: maybe(words),
   }).check(z.meta({ id: 'UploadViewDocuments' }))),
-  files: z.object({ row: words, rows: z.array(z.object({ fileId: words, name: words, status: words }).check(z.meta({ id: 'UploadViewFileRow' }))) })
+  files: z.object({ row: words, rows: z.array(z.object({ fileId: words, name: words, status: words, notFullyRead: maybe(z.boolean()) }).check(z.meta({ id: 'UploadViewFileRow' }))) })
     .check(z.meta({ id: 'UploadViewFiles' })),
   notices: z.array(fileLine),
   save: z.object({ label: words, enabled: z.boolean(), why: maybe(words), error: maybe(words) }).check(z.meta({ id: 'UploadViewSave' })),

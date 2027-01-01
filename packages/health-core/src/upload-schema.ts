@@ -87,7 +87,7 @@ const status = z.discriminatedUnion('s', [
 ]);
 const file = strict({
   id: text, name: text, zip: z.optional(text), bytes: z.number(), hash: maybeText, original: z.optional(z.literal(false)),
-  pages: z.nullable(strict({ count, truncated: z.boolean() })), status,
+  pages: z.nullable(strict({ count, truncated: z.boolean(), pageCut: z.optional(z.boolean()) })), status,
 });
 const pick = { inbox: z.optional(strict({ account: text, erase: text })), platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
@@ -130,11 +130,11 @@ export const UPLOAD_EVENTS = {
   picked: strict({ type: z.literal('picked'), files: z.array(strict({ id: text, name: text, bytes: z.number(), kind: z.enum(['file', 'zip']), original: z.optional(z.literal(false)) })), needsConsent: z.boolean(), now: text }),
   consented: strict({ type: z.literal('consented') }),
   listed: strict({ type: z.literal('listed'), run: count, zip: text, members: z.array(strict({ id: text, name: text, bytes: z.number() })) }),
-  zipFailed: strict({ type: z.literal('zipFailed'), run: count, zip: text }),
+  zipFailed: strict({ type: z.literal('zipFailed'), run: count, zip: text, reason: z.optional(z.literal('tooLarge')) }),
   hashed: strict({ type: z.literal('hashed'), run: count, id: text, hash: text, known: z.nullable(strict({ as: z.enum(['document', 'labReport']), archiveOnly: z.boolean() })) }),
-  hashFailed: strict({ type: z.literal('hashFailed'), run: count, id: text }),
-  converted: strict({ type: z.literal('converted'), run: count, id: text, pages: count, truncated: z.boolean() }),
-  convertFailed: strict({ type: z.literal('convertFailed'), run: count, id: text, reason: z.enum(['unreadable', 'timeout']) }),
+  hashFailed: strict({ type: z.literal('hashFailed'), run: count, id: text, reason: z.optional(z.literal('empty')) }),
+  converted: strict({ type: z.literal('converted'), run: count, id: text, pages: count, truncated: z.boolean(), pageCut: z.optional(z.boolean()) }),
+  convertFailed: strict({ type: z.literal('convertFailed'), run: count, id: text, reason: z.enum(['unreadable', 'timeout', 'locked', 'empty', 'tooLarge']) }),
   answered: strict({ type: z.literal('answered'), run: count, id: text, extraction: UPLOAD_EXTRACTION, legacy: z.boolean(), now: text }),
   sendFailed: strict({ type: z.literal('sendFailed'), run: count, id: text, failure, detail: z.optional(failDetail) }),
   runRefused: strict({ type: z.literal('runRefused'), run: count, reason: runRefusal }),

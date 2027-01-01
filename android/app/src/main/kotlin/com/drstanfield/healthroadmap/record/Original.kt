@@ -23,9 +23,7 @@ internal sealed interface Original {
     data object Done : Original
     enum class Problem(val key: String) : Original {
         Offline("offline"), SignIn("signIn"), Opening("opening"), Missing("missing"),
-        Absent("absent"), Changed("changed"), NoViewer("noViewer"), Failed("failed");
-
-        val canChoose get() = this == Missing || this == Absent || this == Changed
+        Absent("absent"), NoViewer("noViewer"), Failed("failed")
     }
 }
 
@@ -52,21 +50,20 @@ internal fun allowedOriginal(ref: String, folders: Set<String>): Boolean {
         leaf.none { it == '\\' || it.isISOControl() } && !Regex("(?i)%2e|%2f|%5c|%25").containsMatchIn(leaf)
 }
 
-private fun OpenRecord.reference(document: ShelfDocument, folders: Set<String>): Pair<String, String>? {
+private fun OpenRecord.reference(document: ShelfDocument, folders: Set<String>): String? {
     val shelf = health.screen.myData.documents ?: return null
     if (document !in shelf.scans && document !in shelf.others) return null
     val rows = Json.parseToJsonElement(text).jsonObject.getValue("documents").jsonArray
     val row = rows.singleOrNull { it.jsonObject["id"] == JsonPrimitive(document.id) } ?: return null
     val ref = row.jsonObject["fileRef"]?.jsonPrimitive?.contentOrNull ?: return null
     return ref.takeIf { allowedOriginal(it, folders) && it.substringAfter('/') == document.original?.name }
-        ?.let { it to row.jsonObject["contentHash"]?.jsonPrimitive?.contentOrNull.orEmpty() }
 }
 
 internal suspend fun CloudFiles.preview(
     record: OpenRecord, document: ShelfDocument, folders: Set<String>, engine: EngineClient, copy: File, status: CloudStep.Status?,
 ): Original {
     if (document.original?.previewName == null) return Original.Problem.NoViewer
-    val (ref, hash) = record.reference(document, folders) ?: return Original.Problem.Failed
+    val ref = record.reference(document, folders) ?: return Original.Problem.Failed
     val bytes = when (link()) {
         Link.None -> {
             if (record.session != null) return Original.Problem.Offline
@@ -86,11 +83,7 @@ internal suspend fun CloudFiles.preview(
             (answer.valueOrNull() as? DoorAnswer.Bytes)?.bytes ?: return Original.Problem.Failed
         }
     }
-    if (hash.isNotEmpty()) {
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-        if ("sha256-" + digest.toHexString() != hash) return Original.Problem.Changed
-    }
-    if (bytes.isEmpty()) return Original.Problem.Changed
+    if (bytes.isEmpty()) return Original.Problem.Failed
     check(copy.parentFile?.mkdirs() == true)
     copy.writeBytes(bytes)
     return Original.Showing(copy)

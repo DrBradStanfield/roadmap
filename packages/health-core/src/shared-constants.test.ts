@@ -593,6 +593,9 @@ it('US-83 AC50–52: folder bounds and upload words follow the phone', () => {
   expect(reader.split('_').join('')).toContain(`maxFolderEntries = ${words.folderEntries}`);
   for (const key of ['folderTooBig', 'folderTooLarge', 'folderEmpty', 'empty']) expect(reader).toContain(words[key]);
   expect(swiftSource('LabUpload/LabUploadPicks.swift')).toContain(words.scanName);
+  expect(words.scanSteps).toEqual([[2000, 0.65], [2000, 0.5], [1600, 0.5]]);
+  const steps = words.scanSteps.map(([side, quality]: number[]) => `(${side}, ${quality})`).join(', ');
+  expect(swiftSource('LabUpload/LabUploadPicks.swift')).toContain(`[${steps}]`);
   expect(words.done).toBe(UPLOAD_TEXT.done);
   expect(words.truncated).toBe(FILE_NOTICE_TEXT.truncated);
   expect(words.tooLarge).toBe(FILE_NOTICE_TEXT.tooLarge);

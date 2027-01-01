@@ -31,12 +31,12 @@ internal fun UploadSheet(entry: UploadEntry) {
 @Composable
 private fun Visit(entry: UploadEntry, door: Door) {
     val visit = entry.key
-    fun picked(read: UploadCache.() -> List<HeldFile>) {
+    fun picked(read: UploadCache.(android.os.CancellationSignal) -> List<HeldFile>) {
         val pick = entry.door as? Door.Picking ?: return
         if (entry.key === visit) entry.picked(pick, read)
     }
     val files = rememberLauncherForActivityResult(UploadPicks.documents) { uris ->
-        picked { readAll(uris) { document(it) } }
+        picked { signal -> readAll(uris) { document(it, signal) } }
     }
     val photos = rememberLauncherForActivityResult(UploadPicks.photos) { uris ->
         picked { readAll(uris) { photo(it) } }
@@ -56,7 +56,13 @@ private fun Visit(entry: UploadEntry, door: Door) {
     val shown = upload as? Upload.Running
     val busy = door.busy(upload)
     fun close() {
-        if (!entry.door.busy(runner?.state?.value)) entry.close()
+        if (!entry.door.busy(runner?.state?.value)) entry.dismiss()
+    }
+    if (door is Door.Discard) {
+        AlertDialog(entry::keep, title = { Text(entry.word("discardPages")) },
+            confirmButton = { TextButton(entry::close) { Text(entry.word("discard")) } },
+            dismissButton = { TextButton(entry::keep) { Text(entry.word("keep")) } })
+        return
     }
     BottomSheet(busy, ::close) {
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -78,6 +84,9 @@ private fun Visit(entry: UploadEntry, door: Door) {
                         Button({ entry.camera(camera) }) { Text(entry.word("scan")) }
                     }
                     door is Door.Pages -> {
+                        Text(entry.word("pageCount").replace("{count}", door.pages.size.toString()))
+                        door.message?.let { Text(entry.word(it)) }
+                        if (door.pages.size > 1) TextButton({ entry.removeLast(door) }) { Text(entry.word("removeLast")) }
                         if (!door.more) Text(entry.word("pageLimit"))
                         Button({ entry.camera(camera) }, enabled = door.more) { Text(entry.word("another")) }
                         Button({ entry.done(door) }) { Text(entry.word("done")) }
@@ -134,7 +143,7 @@ internal fun ConsentPage(words: JsonObject, agree: () -> Unit) {
     Button(agree) { Text(words.getValue("agree").jsonPrimitive.content) }
 }
 
-internal fun <T> UploadCache.readAll(items: List<T>, read: (T) -> HeldFile): List<HeldFile> {
+internal fun <T> UploadCache.readAll(items: List<T>, overflow: String = "selectionTooLarge", read: (T) -> HeldFile): List<HeldFile> {
     check(items.size <= checkNotNull(rules.limits.filesPerPick))
     var left = rules.limits.folderBytes
     return items.map {
@@ -146,7 +155,7 @@ internal fun <T> UploadCache.readAll(items: List<T>, read: (T) -> HeldFile): Lis
             HeldFile("", "", java.io.File(root.child(), "source"), false)
         }
         left -= file.file.length()
-        if (left < 0) throw ReadFailure("folderTooLarge")
+        if (left < 0) throw ReadFailure(overflow)
         file
     }
 }

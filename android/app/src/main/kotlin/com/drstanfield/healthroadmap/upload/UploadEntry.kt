@@ -15,13 +15,14 @@ internal sealed interface Door {
     data object Outside : Door
     class Withdrawing : Door
     data object StillSharing : Door
-    class Busy : Door
+    class Busy(val from: Door = Outside) : Door
+    class Discard(val held: Pages) : Door
     data object Consent : Door
     data object Sources : Door
     sealed interface Selection : Door { val cache: UploadCache }
     class Picking(override val cache: UploadCache) : Selection
     class Camera(override val cache: UploadCache, val pages: List<HeldFile>, val shot: Capture) : Selection
-    class Pages(override val cache: UploadCache, val pages: List<HeldFile>) : Selection {
+    class Pages(override val cache: UploadCache, val pages: List<HeldFile>, val message: String? = null) : Selection {
         val more get() = pages.size < checkNotNull(cache.rules.limits.pdfPages)
     }
     class Problem(val key: String) : Door
@@ -31,11 +32,13 @@ internal sealed interface Door {
 }
 
 internal fun transition(from: Door, next: Door, upload: Upload? = null): Door = when (next) {
+    is Door.Discard -> if (from === next.held) next else from
+    is Door.Pages -> if (from is Door.Busy || from is Door.Camera || from is Door.Pages || (from is Door.Discard && next === from.held)) next else from
     Door.Outside -> next
     is Door.Withdrawing -> if (from == Door.Outside || from is Door.Withdrawing) from else next
     Door.Changed -> when (from) {
         is Door.Review -> if (upload.keepsResult()) from else next
-        is Door.Busy, Door.Consent, Door.Sources, is Door.Selection -> next
+        is Door.Busy, is Door.Discard, Door.Consent, Door.Sources, is Door.Selection -> next
         else -> from
     }
     Door.StillSharing -> if (from is Door.Withdrawing) next else from
@@ -48,7 +51,8 @@ internal fun transition(from: Door, next: Door, upload: Upload? = null): Door = 
 }
 
 internal fun Door.busy(upload: Upload?) =
-    this is Door.Withdrawing || upload is Upload.Claimed || (upload as? Upload.Running)?.view?.closeEnabled == false
+    this is Door.Camera || (this is Door.Busy && (from is Door.Pages || from is Door.Camera)) ||
+        this is Door.Withdrawing || upload is Upload.Claimed || (upload as? Upload.Running)?.view?.closeEnabled == false
 
 internal class UploadEntry(
     private val app: Application, private val store: RecordStore, private val parent: CoroutineScope, shared: String,
@@ -93,6 +97,14 @@ internal class UploadEntry(
         visit.cancel()
     }
 
+    fun dismiss() = (door as? Door.Pages)?.let { move(Door.Discard(it)) } ?: close()
+    fun keep() { (door as? Door.Discard)?.let { move(it.held) } }
+    fun removeLast(from: Door.Pages) {
+        if (from !== door || from.pages.size < 2) return
+        from.pages.last().forget()
+        move(Door.Pages(from.cache, from.pages.dropLast(1)))
+    }
+
     fun close() {
         if (door == Door.Outside) return
         move(Door.Outside)
@@ -100,12 +112,17 @@ internal class UploadEntry(
     }
 
     private fun work(action: suspend CoroutineScope.() -> Door) {
-        val busy = Door.Busy()
+        val busy = Door.Busy(door)
         move(busy)
         if (door !== busy) return
         visit.launch {
             val next = runCatching { action() }.getOrElse {
-                if (it is ReadFailure && it.reason in words) Door.Problem(it.reason) else Door.Failed
+                val reason = (it as? ReadFailure)?.reason
+                when (val from = busy.from) {
+                    is Door.Camera -> if (from.pages.isEmpty()) Door.Failed else Door.Pages(from.cache, from.pages, "pageFailed")
+                    is Door.Pages -> Door.Pages(from.cache, from.pages, if (reason == "scanTooLarge") reason else "pageFailed")
+                    else -> if (reason != null && reason in words) Door.Problem(reason) else Door.Failed
+                }
             }
             ensureActive()
             if (valid()) move(next) else changed()
@@ -189,7 +206,12 @@ internal class UploadEntry(
     }
 
     fun done(from: Door.Pages) = review(from) {
-        val report = runInterruptible(Dispatchers.IO) { from.cache.scan(word("scanName"), from.pages) }
+        val report = from.cache.fit(word("scanName"), from.pages, words.getValue("scanSteps").jsonArray) { file ->
+            val request = buildJsonObject {
+                putJsonArray("files") { addJsonObject { put("name", file.name); put("bytes", file.length) } }
+            }
+            checkNotNull(store.uploads.uploadVerdicts(request.toString())).files.single()
+        }
         runner(from.cache, listOf(report))
     }
 
@@ -200,8 +222,8 @@ internal class UploadEntry(
         runner(from.cache, files)
     }
 
-    fun picked(pick: Door.Picking, read: UploadCache.() -> List<HeldFile>) = review(pick) {
-        runner(pick.cache, runInterruptible(Dispatchers.IO) { pick.cache.read() })
+    fun picked(pick: Door.Picking, read: UploadCache.(android.os.CancellationSignal) -> List<HeldFile>) = review(pick) {
+        runner(pick.cache, providerRead { pick.cache.read(it) })
     }
 
     private suspend fun runner(cache: UploadCache, files: List<HeldFile>): UploadRunner? {

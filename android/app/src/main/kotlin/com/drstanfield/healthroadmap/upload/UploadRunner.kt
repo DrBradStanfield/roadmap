@@ -5,7 +5,6 @@ import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.UploadEffect
 import com.drstanfield.healthroadmap.bridge.UploadFlags
 import com.drstanfield.healthroadmap.bridge.UploadView
-import com.drstanfield.healthroadmap.bridge.UploadViewSection
 import com.drstanfield.healthroadmap.chat.*
 import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
 import com.drstanfield.healthroadmap.engine.EngineResult
@@ -91,7 +90,6 @@ internal class UploadRunner(
     private val held = MutableStateFlow<Upload>(Upload.Starting)
     val state = held.asStateFlow()
     private val queue = Channel<suspend CoroutineScope.() -> Unit>(Channel.UNLIMITED)
-    private val problems = mutableMapOf<String, String>()
     private val tasks = mutableMapOf<String, Job>()
     private val session: Job = parent.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
         try {
@@ -178,22 +176,6 @@ internal class UploadRunner(
 
     private fun enqueue(turn: suspend CoroutineScope.() -> Unit) { queue.trySend(turn) }
 
-    private fun UploadView.withProblems(): UploadView {
-        val words = line.uploadConsent
-        return copy(
-            notices = notices.map {
-                if (this@UploadRunner.files.cutPages(it.fileId) && it.line == words.getValue("truncated").jsonPrimitive.content)
-                    it.copy(line = words.getValue("tooManyPages").jsonPrimitive.content) else it
-            },
-            files = files.copy(rows = files.rows.map { it.copy(status = problems[it.fileId] ?: it.status) }),
-            sections = sections.map { section ->
-                if (section !is UploadViewSection.Failed) section else section.copy(
-                    rows = section.rows.map { it.copy(line = problems[it.fileId] ?: it.line) },
-                )
-            },
-        )
-    }
-
     private suspend fun draw(state: String, refreshing: Upload.Running? = null) {
         val snapshot = record
         val now = Instant.now()
@@ -204,7 +186,7 @@ internal class UploadRunner(
         checkNotNull(view.phase)
         checkNotNull(store.uploadRecord(seen, at))
         currentCoroutineContext().ensureActive()
-        val next = Upload.Running(state, view.withProblems(), bodies)
+        val next = Upload.Running(state, view, bodies)
         held.update { if (refreshing == null || refreshing === it) transition(it, next) else it }
     }
 
@@ -249,7 +231,11 @@ internal class UploadRunner(
             }
             is UploadEffect.Convert -> work(effect.id, effect.run, "convertFailed") {
                 val pages = files.convert(effect.id)
-                event("converted") { put("pages", pages.count); put("truncated", pages.truncated) }
+                event("converted") {
+                    put("pages", pages.count)
+                    put("truncated", pages.truncated)
+                    if (files.cutPages(effect.id)) put("pageCut", true)
+                }
             }
             is UploadEffect.Send -> work(effect.id, effect.run, "sendFailed") {
                 send(files.pages(effect.id), seen.units, effect.flags)
@@ -276,23 +262,22 @@ internal class UploadRunner(
     private fun CoroutineScope.work(id: String, run: Long, failure: String, make: suspend () -> JsonObject) {
         tasks[id] = launch {
             val token = coroutineContext.job
-            val (answer, problem) = try {
+            val answer = try {
                 check(store.uploadRecord(seen, at) != null && line.labsAgreed())
-                make() to null
+                make()
             } catch (error: Exception) {
                 ensureActive()
                 val key = (error as? ReadFailure)?.reason
-                val failed = when (failure) {
-                    "sendFailed" -> labFailure("dropped")
-                    "convertFailed" -> event(failure) { put("reason", "unreadable") }
-                    else -> event(failure)
+                if (failure == "sendFailed") labFailure("dropped") else event(failure) {
+                    when (failure) {
+                        "hashFailed" -> if (key == "empty") put("reason", key)
+                        "zipFailed" -> if (key == "tooLarge") put("reason", key)
+                        "convertFailed" -> put("reason", key?.takeIf { it in setOf("locked", "empty", "tooLarge") } ?: "unreadable")
+                    }
                 }
-                failed to key?.let { line.uploadConsent[it]?.jsonPrimitive?.content }
             }
             enqueue {
                 if (!tasks.remove(id, token)) return@enqueue
-                problems.remove(id)
-                problem?.let { problems[id] = it }
                 step(buildJsonObject {
                     answer.forEach { (k, v) -> put(k, v) }
                     put("run", run)

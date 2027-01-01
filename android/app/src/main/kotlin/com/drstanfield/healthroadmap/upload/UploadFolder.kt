@@ -8,21 +8,35 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import com.drstanfield.healthroadmap.bridge.UploadVerdict
 import com.drstanfield.healthroadmap.entry.Unprinted
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
+import android.database.ContentObserver
+import android.os.CancellationSignal
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 private class Report(val name: String, val id: String, val size: Long) : Unprinted()
 
+internal suspend fun <T> providerRead(read: (CancellationSignal) -> T): T = coroutineScope {
+    val signal = CancellationSignal()
+    val watcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+        try { awaitCancellation() } finally { signal.cancel() }
+    }
+    try { runInterruptible(Dispatchers.IO) { read(signal) } } finally { watcher.cancel() }
+}
+
 internal suspend fun UploadCache.folder(
     tree: Uri, limit: Int,
-    query: (Uri, Array<String>) -> Cursor? = { uri, columns -> context.contentResolver.query(uri, columns, null, null, null) },
+    query: (Uri, Array<String>, CancellationSignal) -> Cursor? = { uri, cols, signal -> context.contentResolver.query(uri, cols, null, null, null, signal) },
     open: (Uri) -> java.io.InputStream = { checkNotNull(context.contentResolver.openInputStream(it)) },
+    waitMs: Long = 30_000,
     verdicts: suspend (String) -> List<UploadVerdict>,
 ): List<HeldFile> {
     check(tree.scheme == "content")
     fun uri(id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-    val reports = runInterruptible(Dispatchers.IO) { reports(tree, limit, query) }
+    val reports = providerRead { signal ->
+        reports(tree, limit) { uri, columns -> loaded(waitMs) { checkNotNull(query(uri, columns, signal)) } }
+    }
     val request = buildJsonObject {
         putJsonArray("files") {
             for (report in reports) addJsonObject { put("name", report.name); put("bytes", report.size) }
@@ -39,12 +53,28 @@ internal suspend fun UploadCache.folder(
         left -= report.size
     }
     return runInterruptible(Dispatchers.IO) {
-        readAll(selected) { (report, answer) ->
+        readAll(selected, "folderTooLarge") { (report, answer) ->
             document(report.name, report.size, { null }) {
                 check(answer == UploadVerdict.KEEP)
                 open(uri(report.id))
             }
         }
+    }
+}
+
+private fun loaded(waitMs: Long, query: () -> Cursor): Cursor {
+    val end = android.os.SystemClock.elapsedRealtime() + waitMs
+    while (true) {
+        val cursor = query()
+        val changed = CountDownLatch(1)
+        runCatching {
+            cursor.registerContentObserver(object : ContentObserver(null) {
+                override fun onChange(selfChange: Boolean) = changed.countDown()
+            })
+            if (!cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) return cursor
+            val left = end - android.os.SystemClock.elapsedRealtime()
+            if (left <= 0 || !changed.await(left, TimeUnit.MILLISECONDS)) throw ReadFailure("folderLoading")
+        }.also { cursor.close() }.getOrThrow()
     }
 }
 
@@ -79,7 +109,6 @@ private fun UploadCache.reports(
                     found.add(Report(name, id, if (rows.isNull(3)) 0 else rows.getLong(3).coerceAtLeast(0)))
                 }
             }
-            check(!rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING))
         }
     }
     if (found.isEmpty()) throw ReadFailure("folderEmpty")

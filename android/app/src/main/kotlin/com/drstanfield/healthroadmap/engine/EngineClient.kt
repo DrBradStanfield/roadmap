@@ -32,8 +32,6 @@ import com.drstanfield.healthroadmap.bridge.UploadSaveResult
 import com.drstanfield.healthroadmap.bridge.UploadUsage
 import com.drstanfield.healthroadmap.bridge.UploadVerdicts
 import com.drstanfield.healthroadmap.bridge.UploadView
-import com.drstanfield.healthroadmap.bridge.UploadViewFileLine
-import com.drstanfield.healthroadmap.bridge.UploadViewSection
 import com.drstanfield.healthroadmap.bridge.UnitConversion
 import com.drstanfield.healthroadmap.chat.UploadFile
 import com.drstanfield.healthroadmap.record.OpenRecord
@@ -47,13 +45,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -82,24 +74,8 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
     private fun review(state: String, record: OpenRecord, now: Instant) =
         listOf(state, record.text, now.wire(), record.session != null, deviceId, true, true)
 
-    private val uploadReader = Json { ignoreUnknownKeys = true }
-
-    internal suspend fun uploadView(state: String, record: OpenRecord, now: Instant): UploadView? {
-        val raw = optional(EngineDoor.UPLOAD_VIEW_JSON, review(state, record, now), JsonObject.serializer()) ?: return null
-        val view = uploadReader.decodeFromJsonElement<UploadView>(raw)
-        if (view.done != null) return view
-        // The generated file row omits notFullyRead. Surface refusals outside the collapsed Files list.
-        val rows = raw.getValue("files").jsonObject.getValue("rows").jsonArray
-        val shown = view.notices.mapTo(mutableSetOf()) { it.fileId }
-        view.sections.filterIsInstance<UploadViewSection.Failed>().forEach { section ->
-            section.rows.mapTo(shown) { it.fileId }
-        }
-        val notices = view.files.rows.mapIndexedNotNull { index, row ->
-            val partial = rows[index].jsonObject["notFullyRead"]?.jsonPrimitive?.booleanOrNull
-            if (partial == true && row.fileId !in shown) UploadViewFileLine(row.fileId, row.name, row.status) else null
-        }
-        return view.copy(notices = view.notices + notices)
-    }
+    internal suspend fun uploadView(state: String, record: OpenRecord, now: Instant) =
+        optional(EngineDoor.UPLOAD_VIEW_JSON, review(state, record, now), UploadView.serializer())
 
     internal suspend fun uploadSavePlan(state: String, record: OpenRecord, now: Instant) =
         optional(EngineDoor.UPLOAD_SAVE_PLAN_JSON, review(state, record, now), UploadSavePlan.serializer())

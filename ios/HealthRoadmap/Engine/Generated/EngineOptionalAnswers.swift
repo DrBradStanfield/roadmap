@@ -372,6 +372,7 @@ struct UploadViewFileRow: Codable, Equatable, Hashable, Sendable {
     let fileId: String
     let name: String
     let status: String
+    let notFullyRead: Bool?
 }
 
 struct UploadViewFiles: Codable, Equatable, Hashable, Sendable {

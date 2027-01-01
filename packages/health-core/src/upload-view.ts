@@ -93,7 +93,8 @@ export const FILE_REASON_DRAWN: Record<UploadPlatform, Record<'review' | 'done',
 // Never claim a partial read for a file that was never read.
 function softReasons(f: UploadFile, screened = false): string[] {
   if (f.status.s !== 'read') return [];
-  return [f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
+  const partial = f.pages?.pageCut ? UPLOAD_TEXT.tooManyPages : FILE_NOTICE_TEXT.truncated;
+  return [f.pages?.truncated ? partial : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
 }
 
 export function fileReason(f: UploadFile, s: UploadState, screened = false): string | null {

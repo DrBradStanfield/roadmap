@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
@@ -23,8 +22,6 @@ import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.sampleIntent
 import com.drstanfield.healthroadmap.record.OriginalTable
 import com.drstanfield.healthroadmap.record.open
-import com.drstanfield.healthroadmap.upload.Door
-import com.drstanfield.healthroadmap.upload.LocalUploads
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
@@ -56,33 +53,6 @@ class OriginalViewerTest {
         val bytes = checkNotNull(context.contentResolver.openInputStream(opened.last())).use { it.readBytes() }
         assertArrayEquals(byteArrayOf(1), bytes)
         return copies.walkTopDown().single { it.isFile }
-    }
-
-    /** US-83 AC53 */
-    @Test fun changedOriginalOffersANewUploadWithoutWriting() {
-        val box = DropboxStoreTest()
-        try {
-            box.withChangedOriginal { store, entry ->
-                val row = checkNotNull(store.open?.health?.screen?.myData?.documents).others.single()
-                val words = Json.decodeFromString<OriginalTable>(appText("originals.json")).words
-                stage.activityRule.scenario.onActivity { activity ->
-                    activity.setContent {
-                        CompositionLocalProvider(LocalOriginals provides store, LocalUploads provides entry,
-                            LocalActivityResultRegistryOwner provides viewer) { OriginalViewer(row) }
-                    }
-                }
-                stage.onNodeWithText(words.getValue("open")).performClick()
-                stage.waitUntil(20_000) {
-                    stage.onAllNodesWithText(words.getValue("changed")).fetchSemanticsNodes().isNotEmpty()
-                }
-                stage.onNodeWithText(entry.word("again")).performClick()
-                stage.waitUntil(20_000) { entry.door == Door.Sources || entry.door == Door.Consent }
-                assertTrue(opened.isEmpty())
-                stage.runOnIdle { entry.close() }
-            }
-        } finally {
-            box.leave()
-        }
     }
 
     @Test fun returnKeepsTheCopyUntilAnotherOpensOrThePageCloses() {

@@ -77,7 +77,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -86,7 +85,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
@@ -406,21 +404,6 @@ class DropboxStoreTest {
         assertTrue("## Plan" in text)
     }
 
-    internal fun withChangedOriginal(show: (RecordStore, UploadEntry) -> Unit) = withOriginal { store ->
-        val ref = remote.files.keys.single { !it.endsWith(".json") }
-        val changed = FakeDropbox.Kept("changed", byteArrayOf(2))
-        remote.files[ref] = changed
-        val app = instrumentation.targetContext.applicationContext as Application
-        val scope = kotlinx.coroutines.MainScope()
-        val entry = UploadEntry(app, store, scope, appText("shared-constants.json"))
-        try {
-            show(store, entry)
-            assertSame(changed, remote.files[ref])
-        } finally {
-            scope.cancel()
-        }
-    }
-
     internal fun withOriginal(show: (RecordStore) -> Unit) = review(instrumentation.targetContext.cacheDir) { runner, shown ->
         runner.completed(shown)
         show(store)
@@ -476,9 +459,6 @@ class DropboxStoreTest {
         val ref = remote.files.keys.single { !it.endsWith(".json") }
         assertFalse(box.files.allowsDownload(ref))
         assertFalse(box.files.allowsDownload("/Scans/../a.pdf"))
-        remote.files[ref] = FakeDropbox.Kept("changed", byteArrayOf(2))
-        assertEquals(Original.Problem.Changed, open())
-        assertFalse(copy.exists())
         remote.files.remove(ref)
         assertEquals(Original.Problem.Missing, open())
         assertFalse(copy.exists())
@@ -489,13 +469,11 @@ class DropboxStoreTest {
         assertEquals(Original.Problem.Absent, open())
         val local = File(stage.folder, "originals$ref")
         local.parentFile!!.mkdirs()
+        local.writeBytes(byteArrayOf())
+        assertEquals(Original.Problem.Failed, open())
         local.writeBytes(byteArrayOf(2))
-        assertEquals(Original.Problem.Changed, open())
-        assertFalse(copy.exists())
-        assertTrue(local.readBytes().contentEquals(byteArrayOf(2)))
-        local.writeBytes(byteArrayOf(1))
         assertTrue(open() is Original.Showing)
-        assertTrue(copy.readBytes().contentEquals(byteArrayOf(1)))
+        assertTrue(copy.readBytes().contentEquals(byteArrayOf(2)))
         disk.isFull = true
         store.erases()
         assertTrue(local.isFile)
