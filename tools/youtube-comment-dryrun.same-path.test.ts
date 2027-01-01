@@ -119,7 +119,7 @@ beforeEach(() => {
   vi.spyOn(fs, 'mkdirSync').mockImplementation((() => undefined) as typeof fs.mkdirSync);
   vi.spyOn(fs, 'writeFileSync').mockImplementation(((f: string, d: string) => { files.push([f, d]); }) as typeof fs.writeFileSync);
   for (const level of ['log', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation((...a: unknown[]) => { out.push(a.join(' ')); });
-  vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  vi.spyOn(process.stdout, 'write').mockImplementation(((_: string, done?: () => void) => { done?.(); return true; }) as typeof process.stdout.write);
   vi.spyOn(process, 'exit').mockImplementation(((code: number) => { out.push(`exit ${code}`); }) as unknown as typeof process.exit);
 });
 afterEach(() => {

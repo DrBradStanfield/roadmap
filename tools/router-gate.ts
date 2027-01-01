@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ROUTER_MODEL, YOUTUBE_MODEL, getArg } from '../packages/health-core/src/models';
+import { printBeforePaying } from './anthropic-messages';
 
 export const ARMS = 4;
 export const ROUTERS = { web: ROUTER_MODEL, youtube: YOUTUBE_MODEL } as const;
@@ -58,8 +59,9 @@ export function verdict(before: GateRecord, after: GateRecord): { keep: boolean;
 
 const HARNESS = fileURLToPath(new URL('./test-chatbot-matching.ts', import.meta.url));
 
-/** One harness run in a child process; resolves with its stdout. Its exit code is not the gate's. */
-function spawnArm(args: string[]): Promise<string> {
+/** One harness run in a child process, after `label` is printed; resolves with its stdout. Its exit code is not the gate's. */
+async function spawnArm(args: string[], label?: string): Promise<string> {
+  if (label) await printBeforePaying(label);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [...process.execArgv, HARNESS, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
     let out = '';
@@ -70,7 +72,7 @@ function spawnArm(args: string[]): Promise<string> {
 }
 
 /** The gate. `runArm` runs one harness command and returns its stdout. Returns the exit code. */
-export async function runGate(args: string[], runArm: (args: string[]) => Promise<string> = spawnArm, log: (line: string) => void = console.log): Promise<number> {
+export async function runGate(args: string[], runArm: (args: string[], label?: string) => Promise<string> = spawnArm, log: (line: string) => void = console.log): Promise<number> {
   const category = getArg(args, '--category', '');
   const save = getArg(args, '--save', '');
   const baseline = getArg(args, '--baseline', '');
@@ -97,9 +99,9 @@ export async function runGate(args: string[], runArm: (args: string[]) => Promis
   const run: GateRecord = { category, arms: { web: [], youtube: [] } };
   for (let i = 0; i < ARMS; i++) {
     for (const r of ROUTER_NAMES) {
-      const result = parseArm(await runArm(armArgs(r)));
+      const result = parseArm(await runArm(armArgs(r), `arm ${i + 1} ${r}:`));
       run.arms[r].push(result);
-      log(`arm ${i + 1} ${r}: ${result.passed}/${result.total}`);
+      log(` ${result.passed}/${result.total}`);
       // An API error makes the run untrustworthy: stop before paying for the rest.
       if (result.apiErrors) { log(`REVERT: ${result.apiErrors} API errors in arm ${i + 1} ${r}; nothing saved or compared`); return 1; }
     }
