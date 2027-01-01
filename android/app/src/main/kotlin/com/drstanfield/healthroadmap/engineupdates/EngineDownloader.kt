@@ -63,15 +63,23 @@ internal class EngineDownloader(
 
     enum class Outcome { NotDue, Current, Staged, Failed }
 
-    fun checkIfDue(): Outcome = try {
-        checkRelease()
+    fun checkIfDue(): Outcome = checkRelease { }
+
+    fun foreground(): Outcome = checkRelease { checked(it) }
+
+    private fun checkRelease(claim: EngineStore.Session.(Long) -> Unit): Outcome = try {
+        fetch(claim)
     } catch (_: Exception) {
         Outcome.Failed
     }
 
-    private fun checkRelease(): Outcome {
-        val start = store.locked(bundled.version) { ledger }
-        if (!start.check.due(clock().epochSecond)) return Outcome.NotDue
+    private fun fetch(claim: EngineStore.Session.(Long) -> Unit): Outcome {
+        val start = store.locked(bundled.version) {
+            val at = clock().epochSecond
+            if (!ledger.check.due(at)) return@locked null
+            claim(at)
+            ledger
+        } ?: return Outcome.NotDue
 
         val bytes = get("manifest.json", smallLimit)
         val signature = get("manifest.sig", smallLimit)
@@ -119,4 +127,4 @@ internal class EngineDownloader(
     }
 }
 
-private fun Context.asset(name: String) = assets.open(name).bufferedReader().use { it.readText() }
+internal fun Context.asset(name: String) = assets.open(name).bufferedReader().use { it.readText() }

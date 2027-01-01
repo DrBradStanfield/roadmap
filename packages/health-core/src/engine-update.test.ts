@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, randomUUID, sign, verify } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -26,7 +26,6 @@ function ed25519(key: string) {
 
 const fixture = join(__dirname, '__fixtures__/engine-update-cases.json');
 const signed: { publicKey: string; vectors: { signature: string }[] } = JSON.parse(readFileSync(fixture, 'utf8'));
-const { publicKey } = signed;
 
 function vector(edit: Partial<typeof manifest>, accepted = false, change = (s: string) => s, prefix = domain) {
   return { bytes: change(JSON.stringify({ ...manifest, ...edit })), accepted, prefix };
@@ -88,9 +87,11 @@ const checks = [-1, 0, 21599, 21600].map(elapsed => ({ elapsed, failed: false, d
 checks.push({ elapsed: 1, failed: true, due: true });
 
 it('US-83 AC12 shares signed decisions with both phones', async () => {
+  const fresh = process.env.RESIGN_ENGINE_CASES === '1' ? generateKeyPairSync('ed25519') : undefined;
+  const publicKey = fresh ? fresh.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64') : signed.publicKey;
   const pin = ed25519(publicKey);
   const vectors = cases.map(({ bytes, accepted, prefix }, index) => {
-    const { signature } = signed.vectors[index];
+    const signature = fresh ? sign(null, Buffer.from(prefix + bytes), fresh.privateKey).toString('base64') : signed.vectors[index].signature;
     expect(verify(null, Buffer.from(prefix + bytes), pin, Buffer.from(signature, 'base64'))).toBe(true);
     return { bytes, signature, accepted };
   });
@@ -129,4 +130,39 @@ it('both ports pin the committed table', () => {
   ]) {
     expect(readFileSync(join(repo, file), 'utf8')).toContain(`tableSHA256 = "${digest}"`);
   }
+});
+
+it('US-25 AC18 checks the record operations used in quarantine on the signed release for this bridge', () => {
+  const dir = join(releases, `bridge-${bridge}`);
+  const release = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  const context = vm.createContext({ crypto: { randomUUID } });
+  vm.runInContext(readFileSync(join(dir, release.sha256 + '.js'), 'utf8'), context);
+  const call = (name: string, ...args: unknown[]) => {
+    const answer = context.HealthEngine[name](...args);
+    expect(answer.ok, name).toBe(true);
+    return JSON.parse(answer.value);
+  };
+  const sample = readFileSync(join(repo, 'ios/HealthRoadmap/App/DemoSample.swift'), 'utf8').split('"""')[1];
+  const { meta, profile, measurements } = JSON.parse(sample);
+  const time = meta.updatedAt;
+  const id = randomUUID();
+  const original = call('screenJson', sample, time, id, '{}', false, '', true);
+  expect(original.movedRecord === undefined).toBe(true);
+  const empty = JSON.stringify(call('newRecordJson', time, id, 'en-US', 'UTC'));
+  const { sex, birthYear, birthMonth, heightCm: height } = profile;
+  const made = call('applyEditJson', empty, JSON.stringify({ kind: 'profile', sex, birthYear, birthMonth, height }), time, id, '{}').record;
+  const screen = call('screenJson', made, time, id, '{}', false, '', true);
+  expect(screen.layout && screen.plan.sections && screen.plan.tiles).toBeTruthy();
+  expect(call('planJson', made, time, id, '{}')).toBeTruthy();
+  type Row = { metricType: string; id: string; recordedAt: string; value: number; status: string };
+  const weights = (measurements as Row[]).filter(row => row.metricType === 'weight').sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+  const edit = { kind: 'correct', id: weights[0].id, value: weights[weights.length - 1].value };
+  const corrected = call('applyEditJson', sample, JSON.stringify(edit), time, id, '{}').record;
+  const erased = JSON.stringify({ ...JSON.parse(sample), meta: { ...meta, eraseEpoch: 1, erasedAt: time } });
+  for (const [a, b] of [[sample, corrected], [corrected, sample]]) {
+    const rows: Row[] = call('mergeJson', a, b, time, id).measurements;
+    expect(rows.length).toBe(measurements.length + 1);
+    expect(rows.find(row => row.id === edit.id)?.status).toBe('entered-in-error');
+  }
+  for (const [a, b] of [[erased, corrected], [corrected, erased]]) expect(call('mergeJson', a, b, time, id).meta.eraseEpoch).toBe(1);
 });

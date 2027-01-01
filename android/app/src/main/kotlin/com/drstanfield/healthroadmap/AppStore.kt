@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engineupdates.EngineBoot
+import com.drstanfield.healthroadmap.engineupdates.EngineDownloader
+import com.drstanfield.healthroadmap.engineupdates.Event
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
@@ -15,15 +18,24 @@ private val appStores = AppStores()
 /** One store for every screen of the app. `sample` asks for the made-up record in its own folder, which only a debug build gives. */
 fun recordStore(app: Application, sample: Boolean): RecordStore = appStores.recordStore(app, sample)
 
+internal fun backgroundStore(app: Application) = appStores.recordStore(app, false, Event.Background)
+
 internal class AppStores {
     private val stores = mutableMapOf<Boolean, RecordStore>()
 
-    fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(stores) {
+    fun recordStore(app: Application, sample: Boolean, launch: Event.Launch = Event.Foreground): RecordStore = synchronized(stores) {
         if (stores.isEmpty()) app.exports.deleteRecursively()
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
-            else RecordStore(dropbox(app), Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets, it) }
+            else {
+                val box = dropbox(app)
+                val reminders = Reminders(PhoneDelivery(app))
+                if (BuildConfig.ENGINE_UPDATES) RecordStore(
+                    box.file, box, reminders, { EngineBoot(app, launch) }, { EngineDownloader.forApp(app).foreground() },
+                ) { EngineHost.open(app.assets, it) }
+                else RecordStore(box, reminders) { EngineHost.open(app.assets, it) }
+            }
         }
     }
 }

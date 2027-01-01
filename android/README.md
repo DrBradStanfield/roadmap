@@ -29,7 +29,8 @@ The sample has no sender. The app’s Dropbox port refuses tokens without a matc
 
 ## Signed engine updates
 
-Nothing calls `engineupdates/EngineDownloader` or opens a download. The build packs the engine's
+`ENGINE_UPDATES` is false. When enabled, the first store chooses once. A reminder start can use a proven download.
+Only the activity asks for checks, at most once in six hours even after a failed request. The build packs the engine's
 `health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
 `nativeCompatBuild` in `engineupdates/EngineManifest.kt` is independent of `versionCode`. Level 22
 uses the 252 parity cases recorded in US-83 AC1 and the supplement list that `ios/engine-floor.json`

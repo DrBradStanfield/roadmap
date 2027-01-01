@@ -11,6 +11,7 @@ import java.util.concurrent.ScheduledExecutorService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.job
@@ -122,6 +123,17 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         version = quickJs.evaluate("String(HealthEngine.engineVersion)")
     }
 
+    internal suspend fun verifyContract(expected: Long, schema: Int) = withContext(dispatcher) {
+        check(version == expected.toString())
+        check(quickJs.evaluate<Boolean>("HealthEngine.schemaVersion === $schema"))
+        for (door in EngineBridge.DOORS) check(quickJs.evaluate<Boolean>("typeof HealthEngine.$door === 'function'"))
+    }
+
+    // A synchronous door can hand back its answer before QuickJS has left the call.
+    internal suspend fun discard() = withContext(NonCancellable + dispatcher) {
+        entry.withLock { close() }
+    }
+
     override fun close() {
         scope.coroutineContext.job.cancel()
         quickJs.close()
@@ -146,7 +158,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
                 host.load(prelude, engine)
                 host.call(EngineDoor.PLACE_NAME, listOf("phone"))
             } catch (failed: Throwable) {
-                host.close()
+                host.discard()
                 throw failed
             }
             return host

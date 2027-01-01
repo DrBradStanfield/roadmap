@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter().apply { calendarChanges.forEach { addAction(it) } }
         ContextCompat.registerReceiver(this, dayChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         model.resume()
+        model.store.foreground()
     }
 
     override fun onStop() {

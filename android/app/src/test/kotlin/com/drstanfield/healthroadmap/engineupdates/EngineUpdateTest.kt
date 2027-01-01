@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.engineupdates
 
 import com.drstanfield.healthroadmap.bridge.EngineBridge
+import com.drstanfield.healthroadmap.bridge.ScreenPlan
 import com.drstanfield.healthroadmap.engine.EngineHttp
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader.Outcome
 import java.io.File
@@ -102,6 +103,18 @@ class EngineUpdateTest {
 
     private fun trial(version: Long) = if (version == 0L) Trial.None else Trial.Trying(version)
 
+    @Test fun onlyAPlanOrExpectedMissingDetailsCanConfirm() {
+        val plan = ScreenPlan(sections = emptyList(), tiles = emptyList())
+        for ((answer, accepts) in listOf(
+            plan to true,
+            ScreenPlan(error = "expected", planError = true) to true,
+            ScreenPlan(error = "thrown", planError = false) to false,
+            plan.copy(error = "thrown") to false,
+            ScreenPlan() to false,
+            plan.copy(tiles = null) to false,
+        )) assertEquals(accepts, answer.planned())
+    }
+
     @Test fun choicesAndTrials() {
         for (row in table.launches) {
             val initial = Ledger(Marks(floor = row.floor), staged = row.staged, proven = row.proven, bad = row.bad, trial = trial(row.trying))
@@ -188,6 +201,39 @@ class EngineUpdateTest {
                 row.failed -> Outcome.Staged
                 else -> Outcome.Current
             }, second)
+        }
+    }
+
+    @Test fun foregroundCountsAnAttemptEvenWhenItFails() {
+        for (row in table.checks.filterNot { it.failed }) {
+            val folder = temp.newFolder()
+            assertEquals(Outcome.Failed, downloader(folder, status = 302).foreground())
+            val second = downloader(folder, now.plusSeconds(row.elapsed)).foreground()
+            assertEquals(if (row.due) Outcome.Staged else Outcome.NotDue, second)
+        }
+    }
+
+    @Test fun recheckInstalledBytesWithoutInstallExpiry() {
+        for (candidate in listOf(manifest, manifest.copy(minAppBuild = 23), manifest.copy(notAfter = table.now))) {
+            val row = table.vectors.first { it.bytes == Json.encodeToString(candidate) }
+            val folder = temp.newFolder()
+            store(folder).locked(0) {
+                stage(candidate, row.bytes.encodeToByteArray(), row.signature.encodeToByteArray(), table.bundle.encodeToByteArray(), 0)
+                val verifier = Verifier(bundled, pins)
+                fun read() = source(candidate.version, verifier)
+                if (candidate.minAppBuild > nativeCompatBuild) {
+                    assertThrows(IllegalArgumentException::class.java) { read() }
+                } else {
+                    assertEquals(table.bundle, read())
+                    for (suffix in listOf("manifest.json", "manifest.sig", "js")) {
+                        val file = folder.resolve("${candidate.version}.$suffix")
+                        val bytes = file.readBytes()
+                        file.writeBytes(bytes.clone().also { it[0] = 0 })
+                        assertThrows(IllegalArgumentException::class.java) { read() }
+                        file.writeBytes(bytes)
+                    }
+                }
+            }
         }
     }
 

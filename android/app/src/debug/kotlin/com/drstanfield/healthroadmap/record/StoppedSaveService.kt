@@ -19,11 +19,17 @@ import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engineupdates.Bundled
+import com.drstanfield.healthroadmap.engineupdates.EngineBoot
+import com.drstanfield.healthroadmap.engineupdates.EngineStore
+import com.drstanfield.healthroadmap.engineupdates.Event
+import com.drstanfield.healthroadmap.engineupdates.asset
 import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 
 /** Saves an invented record, erases the one that is there, or takes a step of the cloud's port, in its own process, and kills that process before step `what` or once the work is over. */
 class StoppedSaveService : Service() {
@@ -31,6 +37,7 @@ class StoppedSaveService : Service() {
 
     private fun save(message: Message): Boolean {
         val place = StoppedSave(this)
+        if (message.arg1 == StoppedSave.TRIAL) trial(place, message.what)
         if (message.arg1 == StoppedSave.OFFLINE) offline(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
@@ -40,6 +47,20 @@ class StoppedSaveService : Service() {
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
+    private fun trial(place: StoppedSave, stop: Int): Nothing = runBlocking {
+        var index = 0
+        fun step() { if (index++ == stop) die() }
+        val facts = Json.decodeFromString<Bundled>(asset("health-engine.json")).copy(version = 0)
+        val store = EngineStore(place.engines, ::step)
+        val pins = mapOf("test" to place.publicKey.readText())
+        val boot = EngineBoot(this@StoppedSaveService, Event.Foreground, store, facts, pins, ::step)
+        val record = RecordStore(RecordFile(place.folder), null, null, { boot }) { EngineHost.open(assets, it) }
+        record.state.first { it is StoreState.Ready || it is StoreState.Closed }
+        record.firstRunUnderWay()
+        if (record.open != null && store.locked(0) { ledger.proven.isNotEmpty() }) place.finished.writeText("drawn")
         die()
     }
 
@@ -102,6 +123,8 @@ class StoppedSaveService : Service() {
 internal class StoppedSave(context: Context) {
     private val root = File(context.noBackupFilesDir, "StoppedSave")
     val folder = File(root, "Record")
+    val engines = File(root, "Engine")
+    val publicKey = File(root, "public-key")
     val finished = File(root, "finished")
     val usedTwice = File(root, "used-twice")
 
@@ -116,6 +139,7 @@ internal class StoppedSave(context: Context) {
         const val PORT = 4
         const val SIGN_IN = 5
         const val OFFLINE = 6
+        const val TRIAL = 7
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")
