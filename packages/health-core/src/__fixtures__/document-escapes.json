@@ -1,0 +1,4 @@
+[
+  { "text": "*WBC 10\\*\\*9/L*", "runs": [{ "text": "WBC 10**9/L", "italic": true }] },
+  { "text": "*one\\* two*", "runs": [{ "text": "one* two", "italic": true }] }
+]

@@ -14,6 +14,7 @@ import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.record.recordDeleted
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -90,7 +91,7 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
 
     /** The mark can outlive the last answer, so the record says whether anything is left to ask. */
     private suspend fun resume() {
-        val record = store.open ?: return send(FirstRunEvent.NotPlanned)
+        val record = store.state.filterIsInstance<StoreState.Open>().first().record
         val plan = store.questions.plan(record) ?: return send(FirstRunEvent.NotPlanned)
         val draft = store.questions.draft(record)
         if (store.open?.health?.erase != record.health.erase) return resume()

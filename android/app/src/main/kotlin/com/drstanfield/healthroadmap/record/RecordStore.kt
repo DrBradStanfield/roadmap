@@ -786,10 +786,7 @@ class RecordStore internal constructor(
             // With a cloud open, the phone's copy is written later and merged, so its bytes differ from the record shown.
             val text = open?.takeIf { it.session != null }?.text ?: (file.read() as? RecordResult.Record)?.text
             val newer = (shown.value as? Closed)?.why == Why.Newer
-            if (cloud != null && event == null) {
-                val watch = attempt { file.watch() }
-                if (watch is EraseWatch.Checking || watch is EraseWatch.ChatPending) return@attempt target.cancel()
-            }
+            if (cloud != null && event == null && file.checking()) return@attempt target.cancel()
             val answer = if (text != null && (newer || text == open?.text)) {
                 attempt { engine.reminders(text, Instant.now()) }
             } else null
