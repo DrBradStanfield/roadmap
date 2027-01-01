@@ -14,13 +14,14 @@ type Outcome =
 
 // Save both halves on the same day or leave the record unchanged.
 export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string): Outcome {
-  const values = [edit.systolic, edit.diastolic];
+  const values: [number, number] = [edit.systolic, edit.diastolic];
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
     return { ok: false, reason: 'invalid-value', message: 'A blood pressure needs both numbers.' };
   }
   const day = resolveRecordedAt(edit.day, { now });
   const held = HALVES.map((metric) => (typeof day === 'string' ? findActiveInSlot(file, 'measurement', metric, day) : undefined));
-  const range = HALVES.map((metric, index) => (unchanged(held[index], values[index]) ? null : typedRangeError(metric, values[index], 'si'))).find(Boolean);
+  const indices: (0 | 1)[] = [0, 1];
+  const range = indices.map(i => unchanged(held[i], values[i]) ? null : typedRangeError(HALVES[i], values[i], 'si')).find(Boolean);
   if (range) return { ok: false, reason: 'out-of-range', message: range };
   if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
   if (typeof day !== 'string') return day;
@@ -38,7 +39,7 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   }
   let next = file;
   // Write a decrease in diastolic pressure first to avoid inverting the pair between writes.
-  const order = held[1] && edit.diastolic < held[1].value ? [1, 0] : [0, 1];
+  const order: (0 | 1)[] = held[1] && edit.diastolic < held[1].value ? [1, 0] : indices;
   for (const index of order) {
     const metricType = HALVES[index];
     const old = held[index];

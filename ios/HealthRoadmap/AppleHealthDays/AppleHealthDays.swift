@@ -57,6 +57,7 @@ final class AppleHealthDays {
     private let live: LiveHealth
     private let door: any HealthDaysDoor
     private let memory: HealthDaysMemory
+    private var gate: PartsGate { store.engine.gate }
 
     init(store: RecordStore, sync: CloudSync, live: LiveHealth, door: any HealthDaysDoor, memory: HealthDaysMemory = HealthDaysMemory()) {
         self.store = store
@@ -77,6 +78,10 @@ final class AppleHealthDays {
     }
 
     func turn(_ on: Bool) async {
+        try? await gate.run { await askToTurn(on) }
+    }
+
+    private func askToTurn(_ on: Bool) async {
         guard !phase.busy, on != isOn, let here else { return }
         send(on ? .switchedOn : .switchedOff)
         guard let answer = await ask(on ? .status(erase: here.erase) : .turnOff(erase: here.erase)) else { return }
@@ -85,6 +90,10 @@ final class AppleHealthDays {
     }
 
     func agree() async {
+        try? await gate.run { await keepYes() }
+    }
+
+    private func keepYes() async {
         guard case .asking(let offer) = phase, let here else { return send(.declined) }
         send(.agreed)
         let today = HealthDays.key(live.now(), zone: live.calendar.timeZone)
@@ -101,6 +110,10 @@ final class AppleHealthDays {
     /// What changed since the last save, at most once an hour (AC4). Nothing is queued: a save that fails is
     /// tried again when the app next comes forward.
     func save() async {
+        try? await gate.run { await saveChanges() }
+    }
+
+    private func saveChanges() async {
         noteZone()
         guard !saving, let consent, consent == here, !phase.busy, memory.due(live.now()), let zones = memory.zones, let ticket = live.ticket() else { return }
         saving = true
@@ -157,6 +170,13 @@ final class AppleHealthDays {
     }
 
     private func send(_ event: Event) { phase = Self.transition(phase, event) }
+}
+
+/// Where a Health delivery goes: the sync now in use, not the one that registered with iOS.
+@MainActor
+final class HealthDeliveries {
+    /// Waits for parts still being built.
+    var current: (@MainActor () async -> AppleHealthSync?)?
 }
 
 extension AppleHealthSync {

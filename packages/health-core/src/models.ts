@@ -92,7 +92,8 @@ export function parseClassification(raw: string): Classification {
 // An absent flag must use its default. Reading args[0] can start zero workers and report a pass.
 export function getArg(args: string[], flag: string, defaultValue: string): string {
   const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : defaultValue;
+  const value = idx >= 0 && args[idx + 1];
+  return value || defaultValue;
 }
 
 export interface CallStat {
@@ -127,7 +128,10 @@ export function toStat(ms: number, u: Usage | undefined): CallStat {
 }
 
 function pct(sorted: number[], p: number): number {
-  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)] : 0;
+  if (!sorted.length) return 0;
+  const value = sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+  if (value === undefined) throw new Error('Percentile needs a sample');
+  return value;
 }
 
 export function summaryLine(label: string, model: string, thinkingOff: boolean, pass: number, n: number, stats: CallStat[], apiErrors: number): string {

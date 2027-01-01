@@ -10,7 +10,7 @@ class ReminderModeTest {
     private val tableSHA256 = "daf4fe7270ae72e21fc564878f4a63d58e03b45c66451a4dbced10c8e58bb4cc"
 
     @Serializable
-    private class Row(val mode: Value, val event: Value, val next: Value, val effect: Value?)
+    private class Row(val mode: Value, val event: Value, val next: Value)
 
     @Serializable
     private class Value(
@@ -39,22 +39,15 @@ class ReminderModeTest {
             "erased" -> ReminderEvent.Erased
             else -> error(kind)
         }
-
-        fun effect() = when (kind) {
-            "refresh" -> ReminderEffect.Refresh
-            "askPermission" -> ReminderEffect.AskPermission(checkNotNull(attempt))
-            "resnapshotAndAsk" -> ReminderEffect.ResnapshotAndAsk(checkNotNull(attempt))
-            else -> error(kind)
-        }
     }
 
     @Test fun consentTable() {
         val bytes = checkNotNull(javaClass.getResource("/reminder-mode-cases.json")).readBytes()
         assertEquals(tableSHA256, MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
-        val rows = Json.decodeFromString<List<Row>>(bytes.decodeToString())
+        val rows = Json { ignoreUnknownKeys = true }.decodeFromString<List<Row>>(bytes.decodeToString())
         assertEquals(105, rows.size)
         rows.forEachIndexed { index, row ->
-            assertEquals("row $index", row.next.mode() to row.effect?.effect(), transition(row.mode.mode(), row.event.event()))
+            assertEquals("row $index", row.next.mode(), transition(row.mode.mode(), row.event.event()))
         }
     }
 }

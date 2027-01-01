@@ -234,6 +234,7 @@ describe('US-77 AC9, AC16: no card id or text is driven by a result value', () =
     expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'scheduled' })).toEqual(['screening-prostate']);
     expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-08' })).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
     expect(ids(50, 'male', { ...s, colorectalResult: 'normal' })).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
+    expect(ids(50, 'female', { cervicalMethod: 'pap_every_3yr', cervicalLastDate: '2026-06', cervicalResult: 'normal' })).toContain('screening-cervical-upcoming');
   });
 });
 

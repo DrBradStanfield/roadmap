@@ -126,7 +126,8 @@ function rowsSince(
 
 // Merge and erase identity must use the same order for erase times.
 export function eraseTimeLater(b: string | undefined, a: string | undefined): boolean {
-  const [ta, tb] = [a, b].map((s) => (Number.isNaN(stampInstant(s)) ? -Infinity : stampInstant(s)));
+  const time = (s: string | undefined) => Number.isNaN(stampInstant(s)) ? -Infinity : stampInstant(s);
+  const ta = time(a), tb = time(b);
   return b !== undefined && (a === undefined || tb > ta || (tb === ta && b > a));
 }
 function laterErase(a: string | undefined, b: string | undefined): { erasedAt?: string } {

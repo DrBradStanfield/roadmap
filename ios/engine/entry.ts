@@ -74,6 +74,7 @@ export function mergeJson(localJson: string, remoteJson: string, nowIso: string,
 // Cloud sync (cloud.ts): cloudOpen, cloudRefresh, cloudFlush, cloudClose, cloudErase and
 // documentSave answer a Promise; the rest answer at once.
 export { cloudClose, cloudEdit, cloudErase, cloudFlush, cloudHidden, cloudOpen, cloudRefresh, cloudVisible } from './cloud';
+export { cloudStepJson, placeName } from './cloud-step';
 export { documentSave } from './cloud-documents';
 // "Delete all my data" on the phone's own file (erase.ts); a cloud's is cloudErase.
 export { erasePhoneJson } from './erase';
@@ -154,7 +155,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
 
 export { applyEditJson } from './phone-edit';
 export { typedEntryJson, onboardingAnswerJson } from './typed-doors';
-export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, removeValueJson } from './value-doors';
+export { bloodTestSearchJson, medicineSheetSaveJson, otherUnitJson, phoneHoldsJson, removeValueJson } from './value-doors';
 /** The captured sheet on the phone's file (US-25 AC11g). */
 export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
   checkArgs('phoneEdit', arguments);
@@ -318,7 +319,7 @@ export function uploadStartJson(platform: string): string {
  * UPLOAD_EVENTS is the full shape). Times are ISO strings; `run` is the effect's run being answered.
  * - picked {files: [{id, name, bytes, kind: "file" | "zip"}], needsConsent, now}
  * - consented {} · stop {} · close {} · discard {} · retry {id (a file id or "all")}
- * - saveStarted {reviewed?, reviewedFits?}: the view's `reviewed` and its ready `fits` as drawn at the tap; Save writes only those.
+ * - saveStarted {reviewed?, reviewedFits?, reviewedLetters?}: the view's `reviewed` and its ready `fits` and `letters` as drawn at the tap; Save writes only those.
  * Before every event (and in the view and plan doors), a chosen Replace whose target left its slot on the record is
  * dropped and its value unticked (health-core replacesLost): the app never sends that event itself.
  * - listed {run, zip (the ZIP's file id), members: [{id, name, bytes}]} · zipFailed {run, zip}
@@ -354,9 +355,9 @@ export function uploadStartJson(platform: string): string {
  * number, a choice): its effects may already be running, and their answers then match no file or
  * a stale run and are dropped, so a file can wait forever or a send can run twice.
  */
-export function uploadStepJson(stateJson: string, eventJson: string, recordJson: string, deviceId: string, fits?: boolean): string {
+export function uploadStepJson(stateJson: string, eventJson: string, recordJson: string, deviceId: string, fits?: boolean, letters?: boolean): string {
   checkArgs('uploadStepJson', arguments);
-  return uploadStep(stateJson, eventJson, recordJson, deviceId, fits);
+  return uploadStep(stateJson, eventJson, recordJson, deviceId, fits, letters);
 }
 
 /**
@@ -365,15 +366,15 @@ export function uploadStepJson(stateJson: string, eventJson: string, recordJson:
  * ms on a phone's JavaScriptCore; a step is about a fifth of that. Call it at most once per frame,
  * after the latest step of a burst (coalesce, never one view per event), and off the main thread.
  */
-export function uploadViewJson(stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean): string {
+export function uploadViewJson(stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean, letters?: boolean): string {
   checkArgs('uploadViewJson', arguments);
-  return uploadViewOf(stateJson, recordJson, nowIso, cloudConnected, deviceId, fits);
+  return uploadViewOf(stateJson, recordJson, nowIso, cloudConnected, deviceId, fits, letters);
 }
 
 /** What Save writes (health-core uploadSavePlan), from the same review rule as the view. */
-export function uploadSavePlanJson(stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean): string {
+export function uploadSavePlanJson(stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean, letters?: boolean): string {
   checkArgs('uploadSavePlanJson', arguments);
-  return uploadPlanOf(stateJson, recordJson, nowIso, cloudConnected, deviceId, fits);
+  return uploadPlanOf(stateJson, recordJson, nowIso, cloudConnected, deviceId, fits, letters);
 }
 
 /** The run's usage counts for `upload_outcome` (health-core uploadUsageCounts): counts only. */
@@ -392,9 +393,9 @@ export function uploadUsageJson(stateJson: string): string {
  * sends `saved {run, attempt, outcome}`. A refusal rejects as a Refusal, which the app's envelope
  * answers as refused (bundle.ts, US-25 AC51); Swift then sends `saveFailed`.
  */
-export async function uploadSaveJson(stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string, originalsJson: string, readOriginal: OriginalReader, fits?: boolean): Promise<string> {
+export async function uploadSaveJson(stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string, originalsJson: string, readOriginal: OriginalReader, fits?: boolean, letters?: boolean): Promise<string> {
   checkArgs('uploadSaveJson', arguments);
-  return uploadSaveRun(stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal, fits);
+  return uploadSaveRun(stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal, fits, letters);
 }
 
 /** The network came back (the app's NWPathMonitor, US-09 AC30): retry a failed save, at most once a

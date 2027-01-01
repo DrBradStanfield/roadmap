@@ -25,6 +25,21 @@ class StoreStateTest {
     private val unloaded = Closed(Why.DidNotLoad)
     private val newer = Closed(Why.Newer, "Update the app.")
 
+    /** US-83 AC6. Only the launch reopen can take a phone draft. */
+    @Test
+    fun launchDrafts() {
+        val states = listOf(LaunchDraft.Waiting, LaunchDraft.Open(4), LaunchDraft.Ended)
+        for ((event, expected) in listOf(
+            LaunchEvent.Opened(4) to listOf(LaunchDraft.Open(4), LaunchDraft.Open(4), LaunchDraft.Ended),
+            LaunchEvent.Opened(5) to listOf(LaunchDraft.Open(5), LaunchDraft.Ended, LaunchDraft.Ended),
+            LaunchEvent.End to List(3) { LaunchDraft.Ended },
+        )) assertEquals(expected, states.map { transition(it, event) })
+        val now = OpenRecord("new", old.health, emptyMap(), 4)
+        assertEquals(listOf(false, true, false), states.map { it.accepts(old.seen, now) })
+        val other = Seen("other", 0, "", "", emptyMap())
+        assertFalse(LaunchDraft.Open(4).accepts(other, now))
+    }
+
     @Test
     fun everyStateAnswersEveryEvent() {
         val events = listOf(CreateBegan, SaveBegan, Landed(new), FoundNone, CannotOpen(damaged), RetryBegan, Erased(new, confirmed = true))

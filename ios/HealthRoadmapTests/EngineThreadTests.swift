@@ -60,7 +60,7 @@ final class EngineThreadTests: XCTestCase {
         XCTAssertNotNil(store.myData, "the record was read and drawn before the store was handed out")
         let tokens = TokenStore(service: "test.\(UUID().uuidString)")
         let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))
-        let attached = await engine.perform { $0.natives.cloud === sync }
+        let attached = try await engine.perform { $0.natives.cloud === sync }
         XCTAssertTrue(attached, "the attach was queued ahead of this call")
     }
 

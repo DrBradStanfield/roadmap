@@ -1,5 +1,9 @@
 # Merge and record
 
+## Android retries a refused write
+
+`record-session.ts` sets the pending marker once and can try the phone write twice. Each try reads the record again. If the marker failed, `CloudFiles` must refuse both writes until a `set` succeeds. See `CloudFilesTest.aChangeThatCannotBeMarkedIsNotWritten` (US-83 AC6).
+
 ## Erase left file in cloud folder
 
 - **2026-11-23 a file the erase did not remove from the person's cloud folder is a stated limit, not a defect (US-11 AC1a, AC5).** Symptom: an uploaded original stayed in the cloud folder after an erase, and a fix was being planned. Root cause: none in code. An erase has never removed originals from a cloud folder; AC1a says such a copy stays "like any original already there", and AC5 names those copies in the erase's confirm. Fix: none. Rule: read the story's ACs before planning a fix for a "leftover"; change the story first if the limit should go. Evidence: docs/user-stories.md US-11 AC1a and AC5.

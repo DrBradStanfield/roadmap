@@ -17,7 +17,7 @@ protocol NotificationScheduling {
 
 extension UNUserNotificationCenter: NotificationScheduling {
     func requestPermission() async throws -> Bool {
-        try await requestAuthorization(options: [.alert, .sound])
+        try await SwitcherCover.shared.expectingPrompt { try await requestAuthorization(options: [.alert, .sound]) }
     }
 
     func permission() async -> NotificationPermission {

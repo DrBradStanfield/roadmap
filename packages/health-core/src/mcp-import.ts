@@ -240,7 +240,9 @@ export function importDocumentsCommit(
   const applied = bulkAppendValues(file, rows, now);
   const pressure = applied.measurementRefusals.find((r) => r.message === PRESSURE_ORDER || r.message === PRESSURE_NEEDS_BOTH);
   if (pressure) {
-    const day = dayOf(rows[pressure.index].recordedAt);
+    const row = rows[pressure.index];
+    if (!row) throw new Error('Pressure refusal needs a selected row');
+    const day = dayOf(row.recordedAt);
     return {
       status: 'rejected',
       text: (pressure.message === PRESSURE_ORDER

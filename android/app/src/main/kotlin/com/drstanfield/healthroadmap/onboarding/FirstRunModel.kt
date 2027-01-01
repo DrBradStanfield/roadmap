@@ -7,13 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
-import com.drstanfield.healthroadmap.record.Erase
-import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.open
+import com.drstanfield.healthroadmap.record.recordDeleted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -27,7 +26,11 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         viewModelScope.launch {
             val found = store.state.first { it == StoreState.NoRecord || it is StoreState.Open }
             when {
-                found == StoreState.NoRecord -> send(FirstRunEvent.FoundNoRecord)
+                found == StoreState.NoRecord -> {
+                    send(FirstRunEvent.FoundNoRecord)
+                    store.state.first { it is StoreState.Open && it.record.session != null }
+                    send(FirstRunEvent.Connected)
+                }
                 store.firstRunUnderWay() -> resume()
                 else -> send(FirstRunEvent.NothingToAsk)
             }
@@ -37,14 +40,15 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
     init {
         viewModelScope.launch { store.erasures.collect { send(FirstRunEvent.Erased) } }
         viewModelScope.launch {
-            val deleted = Erase.Finished(EraseOutcome.Deleted)
             while (true) {
-                store.eraser.state.first { it == deleted }
-                store.eraser.state.first { it != deleted }
+                store.eraser.state.first { it.recordDeleted }
+                store.eraser.state.first { !it.recordDeleted }
                 send(FirstRunEvent.StartedOver)
             }
         }
     }
+
+    suspend fun welcomeUnits() = store.questions.welcomeUnits()
 
     fun send(event: FirstRunEvent) {
         val (next, effect) = transition(state, event)
@@ -84,7 +88,7 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
         val plan = store.questions.plan(record) ?: return send(FirstRunEvent.NotPlanned)
         val draft = store.questions.draft(record)
         if (store.open?.health?.erase != record.health.erase) return resume()
-        if (plan.needsFlow == false && record.weight != null) {
+        if (plan.needsFlow == false && (record.session != null || record.weight != null)) {
             store.endFirstRun()
             send(FirstRunEvent.NothingToAsk)
         } else {

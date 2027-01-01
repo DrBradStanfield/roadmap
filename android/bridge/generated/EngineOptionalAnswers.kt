@@ -329,7 +329,8 @@ data class UploadView(
     val engineError: String? = null,
     val editable: Boolean? = null,
     val reviewed: kotlin.collections.List<UploadViewReviewed>? = null,
-    val fits: kotlin.collections.List<UploadViewFit>? = null
+    val fits: kotlin.collections.List<UploadViewFit>? = null,
+    val letters: kotlin.collections.List<UploadViewFit>? = null
 )
 
 @Serializable

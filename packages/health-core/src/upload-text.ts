@@ -35,6 +35,7 @@ export const IMPORT_REVIEW_TEXT = {
 export const UPLOAD_LABS_LABEL = 'Upload labs';
 
 export const UPLOAD_TEXT = {
+  unsupportedReview: 'This app can’t show every row in this review, so you can’t save it.',
   summaryFiles: (n: number, parts: readonly string[]) => `${plural(n, 'file')}${parts.length ? `: ${parts.join(', ')}` : ''}`,
   partKnown: (k: number) => IMPORT_REVIEW_TEXT.alreadySaved(k),
   partLabReports: (r: number) => plural(r, 'lab report'),
@@ -50,6 +51,7 @@ export const UPLOAD_TEXT = {
   stoppedLine: 'Not read: you stopped the upload.',
   documentsLine: (m: number) => (m === 1 ? '1 letter or document will be saved' : `${m} letters and documents will be saved`),
   noDate: 'No date',
+  documentDate: 'Document date',
   setDate: 'Set the date',
   removeDate: 'Remove the date',
   filesRow: (n: number) => `Files (${n})`,
@@ -173,7 +175,7 @@ export const PHONE_FAIL_TEXT = {
   // A 422 means the reader declined the file or stopped short.
   declined: 'The AI could not read this file.',
   noAnswer: 'The server could not answer just now. Please try again later.',
-  cannotAttest: 'Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.',
+  cannotAttest: 'Chat and lab upload need a device that can prove the app is genuine. This device cannot.',
   attestFailed: 'This iPhone could not prove the app is genuine, so nothing was sent. Please try again.',
   badAnswer: "The server's answer could not be read.",
   network: {

@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.bridge.LibraryReadingItem
 import com.drstanfield.healthroadmap.bridge.LibraryReadingPiece
 import com.drstanfield.healthroadmap.bridge.LibraryReadingSection
 import com.drstanfield.healthroadmap.bridge.MetricHistory
+import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
@@ -29,20 +30,33 @@ import kotlinx.serialization.json.putJsonObject
 
 /** The pages of one record. Every answer is null when the engine cannot give it. */
 class RecordReader(private val engine: EngineClient, private val record: OpenRecord) {
-    suspend fun measure(row: MyDataRow): MeasureRead? = off {
+    suspend fun details(row: MyDataRow): MeasureDetails = off {
+        val screen = record.health.screen
+        val pages = screen.myData.planRows?.tilePages?.get(row.id).orEmpty()
+        MeasureDetails(
+            record.seen,
+            screen.myData.testDates?.get(row.metric).takeIf { row.series == null },
+            pages.mapNotNull { key -> screen.plan.tiles.orEmpty().find { it.key == key } },
+            listOfNotNull(engine.aboutPage(row.metric), engine.guideLink("value", row.metric)),
+        )
+    }
+
+    suspend fun measure(row: MyDataRow): MeasureRead? = measure(row, details(row))
+
+    suspend fun measure(row: MyDataRow, details: MeasureDetails): MeasureRead? = off {
         val screen = record.health.screen
         val drawn = screen.myData.rows.find { it.id == row.id } ?: row
         engine.history(record.text, row.metric, row.series, Instant.now(), record.choices).valueOrNull()?.let { history ->
-            val pages = screen.myData.planRows?.tilePages?.get(row.id).orEmpty()
             MeasureRead(
                 row = drawn,
                 seen = record.seen,
                 history = history,
                 chart = ChartData.of(history),
-                due = screen.myData.testDates?.get(row.metric).takeIf { row.series == null },
-                tiles = pages.mapNotNull { key -> screen.plan.tiles.orEmpty().find { it.key == key } },
-                guides = listOfNotNull(engine.aboutPage(row.metric), engine.guideLink("value", row.metric)),
+                due = details.due,
+                tiles = details.tiles,
+                guides = details.guides,
                 removals = removals(drawn, history),
+                movable = engine.moveTest(record.text, record.seen) { put("kind", "eligible") } as? MoveTestAnswer.Eligible,
             )
         }
     }

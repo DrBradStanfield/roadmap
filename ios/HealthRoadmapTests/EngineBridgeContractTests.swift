@@ -38,7 +38,7 @@ final class EngineBridgeContractTests: XCTestCase {
     func testTheNativesSwiftInstallsAreTheContracts() throws {
         let contract = try JSONDecoder().decode(Contract.self, from: contractBytes())
         let context = try XCTUnwrap(JSContext())
-        EngineNatives(session: StubHTTP.session(), queue: DispatchSerialQueue(label: "test")).install(in: context)
+        EngineNatives(session: StubHTTP.session(), queue: DispatchSerialQueue(label: "test"), gate: PartsGate()).install(in: context)
         let installed = context.evaluateScript("Object.keys(__native).sort().join(',')")?.toString()
         XCTAssertEqual(installed, contract.natives.keys.sorted().joined(separator: ","))
     }

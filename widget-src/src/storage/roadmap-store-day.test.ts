@@ -49,3 +49,13 @@ it('US-03 AC18: the grid says the day has not happened for a cell and for a bloo
   const words = { refused: 'That day has not happened yet.' };
   expect(Object.fromEntries(refused)).toEqual({ [`${TYPO}|weight`]: words, [`${TYPO}|systolic_bp`]: words, [`${TYPO}|diastolic_bp`]: words });
 });
+
+it('US-16 AC2a: a new blood pressure asked before an erase is refused in both cells', async () => {
+  const asked = data.getShownErase();
+  expect((await data.deleteUserData()).success).toBe(true);
+  data.markEraseShown(data.getEraseIdentity());
+  const task = { date: '2026-10-20', values: { systolic_bp: 120, diastolic_bp: 80 }, expected: {}, unit: 'si' as const };
+  const refused = await saveTasksToStore([task], asked, data.correctValue);
+  expect(data.loadAllHistorySync()).toEqual([]);
+  expect([...refused.values()]).toEqual(['error', 'error']);
+});

@@ -111,7 +111,7 @@ final class UploadRefusalTests: XCTestCase {
 
     func testADeviceThatCannotAttestSendsNothing() async throws {
         let got = try await failedLine(attest: Kit.Attest(supported: false)) { _ in Kit.read() }
-        XCTAssertEqual(got.line, "Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.")
+        XCTAssertEqual(got.line, "Chat and lab upload need a device that can prove the app is genuine. This device cannot.")
         XCTAssertFalse(got.retry)
         XCTAssertEqual(server.count, 0)
     }

@@ -33,9 +33,9 @@ const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts', 'cloud-step.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts or typed-doors.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts, typed-doors.ts or cloud-step.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -127,8 +127,14 @@ describe('bridge contract (US-25 AC18)', () => {
     appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
     inboxStart: { args: ['port'], call: [() => '{"text":null}'], words: [''], envelope: true }, // US-82 AC13; the port and the answers with a cloud open: inbox.test.ts
     inboxRunJson: { args: ['request'], call: ['{"kind":"auto"}'], shape: { busy: 'boolean' }, envelope: true },
+    cloudStepJson: { // US-83 AC6: every answer, against both case tables, in cloud-step.test.ts
+      args: ['ask'], call: [JSON.stringify({ ask: 'connection', event: { type: 'signInReturned', key: 0, provider: 'dropbox', otherAccount: false } })], envelope: true,
+      shape: { answer: 'string', state: 'string', provider: 'string', attempt: 'number', firstConnect: 'boolean', signInKey: 'number', effects: [{ type: 'string' }] },
+    },
+    placeName: { args: ['name'], call: ['iPhone'], words: [''], envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
+    phoneHoldsJson: { args: ['phoneJson', 'shownJson', 'nowIso', 'deviceId'], call: [provider, provider, now, 'phone'], shape: 'boolean', envelope: true }, // US-25 AC92
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
     medicationRecordsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true },
     medicationImportJson: {
@@ -223,13 +229,13 @@ describe('bridge contract (US-25 AC18)', () => {
       key in answer ? shapeFaults(inner, (answer as Record<string, unknown>)[key], `${at}.${key}`) : [`${at}.${key}: missing`]);
   }
 
-  // US-13 AC31: an app built before the FIT row sends no `fits`.
+  // US-13 AC31, AC33: an app built before the FIT row sends no `fits`, and one before a letter's row no `letters`.
   const FITS_DOORS = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
   it('every optional door is frozen, its arguments as they shipped and its answer holding the frozen shape', async () => {
     expect(Object.keys(optional.optionalDoors).sort()).toEqual(Object.keys(FROZEN_OPTIONAL_DOORS).sort());
     for (const [name, frozen] of Object.entries(FROZEN_OPTIONAL_DOORS)) {
       expect(optional.optionalDoors[name].args, name).toEqual(frozen.args);
-      expect(optionalArgs(name), name).toEqual(FITS_DOORS.includes(name) ? ['fits'] : []);
+      expect(optionalArgs(name), name).toEqual(FITS_DOORS.includes(name) ? ['fits', 'letters'] : []);
       expect((DOORS as Record<string, Door>)[name].envelope, name).toBe(frozen.envelope);
       const door = engine[name] as (...a: unknown[]) => unknown;
       const answer = async () => {
@@ -340,7 +346,7 @@ describe('bridge contract (US-25 AC18)', () => {
       '{"name":"erase","type":"string","optional":true}',
       '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
     ],
-    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
+    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}', '{"case":"cloud","name":"switchMessage","type":"string","optional":true}'],
     HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}', '{"name":"held","type":"bool","optional":true}',
       '{"name":"lines","type":"array","items":{"type":"string"},"optional":true}'],
   };

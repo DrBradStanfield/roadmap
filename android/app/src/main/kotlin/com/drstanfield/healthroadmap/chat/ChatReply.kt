@@ -26,14 +26,14 @@ internal sealed class ChatReply : Unprinted() {
 
         private fun JsonElement?.string() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-        fun parseLine(line: String): ChatReply? {
+        fun parseLine(line: String, single: Boolean = true): ChatReply? {
             val row = try {
                 Json.parseToJsonElement(line) as? JsonObject ?: return null
             } catch (_: SerializationException) {
                 return null
             }
             fun flag(key: String) = row[key] == JsonPrimitive(true)
-            val type = row["type"].string() ?: if ("success" in row) "done" else return null
+            val type = row["type"].string() ?: if (single && "success" in row) "done" else return null
             return when (type) {
                 "status" -> Status(row["text"].string().orEmpty())
                 "text" -> Text(row["text"].string().orEmpty())

@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { DocumentFix } from '@roadmap/health-core/upload-choices';
 import type { FitLine, ListPage } from '@roadmap/health-core/upload-list-page';
+import { UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import type { UploadView } from '@roadmap/health-core/upload-view';
 import { ListDatePicker } from './UploadListDatePicker';
 import { draftKeys, type RowEvents } from './UploadListRow';
@@ -32,7 +33,7 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
       <span className="upload-list-document-date">
         <span>Date:</span>
         <ListDatePicker
-          value={d.day ?? ''} empty={!d.dateKnown} name="Document date" describedBy={described} disabled={!editable}
+          value={d.day ?? ''} empty={!d.dateKnown} name={UPLOAD_TEXT.documentDate} describedBy={described} disabled={!editable}
           shown={{ id: dateId, text: page?.pickerLine ?? '' }}
           onDay={(day) => fix({ date: day })}
           // Clearing the date marks it unknown.

@@ -92,16 +92,18 @@ const answersFit = (x: UploadState | Wire): boolean => ('reviewedFits' in x && x
   || ('change' in x && 'document' in x.change && fitChoice(x.change.document))
   || ('files' in x && x.files.some((f) => 'status' in f && f.status.s === 'read' && fitChoice(f.status.choices.document)));
 const fitChoice = ({ screening, result }: DocumentFix) => screening !== undefined || result !== undefined;
-// `fits` true is an app that draws the FIT row. Any other app keeps the refusals it shipped with.
-export function readState(json: string, fits = false): UploadState {
+const namesLetters = (x: UploadState | Wire): boolean => 'reviewedLetters' in x && x.reviewedLetters !== undefined;
+// `fits` true is an app that draws the FIT row, and `letters` one that also draws a letter's. Any other app keeps the refusals it shipped with.
+const undrawn = (x: UploadState | Wire, fits = false, letters = false) => (!fits && answersFit(x)) || (!(fits && letters) && namesLetters(x));
+export function readState(json: string, fits = false, letters = false): UploadState {
   const state = parsed(json, PHONE_STATE, 'invalid-state');
-  if (!fits && answersFit(state)) throw new Refused('invalid-state');
+  if (undrawn(state, fits, letters)) throw new Refused('invalid-state');
   return state;
 }
-export const personOf = (record: RoadmapFile, now: string, fits = false): ScreeningPerson | undefined => {
+export const personOf = (record: RoadmapFile, now: string, fits = false, letters = false): ScreeningPerson | undefined => {
   if (!fits) return undefined;
   const { sex } = record.profile;
-  return { age: screeningAge(birthInBounds(record.profile, new Date(now)), new Date(now)), sex: isSex(sex) ? sex : undefined };
+  return { age: screeningAge(birthInBounds(record.profile, new Date(now)), new Date(now)), sex: isSex(sex) ? sex : undefined, ...(letters && { letters }) };
 };
 
 // An empty string means an empty record. Treat the shared cached record as read-only.
@@ -160,10 +162,10 @@ export const uploadStart = (platformName: string) => answer(() => {
   return initialUpload(read.data);
 });
 
-export const uploadStep = (stateJson: string, eventJson: string, recordJson: string, deviceId: string, fits?: boolean) => answer(() => {
-  const state = readState(stateJson, fits);
+export const uploadStep = (stateJson: string, eventJson: string, recordJson: string, deviceId: string, fits?: boolean, letters?: boolean) => answer(() => {
+  const state = readState(stateJson, fits, letters);
   const wire = parsed(eventJson, WIRE_EVENT, 'invalid-event');
-  if (!fits && answersFit(wire)) throw new Refused('invalid-event');
+  if (undrawn(wire, fits, letters)) throw new Refused('invalid-event');
   // Use the real clock for migrations. The screen shares the cached record.
   const now = new Date().toISOString();
   const record = () => readUploadRecord(recordJson, now, deviceId);
@@ -181,16 +183,16 @@ function withoutLostReplaces(state: UploadState, recordJson: string, record: () 
 }
 
 const reviewed = <T,>(make: (state: UploadState, record: RoadmapFile, nowIso: string, review: UploadReview, cloudConnected: boolean, person?: ScreeningPerson) => T) =>
-  (stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean) => answer(() => {
+  (stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean, letters?: boolean) => answer(() => {
     const record = readUploadRecord(recordJson, nowIso, deviceId);
-    const { state, review } = withoutLostReplaces(readState(stateJson, fits), recordJson, () => record, nowIso);
-    return make(state, record, nowIso, review ?? uploadReview(state, record, nowIso), cloudConnected, personOf(record, nowIso, fits));
+    const { state, review } = withoutLostReplaces(readState(stateJson, fits, letters), recordJson, () => record, nowIso);
+    return make(state, record, nowIso, review ?? uploadReview(state, record, nowIso), cloudConnected, personOf(record, nowIso, fits, letters));
   });
 // The page keeps engineError for a later call that gives no answer.
 export const uploadViewOf = reviewed((state, record, now, review, cloud, person) => {
-  const fits = person && uploadListPage(state, record, now, review, cloud, person).fits;
-  return { ...uploadView(state, record, now, review, cloud, undefined, person), ...(fits && { fits }), engineError: REFUSAL_WORDS['engine-error'] };
+  const page = person && uploadListPage(state, record, now, review, cloud, person);
+  return { ...uploadView(state, record, now, review, cloud, undefined, person), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
 });
 export const uploadPlanOf = reviewed(uploadSavePlan);
 
-export const uploadUsage = (stateJson: string) => answer(() => uploadUsageCounts(readState(stateJson, true)));
+export const uploadUsage = (stateJson: string) => answer(() => uploadUsageCounts(readState(stateJson, true, true)));

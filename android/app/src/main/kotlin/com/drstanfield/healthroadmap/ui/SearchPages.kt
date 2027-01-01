@@ -72,7 +72,7 @@ fun TestSearchPage(search: TestSearch, controls: ValueControls) {
 
 /** Words as they are typed. The box itself says the placeholder to TalkBack, empty or filled. */
 @Composable
-fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default, type: (String) -> Unit) {
+fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default, maxLines: Int = 1, type: (String) -> Unit) {
     var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     OutlinedTextField(
         if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length)),
@@ -83,7 +83,8 @@ fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: Ke
         modifier.semantics { contentDescription = placeholder },
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = { Text(placeholder, Modifier.clearAndSetSemantics {}) },
-        singleLine = true,
+        singleLine = maxLines == 1,
+        maxLines = maxLines,
         keyboardOptions = keyboard,
         shape = RoundedCornerShape(14.dp),
     )

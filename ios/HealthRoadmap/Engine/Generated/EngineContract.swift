@@ -8,7 +8,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "109a915ab69b385c"
+    static let contractHash = "89aa1121566e8c0d"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -221,11 +221,11 @@ enum EngineEdit: Encodable, Equatable, Sendable {
 
 enum EngineFailure: Codable, Equatable, Hashable, Sendable {
     case refused(reason: RefusalReason, message: String, existingId: String? = nil)
-    case cloud(reason: CloudReason, message: String)
+    case cloud(reason: CloudReason, message: String, switchMessage: String? = nil)
     case failed(reason: FailedReason, message: String)
 
     private enum Key: String, CodingKey {
-        case kind, ok, reason, message, existingId
+        case kind, ok, reason, message, existingId, switchMessage
     }
 
     init(from decoder: Decoder) throws {
@@ -240,7 +240,7 @@ enum EngineFailure: Codable, Equatable, Hashable, Sendable {
             guard try json.decode(Bool.self, forKey: .ok) == false else {
                 throw DecodingError.dataCorruptedError(forKey: .ok, in: json, debugDescription: "EngineFailure: ok is not false")
             }
-            self = try .cloud(reason: json.decode(CloudReason.self, forKey: .reason), message: json.decode(String.self, forKey: .message))
+            self = try .cloud(reason: json.decode(CloudReason.self, forKey: .reason), message: json.decode(String.self, forKey: .message), switchMessage: json.decodeIfPresent(String.self, forKey: .switchMessage))
         case "failed":
             guard try json.decode(Bool.self, forKey: .ok) == false else {
                 throw DecodingError.dataCorruptedError(forKey: .ok, in: json, debugDescription: "EngineFailure: ok is not false")
@@ -260,11 +260,12 @@ enum EngineFailure: Codable, Equatable, Hashable, Sendable {
             try json.encode(reason, forKey: .reason)
             try json.encode(message, forKey: .message)
             try json.encodeIfPresent(existingId, forKey: .existingId)
-        case .cloud(let reason, let message):
+        case .cloud(let reason, let message, let switchMessage):
             try json.encode("cloud", forKey: .kind)
             try json.encode(false, forKey: .ok)
             try json.encode(reason, forKey: .reason)
             try json.encode(message, forKey: .message)
+            try json.encodeIfPresent(switchMessage, forKey: .switchMessage)
         case .failed(let reason, let message):
             try json.encode("failed", forKey: .kind)
             try json.encode(false, forKey: .ok)

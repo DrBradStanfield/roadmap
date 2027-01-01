@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.record.RecordResult.Reason
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,14 @@ internal class EngineNatives(
     private val waiting = mutableMapOf<Long, Job>()
 
     /** A JavaScript callback arrives as the id engine-host.js keeps it under, which is also the request's or timer's id. */
-    fun call(name: String, args: List<Any?>): Any? = when (name) {
+    fun call(name: String, args: List<Any?>): Any? = try {
+        answer(name, args)
+    } catch (_: Exception) {
+        // What a port threw may name a file or an account, and the engine shows what it is given.
+        throw IllegalStateException("The phone could not answer.")
+    }
+
+    private fun answer(name: String, args: List<Any?>): Any? = when (name) {
         "http" -> later(args[4]) { request(args[0] as String, args[1] as String, args[2] as String, args[3] as ByteArray?) }
         "setTimer" -> later(args[1]) {
             delay((args[0] as Number).toLong())
@@ -29,6 +37,7 @@ internal class EngineNatives(
         "utf8Encode" -> (args[0] as String).encodeToByteArray()
         "utf8Decode" -> (args[0] as ByteArray).decodeToString()
         "accessToken" -> later(args[2]) { accessToken(args[0] as String, args[1] as Boolean) }
+        "keepChat" -> if (ports.phone?.keepChat(args[0] as String) == true) "" else "failed"
         "phoneRead" -> phoneRead()
         "phoneWrite" -> phoneWrite(args[0] as String)
         "phoneRemove" -> ports.phone?.remove()
@@ -62,7 +71,7 @@ internal class EngineNatives(
         val sent = HttpRequest(method, url, allowed.headers + ("Authorization" to "Bearer $token"), allowed.body)
         return when (val reply = sender.answer(sent)) {
             is HttpReply.Answered -> listOf(reply.status, reply.statusText, Json.encodeToString(reply.headers), reply.body, null, null)
-            is HttpReply.Unreached -> failed(reply.message, json("kind" to "network", "code" to reply.code))
+            is HttpReply.Unreached -> failed("The request got no answer.", json("kind" to "network", "code" to reply.code))
         }
     }
 
@@ -72,34 +81,37 @@ internal class EngineNatives(
         send(request)
     } catch (stopped: CancellationException) {
         throw stopped
-    } catch (thrown: Exception) {
-        HttpReply.Unreached(0, thrown.words())
+    } catch (_: Exception) {
+        HttpReply.Unreached(0)
     }
 
     private suspend fun token(provider: String, force: Boolean): TokenAnswer = try {
-        ports.cloud?.accessToken(provider, force) ?: TokenAnswer.Failed("Not connected.", TokenCause.SIGN_IN)
+        ports.cloud?.accessToken(provider, force) ?: TokenAnswer.Failed(TokenCause.SIGN_IN)
     } catch (stopped: CancellationException) {
         throw stopped
-    } catch (thrown: Exception) {
-        TokenAnswer.Failed(thrown.words(), TokenCause.OTHER)
+    } catch (_: Exception) {
+        TokenAnswer.Failed(TokenCause.OTHER)
     }
 
-    private fun Throwable.words(): String = message.orEmpty().ifEmpty { toString() }
-
+    /** No words: the engine has its own for each cause. */
     private suspend fun accessToken(provider: String, force: Boolean): List<Any?> = when (val answer = token(provider, force)) {
         is TokenAnswer.Token -> listOf(EngineHttp.SENTINEL + provider, null, false)
-        is TokenAnswer.Failed -> listOf(null, answer.message, answer.cause == TokenCause.SIGN_IN, answer.cause.wireName)
+        is TokenAnswer.Failed -> listOf(null, null, answer.cause == TokenCause.SIGN_IN, answer.cause.wireName)
     }
 
     private fun phoneRead(): String = runCatching { ports.phone?.read() }.fold(
         onSuccess = { json("text" to it) },
-        onFailure = { json("error" to it.words()) },
+        onFailure = { json("error" to "The record on this phone could not be read.") },
     )
 
-    /** "" means the write landed. */
+    /** "" means the write landed. The engine puts its own sentence before these words. */
     private fun phoneWrite(text: String): String {
         val phone = ports.phone ?: return "Not connected."
-        return runCatching { phone.write(text) }.fold(onSuccess = { "" }, onFailure = { it.words() })
+        return when (runCatching { phone.write(text) }.getOrDefault(Reason.Other)) {
+            null -> ""
+            Reason.Full -> "Its storage is full."
+            Reason.Other -> "Try again."
+        }
     }
 
     private fun json(vararg fields: Pair<String, Any?>): String = JsonObject(

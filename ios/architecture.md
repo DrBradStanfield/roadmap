@@ -349,6 +349,27 @@ A signature means "the key holder approved this bundle", nothing more.
   must beat both the bundled engine and the highest version this phone ever accepted
   (anti-rollback), and `minVersion` raises a floor the phone keeps, which kills a bad
   release.
+- **An engine can be retired (2027-01-01, US-25 AC89).** `PartsGate` holds one life, open, frozen or retired, changed
+  only by `PartsLife.transition`. Work takes a ticket as it is asked for (a task-local, so what it calls passes too)
+  and ends it when done. Frozen refuses work without a running ticket and can be lifted; retired is final and needs every
+  ticket ended. The engine asks the gate at each way in (`callValue`, `evaluate`, `perform`, `optionalCall`), and
+  `EngineNatives.answering` is the one way back in from a timer, a request or the main thread. So a part needs no flag of
+  its own. `.serving` work is let in while frozen, because closing a cloud session needs a token and hands the record over.
+  The parts that write with no door (chat history, Apple Health, its cards and days, reminders, the Inbox) ask the same
+  gate (AC90); `atRetirement` stops what listens to iOS. Health deliveries go through `HealthDeliveries`, which `Launch`
+  owns, because an erase drops the launch observers and the reconnect registers them again from one instance.
+- **A relaunch swaps the engine with the app open (2027-01-01, US-25 AC92).** Brad: most people never restart an app, so a
+  release must not wait for one. `Launch` owns it, `App/Relaunch.swift` does it. We build every part again rather than swap
+  the `JSContext` under live objects, because each part keeps state from its engine. The new engine reads and draws the record
+  *before* the old one retires, so any failure can put the old parts back; the cost is two engines in memory for that moment.
+  The readiness check (`RelaunchFacts`), the freeze and the task Health deliveries wait for are one main-actor turn. The
+  screens report what only they know through `OpenWork`. The old session is closed, not disconnected (`closeForRelaunch`), and
+  the engine's own merge says whether the phone's file holds the record on screen (`phoneHoldsJson`, an optional door the
+  website's rules and an over-the-air engine keep right), so an edit crosses in the file, never in memory.
+  `RootView` stays under the cover and is replaced by identity, so a relaunch given up leaves the screen as it was.
+  `EngineUpdater.alone` lets one check or choice of an engine run at a time. `RootView` clears the closures it gave
+  `OpenWork` and the tour as it goes, or they would keep the old engine in memory. Measured once on the simulator, without the
+  screens, with a made-up record of 6,000 rows: 20 relaunches took 0.4 to 0.5 s each and memory did not climb.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
   events. `bridge.test.ts` (Node) and `EngineBridgeContractTests` (XCTest) fail if either
@@ -460,15 +481,15 @@ A signature means "the key holder approved this bundle", nothing more.
 - **The bundled engine has a version** (`health-engine.json`, beside the bundle): the
   source commit's UTC minute, not the build time, so a release built later from the same
   source is newer, and an App Store update whose engine is newer deletes older downloads.
-- **The check** (`EngineUpdater`): on coming on screen, launch included, at most once in 6
-  hours. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
+- **The check** (`EngineUpdater`): on coming on screen, launch included, and every 10 minutes in front, at most once an
+  hour; a pull on My health checks at once (US-25 AC93). A check with no answer leaves the hour unused. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
   plain User-Agent, no redirects, 15 s timeouts, no health data, no device id. Only a
   verified manifest leads to the third GET, the bundle, read up to its declared size (8 MiB
   cap) and refused unless its SHA-256 matches. It is staged in `Application
   Support/Engine` (left out of backups, as the record is) with its manifest and signature.
   Failures are silent and keep the current engine. The GETs, the signature and hash checks
   and the staging run off the main actor (US-25 AC21); both of the check's read-modify-writes
-  of the state (stamping `lastCheck`, then recording the release) run on the main actor with
+  of the state (recording the release, then stamping `lastCheck`) run on the main actor with
   no suspension inside, as `EngineTrial.confirm()` does, so the two are serialized and neither
   overwrites the other (review R1). The last write re-reads the state and changes only
   `highWater`, `floor` and `lastCheck`, so a trial confirmed during a download is kept (review R4).
@@ -481,7 +502,7 @@ A signature means "the key holder approved this bundle", nothing more.
   `highWater` at the higher of the Keychain's and the bundled engine's version and
   `floor` at the Keychain's (review R8, N5). One that cannot be read (before first
   unlock) is "not now".
-- **Activation** (`EngineBoot`), only at a fresh launch, never mid-session. The staged file
+- **Activation** (`EngineBoot`), only at a fresh launch or a relaunch (below), never under parts that run. The staged file
   is read once; the signature and fields are checked again against today's pins (a key
   removed in an app update stops its bundles), and the hash against the bytes in memory,
   which are the bytes run (R6). Then a **quarantine** (R6, R11): the bundle loads in a
@@ -816,7 +837,8 @@ medicine edits through `saveRecordMedication`.
   the copy it read. With the flag a lift that fails stops the open, since the session's own open
   would merge a pending phone copy unchecked. A refusal is a cloud reason (`different-record`), not a
   new state: `CloudSync.open` removes the provider file, then sends `keepFailed`, whose row ends at
-  phone. `run` hands the refusal back so `connect` throws it into the alerts already there.
+  phone. `run` hands the refusal back so `connect` throws it into the alerts already there. Its words
+  come from the engine: `message`, and `switchMessage` for a refused switch (2027-01-01).
   PR 2 (2026-11-12, US-25 AC16e): "an erase is running" has one source, `DataEraser.phase`.
   CloudSync's own `erasing` flag is gone; it was set only during the cloud erase's engine call,
   so a phone-only erase left Connect live (a first connect could lift a half-erased record) and a
@@ -1584,6 +1606,9 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
   Since version 0.5 (build 18, US-77 AC17) the record build has no follow-up reminder: the engine answers
   `firstSeen: {}` when the app sends its days, so every kept entry clears; the door keeps its shape.
+- **A failed read removes nothing (2027-01-01, US-25 AC91).** Only a schedule from a readable record replaces the pending
+  reminders; turning them off, an erase or a pause removes them. A reminder that may be out of date beats none.
+  `SavedReminders` wraps the mode Android shares (`ReminderMode`): an opt-in file that cannot be read is `unread`, not off.
 - **Rebuilt from scratch** on launch, on return to the foreground and on every record
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two
@@ -1966,6 +1991,8 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
   US-82 adds "Inbox turned on", "Inbox file read" (once a check, however many files) and "Inbox results saved" (once a review; Brad 2026-12-24).
   US-04 adds "Value removed" once per confirmed removal (2026-12-26), never which test or value.
+  US-25 AC93 adds "My health refreshed by hand" on each pull and "New engine without restart" when a newer engine took over
+  with the app open (2027-01-01), never which engine.
   The engine names the step and the app maps it to a word; no count, file name or value goes with it.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent
@@ -2244,7 +2271,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   live frame once, after both snapshots have read, waits for Apple's OK to have a place, and
   passes only once the sheet's windows are gone; each miss names its own cause (#1032).
 - `HealthRoadmap/`: the SwiftUI app, one folder per feature:
-  - `App/`: the entry point (`AppParts` makes the engine and the record once),
+  - `App/`: the entry point (`AppParts` makes the engine and the record at a launch), `Relaunch` (both again on a newer engine, D3),
     `RootView` (the tabs: My health, Chat; and the first-run cover),
     `WelcomeView` and `WelcomeConnect` (its cloud connect derives its phase from CloudSync
     each time and keeps no copy, so a relaunch waits on the launch open; US-54 AC2b; a failed open shows
@@ -2266,7 +2293,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     (the list's side: on screen, at rest, its anchors, the scroll) and `CloudPrompt` (the one backup
     offer after the third own save). Why: § The tour's one state, below.
   - `Engine/`: `HealthEngine.swift` loads the bundle into a `JSContext` and awaits its
-    Promises; `EngineNatives.swift` is the bridge (D2); `PhoneFiles.swift` the phone's copy
+    Promises; `PartsGate.swift` is what refuses once they are frozen or retired (D3); `EngineNatives.swift` is the bridge (D2); `PhoneFiles.swift` the phone's copy
     of the health record and pending marker the natives read and write; `EngineHTTP.swift` its network
     fence (D3); `HealthEngine+Cloud.swift` the typed cloud doors and `HealthEngine+Erase.swift`
     the erase doors. The generated bundle and its `health-engine.json` sidecar sit beside them.
@@ -2728,7 +2755,9 @@ app" (Brad 2026-11-23). Pinned by
   it can draw it, or an installed app would save a tick its person never saw. The four upload doors take `fits`, listed as
   `optionalArgs` in `bridge-optional.json`. Left out, a state or event holding a FIT choice is refused as before. The
   usage door and the Inbox read a finished review leniently, or the Inbox would offer a saved file again. An older engine
-  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. No new door, bridge id
+  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. A letter's screening row
+  (AC33, 2027-01-01) has its own argument, `letters`, because installed apps already send `fits` and draw no such row;
+  Save writes only `reviewedLetters`, and the row reuses the FIT row's type and views. No new door, bridge id
   unchanged. The four methods and the row's types are generated into `EngineUpload.swift`.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
@@ -2827,6 +2856,9 @@ app" (Brad 2026-11-23). Pinned by
   The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
+- **Android's two doors (2027-01-01, US-83 AC6), both optional, so the bridge id stays.** `cloudStepJson` steps health-core's `cloud-connection.ts` and
+  `cloud-leave.ts` for Kotlin, which keeps the state as text. The iPhone keeps its hand ports, because a tap must claim there in the same turn.
+  `placeName` says what the engine's own sentences call the device (`place.ts`); the iPhone never calls it, so its words are unchanged.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. JavaScript keeps the step's state as text. The generated readers treat effects as an open union (AC76). Swift skips an unknown tag. A malformed known effect fails the step.
   US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
@@ -2866,8 +2898,8 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   engine's. `SuggestedSupplementsTests` replays health-core's `supplement-list-cases.json` through the bundled engine,
   so the rule is checked, never copied. Swift holds only the controls' own words (VoiceOver's "Ticked", the hints).
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
-  edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
-  it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
+  edit: a product with its name and no dose; a general row with the add list's dose for its key; a stopped entry as
+  it was, the one the engine's `stoppedKey` names, which may be one added by typing its name (US-80 AC31); an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
   One tick at a time through `SheetSave.State`, the one mode the section has; a rename holds no tick back. Both go through
   `RecordStore.apply(inTurn:)`, which works the edit out at its turn in the store's queue, a rename's search included, so
   the last change wins (US-80 AC28). Source links in an opened row leave room for the floating Close through the
@@ -2915,6 +2947,18 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   the screen, `FloatingClose` draws a Close just above the tab bar. `OpenProducts` holds which cards are open and
   where each one's title and foot are (`SupplementPieces.swift`); MyDataView gives it the list's visible bounds.
   Chosen over a pinned section header because the list's rows share one section.
+
+### D22 · The app switcher shows a plain cover (Brad, 2027-01-01, US-25 AC88)
+
+`SwitcherCover` lays a plain window over the app while its scene is inactive or in the background. Three choices:
+
+- **A window, not a SwiftUI overlay.** An overlay on the root lies under sheets. The window is above alerts and is never
+  the key window, so the box being typed in keeps its text and its cursor.
+- **UIScene's notifications, not `scenePhase`.** They arrive before iOS takes its picture, and the window is up as they return.
+- **iOS's own pop-ups.** One the app asks for makes the scene inactive with the app still behind it. The code that asks
+  wraps the request in `expectingPrompt` (notifications, the cloud sign-in) or sends `promptAsked` (the camera's first use),
+  and the app stays in view until it goes to the background. A new request of this kind needs the same wrap, or the cover
+  shows behind its pop-up. Sheets that iOS draws inside the app, such as the file picker, leave the scene active.
 
 ## Phases
 

@@ -55,6 +55,10 @@ class SharedRulesTest {
     }
 
     @Test
+    fun theWordsForAnErasedChatSuggestionAreTheIPhones() =
+        assertTrue(File("../../ios/HealthRoadmap/MyData/RecordStore+Chat.swift").readText().contains("\"${SharedWords.CHAT_ERASED}\""))
+
+    @Test
     fun theWordsForARecordThatChangedAreTheEngines() = assertTrue(File("../../ios/engine/blood-pressure.ts").readText().contains("CHANGED = '${SharedWords.CHANGED}'"))
 
     @Test
@@ -72,9 +76,10 @@ class SharedRulesTest {
     fun theWordsOfTheWelcomeAndAboutYouAreTheIPhones() {
         fun phone(name: String) = File("../../ios/HealthRoadmap/$name").readText()
         val welcome = phone("App/WelcomeView.swift")
-        assertTrue(welcome.contains("Text(\"${SharedWords.WELCOME}\")"))
-        assertTrue(welcome.contains("Button(\"${SharedWords.START}\")"))
-        assertTrue(phone("App/EducationNote.swift").contains("static let text = \"${SharedWords.EDUCATION}\""))
+        val story = QuestionWords.read(fixture("shared-constants.json")).welcomeWords
+        assertTrue(welcome.contains("Text(\"${story.title}\")"))
+        assertTrue(welcome.contains("Button(\"${story.start}\")"))
+        assertTrue(phone("App/EducationNote.swift").contains("static let text = \"${story.education}\""))
         assertTrue(phone("Onboarding/OnboardingFlow.swift").contains("couldNotSave = \"${SharedWords.NOT_SAVED}\""))
         assertTrue(phone("MyData/SectionTitle.swift").contains("Self(title: \"${SharedWords.ABOUT_YOU}\""))
         val details = phone("MyData/MyDataView+Settings.swift")

@@ -130,7 +130,11 @@ export class InboxSession {
         if (!('book' in next)) return;
         const prior = 'book' in from ? from.book : action.type === 'restore' ? action.stored as Stored : null;
         if (prior === next.book || (action.type === 'restore' && prior && prior.entries.length === next.book.entries.length &&
-          next.book.entries.every((e, j) => e.status === prior.entries[j].status))) return;
+          next.book.entries.every((e, j) => {
+            const entry = prior.entries[j];
+            if (!entry) throw new Error('Expected matching inbox entry');
+            return e.status === entry.status;
+          }))) return;
         const book = { ...next.book, revision: this.io.revision() };
         this.state = { ...next, book } as InboxState;
         this.writing = Promise.resolve().then(() => this.io.store(book, prior?.revision ?? null));

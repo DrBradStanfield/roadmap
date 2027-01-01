@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 import * as Sentry from '@sentry/react-router';
 
 const mocks = vi.hoisted(() => ({
@@ -52,16 +53,16 @@ beforeEach(() => {
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: id, customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
     let operation = `${table}:select`;
-    const query: any = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'range', 'single', 'retry']) query[method] = () => query;
-    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
+    const query: FakeQuery = {};
+    for (const method of ['select', 'eq', 'order', 'limit', 'range', 'single', 'retry'] as const) query[method] = () => query;
+    let newestFirst = false; query.order = (key: string, o?: { ascending?: boolean }) => { newestFirst ||= key === 'created_at' && o?.ascending === false; return query; };
     // US-15 AC6a: stored-history cases have an owned parent; keep the real
     // maybeSingle boundary in the mock rather than bypassing the route guard.
     query.maybeSingle = () => Promise.resolve({ data: { id }, error: null });
     query.insert = (data: { role?: string }) => { operation = `${table}:insert:${data.role ?? ''}`; return query; };
     query.update = () => { operation = `${table}:update`; return query; };
     query.delete = () => { operation = `${table}:delete`; return query; };
-    query.then = (resolve: any, reject: any) => {
+    query.then = (resolve, reject) => {
       const failed = operation === failOperation;
       const echoedError = { code: '22P02', message: marker, details: marker, hint: marker };
       const result = failed && rejectFailure
@@ -78,7 +79,7 @@ beforeEach(() => {
   consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
   Sentry.init({
     dsn: 'https://public@example.invalid/1', defaultIntegrations: false,
-    transport: () => ({ send: async (envelope) => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }),
+    transport: () => ({ send: async (envelope: unknown) => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }),
   });
 });
 

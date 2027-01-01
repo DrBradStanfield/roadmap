@@ -91,3 +91,12 @@ internal object PhoneDisk : Disk {
     override fun isFull(error: Exception): Boolean =
         (error as? ErrnoException ?: error.cause as? ErrnoException)?.errno.let { it == ENOSPC || it == EDQUOT }
 }
+
+internal fun Disk.syncFolder(folder: File) {
+    val open = openFolder(folder)
+    try {
+        sync(open)
+    } finally {
+        close(open)
+    }
+}

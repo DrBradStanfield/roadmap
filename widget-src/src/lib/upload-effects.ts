@@ -6,6 +6,7 @@ import type { InboxPorts } from '@roadmap/health-core/inbox-session';
 import type { UploadEffect, UploadEvent, UploadState } from '@roadmap/health-core/upload-flow';
 import { isUploadFailure, type UploadFailure } from '@roadmap/health-core/upload-failure';
 import { knownAs, type Known } from '@roadmap/health-core/upload-known';
+import { webExtraction } from '@roadmap/health-core/upload-web-answer';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import type { UploadErrorCode } from './api-types';
@@ -130,10 +131,10 @@ async function send(port: UploadPort, effect: Extract<UploadEffect, { type: 'sen
   const answer = await sendPages(h.pages, port.unitSystem, { signal: reading.signal, flags });
   if (port.reads.get(id) === reading) port.reads.delete(id);
   if (!still(port, run, id, 'sending')) return;
-  if (answer.failure) return port.send({ type: 'sendFailed', run, id, failure: answer.failure });
+  const extraction = answer.failure ? null : webExtraction(answer.extraction);
+  if (!extraction) return port.send({ type: 'sendFailed', run, id, failure: answer.failure ?? 'server_error' });
   delete h.pages; // Only failed sends need pages for retry.
   const name = fileNameOf(f);
-  const { extraction } = answer;
   port.send({ type: 'answered', run, id, extraction, legacy: isLegacyUpload(name, extraction), now: new Date().toISOString() });
 }
 

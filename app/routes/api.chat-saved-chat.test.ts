@@ -8,6 +8,7 @@
  * the brand bubble's included.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn(), init: vi.fn() }));
 vi.mock('../lib/route-helpers.server', async (original) => ({
@@ -17,9 +18,9 @@ vi.mock('../lib/route-helpers.server', async (original) => ({
 vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn() } } }));
 // api.chat.ts imports these from their defining modules (S-14).
 const supa = vi.hoisted(() => {
-  const query: any = {};
-  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert']) query[method] = () => query;
-  query.then = (resolve: any, reject: any) =>
+  const query: FakeQuery = {};
+  for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'insert'] as const) query[method] = () => query;
+  query.then = (resolve, reject) =>
     Promise.resolve({ data: { id: '12345678-1234-4234-8234-123456789abc' }, error: null }).then(resolve, reject);
   return {
     logAudit: vi.fn(),

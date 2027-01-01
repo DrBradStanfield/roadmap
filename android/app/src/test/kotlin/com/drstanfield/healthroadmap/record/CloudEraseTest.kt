@@ -1,0 +1,49 @@
+package com.drstanfield.healthroadmap.record
+
+import com.drstanfield.healthroadmap.bridge.CloudEraseAnswer
+import com.drstanfield.healthroadmap.bridge.EraseReason
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** US-83 AC6 */
+class CloudEraseTest {
+    @Test fun countMovesOnlyAfterCleanup() {
+        val counted = EraseWatch.Counted(1, "first")
+        val checking = EraseWatch.Checking(counted)
+        val next = EraseWatch.Counted(2, "next")
+        val events = listOf(EraseLook.Begin, EraseLook.Refused, EraseLook.Shown(next))
+        val rows = mapOf(
+            EraseWatch.Unseen to listOf(EraseWatch.Unseen, EraseWatch.Unseen, next),
+            counted to listOf(checking, counted, next),
+            checking to listOf(checking, counted, next),
+        )
+        for ((state, row) in rows) assertEquals(row, events.map { transition(state, it) })
+    }
+
+    @Test fun websiteAndPhoneChatsAreIndependent() {
+        for (chat in listOf(true, false)) {
+            for (website in listOf("erased", "unreachable", "unreadable")) {
+                val answer = CloudEraseAnswer(true, erased = true, cloudChatErased = website == "erased",
+                    cloudChatProblem = website.takeUnless { it == "erased" }, warning = "warning")
+                assertEquals("done/$chat/$website warning", answer.outcome(chat).words { it })
+            }
+        }
+    }
+
+    @Test fun outcomes() {
+        val rows = listOf(
+            CloudEraseAnswer(true, erased = true) to "done",
+            CloudEraseAnswer(false, erased = true) to "waiting",
+            CloudEraseAnswer(false, erased = true, refused = true) to "refused",
+            CloudEraseAnswer(false, erased = false, reason = EraseReason.UNREACHABLE) to "unreachable",
+            CloudEraseAnswer(false, erased = false, words = "reason") to "reason",
+        )
+        for ((answer, word) in rows) {
+            val result = answer.outcome(true)
+            val (next, _) = transition(Erase.Erasing, EraseEvent.Ended(result))
+            assertEquals(answer.erased, next.recordDeleted)
+            assertEquals(word, result.words { it }.substringBefore('/'))
+            assertEquals(Erase.Idle, transition(next, EraseEvent.Closed).first)
+        }
+    }
+}

@@ -55,12 +55,16 @@ final class AppleHealthSync {
     @ObservationIgnored var analytics: Analytics?
     @ObservationIgnored var afterDelivery: @MainActor () async -> Void = {}
 
+    private var gate: PartsGate { engine.gate }
+    private let deliveries: HealthDeliveries
+
     /// Reads the record again (cloud sync's re-read) after an import was refused: in
     /// the cloud a refusal means the record moved on (an erase or units taken in).
     private let reread: @MainActor () async -> Void
 
     init(store: RecordStore, engine: HealthEngine, client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
-         medicationMemory: MedicationMemory = MedicationMemory(), live: LiveHealth? = nil, reread: @escaping @MainActor () async -> Void = {}) {
+         medicationMemory: MedicationMemory = MedicationMemory(), live: LiveHealth? = nil,
+         deliveries: HealthDeliveries = HealthDeliveries(), reread: @escaping @MainActor () async -> Void = {}) {
         self.store = store
         self.engine = engine
         self.client = client
@@ -69,9 +73,11 @@ final class AppleHealthSync {
         owed = OwedPay(client: client, memory: memory)
         self.live = live
         self.reread = reread
+        self.deliveries = deliveries
         run = !client.isAvailable ? .unavailable : memory.connected ? .idle(.notYet) : .disconnected
         refreshOwedFooter()
         undatedFooter = memory.labResultsUndated
+        if deliveries.current == nil { deliveries.current = { [weak self] in self } }
         // After an erase disconnected Health, the cards read nothing until Connect (US-72 AC10).
         live?.connection = { [weak self] in self?.connection }
     }
@@ -114,6 +120,10 @@ final class AppleHealthSync {
     /// everything, then the first import. The cards read as soon as the sheet is answered,
     /// beside the import, never after it (always read: the answer is new, N2).
     func connect() async {
+        try? await gate.run { await askAndImport() }
+    }
+
+    private func askAndImport() async {
         guard client.isAvailable else { return }
         // Not connected: the record's erase is taken as seen. Still connected (Connect is offered
         // after a failed refresh) with a newer erase pending: it disconnects, then connects again.
@@ -144,6 +154,10 @@ final class AppleHealthSync {
     /// so a sheet once shown is remembered and coming on screen never shows one again.
     /// Then the refresh, which imports what they allowed.
     func foreground() async {
+        try? await gate.run { await askWhatIsDue() }
+    }
+
+    private func askWhatIsDue() async {
         await deleteOwed()
         if memory.connected, followErase() {
             // One sheet for both types still due, never two in a row.
@@ -166,18 +180,20 @@ final class AppleHealthSync {
         client.observe(HealthKind.allCases) { await sync()?.delivered() }
     }
 
-    /// Erase stops Health observers, so reconnect must restore them. Keep the launch observers and install unlock and record watchers only once.
+    /// Erase stops Health observers, so reconnect must restore them. Each goes through `deliveries`, never to this instance.
+    /// Keep the launch observers and install unlock and record watchers only once.
     func start() {
         guard memory.connected, client.isAvailable else { return }
-        client.observe(HealthKind.allCases) { [weak self] in await self?.delivered() }
+        client.observe(HealthKind.allCases) { [deliveries] in await deliveries.current?()?.delivered() }
         guard !started else { return }
         started = true
-        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
+        nonisolated(unsafe) let unlock = NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 await self?.deleteOwed()
                 await self?.refresh()
             }
         }
+        gate.atRetirement { NotificationCenter.default.removeObserver(unlock) }
         watchRecord()
     }
 
@@ -185,6 +201,10 @@ final class AppleHealthSync {
     /// asks it to go round once more and returns when it has finished, so an observer
     /// query tells iOS its background work is done only after the import saved.
     func refresh() async {
+        try? await gate.run { await runPasses() }
+    }
+
+    private func runPasses() async {
         var effect = send(.trigger(connected: memory.connected))
         if effect == .wait { await withCheckedContinuation { waiting[UUID()] = $0 } }
         guard effect == .pass else { return }
@@ -244,9 +264,12 @@ final class AppleHealthSync {
             disconnect()
             // As a local erase does (DataEraser): nothing read before it stays on screen or on disk (edge 3).
             let deadline = ContinuousClock.now + Self.drainBound
+            let ticket = gate.admit()
             Task {
-                await live?.forget()
-                await deleteOwed(erasing: deadline)
+                await gate.carry(ticket) {
+                    await live?.forget()
+                    await deleteOwed(erasing: deadline)
+                }
             }
             return false
         }
@@ -274,6 +297,10 @@ final class AppleHealthSync {
     /// Use the connection at erase start because another pass may already have disconnected Health. Retry owed deletes even when disconnected (US-25 AC16, US-72 AC10).
     /// Epochs only rise. Use the higher of the erase response and landed record epochs, or zero if both are unknown.
     func erased(wasConnected: Bool, epoch: Int? = nil) async -> Bool {
+        (try? await gate.run { await disconnectAndDelete(wasConnected: wasConnected, epoch: epoch) }) ?? false
+    }
+
+    private func disconnectAndDelete(wasConnected: Bool, epoch: Int?) async -> Bool {
         if let source = store.recordSource {
             memory.eraseSeen = EraseSeen(epoch: [epoch, store.readable?.eraseEpoch].compactMap { $0 }.max() ?? 0, source: source)
         }
@@ -285,7 +312,7 @@ final class AppleHealthSync {
     /// The one owed pay at a time (`OwedPay.pay`), drained by this run.
     @discardableResult
     private func deleteOwed(erasing deadline: ContinuousClock.Instant? = nil) async -> Bool {
-        await owed.pay(erasing: deadline, drain: drained, settled: refreshOwedFooter)
+        (try? await gate.run { await owed.pay(erasing: deadline, drain: drained, settled: refreshOwedFooter) }) ?? false
     }
 
     /// How long an erase's Health delete waits for a running pass. The record's erase has
@@ -434,7 +461,7 @@ final class AppleHealthSync {
         let seen = (store.revision, store.predatesErase)
         withObservationTracking { _ = (store.revision, store.predatesErase) } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, !self.gate.retired else { return }
                 self.watchRecord()
                 let now = (self.store.revision, self.store.predatesErase)
                 // A manual clinical save alone needs no second read. Keep every other trigger.

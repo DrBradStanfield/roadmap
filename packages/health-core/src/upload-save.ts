@@ -141,13 +141,14 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       const codes = refusalCodes(written);
       const filed = values || docs.saved.length ? committedFile(written.file, docs) : file;
       // Never replace a screening date with an earlier one.
-      const boxes = plan.documents.flatMap(({ screening }) => screening ?? []);
+      const letters = plan.documents.flatMap(({ fileId, screening }) => (screening && (s.platform === 'web' || s.reviewedLetters?.includes(fileId)) ? [screening] : []));
+      const boxes = [...letters];
       for (const { fileId, screening } of plan.fits ?? []) {
         if (screening && s.reviewedFits?.includes(fileId)) boxes.push(screening);
       }
       const { file: out, written: screenings, labScreenings } = writeScreeningDates(filed, boxes, now);
       const screeningsOffered = s.inbox && plan.fits?.filter(row => row.screening).length;
-      if (s.reviewedFits?.length && !labScreenings && !plan.documents.some(d => d.screening?.type === 'colorectal')) {
+      if (s.reviewedFits?.length && !labScreenings && !letters.some(b => b.type === 'colorectal')) {
         refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
       }
       const stored = storedHashes(out);

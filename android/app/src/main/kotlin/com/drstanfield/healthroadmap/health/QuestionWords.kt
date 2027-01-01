@@ -1,11 +1,12 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.onboarding.TourPlan
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** The words both phones ask in, from health-core's `shared-constants.json`, which the app packs. */
 @Serializable
-class QuestionWords(val questionWords: Questions, val entryWords: Entry, val eraseWords: Erase, val screeningWords: Screening, val supplementWords: Supplement, val medicineWords: Medicine, val bloodTestWords: BloodTest, val chartWords: Chart, val figureWords: Figure, val phoneWords: Phone, val birthYearMin: Int, val lpaUnits: List<String>, val advancePauseMs: Long) {
+class QuestionWords(val tour: TourPlan, val welcomeWords: WelcomeWords, val questionWords: Questions, val entryWords: Entry, val reminderWords: Reminders, val eraseWords: Erase, val screeningWords: Screening, val supplementWords: Supplement, val medicineWords: Medicine, val bloodTestWords: BloodTest, val chartWords: Chart, val figureWords: Figure, val documentWords: Document, val phoneWords: Phone, val birthYearMin: Int, val lpaUnits: List<String>, val advancePauseMs: Long) {
     @Serializable
     class Questions(
         val `continue`: String,
@@ -59,6 +60,9 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
     )
 
     @Serializable
+    class Reminders(val title: String, val unused: String, val openSettings: String, val toggle: String, val settings: String, val detail: String, val sender: String, val body: String)
+
+    @Serializable
     class Erase(
         val title: String,
         val detail: String,
@@ -86,6 +90,7 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
         val removeTest: String,
         val removeTitle: String,
         val remove: String,
+        val done: String,
     )
 
     @Serializable
@@ -114,11 +119,16 @@ class QuestionWords(val questionWords: Questions, val entryWords: Entry, val era
         val none: String,
         val empty: String,
         val changes: String,
+        val all: String,
+        val allTitle: String,
         val ranges: Map<String, String>,
     )
 
     @Serializable
     class Figure(val step: String, val showStep: String, val paused: String)
+
+    @Serializable
+    class Document(val scans: String, val others: String, val noDate: String)
 
     /** `statuses` are the engine's own, in the order they are asked. */
     @Serializable

@@ -21,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
@@ -46,9 +47,11 @@ import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.health.available
+import com.drstanfield.healthroadmap.health.belowSheet
 import com.drstanfield.healthroadmap.health.deleting
 import com.drstanfield.healthroadmap.medicines.Medicines
-import com.drstanfield.healthroadmap.screenings.Screenings
+import com.drstanfield.healthroadmap.screenings.ScreeningsEvent
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.values.ValuesEvent
@@ -82,6 +85,7 @@ fun RoadmapApp(
                 } else {
                     Message(state.record.heading, state.record.words) {
                         Spacer(Modifier.height(16.dp))
+                        if (LocalSync.current?.status?.status == "problem") SyncButton()
                         DeleteRow(erase.words) { open(Page.Delete) }
                     }
                 }
@@ -101,21 +105,34 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
         back()
     }
+    val below = state.pages.belowSheet
+    val sheet = state.pages.drop(below.size)
+    val shown = @Composable { page: Page?, close: () -> Unit ->
+        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, close) }
+    }
     BackHandler(state.pages.isNotEmpty(), leave)
-    // A sheet that closes goes at once: what is left of it on screen would take taps meant for the page.
-    AnimatedContent(
-        values.over ?: screenings.test ?: supplements.open ?: medicines.state as? Medicines.Open,
-        transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
-        contentKey = { it?.javaClass },
-        label = "sheet",
-    ) { over ->
-        if (over is Values.Searching) return@AnimatedContent TestSearchPage(over.search, values)
-        if (over is Values.Open) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
-        if (over is Screenings.Testing) return@AnimatedContent TestPage(over, screenings)
-        if (over is Supplements.Open) return@AnimatedContent SupplementPageShown(over.page, supplements)
-        if (over is Medicines.Open) return@AnimatedContent MedicinePage(over.sheet, medicines)
-        AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
-            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, leave) }
+    Over(values.over ?: supplements.open ?: medicines.state as? Medicines.Open) { over ->
+        if (over is Values.Searching) return@Over TestSearchPage(over.search, values)
+        if (over is Values.Moving) return@Over MoveTestSheet(over, values)
+        if (over is Values.Open) return@Over ValueSheetPage(over.sheet, values.words, values.send)
+        if (over is Supplements.Open) return@Over SupplementPageShown(over.page, supplements)
+        if (over is Medicines.Open) return@Over MedicinePage(over.sheet, medicines)
+        AnimatedContent(below.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { shown(it, leave) }
+    }
+    val test = screenings.test
+    if (sheet.isNotEmpty() || test != null) {
+        val close = {
+            screenings.send(ScreeningsEvent.Closed)
+            sheet.forEach { kept.removeState(it.key) }
+            repeat(sheet.size) { back() }
+        }
+        BottomSheet(busy = test?.entry?.busy == true, close) { hide ->
+            BackHandler(sheet.size > 1, leave)
+            Over(test) { over ->
+                if (over != null) TestPage(over, screenings) else AnimatedContent(sheet.lastOrNull(), contentKey = { it?.key }, label = "sheet's page") { page ->
+                    page?.let { shown(it, if (it is Page.Screening) hide else leave) }
+                }
+            }
         }
     }
     (values.state as? Values.Removing)?.removal?.run { RemoveDialog(words.title, value.body, words.remove, words.keep, { values.send(ValuesEvent.Confirmed) }) { values.send(ValuesEvent.Closed) } }
@@ -123,21 +140,36 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     SupplementsOver(supplements)
 }
 
+/** What slides up over a page. It goes at once when it closes: what is left of it on screen would take taps meant for the page. */
+@Composable
+private fun <T : Any> Over(over: T?, content: @Composable (T?) -> Unit) = AnimatedContent(
+    over,
+    transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
+    contentKey = { it?.run { javaClass } },
+    label = "over",
+) { content(it) }
+
 @Composable
 private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
     null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss)
-    is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
-        page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
+    is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
+        if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }
+    is Page.AllData -> PageFrame(values.words.chartWords.allTitle, leave) {
+        val read = page.read.available
+        if (read != null) AllDataPage(page.row, read, values, values.ready && page.read is Load.Shown)
+        else if (page.read is Load.Loading || page.read is Load.Reading) Waiting() else Unavailable()
+    }
+    is Page.Document -> PageFrame(page.document.typeLabel, leave) { DocumentPage(page.document, values.words.documentWords) }
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
-    is Page.Screening -> PageFrame(page.content.line.title, leave) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
+    is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
-    is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
+    is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }
 }
 
 @Composable
-private fun PageFrame(title: String?, back: () -> Unit, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+private fun PageFrame(title: String?, back: (() -> Unit)?, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         PageBar(title, back, action = action)
         content()
@@ -146,8 +178,8 @@ private fun PageFrame(title: String?, back: () -> Unit, action: @Composable () -
 
 @Composable
 private fun <T> Load<T>.Shown(content: @Composable (T) -> Unit) = when (this) {
-    Load.Loading -> Waiting()
-    Load.Failed -> Unavailable()
+    Load.Loading, is Load.Reading -> Waiting()
+    Load.Failed, is Load.Unread -> Unavailable()
     is Load.Shown -> content(value)
 }
 

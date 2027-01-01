@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import os
 
-/// Runs a downloaded engine only from a fresh launch, never mid-session.
+/// Picks the engine for a launch or a relaunch (Launch). An engine that runs is never swapped under its own parts.
 /// The bytes checked are the bytes run: the file is read once.
 struct EngineBoot: Sendable {
     let folder: EngineFolder?
@@ -127,5 +127,14 @@ final class EngineTrial {
         let fallback = folder.stagedVersions().first { $0 < version && state.proven.contains($0) && !state.bad.contains($0) }
         guard let fallback else { return }
         for old in folder.stagedVersions() where old < fallback { folder.remove(old) }
+    }
+
+    /// Ends a trial with no crash and no draw. `bad`: the engine failed on a record that read well. Otherwise it is tried again.
+    func stop(bad: Bool) {
+        guard !confirmed, var state = try? folder.readState(bundled: bundled), state.trying == version else { return }
+        state.trying = nil
+        if bad { state.bad.append(version) }
+        guard (try? folder.write(state)) != nil else { return }
+        if bad { folder.remove(version) }
     }
 }

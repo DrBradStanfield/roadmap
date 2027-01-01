@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeDbError, FakeQuery } from './supabase-query.test-helpers';
 import { readFileSync } from 'node:fs';
 
 // Schema-driven application fixture, not a PostgreSQL permission/trigger test.
@@ -18,18 +19,19 @@ vi.stubEnv('SUPABASE_ANON_KEY', 'synthetic');
 vi.stubEnv('SUPABASE_JWT_SECRET', 'synthetic');
 
 type AuthUser = { id: string; email: string; app_metadata?: Record<string, string>; user_metadata?: Record<string, string> };
-let profiles: Array<Record<string, any>>;
+type Profile = { id: string; email?: string; shopify_customer_id?: string | null; first_name?: string | null; last_name?: string | null };
+let profiles: Profile[];
 let authUsers: Map<string, AuthUser>;
-let writes: Array<Record<string, any>>;
-let audits: Array<Record<string, any>>;
+let writes: Array<Partial<Profile>>;
+let audits: Array<Record<string, unknown>>;
 let lookupError: boolean;
 let competingInsert: boolean;
 let auditInsertFails: boolean;
-let upsertFails: Record<string, unknown> | null;
-let auditError: Record<string, unknown>;
+let upsertFails: FakeDbError | null;
+let auditError: FakeDbError;
 // Runs before each profiles query. It may change the rows, throw, or return a database error.
 type Query = { filters: Record<string, unknown>; write: boolean };
-let onQuery: (q: Query) => Record<string, unknown> | void;
+let onQuery: (q: Query) => FakeDbError | void;
 let counter = 0;
 let mapUser: typeof import('./supabase-identity.server').getOrCreateSupabaseUser;
 const addAuth = (id: string, customer: string | null, extra: Partial<AuthUser> = {}) =>
@@ -44,37 +46,38 @@ beforeEach(async () => {
     return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'User not found' } };
   });
   state.from.mockImplementation((table: string) => {
-    const filters: Array<[string, unknown]> = []; let payload: Record<string, any> | undefined; let ignore = false; let update = false; let limit = 0;
-    const q: any = {};
+    const filters: Array<[string, unknown]> = []; let payload: Partial<Profile> | undefined; let created: Profile | undefined; let ignore: boolean | undefined = false; let limit = 0;
+    const matches = (row: Record<string, unknown>) => filters.every(([k,v]) => row[k] === v);
+    const q: FakeQuery = {};
     q.select = q.single = q.maybeSingle = () => q;
     q.limit = (n: number) => { limit = n; return q; };
     q.eq = (k: string, v: unknown) => { filters.push([k,v]); return q; };
     q.is = (k: string, v: unknown) => { filters.push([k,v]); return q; };
-    q.upsert = (row: Record<string, any>, opts: any) => {
+    q.upsert = (row: Profile, opts?: { ignoreDuplicates?: boolean }) => {
       if (competingInsert) profiles.push({ id: row.id, shopify_customer_id: 'competing', email: 'competing@example.invalid' });
-      payload = row; ignore = opts?.ignoreDuplicates; return q;
+      payload = created = row; ignore = opts?.ignoreDuplicates; return q;
     };
-    q.update = (row: Record<string, any>) => { payload = row; update = true; return q; };
-    q.insert = (row: Record<string, any>) => {
+    q.update = (row: Partial<Profile>) => { payload = row; return q; };
+    q.insert = (row: Record<string, unknown>) => {
       if (table === 'audit_logs' && !auditInsertFails) audits.push(row);
-      return { then: (resolve: any) => resolve({ error: table === 'audit_logs' && auditInsertFails ? auditError : null }) };
+      return { then: (resolve, reject) => Promise.resolve({ data: null, error: table === 'audit_logs' && auditInsertFails ? auditError : null }).then(resolve, reject) };
     };
-    q.then = (resolve: any, reject: any) => Promise.resolve().then(() => {
-      if (table === 'audit_logs') return { data: audits.filter(a => filters.every(([k,v]) => a[k] === v)), error: null };
+    q.then = (resolve, reject) => Promise.resolve().then(() => {
+      if (table === 'audit_logs') return { data: audits.filter(matches), error: null };
       if (table !== 'profiles') return { data: null, error: null };
       const failure = onQuery({ filters: Object.fromEntries(filters), write: !!payload });
       // A failed list read still carries rows here, so the error itself must be read.
       if (failure) return { data: limit ? profiles : null, error: failure };
-      if (payload && upsertFails && !update) return { data: null, error: upsertFails };
+      if (created && upsertFails) return { data: null, error: upsertFails };
       if (payload) {
         writes.push(payload);
-        const row = profiles.find(p => update ? filters.every(([k,v]) => p[k] === v) : p.id === payload!.id);
+        const row = profiles.find(p => created ? p.id === created.id : matches(p));
         if (row && !ignore) Object.assign(row, payload);
-        else if (!row && !update) profiles.push({ ...payload });
+        else if (!row && created) profiles.push({ ...created });
         return { data: null, error: null };
       }
       if (lookupError) return { data: null, error: { code: '08006' } };
-      const rows = profiles.filter(p => filters.every(([k,v]) => p[k] === v));
+      const rows = profiles.filter(matches);
       return { data: limit ? rows.slice(0, limit) : rows[0] ?? null, error: null };
     }).then(resolve, reject);
     return q;
@@ -99,9 +102,9 @@ describe('Shopify principal reuse', () => {
   });
   it('accepts the new-account trigger mapping from administrator-owned metadata', async () => {
     const customer = identity();
-    state.create.mockImplementationOnce(async (options: any) => {
-      const signup = { raw_user_meta_data: {}, raw_app_meta_data: options.app_metadata };
-      profiles.push({ id: 'trusted-trigger', email, shopify_customer_id: signup[triggerMetadata as keyof typeof signup].shopify_customer_id ?? null });
+    state.create.mockImplementationOnce(async (options: { app_metadata: { shopify_customer_id: string } }) => {
+      const signup: Record<string, { shopify_customer_id?: string }> = { raw_user_meta_data: {}, raw_app_meta_data: options.app_metadata };
+      profiles.push({ id: 'trusted-trigger', email, shopify_customer_id: signup[triggerMetadata].shopify_customer_id ?? null });
       return { data: { user: { id: 'trusted-trigger' } }, error: null };
     });
     expect(await mapUser(customer, email)).toBe('trusted-trigger');
@@ -120,6 +123,12 @@ describe('Shopify principal reuse', () => {
     expect(await mapUser(customer, email)).toBe('own');
     expect(state.create).not.toHaveBeenCalled();
     expect(state.getById).toHaveBeenCalledTimes(1);
+  });
+  it('writes a changed name on the customer\'s own profile', async () => {
+    const customer = identity();
+    profiles.push({ id: 'other', first_name: 'Other' }, { id: 'own', email, shopify_customer_id: customer, first_name: 'Old' }); addAuth('own', customer);
+    expect(await mapUser(customer, email, 'New')).toBe('own');
+    expect(profiles.map(p => p.first_name)).toEqual(['Other', 'New']);
   });
   it('accepts a concurrent same-customer profile only with matching admin proof', async () => {
     const customer = identity();
@@ -249,7 +258,7 @@ describe('Shopify principal reuse', () => {
 // US-09 AC27c: the account exists and its profile names no customer, because an
 // earlier answer or link write was lost. The email only finds it.
 describe('an account left without its link', () => {
-  const leave = (proof: string | null, row: Record<string, unknown> = {}) => {
+  const leave = (proof: string | null, row: Partial<Profile> = {}) => {
     profiles.push({ id: 'left', email, shopify_customer_id: null, ...row });
     addAuth('left', proof, { user_metadata: { shopify_customer_id: 'forged' } });
   };
@@ -313,7 +322,7 @@ describe('an account left without its link', () => {
     ['a profile deleted during the claim, its auth user still there', c => { leave(c); onQuery = q => { if (q.write) profiles = []; }; }],
     ['an unproven profile deleted before the claim', () => { leave(null); onQuery = q => { if ('id' in q.filters) profiles = []; }; }],
     ['a claim that fails', c => { leave(c); onQuery = q => q.write ? down : undefined; }],
-    ['a claim whose answer is lost', c => { leave(c); onQuery = q => { if (q.write && 'id' in q.filters) { profiles[0].shopify_customer_id = c; return down; } }; }],
+    ['a claim whose answer is lost', c => { leave(c); onQuery = q => { if (q.write && 'id' in q.filters) { profiles[0].shopify_customer_id = c; return down; } return undefined; }; }],
     ['a claim that is not there when read back', c => { leave(c); onQuery = q => { if ('id' in q.filters && 'shopify_customer_id' in q.filters && !q.write) profiles[0].shopify_customer_id = null; }; }],
     ['a read-back that fails', c => { leave(c); onQuery = q => 'id' in q.filters && 'shopify_customer_id' in q.filters && !q.write ? down : undefined; }],
   ];

@@ -19,7 +19,7 @@ function readModelNumber(v: unknown): unknown {
   const s = v.replace(/−/g, '-');
   const m = NUMBER_TOKEN.exec(s);
   const rest = s.slice(m?.[0].length).replace(/\s\([^()x×*^]*\)\s*$/u, '');
-  if (!m || /\p{N}/u.test(rest)) return null;
+  if (!m?.[1] || /\p{N}/u.test(rest)) return null;
   return parseLocalisedNumber(m[1]) ?? null;
 }
 
@@ -116,7 +116,7 @@ const unifiedResultSchema = z.object({
 });
 
 // Keep an unnamed row's day so it leaves the count with its column.
-function unreadValue(row: unknown): UnreadLabValue {
+export function unreadValue(row: unknown): UnreadLabValue {
   const { metric, name, recordedAt } = (row ?? {}) as Record<string, unknown>;
   const test = typeof metric === 'string' ? metric.trim() : typeof name === 'string' ? name.trim() : '';
   const day = labDay.safeParse(recordedAt);

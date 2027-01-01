@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,12 +41,14 @@ import com.drstanfield.healthroadmap.bridge.HealthLayoutNotice
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.TopicLabel
 import com.drstanfield.healthroadmap.health.Content
+import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.plain
 
 @Composable
 fun Title(aboutYou: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     Text(stringResource(R.string.my_health), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+    SyncButton()
     IconButton(aboutYou) { Icon(painterResource(R.drawable.about_you), SharedWords.ABOUT_YOU, tint = MaterialTheme.colorScheme.primary) }
 }
 
@@ -150,14 +153,25 @@ fun Note(text: String) {
 }
 
 @Composable
-fun TopicHeading(topic: TopicLabel) {
+fun TopicHeading(topic: TopicLabel) = SectionHeading(topic.title, symbolOf(topic.topic), topic.tint.colour() ?: MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** In the iPhone's own mint and brown. */
+@Composable
+fun ShelfHeading(scans: Boolean, words: QuestionWords.Document) {
+    val dark = LocalDark.current
+    if (scans) SectionHeading(words.scans, R.drawable.shelf_scans, Color(if (dark) 0xFF00DAC3 else 0xFF00C8B3))
+    else SectionHeading(words.others, R.drawable.shelf_documents, Color(if (dark) 0xFFB78A66 else 0xFFAC7F5E))
+}
+
+@Composable
+private fun SectionHeading(title: String, @DrawableRes symbol: Int?, tint: Color) {
     Row(
         Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        symbolOf(topic.topic)?.let { Symbol(it, topic.tint.colour() ?: MaterialTheme.colorScheme.onSurfaceVariant, scaled(24)) }
-        Text(topic.title, style = MaterialTheme.typography.titleLarge)
+        symbol?.let { Symbol(it, tint, scaled(24)) }
+        Text(title, style = MaterialTheme.typography.titleLarge)
     }
 }
 

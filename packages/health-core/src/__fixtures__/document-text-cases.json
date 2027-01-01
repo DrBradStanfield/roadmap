@@ -1,0 +1,342 @@
+{
+ "reference": "packages/health-core/src/document-inline.ts",
+ "inline": [
+  {
+   "text": "",
+   "runs": []
+  },
+  {
+   "text": "Plain words.",
+   "runs": [
+    {
+     "text": "Plain words."
+    }
+   ]
+  },
+  {
+   "text": "**Patient:** Sample Person\n**Date:** 2026-01-15",
+   "runs": [
+    {
+     "text": "Patient:",
+     "bold": true
+    },
+    {
+     "text": " Sample Person\n"
+    },
+    {
+     "text": "Date:",
+     "bold": true
+    },
+    {
+     "text": " 2026-01-15"
+    }
+   ]
+  },
+  {
+   "text": "See [the clinic](https://example.test/x) and **bold**",
+   "runs": [
+    {
+     "text": "See the clinic and "
+    },
+    {
+     "text": "bold",
+     "bold": true
+    }
+   ]
+  },
+  {
+   "text": "*slanted* and _slanted_",
+   "runs": [
+    {
+     "text": "slanted",
+     "italic": true
+    },
+    {
+     "text": " and "
+    },
+    {
+     "text": "slanted",
+     "italic": true
+    }
+   ]
+  },
+  {
+   "text": "__bold__ then ***both***",
+   "runs": [
+    {
+     "text": "bold",
+     "bold": true
+    },
+    {
+     "text": " then "
+    },
+    {
+     "text": "both",
+     "bold": true,
+     "italic": true
+    }
+   ]
+  },
+  {
+   "text": "**bold with *slanted* inside**",
+   "runs": [
+    {
+     "text": "bold with ",
+     "bold": true
+    },
+    {
+     "text": "slanted",
+     "bold": true,
+     "italic": true
+    },
+    {
+     "text": " inside",
+     "bold": true
+    }
+   ]
+  },
+  {
+   "text": "*slanted with **bold** inside*",
+   "runs": [
+    {
+     "text": "slanted with ",
+     "italic": true
+    },
+    {
+     "text": "bold",
+     "italic": true,
+     "bold": true
+    },
+    {
+     "text": " inside",
+     "italic": true
+    }
+   ]
+  },
+  {
+   "text": "Take `one_tablet` daily",
+   "runs": [
+    {
+     "text": "Take "
+    },
+    {
+     "text": "one_tablet",
+     "code": true
+    },
+    {
+     "text": " daily"
+    }
+   ]
+  },
+  {
+   "text": "~~crossed out~~ kept",
+   "runs": [
+    {
+     "text": "crossed out",
+     "strike": true
+    },
+    {
+     "text": " kept"
+    }
+   ]
+  },
+  {
+   "text": "2 * 3 * 4",
+   "runs": [
+    {
+     "text": "2 * 3 * 4"
+    }
+   ]
+  },
+  {
+   "text": "snake_case_name and a_b",
+   "runs": [
+    {
+     "text": "snake_case_name and a_b"
+    }
+   ]
+  },
+  {
+   "text": "5 < 6 and <3.0",
+   "runs": [
+    {
+     "text": "5 < 6 and <3.0"
+    }
+   ]
+  },
+  {
+   "text": "**not closed",
+   "runs": [
+    {
+     "text": "**not closed"
+    }
+   ]
+  },
+  {
+   "text": "a ** b ** c",
+   "runs": [
+    {
+     "text": "a ** b ** c"
+    }
+   ]
+  },
+  {
+   "text": "\\*not slanted\\*",
+   "runs": [
+    {
+     "text": "*not slanted*"
+    }
+   ]
+  },
+  {
+   "text": "**[bold link](https://example.test)**",
+   "runs": [
+    {
+     "text": "bold link",
+     "bold": true
+    }
+   ]
+  },
+  {
+   "text": "[no address]",
+   "runs": [
+    {
+     "text": "[no address]"
+    }
+   ]
+  },
+  {
+   "text": "Result: 2.4 mmol/L (range 0-3)",
+   "runs": [
+    {
+     "text": "Result: 2.4 mmol/L (range 0-3)"
+    }
+   ]
+  },
+  {
+   "text": "**A** and **B**",
+   "runs": [
+    {
+     "text": "A",
+     "bold": true
+    },
+    {
+     "text": " and "
+    },
+    {
+     "text": "B",
+     "bold": true
+    }
+   ]
+  },
+  {
+   "text": "100%* of target",
+   "runs": [
+    {
+     "text": "100%* of target"
+    }
+   ]
+  }
+ ],
+ "stacked": [
+  {
+   "rows": [],
+   "stacked": []
+  },
+  {
+   "rows": [
+    [
+     "Test",
+     "Result"
+    ]
+   ],
+   "stacked": []
+  },
+  {
+   "rows": [
+    [
+     "Test",
+     "Result",
+     "Range"
+    ],
+    [
+     "LDL cholesterol",
+     "2.4 mmol/L",
+     "<3.0"
+    ],
+    [
+     "HDL",
+     "1.3"
+    ]
+   ],
+   "stacked": [
+    {
+     "name": "LDL cholesterol",
+     "rest": "Result 2.4 mmol/L · Range <3.0"
+    },
+    {
+     "name": "HDL",
+     "rest": "Result 1.3"
+    }
+   ]
+  },
+  {
+   "rows": [
+    [
+     "",
+     "Now"
+    ],
+    [
+     "Weight",
+     "80 kg",
+     "extra"
+    ]
+   ],
+   "stacked": [
+    {
+     "name": "Weight",
+     "rest": "Now 80 kg · extra"
+    }
+   ]
+  },
+  {
+   "rows": [
+    [
+     "Name",
+     ""
+    ],
+    [
+     "A",
+     "b"
+    ]
+   ],
+   "stacked": [
+    {
+     "name": "A",
+     "rest": "b"
+    }
+   ]
+  },
+  {
+   "rows": [
+    [
+     "One"
+    ],
+    [
+     "a"
+    ],
+    []
+   ],
+   "stacked": [
+    {
+     "name": "a",
+     "rest": ""
+    },
+    {
+     "name": "",
+     "rest": ""
+    }
+   ]
+  }
+ ]
+}

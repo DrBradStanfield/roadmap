@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.bridge.BloodTestFound
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.entry.EntryEffect
 import com.drstanfield.healthroadmap.entry.Verdict
@@ -19,7 +20,11 @@ import com.drstanfield.healthroadmap.record.erasures
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.record.problem
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 typealias ValueJudge = suspend (sheet: ValueSheet, editing: Boolean) -> Verdict?
 
@@ -30,6 +35,11 @@ class ValuesModel(private val store: RecordStore, private val judge: ValueJudge 
         private set
 
     init {
+        viewModelScope.launch {
+            store.state.map { store.open }.distinctUntilChanged().collect { record ->
+                if (record != null && state is Values.Moving) send(MoveAction.Refresh(record))
+            }
+        }
         viewModelScope.launch { store.erasures.collect { send(ValuesEvent.Erased) } }
     }
 
@@ -47,6 +57,15 @@ class ValuesModel(private val store: RecordStore, private val judge: ValueJudge 
     }
 
     private suspend fun carryOut(effect: ValuesEffect): ValuesEvent = when (effect) {
+        is ValuesEffect.Preview -> {
+            val record = store.open
+            val answer = withContext(Dispatchers.Default) { record?.let { store.preview(it, effect.panel.from, effect.panel.to) } }
+            MoveAction.Preview(effect.reading, answer)
+        }
+        is ValuesEffect.Move -> effect.sheet.run {
+            val result = store.moveTest(source.seen, answer as MoveTestAnswer.Preview, (flow as MoveFlow.Open).panel.answers)
+            MoveAction.Finished(revision, result)
+        }
         is ValuesEffect.Search -> effect.search.run { ValuesEvent.Found(turn.revision, store.open?.let { store.values.search(text, it.health.screen.myData) }) }
         is ValuesEffect.SwitchUnits -> ValuesEvent.Landed(store.switchUnits(effect.shown, effect.to))
         is ValuesEffect.Remove -> ValuesEvent.Landed(store.remove(effect.removal).problem)

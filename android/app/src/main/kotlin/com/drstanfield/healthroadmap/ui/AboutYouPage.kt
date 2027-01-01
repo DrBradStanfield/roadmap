@@ -20,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.Export
+import com.drstanfield.healthroadmap.RecordExport
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.MyDataProfile
 import com.drstanfield.healthroadmap.entry.EntryEvent
@@ -36,7 +38,7 @@ import com.drstanfield.healthroadmap.values.SYSTEMS
 import java.time.Instant
 
 @Composable
-fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, delete: () -> Unit) {
+internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, export: RecordExport, delete: () -> Unit, reminders: @Composable () -> Unit) {
     val data = health.screen.myData
     val profile = data.profile
     val state = model.state
@@ -67,11 +69,17 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, del
             }
         }
         Problem((state as? AboutYou.Showing)?.words)
+        SyncButton(ready)
+        ExportRow(export, ready)
         DeleteRow(words, ready, delete)
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
-            Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
-            Quiet(words.phoneWords.placeDetail)
+            val sync = LocalSync.current
+            if (sync == null || sync.status.status == "onPhone") {
+                Text(words.phoneWords.place, style = MaterialTheme.typography.bodyLarge)
+                Quiet(words.phoneWords.placeDetail)
+            } else Quiet(sync.words.getValue("kept"))
         }
+        reminders()
     }
     if (state is AboutYou.Height) HeightDialog(state.question, profile, words, model::send)
 }
@@ -93,4 +101,17 @@ private fun HeightDialog(question: Question, profile: MyDataProfile, words: Ques
             }
         },
     )
+}
+
+@Composable
+internal fun ExportRow(export: RecordExport, ready: Boolean) {
+    val words = pageWords()
+    val enabled = ready && (export.state == Export.Idle || export.state == Export.Failed)
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        if (export.state == Export.Failed) Quiet(words.exportFailed)
+        TextButton({ export.start(words.fileName) }, enabled = enabled) {
+            Text(if (export.state == Export.Failed) words.retry else words.exportTitle, style = MaterialTheme.typography.bodyLarge)
+        }
+        Quiet(words.warning.replace("{file}", words.fileName))
+    }
 }

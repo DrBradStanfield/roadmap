@@ -122,7 +122,7 @@ extension RecordStore {
     /// If the screen cannot draw the record, the last good one stays.
     @discardableResult
     func showCloud(_ view: HealthEngine.CloudView) -> Task<Void, Never> {
-        chain { await self.draw(view) }
+        chain(.serving) { await self.draw(view) }
     }
 
     /// Once `stillShown` is false, land the erase only on that session's record.

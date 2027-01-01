@@ -44,7 +44,9 @@ function firstDue(suggestions: RecordPlan['suggestions'], sections: FormSection[
     if (id && dueAt <= today) due.push({ id, date: dueAt });
   }
   const visible = due.filter(d => shown.has(d.id)).sort((a, b) => cmpStr(a.date, b.date));
-  const id = visible[0]?.id;
+  const [first] = visible;
+  if (!first) return undefined;
+  const { id } = first;
   const name = SCREENING_RULES.find(r => r.id === id)?.reminder?.label;
   return name ? { id, text: `${name} is due${visible.length > 1 ? ` and ${visible.length - 1} more` : ''}` } : undefined;
 }

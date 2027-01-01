@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
@@ -19,14 +22,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
 import com.drstanfield.healthroadmap.health.Removal
@@ -38,14 +45,16 @@ import kotlinx.coroutines.launch
 /** What swiping a row left, or TalkBack's own action for it, asks for. */
 class Remove(val removal: Removal, val ask: () -> Unit)
 
+class MoveDate(val title: String, val open: () -> Unit)
+
 /** A row the record keeps as a mistake is struck through. A value that does not count is quiet. `correct` is null where a tap does nothing. */
 @Composable
-fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Unit)?, remove: Remove? = null) {
+fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Unit)?, remove: Remove? = null, move: MoveDate? = null, modifier: Modifier = Modifier) {
     val date = LocalDates.current.day(row.day)
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val counts = history.counts(row)
     val small = MaterialTheme.typography.labelSmall
-    val line = (if (correct == null) Modifier else Modifier.clickable(onClick = correct))
+    val line = (if (correct == null) modifier else modifier.clickable(onClick = correct))
         .fillMaxWidth()
         .semantics(mergeDescendants = true) {
             remove?.let { customActions = listOf(CustomAccessibilityAction("${it.removal.words.action}, $date") { it.ask(); true }) }
@@ -53,7 +62,17 @@ fun HistoryRow(row: MetricHistoryRow, history: MetricHistory, correct: (() -> Un
         .padding(horizontal = 16.dp, vertical = 13.dp)
     val day = @Composable { room: Modifier ->
         Column(room) {
-            Text(date, style = MaterialTheme.typography.bodyLarge)
+            if (move == null) Text(date, style = MaterialTheme.typography.bodyLarge)
+            else Box(
+                Modifier.clickable(role = Role.Button, onClick = move.open).heightIn(min = 48.dp)
+                    .semantics { contentDescription = "${move.title}, $date" },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(date, Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+                    Icon(painterResource(R.drawable.calendar), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
             when {
                 row.struck -> Text(ValueWords.MISTAKE, style = small, color = quiet)
                 !counts -> Text(ValueWords.NOT_USED, style = small, color = tone("attention"))

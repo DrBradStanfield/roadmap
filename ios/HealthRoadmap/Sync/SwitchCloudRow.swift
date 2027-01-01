@@ -79,6 +79,9 @@ struct SwitchCloudRow: View {
 
 extension WebAuthenticationSession {
     var signIn: OAuthClient.Authenticate {
-        { url, scheme in try await authenticate(using: url, callbackURLScheme: scheme) }
+        { url, scheme in
+            // iOS first asks whether the app may use the cloud's site to sign in.
+            try await SwitcherCover.shared.expectingPrompt { try await authenticate(using: url, callbackURLScheme: scheme) }
+        }
     }
 }

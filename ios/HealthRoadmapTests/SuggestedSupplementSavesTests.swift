@@ -78,6 +78,37 @@ final class SuggestedSupplementSavesTests: XCTestCase {
         XCTAssertEqual(store.myData?.supplements.active, [])
     }
 
+    private func tick(_ row: SupplementListRow, _ store: RecordStore) -> @MainActor () async -> FormEdit? {
+        { store.myData.flatMap { Section.edit(row, ticked: true, supplements: $0.supplements) } }
+    }
+
+    func testASupplementAddedByTypingItsNameComesBackWithItsDose_US80_AC31() async throws {
+        let (store, magnesium, _) = try await taking()
+        await make([untick(magnesium, store)], store)
+        await XCTAssertSaved(await store.apply(.form(.supplement(key: "custom_magnesium", name: " MAGNESIUM ", dose: 350, unit: "mg", stopped: false))))
+        await make([untick(try row("magnesium", store), store)], store)
+        XCTAssertEqual(try row("magnesium", store).stoppedKey, "custom_magnesium", "the one stopped last")
+        // Two ticks of one drawing: the second finds the row ticked.
+        let drawn = try row("magnesium", store), saves = store.ownSaves
+        await make([tick(drawn, store), tick(drawn, store)], store)
+        XCTAssertEqual(store.ownSaves, saves + 1)
+        XCTAssertTrue(try row("magnesium", store).ticked)
+        let back = try XCTUnwrap(store.myData?.supplements.active.first { $0.key == "custom_magnesium" })
+        XCTAssertEqual([back.name, back.dose.map { "\($0)" }, back.unit], [" MAGNESIUM ", "350.0", "mg"])
+        XCTAssertEqual(store.myData?.supplements.stopped.map(\.key), ["magnesium"], "the older one stays stopped")
+    }
+
+    func testATickOnARowTakenSinceItWasDrawnSavesNothing_US80_AC31() async throws {
+        let (store, _, _) = try await taking()
+        let drawn = try row("taurine", store)
+        XCTAssertFalse(drawn.ticked)
+        await XCTAssertSaved(await store.apply(.form(.supplement(key: "taurine", name: "Taurine", dose: 2, unit: "g", stopped: false))))
+        let saves = store.ownSaves
+        await make([tick(drawn, store)], store)
+        XCTAssertEqual(store.ownSaves, saves)
+        XCTAssertEqual(store.myData?.supplements.active.first { $0.key == "taurine" }?.dose, 2)
+    }
+
     func testAnAddOfferCountsOnlyForTheWordsTyped_US06_AC40_US73_AC29() {
         let answer = SearchAnswer<String, [String]>(query: "vit", rows: [])
         XCTAssertTrue(answer.fits("vit"))

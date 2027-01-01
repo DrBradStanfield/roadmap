@@ -28,12 +28,16 @@ struct EngineReleaseFixture {
     /// The bundled engine re-stamped as `version`; `broken` makes the plan door throw;
     /// `throwsOnRealRecords` makes the plan door throw, and the screen door's plan fail, for every device but the self-test's, so it
     /// passes its self-test and fails on the user's record.
-    func bundle(version: Int, broken: Bool = false, throwsOnRealRecords: Bool = false) -> Data {
+    /// `screenOnRealRecords` is the whole body of the screen door for every device but the self-test's.
+    func bundle(version: Int, broken: Bool = false, throwsOnRealRecords: Bool = false, screenOnRealRecords: String? = nil) -> Data {
         var source = bundled.source + "\nHealthEngine = Object.assign({}, HealthEngine, { engineVersion: \(version) });\n"
         if broken { source += "HealthEngine.planJson = function () { throw new Error('broken on purpose'); };\n" }
         if throwsOnRealRecords {
             source += "const selfTestPlan = HealthEngine.planJson; HealthEngine.planJson = function (r, n, d) { if (d !== 'self-test') throw new Error('broken on real records'); return selfTestPlan(r, n, d); };\n"
             source += "const selfTestScreen = HealthEngine.screenJson; HealthEngine.screenJson = function (r, n, d, u) { const s = JSON.parse(selfTestScreen(r, n, d, u).value); if (d !== 'self-test') s.plan = { error: 'Error: broken on real records', planError: false }; return { ok: true, value: JSON.stringify(s) }; };\n"
+        }
+        if let screenOnRealRecords {
+            source += "const goodScreen = HealthEngine.screenJson; HealthEngine.screenJson = function (r, n, d, ...rest) { if (d !== 'self-test') { \(screenOnRealRecords) } return goodScreen(r, n, d, ...rest); };\n"
         }
         return Data(source.utf8)
     }
@@ -58,9 +62,9 @@ struct EngineReleaseFixture {
     }
 
     /// A whole staged release.
-    func staged(daysAfterBundled days: Int, broken: Bool = false, throwsOnRealRecords: Bool = false) -> EngineFolder.Staged {
+    func staged(daysAfterBundled days: Int, broken: Bool = false, throwsOnRealRecords: Bool = false, screenOnRealRecords: String? = nil) -> EngineFolder.Staged {
         let (version, date) = version(daysAfterBundled: days)
-        let bundle = bundle(version: version, broken: broken, throwsOnRealRecords: throwsOnRealRecords)
+        let bundle = bundle(version: version, broken: broken, throwsOnRealRecords: throwsOnRealRecords, screenOnRealRecords: screenOnRealRecords)
         let manifest = manifest(version: version, issued: date, bundle: bundle)
         return EngineFolder.Staged(version: version, bundle: bundle, manifest: manifest, signature: signatureFile(manifest))
     }

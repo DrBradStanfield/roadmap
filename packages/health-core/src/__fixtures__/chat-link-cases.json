@@ -1,4 +1,6 @@
 [
+  {"name": "two balanced pairs", "text": "([Source](https://example.org/a(b)c(d))).", "ios": ["https://example.org/a(b)c(d)"], "web": ["https://example.org/a(b"], "shown": "(Source)."},
+  {"name": "a DOI with parentheses", "text": "([Source](https://doi.org/10.1016/S0140-6736(18)31992-5)).", "ios": ["https://doi.org/10.1016/S0140-6736(18)31992-5"], "web": ["https://doi.org/10.1016/S0140-6736(18"], "shown": "(Source)."},
   {"name": "a citation", "text": "It fell ([Smith 2024](https://doi.org/10.1016/S0140-6736)).", "ios": ["https://doi.org/10.1016/S0140-6736"], "web": ["https://doi.org/10.1016/S0140-6736"]},
   {"name": "https in any case", "text": "[A](HTTPS://example.org/a)", "ios": ["HTTPS://example.org/a"], "web": ["HTTPS://example.org/a"]},
   {"name": "the capsules' store", "text": "[Sleep](https://microvitamin.com/products/sleep)", "ios": ["https://microvitamin.com/products/sleep"], "web": ["https://microvitamin.com/products/sleep"]},

@@ -60,6 +60,8 @@ const WRITERS: Array<[string, (s: RoadmapStore, ids: Ids, erase: string) => unkn
   ['saveSupplement', (s, _ids, erase) => s.saveSupplement('vitamin_d', 'Vitamin D', 1000, 'IU', 'active', undefined, erase), false, (f) => f.supplements.filter((x) => x.supplementKey === 'vitamin_d')],
   ['saveScreening', (s, _ids, erase) => s.saveScreening('colorectal_method', 'colonoscopy_10yr', erase), false, (f) => f.screenings],
   ['addLabValue', (s, _ids, erase) => s.addLabValue({ metricName: 'ferritin', unit: 'ng/mL', value: 80, day: '2026-09-03' }, erase), null, (f) => f.labValues.filter((v) => v.metricName === 'ferritin')],
+  ['removeValues', (s, ids, erase) => s.removeValues([ids.ldlId], erase), 'record-changed', (f) => [...f.measurements, ...f.labValues].filter((v) => v.status === 'entered-in-error')],
+  ['setInbox', (s, _ids, erase) => s.setInbox(true, erase), false, (f) => f.profile.inbox ?? null],
   ['markReportEmailCaptured', (s, _ids, erase) => s.markReportEmailCaptured(erase), false, (f) => f.profile.reportEmailCaptured ?? null],
   ['setReminderRows', (s, _ids, erase) => s.setReminderRows([{ status: 'active', token: 'test-token-good', email: 'person@example.test', provider: 'dropbox' }], erase), false, (f) => f.reminderOptIn ?? null],
 ];
