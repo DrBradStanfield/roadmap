@@ -112,9 +112,7 @@ internal class Inbox(
     @Synchronized fun claim(owner: Any) = !stopping.isLocked && review == null && uploads.tryLock(owner)
     fun release(owner: Any) = uploads.unlock(owner)
 
-    suspend fun <T> save(write: suspend () -> T) = commands.withLock {
-        stopping.withLock { write() }
-    }
+    suspend fun <T> save(write: suspend () -> T) = stopping.withLock { write() }
 
     @Synchronized fun run(kind: String): Job {
         if (kind == "auto" && occupied) return Job().apply { complete() }

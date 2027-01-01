@@ -406,7 +406,8 @@ class DropboxStoreTest {
         val show = inbox.run("show")
         try {
             phone.store.firstRunUnderWay()
-            assertFalse(save.isCompleted)
+            assertTrue(withTimeout(30_000) { save.await() }.first is SaveResult.Refused)
+            assertFalse(check.isCompleted)
             entry.open()
             assertTrue(entry.door != Door.Outside)
             assertFalse(show.isCompleted)
@@ -416,7 +417,6 @@ class DropboxStoreTest {
             resume.complete(Unit)
         }
         withTimeout(30_000) { check.join(); show.join() }
-        assertTrue(save.await().first is SaveResult.Refused)
         val page = checkNotNull(inbox.review)
         page.ready()
         inbox.finish(page, Inbox.Ending.closed)

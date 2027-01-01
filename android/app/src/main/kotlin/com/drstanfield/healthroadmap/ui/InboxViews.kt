@@ -55,8 +55,9 @@ internal fun InboxSheets(entry: UploadEntry, quiet: Boolean, settings: Boolean) 
     val inbox = entry.inbox ?: return
     val view = inbox.view
     val review = inbox.review
-    val clear = quiet && entry.door == Door.Outside && LocalWindowInfo.current.isWindowFocused && !WindowInsets.isImeVisible
-    val still = clear && review == null
+    val clear = quiet && entry.door == Door.Outside && !WindowInsets.isImeVisible
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val still = clear && focused && review == null
     val answering = inbox.question is InboxQuestion.Answering
     val consent = view?.consent?.takeIf { view.ask && view.settings.checked != settings }
     LaunchedEffect(still, view, inbox.busy, consent, answering) {
@@ -66,7 +67,8 @@ internal fun InboxSheets(entry: UploadEntry, quiet: Boolean, settings: Boolean) 
     }
     if (review != null) key(review) {
         when (review.presentation) {
-            ReviewPresentation.Prepared -> LaunchedEffect(review) {
+            ReviewPresentation.Prepared -> LaunchedEffect(review, clear, focused) {
+                if (clear && !settings && !focused) return@LaunchedEffect
                 review.present(clear && !settings)
                 if (review.presentation == ReviewPresentation.Closed) inbox.finish(review, Inbox.Ending.closed)
             }
