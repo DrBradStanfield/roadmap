@@ -90,8 +90,10 @@ export function stampInstant(iso: unknown): number {
   if (!m) return NaN;
   const [day, time, fraction, zone] = [m[1], m[2] ?? m[5], m[3] ?? m[6], m[4] ?? m[7]];
   // Engines differ on what they roll over. V8 reads February 30 as March 2.
-  const [y, mo, d] = day.split('-').map(Number);
+  if (!day) throw new Error('Timestamp needs a day');
+  const y = Number(day.slice(0, 4)), mo = Number(day.slice(5, 7)), d = Number(day.slice(8));
   const [h, mi, s = 0] = (time ?? '00:00').split(':').map(Number);
+  if (h === undefined || mi === undefined) throw new Error('Time needs hours and minutes');
   const utc = new Date(Date.UTC(y, mo - 1, d));
   if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== mo - 1 || utc.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) return NaN;
   if (time === undefined) return Date.parse(day);

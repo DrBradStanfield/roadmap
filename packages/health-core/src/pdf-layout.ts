@@ -11,7 +11,7 @@ export interface PdfFragment {
 
 // On the upright page y grows downward. `at` counts fragments with text in stream order.
 interface Placed { text: string; x: number; y: number; width: number; height: number; at: number }
-interface Line { base: number; h: number; items: Placed[] }
+interface Line { base: number; h: number; items: [Placed, ...Placed[]] }
 
 const COLUMN_GAP_EM = 1.0;
 const MAX_LEAN_DEG = 0.3;
@@ -31,17 +31,19 @@ export function isCleanPage(fragments: PdfFragment[]): boolean {
 export function layoutPdfPage(fragments: PdfFragment[]): string | null {
   if (!isCleanPage(fragments)) return null;
   const texts = fragments.filter(hasText).map((f) => ({ ...f, text: f.text.replace(/\s+/g, ' ').trim() }));
-  if (!texts.length) return '';
+  const [first] = texts;
+  if (!first) return '';
   const heights = texts.map((f) => f.height).sort((a, b) => a - b);
   const em = heights[Math.floor(heights.length / 2)];
-  const lines = toLines(upright(texts), em);
-  const inStreamOrder = (l: Line) => l.items.every((f, k) => k === 0 || f.at === l.items[k - 1].at + 1);
+  if (em === undefined) throw new Error('Expected a median text height');
+  const lines = toLines(upright(texts, first.angle), em);
+  const inStreamOrder = (l: Line) => l.items.every((f, k) => f.at === l.items[0].at + k);
   if (!lines.every(inStreamOrder)) return null;
   return lines.sort((a, b) => a.items[0].at - b.items[0].at).map((l) => renderLine(l, em)).join('\n');
 }
 
-function upright(fragments: PdfFragment[]): Placed[] {
-  const turn = (-snap(fragments[0].angle) * Math.PI) / 180;
+function upright(fragments: PdfFragment[], angle: number): Placed[] {
+  const turn = (-snap(angle) * Math.PI) / 180;
   return fragments.map(({ text, x, y, width, height }, at) => ({
     text, width, height, at,
     x: x * Math.cos(turn) - y * Math.sin(turn),
@@ -63,5 +65,11 @@ function toLines(placed: Placed[], em: number): Line[] {
 }
 
 function renderLine(line: Line, em: number): string {
-  return line.items.map((f, k) => (k === 0 ? '' : f.x - (line.items[k - 1].x + line.items[k - 1].width) > COLUMN_GAP_EM * em ? '\t' : ' ') + f.text).join('');
+  let previous = line.items[0];
+  let text = previous.text;
+  for (const item of line.items.slice(1)) {
+    text += (item.x - (previous.x + previous.width) > COLUMN_GAP_EM * em ? '\t' : ' ') + item.text;
+    previous = item;
+  }
+  return text;
 }

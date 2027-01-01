@@ -21,7 +21,9 @@ function extensionIn(name: string): string | null {
 }
 
 function bareType(type: string | null): string {
-  return (type ?? '').split(';')[0].trim().toLowerCase();
+  const text = type ?? '';
+  const end = text.indexOf(';');
+  return (end < 0 ? text : text.slice(0, end)).trim().toLowerCase();
 }
 
 // Pass the cloud's servedType when available. Dropbox and GitHub serve untyped bytes as application/octet-stream.
