@@ -5,6 +5,8 @@
  * does not know, and that value's field stamp, when it loads, edits and
  * merges a record a newer device wrote. If one fails, the change that adds
  * that value must wait for an iPhone engine release.
+ * This engine knows the co-test and the self-collected HPV test, so 'stopped' is the method it does not know.
+ * Limit: adding an earlier test on an engine that does not know the stored method replaces it (`recordScreeningTest`).
  *
  * What is proven: the stored file keeps the value and its stamp through
  * migrateFile, health-core's own writes and mergeFiles. The edits in case 2
