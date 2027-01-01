@@ -76,7 +76,7 @@ describe('US-83 AC4: the words of a document', () => {
     const pieces = ['a', ' ', '\n', '*', '**', '***', '_', '__', '___', '~~', '~', '\\*', '\\', '`', '[', ']', '](x)', '[]()', '(', '9', '!', 'é'];
     const pick = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return pieces[seed % pieces.length];
+      return pieces[(seed >>> 16) % pieces.length];
     };
     for (const text of INLINE) expect(inlineRuns(text)).toEqual(referenceRuns(text));
     for (let i = 0; i < 2000; i++) {
