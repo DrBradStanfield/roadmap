@@ -38,21 +38,25 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.chat.ChatTable
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.ValueWords
+import com.drstanfield.healthroadmap.record.CloudErase
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseEvent
 import com.drstanfield.healthroadmap.record.EraseOutcome
+import kotlinx.serialization.json.Json
 
 class EraseControls(val state: Erase, val words: QuestionWords, val send: (EraseEvent) -> Unit)
 
 @Composable
 fun DeletePage(erase: EraseControls, back: () -> Unit) {
     val words = erase.words.eraseWords
+    val sync = LocalSync.current
+    val detail = if (sync == null || sync.status.status == "onPhone") words.detail else sync.words.getValue("deleteCloud")
     val erasing = erase.state == Erase.Erasing
     var asking by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         PageBar(words.title, back, ready = !erasing)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
-            Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) { Text(words.detail, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge) }
+            Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) { Text(detail, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge) }
             RedRow(words.confirm, !erasing, { asking = true }) {
                 if (erasing) {
                     val loading = stringResource(R.string.loading)
@@ -96,7 +100,7 @@ fun EraseOver(erase: EraseControls) {
     when (val state = erase.state) {
         Erase.Idle -> Unit
         Erase.Erasing -> BackHandler {}
-        is Erase.ConfirmingLocal -> SureDialog(erase.words.eraseWords.damaged, erase.words, close) { erase.send(EraseEvent.Confirmed) }
+        is Erase.ConfirmingLocal -> SureDialog(LocalSync.current?.words?.getValue("damagedCloud") ?: erase.words.eraseWords.damaged, erase.words, close) { erase.send(EraseEvent.Confirmed) }
         is Erase.Finished -> AlertDialog(
             onDismissRequest = close,
             confirmButton = { TextButton(close) { Text(ValueWords.OK) } },
@@ -123,6 +127,13 @@ private fun pendingWords(): String {
 
 @Composable
 internal fun QuestionWords.Erase.of(outcome: EraseOutcome): String = when (outcome) {
+    is CloudErase -> {
+        val assets = LocalContext.current.assets
+        val table = LocalSync.current?.words ?: remember {
+            Json.decodeFromString<Map<String, String>>(assets.open("sync-page.json").bufferedReader().use { it.readText() })
+        }
+        outcome.words { table.getValue(it) }
+    }
     EraseOutcome.Deleted -> deleted
     EraseOutcome.ChatPending -> "$deleted ${pendingWords()}"
     EraseOutcome.BothPending -> "$notConfirmed ${pendingWords()}"

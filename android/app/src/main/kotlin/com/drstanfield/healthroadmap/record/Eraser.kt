@@ -28,23 +28,21 @@ sealed interface Erase {
     data class Finished(val outcome: EraseOutcome) : Erase
 }
 
-enum class EraseOutcome {
-    /** Replaced, and synced to the disk. */
-    Deleted,
-
-    ChatPending,
-
-    /** Replaced, but a power cut may still bring back the old record. */
-    BothPending,
-    NotConfirmed,
-    NotRead,
-    NotSaved,
+sealed interface EraseOutcome {
+    data object Deleted : EraseOutcome
+    data object ChatPending : EraseOutcome
+    data object BothPending : EraseOutcome
+    data object NotConfirmed : EraseOutcome
+    data object NotRead : EraseOutcome
+    data object NotSaved : EraseOutcome
 }
 
-internal val Erase.recordDeleted get() = this is Erase.Finished && (outcome == EraseOutcome.Deleted || outcome == EraseOutcome.ChatPending)
+internal val Erase.recordDeleted get() = this is Erase.Finished && (outcome == EraseOutcome.Deleted ||
+    outcome == EraseOutcome.ChatPending || outcome is CloudErase.Landed)
 
 sealed interface EraseEvent {
     data object Asked : EraseEvent
+    data object Interrupted : EraseEvent
 
     /** The file that `Erasing` found and left as it was. */
     class FoundDamaged(val bytes: ByteArray) : Unprinted(), EraseEvent
@@ -61,7 +59,11 @@ sealed interface EraseEvent {
 class RunErase(val damaged: ByteArray?) : Unprinted()
 
 fun transition(state: Erase, event: EraseEvent): Pair<Erase, RunErase?> = when (state) {
-    Erase.Idle -> if (event == EraseEvent.Asked) Erase.Erasing to RunErase(null) else state to null
+    Erase.Idle -> when (event) {
+        EraseEvent.Asked -> Erase.Erasing to RunErase(null)
+        EraseEvent.Interrupted -> Erase.Finished(CloudErase.Unknown) to null
+        else -> state to null
+    }
     Erase.Erasing -> when (event) {
         is EraseEvent.FoundDamaged -> Erase.ConfirmingLocal(event.bytes) to null
         is EraseEvent.Ended -> Erase.Finished(event.outcome) to null
@@ -79,6 +81,9 @@ fun transition(state: Erase, event: EraseEvent): Pair<Erase, RunErase?> = when (
 class Eraser(private val erase: suspend (RunErase) -> EraseEvent) {
     private val starts = MutableStateFlow(0L)
     internal val generation = starts.asStateFlow()
+
+    @Synchronized
+    internal fun invalidateChats() { starts.value++ }
 
     @Synchronized
     internal fun accepts(at: Long) = starts.value == at && held.value != Erase.Erasing
@@ -100,9 +105,7 @@ internal val RecordStore.changedErase
     get() = state.mapNotNull { (it as? StoreState.Open)?.record?.health?.erase }.distinctUntilChanged().drop(1)
 
 internal val Eraser.replacements
-    get() = state.filter { it is Erase.Finished && it.outcome in setOf(
-        EraseOutcome.Deleted, EraseOutcome.NotConfirmed, EraseOutcome.ChatPending, EraseOutcome.BothPending,
-    ) }
+    get() = state.filter { it.recordDeleted || it is Erase.Finished && it.outcome in setOf(EraseOutcome.NotConfirmed, EraseOutcome.BothPending) }
 
 /**
  * Each time what was opened or typed over the record must go: it was erased, here or from elsewhere.

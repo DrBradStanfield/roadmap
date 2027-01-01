@@ -48,6 +48,7 @@
         const [name, ...args] = kotlin.take(id);
         const door = globalThis.HealthEngine[name];
         if (door === undefined) return kotlin.answer(id, 'missing', name);
+        if (name === 'cloudErase' && args[2] === true) args[2] = native('keepChat');
         const result = door(...args.map(toEngine));
         if (typeof result?.then !== 'function') return answer(id, result);
         result.then((value) => answer(id, value), (error) => threw(id, error));

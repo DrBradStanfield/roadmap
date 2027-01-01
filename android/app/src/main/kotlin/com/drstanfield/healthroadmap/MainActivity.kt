@@ -48,6 +48,7 @@ import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
 import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.TourControls
+import com.drstanfield.healthroadmap.ui.SyncHost
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.ui.reminderSwitch
@@ -152,9 +153,11 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         }
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
-    if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
-        ChatTabs(model.chat, model.consent, kept, health)
-    } else health(kept)
+    SyncHost(model, firstRun.state) {
+        if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
+            ChatTabs(model.chat, model.consent, kept, health)
+        } else health(kept)
+    }
 }
 
 internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)

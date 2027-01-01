@@ -27,6 +27,7 @@ sealed interface FirstRun {
 }
 
 sealed interface FirstRunEvent {
+    data object Connected : FirstRunEvent
     data object FoundNoRecord : FirstRunEvent
     data object NothingToAsk : FirstRunEvent
     data class Planned(val plan: OnboardingPlanAnswer, val record: OpenRecord, val draft: Draft) : FirstRunEvent
@@ -58,6 +59,7 @@ sealed interface FirstRunEffect {
 
 fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEffect?> = when (state) {
     FirstRun.Deciding, FirstRun.Starting -> when (event) {
+        FirstRunEvent.Connected -> FirstRun.Done to null
         FirstRunEvent.FoundNoRecord -> FirstRun.Welcome() to null
         FirstRunEvent.NothingToAsk -> FirstRun.Done to null
         FirstRunEvent.NotPlanned -> FirstRun.Failed to null
@@ -65,7 +67,11 @@ fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEf
         is FirstRunEvent.Planned -> ask(event.plan, Question(event.plan.first, event.record, event.draft))
         else -> state to null
     }
-    is FirstRun.Welcome -> if (event == FirstRunEvent.StartTapped) FirstRun.Starting to FirstRunEffect.Create else state to null
+    is FirstRun.Welcome -> when (event) {
+        FirstRunEvent.StartTapped -> FirstRun.Starting to FirstRunEffect.Create
+        FirstRunEvent.Connected -> FirstRun.Deciding to FirstRunEffect.Resume
+        else -> state to null
+    }
     is FirstRun.Asking -> state.on(event)
     FirstRun.Failed, FirstRun.Done -> if (event == FirstRunEvent.StartedOver) FirstRun.Deciding to FirstRunEffect.Resume else state to null
 }
