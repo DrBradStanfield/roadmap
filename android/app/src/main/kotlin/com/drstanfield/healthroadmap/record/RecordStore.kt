@@ -149,6 +149,21 @@ class RecordStore internal constructor(
 
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
 
+    internal suspend fun leaveRecovery(question: Disconnect.Question? = null): Disconnect = turn {
+        if (eraser.state.value != Erase.Idle || shown.value != StoreState.NoRecord) return@turn Disconnect.Failed
+        attempt {
+            when (val disk = file.read()) {
+                RecordResult.Absent -> cloud?.leaveRecovery(question)
+                RecordResult.DidNotLoad -> Disconnect.Protected(Closed(Why.DidNotLoad))
+                RecordResult.Damaged -> Disconnect.Protected(Closed(Why.Damaged))
+                is RecordResult.Record -> when (val result = draw(disk.text, emptyMap())) {
+                    is CannotOpen -> Disconnect.Protected(result.closed)
+                    else -> Disconnect.Failed
+                }
+            }
+        } ?: Disconnect.Failed
+    }
+
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect = turn {
         if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
         attempt { cloud?.disconnect(question) {

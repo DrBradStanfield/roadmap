@@ -294,15 +294,35 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     internal fun clearTour(): Boolean = drop(tour)
 
-    internal fun unlink(checked: CloudFiles.Checked, provider: String, account: String): Boolean = holding {
+    internal fun remember(provider: String): Boolean = holding {
         runCatching {
             disk.lock(lockFile()).use {
-                val unchanged = when (val mark = checked.pending) {
-                    Absent -> read(SyncFile.PENDING) == Absent
-                    is Record -> (read(SyncFile.PENDING) as? Record)?.text == mark.text
-                    else -> false
-                }
-                if ((read() as? Record)?.text != checked.text || !unchanged ||
+                if (put(SyncFile.HISTORY.file, provider) != Saved) return@runCatching false
+                if (read(SyncFile.FIRST_CONNECT) == Absent) return@runCatching true
+                disk.remove(SyncFile.FIRST_CONNECT.file)
+                synced() || synced()
+            }
+        }.getOrDefault(false)
+    }
+
+    internal fun unlink(checked: CloudFiles.Checked, provider: String, account: String) = unlink(provider, account) {
+        val unchanged = when (val mark = checked.pending) {
+            Absent -> read(SyncFile.PENDING) == Absent
+            is Record -> (read(SyncFile.PENDING) as? Record)?.text == mark.text
+            else -> false
+        }
+        unchanged && (read() as? Record)?.text == checked.text
+    }
+
+    internal fun unlinkRecovery(provider: String, account: String) = unlink(provider, account) {
+        read() == Absent && read(SyncFile.PENDING) == Absent && !checking() && !chatErasePending() &&
+            (read(SyncFile.FIRST_CONNECT) as? Record)?.text == provider
+    }
+
+    private fun unlink(provider: String, account: String, safe: () -> Boolean): Boolean = holding {
+        runCatching {
+            disk.lock(lockFile()).use {
+                if (!safe() ||
                     (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
                 ) return@runCatching false
                 disk.remove(SyncFile.PROVIDER.file)

@@ -16,8 +16,22 @@ class SyncSheetTest {
         val ask = Disconnect.Question(1, CloudStep.Leave("state", "confirm"))
         val question = SyncSheet.Question(ask)
         val working = SyncSheet.Disconnecting
+        // US-83 AC55
+        val leaving = SyncSheet.LeavingRecovery
+        val confirm = SyncSheet.RecoveryQuestion(ask)
+        val blocked = SyncSheet.RecoveryFailed(Disconnect.Failed)
         val refused = SyncSheet.Refused("refused")
         for ((before, event, after) in listOf(
+            Triple(SyncSheet.Connect, SyncEvent.Leave, leaving),
+            Triple(SyncSheet.ConnectFailed("failed"), SyncEvent.Leave, leaving),
+            Triple(leaving, SyncEvent.Close, leaving),
+            Triple(leaving, SyncEvent.Answer("dropbox", ask), confirm),
+            Triple(confirm, SyncEvent.Existing, SyncSheet.Connect),
+            Triple(confirm, SyncEvent.Confirm(ask), leaving),
+            Triple(confirm, SyncEvent.Opened, SyncSheet.Closed),
+            Triple(leaving, SyncEvent.Answer("dropbox", Disconnect.Failed), blocked),
+            Triple(blocked, SyncEvent.Leave, leaving),
+            Triple(leaving, SyncEvent.Answer("dropbox", Disconnect.NothingCopied), SyncSheet.Closed),
             Triple(SyncSheet.Page, SyncEvent.Leave, working),
             Triple(working, SyncEvent.Leave, working),
             Triple(working, SyncEvent.Close, working),
