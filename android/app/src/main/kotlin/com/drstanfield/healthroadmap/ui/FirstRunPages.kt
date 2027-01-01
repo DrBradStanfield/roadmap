@@ -20,7 +20,7 @@ import com.drstanfield.healthroadmap.onboarding.FirstRunEvent
 fun FirstRunPages(state: FirstRun, words: QuestionWords, send: (FirstRunEvent) -> Unit, units: suspend () -> String? = { null }) {
     SelectionFeedback((state as? FirstRun.Asking)?.question?.step)
     when (state) {
-        FirstRun.Deciding, FirstRun.Done -> Waiting()
+        FirstRun.Deciding, FirstRun.WaitingForIdle, FirstRun.Done -> Waiting()
         FirstRun.Failed -> Unavailable()
         is FirstRun.Welcome, FirstRun.Starting -> WelcomePage(state, words, units) { send(FirstRunEvent.StartTapped) }
         is FirstRun.Asking -> {

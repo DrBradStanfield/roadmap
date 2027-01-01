@@ -1,3 +1,4 @@
+import { letterBlocks } from './documents';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeName, uploadViewJson as phoneView } from './entry';
 import { UPLOAD_STEP } from './contract-upload-step';
@@ -189,7 +190,10 @@ describe('upload doors agree with health-core (shared upload PR 12, US-52 AC8c)'
         const view = uploadView(shown, RECORD, NOW, review, cloud);
         const plan = uploadSavePlan(shown, RECORD, NOW, review, cloud);
         expect(JSON.parse(uploadViewJson(JSON.stringify(s), RECORD_TEXT, NOW, cloud, DEV)), where).toEqual(JSON.parse(JSON.stringify({ ...view, engineError: REFUSAL_WORDS['engine-error'] })));
-        expect(JSON.parse(uploadSavePlanJson(JSON.stringify(s), RECORD_TEXT, NOW, cloud, DEV)), where).toEqual(JSON.parse(JSON.stringify(plan)));
+        const documents = plan.documents.map(({ fields, ...row }) => ({
+          ...row, fields: { ...fields, blocks: letterBlocks(fields.contentMd, fields.title) },
+        }));
+        expect(JSON.parse(uploadSavePlanJson(JSON.stringify(s), RECORD_TEXT, NOW, cloud, DEV)), where).toEqual(JSON.parse(JSON.stringify({ ...plan, documents })));
         expect(JSON.parse(uploadUsageJson(JSON.stringify(s))), where).toEqual(uploadUsageCounts(s));
         if (whole.type === 'hashed' && whole.known) seen.known++;
         if (whole.type === 'answered' && whole.legacy) seen.legacy++;

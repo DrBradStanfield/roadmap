@@ -61,7 +61,7 @@ internal class RecordPreview(context: Context, private val store: RecordStore, p
     private val copies = File(context.cacheDir, "originals")
     private val requests = mutableStateMapOf<PreviewKey, Request>()
 
-    internal class Request {
+    internal class Request(val folder: File) {
         var state by mutableStateOf<Original>(Original.Idle)
             private set
         val pages = LazyListState()
@@ -77,18 +77,24 @@ internal class RecordPreview(context: Context, private val store: RecordStore, p
         if (record?.key(key.document, store.eraser.generation.value) != key) close()
     }
 
+    private fun discard(request: Request) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable + Dispatchers.IO) { request.folder.deleteRecursively() }
+        }
+    }
+
     fun close() {
         requests.values.forEach {
             if (it.state is Original.Showing) store.previews.remove(it.hold)
+            if (it.state is Original.Showing || it.state == Original.Kept) discard(it)
             it.send(Original.Idle)
         }
-        if (requests.isNotEmpty()) copies.deleteRecursively()
         requests.clear()
     }
 
     fun load(key: PreviewKey, name: String?, folders: Set<String>) {
-        if (requests.isEmpty()) copies.deleteRecursively() else close()
-        val request = Request()
+        close()
+        val request = Request(File(copies, UUID.randomUUID().toString()))
         requests[key] = request
         request.send(Original.Loading)
         val extension = name?.substringAfterLast('.', "")?.lowercase()
@@ -96,19 +102,18 @@ internal class RecordPreview(context: Context, private val store: RecordStore, p
             request.send(Original.Problem.Kind)
             return
         }
-        val folder = File(copies, UUID.randomUUID().toString())
         store.previews.add(request.hold)
         scope.launch {
             try {
                 val result = withContext(NonCancellable) {
-                    store.preview(key.document, folders, File(folder, "document.$extension"))
+                    store.preview(key.document, folders, File(request.folder, "document.$extension"))
                 }
                 ensureActive()
                 request.send(result)
             } finally {
                 if (request.state !is Original.Showing) {
                     store.previews.remove(request.hold)
-                    folder.deleteRecursively()
+                    discard(request)
                 }
             }
         }
@@ -118,7 +123,7 @@ internal class RecordPreview(context: Context, private val store: RecordStore, p
         if (request.state !is Original.Showing) return
         request.send(next)
         store.previews.remove(request.hold)
-        if (request.state != Original.Kept) copies.deleteRecursively()
+        if (request.state != Original.Kept) discard(request)
     }
 }
 
@@ -130,7 +135,11 @@ internal fun OriginalViewer(document: ShelfDocument, launch: (Intent) -> Unit = 
     val activity = LocalActivity.current
     val store = model.store
     val previews = model.originals
-    val table = remember { context.assets.open("originals.json").bufferedReader().use { Json.decodeFromString<OriginalTable>(it.readText()) } }
+    val table = produceState<OriginalTable?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            context.assets.open("originals.json").bufferedReader().use { Json.decodeFromString<OriginalTable>(it.readText()) }
+        }
+    }.value ?: return
     val record = (store.state.collectAsState().value as? StoreState.Open)?.record ?: return
     val key = record.key(document, store.eraser.generation.collectAsState().value) ?: return
     DisposableEffect(key) {

@@ -145,7 +145,7 @@ class UploadRunnerTest {
             assertEquals(0, files.reads)
             runner.agree()
             val shown = runner.state.first { it is Upload.Running && it.view.save.enabled } as Upload.Running
-            assertTrue(shown.bodies.getValue("f").contains("Plan"))
+            assertTrue(shown.bodies.getValue("f").contentMd.contains("Plan"))
             runner.save(shown, mapOf("f" to "Revised"))
             runner.save(shown, mapOf("f" to "Duplicate"))
             runner.state.first { it is Upload.Running && it.view.phase == "done" }

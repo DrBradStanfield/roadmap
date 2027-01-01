@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreState
@@ -38,12 +39,17 @@ class FirstRunModel(private val store: RecordStore, private val judge: Judge = {
     }
 
     init {
-        viewModelScope.launch { store.erasures.collect { send(FirstRunEvent.Erased) } }
         viewModelScope.launch {
-            while (true) {
-                store.eraser.state.first { it.recordDeleted }
-                store.eraser.state.first { !it.recordDeleted }
-                send(FirstRunEvent.StartedOver)
+            store.erasures.collect {
+                send(if (store.eraser.state.value == Erase.Idle) FirstRunEvent.Erased else FirstRunEvent.ErasedHere)
+            }
+        }
+        viewModelScope.launch {
+            store.eraser.state.collect { erase ->
+                if (erase.recordDeleted || state == FirstRun.WaitingForIdle) {
+                    store.eraser.state.first { it == Erase.Idle }
+                    send(FirstRunEvent.StartedOver)
+                }
             }
         }
     }

@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.*
 import com.drstanfield.healthroadmap.ui.DayDialog
+import com.drstanfield.healthroadmap.ui.LocalDates
 import com.drstanfield.healthroadmap.ui.LocalSync
 import java.time.LocalDate
 import kotlinx.serialization.json.*
@@ -48,7 +49,7 @@ internal typealias Choose = (String, JsonObject) -> Unit
 internal fun UploadReview(
     page: UploadView, controls: ReviewControls, close: String, choose: Choose,
     stop: () -> Unit, retry: () -> Unit, save: (Map<String, String>) -> Unit, finish: () -> Unit,
-    bodies: Map<String, String>, unsupported: String, decline: String? = null, declined: () -> Unit = {},
+    bodies: Map<String, UploadLetterFields>, unsupported: String, decline: String? = null, declined: () -> Unit = {},
 ) {
     val editable = page.editable != false
     val done = page.done
@@ -80,7 +81,7 @@ internal fun UploadReview(
                     val calendar = Panel.Calendar("day:${section.fileId}")
                     val day = section.chosen
                     Button({ controls.tap(calendar) }, enabled = editable) {
-                        Text(if (day == null) section.choose ?: section.label else "${section.label} $day")
+                        Text(if (day == null) section.choose ?: section.label else "${section.label} ${LocalDates.current.day(day)}")
                     }
                     if (calendar in controls.open && editable) {
                         DayDialog(day?.let { LocalDate.parse(it) }, close, { controls.tap(calendar) }, page.doneLabel) {
