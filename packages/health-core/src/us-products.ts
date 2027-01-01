@@ -26,7 +26,7 @@ export const PRODUCT_LINK_HOSTS: Readonly<Record<UsProductMedium, readonly strin
 // Never allow credentials or ports.
 export function productLinkAllowed(url: string, medium: UsProductMedium): boolean {
   // iPhone JavaScriptCore has no URL global.
-  const authority = /^https:\/\/([^/?#]*)(?:[/?#][^\s\\]*)?$/i.exec(url)?.[1].toLowerCase();
+  const authority = /^https:\/\/([^/?#]*)(?:[/?#][^\s\\]*)?$/i.exec(url)?.[1]?.toLowerCase();
   if (!authority || !/^[a-z0-9.-]+$/.test(authority)) return false;
   const host = authority.startsWith('www.') ? authority.slice(4) : authority;
   return PRODUCT_LINK_HOSTS[medium].includes(host);

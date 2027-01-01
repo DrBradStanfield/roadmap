@@ -32,7 +32,7 @@
  *
  * A failed read of a heard erase leaves the old record in memory. Saves
  * against it fail. After the first record is shown, `unreachable` hides it
- * while the latest remote read has failed, even during Delete. A failed
+ * through retries until a read lands or own-end forgets it. A failed
  * first read has its own notice.
  * While idle, every refused save with a heard erase retries the read.
  * Only the first refusal per erase alerts with WRITE_REFUSED. Another
@@ -46,7 +46,10 @@ export type EraseIdentity = string;
 
 export type FirstRead = 'pending' | 'shown' | 'failed';
 
-export type Reach = { kind: 'reading'; read: number } | { kind: 'failed' };
+export type Reach =
+  | { kind: 'reading'; read: number }
+  | { kind: 'retrying'; read: number }
+  | { kind: 'failed' };
 
 interface EraseCommon {
   read: FirstRead;
@@ -107,10 +110,11 @@ const say = (message: string): EraseEffect => ({ type: 'say-outcome', message })
 const ended = ({ refused: _refused, ...common }: Erasing): EraseState => ({ ...common, phase: 'idle' });
 const settled = (state: EraseState): boolean => state.phase === 'idle' && state.read !== 'pending';
 /** Keep the record hidden through Delete. A failed first read has its own notice (US-16 AC7). */
-export const unreachable = (state: EraseState): boolean => state.read === 'shown' && state.heard?.reach.kind === 'failed';
+export const unreachable = (state: EraseState): boolean => state.read === 'shown' && state.heard !== null && state.heard.reach.kind !== 'reading';
 function asked(state: EraseState): { state: EraseState; read: EraseEffect } {
   const id = state.reads + 1;
-  const heard = state.heard && { identity: state.heard.identity, reach: { kind: 'reading', read: id } as const };
+  const kind = state.heard?.reach.kind === 'reading' ? 'reading' : 'retrying';
+  const heard = state.heard && { identity: state.heard.identity, reach: { kind, read: id } as const };
   return { state: { ...state, reads: id, heard }, read: { type: 'read', id } };
 }
 
@@ -120,14 +124,14 @@ function asked(state: EraseState): { state: EraseState; read: EraseEffect } {
 function ownEnd(state: Erasing, identity: EraseIdentity, message: string): Step {
   const theirs = state.heard?.identity === identity;
   // A heard erase above the end outranks it (a late reader): kept, and read; that read counts it.
-  const above = state.heard !== null && epochOf(state.heard.identity) > epochOf(identity);
+  const above = state.heard && epochOf(state.heard.identity) > epochOf(identity) ? state.heard : null;
   const shows = replaces(identity, state.shown);
   const counts = theirs && shows && !state.counted.has(identity);
   const next: EraseState = {
     ...ended(state),
     shown: shows ? identity : state.shown,
     shownBy: shows ? (theirs ? 'remote' : 'own') : state.shownBy,
-    heard: above ? state.heard : null,
+    heard: above && { identity: above.identity, reach: { kind: 'reading', read: state.reads } },
     // Suppress late alerts for saves requested before the erase.
     said: add(state.said, state.shown),
     pending: counts ? identity : shows ? null : state.pending,
@@ -161,7 +165,7 @@ export function transition(state: EraseState, event: EraseEvent): Step {
       // Even the same erase can carry new rows from another writer.
       const identity = keep(state.heard?.identity ?? null, event.identity);
       // Until load or erase finishes, a new identity has no read of its own.
-      const heard = state.heard?.identity === identity ? state.heard : { identity, reach: { kind: 'reading', read: state.reads } as const };
+      const heard = { identity, reach: state.heard?.reach ?? { kind: 'reading', read: state.reads } as const };
       const next = { ...state, heard };
       if (!settled(state)) return { state: next, effects: [] };
       const ask = asked(next);
@@ -200,9 +204,9 @@ export function transition(state: EraseState, event: EraseEvent): Step {
     }
     case 'read-failed': {
       // Identity alone cannot distinguish stale failures when X, Y, X arrive at one epoch (US-16 AC2g).
-      const reach = state.heard?.reach;
-      if (state.heard === null || reach?.kind !== 'reading' || reach.read !== event.id) return same;
-      return { state: { ...state, heard: { identity: state.heard.identity, reach: { kind: 'failed' } } }, effects: [] };
+      const { heard } = state;
+      if (!heard || heard.reach.kind === 'failed' || heard.reach.read !== event.id) return same;
+      return { state: { ...state, heard: { identity: heard.identity, reach: { kind: 'failed' } } }, effects: [] };
     }
   }
 }

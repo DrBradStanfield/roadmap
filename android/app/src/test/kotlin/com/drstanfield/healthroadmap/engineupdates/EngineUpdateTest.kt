@@ -1,12 +1,22 @@
 package com.drstanfield.healthroadmap.engineupdates
 
+import com.drstanfield.healthroadmap.BuildConfig
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import com.drstanfield.healthroadmap.bridge.ScreenPlan
+import com.drstanfield.healthroadmap.chat.ChatState
+import com.drstanfield.healthroadmap.chat.ChatTurn
+import com.drstanfield.healthroadmap.chat.Exchange
+import com.drstanfield.healthroadmap.chat.Tail
+import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.EngineHttp
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader.Outcome
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.upload.Door
 import java.io.File
 import java.time.Instant
 import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
@@ -259,6 +269,36 @@ class EngineUpdateTest {
         for ((motion, expected) in rows) {
             val actual = Input.entries.flatMap { listOf(motion.transition(it, true, 123), motion.transition(it, false, 123)) }
             assertEquals(expected, actual)
+        }
+    }
+
+    @Test fun featuresStayOff() {
+        assertFalse(BuildConfig.ENGINE_UPDATES)
+        assertFalse(BuildConfig.DROPBOX_SYNC)
+        assertFalse(BuildConfig.UPLOADS_ENABLED)
+        assertFalse(BuildConfig.CHAT_ENABLED)
+    }
+
+    @Test fun aPullOnlySkipsListConditions() {
+        val list = ListFacts(ListMotion.Still(0), true, emptySet())
+        val chat = ChatState(0, UUID.randomUUID())
+        val phone = CloudStep.Connection("", null, 0, null, false, 0, emptyList())
+        val opening = phone.copy(provider = "dropbox")
+        val linked = opening.copy(session = 1L)
+        for (update in listOf(Update.Pending, Update.Requested)) {
+            fun allowed(work: SwapFacts) = list.quiet(update, 30000, work)
+            val free = SwapFacts(connection = phone, chat = chat)
+            assertTrue(allowed(free))
+            for (phase in ChatTurn.Phase.entries) {
+                assertEquals(phase == ChatTurn.Phase.Idle, allowed(free.copy(chat = chat.copy(turn = ChatTurn(phase)))))
+            }
+            assertFalse(allowed(free.copy(chat = chat.copy(tail = Tail.Pending(Exchange(""))))))
+            for (busy in listOf(
+                free.copy(connection = opening), free.copy(connection = linked),
+                free.copy(connection = phone.copy(session = 1L)), free.copy(signIn = SignInState.Away),
+                free.copy(erase = Erase.Erasing), free.copy(checking = true),
+                free.copy(pending = true), free.copy(chatErase = true), free.copy(linked = true),
+            )) assertFalse(allowed(busy))
         }
     }
 

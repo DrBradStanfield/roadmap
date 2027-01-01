@@ -1,5 +1,11 @@
 package com.drstanfield.healthroadmap
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import com.drstanfield.healthroadmap.engineupdates.SwapFacts
+import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.upload.LocalUploads
+import com.drstanfield.healthroadmap.upload.UploadSheet
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -12,7 +18,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
@@ -24,9 +29,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
-import com.drstanfield.healthroadmap.chat.HistoryList
-import com.drstanfield.healthroadmap.chat.Sharing
-import com.drstanfield.healthroadmap.chat.Tail
 import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.ui.ListWatch
@@ -69,6 +71,7 @@ import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
 import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.TourControls
+import com.drstanfield.healthroadmap.ui.SyncHost
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.ui.reminderSwitch
@@ -120,9 +123,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun quiet(): Boolean {
+    private fun quiet(store: SwapFacts): Boolean {
         if (windows.singleOrNull() !== this) return false
-        if (!listWatch.quiet(model.store.updater?.state?.value ?: return false)) return false
         val screen = model.state.value as? HealthState.Shown ?: return false
         val idle = values.state as? Values.Idle ?: return false
         val tour = model.store.tour.value
@@ -130,11 +132,12 @@ class MainActivity : ComponentActivity() {
         if (screen.pages.isNotEmpty() || firstRun.state != FirstRun.Done || tour != Tour.New && tour != Tour.Done) return false
         if (idle.words != null || aboutYou.state != AboutYou.Showing() || model.export.state != Export.Idle) return false
         if (screenings.state != Screenings.Idle() || supplements.state != Supplements.Idle() || medicines.state != Medicines.Idle) return false
-        return !BuildConfig.CHAT_ENABLED || with(model.chat.state.value) {
-            place == ChatPlace.Health && model.consent.state.value !is Sharing.Checking && draft.text.isEmpty() && canAsk && tail == Tail.Empty &&
-                unsaved.isEmpty() && undeleted.isEmpty() && edits.banners.isEmpty() &&
-                (history as? HistoryList.Loaded)?.deleting.orEmpty().isEmpty()
-        }
+        val work = store.copy(
+            door = model.uploads?.door ?: Door.Outside,
+            chat = if (BuildConfig.CHAT_ENABLED) model.chat.state.value else null,
+            consent = if (BuildConfig.CHAT_ENABLED) model.consent.state.value else null,
+        )
+        return listWatch.quiet(model.store.updater?.state?.value ?: return false, work)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -199,7 +202,10 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
-        CompositionLocalProvider(LocalTour provides controls, LocalUpdates provides loop) {
+        CompositionLocalProvider(
+            LocalTour provides controls, LocalUpdates provides loop,
+            LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
+        ) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
                 ScreeningControls(screenings.state, model.words, screenings::send),
@@ -214,12 +220,15 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
                 cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
             ) { model.send(HealthEvent.Back) }
+            model.uploads?.let { UploadSheet(it) }
         }
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }
-    if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
-        ChatTabs(model.chat, model.consent, kept, health)
-    } else health(kept)
+    SyncHost(model, firstRun.state) {
+        if (BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle) {
+            ChatTabs(model.chat, model.consent, kept, health)
+        } else health(kept)
+    }
 }
 
 internal fun RecordStore.afterDraw(view: View): (Health) -> Unit = { health ->

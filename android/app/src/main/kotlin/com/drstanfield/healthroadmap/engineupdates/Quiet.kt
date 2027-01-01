@@ -1,6 +1,16 @@
 package com.drstanfield.healthroadmap.engineupdates
 
 import com.drstanfield.healthroadmap.BuildConfig
+import com.drstanfield.healthroadmap.bridge.CloudStep
+import com.drstanfield.healthroadmap.chat.ChatPlace
+import com.drstanfield.healthroadmap.chat.ChatState
+import com.drstanfield.healthroadmap.chat.HistoryList
+import com.drstanfield.healthroadmap.chat.Sharing
+import com.drstanfield.healthroadmap.chat.Tail
+import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.entry.Unprinted
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.upload.Door
 
 internal enum class Input { Touch, Scroll }
 
@@ -15,8 +25,32 @@ internal sealed interface ListMotion {
     }
 }
 
+internal data class SwapFacts(
+    val door: Door = Door.Outside,
+    val chat: ChatState? = null,
+    val consent: Sharing? = null,
+    val connection: CloudStep.Connection? = null,
+    val signIn: SignInState? = null,
+    val erase: Erase = Erase.Idle,
+    val linked: Boolean = false,
+    val pending: Boolean = false,
+    val checking: Boolean = false,
+    val chatErase: Boolean = false,
+) : Unprinted() {
+    fun quiet(): Boolean {
+        if (door != Door.Outside || erase != Erase.Idle || checking || pending || chatErase) return false
+        if (linked || connection?.provider != null || connection?.session != null) return false
+        if (signIn != null && signIn != SignInState.None) return false
+        return chat == null || with(chat) {
+            place == ChatPlace.Health && consent !is Sharing.Checking && draft.text.isEmpty() && canAsk && tail == Tail.Empty &&
+                unsaved.isEmpty() && undeleted.isEmpty() && edits.banners.isEmpty() &&
+                (history as? HistoryList.Loaded)?.deleting.orEmpty().isEmpty()
+        }
+    }
+}
+
 internal data class ListFacts(val motion: ListMotion, val atTop: Boolean, val cards: Set<String>) {
-    fun quiet(update: Update, now: Long): Boolean = when (update) {
+    fun quiet(update: Update, now: Long, work: SwapFacts = SwapFacts()): Boolean = work.quiet() && when (update) {
         Update.Requested -> true
         Update.Pending -> atTop && cards.isEmpty() && motion is ListMotion.Still && now - motion.since >= BuildConfig.UPDATE_QUIET_MILLIS
         else -> false

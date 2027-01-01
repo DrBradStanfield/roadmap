@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 // C1: what each chat surface leaves on our server, pinned before the storage
 // branches move into retentionOf (chat-retention.ts). The iPhone app's turn
@@ -43,11 +44,11 @@ let writes: Array<{ table: string; op: 'insert' | 'update'; row: Record<string, 
 beforeEach(() => {
   writes = [];
   mocks.from.mockImplementation((table: string) => {
-    const query: any = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'delete']) query[method] = () => query;
+    const query: FakeQuery = {};
+    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'delete'] as const) query[method] = () => query;
     query.insert = (row: Record<string, unknown>) => { writes.push({ table, op: 'insert', row }); return query; };
     query.update = (row: Record<string, unknown>) => { writes.push({ table, op: 'update', row }); return query; };
-    query.then = (resolve: any, reject: any) =>
+    query.then = (resolve, reject) =>
       Promise.resolve({ data: table === 'chat_conversations' ? { id: convId } : [], error: null }).then(resolve, reject);
     return query;
   });

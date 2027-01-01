@@ -19,10 +19,11 @@ import com.drstanfield.healthroadmap.engineupdates.Cards
 import com.drstanfield.healthroadmap.engineupdates.Input
 import com.drstanfield.healthroadmap.engineupdates.ListFacts
 import com.drstanfield.healthroadmap.engineupdates.ListMotion
+import com.drstanfield.healthroadmap.engineupdates.SwapFacts
 import com.drstanfield.healthroadmap.engineupdates.Update
 
 internal class ListWatch {
-    var quiet: (Update) -> Boolean = { false }
+    var quiet: (Update, SwapFacts) -> Boolean = { _, _ -> false }
 }
 
 internal val LocalListWatch = staticCompositionLocalOf<ListWatch?> { null }
@@ -55,12 +56,12 @@ internal fun Modifier.watchList(list: LazyListState, cards: MutableState<Cards>,
     val watch = LocalListWatch.current ?: return this
     val motion = remember(list) { Motion() }
     DisposableEffect(watch, list, keys) {
-        val check: (Update) -> Boolean = { update ->
+        val check: (Update, SwapFacts) -> Boolean = { update, work ->
             val top = !list.isScrollInProgress && list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
-            ListFacts(motion.state, top, cards.value.keys.intersect(keys)).quiet(update, elapsedRealtime())
+            ListFacts(motion.state, top, cards.value.keys.intersect(keys)).quiet(update, elapsedRealtime(), work)
         }
         watch.quiet = check
-        onDispose { if (watch.quiet === check) watch.quiet = { false } }
+        onDispose { if (watch.quiet === check) watch.quiet = { _, _ -> false } }
     }
     LaunchedEffect(list) {
         snapshotFlow { Triple(list.isScrollInProgress, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }

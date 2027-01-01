@@ -7,12 +7,16 @@ export function sample(track: Fraction | Location, t: number, phases?: Phases): 
   const { frames, easing, phase } = track;
   if (phase !== undefined) {
     if (!phases || !Object.prototype.hasOwnProperty.call(phases, phase)) throw new Error('No phase ' + phase);
-    t = ease(t, phases[phase].from, phases[phase].to);
+    const range = phases[phase];
+    if (!range) throw new Error('Expected a phase range');
+    t = ease(t, range.from, range.to);
   }
   const i = frames.findIndex(f => f.at > t);
-  if (i < 0) return frames[frames.length - 1].value;
-  if (!i || easing === 'hold') return frames[Math.max(0, i - 1)].value;
-  const a = frames[i - 1], b = frames[i];
+  const a = frames[i < 0 ? frames.length - 1 : Math.max(0, i - 1)];
+  if (!a) throw new Error('Animation needs a keyframe');
+  if (i <= 0 || easing === 'hold') return a.value;
+  const b = frames[i];
+  if (!b) throw new Error('Expected the next keyframe');
   const x = (t - a.at) / (b.at - a.at);
   const f = easing === 'smooth' ? x * x * (3 - 2 * x) : x;
   const mix = (start: number, end: number) => start + (end - start) * f;

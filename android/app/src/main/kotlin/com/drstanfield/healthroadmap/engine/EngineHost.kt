@@ -38,17 +38,20 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
 
     // Touched on the engine's thread only.
     private val arguments = mutableMapOf<Long, List<Any?>>()
+    private val readers = mutableMapOf<Long, (String) -> ByteArray?>()
     private val waiting = mutableMapOf<Long, CompletableDeferred<DoorResult>>()
     private var unanswered: Long? = null
     private var lastId = 0L
     internal val entryOrder get() = lastId
 
     /** Cancelling the caller stops the wait, never the door: an edit under way always finishes. */
-    suspend fun call(door: EngineDoor, args: List<Any?>): DoorResult {
+    suspend fun call(door: EngineDoor, args: List<Any?>, original: ((String) -> ByteArray?)? = null): DoorResult {
         val result = CompletableDeferred<DoorResult>()
         val closed = scope.coroutineContext.job.invokeOnCompletion { result.complete(EngineResult.Broken("the engine is closed")) }
         scope.launch {
-            entry.withLock { if (door.kind == DoorKind.SETTLE) settle(door, args, result) else start(door, args, result) }
+            entry.withLock {
+                if (door.kind == DoorKind.SETTLE) settle(door, args, result) else start(door, args, result, original)
+            }
         }
         return try {
             result.await()
@@ -57,8 +60,11 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         }
     }
 
-    private suspend fun start(door: EngineDoor, args: List<Any?>, result: CompletableDeferred<DoorResult>) {
+    private suspend fun start(
+        door: EngineDoor, args: List<Any?>, result: CompletableDeferred<DoorResult>, original: ((String) -> ByteArray?)? = null,
+    ) {
         val id = lastId + 1
+        if (door == EngineDoor.UPLOAD_SAVE_JSON && original != null) readers[id] = original
         waiting[id] = result
         unanswered = id
         val thrown = enter("call", listOf(door.wireName) + args)
@@ -83,7 +89,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         unanswered = null
         when (kind) {
             "promised" -> Unit
-            "text" -> finish(id, EngineResult.Answer(DoorAnswer.Text(payload as String, id)))
+            // A promise can finish in a later callback, after a refresh that its answer already includes.
+            "text" -> finish(id, EngineResult.Answer(DoorAnswer.Text(payload as String, entryOrder)))
             "bytes" -> finish(id, EngineResult.Answer(DoorAnswer.Bytes(payload as ByteArray)))
             "failure" -> finish(id, failure(payload as String))
             "missing" -> finish(id, EngineResult.Missing(payload as String))
@@ -92,6 +99,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     }
 
     private fun finish(id: Long, result: DoorResult) {
+        readers.remove(id)
         waiting.remove(id)?.complete(result)
     }
 
@@ -115,6 +123,7 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         quickJs.define("__kotlin") {
             function("natives") { EngineBridge.NATIVES }
             function("native") { args -> natives.call(args[0] as String, args.drop(1)) }
+            function("original") { args -> readers[(args[0] as Number).toLong()]?.invoke(args[1] as String) }
             function("take") { args -> arguments[(args[0] as Number).toLong()] }
             function("answer") { args -> answer((args[0] as Number).toLong(), args[1] as String, args[2]) }
         }
@@ -128,6 +137,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         check(quickJs.evaluate<Boolean>("HealthEngine.schemaVersion === $schema"))
         for (door in EngineBridge.DOORS) check(quickJs.evaluate<Boolean>("typeof HealthEngine.$door === 'function'"))
     }
+
+    internal val active get() = scope.coroutineContext.job.isActive
 
     internal fun freeze(): Boolean {
         if (!entry.tryLock()) return false

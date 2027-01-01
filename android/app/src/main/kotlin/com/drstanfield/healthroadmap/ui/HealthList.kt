@@ -81,7 +81,10 @@ private fun ContentRow(content: Content, card: CardOpening, tints: RowTints, toS
     is Content.Due -> DueLine(content.due.text) { toScreening(content.due.id) }
     is Content.Shortcuts -> Shortcuts(content.topics) { toTopic(it.topic) }
     is Content.Notice -> NoticeCard(content.notice) { open(Page.AboutYou) }
-    is Content.Heading -> TopicHeading(content.topic)
+    is Content.Heading -> {
+        TopicHeading(content.topic)
+        com.drstanfield.healthroadmap.upload.UploadButton(content.topic.topic)
+    }
     is Content.Value -> {
         val open = { open(Page.Measure(content.opens)) }
         val tint = tintOf(tints, content.tinted)

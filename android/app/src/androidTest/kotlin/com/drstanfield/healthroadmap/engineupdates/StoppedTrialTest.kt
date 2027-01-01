@@ -3,11 +3,21 @@ package com.drstanfield.healthroadmap.engineupdates
 import androidx.test.core.app.ActivityScenario
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.chat.ChatReply
+import com.drstanfield.healthroadmap.chat.Question
+import com.drstanfield.healthroadmap.chat.StoredChats
+import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.FakeDropbox
+import com.drstanfield.healthroadmap.cloud.GRANT
+import com.drstanfield.healthroadmap.cloud.back
+import com.drstanfield.healthroadmap.cloud.said
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
+import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.engine.testText
+import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.draw
 import com.drstanfield.healthroadmap.health.sampleIntent
@@ -19,12 +29,14 @@ import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoppedSave
 import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.SyncFile
 import com.drstanfield.healthroadmap.record.changed
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.record.startStopped
 import com.google.crypto.tink.subtle.Ed25519Sign
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 import java.util.Base64
 import java.util.concurrent.TimeUnit.SECONDS
 import kotlinx.coroutines.Job
@@ -233,6 +245,8 @@ class StoppedTrialTest {
             }
             withTimeout(30000) { record.state.first { it is StoreState.Ready } }
             val before = checkNotNull(record.open)
+            val client = record.uploads
+            val contextForChat = client::chatContext
             val boot = background.foreground()
             assertTrue(boot.newer(0))
             loop.send(Update.Action.Check)
@@ -241,7 +255,17 @@ class StoppedTrialTest {
             assertSame(before, record.open)
             assertEquals(Update.Pending, loop.state.value)
             assertEquals(Trial.None, store.locked(0) { ledger.trial })
+            val file = RecordFile(place.folder)
+            assertTrue(file.keep(SyncFile.PENDING, "unreadable"))
             record.swap(boot, loop, Job()) { true }
+            assertSame(before, record.open)
+            assertEquals(Update.Pending, loop.state.value)
+            assertTrue(file.drop(SyncFile.PENDING))
+            record.swap(boot, loop, Job()) { true }
+            assertSame(client, record.uploads)
+            assertNotNull(client.uploadRules())
+            assertNotNull(contextForChat(sample, Instant.now()))
+            assertNotNull(client.reminders(sample, Instant.now()).valueOrNull())
             assertEquals(Update.Idle, loop.state.value)
             val after = checkNotNull(record.open)
             assertTrue(after.text == sample)
@@ -259,6 +283,77 @@ class StoppedTrialTest {
             }
             record.resume()
             assertNotSame(after, record.open)
+        }
+    }
+
+    @Test fun failedFallbackReopensOnResumeWithTheSameClient() = runBlocking<Unit> {
+        stage(brokenScreen)
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        var opens = 0
+        val record = RecordStore(RecordFile(place.folder), null, null, { boot }, loop) {
+            if (++opens == 2) throw IOException()
+            EngineHost.open(context.assets, it)
+        }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            val client = record.uploads
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            assertEquals(StoreState.Why.DidNotLoad, (record.state.value as StoreState.Closed).why)
+            record.resume()
+            assertTrue(record.open?.text == sample)
+            assertSame(client, record.uploads)
+            assertNotNull(client.uploadRules())
+        }
+    }
+
+    @Test fun connectionAndEraseFollowTheSwapAndALinkBlocksTheNextPull() = runBlocking<Unit> {
+        stage()
+        val file = RecordFile(place.folder)
+        val remote = FakeDropbox()
+        val box = Dropbox(file, HttpSender {
+            if (it.url.endsWith("/oauth2/token")) said(200, GRANT) else remote.send(it)
+        }, "StoppedSave")
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = RecordStore(file, box, null, { boot }, loop) { EngineHost.open(context.assets, it) }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            val book = StoredChats(record)
+            val before = checkNotNull(record.open)
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            val swapped = checkNotNull(record.open)
+            assertNotSame(before, swapped)
+            record.frameDrawn(swapped.health)
+            assertFalse(record.firstRunUnderWay())
+            assertEquals(setOf(version), store.locked(0) { ledger.proven })
+
+            val address = checkNotNull(record.beginDropbox())
+            assertTrue(box.signIn.returned(back(address, "code=made-up")))
+            record.syncStatus.first { it.status == "synced" }
+            val linked = checkNotNull(record.open)
+            assertNotNull(linked.session)
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            assertEquals(Update.Requested, loop.state.value)
+            assertSame(linked, record.open)
+
+            val generation = record.eraser.generation.value
+            assertTrue(book.record(generation, Question("question"), ChatReply.Done("answer", false, null), ""))
+            val erased = checkNotNull(record.uploads.erase(checkNotNull(remote.record), Instant.now()).valueOrNull())
+            synchronized(remote) {
+                remote.files["/health-roadmap.json"] = FakeDropbox.Kept("later", erased.record.encodeToByteArray())
+            }
+            record.syncNow()
+            record.state.first { it is StoreState.Ready && it.record.seen.epoch > linked.seen.epoch }
+            assertTrue(record.eraser.generation.value > generation)
+            assertTrue(checkNotNull(book.list(record.eraser.generation.value)).isEmpty())
+            assertTrue(file.chatOnDisk() is RecordResult.Record)
         }
     }
 

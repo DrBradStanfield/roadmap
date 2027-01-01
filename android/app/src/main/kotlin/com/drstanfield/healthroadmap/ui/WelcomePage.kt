@@ -96,7 +96,12 @@ internal fun WelcomePage(
                 Text(copy.education, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Foot((state as? FirstRun.Welcome)?.words) { MainButton(copy.start, state is FirstRun.Welcome, start) }
+        val ready = state is FirstRun.Welcome
+        val sync = LocalSync.current
+        Foot((state as? FirstRun.Welcome)?.words) {
+            MainButton(copy.start, ready && (sync == null || sync.status.status == "onPhone" && sync.canStart), start)
+            if (ready && sync != null) SyncButton(existing = true)
+        }
     }
 }
 

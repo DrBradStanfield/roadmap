@@ -48,6 +48,7 @@ import com.drstanfield.healthroadmap.health.plain
 @Composable
 fun Title(aboutYou: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     Text(stringResource(R.string.my_health), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+    SyncButton()
     IconButton(aboutYou) { Icon(painterResource(R.drawable.about_you), SharedWords.ABOUT_YOU, tint = MaterialTheme.colorScheme.primary) }
 }
 

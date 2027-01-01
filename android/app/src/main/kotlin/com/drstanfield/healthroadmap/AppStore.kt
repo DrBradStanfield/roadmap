@@ -25,21 +25,26 @@ internal class AppStores {
     private val stores = mutableMapOf<Boolean, RecordStore>()
 
     fun recordStore(app: Application, sample: Boolean, launch: Event.Launch = Event.Foreground): RecordStore = synchronized(stores) {
-        if (stores.isEmpty()) app.exports.deleteRecursively()
+        if (stores.isEmpty()) {
+            app.exports.deleteRecursively()
+            com.drstanfield.healthroadmap.upload.sweepUploads(app)
+        }
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
             if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
-            else {
-                val box = dropbox(app)
-                val reminders = Reminders(PhoneDelivery(app))
-                if (BuildConfig.ENGINE_UPDATES) {
-                    val release by lazy { EngineDownloader.forApp(app) }
-                    RecordStore(box.file, box, reminders, { EngineBoot(app, launch) }, UpdateLoop { release }) {
-                        EngineHost.open(app.assets, it)
-                    }
-                } else RecordStore(box, reminders) { EngineHost.open(app.assets, it) }
-            }
+            else phoneStore(app, launch)
         }
+    }
+}
+
+private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
+    val box = if (BuildConfig.DROPBOX_SYNC) dropbox(app) else null
+    val file = box?.file ?: RecordFile(app)
+    val reminders = Reminders(PhoneDelivery(app))
+    val release by lazy { EngineDownloader.forApp(app) }
+    val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
+    return RecordStore(file, box, reminders, { loop?.let { EngineBoot(app, launch) } }, loop) {
+        EngineHost.open(app.assets, it)
     }
 }
 
