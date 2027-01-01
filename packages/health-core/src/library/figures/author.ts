@@ -25,7 +25,7 @@ export const lines = (points: Location[]): Segment[] => points.map(to => ({ kind
 export const polygon = (start: Location, ...rest: Location[]) => path(start, lines(rest));
 
 /** Catmull-Rom cubics repeating endpoints, matching the Swift drawings. */
-export function curve(points: Point[]): Segment[] {
+export function curve(points: Point[]): Array<{ kind: 'cubic'; first: Point; second: Point; to: Point }> {
   return points.slice(1).map((to, i) => {
     const from = points[i];
     if (!from) throw new Error('Curve segment needs a start');

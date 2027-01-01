@@ -20,7 +20,7 @@ export interface MedicineSheet {
 
 export function sheetStart(row: Pick<MedicineRow, 'status' | 'drug' | 'dose' | 'choices' | 'typedDose' | 'doseUnit'>): SheetAnswers {
   const status = row.status ?? 'taking';
-  const drug = row.drug ?? (row.choices.length === 1 ? row.choices[0].value : null);
+  const drug = row.drug ?? (row.choices.length === 1 && row.choices[0] ? row.choices[0].value : null);
   if (row.status !== 'taking') return { status, drug, dose: null };
   const choice = choiceOf(row, drug);
   // The saved dose does not read as mg, so any pick is a change.

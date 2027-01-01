@@ -42,7 +42,7 @@ const UCUM = 'http://unitsofmeasure.org';
 const LANDS = new Set(['final', 'amended', 'corrected']);
 const MARKER = 'm';
 /** LOINC codes restricted to one unit: IFCC HbA1c (59261-8) is mmol/mol only; % under it is mislabelled. */
-const ONLY_UNIT: Readonly<Record<string, string>> = { '59261-8': 'mmol/mol' };
+const ONLY_UNIT = { '59261-8': 'mmol/mol' };
 /** Raw unit (UCUM code if present, else printed unit); used in the version key so stored externalIds stay stable. */
 function statedUnit(q: z.infer<typeof quantity> | undefined): string | undefined {
   return q?.system === UCUM && q.code ? q.code : q?.unit;
@@ -63,12 +63,19 @@ function fromUcum(unit: string): string {
     .replace(/\[([^[\]\s]+)\]/g, '$1');
 }
 
+function requiresUnit(code: string): code is keyof typeof ONLY_UNIT {
+  return code in ONLY_UNIT;
+}
+
 function metricOf(obs: Observation, unit: string): string | null {
   const codes = (obs.code.coding ?? []).flatMap((c) =>
     c.system === LOINC && c.code && Object.prototype.hasOwnProperty.call(HEALTH_RECORDS_LOINC, c.code) ? [c.code] : []);
-  if (codes.some((c) => c in ONLY_UNIT && normalizeLabUnit(unit) !== normalizeLabUnit(ONLY_UNIT[c]))) return null;
+  if (codes.some((c) => requiresUnit(c) && normalizeLabUnit(unit) !== normalizeLabUnit(ONLY_UNIT[c]))) return null;
   const metrics = new Set(codes.map((c) => HEALTH_RECORDS_LOINC[c]));
-  return metrics.size === 1 ? [...metrics][0] : null;
+  if (metrics.size !== 1) return null;
+  const [metric] = metrics;
+  if (metric === undefined) throw new Error('Known code needs a metric');
+  return metric;
 }
 
 // Content can change without a metadata change. Reserve # and | so stored versions still split into six parts.
@@ -83,10 +90,11 @@ function versionOrder(version: string, rowExternalId: string): number | null {
   if (!old) return null;
   const [at, id] = version.split('|');
   const [oldAt, oldId] = old;
-  const t = Date.parse(at);
-  const oldT = Date.parse(oldAt);
-  return at && oldAt && !Number.isNaN(t) && !Number.isNaN(oldT) ? Math.sign(t - oldT)
-    : /^\d+$/.test(id) && /^\d+$/.test(oldId) ? compareDigits(id, oldId) : null;
+  if (at && oldAt) {
+    const t = Date.parse(at), oldT = Date.parse(oldAt);
+    if (!Number.isNaN(t) && !Number.isNaN(oldT)) return Math.sign(t - oldT);
+  }
+  return id && oldId && /^\d+$/.test(id) && /^\d+$/.test(oldId) ? compareDigits(id, oldId) : null;
 }
 
 // Equal stamps allow withdrawal but must never let an old value undo a newer one. Unordered is not stale.
@@ -179,13 +187,23 @@ export function importHealthRecords(
   const { now } = opts;
   const counts: HealthRecordsCounts = { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 };
   const rows = [...file.labValues];
+  const rowAt = (at: number) => {
+    const row = rows[at];
+    if (!row) throw new Error('Lab position needs a row');
+    return row;
+  };
+  const externalIdAt = (at: number) => {
+    const id = rowAt(at).externalId;
+    if (typeof id !== 'string') throw new Error('Provider version needs an external id');
+    return id;
+  };
   const known = new Set<string>();
   const byIdentity = new Map<string, number[]>();
   const remember = (at: number) => {
-    const { externalId } = rows[at];
+    const { externalId } = rowAt(at);
     if (typeof externalId !== 'string') return;
     known.add(versionKeyOf(externalId));
-    if (rows[at].source !== 'health_records' || !externalId.includes('#')) return;
+    if (rowAt(at).source !== 'health_records' || !externalId.includes('#')) return;
     const identity = externalId.slice(0, externalId.indexOf('#'));
     const held = byIdentity.get(identity);
     if (held) held.push(at);
@@ -208,27 +226,29 @@ export function importHealthRecords(
     const externalId = `${identity}#${version}`;
     const withdrawal = obs.status === 'entered-in-error';
     const mine = byIdentity.get(identity) ?? [];
-    const active = mine.find((at) => isActive(rows[at]));
+    const active = mine.find((at) => isActive(rowAt(at)));
     const withdraw = (at: number) => {
-      rows[at] = { ...rows[at], status: 'entered-in-error' };
-      taken.delete(slotOfRow(rows[at]));
+      rows[at] = { ...rowAt(at), status: 'entered-in-error' };
+      taken.delete(slotOfRow(rowAt(at)));
       counts.withdrawn++;
       changed = true;
     };
     // A known withdrawal still withdraws an active copy resurrected by merge, unless that copy is newer.
     if (known.has(externalId)) {
-      if (withdrawal && active !== undefined && versionOrder(version, rows[active].externalId as string) !== -1) withdraw(active);
+      if (withdrawal && active !== undefined && versionOrder(version, externalIdAt(active)) !== -1) withdraw(active);
       else counts.alreadyInRecord++;
       continue;
     }
-    if (mine.some((at) => isStale(version, rows[at].externalId as string, withdrawal))) { counts.alreadyInRecord++; continue; }
-    const newest = (of: number[]) => of.reduce<number | undefined>((a, b) => (a === undefined || writtenBefore(rows[a], rows[b]) ? b : a), undefined);
+    if (mine.some((at) => isStale(version, externalIdAt(at), withdrawal))) { counts.alreadyInRecord++; continue; }
+    const newest = (of: number[]) => of.reduce<number | undefined>((a, b) => (a === undefined || writtenBefore(rowAt(a), rowAt(b)) ? b : a), undefined);
     const current = active ?? newest(mine);
     const mark = (reading?: Reading) => {
-      const { comparator: _old, ...base } = rows[current!];
+      if (current === undefined) throw new Error('Version marker needs a prior row');
+      const prior = rowAt(current);
+      const { comparator: _old, ...base } = prior;
       const content = reading
         ? { value: reading.value, unit: reading.unit, referenceLow: reading.referenceLow, referenceHigh: reading.referenceHigh, ...comparatorOf(reading) }
-        : comparatorOf(rows[current!]);
+        : comparatorOf(prior);
       rows.push({ ...base, ...content, id: newId(), status: 'entered-in-error', createdAt: now, source: 'health_records', correctsId: null, externalId: `${externalId}|${MARKER}` });
       remember(rows.length - 1);
       changed = true;
@@ -243,7 +263,7 @@ export function importHealthRecords(
     }
     if (!LANDS.has(obs.status)) { notRead(); continue; }
 
-    const reading = readingOf(obs, now, current === undefined ? undefined : rows[current].recordedAt);
+    const reading = readingOf(obs, now, current === undefined ? undefined : rowAt(current).recordedAt);
     if (reading === 'undated') { notRead(true); continue; }
     if (!reading) { notRead(); continue; }
 
@@ -257,8 +277,8 @@ export function importHealthRecords(
       && versionPartsOf(String(established.externalId))?.[2] === 'entered-in-error';
     const held = active ?? taken.get(slot);
     const old = held === undefined ? undefined : rows[held];
-    const landed = newest(mine.filter((at) => !isMarkerId(String(rows[at].externalId))));
-    const copies = new Set(mine.filter((at) => landed !== undefined && rows[at].externalId === rows[landed].externalId).map((at) => rows[at].id));
+    const landed = newest(mine.filter((at) => !isMarkerId(externalIdAt(at))));
+    const copies = new Set(mine.filter((at) => landed !== undefined && externalIdAt(at) === externalIdAt(landed)).map((at) => rowAt(at).id));
     // Two devices can give one version different row ids. A correction chain to any such copy counts as a user edit.
     const lostMerge = established !== undefined && active === undefined && old !== undefined && !correctsRow(rows, old, copies);
     // For unchanged content, preserve the person's edit or rejection. A lab withdrawal can be reversed at the same value.
@@ -301,19 +321,23 @@ function correctsRow(rows: readonly Row[], row: Row, ids: ReadonlySet<string>): 
 
 function parsedInOrder(records: ClinicalRecordInput[]): Array<{ identity: string; obs: Observation } | { identity: null; obs: null }> {
   const parsed = records.flatMap(recordResults);
-  const groups = new Map<string, number[]>();
-  parsed.forEach(({ identity }, i) => {
-    if (!identity) return;
-    const positions = groups.get(identity);
-    if (positions) positions.push(i);
-    else groups.set(identity, [i]);
+  type Item = { slot: number; record: typeof parsed[number]; stamp: number };
+  const groups = new Map<string, Item[]>();
+  parsed.forEach((record, slot) => {
+    if (!record.identity) return;
+    const item = { slot, record, stamp: Date.parse(record.obs.meta?.lastUpdated ?? '') };
+    const positions = groups.get(record.identity);
+    if (positions) positions.push(item);
+    else groups.set(record.identity, [item]);
   });
-  const order = parsed.map((_, i) => i);
   for (const positions of groups.values()) {
-    const stamps = positions.map((i) => Date.parse(parsed[i].obs?.meta?.lastUpdated ?? ''));
-    if (positions.length < 2 || stamps.some(Number.isNaN)) continue;
-    const sorted = positions.map((p, k) => ({ p, t: stamps[k] })).sort((a, b) => a.t - b.t).map(({ p }) => p);
-    positions.forEach((slot, k) => { order[slot] = sorted[k]; });
+    if (positions.length < 2 || positions.some(item => Number.isNaN(item.stamp))) continue;
+    const sorted = [...positions].sort((a, b) => a.stamp - b.stamp);
+    positions.forEach(({ slot }, k) => {
+      const item = sorted[k];
+      if (!item) throw new Error('Each version needs a sorted position');
+      parsed[slot] = item.record;
+    });
   }
-  return order.map((i) => parsed[i]);
+  return parsed;
 }

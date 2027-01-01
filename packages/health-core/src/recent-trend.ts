@@ -23,7 +23,7 @@ export function recentTrend<T extends { day: string }>(readings: T[], now: Date)
 /** `points` must be oldest first; the last point sets the minimum span. */
 export function trendRange(points: number[]): { low: number; high: number } {
   const low = Math.min(...points), high = Math.max(...points);
-  const span = Math.max(high - low, 0.1 * Math.abs(points[points.length - 1])) || 1;
+  const span = Math.max(high - low, 0.1 * Math.abs(Number(points.at(-1)))) || 1;
   const middle = (low + high) / 2;
   return { low: middle - span / 2, high: middle + span / 2 };
 }

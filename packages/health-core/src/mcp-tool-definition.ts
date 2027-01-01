@@ -55,7 +55,7 @@ function publishedNode(node: Record<string, unknown>, path: string): Record<stri
   let out: Record<string, unknown> = { ...node };
   delete out.$schema;
   const anyOf = out.anyOf as Array<Record<string, unknown>> | undefined;
-  if (anyOf?.length === 2 && anyOf[1].type === 'null' && Object.keys(anyOf[1]).length === 1) {
+  if (anyOf?.length === 2 && anyOf[0] && anyOf[1]?.type === 'null' && Object.keys(anyOf[1]).length === 1) {
     const { anyOf: _, ...rest } = out;
     const inner = anyOf[0];
     out = { ...inner, ...rest, type: [inner.type, 'null'], ...(inner.enum ? { enum: [...(inner.enum as unknown[]), null] } : {}) };

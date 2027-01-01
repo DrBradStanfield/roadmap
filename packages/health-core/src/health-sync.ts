@@ -93,7 +93,7 @@ function hasId(values: object, id: string): boolean {
 function newer(ids: Versions, additions: Versions): Versions {
   const merged = { ...ids, ...additions };
   for (const [id, version] of Object.entries(additions)) {
-    if (hasId(ids, id)) merged[id] = Math.max(ids[id], version);
+    if (hasId(ids, id)) merged[id] = Math.max(Number(ids[id]), version);
   }
   return merged;
 }
@@ -131,7 +131,7 @@ type Write = Pick<DeviceWrite, 'syncId' | 'version'> & { kind?: string | null };
 
 export function writeDue(write: Write, written: Versions, owed: Owed, canWrite: boolean): boolean {
   const { syncId, version, kind } = write;
-  return version > (hasId(written, syncId) ? written[syncId] : 0)
+  return version > (hasId(written, syncId) ? Number(written[syncId]) : 0)
     && !hasId(owed.ids, syncId) && kind != null && canWrite;
 }
 
