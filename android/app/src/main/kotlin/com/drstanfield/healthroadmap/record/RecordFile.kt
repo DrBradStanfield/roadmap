@@ -101,12 +101,27 @@ class RecordFile internal constructor(private val folder: File, private val disk
     }.isSuccess
     internal fun clearPreviews() = exports?.parentFile?.let { File(it, "originals").deleteRecursively() } ?: true
 
+    /** A launch deletes the copy, and the app it was shared with may not have read it yet. */
+    internal fun exported() = exports?.list()?.isNotEmpty() == true
+
     internal fun clearExports() = exports?.deleteRecursively() != false
 
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
     private val tour = File(folder, "tour")
+    private val restart = File(folder, "engine-restart")
+
+    internal fun restarted(): Long = when (val mark = read(restart)) {
+        Absent -> 0L
+        is Record -> mark.text.toLongOrNull() ?: Long.MAX_VALUE
+        else -> Long.MAX_VALUE
+    }
+
+    internal fun markRestart(version: Long) = runCatching {
+        locked { check(put(restart, version.toString()) == Saved) }
+    }.isSuccess
+
     private val firstRun = File(folder, "first-run")
 
     private val chat = File(folder, "chat-history.json")
@@ -369,7 +384,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
         synchronized(saving) {
             runCatching {
                 disk.lock(lockFile()).use {
-                    val files = listOf(record, device, choices, firstRun, reminders, chat, pending, tour, prompts) + SyncFile.entries.map { it.file }
+                    val files = listOf(record, device, choices, firstRun, reminders, chat, pending, tour, prompts, restart) + SyncFile.entries.map { it.file }
                     files.forEach { runCatching { disk.remove(temporary(it)) } }
                     for (name in listOf("sync-pin", "sync-pin-google-drive")) {
                         val old = File(folder, name)
