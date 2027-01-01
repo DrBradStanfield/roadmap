@@ -310,6 +310,10 @@
       ],
       "returns": "US-83 AC6: one step of health-core cloud-connection or cloud-leave, for an app that keeps no copy of the rules. The ask is CLOUD_STEP_ASK (contract-cloud-step.ts): connection and leave take the last answer's state (none for the first) and an event, status and press read a state, heldBack and afterClose decide a Disconnect. The app keeps the state as text, runs the effects in order and never reads the state."
     },
+    "phoneWordsJson": {
+      "args": [],
+      "returns": "US-25: ordinary phone labels without a record. Keep packaged wording for a missing door, group or label, blank text or changed placeholders."
+    },
     "placeName": {
       "args": [
         "name"

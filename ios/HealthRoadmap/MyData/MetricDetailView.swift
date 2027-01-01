@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MetricDetailView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let store: RecordStore
     let row: MyData.Row
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
@@ -49,7 +50,7 @@ struct MetricDetailView: View {
             case .chart(let chart):
                 chartSection(chart)
                 Section {
-                    NavigationLink("Show All Data") {
+                    NavigationLink(phoneWords.history.all) {
                         AllDataView(store: store, row: row, saved: saved)
                     }
                     unitRow(chart.history)
@@ -158,8 +159,8 @@ struct MetricDetailView: View {
         return ("Lab eGFR results", lab)
     }
 
-    nonisolated static func noChart(_ history: MetricHistory) -> String {
-        history.unitsNote ?? "No values to draw yet."
+    nonisolated static func noChart(_ history: MetricHistory, _ words: ResolvedWords) -> String {
+        history.unitsNote ?? words.history.empty
     }
 
     // Lab corrections are stored in the result's own unit. Lp(a) uses the sheet's choice.
@@ -185,7 +186,7 @@ struct MetricDetailView: View {
                     rangedChart(chart, newest: newest, latest: latest)
                 } else {
                     headline(latest, unit: latest?.unit ?? chart.history.unit)
-                    Text(Self.noChart(chart.history)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(Self.noChart(chart.history, phoneWords)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 6)
@@ -214,7 +215,7 @@ struct MetricDetailView: View {
     }
 
     private func headline(_ latest: MetricHistory.Row?, unit: String) -> some View {
-        PageHeadline(headline: Headline(title: "Latest", parts: latest.map { [.init(number: $0.value, unit: unit)] } ?? [],
+        PageHeadline(headline: Headline(title: phoneWords.history.latest, parts: latest.map { [.init(number: $0.value, unit: unit)] } ?? [],
                                         span: latest.map { DayText.short($0.day) } ?? ""))
             .animation(.snappy, value: latest?.value)
     }
@@ -229,14 +230,14 @@ struct MetricDetailView: View {
                 }
             } label: {
                 HStack {
-                    Text("Unit").foregroundStyle(Color.primary)
+                    Text(phoneWords.entry.unit).foregroundStyle(Color.primary)
                     Spacer()
                     Label(history.unit, systemImage: "chevron.up.chevron.down").labelStyle(TrailingIcon())
                 }
             }
             .disabled(store.unitSwitches > 0)
         } else if let unit = store.lpaUnit(for: row) {
-            Picker("Unit", selection: Binding(get: { unit }, set: { unit in
+            Picker(phoneWords.entry.unit, selection: Binding(get: { unit }, set: { unit in
                 // Call synchronously before Task so entry is held immediately on tap.
                 let choosing = store.chooseLpaUnit(unit)
                 Task { lpaRefusal = await choosing.value }
@@ -245,7 +246,7 @@ struct MetricDetailView: View {
             }
             .disabled(store.unitSwitches > 0)
         } else {
-            LabeledContent("Unit", value: history.unit)
+            LabeledContent(phoneWords.entry.unit, value: history.unit)
         }
     }
 }
@@ -272,6 +273,7 @@ struct AllDataView: View {
     @State private var removable: RecordStore.Removable?
     @State private var removing: SheetSave.State<RecordStore.Removal> = .editing(message: nil)
     @Environment(\.analytics) private var analytics
+    @Environment(\.phoneWords) private var phoneWords
 
     struct MovingTest: Identifiable {
         let id: String
@@ -327,7 +329,7 @@ struct AllDataView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("All Recorded Data")
+        .navigationTitle(phoneWords.history.allTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: store.revision) {
             let history = await store.chart(for: row.metric, series: row.series)?.history
@@ -405,6 +407,7 @@ private extension View {
 }
 
 private struct EditingSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let store: RecordStore
     let editing: MetricDetailView.Editing
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
@@ -424,7 +427,7 @@ private struct EditingSheet: View {
         case .correct(let value, let shown, let seen):
             let unit = MetricDetailView.correctionUnit(value, shown: shown, lpaUnit: store.lpaUnit(for: shown) == nil ? nil : seen.lpaUnit)
             let now = store.correctionHint(for: value.id, metric: shown.metric, series: shown.series, unit: unit, on: seen)
-            ValueEntrySheet(title: "Correct \(DayText.short(value.day))", unit: unit, current: now, asksForDay: false) { number, _ in
+            ValueEntrySheet(title: phoneWords.entry.correct.filled(["day": DayText.short(value.day)]), unit: unit, current: now, asksForDay: false) { number, _ in
                 saved(await store.apply(shown.series == "lab" ? .labCorrect(id: value.id, value: number) : .correct(id: value.id, value: number), as: seen))
             }
             .lpaUnits(store, shown) { reopen(.correct(value, shown, seen.showing(lpaUnit: $0))) }

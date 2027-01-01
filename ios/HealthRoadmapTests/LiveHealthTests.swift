@@ -332,9 +332,9 @@ final class LiveHealthTests: XCTestCase {
                        .cards(sleep))
         // The day is worked out when drawn: a card kept three days ago no longer says Today.
         let card = try XCTUnwrap(launch.cards[.steps])
-        XCTAssertEqual(DayText.when(card.date, now: now, calendar: utc), "Today")
-        XCTAssertNotEqual(DayText.when(card.date, now: launch.now(), calendar: utc), "Today")
-        XCTAssertNotEqual(DayText.when(card.date, now: launch.now(), calendar: utc), "Yesterday")
+        XCTAssertEqual(DayText.when(card.date, now: now, calendar: utc, words: .packaged), "Today")
+        XCTAssertNotEqual(DayText.when(card.date, now: launch.now(), calendar: utc, words: .packaged), "Today")
+        XCTAssertNotEqual(DayText.when(card.date, now: launch.now(), calendar: utc, words: .packaged), "Yesterday")
     }
 
     /// AC2: a read that changes the cards replaces the kept ones.

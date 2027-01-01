@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ValueEntrySheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let title: String
     let unit: String
     let current: String?
@@ -40,7 +41,7 @@ struct ValueEntrySheet: View {
                         .onChange(of: text) { SheetSave.send(&state, .wordsStale) }
                     if let chooseUnit, !units.isEmpty {
                         // Disable the picker and Save while the unit changes so a value is never read mid-switch.
-                        Picker("Unit", selection: Binding(get: { unit }, set: { choice in
+                        Picker(phoneWords.entry.unit, selection: Binding(get: { unit }, set: { choice in
                             switchUnit { await chooseUnit(choice) }
                         })) {
                             ForEach(units, id: \.self) { Text($0).tag($0) }
@@ -49,7 +50,7 @@ struct ValueEntrySheet: View {
                         .disabled(state.busy)
                     }
                     if let typedUnit {
-                        TextField("Unit, as the lab printed it", text: typedUnit)
+                        TextField(phoneWords.entry.printedUnit, text: typedUnit)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .analyticsMasked()
@@ -59,7 +60,7 @@ struct ValueEntrySheet: View {
                     if let message {
                         Text(message).foregroundStyle(.red)
                     } else if let current {
-                        Text("Now \(current) \(unit)")
+                        Text(phoneWords.entry.now.filled(["value": current, "unit": unit]))
                     }
                 }
                 if let changeUnit, let unitAsk, let answered, answered.ask == unitAsk, let offer = answered.offer {
@@ -75,16 +76,16 @@ struct ValueEntrySheet: View {
                     }
                 }
                 if asksForDay {
-                    DatePicker("Day", selection: $day, in: ...Date.now, displayedComponents: .date)
+                    DatePicker(phoneWords.entry.day, selection: $day, in: ...Date.now, displayedComponents: .date)
                         .onChange(of: day) { SheetSave.send(&state, .wordsStale) }
                 }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: submit).disabled(number == nil || outside || state.busy || typedUnit?.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty == true)
+                    Button(phoneWords.entry.save, action: submit).disabled(number == nil || outside || state.busy || typedUnit?.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty == true)
                 }
             }
             .confirmationDialog("This day already has a value", isPresented: Binding(get: { state.held != nil }, set: { if !$0 { SheetSave.send(&state, .declined) } }), titleVisibility: .visible, presenting: state.held) { held in

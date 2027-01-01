@@ -70,7 +70,7 @@ final class ChartDaysTableTests: XCTestCase {
         }
 
         for entry in table.whens {
-            let said = DayText.when(day: entry.day, now: try moment(entry.now), calendar: try calendar(entry.timeZone))
+            let said = DayText.when(day: entry.day, now: try moment(entry.now), calendar: try calendar(entry.timeZone), words: .packaged)
             XCTAssertEqual(said, entry.when ?? DayText.short(entry.day), "when: \(entry.day) at \(entry.now) in \(entry.timeZone)")
         }
 

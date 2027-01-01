@@ -372,6 +372,9 @@ A signature means "the key holder approved this bundle", nothing more.
   screens, with a made-up record of 6,000 rows: 20 relaunches took 0.4 to 0.5 s each and memory did not climb.
   Who asks is one state (`EngineRequest`). A pull runs at the first quiet moment; the app's own request also waits for a still
   reader at the top of My health. Those facts are read when asked, from the list and the window, never kept as flags.
+- **Ordinary labels come from the running engine (2027-01-01, US-25 AC94).** `EngineBoot` reads `phoneWordsJson` once per engine,
+  off the main thread, into one value that never changes (`ResolvedWords`, on `AppParts`); views read it as `\.phoneWords`. There is
+  no second copy to refresh: new words arrive only with new parts. The packaged `phone-words.json` fills any label that is missing.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
   events. `bridge.test.ts` (Node) and `EngineBridgeContractTests` (XCTest) fail if either

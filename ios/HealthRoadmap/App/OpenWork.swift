@@ -49,8 +49,14 @@ final class OpenWork {
 
     func opened(_ card: OpenCard) { cards.add(card) }
 
+    /// The screens are out of sight, and say these again when they come back. Chat does not, so its own answer stays.
+    func hide() { (quiet, refresh, atTop, productOpen) = ({ false }, {}, { false }, { false }) }
+
     /// The screens are gone. Their closures hold the parts, which must be freed.
-    func forget() { (quiet, chatDone, refresh, atTop, productOpen) = ({ false }, { true }, {}, { false }, { false }) }
+    func forget() {
+        hide()
+        chatDone = { true }
+    }
 }
 
 /// A card opened in place. Only its row holds it, so it ends when the card closes or its row goes.
@@ -136,7 +142,7 @@ struct ListTop: UIViewRepresentable {
     final class Probe: UIView {
         weak var open: OpenWork?
 
-        /// Said again on each return to the window: a screen that disappears forgets it (`OpenWork.forget`).
+        /// Said again on each return to the window: a screen that disappears clears it (`OpenWork.hide`).
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if window != nil { open?.atTop = { [weak self] in self?.atTop ?? false } }

@@ -32,11 +32,11 @@ struct ChatTranscript {
     enum Pending: Equatable {
         case status(String), thinking, answering
 
-        var words: String {
+        func line(_ words: ResolvedWords) -> String {
             switch self {
             case .status(let text): text + "…"
-            case .thinking: "Thinking…"
-            case .answering: "Answering…"
+            case .thinking: words.chat.thinking
+            case .answering: words.chat.answering
             }
         }
     }

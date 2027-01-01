@@ -141,24 +141,24 @@ final class LiveMathsTests: XCTestCase {
         let calendar = try calendar("Pacific/Auckland")
         let now = try at("2026-10-24T23:00:00Z")
         let earlier = try at("2026-10-24T21:42:00Z")
-        XCTAssertEqual(DayText.when(earlier, time: true, now: now, calendar: calendar),
+        XCTAssertEqual(DayText.when(earlier, time: true, now: now, calendar: calendar, words: .packaged),
                        earlier.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)))
-        XCTAssertEqual(DayText.when(earlier, now: now, calendar: calendar), "Today")
-        XCTAssertEqual(DayText.when(try at("2026-10-24T01:00:00Z"), time: true, now: now, calendar: calendar), "Yesterday")
+        XCTAssertEqual(DayText.when(earlier, now: now, calendar: calendar, words: .packaged), "Today")
+        XCTAssertEqual(DayText.when(try at("2026-10-24T01:00:00Z"), time: true, now: now, calendar: calendar, words: .packaged), "Yesterday")
         let older = try at("2026-10-20T01:00:00Z")
-        XCTAssertEqual(DayText.when(older, now: now, calendar: calendar),
+        XCTAssertEqual(DayText.when(older, now: now, calendar: calendar, words: .packaged),
                        older.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)), "then the short date")
     }
 
     func testAVitalsCardSaysTodayYesterdayOrTheDate_US25_AC17() throws {
         let calendar = try calendar("Pacific/Auckland")
         let now = try at("2026-10-24T23:00:00Z")
-        XCTAssertEqual(DayText.when(day: "2026-10-25", now: now, calendar: calendar), "Today")
-        XCTAssertEqual(DayText.when(day: "2026-10-24", now: now, calendar: calendar), "Yesterday")
+        XCTAssertEqual(DayText.when(day: "2026-10-25", now: now, calendar: calendar, words: .packaged), "Today")
+        XCTAssertEqual(DayText.when(day: "2026-10-24", now: now, calendar: calendar, words: .packaged), "Yesterday")
         let older = try XCTUnwrap(DayText.noon("2026-10-20", timeZone: calendar.timeZone))
-        XCTAssertEqual(DayText.when(day: "2026-10-20", now: now, calendar: calendar),
+        XCTAssertEqual(DayText.when(day: "2026-10-20", now: now, calendar: calendar, words: .packaged),
                        older.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)))
-        XCTAssertEqual(DayText.when(day: "not a day", now: now, calendar: calendar), "not a day")
+        XCTAssertEqual(DayText.when(day: "not a day", now: now, calendar: calendar, words: .packaged), "not a day")
     }
 
 
