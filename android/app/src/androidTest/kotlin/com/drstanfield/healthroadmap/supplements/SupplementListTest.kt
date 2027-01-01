@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.supplements
 
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -186,7 +187,7 @@ class SupplementListTest : SupplementPages() {
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 RoadmapTheme(false) {
-                    CompositionLocalProvider(LocalFigures provides Figures(held.record.words.figureWords, held.record::figure)) {
+                    CompositionLocalProvider(LocalSaveableStateRegistry provides null, LocalFigures provides Figures(held.record.words.figureWords, held.record::figure)) {
                         HealthList(listed, tints, ValueControls(Values.Idle(), held.record.words) {}, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null)
                     }
                 }
