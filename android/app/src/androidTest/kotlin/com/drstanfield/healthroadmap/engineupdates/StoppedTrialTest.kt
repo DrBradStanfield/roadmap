@@ -290,12 +290,12 @@ class StoppedTrialTest {
         stage()
         var full = false
         val step = { if (full) throw IOException() }
-        val background = EngineBoot(context, Event.Background, store, facts, pins, step)
+        val background = EngineBoot(context, Event.Background, store, facts, pins)
         val loop = UpdateLoop { error("no network") }
         val record = RecordStore(RecordFile(place.folder), null, null, { background }, loop) { EngineHost.open(context.assets, it) }
         withTimeout(60000) {
             record.state.first { it is StoreState.Ready }
-            val boot = background.foreground()
+            val boot = EngineBoot(context, Event.Foreground, store, facts, pins, step)
             assertTrue(record.newer(boot))
             full = true
             loop.send(Update.Action.Check)

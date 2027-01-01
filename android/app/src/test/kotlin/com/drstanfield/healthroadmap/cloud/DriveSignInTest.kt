@@ -85,6 +85,19 @@ class DriveSignInTest {
         assertEquals(Link.None, files.link())
     }
 
+    /** US-83 AC21 */
+    @Test fun closingTheSheetEndsOnlyAnUnfinishedRequest() {
+        val pending = SignInState.Consent(consent.sender, 1)
+        val launched = SignInState.Launched(pending)
+        val done = SignInState.Done(SignedIn("account") { true })
+        val none = SignInState.None
+        val states = listOf(none, SignInState.Exchanging(1), pending, launched, done)
+        assertEquals(listOf(none, none, none, none, done), states.map { transition(it, SignInEvent.Dismiss) })
+        assertEquals(listOf(none, none, none, launched, done), states.map { transition(it, SignInEvent.Hidden) })
+        val failed = SignInState.Failed(SignInFailure.OTHER)
+        assertEquals(listOf(none, states[1], pending, failed, done), states.map { transition(it, SignInEvent.LaunchFailed(pending)) })
+    }
+
     @Test fun launchTable() {
         val pending = SignInState.Consent(consent.sender, 1)
         val launched = SignInState.Launched(pending)

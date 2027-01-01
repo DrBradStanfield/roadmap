@@ -96,6 +96,10 @@ internal class DriveSignIn(
         return true
     }
 
+    fun dismiss() = send(SignInEvent.Dismiss)
+    fun hidden() = send(SignInEvent.Hidden)
+    fun launchFailed(consent: SignInState.Consent) = send(SignInEvent.LaunchFailed(consent))
+
     suspend fun returned(consent: SignInState.Consent, data: Intent?) = withContext(Dispatchers.IO) {
         val id = synchronized(this@DriveSignIn) {
             if (shown.value !== consent && shown.value != SignInState.Launched(consent)) return@withContext

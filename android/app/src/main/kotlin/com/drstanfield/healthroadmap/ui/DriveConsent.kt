@@ -24,13 +24,14 @@ internal fun RecordModel.saveConsent(out: Bundle) {
 internal fun ComponentActivity.restoreConsent(model: RecordModel, saved: Bundle?) {
     val existing = saved?.getString(EXISTING)
     val key = existing ?: saved?.getString(RESULT) ?: return
-    val live = model.store.drive?.state?.value as? SignInState.Launched
-    if (live?.consent?.resultKey == key) return
-    // After process death consume the old result without handing it to a new sign-in.
-    activityResultRegistry.register(key, this, StartIntentSenderForResult()) {}
-    if (model.store.drive?.state?.value == SignInState.None) {
+    val state = model.store.drive?.state?.value
+    val live = (state as? SignInState.Launched)?.consent?.resultKey
+    if (model.sheet == SyncSheet.Closed && (live == key || state == SignInState.None)) {
         model.sync(if (existing != null) SyncEvent.Existing else SyncEvent.Open)
     }
+    if (live == key) return
+    // After process death consume the old result without handing it to a new sign-in.
+    activityResultRegistry.register(key, this, StartIntentSenderForResult()) {}
 }
 
 @Composable
@@ -43,13 +44,14 @@ internal fun DriveConsent(drive: DriveSignIn, state: SignInState, returned: (Sig
     val registry = checkNotNull(LocalActivityResultRegistryOwner.current).activityResultRegistry
     DisposableEffect(registry, consent) {
         val launcher = registry.register(consent.resultKey, StartIntentSenderForResult()) { result ->
-            returned(consent, result.data.takeIf { result.resultCode == Activity.RESULT_OK })
+            if (result.data != null || result.resultCode == Activity.RESULT_CANCELED) returned(consent, result.data)
+            else drive.launchFailed(consent)
         }
         if (drive.launch(consent)) {
             try {
                 launcher.launch(IntentSenderRequest.Builder(consent.sender()).build())
-            } catch (_: RuntimeException) {
-                returned(consent, null)
+            } catch (_: Exception) {
+                drive.launchFailed(consent)
             }
         }
         onDispose { launcher.unregister() }

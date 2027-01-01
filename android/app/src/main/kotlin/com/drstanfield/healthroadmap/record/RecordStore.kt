@@ -92,15 +92,19 @@ class RecordStore internal constructor(
     internal val live: LiveAccess?,
     private val updates: () -> EngineBoot? = { null },
     internal val updater: UpdateLoop? = null,
+    observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
     internal constructor(file: RecordFile, reminders: Reminders?, live: LiveAccess?, open: suspend () -> EngineHost) : this(file, null, reminders, live, openEngine = { open() })
-    internal constructor(providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null, open: suspend (EnginePorts) -> EngineHost) : this(providers.file, providers, reminders, live, openEngine = open)
+    internal constructor(
+        providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null,
+        network: (() -> Unit) -> NetworkReturn = ::NetworkReturn, open: suspend (EnginePorts) -> EngineHost,
+    ) : this(providers.file, providers, reminders, live, observe = network, openEngine = open)
     internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) :
         this(box.providers, reminders, open = open)
     internal constructor(file: RecordFile, box: Dropbox?, reminders: Reminders?, updates: () -> EngineBoot?, updater: UpdateLoop? = null, open: suspend (EnginePorts) -> EngineHost) :
-        this(file, box?.providers, reminders, null, updates, updater, open)
+        this(file, box?.providers, reminders, null, updates, updater, openEngine = open)
 
     private lateinit var running: Running
 
@@ -127,8 +131,15 @@ class RecordStore internal constructor(
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
     internal val drive get() = cloud?.drive
-    internal val network by lazy { NetworkReturn(::online) }
-    internal fun online() = enqueue { cloud?.online() }
+    internal val network by lazy { observe(::online) }
+    internal fun online() = enqueue { if (shown.value !is Closed) cloud?.online() }
+
+    internal fun dismissDrive() {
+        val grant = drive ?: return
+        grant.dismiss()
+        // A tap may still be waiting for its turn to claim the attempt.
+        enqueue { grant.dismiss() }
+    }
 
     internal fun consentReturned(consent: SignInState.Consent, data: Intent?) {
         scope.launch { attempt { drive?.returned(consent, data) } }
@@ -147,8 +158,11 @@ class RecordStore internal constructor(
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
-        if (eraser.state.value != Erase.Idle || (shown.value is Closed && !file.checking())) return@turn null
-        val work = attempt { cloud?.begin(provider) } ?: return@turn null
+        val work = if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin(provider) } else null
+        if (work == null) {
+            drive?.takeIf { it.provider == provider && latestSync?.provider != provider }?.notKept()
+            return@turn null
+        }
         scope.async { attempt(work) }
     }?.await()
 

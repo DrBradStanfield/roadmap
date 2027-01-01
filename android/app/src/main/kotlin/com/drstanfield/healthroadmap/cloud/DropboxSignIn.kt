@@ -60,6 +60,9 @@ internal sealed interface SignInEvent {
     /** The browser came back with the attempt's own state, and the attempt has left the disk. */
     data class Claimed(val attempt: Int) : SignInEvent
 
+    data object Dismiss : SignInEvent
+    data object Hidden : SignInEvent
+    class LaunchFailed(val consent: SignInState.Consent) : SignInEvent
     class Launch(val consent: SignInState.Consent) : SignInEvent
 
     class Ended(val attempt: Int, val result: SignInState) : SignInEvent
@@ -73,6 +76,12 @@ internal fun transition(state: SignInState, event: SignInEvent): SignInState = w
     Began -> SignInState.Away
     NotBegun -> SignInState.Failed(SignInFailure.NOT_KEPT)
     is Claimed -> SignInState.Exchanging(event.attempt)
+    SignInEvent.Dismiss, SignInEvent.Hidden -> when (state) {
+        is SignInState.Exchanging, is SignInState.Consent -> SignInState.None
+        is SignInState.Launched -> if (event == SignInEvent.Dismiss) SignInState.None else state
+        else -> state
+    }
+    is SignInEvent.LaunchFailed -> if (state == SignInState.Launched(event.consent)) SignInState.Failed(SignInFailure.OTHER) else state
     is SignInEvent.Launch -> if (state === event.consent) SignInState.Launched(event.consent) else state
     is Ended -> if (state == SignInState.Exchanging(event.attempt)) event.result else state
     Left -> SignInState.None

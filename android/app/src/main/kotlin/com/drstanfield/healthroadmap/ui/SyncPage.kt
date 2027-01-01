@@ -2,7 +2,9 @@ package com.drstanfield.healthroadmap.ui
 
 import android.content.ActivityNotFoundException
 import android.text.format.DateUtils
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.RecordModel
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
 import com.drstanfield.healthroadmap.cloud.SignInFailure
@@ -49,6 +53,7 @@ import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.cloud.signInTab
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.record.Disconnect
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -118,7 +123,8 @@ internal class SyncControls(
     fun word(id: String, key: String) = table["$id.$key"] ?: table.getValue(key)
 
     val words = table.mapValues { (key, _) ->
-        val common = if (choices.size > 1 && status.status == "onPhone") table["both.$key"] else null
+        val variant = if (key == "consent" && BuildConfig.UPLOADS_ENABLED) "consentUploads" else key
+        val common = if (choices.size > 1 && status.status == "onPhone") table["both.$variant"] else null
         common ?: word(provider, key)
     }
 
@@ -133,7 +139,7 @@ internal class SyncControls(
         else -> null
     }
     val canStart get() = when (signIn) {
-        SignInState.None, SignInState.Away, is SignInState.Failed -> true
+        SignInState.None, SignInState.Away, is SignInState.Launched, is SignInState.Failed -> true
         else -> false
     }
 }
@@ -156,8 +162,18 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     val snapshot by page.collectAsState(null)
     val attempts = signIns.mapValues { it.value.collectAsState().value }
     val drive = store.drive
-    if (drive != null && model.sheet != SyncSheet.Closed) {
-        DriveConsent(drive, attempts.getValue(drive.provider), store::consentReturned)
+    val activity = LocalActivity.current as? ComponentActivity
+    fun send(event: SyncEvent) {
+        val before = model.sheet
+        model.sync(event)
+        if (before != SyncSheet.Closed && model.sheet == SyncSheet.Closed) {
+            if (activity?.lifecycle?.currentState == Lifecycle.State.RESUMED) store.dismissDrive()
+            else drive?.hidden()
+        }
+    }
+    if (drive != null) {
+        val google = attempts.getValue(drive.provider)
+        if (model.sheet != SyncSheet.Closed || google is SignInState.Launched) DriveConsent(drive, google, store::consentReturned)
     }
     val provider = snapshot?.provider ?: attempts.entries.firstOrNull { it.value != SignInState.None }?.key ?: signIns.keys.first()
     val state = attempts.getValue(provider)
@@ -171,20 +187,17 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
             model.sync(if (first is FirstRun.Welcome) SyncEvent.Existing else SyncEvent.Open)
         }
     }
-    LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) model.sync(SyncEvent.Opened) }
+    LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) send(SyncEvent.Opened) }
     val status = snapshot?.answer ?: return content()
-    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, model::sync)
+    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, ::send)
     if (model.sheet == SyncSheet.Closed) return CompositionLocalProvider(LocalSync provides sync, content = content)
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
         SyncPage(sync, model.sheet, store::syncNow) { selected ->
-            scope.launch {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 model.sync(SyncEvent.Retry)
                 val address = store.beginSignIn(selected)
+                if (selected == drive?.provider) return@launch
                 val failed = SyncEvent.Failure(sync.word(selected, "failed"))
-                if (drive != null && selected == drive.provider) {
-                    if (drive.state.value == SignInState.None && store.latestSync?.provider != selected) model.sync(failed)
-                    return@launch
-                }
                 try {
                     val tab = address?.let { signInTab(context, it) }
                     if (tab == null) model.sync(failed) else context.startActivity(tab)

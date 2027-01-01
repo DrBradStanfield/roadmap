@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
@@ -91,7 +92,7 @@ class SyncPageTest {
             stage.runOnIdle {
                 owner.activityResultRegistry.dispatchResult(launches.first(), Activity.RESULT_OK, Intent())
                 assertEquals(true, drive.state.value is SignInState.Launched)
-                owner.activityResultRegistry.dispatchResult(launches.last(), Activity.RESULT_CANCELED, Intent())
+                owner.activityResultRegistry.dispatchResult(launches.last(), Activity.RESULT_CANCELED, null)
                 assertEquals(SignInState.Failed(SignInFailure.DECLINED), drive.state.value)
             }
         } finally {
@@ -102,18 +103,20 @@ class SyncPageTest {
     @Test fun enabledClouds() {
         val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
         val choices = mutableStateOf(listOf("dropbox", "google-drive"))
+        val signIn = mutableStateOf<SignInState>(SignInState.None)
         val selected = mutableListOf<String>()
         val status = mutableStateOf(Status("onPhone"))
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 RoadmapTheme {
-                    val sync = SyncControls(choices.value.first(), words, status.value, SignInState.None, choices.value, "hint") {}
+                    val sync = SyncControls(choices.value.first(), words, status.value, signIn.value, choices.value, "hint") {}
                     SyncPage(sync, SyncSheet.Page, {}) { selected += it }
                 }
             }
         }
         fun row(key: String) = stage.onNodeWithText(words.getValue(key))
         row("both.invite").assertExists()
+        row(if (BuildConfig.UPLOADS_ENABLED) "both.consentUploads" else "both.consent").assertExists()
         row("connect").performScrollTo().performClick()
         row("google-drive.connect").performScrollTo().performClick()
         assertEquals(choices.value, selected)
@@ -124,6 +127,10 @@ class SyncPageTest {
         row("google-drive.synced").assertExists()
         row("google-drive.folder").assertExists()
         stage.onNodeWithText("hint").assertExists()
+        signIn.value = SignInState.Launched(SignInState.Consent({ error("unused") }, 1))
+        status.value = Status("problem", problem = buildJsonObject { put("kind", "sign-in") })
+        row("google-drive.again").assertIsEnabled()
+        row("google-drive.disconnect").assertIsEnabled()
     }
 
     @Test
