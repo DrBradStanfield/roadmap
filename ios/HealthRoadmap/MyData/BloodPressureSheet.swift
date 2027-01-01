@@ -49,7 +49,7 @@ struct BloodPressureSheet: View {
                     if let message {
                         Text(message).foregroundStyle(.red)
                     } else if let correcting {
-                        Text("Now \(correcting.value) mmHg")
+                        Text(phoneWords.entry.now.filled(["value": correcting.value, "unit": "mmHg"]))
                     }
                 }
                 if correcting == nil {

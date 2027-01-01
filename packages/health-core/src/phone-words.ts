@@ -21,7 +21,7 @@ const tour = {
 } as const;
 
 const chat = {
-  chat: 'Chat', history: 'History', menu: 'Menu', newChat: 'New chat',
+  chat: 'Chat', history: 'History', newChat: 'New chat',
   ask: 'Ask a question', send: 'Send', stop: 'Stop', thinking: 'Thinking…',
   answering: 'Answering…', sources: 'Sources', retry: 'Try again', latest: 'Jump to latest',
   empty: 'No saved conversations yet.', done: 'Done', close: 'Close',
@@ -35,10 +35,10 @@ export const liveWords = Object.freeze({
   questions: pick(QUESTION_WORDS, 'back', 'progress', 'month', 'year', 'units'),
   history: pick(CHART_WORDS, 'previous', 'today', 'yesterday', 'latest', 'none', 'empty', 'all', 'allTitle', 'changes'),
   screening: pick(SCREENING_WORDS, 'add', 'addTest', 'edit', 'editTest', 'past', 'latest', 'next', 'when', 'done'),
-  medicine: pick(MEDICINE_WORDS, 'status', 'medicine', 'dose', 'other', 'notSure', 'record', 'change'),
+  medicine: pick(MEDICINE_WORDS, 'status', 'medicine', 'dose', 'other', 'notSure'),
   supplement: pick(SUPPLEMENT_WORDS, 'dose', 'addTitle', 'search', 'addName', 'featured'),
-  guides: pick(FIGURE_WORDS, 'step', 'showStep', 'paused'),
-  chat: pick(chat, 'chat', 'history', 'menu', 'newChat', 'ask', 'send', 'stop', 'thinking',
+  guides: pick(FIGURE_WORDS, 'step', 'paused'),
+  chat: pick(chat, 'chat', 'history', 'newChat', 'ask', 'send', 'stop', 'thinking',
     'answering', 'sources', 'retry', 'latest', 'empty', 'done', 'close'),
 });
 

@@ -42,7 +42,6 @@ data class PhoneWordsBloodTest(
 data class PhoneWordsChat(
     val chat: String? = null,
     val history: String? = null,
-    val menu: String? = null,
     val newChat: String? = null,
     val ask: String? = null,
     val send: String? = null,
@@ -71,7 +70,6 @@ data class PhoneWordsEntry(
 @Serializable
 data class PhoneWordsGuides(
     val step: String? = null,
-    val showStep: String? = null,
     val paused: String? = null
 )
 
@@ -94,9 +92,7 @@ data class PhoneWordsMedicine(
     val medicine: String? = null,
     val dose: String? = null,
     val other: String? = null,
-    val notSure: String? = null,
-    val record: String? = null,
-    val change: String? = null
+    val notSure: String? = null
 )
 
 @Serializable

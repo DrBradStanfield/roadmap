@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, expectTypeOf, it } from 'vitest';
 import { ENTRY_WORDS, QUESTION_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
@@ -11,6 +11,16 @@ it('US-25 AC94 packages the exact door text under 96 KB on both phones', () => {
   expect(bytes.length).toBeLessThan(96_000);
   expect(bytes.equals(Buffer.from(encodePhoneWords(liveWords) + '\n'))).toBe(true);
   expect(resolvePhoneWords(liveWords, liveWords)).toEqual(liveWords);
+});
+
+it('US-25 AC94 holds no label that no screen reads', () => {
+  const app = join(__dirname, '../../../ios/HealthRoadmap');
+  const swift = readdirSync(app, { recursive: true, encoding: 'utf8' })
+    .filter(file => file.endsWith('.swift') && !file.includes('Generated'))
+    .map(file => readFileSync(join(app, file), 'utf8')).join('\n');
+  const unread = Object.entries(liveWords).flatMap(([group, words]) => Object.keys(words).map(key => `${group}.${key}`))
+    .filter(label => !new RegExp(`[wW]ords\\.${label.replace('.', '\\.')}\\b`).test(swift));
+  expect(unread).toEqual([]);
 });
 
 it('US-25 AC94 holds the native labels to the tables the phones already package', () => {

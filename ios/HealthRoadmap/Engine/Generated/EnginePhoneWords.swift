@@ -26,7 +26,6 @@ struct PhoneWordsBloodTest: Codable, Equatable, Hashable, Sendable {
 struct PhoneWordsChat: Codable, Equatable, Hashable, Sendable {
     let chat: String?
     let history: String?
-    let menu: String?
     let newChat: String?
     let ask: String?
     let send: String?
@@ -53,7 +52,6 @@ struct PhoneWordsEntry: Codable, Equatable, Hashable, Sendable {
 
 struct PhoneWordsGuides: Codable, Equatable, Hashable, Sendable {
     let step: String?
-    let showStep: String?
     let paused: String?
 }
 
@@ -75,8 +73,6 @@ struct PhoneWordsMedicine: Codable, Equatable, Hashable, Sendable {
     let dose: String?
     let other: String?
     let notSure: String?
-    let record: String?
-    let change: String?
 }
 
 struct PhoneWordsQuestions: Codable, Equatable, Hashable, Sendable {
