@@ -88,7 +88,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
     const lost = (row: FileMeasurement) => !isActive(row) && !named.has(row.id);
     let state: Partial<Record<string, FileMeasurement>> = {};
     let stateAt = -1;
-    const snapshots: Array<{ id: string; sys?: FileMeasurement; dia?: FileMeasurement; rows: FileMeasurement[] }> = [];
+    const snapshots: Array<{ id: string; sys?: FileMeasurement | undefined; dia?: FileMeasurement | undefined; rows: FileMeasurement[] }> = [];
     for (const write of writes(onDay)) {
       const afterWrite = { ...state, ...Object.fromEntries(write.map((row) => [row.metricType, row])) };
       const before = snapshots.at(-1);

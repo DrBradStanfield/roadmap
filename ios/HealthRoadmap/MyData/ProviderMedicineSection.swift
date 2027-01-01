@@ -109,6 +109,7 @@ struct ProviderMedicineLine: View {
 }
 
 struct MedicationReviewSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let page: MedicationPage
     let health: AppleHealthSync
 
@@ -116,8 +117,8 @@ struct MedicationReviewSheet: View {
         if page.review.stale { return "Reload" }
         return switch page.review {
         case .saving: "Saving"
-        case .failed(_, .save): "Try again"
-        default: "Save"
+        case .failed(_, .save): phoneWords.common.retry
+        default: phoneWords.common.save
         }
     }
 
@@ -181,6 +182,7 @@ struct MedicationReviewSheet: View {
 }
 
 struct MedicineProposal: View {
+    @Environment(\.phoneWords) private var phoneWords
     typealias Choice = MedicationReview.Choice
     let offer: MedicationReview.Offer
     let choice: Choice
@@ -279,7 +281,7 @@ struct MedicineProposal: View {
             ForEach(drug.doses, id: \.self) { mg in
                 option("\(SupplementSheet.doseText(mg)) mg", .taking(drug.value, .listed(mg)), clear: initial(drug))
             }
-            option("Not sure", .taking(drug.value, .unknown), clear: initial(drug))
+            option(phoneWords.common.notSure, .taking(drug.value, .unknown), clear: initial(drug))
         }
     }
 

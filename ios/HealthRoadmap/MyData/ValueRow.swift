@@ -162,7 +162,7 @@ struct ValueRow: View {
             }
             .fixedSize(horizontal: stacked, vertical: false)
         } else {
-            Text("Add").foregroundStyle(Color.accentColor).accessibilityLabel("No value yet, add one")
+            Text(phoneWords.common.add).foregroundStyle(Color.accentColor).accessibilityLabel("No value yet, add one")
         }
     }
 }

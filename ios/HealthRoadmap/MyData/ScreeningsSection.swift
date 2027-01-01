@@ -2,40 +2,46 @@ import SwiftUI
 
 struct ScreeningsSection: View {
     let data: MyData
-    /// The plan's screening suggestions by group id (`HealthPage.screenings`).
-    var grouped: [String: [Suggestion]] = [:]
+    let sections: [FormSection]
+    /// The plan's first suggestion for each screening, by its id.
+    let suggestions: [String: Suggestion]
     @Binding var pendingScreening: String?
     @AccessibilityFocusState private var focus: String?
     /// Opens a screening's sheet by screening id.
     let show: (String) -> Void
 
     var body: some View {
-        if let note = data.screeningNote {
-            Label(note, systemImage: "stethoscope")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .bandRow(.whole)
-        } else {
-            ForEach(ScreeningRecord.sections(data.screenings), id: \.section.id) { section, records in
-                BandCard(records) { record in
-                    Button { show(record.id) } label: {
-                        ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
-                                     plan: grouped[record.id]?.first, due: data.testDates?[record.id])
-                    }
-                    .buttonStyle(CardRowStyle())
-                    .id(record.id)
-                    .accessibilityFocused($focus, equals: record.id)
-                    .onChange(of: pendingScreening, initial: true) { _, target in
-                        guard target == record.id else { return }
-                        focus = record.id
-                        pendingScreening = nil
-                    }
+        ForEach(ScreeningRecord.sections(sections), id: \.section.id) { section, records in
+            BandCard(records) { record in
+                Button { show(record.id) } label: {
+                    ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
+                                 plan: suggestions[record.id], due: data.testDates?[record.id])
                 }
-                BandNote { Text(section.intro) }
+                .buttonStyle(CardRowStyle())
+                .id(record.id)
+                .accessibilityFocused($focus, equals: record.id)
+                .onChange(of: pendingScreening, initial: true) { _, target in
+                    guard target == record.id else { return }
+                    focus = record.id
+                    pendingScreening = nil
+                }
             }
+            BandNote { Text(section.intro) }
         }
+    }
+}
+
+/// Why no screening is listed.
+struct ScreeningNote: View {
+    let note: String
+
+    var body: some View {
+        Label(note, systemImage: "stethoscope")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .bandRow(.whole)
     }
 }
 
@@ -60,7 +66,7 @@ private struct ScreeningRow: View {
                 }
                 Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 12)
                 if summary == nil, !record.fields.isEmpty {
-                    Text(phoneWords.screening.add).foregroundStyle(Color.accentColor)
+                    Text(phoneWords.common.add).foregroundStyle(Color.accentColor)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

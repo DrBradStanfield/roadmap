@@ -83,8 +83,6 @@ final class MyHealthTests: XCTestCase {
         return HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: series("whtr"))
     }
 
-    private func ids(_ cards: [PlanCard]) -> [String] { cards.flatMap(\.suggestions).map(\.id) }
-
     func testTheSectionsAreInBradsOrder_US73_AC2() throws {
         let order = ["weight", "sleep", "fitness", "bloodPressure", "cholesterol", "screening", "skin", "bloodTests", "supplements", "other"]
         XCTAssertEqual(HealthTopic.allCases.map(\.rawValue), order)
@@ -184,10 +182,15 @@ final class MyHealthTests: XCTestCase {
         let layout = try JSONDecoder().decode(TopicLayout.self, from: Data(#"{"sections":[{"topic":"hearing","cards":[\#(card)]}],"medicines":[],"screenings":[]}"#.utf8))
         let section = try JSONDecoder().decode(PlanSection.self, from: Data(#"{"key":"info","title":"Foundation","cards":[\#(card)]}"#.utf8))
         let planned = PlanState.planned(tiles: [], sections: [section])
-        let page = { (layout: TopicLayout?, plan: PlanState) in HealthPage(data: nil, plan: plan, layout: layout, whtr: nil) }
-        XCTAssertEqual(ids(page(layout, planned)[.other].cards), ["new-thing"])
-        XCTAssertEqual(ids(page(nil, planned)[.other].cards), ["new-thing"], "no layout: every card under Other, none dropped")
-        XCTAssertTrue(HealthTopic.allCases.allSatisfy { page(nil, .needsDetails)[$0].isEmpty }, "no plan, no cards")
+        let data = try drawn(text(sample())).myData
+        let page = { (layout: TopicLayout?, plan: PlanState) in HealthPage(data: data, plan: plan, layout: layout, whtr: nil) }
+        for (name, layout) in [("a topic it does not know", layout), ("no layout", nil)] {
+            let page = page(layout, planned)
+            XCTAssertEqual(page.drawn.cards.filter { $0.id == "new-thing" }.count, 1, "\(name): drawn once, none dropped")
+            XCTAssertEqual(page.order.last?.topic, .other, name)
+            XCTAssertEqual(page.order.last?.parts.flatMap(\.cards).map(\.id), ["new-thing"], name)
+        }
+        XCTAssertFalse(page(nil, .needsDetails).order.contains { $0.topic == .other }, "no plan, no cards")
     }
 
     func testScreeningSuggestionsSitOnTheirRows_US73_AC6() throws {
@@ -225,15 +228,15 @@ final class MyHealthTests: XCTestCase {
     }
 
     func testTheWaistShowsUnderItsRatioFromTheSameDay_US77_AC56() throws {
-        XCTAssertEqual(try page(try kidneysAndWaist()).waistLine, "84 cm")
+        XCTAssertEqual(try page(try kidneysAndWaist()).underTheRatio, "84 cm")
         let inches = try record(measurements: [Self.measurement("w1", "waist", 101.6, "2026-06-01")]) { $0["unitSystem"] = "conventional" }
-        XCTAssertEqual(try page(inches).waistLine, "40.0 in")
+        XCTAssertEqual(try page(inches).underTheRatio, "40.0 in")
         let noHeight = try record(measurements: [Self.measurement("w1", "waist", 84, "2026-06-01")]) { $0.removeValue(forKey: "heightCm") }
-        XCTAssertNil(try page(noHeight).waistLine, "no ratio: the row is the waist itself")
+        XCTAssertNil(try page(noHeight).underTheRatio, "no ratio: the row is the waist itself")
         let shown = try drawn(try kidneysAndWaist())
         let earlier = #"{"metric":"whtr","label":"Waist-to-height","unit":"","excluded":false,"rows":[{"id":"a","value":"0.50","day":"2026-03-01","status":"active","current":false,"correction":false,"number":0.5}]}"#
         let history = try JSONDecoder().decode(MetricHistory.self, from: Data(earlier.utf8))
-        XCTAssertNil(HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: history).waistLine, "a waist from another day is not this ratio's")
+        XCTAssertNil(HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: history).underTheRatio, "a waist from another day is not this ratio's")
     }
 
     func testTheCoreRowsPrintNoLine_US77_AC7() throws {
@@ -326,7 +329,9 @@ final class MyHealthTests: XCTestCase {
         XCTAssertNil(page.weight?.latest)
         XCTAssertNil(page.hba1c?.latest)
         XCTAssertEqual(page.waist?.latest?.value, "102")
-        XCTAssertEqual(page.weightColumn.value, "000", "the column holds waist's own value")
+        let values = page.weightValues
+        XCTAssertEqual(values.first?.label, page.waist?.label)
+        XCTAssertEqual(ValueRow.Column(values.map(\.width)).value, "000", "the column holds waist's own value")
     }
 
     func testEveryTileExplainerHasARowPage_US73_AC9() throws {
@@ -425,4 +430,15 @@ enum MyHealthHost {
         let eraser = DataEraser(store: store, sync: sync, chat: chat, reminders: nil, health: nil, live: nil)
         return NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: layout) }.environment(store).environment(eraser)
     }
+}
+
+private extension HealthPage {
+    /// The lines of the weight topic's first card of numbers.
+    var weightValues: [DrawnTopic.Value] {
+        for case .values(let values, _) in order.first(where: { $0.topic == .weight })?.parts ?? [] { return values }
+        return []
+    }
+
+    /// The waist drawn under its ratio's name.
+    var underTheRatio: String? { weightValues.first?.target }
 }

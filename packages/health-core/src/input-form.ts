@@ -18,7 +18,7 @@ export type FormField =
   // New choices use YYYY-MM and never precede `min`.
   | { kind: 'month'; key: string; label: string; value: string; when: 'past' | 'future'; min?: string }
   | { kind: 'number'; key: string; label: string; hint?: string; value: string; min: number; max: number }
-  | { kind: 'measurement'; metric: MetricType; label: string; hint?: string };
+  | { kind: 'measurement'; metric: MetricType; label: string; hint?: string | undefined };
 
 export interface FormGroup { id: string; title: string; notes: string[]; fields: FormField[] }
 
