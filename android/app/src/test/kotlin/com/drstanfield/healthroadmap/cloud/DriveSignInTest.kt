@@ -11,6 +11,9 @@ import com.drstanfield.healthroadmap.record.FakeDisk
 import com.drstanfield.healthroadmap.record.Kept
 import com.drstanfield.healthroadmap.record.Link
 import com.drstanfield.healthroadmap.record.RecordFile
+import com.drstanfield.healthroadmap.record.RecordResult
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.api.CommonStatusCodes
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -18,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,6 +82,43 @@ class DriveSignInTest {
         assertEquals(Link.None, files.link())
     }
 
+    @Test fun consentOnTheOneRetryKeepsTheAttempt() = runBlocking {
+        connect()
+        for (status in listOf(200, 401)) {
+            calls.clear()
+            reply = { if (calls.size == 1) granted else consent }
+            var checks = 0
+            val fresh = DriveSignIn(file, files, HttpSender {
+                val code = if (++checks == 1) 401 else status
+                HttpReply.Answered(code, "", emptyMap(), """{"user":$user}""".encodeToByteArray())
+            }, google)
+            fresh.begin(7)
+            val pending = fresh.state.value as SignInState.Consent
+            assertSame(consent.sender, pending.sender)
+            assertEquals(7L, pending.key)
+            fresh.returned(pending, Intent())
+            if (status == 200) {
+                val done = fresh.state.value as SignInState.Done
+                assertEquals(7L, done.key)
+                assertEquals("first", done.signedIn.account)
+            } else {
+                assertEquals(SignInState.Failed(SignInFailure.REFUSED), fresh.state.value)
+            }
+            assertEquals(2, checks)
+            assertEquals(listOf("hint" to null, "hint" to "short"), calls)
+        }
+    }
+
+    @Test fun silentConsentOnTheOneRetryNeedsSignIn() = runBlocking {
+        connect()
+        calls.clear()
+        reply = { if (calls.size == 1) granted else consent }
+        val fresh = DriveSignIn(file, files, HttpSender { HttpReply.Answered(401, "", emptyMap(), byteArrayOf()) }, google)
+        assertEquals(TokenAnswer.Failed(TokenCause.SIGN_IN), fresh.accessToken(false))
+        assertEquals(SignInState.None, fresh.state.value)
+        assertEquals(listOf("hint" to null, "hint" to "short"), calls)
+    }
+
     @Test fun consentIsOnlyForTheLiveAttempt() = runBlocking {
         reply = { consent }
         drive.begin()
@@ -127,6 +168,102 @@ class DriveSignInTest {
         assertEquals(TokenAnswer.Failed(TokenCause.NO_ANSWER), fresh.accessToken(false))
         assertTrue(fresh.endGrant())
         assertNull(fresh.hint)
+    }
+
+    @Test fun theNextAccountStartsWithoutTheOldHint() = runBlocking {
+        connect()
+        assertEquals(RecordResult.Saved, file.create("{}"))
+        assertTrue(files.disconnect(checkNotNull(files.copyDown { true })))
+        assertTrue(drive.endGrant())
+        user = """{"permissionId":"second","emailAddress":"next"}"""
+        drive.begin()
+        assertEquals(null to null, calls.last())
+        val done = drive.state.value as SignInState.Done
+        assertEquals(Kept.YES, drive.keep(done.signedIn, true))
+        assertEquals("next", drive.hint)
+    }
+
+    @Test fun aLateAccountCheckCannotReplaceANewerAttempt() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val delayed = DriveSignIn(file, files, HttpSender {
+            entered.complete(Unit)
+            release.await()
+            http.send(it)
+        }, google)
+        val first = async { delayed.begin() }
+        entered.await()
+        reply = { consent }
+        delayed.begin()
+        val current = delayed.state.value as SignInState.Consent
+        release.complete(Unit)
+        first.await()
+        assertEquals(current, delayed.state.value)
+        assertEquals(Link.None, files.link())
+    }
+
+    @Test fun accountFailureTable() = runBlocking {
+        connect()
+        val limits = listOf("rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded")
+        for ((status, reason, cause) in listOf(
+            Triple(408, "", TokenCause.NO_ANSWER),
+            Triple(429, "", TokenCause.NO_ANSWER),
+            Triple(503, "", TokenCause.NO_ANSWER),
+            Triple(403, "dailyLimitExceededUnreg", TokenCause.SIGN_IN),
+            Triple(403, "insufficientPermissions", TokenCause.SIGN_IN),
+            Triple(200, "", TokenCause.OTHER),
+        ) + limits.map { Triple(403, it, TokenCause.NO_ANSWER) }) {
+            val body = """{"error":{"errors":[null,{"reason":"other"},{"reason":"$reason"}]}}"""
+            val sender = HttpSender { HttpReply.Answered(status, "", emptyMap(), body.encodeToByteArray()) }
+            val fresh = DriveSignIn(file, files, sender, google)
+            assertEquals("$status $reason", TokenAnswer.Failed(cause), fresh.accessToken(false))
+            if (cause == TokenCause.NO_ANSWER) {
+                fresh.begin()
+                assertEquals(SignInState.Failed(SignInFailure.NO_ANSWER), fresh.state.value)
+            }
+        }
+    }
+
+    @Test fun googleFailureTable() = runBlocking {
+        connect()
+        assertEquals(SignInFailure.NO_ANSWER, playUnavailable(ConnectionResult.SERVICE_UPDATING))
+        assertEquals(SignInFailure.UNAVAILABLE, playUnavailable(ConnectionResult.SERVICE_MISSING))
+        for ((status, why, cause) in listOf(
+            Triple(CommonStatusCodes.SIGN_IN_REQUIRED, SignInFailure.REFUSED, TokenCause.SIGN_IN),
+            Triple(CommonStatusCodes.NETWORK_ERROR, SignInFailure.NO_ANSWER, TokenCause.NO_ANSWER),
+            Triple(CommonStatusCodes.TIMEOUT, SignInFailure.NO_ANSWER, TokenCause.NO_ANSWER),
+            Triple(CommonStatusCodes.CANCELED, SignInFailure.DECLINED, TokenCause.OTHER),
+            Triple(CommonStatusCodes.INTERNAL_ERROR, SignInFailure.OTHER, TokenCause.OTHER),
+            Triple(null, SignInFailure.OTHER, TokenCause.OTHER),
+        )) {
+            assertEquals(why, playFailure(status))
+            reply = { Authorization.Failed(why) }
+            assertEquals(TokenAnswer.Failed(cause), launch().accessToken(false))
+        }
+    }
+
+    @Test fun silentClearsARejectedCachedTokenExactlyOnce() = runBlocking {
+        connect()
+        for (status in listOf(200, 401)) {
+            calls.clear()
+            val sender = HttpSender {
+                val code = if (calls.size == 1) 401 else status
+                HttpReply.Answered(code, "", emptyMap(), """{"user":$user}""".encodeToByteArray())
+            }
+            val result = DriveSignIn(file, files, sender, google).accessToken(false)
+            if (status == 200) assertTrue(result is TokenAnswer.Token)
+            else assertEquals(TokenAnswer.Failed(TokenCause.SIGN_IN), result)
+            assertEquals(listOf("hint" to null, "hint" to "short"), calls)
+        }
+    }
+
+    @Test fun signingInAgainWithoutAnAddressKeepsTheSameAccountsHint() = runBlocking {
+        connect()
+        user = """{"permissionId":"first"}"""
+        drive.begin()
+        val done = drive.state.value as SignInState.Done
+        assertEquals(Kept.YES, drive.keep(done.signedIn, false))
+        assertEquals("hint", drive.hint)
     }
 
     @Test fun simultaneousRefusalsShareOneAnswer() = runBlocking {

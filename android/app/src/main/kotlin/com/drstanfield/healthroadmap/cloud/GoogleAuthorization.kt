@@ -19,6 +19,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface Authorization {
     class Token(val value: String, val scopes: List<String>) : Authorization
@@ -31,17 +32,37 @@ internal interface GoogleAuthorization {
     fun returned(data: Intent): Authorization
 }
 
+private const val GOOGLE_TASK_MS = 30_000L
+
+internal fun driveRequest(hint: String?): AuthorizationRequest {
+    val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(BuildConfig.GOOGLE_DRIVE_SCOPE)))
+    if (hint == null) request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+    else request.setAccount(Account(hint, "com.google"))
+    return request.build()
+}
+
+internal fun playUnavailable(code: Int) = when (code) {
+    ConnectionResult.SERVICE_UPDATING -> SignInFailure.NO_ANSWER
+    else -> SignInFailure.UNAVAILABLE
+}
+
+internal fun playFailure(code: Int?) = when (code) {
+    CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT -> SignInFailure.NO_ANSWER
+    CommonStatusCodes.SIGN_IN_REQUIRED -> SignInFailure.REFUSED
+    CommonStatusCodes.CANCELED -> SignInFailure.DECLINED
+    else -> SignInFailure.OTHER
+}
+
 internal class PlayAuthorization(private val context: Context) : GoogleAuthorization {
     private val client by lazy { Identity.getAuthorizationClient(context) }
 
     override suspend fun authorize(hint: String?, rejected: String?) = answer {
-        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) {
-            return@answer Authorization.Failed(SignInFailure.UNAVAILABLE)
-        }
-        if (rejected != null) client.clearToken(ClearTokenRequest.builder().setToken(rejected).build()).resultOnce()
-        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(BuildConfig.GOOGLE_DRIVE_SCOPE)))
-        if (hint != null) request.setAccount(Account(hint, "com.google"))
-        checkNotNull(client.authorize(request.build()).resultOnce()).read()
+        val availability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+        if (availability != ConnectionResult.SUCCESS) return@answer Authorization.Failed(playUnavailable(availability))
+        withTimeoutOrNull(GOOGLE_TASK_MS) {
+            if (rejected != null) client.clearToken(ClearTokenRequest.builder().setToken(rejected).build()).resultOnce()
+            checkNotNull(client.authorize(driveRequest(hint)).resultOnce()).read()
+        } ?: Authorization.Failed(SignInFailure.NO_ANSWER)
     }
 
     override fun returned(data: Intent) = answer { client.getAuthorizationResultFromIntent(data).read() }
@@ -49,7 +70,7 @@ internal class PlayAuthorization(private val context: Context) : GoogleAuthoriza
     private fun AuthorizationResult.read(): Authorization {
         if (hasResolution()) pendingIntent?.let { return Authorization.Consent { it.intentSender } }
         val token = accessToken
-        return if (token.isNullOrBlank()) Authorization.Failed(SignInFailure.REFUSED)
+        return if (token.isNullOrBlank()) Authorization.Failed(SignInFailure.OTHER)
         else Authorization.Token(token, grantedScopes)
     }
 
@@ -58,11 +79,7 @@ internal class PlayAuthorization(private val context: Context) : GoogleAuthoriza
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        Authorization.Failed(when ((error as? ApiException)?.statusCode) {
-            CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT -> SignInFailure.NO_ANSWER
-            CommonStatusCodes.CANCELED -> SignInFailure.DECLINED
-            else -> SignInFailure.REFUSED
-        })
+        Authorization.Failed(playFailure((error as? ApiException)?.statusCode))
     }
 
     private suspend fun <T> Task<T>.resultOnce(): T? = suspendCancellableCoroutine { waiting ->

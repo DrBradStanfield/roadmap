@@ -50,6 +50,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,8 +103,10 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
-        if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin(provider) } else null
-    }
+        if (eraser.state.value != Erase.Idle || (shown.value is Closed && !file.checking())) return@turn null
+        val work = attempt { cloud?.begin(provider) } ?: return@turn null
+        scope.async { attempt(work) }
+    }?.await()
 
     private fun enqueue(work: suspend () -> Unit) {
         turns.trySend { watched { attempt(work) } }

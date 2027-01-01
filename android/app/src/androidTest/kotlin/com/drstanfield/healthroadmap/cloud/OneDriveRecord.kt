@@ -2,13 +2,25 @@ package com.drstanfield.healthroadmap.cloud
 
 import android.content.Intent
 import com.drstanfield.healthroadmap.BuildConfig
+import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.engine.HttpSender
 
 internal class OneDriveRecord(var record: String) : HttpSender, GoogleAuthorization {
-    override suspend fun authorize(hint: String?, rejected: String?) = Authorization.Consent { error("unused") }
+    val hints = mutableListOf<String?>()
+    var before: suspend (HttpRequest) -> HttpReply? = { null }
+    var ask: suspend (String?) -> Authorization = { hint ->
+        if (hint == "hint") token() else Authorization.Consent { error("unused") }
+    }
 
-    override fun returned(data: Intent) = Authorization.Token("short", listOf(BuildConfig.GOOGLE_DRIVE_SCOPE))
+    override suspend fun authorize(hint: String?, rejected: String?): Authorization {
+        hints += hint
+        return ask(hint)
+    }
+
+    override fun returned(data: Intent) = token()
+
+    private fun token() = Authorization.Token("short", listOf(BuildConfig.GOOGLE_DRIVE_SCOPE))
 
     private var version = 1
 
@@ -28,5 +40,5 @@ internal class OneDriveRecord(var record: String) : HttpSender, GoogleAuthorizat
         else -> said(404)
     }
 
-    override suspend fun send(request: HttpRequest) = reply(request)
+    override suspend fun send(request: HttpRequest) = before(request) ?: reply(request)
 }

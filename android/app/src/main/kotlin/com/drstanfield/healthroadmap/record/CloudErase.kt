@@ -111,10 +111,9 @@ internal class FollowErase(
             val reminders = clearReminders()
             val questions = file.beginFirstRun()
             val units = file.keepUnitChoices("{}")
-            val hint = file.drop(SyncFile.DRIVE_HINT)
             val exports = file.clearExports()
             val chat = step == ChatStep.Written || clearChat(text)
-            if (!hint || !exports || !marked || !reminders || !questions || !units) return Cleanup.Unconfirmed
+            if (!exports || !marked || !reminders || !questions || !units) return Cleanup.Unconfirmed
             if (!chat) return Cleanup.ChatPending
         }
         return if (file.look(EraseLook.Shown(now))) Cleanup.Done else Cleanup.Unconfirmed

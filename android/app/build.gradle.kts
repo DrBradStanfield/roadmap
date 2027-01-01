@@ -24,6 +24,13 @@ android {
             val value = drive.single { it.startsWith("export const $name = ") }.split("'")[1]
             buildConfigField("String", name, "\"$value\"")
         }
+        fun table(lines: List<String>, name: String): String {
+            val declaration = lines.single { it.startsWith("const $name: ") }
+            return declaration.substringAfter("new Set([").substringBefore("])").replace("'", "\"")
+        }
+        val adapter = repo.resolve("packages/health-core/src/adapter.ts").readLines()
+        buildConfigField("int[]", "REFUSED_STATUSES", "new int[]{${table(adapter, "REFUSED_STATUSES")}}")
+        buildConfigField("String[]", "DRIVE_LIMITS", "new String[]{${table(drive, "LIMITS")}}")
         minSdk = 28
         targetSdk = 37
         versionCode = 1

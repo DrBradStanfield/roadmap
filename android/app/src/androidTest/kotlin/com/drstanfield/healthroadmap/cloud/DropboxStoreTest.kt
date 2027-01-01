@@ -48,6 +48,7 @@ import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.SyncFile
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.record.rows
 import com.drstanfield.healthroadmap.record.seenIt
 import com.drstanfield.healthroadmap.record.units
 import com.drstanfield.healthroadmap.chat.ChatFiles
@@ -55,6 +56,7 @@ import com.drstanfield.healthroadmap.reminders.Delivery
 import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
@@ -65,6 +67,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -381,6 +384,65 @@ class DropboxStoreTest {
         return store.disconnect(question)
     }
 
+    @Test fun onlyANewConnectionAsksForTheChooser() {
+        val first = driveRequest(null)
+        assertEquals(AuthorizationRequest.Prompt.SELECT_ACCOUNT, first.prompt)
+        assertEquals(null, first.account)
+        val again = driveRequest("hint")
+        assertEquals(AuthorizationRequest.Prompt.NOT_SET, again.prompt)
+        assertEquals("hint", again.account?.name)
+    }
+
+    private suspend fun Phone.connectDrive(): DriveSignIn {
+        status("onPhone")
+        val grant = checkNotNull(box.drive)
+        store.beginSignIn(grant.provider)
+        val consent = withTimeout(10_000) { grant.state.first { it is SignInState.Consent } } as SignInState.Consent
+        grant.returned(consent, Intent())
+        status("synced")
+        assertTrue(OnFile(text).ids.isNotEmpty())
+        assertEquals("hint", grant.hint)
+        return grant
+    }
+
+    @Test fun driveDeliversAnOwedEraseAfterRestart() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive)
+        phone.connectDrive()
+        drive.before = { if (it.method == "PATCH") HttpReply.Unreached(-1009) else null }
+        assertTrue(phone.delete().startsWith("waiting/"))
+        assertTrue(phone.box.files.pendingErase(null, null).isNotEmpty())
+        assertFalse(OnFile(drive.record).isEmpty)
+        drive.before = { null }
+        phone.launch()
+        phone.status("synced")
+        assertEquals(listOf(null, "hint"), drive.hints)
+        assertTrue(OnFile(drive.record).isEmpty)
+        assertEquals(OnFile(phone.text).erasedAt, OnFile(drive.record).erasedAt)
+        assertEquals("", phone.box.files.pendingErase(null, null))
+    }
+
+    @Test fun aHungAuthorizationLeavesTheStoreFreeToSaveAValue() = runBlocking<Unit> {
+        val drive = OneDriveRecord(appText("sample-record.json"))
+        val phone = Phone(drive)
+        assertEquals(SaveResult.Saved, phone.store.create())
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        drive.ask = { entered.complete(Unit); release.await(); Authorization.Failed(SignInFailure.DECLINED) }
+        val grant = checkNotNull(phone.box.drive)
+        launch { phone.store.beginSignIn(grant.provider) }
+        try {
+            withTimeout(10_000) {
+                entered.await()
+                val row = rows(drive.record, "weight").first()
+                phone.save(weight(row.getValue("value").jsonPrimitive.double, NOW.take(10)))
+                assertTrue(rows(phone.text, "weight").isNotEmpty())
+            }
+        } finally {
+            release.complete(Unit)
+        }
+    }
+
     @Test fun afterDriveEraseDropboxIsEmpty() = afterDriveErase { null }
 
     @Test fun afterDriveEraseDropboxHasAnOldCopy() = afterDriveErase { it }
@@ -396,18 +458,13 @@ class DropboxStoreTest {
         val old = appText("sample-record.json")
         val drive = OneDriveRecord(old)
         val phone = Phone(drive)
-        phone.status("onPhone")
-        val grant = checkNotNull(phone.box.drive)
-        phone.store.beginSignIn(grant.provider)
-        val consent = grant.state.value as SignInState.Consent
-        grant.returned(consent, Intent())
-        phone.status("synced")
-        assertTrue(OnFile(phone.text).ids.isNotEmpty())
-        assertEquals("hint", grant.hint)
+        val grant = phone.connectDrive()
         assertTrue(phone.delete().startsWith("done/"))
-        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.DRIVE_HINT))
+        assertTrue(grant.accessToken(true) is TokenAnswer.Token)
+        assertEquals("hint", drive.hints.last())
         assertTrue(OnFile(drive.record).isEmpty)
         assertEquals(Disconnect.Done, phone.disconnect())
+        assertEquals(RecordResult.Absent, phone.box.file.read(SyncFile.DRIVE_HINT))
         val erased = phone.text
         val removed = OnFile(erased).erasedIds
         assertTrue(removed.isNotEmpty())

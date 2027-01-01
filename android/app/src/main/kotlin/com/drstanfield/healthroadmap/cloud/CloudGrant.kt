@@ -15,6 +15,12 @@ internal interface CloudGrant {
     val files: CloudFiles
     val state: StateFlow<SignInState>
     suspend fun begin(key: Long = 0): String?
+
+    suspend fun prepare(key: Long): suspend () -> String? {
+        val address = begin(key)
+        return { address }
+    }
+
     suspend fun leave(): Boolean
     suspend fun notKept()
     suspend fun accessToken(force: Boolean): TokenAnswer

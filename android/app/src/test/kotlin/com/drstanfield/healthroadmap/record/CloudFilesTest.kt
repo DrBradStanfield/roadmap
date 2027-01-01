@@ -16,7 +16,7 @@ private const val OLD = """{"old":1}"""
 private const val NEW = """{"new":1}"""
 private const val RECORD = "health-roadmap.json"
 
-/** The phone's port for a connected engine, over a disk in memory (US-83 AC6). */
+/** The phone's port for a connected engine, over a disk in memory (US-83 AC6 and AC21). */
 class CloudFilesTest {
     private val disk = FakeDisk()
     private val file = RecordFile(File("/data/no_backup/Record"), disk)
@@ -62,6 +62,7 @@ class CloudFilesTest {
             assertEquals(stop, stop in listOf("missing", "done"), checked != null && port.disconnect(checked))
             assertEquals(stop, stop !in listOf("missing", "done"), port.link() is Link.Connected)
             if (port.link() == Link.None) assertNull(held("sync-drive-hint"))
+            else assertEquals("hint", held("sync-drive-hint"))
         }
     }
 
@@ -388,7 +389,8 @@ class CloudFilesTest {
 
     @Test
     fun leftoversGoOnlyWhenNoCloudIsNamed() {
-        linked()
+        linked("google-drive", "first")
+        put("sync-drive-hint", "hint")
         port.pending("set")
         val all = disk.files.keys.toSet()
         port.clearLeftovers()

@@ -106,11 +106,11 @@ internal class CloudConnection(
         return true
     }
 
-    suspend fun begin(provider: String): String? {
+    suspend fun begin(provider: String): (suspend () -> String?)? {
         val grant = grants[provider] ?: return null
         send("signInStarted") { put("provider", provider) }
         if (connection.effects.isNotEmpty() || !providers.leave(except = provider)) return null
-        return grant.begin(connection.signInKey)
+        return grant.prepare(connection.signInKey)
     }
 
     private suspend fun returned(grant: CloudGrant, done: SignInState.Done) {

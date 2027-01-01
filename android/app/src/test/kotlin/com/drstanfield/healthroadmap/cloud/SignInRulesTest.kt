@@ -40,15 +40,17 @@ class SignInRulesTest {
     @Test
     fun everyStepFromEveryState() {
         val consent = SignInState.Consent({ error("unused") }, 1)
+        val retry = SignInState.Consent(consent.sender, 1, DriveAttempt.Retry)
         val done = SignInState.Done(SignedIn("account") { true })
-        val states = listOf(None, Away, Exchanging(1), declined, consent, done)
+        val states = listOf(None, Away, Exchanging(1), declined, consent, retry, done)
         val steps = mapOf(
             Began to List(states.size) { Away },
             NotBegun to List(states.size) { Failed(SignInFailure.NOT_KEPT) },
             Claimed(2) to List(states.size) { Exchanging(2) },
             Left to List(states.size) { None },
-            Ended(1, declined) to listOf(None, Away, declined, declined, consent, done),
-            Ended(1, consent) to listOf(None, Away, consent, declined, consent, done),
+            Ended(1, declined) to listOf(None, Away, declined, declined, consent, retry, done),
+            Ended(1, consent) to listOf(None, Away, consent, declined, consent, retry, done),
+            Ended(1, retry) to listOf(None, Away, retry, declined, consent, retry, done),
             Ended(2, None) to states,
         )
         for ((event, next) in steps) assertEquals("$event", next, states.map { transition(it, event) })

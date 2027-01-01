@@ -19,6 +19,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+internal sealed interface DriveAttempt {
+    data object First : DriveAttempt
+    data object Retry : DriveAttempt
+}
 
 internal sealed interface DriveAccess {
     data object Missing : DriveAccess
@@ -70,10 +78,15 @@ internal class DriveSignIn(
     @Synchronized
     private fun claim(): Int = (++attempts).also { send(SignInEvent.Claimed(it)) }
 
-    override suspend fun begin(key: Long): String? = withContext(Dispatchers.IO) {
+    override suspend fun begin(key: Long): String? = prepare(key).invoke()
+
+    override suspend fun prepare(key: Long): suspend () -> String? {
         val id = claim()
-        finish(id, key, google.authorize(hint, null))
-        null
+        val account = hint
+        return {
+            withContext(Dispatchers.IO) { finish(id, key, initialAccount(google.authorize(account, null), account)) }
+            null
+        }
     }
 
     suspend fun returned(consent: SignInState.Consent, data: Intent?) = withContext(Dispatchers.IO) {
@@ -82,18 +95,19 @@ internal class DriveSignIn(
             claim()
         }
         val answer = if (data == null) Authorization.Failed(SignInFailure.DECLINED) else google.returned(data)
-        finish(id, consent.key, answer)
+        val result = when (consent.attempt) {
+            DriveAttempt.First -> initialAccount(answer, hint)
+            DriveAttempt.Retry -> retryAccount(answer)
+        }
+        finish(id, consent.key, result)
     }
 
-    private suspend fun finish(id: Int, key: Long, answer: Authorization) {
-        val result = when (answer) {
-            is Authorization.Consent -> SignInState.Consent(answer.sender, key)
-            is Authorization.Failed -> SignInState.Failed(answer.why)
-            is Authorization.Token -> when (val checked = initialAccount(answer)) {
-                Checked.Expired -> SignInState.Failed(SignInFailure.REFUSED)
-                is Checked.Failed -> SignInState.Failed(checked.why)
-                is Checked.Grant -> SignInState.Done(SignedIn(checked.user.permissionId) { keepGrant(checked) }, key)
-            }
+    private fun finish(id: Int, key: Long, checked: Checked) {
+        val result = when (checked) {
+            is Checked.Consent -> SignInState.Consent(checked.answer.sender, key, checked.attempt)
+            Checked.Expired -> SignInState.Failed(SignInFailure.REFUSED)
+            is Checked.Failed -> SignInState.Failed(checked.why)
+            is Checked.Grant -> SignInState.Done(SignedIn(checked.user.permissionId) { keepGrant(checked) }, key)
         }
         send(SignInEvent.Ended(id, result))
     }
@@ -102,19 +116,25 @@ internal class DriveSignIn(
     @Serializable private class User(val permissionId: String, val emailAddress: String? = null)
 
     private sealed interface Checked {
+        class Consent(val answer: Authorization.Consent, val attempt: DriveAttempt) : Checked
         data object Expired : Checked
         class Failed(val why: SignInFailure) : Checked
         class Grant(val user: User, val token: TokenAnswer.Token) : Checked
     }
 
-    private suspend fun initialAccount(token: Authorization.Token): Checked {
-        val first = checkAccount(token)
-        if (first != Checked.Expired) return first
-        return when (val fresh = google.authorize(hint, token.value)) {
-            is Authorization.Token -> checkAccount(fresh)
-            is Authorization.Failed -> Checked.Failed(fresh.why)
-            is Authorization.Consent -> Checked.Failed(SignInFailure.REFUSED)
+    private suspend fun initialAccount(answer: Authorization, account: String?): Checked = when (answer) {
+        is Authorization.Consent -> Checked.Consent(answer, DriveAttempt.First)
+        is Authorization.Failed -> Checked.Failed(answer.why)
+        is Authorization.Token -> when (val first = checkAccount(answer)) {
+            Checked.Expired -> retryAccount(google.authorize(account, answer.value))
+            else -> first
         }
+    }
+
+    private suspend fun retryAccount(answer: Authorization): Checked = when (answer) {
+        is Authorization.Consent -> Checked.Consent(answer, DriveAttempt.Retry)
+        is Authorization.Failed -> Checked.Failed(answer.why)
+        is Authorization.Token -> checkAccount(answer)
     }
 
     private suspend fun checkAccount(token: Authorization.Token): Checked {
@@ -122,17 +142,36 @@ internal class DriveSignIn(
         val url = "${BuildConfig.DRIVE_API}/about?fields=user(permissionId,emailAddress)"
         val headers = mapOf("Authorization" to "Bearer ${token.value}")
         val reply = http.send(HttpRequest("GET", url, headers, null))
-        if (reply !is HttpReply.Answered || reply.status >= 500) return Checked.Failed(SignInFailure.NO_ANSWER)
+        if (reply !is HttpReply.Answered) return Checked.Failed(SignInFailure.NO_ANSWER)
         if (reply.status == 401) return Checked.Expired
-        if (reply.status != 200) return Checked.Failed(SignInFailure.REFUSED)
+        if (reply.status != 200) {
+            val refused = reply.status in BuildConfig.REFUSED_STATUSES && !reply.rateLimited()
+            return Checked.Failed(if (refused) SignInFailure.REFUSED else SignInFailure.NO_ANSWER)
+        }
         val user = runCatching { Json.decodeFromString<About>(reply.body.decodeToString(throwOnInvalidSequence = true)).user }.getOrNull()
         if (user == null || user.permissionId.isBlank()) return Checked.Failed(SignInFailure.NO_ACCOUNT)
         return Checked.Grant(user, TokenAnswer.Token(token.value))
     }
 
+    private fun HttpReply.Answered.rateLimited(): Boolean {
+        if (status != 403) return false
+        val root = runCatching { Json.parseToJsonElement(body.decodeToString()) }.getOrNull() as? JsonObject
+        val error = root?.get("error") as? JsonObject
+        val errors = error?.get("errors") as? JsonArray ?: return false
+        return errors.any {
+            val reason = (it as? JsonObject)?.get("reason") as? JsonPrimitive
+            reason != null && reason.content in BuildConfig.DRIVE_LIMITS
+        }
+    }
+
     private fun keepGrant(grant: Checked.Grant): Boolean {
         val email = grant.user.emailAddress
-        val kept = if (email.isNullOrBlank()) file.drop(SyncFile.DRIVE_HINT) else file.keep(SyncFile.DRIVE_HINT, email)
+        val kept = if (!email.isNullOrBlank()) file.keep(SyncFile.DRIVE_HINT, email)
+        else when (val link = files.link()) {
+            is Link.Connected -> link.provider == provider && link.account == grant.user.permissionId
+            Link.None -> file.drop(SyncFile.DRIVE_HINT)
+            Link.DidNotLoad -> false
+        }
         if (kept) access = transition(access, AccessEvent.Keep(grant.token))
         return kept
     }
@@ -183,14 +222,14 @@ internal class DriveSignIn(
         val again = TokenAnswer.Failed(TokenCause.SIGN_IN)
         val link = files.link() as? Link.Connected ?: return again
         if (link.provider != provider || !files.canUse(link)) return again
-        val result = when (val answer = google.authorize(hint, rejected)) {
-            is Authorization.Consent -> return again
-            is Authorization.Failed -> Checked.Failed(answer.why)
-            is Authorization.Token -> checkAccount(answer)
-        }
-        return when (result) {
-            Checked.Expired -> again
-            is Checked.Failed -> if (result.why == SignInFailure.NO_ANSWER) TokenAnswer.Failed(TokenCause.NO_ANSWER) else again
+        val account = hint
+        return when (val result = initialAccount(google.authorize(account, rejected), account)) {
+            is Checked.Consent, Checked.Expired -> again
+            is Checked.Failed -> when (result.why) {
+                SignInFailure.REFUSED -> again
+                SignInFailure.NO_ANSWER -> TokenAnswer.Failed(TokenCause.NO_ANSWER)
+                else -> TokenAnswer.Failed(TokenCause.OTHER)
+            }
             is Checked.Grant -> if (result.user.permissionId == link.account) result.token else again
         }
     }

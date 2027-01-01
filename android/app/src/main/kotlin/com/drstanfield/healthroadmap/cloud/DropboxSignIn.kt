@@ -25,7 +25,7 @@ import kotlinx.serialization.json.Json
 /** Who signed in. Never a data class: its text would print the account. */
 class SignedIn internal constructor(val account: String, internal val keepTokens: () -> Boolean)
 
-enum class SignInFailure { DECLINED, NO_ANSWER, REFUSED, NO_ACCOUNT, NOT_KEPT, UNAVAILABLE }
+enum class SignInFailure { DECLINED, NO_ANSWER, REFUSED, NO_ACCOUNT, NOT_KEPT, UNAVAILABLE, OTHER }
 
 /** Where the one sign-in is. A process that ended starts at None, and the attempt on file can still come back. */
 sealed interface SignInState {
@@ -36,7 +36,11 @@ sealed interface SignInState {
 
     data class Exchanging(val attempt: Int) : SignInState
 
-    class Consent internal constructor(val sender: () -> android.content.IntentSender, internal val key: Long) : SignInState
+    class Consent internal constructor(
+        val sender: () -> android.content.IntentSender,
+        internal val key: Long,
+        internal val attempt: DriveAttempt = DriveAttempt.First,
+    ) : SignInState
 
     class Done(val signedIn: SignedIn, val key: Long = 0) : SignInState
 
