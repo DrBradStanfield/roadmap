@@ -24,6 +24,7 @@
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { APPLE_HEALTH_WARNING } from './erase-outcome';
 import { DOCUMENT_FOLDERS } from './document-path';
 import { ORIGINAL_WORDS } from './entry-words';
 import { sleepRules } from './live-sleep';
@@ -529,6 +530,7 @@ it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () 
     'unreachable/erase': erase('\\(provider.label) could not be reached'),
     websiteDeleted: erase(' Any website chat history in \\(provider.label) was'),
     emailReminder: 'To stop email reminders, use the unsubscribe link in the email.',
+    healthDays: APPLE_HEALTH_WARNING.unreached,
     'incomplete/erase': 'The erase started, but the app could not confirm every copy. Sync with Dropbox and check again.',
     'unknown/erase': 'The app could not confirm what was deleted. Sync with Dropbox and try again.',
     ...outcomes,

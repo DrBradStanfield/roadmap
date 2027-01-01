@@ -255,11 +255,14 @@ internal class CloudConnection(
             show(it, if (result.chatErased == true) ChatStep.Written else ChatStep.Check)
         }
         val stopped = emails.await()
+        // Last, so a stop here costs nothing else (US-81 AC6).
+        val days = if (result.success) engine.emptyHealthDays() else ""
+        val notes = result.notes(stopped, days)
         when {
             view == null -> CloudErase.Unknown
             !cleared || !file.holdsErase(view.record) || cleanup == Cleanup.Unconfirmed ->
-                CloudErase.Landed("incomplete/erase", result.warning, result.emailNotes(stopped))
-            else -> result.outcome(cleanup == Cleanup.Done, stopped)
+                CloudErase.Landed("incomplete/erase", result.warning(days), notes)
+            else -> result.outcome(cleanup == Cleanup.Done, days, notes)
         }
     }
 
