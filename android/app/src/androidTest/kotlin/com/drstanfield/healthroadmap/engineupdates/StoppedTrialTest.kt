@@ -582,6 +582,24 @@ class StoppedTrialTest {
         assertEquals(version, file.restarted())
     }
 
+    @Test fun aTouchAfterTheMarkLeavesTheVersionFree() = runBlocking<Unit> {
+        val file = linked()
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = linkedLaunch(file, boot, loop)
+        loop.send(Update.Action.Check)
+        loop.send(Update.Action.Found)
+        var requests = 0
+        withTimeout(30000) {
+            launch { (loop.state.first { it is Update.Restarting } as Update.Restarting).drawn.complete(Unit) }
+            record.swap(boot.foreground(), loop, Job(), { requests++ }) { file.restarted() == 0L }
+        }
+        assertEquals(0, requests)
+        assertEquals(version, file.restarted())
+        assertEquals(Update.Idle, loop.state.value)
+        assertTrue(record.newer(boot.foreground()))
+    }
+
     @Test fun aStopWhileCoveredTakesTheCoverAway() = runBlocking<Unit> {
         val file = linked()
         val boot = EngineBoot(context, Event.Background, store, facts, pins)
