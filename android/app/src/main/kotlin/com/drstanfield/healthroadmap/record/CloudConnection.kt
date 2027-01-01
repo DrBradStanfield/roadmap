@@ -228,6 +228,11 @@ internal class CloudConnection(
         return CloudStep.Outcome("failed", false)
     }
 
+    suspend fun confirmUpload(): Boolean {
+        val flush = engine.cloudFlush().valueOrNull() as? DoorAnswer.Text
+        return flush?.text == CloudFlushAnswer.SAVED.value && files.pending("get") == 0
+    }
+
     suspend fun syncNow() {
         val current = session ?: return visible()
         send("syncStarted")
@@ -261,8 +266,9 @@ internal class CloudConnection(
 
     fun create(text: String) = if (connection.provider == null) file.create(text) else files.replace(text, null)
 
-    fun replace(text: String, over: String) =
-        if (connection.provider == null) file.replace(text, over) else files.replace(text, over)
+    /** `commit` holds the phone's own write alone. A connected record is refused by its session instead. */
+    fun replace(text: String, over: String, commit: (() -> Unit) -> Unit) =
+        if (connection.provider == null) file.replace(text, over, commit) else files.replace(text, over)
 
     suspend fun edited() {
         if (connection.provider != null) send("edited")
@@ -327,7 +333,7 @@ internal class CloudConnection(
     private fun open(effect: Effect.Open) {
         val provider = checkNotNull(connection.provider)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val rule = if (!files.hasPin()) "never-erased" else "same-record"
+            val rule = if (file.read(SyncFile.HISTORY) == RecordResult.Absent) "never-erased" else "same-record"
             val result = engine.cloudOpen(provider, effect, rule)
             enqueue {
                 if (connection.attempt != effect.attempt) return@enqueue

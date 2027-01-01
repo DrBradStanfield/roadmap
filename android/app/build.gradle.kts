@@ -17,6 +17,8 @@ android {
         buildConfigField("boolean", "DROPBOX_SYNC", "false")
         buildConfigField("boolean", "GOOGLE_DRIVE_SYNC", "false")
         applicationId = "com.drstanfield.healthroadmap"
+        buildConfigField("boolean", "CHAT_ENABLED", "false")
+        buildConfigField("boolean", "UPLOADS_ENABLED", "false")
         minSdk = 28
         targetSdk = 37
         versionCode = 1

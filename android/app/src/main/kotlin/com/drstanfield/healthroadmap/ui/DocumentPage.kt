@@ -30,6 +30,7 @@ import com.drstanfield.healthroadmap.bridge.ShelfBlock
 import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.StackedRow
+import com.drstanfield.healthroadmap.health.InlineRun
 import com.drstanfield.healthroadmap.health.inlineRuns
 import com.drstanfield.healthroadmap.health.shown
 import com.drstanfield.healthroadmap.health.stackedRows
@@ -42,7 +43,11 @@ fun DocumentPage(document: ShelfDocument, words: QuestionWords.Document) = Reade
         Quiet(document.dated(words))
         document.sourceFileName?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
-    val blocks = remember(document) { document.shown }
+    DocumentBody(remember(document) { document.shown })
+}
+
+@Composable
+internal fun DocumentBody(blocks: List<ShelfBlock>) {
     if (blocks.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { blocks.forEach { Block(it) } } }
 }
 
@@ -106,13 +111,15 @@ private fun Table(rows: List<List<String>>) = BoxWithConstraints {
 private val GAP = 16.dp
 
 private fun styled(text: String): AnnotatedString = buildAnnotatedString {
-    for (run in inlineRuns(text)) {
-        val style = SpanStyle(
-            fontWeight = FontWeight.Bold.takeIf { run.bold },
-            fontStyle = FontStyle.Italic.takeIf { run.italic },
-            fontFamily = FontFamily.Monospace.takeIf { run.code },
-            textDecoration = TextDecoration.LineThrough.takeIf { run.strike },
-        )
-        withStyle(style) { append(run.text) }
-    }
+    for (run in inlineRuns(text)) appendRun(run)
+}
+
+internal fun AnnotatedString.Builder.appendRun(run: InlineRun) {
+    val style = SpanStyle(
+        fontWeight = FontWeight.Bold.takeIf { run.bold },
+        fontStyle = FontStyle.Italic.takeIf { run.italic },
+        fontFamily = FontFamily.Monospace.takeIf { run.code },
+        textDecoration = TextDecoration.LineThrough.takeIf { run.strike },
+    )
+    withStyle(style) { append(run.text) }
 }

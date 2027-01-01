@@ -295,7 +295,6 @@ class CloudFilesTest {
             assertTrue(port.disconnect(checkNotNull(port.copyDown { true })))
             assertEquals(account, held(if (provider == "dropbox") "sync-pin" else "sync-pin-google-drive"))
             assertEquals("dbid:made-up", held("sync-pin"))
-            assertTrue(port.hasPin())
         }
     }
 

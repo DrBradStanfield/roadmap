@@ -10,6 +10,7 @@ import { KEEP_VALUE, REMOVE_ACTION, REMOVE_BODY, REMOVE_TITLE, REMOVE_VALUE } fr
 import type { MedicineRow } from '../../packages/health-core/src/record-medicine-rows';
 import { medicineSheetSave } from '../../packages/health-core/src/record-medicine-sheet';
 import { removeValues } from '../../packages/health-core/src/record-remove';
+import { copyHolds } from '../../packages/health-core/src/record-session-mirror';
 import { cloudTarget } from './cloud';
 import { checkArgs } from './contract';
 import { BLOOD_TEST_SEARCH_ASK } from './contract-lab-search';
@@ -87,4 +88,10 @@ export function bloodTestSearchJson(ask: string): string {
   checkArgs('bloodTestSearchJson', arguments);
   const { search, held, offersPsa } = BLOOD_TEST_SEARCH_ASK.parse(JSON.parse(ask));
   return JSON.stringify(bloodTestSearch(search, heldBloodTests(held, offersPsa), labSearch(search)));
+}
+
+export function phoneHoldsJson(phoneJson: string, shownJson: string, nowIso: string, deviceId: string): string {
+  checkArgs('phoneHoldsJson', arguments);
+  const [phone, shown] = [phoneJson, shownJson].map((record) => readRecord(record, nowIso, deviceId));
+  return JSON.stringify(copyHolds(phone, shown, { now: nowIso, deviceId }));
 }

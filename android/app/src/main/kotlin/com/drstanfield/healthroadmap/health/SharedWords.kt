@@ -13,6 +13,7 @@ object SharedWords {
     const val NOT_SAVED = "That could not be saved."
     const val NOT_CONFIRMED = "This phone could not confirm that this was saved. Check it before you try again."
     const val CHANGED = "Your record changed while this was open, so this was not saved. Close this and enter the value again."
+    const val CHAT_ERASED = "Your data was deleted since the chat suggested this, so it was not saved."
     const val ABOUT_YOU = "About you"
     const val BIRTH_YEAR = "Birth year"
     const val BIRTH_MONTH = "Birth month"

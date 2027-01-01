@@ -190,13 +190,15 @@ extension AppleHealthSync {
             defer { self.requests[kinds] = nil }
             for earlier in requests.values { _ = await earlier.result }
             guard started == labIdentity else { throw CancellationError() }
-            let due: Set<ClinicalKind>
-            if let kinds { due = try await client.requestRecords(kinds) }
-            else { due = try await client.requestAuthorization() }
-            if due.contains(.medicines) { medicationMemory.asked = .now }
-            if due.contains(.labs) {
-                memory.labResultsAsked = .now
-                analytics?.event(.healthRecordsAsked)
+            try await store.engine.gate.run {
+                let due: Set<ClinicalKind>
+                if let kinds { due = try await client.requestRecords(kinds) }
+                else { due = try await client.requestAuthorization() }
+                if due.contains(.medicines) { medicationMemory.asked = .now }
+                if due.contains(.labs) {
+                    memory.labResultsAsked = .now
+                    analytics?.event(.healthRecordsAsked)
+                }
             }
         }
         requests[kinds] = request
@@ -227,10 +229,13 @@ extension AppleHealthSync {
     // Capture the destination once after Apple's sheet, even if one reader resumes later.
     func permission(for kinds: Set<ClinicalKind>) -> RecordsPermission {
         let identity = labIdentity
+        let (gate, ticket) = (store.engine.gate, store.engine.gate.admit())
         return Task { @MainActor in
-            guard identity == labIdentity else { throw CancellationError() }
-            try await askForRecords(kinds)
-            return clinicalTarget
+            try await gate.carry(ticket) {
+                guard identity == labIdentity else { throw CancellationError() }
+                try await askForRecords(kinds)
+                return clinicalTarget
+            }
         }
     }
 
@@ -250,8 +255,9 @@ extension AppleHealthSync {
         if let labImport, labImport.summary.isCurrent { return labImport }
         let summary = HealthRecordsImport.Summary(self)
         summary.send(.tapped)
+        let (gate, ticket) = (store.engine.gate, store.engine.gate.admit())
         let task = Task { @MainActor in
-            let end = await readHealthRecords(summary, request: request)
+            let end = await gate.carry(ticket) { await readHealthRecords(summary, request: request) }
             if let end, summary.isCurrent { summary.send(.ended(end)) }
             else { summary.send(.erased) }
             if labImport?.summary === summary { labImport = nil }

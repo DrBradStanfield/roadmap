@@ -53,6 +53,24 @@ enum ReminderMode: Equatable {
     }
 }
 
+/// The mode as this phone saved it. An opt-in file that is there but cannot be read is unread, never off.
+enum SavedReminders: Equatable {
+    case unread
+    case known(ReminderMode)
+
+    nonisolated static func transition(_ saved: SavedReminders, _ event: ReminderEvent) -> (SavedReminders, ReminderEffect?) {
+        switch (saved, event) {
+        case (.known(let mode), _):
+            let (next, effect) = ReminderMode.transition(mode, event)
+            return (.known(next), effect)
+        // The person's own answer, or an erase, replaces whatever the file says.
+        case (.unread, .tappedOff): return (.known(.off), .refresh)
+        case (.unread, .tappedOn), (.unread, .erased): return transition(.known(.off), event)
+        case (.unread, .incompatible), (.unread, .compatible), (.unread, .asked), (.unread, .read): return (.unread, nil)
+        }
+    }
+}
+
 enum ReminderEvent: Equatable {
     case incompatible(epoch: Int?)
     case compatible

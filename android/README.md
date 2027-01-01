@@ -62,7 +62,7 @@ With `DROPBOX_SYNC` on, My health and About you open Sync. The welcome opens Con
 With the flag off the app ignores browser returns and refuses to open a linked file. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
 A draft keeps the session it saw. A phone draft can enter the session reopened at launch with the same erase identity.
 Disconnect asks through the engine. The store holds its turn through the copy down and checks the saved file before removing the provider.
-The linked account owns its pending erase. After Disconnect, sync-pin tells the engine to check for the same record on the next connection. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
+The linked account owns its pending erase. Once a connection has opened a record, sync-history tells the engine to check for the same record on the next one. A phone that never finished connecting is not checked. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
 the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt. An open session runs the engine’s cloud erase.
 The phone keeps the last erase identity it saw in `sync-counted`. While an erase is in doubt, the next launch waits for
 the cloud before showing a record. A newer erase clears chats, reminders, cached exports and per-test units before the count moves.
@@ -198,8 +198,9 @@ What Android still needs: a reader for each untyped door answer, and the screen 
 
 ## Chat
 
-Chat is not offered yet. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
-No screen calls `ChatLine`. Its only network entry is an agreed question. `ChatFiles` keeps consent and the signing counter
+Every build leaves `BuildConfig.CHAT_ENABLED` off. When enabled, `ChatTabs` shows My health and Chat after the first run.
+`ChatPlace` holds the selected tab, menu or history. `Sharing` gates the conversation on consent. `chat/` holds the turn, conversation read and follow rules, checked against the same tables as the iPhone.
+Only a question sent after agreement reaches `ChatLine`. `ChatFiles` keeps consent and the signing counter
 in the no-backup folder. The process shares one queue, including registration. OkHttp provides cancellable, one-shot
 POSTs that follow no redirect and are never sent twice. The shared chat table beside `shared-constants.json` holds the request
 limits, allowed fields and words. Only a returned `ChatReply.Done` can finish an exchange. `ChatModel` holds the draft and transcript in memory.

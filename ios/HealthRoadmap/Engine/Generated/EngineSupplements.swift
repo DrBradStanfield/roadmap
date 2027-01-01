@@ -53,4 +53,14 @@ extension HealthEngine {
     static func readBloodTestSearchJson(_ text: String) throws -> BloodTestSearch {
         try JSONDecoder().decode(BloodTestSearch.self, from: Data(text.utf8))
     }
+
+    /// `phoneHoldsJson`: answers at once; nil from an engine without it.
+    func doorPhoneHoldsJson(phoneJson: String, shownJson: String, nowIso: String, deviceId: String) throws -> String? {
+        try optionalCall("phoneHoldsJson", [phoneJson, shownJson, nowIso, deviceId])
+    }
+
+    /// `phoneHoldsJson`'s answer read as Bool: a field this build does not know is ignored, an optional one left out is nil.
+    static func readPhoneHoldsJson(_ text: String) throws -> Bool {
+        try JSONDecoder().decode(Bool.self, from: Data(text.utf8))
+    }
 }

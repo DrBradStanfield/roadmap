@@ -44,6 +44,9 @@ final class TourGuide {
         }
     }
 
+    /// The screens are gone. Their closures hold this guide and the engine.
+    func forget() { (ended, scroll, openLabUpload) = (nil, nil, nil) }
+
     func start() -> Bool {
         guard TourSetup.presents else { return false }
         let before = state

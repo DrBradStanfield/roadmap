@@ -1,13 +1,18 @@
 package com.drstanfield.healthroadmap.chat
 
 import com.drstanfield.healthroadmap.bridge.ChatConversation
+import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.ChatMessage
+import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.entry.Unprinted
 import com.drstanfield.healthroadmap.record.Eraser
 import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.changedErase
 import com.drstanfield.healthroadmap.record.open
 import com.drstanfield.healthroadmap.record.replacements
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -15,6 +20,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 
 internal sealed class HistoryList : Unprinted() {
     object Unavailable : HistoryList()
@@ -70,6 +76,7 @@ internal sealed class Tail : Unprinted() {
 internal data class ChatState(
     val generation: Long,
     val id: UUID,
+    val place: ChatPlace = ChatPlace.Health,
     val draft: ChatLimits.Edit = ChatLimits.edit(""),
     val turn: ChatTurn = ChatTurn(),
     val thread: ChatThreadRead = ChatThreadRead.Ready(),
@@ -77,15 +84,17 @@ internal data class ChatState(
     val messages: List<ChatMessage> = emptyList(),
     val sources: Map<String, List<String>> = emptyMap(),
     val unsaved: Set<String> = emptySet(),
+    val edits: ChatEdits = ChatEdits.Ready(),
     val tail: Tail = Tail.Empty,
     val history: HistoryList = HistoryList.Loaded(emptyList()),
     val undeleted: Set<String> = emptySet(),
 ) : Unprinted() {
-    val canAsk get() = !turn.busy && thread.canAsk
+    val busy get() = turn.busy || edits is ChatEdits.Writing
+    val canAsk get() = !busy && thread.canAsk
     fun latest() = follow.transition(ChatFollow.Event.ToLatest)
 
     fun leave(next: UUID) = copy(id = next, messages = emptyList(), sources = emptyMap(), unsaved = emptySet(),
-        tail = Tail.Empty, follow = latest(), thread = thread.transition(ChatThreadRead.Event.Leave))
+        tail = Tail.Empty, edits = edits.transition(DropEdits), follow = latest(), thread = thread.transition(ChatThreadRead.Event.Leave))
 
     fun start(question: Question, next: ChatLimits.Edit) = copy(turn = turn.transition(ChatTurn.Event.Send),
         draft = next, follow = latest(), tail = Tail.Pending(Exchange(question.message)))
@@ -102,11 +111,11 @@ internal data class ChatState(
 
     fun interrupted(at: Long): ChatState {
         val stopped = if (turn.phase == ChatTurn.Phase.Answered) settled(turn.turn, false) else stop()
-        return stopped.copy(generation = at, history = history.transition(HistoryList.Event.Interrupted),
+        return stopped.copy(generation = at, edits = edits.transition(DropEdits), history = history.transition(HistoryList.Event.Interrupted),
             thread = if (thread is ChatThreadRead.Loading) thread.transition(ChatThreadRead.Event.Leave) else thread)
     }
 
-    fun erased(at: Long, next: UUID) = ChatState(at, next, turn = turn.transition(ChatTurn.Event.Erase).transition(ChatTurn.Event.Stop),
+    fun erased(at: Long, next: UUID) = ChatState(at, next, edits = edits.transition(DropEdits), turn = turn.transition(ChatTurn.Event.Erase).transition(ChatTurn.Event.Stop),
         thread = thread.transition(ChatThreadRead.Event.Leave))
 
     fun reply(number: Long, event: ChatReply): ChatState {
@@ -125,6 +134,9 @@ internal data class ChatState(
 }
 
 internal interface ChatBook {
+    val seen: Seen?
+    suspend fun take(at: Long, asked: Seen, edits: JsonArray): EditEvent
+    suspend fun apply(at: Long, writing: ChatEdits.Writing): SaveResult
     suspend fun list(at: Long): List<ChatConversation>?
     suspend fun messages(at: Long, id: String): List<ChatMessage>?
     suspend fun delete(at: Long, id: String): Boolean
@@ -132,6 +144,17 @@ internal interface ChatBook {
 }
 
 internal class StoredChats(private val store: RecordStore) : ChatBook {
+    override val seen get() = store.open?.seen
+    override suspend fun apply(at: Long, writing: ChatEdits.Writing) = store.chatEdit(at, writing.banner.seen, writing.edit)
+
+    override suspend fun take(at: Long, asked: Seen, edits: JsonArray): EditEvent {
+        val edit = EngineEdit.ChatEdits("medications", edits, LocalDate.now().toString())
+        var preview: ChatEditsPreview? = null
+        val result = store.chatEdit(at, asked, edit) { preview = it }
+        return preview?.let { Taken(asked, edit, it, result) }
+            ?: Unreadable(asked, if (result is SaveResult.Refused) "moved" else "unreadable")
+    }
+
     override suspend fun list(at: Long): List<ChatConversation>? = store.history(at) { this.list(at) }
     override suspend fun messages(at: Long, id: String): List<ChatMessage>? = store.history(at) { this.messages(at, id) }
     override suspend fun delete(at: Long, id: String) = store.history(at) { this.delete(at, id) } == true
@@ -177,6 +200,10 @@ internal class ChatModel(
 
     private fun live(at: Long) = held.value.generation == at && eraser.accepts(at)
 
+    fun go(tap: ChatPlace.Tap) {
+        held.value = held.value.run { copy(place = place.transition(tap)) }
+    }
+
     fun type(text: String) { if (live(held.value.generation)) held.value = held.value.copy(draft = ChatLimits.edit(text)) }
     fun follow(event: ChatFollow.Event) { held.value = held.value.run { copy(follow = follow.transition(event)) } }
 
@@ -185,6 +212,8 @@ internal class ChatModel(
         request.cancel()
         held.value = held.value.stop()
     }
+
+    fun starter(text: String) = send(text, held.value.draft)
 
     fun send() = send(held.value.draft.text, ChatLimits.edit(""))
 
@@ -198,6 +227,7 @@ internal class ChatModel(
         val now = held.value
         val at = now.generation
         if (!live(at) || !now.canAsk || text.isBlank()) return
+        val asked = book.seen
         val question = Question(text.trim(), now.id, now.messages)
         held.value = now.start(question, draft)
         val number = held.value.turn.turn
@@ -214,21 +244,40 @@ internal class ChatModel(
             if (result !is ChatReply.Done) return@launch
             val last = answered.messages.last()
             val saved = book.record(at, question, result, last.content)
-            if (live(at)) {
+            if (result.edits != null && asked != null && live(at) && held.value.turn.shows(number)) {
+                val taken = book.take(at, asked, result.edits)
+                if (live(at) && held.value.turn.shows(number)) change(taken)
+            }
+            if (live(at) && held.value.turn.shows(number)) {
                 held.value = held.value.settled(number, saved)
                 if (saved) history()
             }
         }
     }
 
+    private fun change(event: EditEvent) {
+        held.value = held.value.run { copy(edits = edits.transition(event)) }
+    }
+
+    fun edit(event: EditEvent) {
+        val now = held.value
+        if (now.busy || !live(now.generation)) return
+        change(event)
+        val writing = held.value.edits as? ChatEdits.Writing ?: return
+        scope.launch {
+            val result = book.apply(now.generation, writing)
+            if (live(now.generation)) change(Finished(writing, result))
+        }
+    }
+
     fun newChat() {
-        if (live(held.value.generation) && !held.value.turn.busy) held.value = held.value.leave(UUID.randomUUID())
+        if (live(held.value.generation) && !held.value.busy) held.value = held.value.leave(UUID.randomUUID())
     }
 
     fun open(id: String) {
         val now = held.value
         val at = now.generation
-        if (!live(at) || now.turn.busy) return
+        if (!live(at) || now.busy) return
         val read = now.thread.transition(ChatThreadRead.Event.Open(id))
         held.value = now.copy(thread = read)
         scope.launch {
@@ -253,7 +302,7 @@ internal class ChatModel(
 
     fun delete(id: String) {
         val now = held.value
-        if (!live(now.generation) || now.turn.busy) return
+        if (!live(now.generation) || now.busy) return
         if (id in (now.history as? HistoryList.Loaded)?.deleting.orEmpty()) return
         if (now.id.toString() == id || (now.thread as? ChatThreadRead.Loading)?.id == id) newChat()
         refresh++
