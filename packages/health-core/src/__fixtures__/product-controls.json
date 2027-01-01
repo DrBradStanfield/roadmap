@@ -1,0 +1,6 @@
+{
+  "close": "Close",
+  "sources": "Sources",
+  "why": "Why this suggestion?",
+  "address": "https://(?:www[.])?(?:microvitamin[.]com|potassiumfiber[.]com)(?:[/?#][^\\s\\\\]*)?"
+}

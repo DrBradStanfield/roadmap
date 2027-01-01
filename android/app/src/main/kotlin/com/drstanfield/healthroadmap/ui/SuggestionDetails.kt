@@ -20,31 +20,32 @@ import com.drstanfield.healthroadmap.health.SharedWords
 
 /** Never cut the description: a cut line could drop its qualification. */
 @Composable
-fun SuggestionDetails(suggestion: Suggestion, loop: FigureLoop? = suggestion.loop()) {
+internal fun SuggestionDetails(suggestion: Suggestion, loop: FigureLoop? = suggestion.loop(), product: ProductControls? = null) {
     if (suggestion.description.isNotEmpty()) Text(suggestion.description, style = MaterialTheme.typography.bodyMedium)
     suggestion.figure?.let { CardFigureView(it, loop) }
     suggestion.ingredients?.let { Bullets(it, MaterialTheme.typography.bodyMedium) }
     suggestion.link?.let { url -> Uri.parse(url).host?.let { SourceLink(it, url) } }
-    Evidence(suggestion.guidelines.orEmpty(), suggestion.reason, suggestion.references.orEmpty())
+    Evidence(suggestion.guidelines.orEmpty(), suggestion.reason, suggestion.references.orEmpty(), product)
 }
 
 @Composable
 fun Suggestion.loop(): FigureLoop? = loopOf(figure?.let { figureOf(it.figure) })
 
 @Composable
-private fun Evidence(guidelines: List<String>, reason: String?, references: List<PlanReference>) {
+private fun Evidence(guidelines: List<String>, reason: String?, references: List<PlanReference>, product: ProductControls?) {
     if (guidelines.isNotEmpty()) Tags(guidelines)
-    if (reason != null || references.isNotEmpty()) {
+    if (reason != null || (product == null && references.isNotEmpty())) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (reason.isNullOrEmpty()) SharedWords.SOURCES else SharedWords.WHY,
+                if (reason.isNullOrEmpty()) product?.sources ?: SharedWords.SOURCES else product?.why ?: SharedWords.WHY,
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleSmall,
             )
             reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
-    if (references.isNotEmpty()) Column { references.forEach { SourceLink(it.label, it.url) } }
+    if (product != null) ProductSources(references, product)
+    else if (references.isNotEmpty()) Column { references.forEach { SourceLink(it.label, it.url) } }
 }
 
 @Composable

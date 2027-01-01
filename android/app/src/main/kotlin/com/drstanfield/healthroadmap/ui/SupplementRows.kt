@@ -11,9 +11,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
@@ -32,6 +35,7 @@ class SupplementControls(val state: Supplements, val words: QuestionWords, priva
     val open: Supplements.Open? get() = (state as? Supplements.Stopping)?.let { Supplements.Open(it.sheet) } ?: state as? Supplements.Open
 
     fun change(change: SupplementChange) = model?.tap(change) ?: Unit
+    fun rename(key: String, own: String, text: String) = model?.rename(key, own, text) ?: Unit
     fun edit(entry: SupplementEntry, own: String?, day: String?) = model?.open(entry, own, day) ?: Unit
     fun search() = model?.search() ?: Unit
     fun send(event: SupplementsEvent) = model?.send(event) ?: Unit
@@ -43,20 +47,39 @@ private val BESIDE_TICK = 52.dp
 @Composable
 internal fun SupplementRow(content: Content.Supplement, controls: SupplementControls, open: CardOpening) {
     val row = content.row
+    val mark = if (row.card?.references.isNullOrEmpty()) null else productControls().sources
+    val focus = LocalFocusManager.current
     val tick = { controls.change(SupplementChange.Tick(row.key)) }
+    fun change() {
+        focus.clearFocus()
+        when {
+            content.taken != null -> controls.change(SupplementChange.Stop(content.taken.key))
+            content.confirm != null -> open.value = true
+            else -> tick()
+        }
+    }
     Column {
-        Ticked(row.title, row.ticked, controls.ready, { if (content.taken != null) controls.change(SupplementChange.Stop(content.taken.key)) else if (content.confirm != null) open.value = true else tick() }) {
-            Opening(row.title, marked = !row.card?.references.isNullOrEmpty(), closed = row.line, start = BESIDE_TICK, opened = open) {
-                content.confirm?.let { words ->
-                    row.product?.safety.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    MainButton(words, controls.ready, tick)
+        Ticked(row.title, row.ticked, controls.ready, ::change) {
+            Opening(row.title, marked = mark, closed = row.line, start = BESIDE_TICK, opened = open, body = if (row.product != null) open.body else Modifier) {
+                row.card?.let { SuggestionDetails(it, product = productControls()) }
+                if (row.product != null && content.words != null) {
+                    ProductBody(row.product, content.words.inside, open::close) {
+                        content.confirm?.let { MainButton(it, controls.ready, tick) }
+                    }
                 }
-                row.card?.let { SuggestionDetails(it) }
             }
         }
         if (content.taken != null && content.day != null) {
             val own = content.taken.name.takeIf { it != row.name }
-            Entry(own ?: content.day, content.taken, content.addDose, content.day.takeIf { own != null }, controls.ready) { controls.edit(content.taken, row.name, content.day) }
+            Entry(own ?: content.day, content.taken, content.addDose, content.day.takeIf { own != null }, controls.ready) {
+                focus.clearFocus()
+                controls.edit(content.taken, row.name, content.day)
+            }
+            content.words?.let { words ->
+                WhichOne(words, own.orEmpty(), controls.ready, Modifier.padding(start = BESIDE_TICK, end = 16.dp, bottom = 16.dp)) {
+                    controls.rename(content.taken.key, row.name, it)
+                }
+            }
         }
     }
 }
@@ -70,9 +93,9 @@ fun OwnSupplementRow(content: Content.OtherSupplement, controls: SupplementContr
 
 /** The tick lies over the start of the row, which opens something of its own. */
 @Composable
-private fun Ticked(name: String, ticked: Boolean, ready: Boolean, change: () -> Unit, row: @Composable () -> Unit) = Box {
+private fun Ticked(name: String, ticked: Boolean, ready: Boolean, change: () -> Unit, row: @Composable () -> Unit) = Box(Modifier.semantics { isTraversalGroup = true }) {
     row()
-    Checkbox(ticked, { change() }, Modifier.padding(start = 4.dp, top = if (largeText()) 12.dp else 4.dp).semantics { contentDescription = name }, ready)
+    Checkbox(ticked, { change() }, Modifier.padding(start = 4.dp, top = if (largeText()) 12.dp else 4.dp).semantics { contentDescription = name; traversalIndex = -1f }, ready)
 }
 
 @Composable

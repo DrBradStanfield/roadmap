@@ -26,6 +26,7 @@ import com.drstanfield.healthroadmap.supplements.SupplementsEvent.Landed
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent.PageOpened
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent.StopTapped
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent.Tapped
+import com.drstanfield.healthroadmap.ui.Brand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,9 +58,24 @@ class SupplementsTest {
     private val adding = listed.copy(chosen = typedRow, turn = Turn(2, Entry.Saving))
 
     @Test
+    fun aNameIsSentOnceOnlyWhenChanged() {
+        val draft = Brand.Editing("b")
+        val rows = listOf(
+            Triple(Brand.Reading, Brand.Event.Leave, Brand.Reading to null),
+            Triple(Brand.Reading, Brand.Event.Typed("b"), draft to null),
+            Triple(draft, Brand.Event.Typed(""), Brand.Editing("") to null),
+            Triple(draft, Brand.Event.Leave, Brand.Reading to "b"),
+            Triple(Brand.Editing("a"), Brand.Event.Leave, Brand.Reading to null),
+            Triple(Brand.Editing(""), Brand.Event.Leave, Brand.Reading to ""),
+        )
+        for ((state, event, expected) in rows) assertEquals(expected, state.transition(event, "a"))
+    }
+
+    @Test
     fun everyStateAnswersWhatCanReachIt() {
         val typed = SupplementEvent.DraftChanged(sheet.draft.copy(dose = "5"))
         val table = listOf(
+            Triple(idle, SupplementsEvent.RenameFailed("No."), Supplements.Idle("No.") to null),
             Triple(idle, Tapped(tap), saving to SupplementsEffect.Save(tap)),
             Triple(idle, PageOpened(sheet), open to SupplementsEffect.Ask(EntryEffect.Judge, sheet)),
             Triple(Supplements.Idle("No."), Closed, idle to null),

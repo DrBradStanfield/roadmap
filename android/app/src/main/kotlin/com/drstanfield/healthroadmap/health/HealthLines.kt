@@ -86,7 +86,7 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         is HealthLayoutLine.Medicine -> Content.Medicine(medicines.getValue(line.id), line.add)
         is HealthLayoutLine.Supplement -> if (line.source == LIST) {
             val row = listed.getValue(line.id)
-            Content.Supplement(row, line.day, row.savedKey?.let(active::getValue), line.addDose, line.tick, if (line.asks == true) data.supplements.list?.words?.confirm ?: missing(line.id) else null)
+            Content.Supplement(row, line.day, row.savedKey?.let(active::getValue), line.addDose, line.tick, if (line.asks == true) data.supplements.list?.words?.confirm ?: missing(line.id) else null, data.supplements.list?.words)
         } else {
             Content.OtherSupplement(active.getValue(line.id), line.day, line.addDose)
         }

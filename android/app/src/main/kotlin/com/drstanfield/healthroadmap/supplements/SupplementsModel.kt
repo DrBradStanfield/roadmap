@@ -36,6 +36,17 @@ class SupplementsModel(private val store: RecordStore) : ViewModel() {
         store.open?.let { send(SupplementsEvent.Tapped(Tap(change, it.seen))) }
     }
 
+    fun rename(key: String, own: String, text: String) {
+        val seen = store.open?.seen ?: return
+        viewModelScope.launch {
+            val result = store.save(seen) { record ->
+                val name = store.supplements.named(text, own) ?: return@save Result.failure(IllegalStateException())
+                SupplementChange.Amend(key, name, null).editOf(record.health)
+            }
+            result.problem?.let { send(SupplementsEvent.RenameFailed(it)) }
+        }
+    }
+
     fun open(entry: SupplementEntry, own: String?, day: String?) {
         store.open?.let { record ->
             val data = record.health.screen.myData.supplements

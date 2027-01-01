@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader
 import com.drstanfield.healthroadmap.engineupdates.Event
 import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import com.drstanfield.healthroadmap.record.Market
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
@@ -35,7 +36,7 @@ internal class AppStores {
         }
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
-            if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
+            if (sample && debug) RecordStore(sampleFile(app), null, null, null, market = Market { "US" }) { EngineHost.open(app.assets) }
             else phoneStore(app, launch)
         }
     }

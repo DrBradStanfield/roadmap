@@ -20,6 +20,7 @@ sealed interface Supplements {
 }
 
 sealed interface SupplementsEvent {
+    data class RenameFailed(val words: String) : Unprinted(), SupplementsEvent
     data class Tapped(val tap: Tap) : Unprinted(), SupplementsEvent
     data class Landed(val tap: Tap, val words: String?) : Unprinted(), SupplementsEvent
     data class PageOpened(val page: SupplementPage) : Unprinted(), SupplementsEvent
@@ -38,6 +39,7 @@ sealed interface SupplementsEffect {
 
 fun transition(state: Supplements, event: SupplementsEvent): Pair<Supplements, SupplementsEffect?> = if (event == SupplementsEvent.Erased) Supplements.Idle() to null else when (state) {
     is Supplements.Idle -> when (event) {
+        is SupplementsEvent.RenameFailed -> Supplements.Idle(event.words) to null
         is SupplementsEvent.Tapped -> Supplements.Saving(event.tap) to SupplementsEffect.Save(event.tap)
         is SupplementsEvent.PageOpened -> Supplements.Open(event.page) to SupplementsEffect.Ask(EntryEffect.Judge, event.page)
         SupplementsEvent.Closed -> Supplements.Idle() to null

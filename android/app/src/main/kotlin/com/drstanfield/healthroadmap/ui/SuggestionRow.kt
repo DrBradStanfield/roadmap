@@ -43,7 +43,7 @@ internal fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask:
     } else {
         // Asked for while the row is shut, so the drawing is there when it opens.
         val loop = suggestion.loop()
-        Opening(suggestion.title, opened = card, marked = !suggestion.references.isNullOrEmpty()) {
+        Opening(suggestion.title, opened = card, marked = SharedWords.SOURCES.takeUnless { suggestion.references.isNullOrEmpty() }) {
             SuggestionDetails(suggestion, loop)
             question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
             suggestion.alcoholQuestion?.let { words ->
@@ -59,18 +59,20 @@ internal fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask:
 @Composable
 internal fun Opening(
     title: String,
-    marked: Boolean = false,
+    marked: String? = null,
+    header: Modifier = Modifier,
     closed: String? = null,
     inset: Dp = 16.dp,
     start: Dp = inset,
     opened: CardOpening = CardOpening(rememberCards(), "sources"),
+    body: Modifier = Modifier,
     details: @Composable () -> Unit,
 ) {
     val open = opened.value
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Column {
         Column(
-            Modifier
+            header
                 .fillMaxWidth()
                 .clickable { opened.value = !opened.value }
                 .semantics {
@@ -82,20 +84,20 @@ internal fun Opening(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (marked && !largeText()) SourcesMark()
+                if (marked != null && !largeText()) SourcesMark(marked)
                 Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, Modifier.rotate(turn))
             }
             if (!open) closed?.let { Quiet(it) }
-            if (marked && largeText()) SourcesMark()
+            if (marked != null && largeText()) SourcesMark(marked)
         }
         AnimatedVisibility(open) {
-            Column(Modifier.padding(start = inset, end = inset, bottom = 16.dp), Arrangement.spacedBy(12.dp)) { details() }
+            Column(body.padding(start = inset, end = inset, bottom = 16.dp), Arrangement.spacedBy(12.dp)) { details() }
         }
     }
 }
 
 @Composable
-private fun SourcesMark() = Text(SharedWords.SOURCES, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SourcesMark(words: String) = Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun Quiet(text: String, modifier: Modifier = Modifier, side: TextAlign? = null, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =

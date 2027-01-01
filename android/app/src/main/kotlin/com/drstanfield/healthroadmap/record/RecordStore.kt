@@ -93,6 +93,7 @@ class RecordStore internal constructor(
     private val updates: () -> EngineBoot? = { null },
     internal val updater: UpdateLoop? = null,
     observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
+    private val market: Market = Market { null },
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -814,7 +815,7 @@ class RecordStore internal constructor(
     }
 
     private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine, now: Instant = Instant.now()): StoreEvent {
-        val answer = client.screen(text, now, choices)
+        val answer = client.screen(text, now, choices, market.country())
         val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
@@ -860,3 +861,7 @@ class RecordStore internal constructor(
 class RecordChanged : Exception()
 
 val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record
+
+internal fun interface Market {
+    fun country(): String?
+}
