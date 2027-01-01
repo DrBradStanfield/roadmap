@@ -435,7 +435,7 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
     const between = HTML.slice(HTML.indexOf('</ul>', from), HTML.indexOf('Age 76-85:'));
     expect(between).toContain(`<li data-mce-fragment="1">${bullet}</li>`);
     const refs = HTML.slice(HTML.indexOf('<h2 id="references">'), HTML.indexOf('<h2 id="changelog">')).match(/^<li>.*$/gm) ?? [];
-    expect(refs).toHaveLength(176); // Later additions include [167] to [176] for the supplement guide.
+    expect(refs).toHaveLength(177); // Later additions include [167] to [176] for the supplement guide and [177] for cervical screening.
   });
 
   it('the Changelog line comes after Change 3\'s PSA line, dated 12 November 2026', () => {

@@ -175,13 +175,13 @@ describe('US-58 claims still in the library and education page', () => {
     // [161], [162], USPSTF 2025 and BHOF 2022 for bone density, appended 2026-11-28 (US-07 AC22);
     // [163], SURMOUNT-5 for the weight medicines section, appended 2026-11-28 (US-07 AC24);
     // [164]-[166], Endocrine Society 2015, KDIGO 2024 and USPSTF 2022, appended 2026-11-30 (US-07 AC24 to AC27).
-    // [167]-[176] are the supplement guide sources (US-07 AC35). WHO [111] remains on omega-3.
-    expect(REF_LIST).toHaveLength(176);
+    // [167]-[176] are the supplement guide sources (US-07 AC35). [177] is the ACS cervical guideline, appended 2027-01-02 (US-07 AC1). WHO [111] remains on omega-3.
+    expect(REF_LIST).toHaveLength(177);
     expect(numberOf('https://www.who.int/publications/i/item/9789240123557')).toBe(111);
     expect(cited.has(111)).toBe(true);
     expect(numberOf('https://doi.org/10.1056/NEJMoa012512')).toBe(122);
     expect(numberOf('https://doi.org/10.1007/s40279-015-0365-0')).toBe(108);
-    expect(Math.max(...cited)).toBe(176);
+    expect(Math.max(...cited)).toBe(177);
   });
 
   it('AC7: no clinical claim cites an Apple source (Brad\'s decision 2)', () => {
