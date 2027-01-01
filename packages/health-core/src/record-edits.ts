@@ -4,7 +4,7 @@ import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, is
 import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf, latestDayOnEarth } from './merge';
 import { slotKeeps } from './merge-rows';
-import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
+import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, type BloodMetric, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
 import { canonicalToReported, reportedToCanonical } from './units-reported';
 import { comparatorOf } from './lab-limits';
@@ -23,10 +23,10 @@ export interface AppendMeasurementRequest extends EditContext {
   metricType: string;
   value: number;
   /** `value` is in this unit. Omit only for SI canonical values. Never guess the scale. */
-  unit?: string;
+  unit?: string | undefined;
   /** `YYYY-MM-DD` or timestamp. Defaults to the local day of `now`. */
-  recordedAt?: string;
-  source?: MeasurementSource;
+  recordedAt?: string | undefined;
+  source?: MeasurementSource | undefined;
 }
 
 export interface AppendLabValueRequest extends EditContext {
@@ -36,20 +36,20 @@ export interface AppendLabValueRequest extends EditContext {
    * Uncatalogued tests stay as reported. */
   value: number;
   unit: string;
-  referenceLow?: number | null;
-  referenceHigh?: number | null;
-  recordedAt?: string;
-  source?: MeasurementSource;
+  referenceLow?: number | null | undefined;
+  referenceHigh?: number | null | undefined;
+  recordedAt?: string | undefined;
+  source?: MeasurementSource | undefined;
 }
 
 export interface CorrectValueRequest extends EditContext {
   id: string;
   newValue: number;
   /** Omit for the stored unit. Uncatalogued tests refuse any supplied unit. */
-  unit?: string;
+  unit?: string | undefined;
   /** Value as read in the stored unit. Hosted MCP requires it because an agent may be misled. */
-  expectedValue?: number;
-  source?: MeasurementSource;
+  expectedValue?: number | undefined;
+  source?: MeasurementSource | undefined;
 }
 
 export interface EditSuccess<TRow> {
@@ -79,7 +79,7 @@ function checkMeasurementValue(metricType: string, value: number): EditRejection
 }
 
 function toStoredCore(
-  metric: MetricType, value: number, unit: string, referenceLow?: number | null, referenceHigh?: number | null,
+  metric: BloodMetric, value: number, unit: string, referenceLow?: number | null, referenceHigh?: number | null,
 ): NonNullable<ReturnType<typeof coreStored>> | EditRejection {
   const stored = coreStored(metric, value, unit, referenceLow, referenceHigh);
   if (!stored) return coreUnitRefusal(metric, unit);
@@ -109,7 +109,7 @@ export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementR
   return insertMeasurement(file, { metricType, value, recordedAt, now, source: request.source });
 }
 
-type Placement = EditContext & { metricType: string; value: number; recordedAt: string; source?: MeasurementSource };
+type Placement = EditContext & { metricType: string; value: number; recordedAt: string; source?: MeasurementSource | undefined };
 
 /** The web form supplies its own timestamp and canonical value. This skips the input range check. */
 export function placeMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
@@ -248,7 +248,8 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
   const found = named && newestCopyOfHalf(file.measurements, named);
   const id = found?.id ?? request.id;
   const lab = found ? undefined : file.labValues.find((l) => l.id === id);
-  const measurement = found ?? (lab && isCoreRow(lab) ? { ...lab, metricType: lab.metricName } : undefined);
+  const core = lab && isCoreRow(lab) ? lab : undefined;
+  const measurement = found ?? (core ? { ...core, metricType: core.metricName } : undefined);
   const old = measurement ?? lab;
   if (!old) return reject('not-found', `No value in this record has id ${id}`);
   if (!isActive(old)) return reject('not-active', `Value ${id} is already entered-in-error; correct the active row for that day, if there is one`);
@@ -264,10 +265,10 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
     if (typeof newValue !== 'number') return newValue;
     const invalid = checkMeasurementValue(measurement.metricType, newValue) ?? pressureFault(file, measurement.metricType, newValue, measurement.recordedAt);
     if (invalid) return invalid;
-    if (lab) {
-      const { comparator: _limit, ...exact } = lab;
+    if (core) {
+      const { comparator: _limit, ...exact } = core;
       const row: FileLabValue = {
-        ...exact, id: newId(), value: newValue, unit: CORE_BLOOD_UNITS[lab.metricName], createdAt: now,
+        ...exact, id: newId(), value: newValue, unit: CORE_BLOOD_UNITS[core.metricName], createdAt: now,
         source: request.source ?? 'manual_correction', status: 'active', correctsId: id,
       };
       const rows = file.labValues.map((l) => (l.id === id ? { ...l, status: 'entered-in-error' as const } : l));

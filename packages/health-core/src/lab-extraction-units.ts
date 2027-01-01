@@ -4,7 +4,8 @@ import { getDisplayLabel, getDisplayRange } from './units-display';
 import { reportedToCanonical } from './units-reported';
 import { acceptedLabUnits, foldName, isLooseCatalogueName, LAB_CATALOG, looseFold, normalizeLabUnit, resolveLabCatalogEntry, type LabCatalogEntry } from './lab-catalog';
 import { comparatorOf, type Comparator } from './lab-limits';
-import { BLOOD_TEST_METRICS, METRIC_LABELS } from './mappings';
+import { METRIC_LABELS } from './mappings';
+import { BLOOD_KEYS } from './roadmap-file';
 import type { ExtractedValue } from './lab-extraction-contract';
 
 export const VALID_METRICS: MetricType[] = [
@@ -79,10 +80,9 @@ export function resolveName(name: string): ResolvedName {
 export interface LabSearchMatch { name: string; key: string; kind: 'core' | 'catalogue'; units: string[] }
 
 const SEARCHABLE: ReadonlyArray<LabSearchMatch & { names: string[]; folded: string }> = [
-  ...BLOOD_TEST_METRICS.map((key) => {
-    const metric = key as MetricType;
+  ...BLOOD_KEYS.map((metric) => {
     const units = metric === 'lpa' ? [...LPA_UNITS] : [...new Set([getDisplayLabel(metric, 'si'), getDisplayLabel(metric, 'conventional')])];
-    return { name: METRIC_LABELS[key], key, kind: 'core' as const, units, names: [key, METRIC_LABELS[key], ...CORE_METRIC_ALIASES[metric]] };
+    return { name: METRIC_LABELS[metric], key: metric, kind: 'core' as const, units, names: [metric, METRIC_LABELS[metric], ...CORE_METRIC_ALIASES[metric]] };
   }),
   ...LAB_CATALOG.map((entry) => ({
     name: entry.label, key: entry.key, kind: 'catalogue' as const, units: [...new Set(acceptedLabUnits(entry).map((unit) => normalizeLabUnit(unit)))], names: [entry.key, entry.label, ...entry.aliases],

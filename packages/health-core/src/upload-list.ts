@@ -10,7 +10,7 @@ import { hasUnitChoice } from './units-display';
 import { candidates, type Candidate, type RowFault } from './upload-candidates';
 import type { TypedText } from './upload-choices';
 import type { UploadState } from './upload-flow';
-import { readFiles, type UploadReview } from './upload-review';
+import { readFiles, reviewAt, type UploadReview } from './upload-review';
 import { DAY_CONTROL_TEXT, longDate, REVIEW_CELL_TEXT, UPLOAD_TEXT } from './upload-text';
 import { dayKey, heldSide, heldText, savesOn } from './upload-view';
 import { finerSides, shownSide, type ConflictSide } from './conflict-text';
@@ -123,7 +123,7 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
   let unworded = false;
   let checks = 0;
   const rows = candidates(review, s).map((c): ListRow => {
-    const lab = review.labFiles[c.file];
+    const lab = reviewAt(review.labFiles, c.file);
     const choices = reads.get(c.fileId)!.choices;
     const printed = c.at.value.recordedAt;
     const section = dayKey(c.fileId, sourceOf(printed));

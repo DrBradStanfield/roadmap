@@ -5,7 +5,7 @@ export { FIELD_METRIC_MAP } from './units';
 import { birthKept, type MetricTypeValue } from './validation';
 import { datedPsa, type Birth } from './psa-band';
 import { comparatorOf, limitOf, withRowValue } from './lab-limits';
-import { CORE_BLOOD_UNITS } from './roadmap-file';
+import { BLOOD_KEYS } from './roadmap-file';
 
 export const FIELD_TO_METRIC: Record<string, string> = MEASURED_FIELD_METRIC;
 
@@ -76,7 +76,7 @@ export function mergeLongitudinalInputs(
 }
 
 // The matrix draws its rows in this order.
-export const BLOOD_TEST_METRICS: ReadonlyArray<string> = Object.keys(CORE_BLOOD_UNITS);
+export const BLOOD_TEST_METRICS: ReadonlyArray<string> = BLOOD_KEYS;
 
 export const VITAL_METRICS: ReadonlyArray<string> = ['weight', 'waist', 'systolic_bp', 'diastolic_bp'];
 

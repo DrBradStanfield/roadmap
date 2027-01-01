@@ -166,7 +166,7 @@ export function measurementRefusalText({ metricType, reason, message }: Pick<Mea
   if (reason === 'unknown-metric') return `${label}: not a test the record knows, so it was not saved.`;
   if (message === PRESSURE_NEEDS_BOTH) return PRESSURE_NEEDS_BOTH;
   if (reason === 'invalid-value') return `${label}: the value was not a number the record can store, so it was not saved.`;
-  if (message === PRESSURE_ORDER) return `Blood pressure not saved: ${PRESSURE_ORDER[0].toLowerCase()}${PRESSURE_ORDER.slice(1)} Check the report, then enter it again.`;
+  if (message === PRESSURE_ORDER) return `Blood pressure not saved: ${PRESSURE_ORDER.charAt(0).toLowerCase()}${PRESSURE_ORDER.slice(1)} Check the report, then enter it again.`;
   return null;
 }
 export const EMPTY_ZIP_TEXT = 'No files we can read inside this ZIP.';
