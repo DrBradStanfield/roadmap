@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.values
 
+import androidx.compose.ui.test.assertIsDisplayed
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -131,6 +132,9 @@ abstract class ValuePages(name: String) {
         val row = hasText(value) and hasClickAction()
         stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(row)
         stage.onNode(row).performTouchInput { swipeLeft() }
+        stage.onNode(hasText("Remove this value?")).assertDoesNotExist()
+        stage.onNode(hasText("Correct") and hasClickAction()).assertIsDisplayed()
+        stage.onNode(hasText("Remove") and hasClickAction()).assertIsDisplayed().performClick()
         waitFor(hasText("Remove this value?"))
     }
 }

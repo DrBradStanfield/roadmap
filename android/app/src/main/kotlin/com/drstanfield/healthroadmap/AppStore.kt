@@ -18,6 +18,8 @@ import com.drstanfield.healthroadmap.reminders.PhoneDelivery
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import com.drstanfield.healthroadmap.healthconnect.PhoneReader
+import com.drstanfield.healthroadmap.onboarding.PromptRules
+import kotlinx.serialization.json.Json
 import java.io.File
 
 private val appStores = AppStores()
@@ -54,7 +56,9 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val reader: (RecordStore.() -> InboxReader)? = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) {
         { InboxRead(app, file.inbox.cache, { uploads }, { checkNotNull(open).seen.units }) }
     } else null
-    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, inboxReader = reader) {
+    val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
+    val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))
+    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules, inboxReader = reader) {
         EngineHost.open(app.assets, it)
     }
 }

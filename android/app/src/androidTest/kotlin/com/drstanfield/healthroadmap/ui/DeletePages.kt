@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.saveable.SaveableStateRegistry
@@ -83,10 +87,19 @@ abstract class DeletePages {
         draw(dark)
     }
 
+    protected val touches = mutableListOf<HapticFeedbackType>()
+    private val touch = object : HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            touches.add(hapticFeedbackType)
+        }
+    }
+
     protected fun draw(dark: Boolean = false) {
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
-                RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, screenings, supplements, medicines, SaveableStateRegistry(emptyMap()) { true }) } }
+                CompositionLocalProvider(LocalHapticFeedback provides touch) {
+                    RoadmapTheme(dark) { held.run { Screens(this.record, values, firstRun, aboutYou, screenings, supplements, medicines, SaveableStateRegistry(emptyMap()) { true }) } }
+                }
             }
         }
         stage.waitForIdle()
@@ -110,7 +123,7 @@ abstract class DeletePages {
 
     protected fun openDelete() {
         waitFor("My health")
-        stage.onNodeWithContentDescription("About you").performClick()
+        stage.onNodeWithContentDescription("Settings").performClick()
         waitFor("Birth year")
         tap("Delete all my data")
         waitFor("This deletes your health record and reminders on this phone.")

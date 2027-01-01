@@ -10,9 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -52,7 +50,6 @@ import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
-import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.available
 import com.drstanfield.healthroadmap.health.belowSheet
 import com.drstanfield.healthroadmap.health.deleting
@@ -86,14 +83,20 @@ fun RoadmapApp(
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept, LocalFigures provides figures) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             when {
-                state is HealthState.Closed -> if (state.deleting) {
-                    BackHandler(onBack = back)
-                    DeletePage(erase, back)
-                } else {
-                    Message(state.record.heading, state.record.words) {
-                        Spacer(Modifier.height(16.dp))
-                        if (LocalSync.current?.status?.status == "problem") SyncButton()
-                        DeleteRow(erase.words) { open(Page.Delete) }
+                state is HealthState.Closed -> {
+                    BackHandler(state.pages.isNotEmpty(), back)
+                    when (state.pages.lastOrNull()) {
+                        Page.Delete -> DeletePage(erase, back)
+                        Page.AboutYou -> SettingsFrame(erase, back) {
+                            SettingsList(erase.words, null, true, { open(Page.Delete) }) {
+                                Text(state.record.heading, style = MaterialTheme.typography.titleMedium)
+                                Quiet(state.record.words)
+                            }
+                        }
+                        else -> Message(state.record.heading, state.record.words) {
+                            TextButton({ open(Page.AboutYou) }) { Text(pageWords().settings) }
+                            SyncButton()
+                        }
                     }
                 }
                 cover != null && !state.deleting -> cover()
@@ -171,9 +174,14 @@ private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, va
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
     is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     is Page.Fitness -> LocalLive.current?.PageFor(page.metric, leave) ?: Unit
-    Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
+    Page.AboutYou -> SettingsFrame(erase, leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
     is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }
+}
+
+@Composable
+private fun SettingsFrame(erase: EraseControls, done: () -> Unit, content: @Composable () -> Unit) {
+    PageFrame(pageWords().settings, null, { TextButton(done) { Text(erase.words.screeningWords.done) } }, content)
 }
 
 @Composable

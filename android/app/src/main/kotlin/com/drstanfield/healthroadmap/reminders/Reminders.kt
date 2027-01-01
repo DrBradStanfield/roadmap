@@ -65,6 +65,7 @@ class Reminders internal constructor(private val delivery: Delivery) {
         val next = when {
             event == TappedOff -> transition(read, TappedOff)
             read.consent != saved?.epoch -> transition(read, Erased)
+            event is Asked && !event.granted && permission == Permission.Settings -> transition(read, Denied(event.attempt))
             event is Asked -> transition(read, event.copy(epoch = answer?.eraseEpoch,
                 granted = event.granted && permission == Permission.Allowed && event.askedAt == epoch))
             event is TappedOn && answer != null -> transition(read, event.copy(epoch = epoch))

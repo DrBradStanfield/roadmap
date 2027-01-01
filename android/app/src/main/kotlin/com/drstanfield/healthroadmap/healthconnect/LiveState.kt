@@ -5,7 +5,7 @@ import com.drstanfield.healthroadmap.healthconnect.LiveEvent.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
 
 // A fresh identity per operation, even across erase and reconnect.
-internal class Ticket(val generation: Long = 0, val revision: Long = 0) {
+internal class Ticket(val generation: Long = 0, val revision: Long = 0, val wanted: Grants = Metric.entries.toSet()) {
     val key = java.util.UUID.randomUUID().toString()
 }
 
@@ -13,7 +13,7 @@ internal sealed interface LiveState {
     data object NotConnected : LiveState
     data class Unavailable(val reason: Availability.Missing) : LiveState
     data class Checking(val ticket: Ticket, val previous: Grants = emptySet()) : LiveState
-    data class Requesting(val ticket: Ticket) : LiveState
+    data class Requesting(val ticket: Ticket, val previous: Grants = emptySet()) : LiveState
     data class Answered(val ticket: Ticket, val grants: Grants) : LiveState
     data object Denied : LiveState
     data object Away : LiveState
@@ -72,10 +72,15 @@ internal fun transition(state: LiveState, event: LiveEvent): LiveState = when (e
     }
     is Missing -> if (state is Checking && state.ticket == event.ticket) Unavailable(event.reason) else state
     is Unmarked -> if (state is Checking && state.ticket == event.ticket) NotConnected else state
-    is Connect -> if (state == NotConnected) Requesting(event.ticket) else state
-    is Sheet -> if (state == Requesting(event.ticket)) Answered(event.ticket, event.grants) else state
+    is Connect -> when {
+        state == NotConnected -> Requesting(event.ticket)
+        state is Granted && (state is Showing || state is NothingFound) && Metric.sleep !in state.grants ->
+            Requesting(event.ticket, state.grants)
+        else -> state
+    }
+    is Sheet -> if (state is Requesting && state.ticket == event.ticket) Answered(event.ticket, state.previous + event.grants) else state
     is Permissions -> when {
-        (state !is Checking || state.ticket != event.ticket) && state != Requesting(event.ticket) -> state
+        (state !is Checking || state.ticket != event.ticket) && (state !is Requesting || state.ticket != event.ticket) -> state
         event.grants.isEmpty() -> Denied
         else -> Reading(event.read, event.grants.toSet())
     }
@@ -85,7 +90,7 @@ internal fun transition(state: LiveState, event: LiveEvent): LiveState = when (e
     is ErrorResult -> when {
         state is Reading && state.ticket == event.ticket -> Failed(event.ticket, event.reason, state.grants)
         state is Checking && state.ticket == event.ticket -> Failed(event.ticket, event.reason, state.previous)
-        state == Requesting(event.ticket) -> Failed(event.ticket, event.reason, emptySet())
+        state is Requesting && state.ticket == event.ticket -> Failed(event.ticket, event.reason, state.previous)
         else -> state
     }
     is Revoked -> if (state is Granted && state.ticket == event.observed) state.without(event) else state

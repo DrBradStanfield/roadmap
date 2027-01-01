@@ -14,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import com.drstanfield.healthroadmap.upload.LocalUploads
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,7 +122,14 @@ internal fun TourTip(plan: TourPlan, controls: TourControls) {
     ) {
         Surface(Modifier.padding(12.dp).widthIn(max = 440.dp).fillMaxWidth(), shape = MaterialTheme.shapes.large, shadowElevation = 8.dp) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tip.line, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                val uploads = LocalUploads.current.takeIf { state.place.index == plan.tips.lastIndex }
+                Text(if (uploads == null) tip.line else pageWords().uploadTip, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                if (uploads != null) {
+                    Button({
+                        send(TipAction.Close)
+                        uploads.open()
+                    }, Modifier.spokenAction(pageWords().uploadHint), enabled = uploads.ready(LocalSync.current?.status)) { Text(uploads.word("label")) }
+                }
                 Buttons(tip, large, ::send)
             }
         }

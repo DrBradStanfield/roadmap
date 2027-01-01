@@ -42,14 +42,26 @@ import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.TopicLabel
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.QuestionWords
-import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.plain
 
 @Composable
-fun Title(aboutYou: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Text(stringResource(R.string.my_health), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-    SyncButton()
-    IconButton(aboutYou) { Icon(painterResource(R.drawable.about_you), SharedWords.ABOUT_YOU, tint = MaterialTheme.colorScheme.primary) }
+fun Title(aboutYou: () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = if (largeText()) 1 else 2,
+    ) {
+        Text(
+            stringResource(R.string.my_health),
+            Modifier.align(Alignment.CenterVertically).padding(end = 14.dp).semantics { heading() },
+            style = MaterialTheme.typography.headlineLarge,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(aboutYou) { Icon(painterResource(R.drawable.about_you), pageWords().settings, tint = MaterialTheme.colorScheme.primary) }
+            SyncButton()
+        }
+    }
 }
 
 @Composable
@@ -164,7 +176,7 @@ fun ShelfHeading(scans: Boolean, words: QuestionWords.Document) {
 }
 
 @Composable
-private fun SectionHeading(title: String, @DrawableRes symbol: Int?, tint: Color) {
+internal fun SectionHeading(title: String, @DrawableRes symbol: Int?, tint: Color) {
     Row(
         Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp),

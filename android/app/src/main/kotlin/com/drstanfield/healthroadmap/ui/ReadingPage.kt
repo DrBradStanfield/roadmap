@@ -50,7 +50,7 @@ fun QuestionPage(card: QuestionCard, guide: LibraryLink?, open: (Page) -> Unit) 
         Section(section.heading) { section.blocks.forEach { block -> block.piece()?.let { ReadingPiece(it) } } }
     }
     Sources(card.sources, folded = card.foldSources == true)
-    guide?.let { OpensPage(it.words, inset = 0.dp) { open(Page.Guide(it)) } }
+    guide?.let { OpensPage(it.words, inset = 0.dp, hint = pageWords().guideHint) { open(Page.Guide(it)) } }
 }
 
 @Composable

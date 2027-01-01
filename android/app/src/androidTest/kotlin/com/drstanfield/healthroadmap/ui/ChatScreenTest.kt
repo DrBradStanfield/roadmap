@@ -85,6 +85,8 @@ class ChatScreenTest {
         put(shown.value, listOf("updated", "undo", "close"), listOf("save", "notNow", "noUndo"))
         stage.onNodeWithText("New line").assertIsDisplayed()
         stage.onNodeWithText("${words("replaces")} Old line").assertIsDisplayed()
+        // US-83 AC29
+        assertEquals("Puts your medications back as they were", node("undo").fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         tap("undo")
         assertTrue(sent.single() is Apply)
         put(Banner.Updated(ChatEditMedications(listOf(line), null), seen), listOf("noUndo", "close"), listOf("undo"))

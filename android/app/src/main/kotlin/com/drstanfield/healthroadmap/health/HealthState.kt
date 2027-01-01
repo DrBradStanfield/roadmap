@@ -23,7 +23,6 @@ sealed interface HealthState {
     /** No record is on this phone yet. */
     data object Start : HealthState
 
-    /** The only page over it is `Page.Delete`. */
     data class Closed(val record: StoreState.Closed, val pages: List<Page> = emptyList()) : HealthState
 
     /** `pages` lie over My health, the one on screen last. */
@@ -123,14 +122,14 @@ fun HealthState.on(event: HealthEvent): HealthState = when (event) {
     is HealthEvent.Stored -> when (val store = event.store) {
         StoreState.Opening -> HealthState.Loading
         StoreState.NoRecord -> HealthState.Start
-        is StoreState.Closed -> HealthState.Closed(store, pages.filter { it == Page.Delete })
+        is StoreState.Closed -> HealthState.Closed(store, pages.filter { it == Page.Delete || it == Page.AboutYou && !deleting })
         is StoreState.Open -> store.record.health.let { health ->
             val same = (this as? HealthState.Shown)?.health?.erase == health.erase
             HealthState.Shown(health, if (same) pages.mapNotNull { it.on(health) } else pages.filter { it == Page.Delete })
         }
     }
     is HealthEvent.Opened -> pages { open ->
-        val cannot = this is HealthState.Closed && event.page != Page.Delete
+        val cannot = this is HealthState.Closed && event.page != Page.Delete && (event.page != Page.AboutYou || deleting)
         val page = event.page
         when {
             page is Page.Measure && page.read is Load.Unread ->

@@ -70,7 +70,7 @@ class FitnessScreenTest {
         assertTrue(ordinary.filter { it.content is Content.Card } == lines.filter { it.content is Content.Card })
         assertEquals("fitness.liveMetrics", lines.single { it.content == Content.Fitness }.key)
         var state by mutableStateOf<HealthState>(HealthState.Shown(Health(screen, lines)))
-        val controls = LiveControls(table, model, settings, { model.connect {} }, {})
+        val controls = LiveControls(table, model, settings, { wanted -> model.connect(wanted) {} }, {})
         val values = ValueControls(Values.Idle(), words) {}
         val colours = tints
         stage.activityRule.scenario.onActivity { activity ->
@@ -103,6 +103,35 @@ class FitnessScreenTest {
             runOnIdle { model.resume() }
             onNode(invitation).assertDoesNotExist()
         }
+        Unit
+    }
+
+    @Test fun sleepCanAskAloneAndKeepFitnessUS83AC27() = with(stage) {
+        show(false)
+        runOnIdle { model.resume() }
+        val slot = hasTestTag("sleep.liveMetrics")
+        list.performScrollToNode(slot)
+        val connect = hasText(table.display.words.getValue("connect")) and hasAnyAncestor(slot)
+        onNode(connect).performScrollTo().performClick()
+        runOnIdle {
+            val ticket = (model.state.value as LiveState.Requesting).ticket
+            assertEquals(setOf(Metric.sleep), ticket.wanted)
+            model.answer(ticket, setOf(Metric.sleep))
+            reader.allowed = setOf(Metric.sleep)
+            model.resume()
+        }
+        onNode(connect).assertDoesNotExist()
+        reader.allowed = grants
+        runOnIdle { model.refresh() }
+        list.performScrollToNode(slot)
+        onNode(connect).performScrollTo().performClick()
+        runOnIdle {
+            model.answer((model.state.value as LiveState.Requesting).ticket, emptySet())
+            model.resume()
+            assertEquals(grants, (model.state.value as LiveState.Showing).grants)
+        }
+        list.performScrollToNode(slot)
+        onNode(connect).assertExists()
         Unit
     }
 

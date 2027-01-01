@@ -274,6 +274,10 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     internal fun keepTour(mark: String) = keep(tour, mark)
 
+    private val prompts = File(folder, "prompts")
+    internal fun prompts() = (read(prompts) as? Record)?.text
+    internal fun keepPrompts(text: String) = keep(prompts, text)
+
     private val reminders = File(folder, "reminders")
 
     internal fun reminders() = (read(reminders) as? Record)?.text
@@ -345,7 +349,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
         synchronized(saving) {
             runCatching {
                 disk.lock(lockFile()).use {
-                    val files = listOf(record, device, choices, firstRun, reminders, chat, pending, tour) + SyncFile.entries.map { it.file }
+                    val files = listOf(record, device, choices, firstRun, reminders, chat, pending, tour, prompts) + SyncFile.entries.map { it.file }
                     files.forEach { runCatching { disk.remove(temporary(it)) } }
                     for (name in listOf("sync-pin", "sync-pin-google-drive")) {
                         val old = File(folder, name)

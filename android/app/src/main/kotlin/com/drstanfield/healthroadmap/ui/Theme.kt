@@ -66,7 +66,10 @@ private fun asksForContrast(): Boolean =
 @Composable
 fun RoadmapTheme(dark: Boolean = isSystemInDarkTheme(), strong: Boolean = asksForContrast(), content: @Composable () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    CompositionLocalProvider(LocalDark provides dark, LocalStrong provides strong, LocalDates provides remember(locale) { Dates(locale) }) {
+    CompositionLocalProvider(
+        LocalDark provides dark, LocalStrong provides strong,
+        LocalDates provides remember(locale) { Dates(locale) }, LocalPageWords provides rememberPageWords(),
+    ) {
         MaterialTheme(colorScheme = colours(dark), typography = sizes, content = content)
     }
 }

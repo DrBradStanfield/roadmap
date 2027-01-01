@@ -133,11 +133,11 @@ internal class LiveModel(
         }
     }
 
-    fun connect(launch: (Ticket) -> Unit) {
-        val ticket = Ticket(generation(), access.revision)
+    fun connect(wanted: Grants = Metric.entries.toSet(), launch: (Ticket) -> Unit) {
+        val ticket = Ticket(generation(), access.revision, wanted)
         if (!allowed(ticket.generation)) return
         send(Connect(ticket))
-        if (held.value != Requesting(ticket)) return
+        if ((held.value as? Requesting)?.ticket != ticket) return
         try {
             launch(ticket)
         } catch (_: Exception) {
