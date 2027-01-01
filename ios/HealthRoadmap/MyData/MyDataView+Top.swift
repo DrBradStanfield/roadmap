@@ -18,6 +18,7 @@ extension MyDataView {
                 VStack(alignment: .leading, spacing: 8) { title; buttons }
             }
             .padding(.top, 8)
+            .background(ListTop(open: open))
             .bandRow(.bare, padding: 4)
             .id(TourTarget.top.id)
             if let due = store.myData?.firstDue {
