@@ -1,6 +1,9 @@
 // US-14 AC15: a window that a press opened gives the focus back to the control pressed, not to document.activeElement.
 // The test follows each read of activeElement through names, refs, state, helpers and arguments to the places that
 // focus an opener. A read that is only compared, searched from or blurred never gets there, so it passes.
+// It holds the forms listed below and is no proof. `?.closest()`, `??=` and a default argument slip past.
+// It does not follow an opener through a context or a prop of another name. So it does not cover the value
+// page's row or the Apple Health, PSA, weight and article links.
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import ts from 'typescript';
@@ -99,7 +102,7 @@ it('US-14 AC15 no window takes its opener from document.activeElement', () => {
   const excused = (h: Hit) => RIGHT.some(([file, code]) => h.file === file && h.code.includes(code));
   expect(hits.filter(h => !excused(h)).map(h => `${h.file}:${h.line} returns the focus to document.activeElement: ${h.code}\n` +
     "  Safari does not focus a clicked button. Pass the click's e.currentTarget, or null if that button leaves with the click.\n" +
-    '  Only a window that opens by itself may keep this read. List it in RIGHT with what opens it.').join('\n')).toBe('');
+    '  Only a window that opens by itself, or a key that returns to the box being typed in, may keep this read. List it in RIGHT with the reason.').join('\n')).toBe('');
   expect(RIGHT.filter(([file, code]) => !hits.some(h => h.file === file && h.code.includes(code))), 'No longer needed in RIGHT. Delete the line.').toEqual([]);
 });
 
