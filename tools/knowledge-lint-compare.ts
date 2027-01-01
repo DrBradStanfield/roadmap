@@ -216,7 +216,10 @@ export async function runJobs(jobs: Job[], o: { apiKey: string; fetchImpl: Fetch
     const { system, user } = buildPrompt(job);
     try {
       const res = await postMessages(o.apiKey, { ...modelParams(DETECT_MODEL, MAX_OUTPUT_TOKENS, 'off'), system, messages: [{ role: 'user', content: user }] }, { fetchImpl: o.fetchImpl });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        await res.body?.cancel(); // an unread body holds the process open
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json() as { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; stop_reason?: string };
       r.tokensIn += data.usage?.input_tokens ?? 0;
       r.tokensOut += data.usage?.output_tokens ?? 0;
@@ -327,7 +330,13 @@ export async function main(argv: string[], root: string, log: (s: string) => voi
 
     const apiKey = process.env.ANTHROPIC_TEST_API_KEY || process.env.ANTHROPIC_API_KEY;
     if (!apiKey) { log('ANTHROPIC_TEST_API_KEY or ANTHROPIC_API_KEY must be set.'); return 1; }
-    log(`Using ${process.env.ANTHROPIC_TEST_API_KEY ? 'ANTHROPIC_TEST_API_KEY (test workspace)' : 'ANTHROPIC_API_KEY (production key, billing shared with prod)'}.`);
+    // Only a write shows that the reader has closed. `head -n 1` needs a moment to do so after its line.
+    await new Promise(done => setTimeout(done, 500));
+    const using = `Using ${process.env.ANTHROPIC_TEST_API_KEY ? 'ANTHROPIC_TEST_API_KEY (test workspace)' : 'ANTHROPIC_API_KEY (production key, billing shared with prod)'}.`;
+    if (await new Promise(done => process.stdout.write(`${using}\n`, done))) {
+      console.error('Nobody reads stdout, so no comparison was sent.');
+      return 1;
+    }
     const now = new Date().toISOString();
     const date = now.slice(0, 10);
     const r = await runJobs(jobs, { apiKey, fetchImpl: fetch, maxCalls, maxUsd, date });
