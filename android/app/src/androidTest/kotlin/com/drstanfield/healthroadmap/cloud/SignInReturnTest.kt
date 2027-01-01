@@ -10,6 +10,7 @@ import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.dropbox
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.record.RecordFile
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -25,7 +26,8 @@ import org.junit.Test
 /** US-83 AC3 and AC6. The one door another app can knock on. No request leaves the phone: the only answer sent through is a refusal. */
 class SignInReturnTest {
     private val app = instrumentation.targetContext.applicationContext as Application
-    private val signIn = dropbox(app).signIn
+    // With both clouds switched off the app has no connection of its own.
+    private val signIn = (if (BuildConfig.DROPBOX_SYNC) dropbox(app) else Dropbox(RecordFile(app))).signIn
     private val steps = CopyOnWriteArrayList<String>()
     private val held = CopyOnWriteArrayList<Intent>()
     private val watch = object : Application.ActivityLifecycleCallbacks {
