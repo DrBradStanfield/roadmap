@@ -5,6 +5,7 @@ import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.FailedReason
+import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.chat.ChatHistory
@@ -36,6 +37,7 @@ import com.drstanfield.healthroadmap.record.StoreState.Why
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.supplements.SupplementEngine
+import com.drstanfield.healthroadmap.values.MoveResult
 import com.drstanfield.healthroadmap.values.ValueEngine
 import java.time.Instant
 import java.time.ZoneId
@@ -141,6 +143,44 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
             is EngineResult.Answer -> Made(made.value.record)
             is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
             else -> Made(null)
+        }
+    }
+
+    suspend fun preview(record: OpenRecord, from: String, to: String) = engine.moveTest(record.text, record.seen) {
+        put("kind", "preview")
+        put("from", from)
+        put("to", to)
+    }
+
+    suspend fun moveTest(seen: Seen, plan: MoveTestAnswer.Preview, answers: Map<String, String>): MoveResult {
+        var refusal: MoveResult = MoveResult.Changed
+        val result = save(seen) { record, epoch ->
+            if (epoch < 0) return@save Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
+            val answer = engine.moveTest(record.text, seen.inUnitsOf(record.seen)) {
+                put("kind", "move")
+                put("from", plan.from)
+                put("to", plan.to)
+                put("expectedIds", Json.encodeToJsonElement(plan.rows.map { it.id }))
+                put("keep", Json.encodeToJsonElement(answers))
+                put("target", if (record.session == null) "phone" else "cloud")
+                put("erase", seen.erase)
+                put("epoch", epoch)
+            }
+            when (answer) {
+                is MoveTestAnswer.Saved -> Made(answer.record)
+                is MoveTestAnswer.Changed -> Made(null, SaveResult.Refused(answer.message, null))
+                is MoveTestAnswer.Invalid -> {
+                    refusal = MoveResult.Invalid(answer.reason, answer.message)
+                    Made(null, SaveResult.Refused(answer.message, null))
+                }
+                else -> Made(null)
+            }
+        }
+        return when (result) {
+            SaveResult.Saved -> MoveResult.Saved
+            SaveResult.NotConfirmed -> MoveResult.NotConfirmed
+            is SaveResult.Refused -> refusal
+            else -> MoveResult.Error
         }
     }
 
