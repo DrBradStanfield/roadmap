@@ -233,7 +233,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
     internal fun disconnect(checked: Checked): Boolean = file.holding {
         val saved = link() as? Link.Connected ?: return@holding false
         val account = saved.account ?: return@holding false
-        if (!file.clearPreviews()) return@holding false
+        file.clearPreviews()
         if (!file.unlink(checked, saved.provider, account)) return@holding false
         clearLeftovers()
         true
