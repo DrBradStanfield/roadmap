@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import com.drstanfield.healthroadmap.cloud.DropboxStoreTest
+import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.ui.LocalSync
+import com.drstanfield.healthroadmap.ui.SyncControls
 import androidx.compose.ui.Modifier
 import com.drstanfield.healthroadmap.engine.appText
 import kotlinx.serialization.json.*
@@ -17,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.bridge.*
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.sampleIntent
 import org.junit.Assert.assertEquals
@@ -52,23 +58,55 @@ class UploadReviewTest {
         save = UploadViewSave("save", true, "why", "problem"), doneLabel = "finish",
     )
 
-    @Test fun menuWithdrawsEvenWhenCloseIsDisabled() {
+    private fun withDropbox(check: DropboxStoreTest.() -> Unit) {
+        val box = DropboxStoreTest()
+        try {
+            box.check()
+        } finally {
+            box.leave()
+        }
+    }
+
+    @Test fun uploadWaitsForLaunchAndExplainsDisconnect() = withDropbox {
+        afterUploadDisconnect { entry ->
+            stage.activityRule.scenario.onActivity { activity ->
+                activity.setContent { UploadSheet(entry) }
+            }
+            stage.onNodeWithText(SharedWords.CHANGED).assertIsDisplayed()
+        }
+    }
+
+    @Test fun menuCannotWithdrawDuringDropboxWrite() = withDropbox {
+        duringOriginalWrite { runner ->
+            val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
+            fun word(key: String) = words.getValue(key).jsonPrimitive.content
+            val review = Door.Review(runner)
+            stage.activityRule.scenario.onActivity { activity ->
+                activity.setContent { UploadHeader(::word, review, runner.state.collectAsState().value, {}, {}) }
+            }
+            stage.onNodeWithText(word("close")).assertIsNotEnabled()
+            stage.onNodeWithText(word("menu")).performClick()
+            stage.onNodeWithText(word("withdraw")).assertIsNotEnabled()
+        }
+    }
+
+    @Test fun menuWithdrawsAtSources() {
         val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
         fun word(key: String) = words.getValue(key).jsonPrimitive.content
         stage.activityRule.scenario.onActivity { activity ->
-            activity.setContent { UploadHeader(::word, true, true, { taps.add("close") }, { taps.add("withdraw") }) }
+            activity.setContent { UploadHeader(::word, Door.Sources, null, { taps.add("close") }, { taps.add("withdraw") }) }
         }
-        stage.onNodeWithText(word("close")).assertIsNotEnabled()
+        stage.onNodeWithText(word("close")).assertIsEnabled()
         stage.onNodeWithText(word("menu")).performClick()
         stage.onNodeWithText(word("withdraw")).performClick()
         stage.runOnIdle { assertEquals(listOf("withdraw"), taps) }
     }
 
-    private fun show(page: UploadView = view) {
+    private fun show(page: UploadView = view, sync: SyncControls? = null) {
         stage.activityRule.scenario.onActivity { activity ->
             val controls = ViewModelProvider(activity)[Screen::class.java].controls
             activity.setContent {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                CompositionLocalProvider(LocalSync provides sync, LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     UploadReview(page, controls, "close", { id, change -> taps.add(id + change) },
                         { taps.add("stop") }, { taps.add("retry") }, { taps.add("save"); taps.addAll(it.values) }, { taps.add("finish") },
                         mapOf("letter" to "**Body**"), unsupported)
@@ -135,6 +173,14 @@ class UploadReviewTest {
         stage.activityRule.scenario.recreate()
         show()
         for (word in listOf("skipped", "collapse", "certain", "status")) find(word)
+    }
+
+    @Test fun completionIncludesSyncProblemAndMissingOriginal() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val status = CloudStep.Status("problem", problem = buildJsonObject { put("kind", "unreachable") })
+        show(view.copy(done = UploadViewDone("complete", unstored = "unstored")), SyncControls(words, status, SignInState.None) {})
+        find(words.getValue("unreachable"))
+        find("unstored")
     }
 
     @Test fun completion() {

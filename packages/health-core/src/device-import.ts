@@ -60,7 +60,7 @@ export function recordedAtOf(measuredAt: unknown, now: string): string | null {
   const at = parts ? Date.parse(measuredAt) : Number.NaN;
   if (!parts || Number.isNaN(at) || at > Date.parse(now) + CLOCK_SKEW_MS) return null;
   const [, day, time, offset] = parts;
-  return isCalendarDay(day) ? `${day}T${time}.000${offset}` : null;
+  return day && isCalendarDay(day) ? `${day}T${time}.000${offset}` : null;
 }
 
 function heightFault(value: number): boolean {
@@ -68,18 +68,19 @@ function heightFault(value: number): boolean {
 }
 
 // Half a pair could put two values never measured together into the plan as one reading.
-function readingsOf(samples: DeviceSample[]): DeviceSample[][] {
-  const pairs = new Map<string, DeviceSample[]>();
-  const readings: DeviceSample[][] = [];
+type Reading = [DeviceSample, ...DeviceSample[]];
+function readingsOf(samples: DeviceSample[]): Reading[] {
+  const pairs = new Map<string, Reading>();
+  const readings: Reading[] = [];
   for (const sample of samples) {
     if (typeof sample.pairId !== 'string') { readings.push([sample]); continue; }
     const pair = pairs.get(sample.pairId);
     if (pair) { pair.push(sample); continue; }
-    const fresh = [sample];
+    const fresh: Reading = [sample];
     pairs.set(sample.pairId, fresh);
     readings.push(fresh);
   }
-  const at = (reading: DeviceSample[]) => Date.parse(reading[0].measuredAt) || 0;
+  const at = (reading: Reading) => Date.parse(reading[0].measuredAt) || 0;
   return readings.sort((a, b) => at(a) - at(b));
 }
 
@@ -133,8 +134,10 @@ export function importDeviceSamples(
       const heldAt = activeAt.get(key);
       return { sample, recordedAt, key, heldAt, held: heldAt === undefined ? undefined : measurements[heldAt] };
     });
+    const [first] = places;
+    if (!first) throw new Error('Device reading needs a sample');
     const leaves = (metric: string) => places.find(({ sample }) => sample.metricType === metric)?.sample.value
-      ?? measurements[activeAt.get(slotKey('measurement', metric, places[0].recordedAt)) ?? -1]?.value;
+      ?? measurements[activeAt.get(slotKey('measurement', metric, first.recordedAt)) ?? -1]?.value;
     const pressure = places.some(({ sample }) => sample.metricType.endsWith('_bp'));
     if (pressure && pressureInverted(leaves('systolic_bp'), leaves('diastolic_bp'))) { skip('invalid'); continue; }
     // A crisis-range pair stands above another source's value, as in the merge. A corrected one is known by its id.

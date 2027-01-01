@@ -41,24 +41,27 @@ export function getCurrentPotency(drug: string | undefined, dose: number | null)
 }
 
 /** Choose the lower dose on a tie so a step up is never skipped. */
-export function gradedDose(drugs: Record<string, { doses: number[] }>, drug: string | undefined, dose: number | null): number | null {
+export function gradedDose(drugs: Record<string, { doses: number[] }>, drug: string | undefined, dose: number | null | undefined): number | null {
   const listed = drug ? drugs[drug]?.doses : undefined;
-  if (!listed || dose === null || !Number.isFinite(dose)) return null;
+  if (!listed || dose == null || !Number.isFinite(dose)) return null;
   const doses = listed.slice().sort((a, b) => a - b);
-  const above = doses.findIndex((d) => d >= dose);
-  if (above === -1) return doses.length ? doses[doses.length - 1] : null;
-  if (above === 0) return doses[0];
-  const lower = doses[above - 1], upper = doses[above];
-  // Doubled so a decimal tie stays a tie (1.35 between 1 and 1.7).
-  return 2 * dose <= lower + upper ? lower : upper;
+  let lower: number | null = null;
+  for (const upper of doses) {
+    if (upper >= dose) {
+      // Doubled so a decimal tie stays a tie (1.35 between 1 and 1.7).
+      return lower !== null && 2 * dose <= lower + upper ? lower : upper;
+    }
+    lower = upper;
+  }
+  return lower;
 }
 
 export function canIncreaseDose(drug: string | undefined, dose: number | null): boolean {
   const graded = gradedDose(STATIN_DRUGS, drug, dose);
-  return graded !== null && graded < Math.max(...getStatinDoses(drug!));
+  return graded !== null && !!drug && graded < Math.max(...getStatinDoses(drug));
 }
 
-export function shouldSuggestSwitch(drug: string | undefined, dose: number | null): boolean {
+export function shouldSuggestSwitch(drug: string | undefined, dose: number | null | undefined): boolean {
   const graded = gradedDose(STATIN_DRUGS, drug, dose);
   if (graded === null || canIncreaseDose(drug, graded)) return false;
   const currentPotency = getCurrentPotency(drug, graded);
@@ -114,7 +117,8 @@ export const MAX_GLP1_DRUG = 'tirzepatide';
 
 export function canIncreaseGlp1Dose(drug: string | undefined, dose: number | null): boolean {
   const graded = gradedDose(GLP1_DRUGS, drug, dose);
-  return graded !== null && graded < Math.max(...GLP1_DRUGS[drug as string].doses);
+  const listed = drug ? GLP1_DRUGS[drug]?.doses : undefined;
+  return graded !== null && !!listed && graded < Math.max(...listed);
 }
 
 export function shouldSuggestGlp1Switch(drug: string | undefined, dose: number | null): boolean {

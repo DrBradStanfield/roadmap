@@ -105,6 +105,16 @@ internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (e
 }
 
 internal class SyncControls(val provider: String, val words: Map<String, String>, val status: Status, val signIn: SignInState, val send: (SyncEvent) -> Unit) {
+    val detail: String? get() = when (status.status) {
+        "onPhone" -> words["invite"]
+        "connecting", "saving" -> words["sending"]
+        "problem" -> status.field("eraseHeldWords")
+            ?: when (val kind = status.field("kind")) {
+                "sign-in", "too-new", "storage-full", "busy" -> words[kind]
+                else -> words["unreachable"]
+            }
+        else -> null
+    }
     val canStart get() = signIn !is SignInState.Exchanging && signIn !is SignInState.Done
 }
 
@@ -174,7 +184,7 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
             PageBar(words.getValue(if (existing) "record" else "title"), back)
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
                 if (existing) Diagram(words)
-                StatusCard(sync, sheet, kind)
+                StatusCard(sync, sheet)
                 if (sheet is SyncSheet.Question && status.status != "onPhone") {
                     if (sheet.prompt.ask.step == "notErased") Text(words.getValue("notErased")) else {
                         Text(words.getValue("question"))
@@ -214,20 +224,11 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
 private fun Status.field(key: String) = ((problem as? JsonObject)?.get(key) as? JsonPrimitive)?.content
 
 @Composable
-private fun StatusCard(sync: SyncControls, sheet: SyncSheet, kind: String?) {
+private fun StatusCard(sync: SyncControls, sheet: SyncSheet) {
     val words = sync.words
     val existing = sheet.existing
     val status = sync.status
-    val detail = when (status.status) {
-        "onPhone" -> words["invite"]
-        "connecting", "saving" -> words["sending"]
-        "problem" -> status.field("eraseHeldWords")
-            ?: when (kind) {
-                "sign-in", "too-new", "storage-full", "busy" -> words[kind]
-                else -> words["unreachable"]
-            }
-        else -> null
-    }
+    val detail = sync.detail
     Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp)) {
         if (!existing) {
             Text(words[status.status] ?: words.getValue("problem"), style = MaterialTheme.typography.titleLarge)
