@@ -69,14 +69,14 @@ extension MyDataView {
                 .disabled(picking)
             }
 
-            LabeledContent("Units") { units(data) }
+            LabeledContent(phoneWords.common.units) { units(data) }
         } header: {
             SectionTitle.aboutYou()
         }
     }
 
     private func units(_ data: MyData) -> some View {
-        Picker("Units", selection: binding(data.unitSystem) { .units($0) }) {
+        Picker(phoneWords.common.units, selection: binding(data.unitSystem) { .units($0) }) {
             Text("Metric").tag("si")
             Text("US").tag("conventional")
         }

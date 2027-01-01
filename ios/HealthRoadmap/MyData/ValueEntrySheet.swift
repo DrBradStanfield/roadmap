@@ -83,9 +83,9 @@ struct ValueEntrySheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(phoneWords.entry.save, action: submit).disabled(number == nil || outside || state.busy || typedUnit?.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty == true)
+                    Button(phoneWords.common.save, action: submit).disabled(number == nil || outside || state.busy || typedUnit?.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty == true)
                 }
             }
             .confirmationDialog("This day already has a value", isPresented: Binding(get: { state.held != nil }, set: { if !$0 { SheetSave.send(&state, .declined) } }), titleVisibility: .visible, presenting: state.held) { held in

@@ -319,7 +319,7 @@ export function inAges(ages: Ages, age: number, sex: string | undefined, ignoreU
   return age >= min && (ignoreUpper || max === undefined || age <= max);
 }
 
-type BirthYearMonth = { birthYear?: number; birthMonth?: number };
+type BirthYearMonth = { birthYear?: number | undefined; birthMonth?: number | undefined };
 
 // All screening gates use whole years at the UTC month so every zone agrees.
 // A missing birth month is January. The displayed age uses the local month.

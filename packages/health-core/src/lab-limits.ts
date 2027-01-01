@@ -90,7 +90,7 @@ export function recoveredConfidence(raw: unknown, read: unknown): { confidence?:
 }
 
 // A limit matching the printed range on the same side may be the target.
-export function limitAtItsBound(row: { value: number; comparator?: Comparator; referenceLow?: number | null; referenceHigh?: number | null }): { confidence?: 'low' } {
+export function limitAtItsBound(row: { value: number; comparator?: Comparator | undefined; referenceLow?: number | null | undefined; referenceHigh?: number | null | undefined }): { confidence?: 'low' } {
   const bound = row.comparator === '<' || row.comparator === '<=' ? row.referenceHigh : row.comparator ? row.referenceLow : undefined;
   return typeof bound === 'number' && bound === row.value ? { confidence: 'low' } : {};
 }
@@ -238,7 +238,7 @@ export function limitOf(inputs: Pick<Partial<HealthInputs>, 'limits'> | undefine
 
 export const LIMIT_NOT_GRADED = 'Printed as a limit, so the plan cannot grade it against its cutoff.';
 
-export function uploadLimitUngraded(value: { comparator?: Comparator; field?: string; valueSI?: number; value?: number; referenceLow?: number | null; referenceHigh?: number | null }): boolean {
+export function uploadLimitUngraded(value: { comparator?: Comparator; field?: string | undefined; valueSI?: number; value?: number; referenceLow?: number | null | undefined; referenceHigh?: number | null | undefined }): boolean {
   if (!value.comparator) return false;
   const bound = value.valueSI ?? value.value ?? NaN;
   if (value.field === 'psa') return [PSA_LINES.under70, PSA_LINES.from70].some((line) => limitRepresentative('psa', value.comparator!, bound, line) === null);

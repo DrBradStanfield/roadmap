@@ -4,6 +4,7 @@
 import Foundation
 
 struct PhoneWords: Codable, Equatable, Hashable, Sendable {
+    let common: PhoneWordsCommon?
     let entry: PhoneWordsEntry?
     let bloodTest: PhoneWordsBloodTest?
     let welcome: PhoneWordsWelcome?
@@ -33,16 +34,25 @@ struct PhoneWordsChat: Codable, Equatable, Hashable, Sendable {
     let thinking: String?
     let answering: String?
     let sources: String?
-    let retry: String?
     let latest: String?
     let empty: String?
+}
+
+struct PhoneWordsCommon: Codable, Equatable, Hashable, Sendable {
     let done: String?
+    let cancel: String?
+    let save: String?
     let close: String?
+    let retry: String?
+    let add: String?
+    let edit: String?
+    let units: String?
+    let notSure: String?
+    let today: String?
+    let yesterday: String?
 }
 
 struct PhoneWordsEntry: Codable, Equatable, Hashable, Sendable {
-    let save: String?
-    let cancel: String?
     let day: String?
     let unit: String?
     let printedUnit: String?
@@ -57,8 +67,6 @@ struct PhoneWordsGuides: Codable, Equatable, Hashable, Sendable {
 
 struct PhoneWordsHistory: Codable, Equatable, Hashable, Sendable {
     let previous: String?
-    let today: String?
-    let yesterday: String?
     let latest: String?
     let none: String?
     let empty: String?
@@ -72,7 +80,6 @@ struct PhoneWordsMedicine: Codable, Equatable, Hashable, Sendable {
     let medicine: String?
     let dose: String?
     let other: String?
-    let notSure: String?
 }
 
 struct PhoneWordsQuestions: Codable, Equatable, Hashable, Sendable {
@@ -80,19 +87,15 @@ struct PhoneWordsQuestions: Codable, Equatable, Hashable, Sendable {
     let progress: String?
     let month: String?
     let year: String?
-    let units: String?
 }
 
 struct PhoneWordsScreening: Codable, Equatable, Hashable, Sendable {
-    let add: String?
     let addTest: String?
-    let edit: String?
     let editTest: String?
     let past: String?
     let latest: String?
     let next: String?
     let when: String?
-    let done: String?
 }
 
 struct PhoneWordsSupplement: Codable, Equatable, Hashable, Sendable {
@@ -104,8 +107,6 @@ struct PhoneWordsSupplement: Codable, Equatable, Hashable, Sendable {
 }
 
 struct PhoneWordsTour: Codable, Equatable, Hashable, Sendable {
-    let snapshot: String?
-    let foundation: String?
     let bloodTests: String?
     let next: String?
     let done: String?

@@ -168,7 +168,7 @@ export function resolveUnit(metric: MetricType, unitStr: string, value: number):
   return { valueSI: value, system: 'si', confident: false, ...(fitsInSI && fitsInConv ? { fitsBoth: true as const } : null) };
 }
 
-export function resolveLabValues(rawValues: Array<{ metric: string; value: number; unit: string; confidence: 'high' | 'medium' | 'low'; question?: string; recordedAt?: string; printedMonth?: string; printedName?: string; comparator?: Comparator }>): ExtractedValue[] {
+export function resolveLabValues(rawValues: Array<{ metric: string; value: number; unit: string; confidence: 'high' | 'medium' | 'low'; question?: string | undefined; recordedAt?: string | undefined; printedMonth?: string | undefined; printedName?: string | undefined; comparator?: Comparator | undefined }>): ExtractedValue[] {
   const values: ExtractedValue[] = [];
   for (const v of rawValues) {
     if (!VALID_METRICS.includes(v.metric as MetricType)) continue;

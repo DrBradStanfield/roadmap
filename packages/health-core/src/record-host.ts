@@ -202,7 +202,7 @@ interface HostBase {
    *  a failed save's cause under this grant (`shouldReport`), this erase's failed clear, or a departure
    *  write, was already reported this session. Gets the error and closed tags only, never
    *  record content. */
-  report(error: unknown, at: { op: RecordFailureOp; cause?: string; repeat: boolean }): void;
+  report(error: unknown, at: { op: RecordFailureOp; cause?: string | undefined; repeat: boolean }): void;
 }
 
 /** An unreadable device record can still be erased and has no fallback. A cloud record has a local mirror for refused saves. */

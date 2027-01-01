@@ -2,7 +2,8 @@ import SwiftUI
 
 struct SupplementsSection: View {
     let store: RecordStore
-    let supplements: SupplementsView
+    let active: [SupplementsView.Row]
+    let stopped: [SupplementsView.Row]
     var heading: String?
     var add = SupplementParts.earlierAdd
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
@@ -13,13 +14,13 @@ struct SupplementsSection: View {
     var body: some View {
         Section {
             if let heading { PartHeading(text: heading).bandRow(.bare, padding: 16) }
-            BandCard(supplements.active, below: 1 + supplements.stopped.count) { row in
+            BandCard(active, below: 1 + stopped.count) { row in
                 Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
                     .buttonStyle(CardRowStyle())
             }
-            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(supplements.active.count, of: supplements.active.count + 1 + supplements.stopped.count))
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(active.count, of: active.count + 1 + stopped.count))
             // Stopping keeps the history row so the supplement can be taken again.
-            StoppedSupplements(rows: supplements.stopped, above: supplements.active.count + 1, busy: state.busy, take: take)
+            StoppedSupplements(rows: stopped, above: active.count + 1, busy: state.busy, take: take)
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
     }

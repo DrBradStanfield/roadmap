@@ -14,8 +14,6 @@ const welcome = {
 } as const;
 
 const tour = {
-  snapshot: 'Your numbers, grouped by topic. Tap any row for its history and what it means.',
-  foundation: 'Each card comes with the reason and the evidence. Tap a card to read it.',
   bloodTests: 'The more data you add, the fuller your record.',
   next: 'Next', done: 'Done', skip: 'Skip tour', spoken: 'Tip {index} of {count}',
 } as const;
@@ -23,23 +21,30 @@ const tour = {
 const chat = {
   chat: 'Chat', history: 'History', newChat: 'New chat',
   ask: 'Ask a question', send: 'Send', stop: 'Stop', thinking: 'Thinking…',
-  answering: 'Answering…', sources: 'Sources', retry: 'Try again', latest: 'Jump to latest',
-  empty: 'No saved conversations yet.', done: 'Done', close: 'Close',
+  answering: 'Answering…', sources: 'Sources', latest: 'Jump to latest',
+  empty: 'No saved conversations yet.',
 } as const;
 
+/** Labels drawn in many places, keyed by what they are, so a change to one place's own label cannot reach the others. */
+const common = Object.freeze({
+  done: 'Done', cancel: 'Cancel', save: 'Save', close: 'Close', retry: 'Try again', add: 'Add', edit: 'Edit',
+  units: 'Units', notSure: 'Not sure', today: 'Today', yesterday: 'Yesterday',
+} as const);
+
 export const liveWords = Object.freeze({
-  entry: pick(ENTRY_WORDS, 'save', 'cancel', 'day', 'unit', 'printedUnit', 'now', 'correct'),
+  common,
+  entry: pick(ENTRY_WORDS, 'day', 'unit', 'printedUnit', 'now', 'correct'),
   bloodTest: pick(BLOOD_TEST_WORDS, 'addTitle', 'search', 'addName'),
   welcome: pick(welcome, 'start', 'numbers', 'record', 'recorded'),
-  tour: pick(tour, 'snapshot', 'foundation', 'bloodTests', 'next', 'done', 'skip', 'spoken'),
-  questions: pick(QUESTION_WORDS, 'back', 'progress', 'month', 'year', 'units'),
-  history: pick(CHART_WORDS, 'previous', 'today', 'yesterday', 'latest', 'none', 'empty', 'all', 'allTitle', 'changes'),
-  screening: pick(SCREENING_WORDS, 'add', 'addTest', 'edit', 'editTest', 'past', 'latest', 'next', 'when', 'done'),
-  medicine: pick(MEDICINE_WORDS, 'status', 'medicine', 'dose', 'other', 'notSure'),
+  tour: pick(tour, 'bloodTests', 'next', 'done', 'skip', 'spoken'),
+  questions: pick(QUESTION_WORDS, 'back', 'progress', 'month', 'year'),
+  history: pick(CHART_WORDS, 'previous', 'latest', 'none', 'empty', 'all', 'allTitle', 'changes'),
+  screening: pick(SCREENING_WORDS, 'addTest', 'editTest', 'past', 'latest', 'next', 'when'),
+  medicine: pick(MEDICINE_WORDS, 'status', 'medicine', 'dose', 'other'),
   supplement: pick(SUPPLEMENT_WORDS, 'dose', 'addTitle', 'search', 'addName', 'featured'),
   guides: pick(FIGURE_WORDS, 'step', 'paused'),
   chat: pick(chat, 'chat', 'history', 'newChat', 'ask', 'send', 'stop', 'thinking',
-    'answering', 'sources', 'retry', 'latest', 'empty', 'done', 'close'),
+    'answering', 'sources', 'latest', 'empty'),
 });
 
 export type LiveWords = typeof liveWords;
@@ -62,10 +67,6 @@ export type BuildWords = {
   readonly supplement: Pick<typeof SUPPLEMENT_WORDS, 'stop' | 'stopDetail' | 'stopTitle' | 'stopNow'>;
 };
 
-export type ResolvedWords = {
-  readonly [G in keyof LiveWords]: { readonly [K in keyof LiveWords[G]]: string };
-};
-
 type WithoutBuildWords = {
   [G in keyof BuildWords]?: G extends keyof LiveWords ? LiveWords[G] & Partial<Record<keyof BuildWords[G], never>> : never;
 };
@@ -73,23 +74,4 @@ type WithoutBuildWords = {
 export function encodePhoneWords(words: LiveWords & WithoutBuildWords): string {
   if (words !== liveWords) throw new TypeError('Expected the shared phone labels');
   return JSON.stringify(words);
-}
-
-function placeholders(text: string) {
-  return (text.match(/\{[a-zA-Z]+\}|[{}]/g) ?? []).sort().join('');
-}
-
-function resolveGroup(packaged: Readonly<Record<string, string>>, answer: unknown) {
-  const fields = answer && typeof answer === 'object' ? answer : {};
-  return Object.freeze(Object.fromEntries(Object.entries(packaged).map(([key, original]) => {
-    const word: unknown = Object.prototype.hasOwnProperty.call(fields, key) ? Reflect.get(fields, key) : undefined;
-    const valid = typeof word === 'string' && word.trim() && placeholders(word) === placeholders(original);
-    return [key, valid ? word : original];
-  })));
-}
-
-export function resolvePhoneWords(packaged: ResolvedWords, answer: unknown): ResolvedWords {
-  const fields = answer && typeof answer === 'object' ? answer : {};
-  return Object.freeze(Object.fromEntries(Object.entries(packaged).map(([group, words]) =>
-    [group, resolveGroup(words, Reflect.get(fields, group))]))) as ResolvedWords;
 }

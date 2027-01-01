@@ -79,7 +79,8 @@ finish() { # $1 = worktree path, $2 = 1 to unlock a locked worktree; prints one 
     esac
     case "/$f" in */.DS_Store|*/._*|*/node_modules/*|*/dist/*|*/dist-pages/*|*/_site/*|*/build/*|*/.cache/*|\
       */.react-router/*|*/.vite/*|*/.stryker-tmp*|*/reports/mutation/*|*.map|\
-      /ios/HealthRoadmap/Engine/health-engine.js|/ios/HealthRoadmap/Engine/health-engine.json|/ios/HealthRoadmapTests/Fixtures/*) continue;; esac
+      /ios/HealthRoadmap/Engine/health-engine.js|/ios/HealthRoadmap/Engine/health-engine.json|/ios/HealthRoadmap/Engine/phone-words.json|\
+      /ios/HealthRoadmap/Engine/sample-record.json|/ios/HealthRoadmapTests/Fixtures/*) continue;; esac
     if [ -L "$WT/$f" ]; then
       case "$(readlink "$WT/$f")" in "$MAIN/$f"|"$CLONES/$f") continue;; esac
     fi
