@@ -93,6 +93,7 @@ export const PAGE_WORDS = {
 
 export const ORIGINAL_WORDS = {
   open: 'View original file',
+  share: 'Share',
   offline: 'Your cloud storage could not be reached. Check your connection, then try again.',
   signIn: 'Your cloud storage needs you to sign in again. Sign in from Sync, then try again.',
   opening: 'Your record is still opening from your cloud storage. Try again in a moment.',

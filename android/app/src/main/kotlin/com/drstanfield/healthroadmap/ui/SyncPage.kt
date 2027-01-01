@@ -5,13 +5,13 @@ import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -336,13 +336,24 @@ private fun Diagram(words: Map<String, String>) {
     val ink = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = words.getValue("picture") }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(words.getValue("cloud"), style = MaterialTheme.typography.labelLarge)
-        Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        Explanation(140.dp, 2400, .35f / 2.4f) { time ->
             val x = size.width / 2
-            val y = 18.dp.toPx()
+            val y = 23.dp.toPx()
             val stroke = 2.dp.toPx()
             for (side in listOf(-1, 1)) {
                 val end = x + side * x / 2
-                drawLine(ink.copy(alpha = 0.5f), Offset(x, y), Offset(end, 4 * y), stroke)
+                val cloud = x + side * y * 1.3f
+                val path = Path().apply {
+                    moveTo(end, 4 * y)
+                    quadraticTo(end, y, cloud, y)
+                }
+                val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
+                drawPath(path, ink.copy(.35f), style = Stroke(stroke, pathEffect = dash))
+                repeat(4) {
+                    val t = bead(time, it)
+                    val point = Offset(end + (cloud - end) * t * t, y + 3 * y * (1 - t) * (1 - t))
+                    drawCircle(ink.copy(minOf(1f, t * 6, (1 - t) * 6)), 4.5.dp.toPx(), point)
+                }
                 drawCircle(ink, y * .55f, Offset(x + side * y * .65f, y * 1.4f))
                 val width = if (side < 0) y else 2 * y
                 drawRect(ink, Offset(end - width / 2, 4 * y), Size(width, 1.5f * y), style = Stroke(stroke))

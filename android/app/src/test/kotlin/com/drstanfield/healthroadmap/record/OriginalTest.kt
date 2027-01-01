@@ -2,6 +2,8 @@ package com.drstanfield.healthroadmap.record
 
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
 import java.io.File
+import com.drstanfield.healthroadmap.pageSize
+import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.*
@@ -9,6 +11,12 @@ import org.junit.Test
 
 /** US-83 AC4, US-73 AC12 */
 class OriginalTest {
+    @Test fun previewFitsAndBoundsTallPagesUS83AC66() {
+        assertEquals(IntSize(600, 900), pageSize(200, 300, 600))
+        assertEquals(IntSize(600, 300), pageSize(1200, 600, 600))
+        assertEquals(IntSize(1, 4096), pageSize(1, Int.MAX_VALUE, 600))
+    }
+
     @Test fun viewerTable() {
         val loading = Original.Loading
         val showing = Original.Showing(File("copy"))

@@ -195,6 +195,19 @@ class UploadReviewTest {
         }
     }
 
+    @Test fun sourceDetailsUS83AC67() {
+        val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
+        fun word(key: String) = words.getValue(key).jsonPrimitive.content
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                Column(Modifier.verticalScroll(rememberScrollState())) { UploadSources(::word, {}, {}, {}, {}) }
+            }
+        }
+        stage.onNodeWithTag("explanation").assertIsDisplayed()
+        for (key in listOf("aboutUpload", "filesDetail", "photosDetail", "scanDetail"))
+            stage.onNodeWithText(word(key)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun menuWithdrawsAtSources() {
         val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
         fun word(key: String) = words.getValue(key).jsonPrimitive.content

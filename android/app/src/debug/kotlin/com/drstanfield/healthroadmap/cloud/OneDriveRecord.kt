@@ -40,7 +40,8 @@ internal class OneDriveRecord(initial: String) : HttpSender, GoogleAuthorization
             "/about?" in url -> said(200, """{"user":{"permissionId":"first","emailAddress":"hint"}}""")
             "/files?q=" in url -> {
                 val ids = when {
-                    "health-roadmap.json" in url -> copies.keys.toList()
+                    "health-roadmap.json" in url -> copies.keys.filter { it != "apple-health.json" }
+                    "apple-health.json" in url -> copies.keys.filter { it == "apple-health.json" }
                     "google-apps.folder" in url -> listOf("folder")
                     else -> emptyList()
                 }
