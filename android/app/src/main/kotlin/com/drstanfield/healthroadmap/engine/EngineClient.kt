@@ -26,6 +26,12 @@ import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.SupplementDoseSave
 import com.drstanfield.healthroadmap.bridge.SupplementSearch
 import com.drstanfield.healthroadmap.bridge.TypedEntryResult
+import com.drstanfield.healthroadmap.bridge.UploadEffect
+import com.drstanfield.healthroadmap.bridge.UploadSavePlan
+import com.drstanfield.healthroadmap.bridge.UploadSaveResult
+import com.drstanfield.healthroadmap.bridge.UploadUsage
+import com.drstanfield.healthroadmap.bridge.UploadVerdicts
+import com.drstanfield.healthroadmap.bridge.UploadView
 import com.drstanfield.healthroadmap.bridge.UnitConversion
 import com.drstanfield.healthroadmap.record.Seen
 import java.time.Instant
@@ -42,6 +48,32 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
+    internal suspend fun uploadRules() = text(EngineDoor.UPLOAD_VERDICTS_JSON, "{}")
+
+    internal suspend fun uploadVerdicts(request: String) =
+        optional(EngineDoor.UPLOAD_VERDICTS_JSON, listOf(request), UploadVerdicts.serializer())
+
+    internal suspend fun uploadStart(): String? = text(EngineDoor.UPLOAD_START_JSON, "phone")
+
+    @Serializable
+    internal class Step(val state: String, val effects: List<UploadEffect>, val answered: List<String>)
+
+    internal suspend fun uploadStep(state: String, event: String, record: String) =
+        host.call(EngineDoor.UPLOAD_STEP_JSON, listOf(state, event, record, deviceId, true, true, "split")).read(Step.serializer())
+
+    private fun review(state: String, record: String, now: Instant) = listOf(state, record, now.wire(), false, deviceId, true, true)
+
+    internal suspend fun uploadView(state: String, record: String, now: Instant) =
+        optional(EngineDoor.UPLOAD_VIEW_JSON, review(state, record, now), UploadView.serializer())
+
+    internal suspend fun uploadSavePlan(state: String, record: String, now: Instant) =
+        optional(EngineDoor.UPLOAD_SAVE_PLAN_JSON, review(state, record, now), UploadSavePlan.serializer())
+
+    internal suspend fun uploadUsage(state: String) = optional(EngineDoor.UPLOAD_USAGE_JSON, listOf(state), UploadUsage.serializer())
+
+    internal suspend fun uploadSave(state: String, record: String, now: Instant) =
+        host.call(EngineDoor.UPLOAD_SAVE_JSON, listOf(state, record, "", now.wire(), deviceId, "{}", null, true, true))
+            .read(UploadSaveResult.serializer())
 
     suspend fun reminders(record: String, now: Instant): EngineResult<PhoneReminders> =
         host.call(EngineDoor.REMINDERS_JSON, listOf(record, now.wire(), deviceId)).read(PhoneReminders.serializer())

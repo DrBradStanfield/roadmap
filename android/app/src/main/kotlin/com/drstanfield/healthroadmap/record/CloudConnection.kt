@@ -310,7 +310,7 @@ internal class CloudConnection(
     private fun open(effect: Effect.Open) {
         val provider = checkNotNull(connection.provider)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val rule = if (box.file.read(SyncFile.PIN) == RecordResult.Absent) "never-erased" else "same-record"
+            val rule = if (box.file.read(SyncFile.HISTORY) == RecordResult.Absent) "never-erased" else "same-record"
             val result = engine.cloudOpen(provider, effect, rule)
             enqueue {
                 if (connection.attempt != effect.attempt) return@enqueue

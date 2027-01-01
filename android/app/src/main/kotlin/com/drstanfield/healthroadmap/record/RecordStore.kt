@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.bridge.UploadSaveOutcome
 import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.cloud.Dropbox
@@ -80,7 +81,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
 
     val eraser = Eraser(::erase)
     private val cloud = box?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
-    private val follow get() = FollowErase(file, engine, eraser, ::clearReminders)
+    private val follow get() = FollowErase(file, engine, eraser, ::clearPreferences)
     internal val syncStatus: Flow<CloudStep.Status> = cloud?.status?.asSharedFlow() ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
@@ -124,6 +125,36 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
     internal fun chatLine(phone: android.content.Context) = ChatLine(phone, engine)
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
+
+    internal val uploads get() = engine
+
+    internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
+        it.session == null && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
+    }
+
+    internal suspend fun uploadConsent(seen: Seen, at: Long, write: () -> Unit) = turn {
+        uploadRecord(seen, at) != null && runCatching(write).isSuccess
+    }
+
+    internal suspend fun withdrawUpload(write: () -> Unit) = turn { runCatching(write).isSuccess }
+
+    internal suspend fun saveUpload(seen: Seen, state: String, at: Long = eraser.generation.value): Pair<SaveResult, UploadSaveOutcome?> {
+        var outcome: UploadSaveOutcome? = null
+        val result = save(seen) { record, _ ->
+            if (!eraser.accepts(at) || record.session != null || record.seen.erase != seen.erase || record.seen.epoch != seen.epoch) {
+                Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
+            } else when (val answer = engine.uploadSave(state, record.text, Instant.now())) {
+                is EngineResult.Answer -> {
+                    val saved = answer.value
+                    outcome = saved.outcome
+                    Made(saved.record.takeIf { saved.ok && outcome != null })
+                }
+                is EngineResult.Failure -> Made(null, (answer.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, null) })
+                else -> Made(null)
+            }
+        }
+        return result to outcome.takeIf { result == SaveResult.Saved }
+    }
 
     val questions get() = QuestionEngine(engine)
 
@@ -330,7 +361,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         }
         send(SaveBegan)
         val erased = attempt {
-            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearReminders, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearPreferences, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         if (erased.record != null) guide.value = tourTransition(guide.value, TourEvent.Erased)
         when {
@@ -340,7 +371,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         erased.answer
     }
 
-    private suspend fun keepUnits(units: String) {
+    internal suspend fun keepUnits(units: String) {
         val record = open ?: return
         if (record.seen.units == units) return
         val next = engine.cloudEdit(EngineEdit.Units(units), record.seen).valueOrNull()?.record ?: return
@@ -349,11 +380,12 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         cloud?.edited()
     }
 
-    private fun clearReminders(): Boolean {
+    internal fun clearPreferences(): Boolean {
+        val cleared = runCatching { file.clearUploadConsent() }.isSuccess
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return true
+        return cleared
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {

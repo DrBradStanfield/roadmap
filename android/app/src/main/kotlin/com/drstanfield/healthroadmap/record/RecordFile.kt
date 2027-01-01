@@ -71,8 +71,8 @@ private val saving = Any()
 private val deviceIdShape = Regex("android-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 /** The person's record and this phone's id. Every call waits on the disk, so none belongs on the main thread. */
-class RecordFile internal constructor(private val folder: File, private val disk: Disk = PhoneDisk, private val exports: File? = null) {
-    constructor(context: Context) : this(File(context.noBackupFilesDir, "Record"), exports = context.exports)
+class RecordFile internal constructor(private val folder: File, private val disk: Disk = PhoneDisk, private val exports: File? = null, private val consent: File = folder) {
+    constructor(context: Context) : this(File(context.noBackupFilesDir, "Record"), exports = context.exports, consent = context.noBackupFilesDir)
 
     internal fun clearExports() = exports?.deleteRecursively() != false
 
@@ -249,6 +249,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
     internal fun keepReminders(text: String): Boolean = synchronized(saving) {
         runCatching { disk.lock(lockFile()).use { put(reminders, text) } == Saved }.getOrDefault(false)
     }
+
+    internal fun clearUploadConsent() = com.drstanfield.healthroadmap.chat.ChatFiles(consent).clearLabs()
 
     internal fun clearReminders(): Boolean = synchronized(saving) {
         runCatching {

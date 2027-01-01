@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import com.drstanfield.healthroadmap.upload.LocalUploads
+import com.drstanfield.healthroadmap.upload.UploadSheet
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -11,7 +15,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
@@ -136,7 +139,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
-        CompositionLocalProvider(LocalTour provides controls) {
+        CompositionLocalProvider(LocalTour provides controls, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
                 ScreeningControls(screenings.state, model.words, screenings::send),
@@ -150,6 +153,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
                 cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
             ) { model.send(HealthEvent.Back) }
+            model.uploads?.let { UploadSheet(it) }
         }
         AlcoholOver(aboutYou.state, model.words, aboutYou::send)
     }

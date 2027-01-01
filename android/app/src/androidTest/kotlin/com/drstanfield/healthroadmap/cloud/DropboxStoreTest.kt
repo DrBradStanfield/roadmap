@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap.cloud
 
+import android.app.Application
+import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.upload.UploadEntry
+import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.chat.ChatReply
@@ -8,7 +12,6 @@ import com.drstanfield.healthroadmap.chat.StoredChats
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
-import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
@@ -32,6 +35,7 @@ import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.seenIt
 import com.drstanfield.healthroadmap.record.units
+import com.drstanfield.healthroadmap.chat.ChatFiles
 import com.drstanfield.healthroadmap.reminders.Delivery
 import com.drstanfield.healthroadmap.reminders.Permission
 import com.drstanfield.healthroadmap.reminders.ReminderEvent
@@ -68,6 +72,7 @@ class DropboxStoreTest {
         lateinit var box: Dropbox
         lateinit var store: RecordStore
         val alarms = mutableListOf<String>()
+        val consent get() = ChatFiles(stage.folder)
         private val delivery = object : Delivery {
             override fun permission() = Permission.Allowed
             override fun cancel() { alarms += "cancel" }
@@ -134,6 +139,21 @@ class DropboxStoreTest {
         }
 
         suspend fun refused() = withTimeout(30_000) { assertTrue(store.connectionRefused.first().isNotBlank()) }
+    }
+
+    /** US-83 AC20 */
+    @Test fun connectedUploadExplainsWhyItCannotStart() = runBlocking<Unit> {
+        val phone = Phone()
+        phone.connect()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val entry = UploadEntry(app, phone.store, this, appText("shared-constants.json"))
+        try {
+            entry.open()
+            assertEquals(Door.Connected, entry.door)
+            assertTrue(entry.word("connected").isNotBlank())
+        } finally {
+            entry.close()
+        }
     }
 
     @After
@@ -286,6 +306,21 @@ class DropboxStoreTest {
         phone.signIn(GRANT.replace(ACCOUNT, "other"))
         phone.status("synced")
         assertEquals("other", (phone.box.files.link() as Link.Connected).account)
+    }
+
+    @Test
+    fun aPhoneThatNeverFinishedConnectingMayJoinItsOwnFilledRecord() = runBlocking {
+        val phone = Phone()
+        phone.save(EngineEdit.LpaUnit("mg/L"))
+        remote.before = { HttpReply.Unreached(-1009) }
+        phone.signIn()
+        phone.status("problem")
+        assertEquals(Disconnect.Done, phone.disconnect())
+        remote.before = { null }
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("own", appText("sample-record.json").encodeToByteArray())
+        phone.signIn()
+        phone.status("synced")
+        assertEquals(ACCOUNT, (phone.box.files.link() as Link.Connected).account)
     }
 
     @Test
@@ -592,6 +627,7 @@ class DropboxStoreTest {
         store.remind(ReminderEvent.Asked(1, true, null, epoch, null))
         assertTrue(box.file.reminders() != null)
         assertTrue(box.file.keepUnitChoices("""{"test":"choice"}"""))
+        consent.agreeLabs()
         assertTrue(exports.mkdirs())
         java.io.File(exports, "copy").writeText("copy")
         alarms.clear()
@@ -600,6 +636,7 @@ class DropboxStoreTest {
     private suspend fun Phone.cleared() {
         assertTrue(StoredChats(store).list(store.eraser.generation.value)!!.isEmpty())
         assertEquals(null, box.file.reminders())
+        assertFalse(consent.labsAgreed())
         assertTrue("cancel" in alarms)
         assertTrue(store.firstRunUnderWay())
         assertEquals("{}", box.file.unitChoices())

@@ -59,6 +59,8 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         sharing
     }
     internal val chat by lazy { ChatModel(viewModelScope, store, store.chatLine(application)) }
+    internal val uploads = if (BuildConfig.UPLOADS_ENABLED && store.reminders != null)
+        com.drstanfield.healthroadmap.upload.UploadEntry(application, store, viewModelScope, shared) else null
     val tints: RowTints = RowTints.read(shared)
     val words: QuestionWords = QuestionWords.read(shared)
 
