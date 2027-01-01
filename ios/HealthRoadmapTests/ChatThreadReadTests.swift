@@ -99,19 +99,19 @@ final class ChatThreadReadTests: XCTestCase {
         let mark = ChatHistoryStore.erasures
         try Data([0xff]).write(to: file)
         await chat.refresh()
-        XCTAssertEqual(chat.list.notice, "Chat history unavailable")
+        XCTAssertEqual(chat.list.notice(.packaged), "Chat history unavailable")
         let unreadable = await chat.record(question, askedAt: mark)
         XCTAssertEqual(unreadable, .failed)
         XCTAssertEqual(try Data(contentsOf: file), Data([0xff]))
         try FileManager.default.removeItem(at: file)
         await chat.refresh()
-        XCTAssertEqual(chat.list.notice, "No saved conversations yet.")
+        XCTAssertEqual(chat.list.notice(.packaged), "No saved conversations yet.")
         let missing = ChatHistoryStore(engine: engine, folder: folder.appending(path: "missing"), deviceId: "test")
         let unwritten = await missing.record(question, askedAt: mark)
         XCTAssertEqual(unwritten, .failed)
         let saved = await chat.record(question, askedAt: mark)
         XCTAssertEqual(saved, .written)
-        XCTAssertNil(chat.list.notice)
+        XCTAssertNil(chat.list.notice(.packaged))
         await chat.delete("c1").value
         let refused = await chat.record(question, askedAt: mark)
         XCTAssertEqual(refused, .failed)
@@ -151,7 +151,7 @@ final class ChatThreadReadTests: XCTestCase {
             try unread.write(to: file)
             await chat.delete("c3").value
             XCTAssertEqual(chat.undeleted, ["c2", "c3"])
-            XCTAssertEqual(chat.list.notice, "Chat history unavailable")
+            XCTAssertEqual(chat.list.notice(.packaged), "Chat history unavailable")
             XCTAssertEqual(try Data(contentsOf: file), unread)
         }
     }
@@ -190,7 +190,7 @@ final class ChatThreadReadTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false))
         try Data("not json".utf8).write(to: file)
         await chat.delete("c2").value
-        XCTAssertEqual(chat.list.notice, "Chat history unavailable")
+        XCTAssertEqual(chat.list.notice(.packaged), "Chat history unavailable")
         try await says(2, "no line is on screen")
         try saved.write(to: file)
         await chat.refresh()

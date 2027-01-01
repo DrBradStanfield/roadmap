@@ -139,6 +139,7 @@ enum LiveShown: Equatable {
 }
 
 struct LiveCardView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let metric: LiveMetric
     let card: LiveCard
     let now: Date
@@ -146,7 +147,7 @@ struct LiveCardView: View {
     let position: Vo2MaxBands.Position?
 
     var body: some View {
-        let when = DayText.when(card.date, time: false, now: now, calendar: calendar)
+        let when = DayText.when(card.date, time: false, now: now, calendar: calendar, words: phoneWords)
         CardShell(label: metric.label, when: when) {
             if let position {
                 VStack(alignment: .leading, spacing: 2) {

@@ -3,6 +3,7 @@ import UIKit
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.phoneWords) private var phoneWords
     enum Tab: Hashable { case health, chat }
 
     let engine: HealthEngine
@@ -46,7 +47,7 @@ struct RootView: View {
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             ChatView(engine: engine, store: store, history: chat)
-                .tabItem { Label("Chat", systemImage: "bubble.left.and.text.bubble.right") }
+                .tabItem { Label(phoneWords.chat.chat, systemImage: "bubble.left.and.text.bubble.right") }
                 .tag(Tab.chat)
         }
         .environment(libraryPresence)

@@ -25,6 +25,7 @@ struct LaunchScreen: View {
         case .ready(let parts), .relaunching(let parts):
             RootView(engine: parts.engine, store: parts.store, sync: parts.sync, chat: parts.chat,
                      analytics: analytics, open: parts.open, putBacks: launch.putBacks)
+                .environment(\.phoneWords, parts.words)
                 .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live).environment(parts.days).environment(parts.inbox)
                 .modifier(SavesHealthDays(days: parts.days, sync: parts.sync))
                 .modifier(ChecksInbox(inbox: parts.inbox, sync: parts.sync))
@@ -307,6 +308,7 @@ final class BackgroundTask {
 @MainActor
 struct AppParts {
     let engine: HealthEngine
+    let words: ResolvedWords
     let store: RecordStore
     let sync: CloudSync
     let reminders: ReminderScheduler
@@ -345,7 +347,7 @@ struct AppParts {
         // The last storefront StoreKit gave (US-61), so the first draw never waits on it.
         await engine.useStorefront(AppStoreCountry.saved())
         let store = try await RecordStore.open(folder: files.record, engine: engine, deviceId: files.deviceId)
-        return AppParts(engine: engine, version: choice.version, store: store, files: files,
+        return AppParts(choice: choice, store: store, files: files,
                         outside: .live(reminderTaps: reminderTaps, health: health, deliveries: deliveries))
     }
 
@@ -381,9 +383,10 @@ struct AppParts {
         }
     }
 
-    init(engine: HealthEngine, version: Int?, store: RecordStore, files: LaunchFiles, outside: Outside, updater: EngineUpdater? = nil) {
-        self.engine = engine
-        self.version = version ?? files.boot.bundled.facts.version
+    init(choice: EngineBoot.Choice, store: RecordStore, files: LaunchFiles, outside: Outside, updater: EngineUpdater? = nil) {
+        engine = choice.engine
+        words = choice.words
+        version = choice.version ?? files.boot.bundled.facts.version
         self.store = store
         self.files = files
         self.outside = outside

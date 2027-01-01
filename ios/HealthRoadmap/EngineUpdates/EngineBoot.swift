@@ -19,6 +19,8 @@ struct EngineBoot: Sendable {
         let engine: HealthEngine
         /// The downloaded version running, nil for the bundled engine.
         let version: Int?
+        /// Read once here, off the main thread.
+        let words: ResolvedWords
     }
 
     private static let log = Logger(subsystem: "com.drstanfield.healthroadmap", category: "engine-update")
@@ -33,7 +35,8 @@ struct EngineBoot: Sendable {
     @concurrent
     private func pick() async throws -> (Choice, trial: Int?) {
         if let picked = await downloaded() { return picked }
-        return (Choice(engine: try HealthEngine(source: bundled.source, sourceURL: bundled.url, session: session), version: nil), nil)
+        let engine = try HealthEngine(source: bundled.source, sourceURL: bundled.url, session: session)
+        return (Choice(engine: engine, version: nil, words: await engine.words()), nil)
     }
 
     private func downloaded() async -> (Choice, trial: Int?)? {
@@ -64,7 +67,7 @@ struct EngineBoot: Sendable {
             do {
                 let engine = try await load(staged, floor: state.floor)
                 Self.log.notice("running downloaded engine \(version, privacy: .public)")
-                return (Choice(engine: engine, version: version), trial ? version : nil)
+                return (Choice(engine: engine, version: version, words: await engine.words()), trial ? version : nil)
             } catch {
                 Self.log.error("engine \(version, privacy: .public) refused: \(String(describing: error), privacy: .public)")
                 state.trying = nil

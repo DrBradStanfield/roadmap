@@ -3,6 +3,7 @@ import SwiftUI
 /// The engine saves both halves or neither. A replace must name the rows the user saw.
 /// A replace naming rows that moved since is refused.
 struct BloodPressureSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let store: RecordStore
     var correcting: MetricHistory.Row?
     /// The screen the sheet was opened on (the tap).
@@ -52,16 +53,16 @@ struct BloodPressureSheet: View {
                     }
                 }
                 if correcting == nil {
-                    DatePicker("Day", selection: $day, in: ...Date.now, displayedComponents: .date)
+                    DatePicker(phoneWords.entry.day, selection: $day, in: ...Date.now, displayedComponents: .date)
                         .onChange(of: day) { SheetSave.send(&state, .wordsStale) }
                 }
             }
-            .navigationTitle(correcting.map { "Correct \(DayText.short($0.day))" } ?? "Blood pressure")
+            .navigationTitle(correcting.map { phoneWords.entry.correct.filled(["day": DayText.short($0.day)]) } ?? "Blood pressure")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(.tapped, replace: correcting != nil, seen: correcting?.pairIds ?? []) }.disabled(pair == nil || state.busy)
+                    Button(phoneWords.entry.save) { save(.tapped, replace: correcting != nil, seen: correcting?.pairIds ?? []) }.disabled(pair == nil || state.busy)
                 }
             }
             .confirmationDialog("This day already has a blood pressure", isPresented: Binding(get: { state.held != nil }, set: { if !$0 { SheetSave.send(&state, .declined) } }), titleVisibility: .visible, presenting: state.held) { held in

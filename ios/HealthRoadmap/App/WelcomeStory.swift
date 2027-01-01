@@ -70,6 +70,7 @@ private struct Heading: View {
 }
 
 private struct NumbersScene: View {
+    @Environment(\.phoneWords) private var phoneWords
     var still = false
     let us: Bool
     @State private var shown = 0
@@ -79,7 +80,7 @@ private struct NumbersScene: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Heading(title: "Add your numbers", symbol: "list.bullet.clipboard", bounce: shown)
+            Heading(title: phoneWords.welcome.numbers, symbol: "list.bullet.clipboard", bounce: shown)
             ForEach(rows.indices, id: \.self) { index in
                 if still || index < shown {
                     let row = rows[index]
@@ -105,6 +106,7 @@ private struct NumbersScene: View {
 }
 
 private struct PlanScene: View {
+    @Environment(\.phoneWords) private var phoneWords
     var still = false
     @State private var shown = 0
     @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 22.0
@@ -113,7 +115,7 @@ private struct PlanScene: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Heading(title: "Keep your record", symbol: "sparkles", bounce: shown)
+            Heading(title: phoneWords.welcome.record, symbol: "sparkles", bounce: shown)
             ForEach(steps.indices, id: \.self) { index in
                 if still || index < shown {
                     let step = steps[index]
@@ -121,7 +123,7 @@ private struct PlanScene: View {
                         step.0.foregroundStyle(step.1.softInDark).frame(width: iconWidth)
                         Text(step.2).font(.subheadline.weight(.medium))
                         Spacer()
-                        Text("Recorded").font(.caption).foregroundStyle(.secondary)
+                        Text(phoneWords.welcome.recorded).font(.caption).foregroundStyle(.secondary)
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     }
                     .padding(.horizontal, 14)

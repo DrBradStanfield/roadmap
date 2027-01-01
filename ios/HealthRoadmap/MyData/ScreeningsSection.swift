@@ -40,6 +40,7 @@ struct ScreeningsSection: View {
 }
 
 private struct ScreeningRow: View {
+    @Environment(\.phoneWords) private var phoneWords
     let record: ScreeningRecord
     let summary: String?
     let plan: Suggestion?
@@ -59,7 +60,7 @@ private struct ScreeningRow: View {
                 }
                 Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 12)
                 if summary == nil, !record.fields.isEmpty {
-                    Text("Add").foregroundStyle(Color.accentColor)
+                    Text(phoneWords.screening.add).foregroundStyle(Color.accentColor)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
