@@ -128,17 +128,20 @@ it('US-82 AC14 Agree pressed while a check runs waits its turn', async () => {
   expect(c.view.ask).toBe(false);
 });
 
-it('US-83 AC42 leaves Dropbox alone on an automatic phone check while off and asks on open', async () => {
-  const d = device();
-  d.io.platform = 'phone';
-  const refresh = vi.fn(async () => true);
-  const c = new InboxController(d.io, {
-    connected: () => true, setting: () => d.record.profile.inbox, identify: async () => d.account, refresh,
-  });
-  await c.end('off');
-  await c.auto();
-  expect(refresh).not.toHaveBeenCalled();
-  await c.run('open');
-  expect(c.view.ask).toBe(true);
+it('US-82 AC1, AC8 a check after a restart follows a setting changed on another device', async () => {
+  const { d, source } = await waitingReview();
+  const restart = () => new InboxController(d.io, source);
+  d.record.profile.inbox = false;
+  d.trace.length = 0;
+  const off = restart();
+  await off.auto();
+  expect(off.view.settings.checked).toBe(false);
+  expect(off.view.results).toBe(null);
+  expect(d.ledger).toBe(null);
   expect(d.trace).not.toContain('list');
+  // The record another device switched on arrives with the refresh.
+  source.refresh.mockImplementationOnce(async () => { d.record.profile.inbox = true; return true; });
+  await off.auto();
+  expect(off.view.settings.checked).toBe(true);
+  expect(d.trace).toContain('list');
 });

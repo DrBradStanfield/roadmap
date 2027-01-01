@@ -253,7 +253,9 @@ class UploadFilesTest {
             assertEquals(dropped, missing.read("page.png", bytes, flags, request))
             val failed = InboxRead(context, folder, { client }, { "si" }) { _, _, _, _, _ -> throw ReadFailure("late") }
             assertEquals(dropped, failed.read("page.png", bytes, flags, request))
-            assertEquals(dropped, read.read("page.png", byteArrayOf(), flags, request))
+            val unreadable = Json.parseToJsonElement("""{"failure":"unreadable"}""")
+            assertEquals(unreadable, read.read("page.png", byteArrayOf(), flags, request))
+            assertEquals(unreadable, read.read("page.unlisted", bytes, flags, request))
             assertTrue(checkNotNull(folder.list()).isEmpty())
             assertTrue(folder.delete())
             folder.writeText("occupied")

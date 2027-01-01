@@ -700,7 +700,7 @@ class RecordStore internal constructor(
         val choices = if (last != null && count.epoch > last.epoch) emptyMap() else open?.choices.orEmpty()
         send(if (shown.value == StoreState.NoRecord) CreateBegan else SaveBegan)
         val cleanup = attempt { follow.shown(view.record, count, chat) } ?: Cleanup.Unconfirmed
-        if (cleanup == Cleanup.Done && last != count) cloud?.inboxView(view)
+        if (cleanup == Cleanup.Done) cloud?.inboxView(view)
         val drawn = attempt { draw(view.record, choices) } ?: DID_NOT_LOAD
         send(if (drawn is Landed) drawn.copy(confirmed = true) else drawn)
         return cleanup

@@ -343,7 +343,9 @@ class DropboxStoreTest {
         phone.store.uploads.cloudFlush()
         val before = remote.sent.size
         assertEquals(false, phone.askInbox("auto")?.view?.settings?.checked)
-        assertEquals(before, remote.sent.size)
+        phone.launch()
+        phone.status("synced")
+        assertEquals(false, phone.askInbox("auto")?.view?.settings?.checked)
         assertEquals(true, phone.askInbox("open")?.view?.ask)
         assertFalse(remote.sent.drop(before).any { it.ticket != null })
         assertEquals(0, reads)
