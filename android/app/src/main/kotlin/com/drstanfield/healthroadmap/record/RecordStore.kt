@@ -57,6 +57,9 @@ import com.drstanfield.healthroadmap.values.MoveResult
 import com.drstanfield.healthroadmap.values.ValueEngine
 import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import java.io.File
+import com.drstanfield.healthroadmap.onboarding.PromptHistory
+import com.drstanfield.healthroadmap.onboarding.PromptRules
+import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -67,6 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -93,6 +97,7 @@ class RecordStore internal constructor(
     private val updates: () -> EngineBoot? = { null },
     internal val updater: UpdateLoop? = null,
     observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
+    internal val promptRules: PromptRules? = null,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -105,6 +110,23 @@ class RecordStore internal constructor(
         this(box.providers, reminders, open = open)
     internal constructor(file: RecordFile, box: Dropbox?, reminders: Reminders?, updates: () -> EngineBoot?, updater: UpdateLoop? = null, open: suspend (EnginePorts) -> EngineHost) :
         this(file, box?.providers, reminders, null, updates, updater, openEngine = open)
+
+    private val promptHistory = MutableStateFlow(PromptHistory())
+    internal val prompts = promptHistory.asStateFlow()
+
+    internal fun claim(before: PromptHistory, after: PromptHistory): Boolean {
+        if (!promptHistory.compareAndSet(before, after)) return false
+        enqueue { file.keepPrompts(Json.encodeToString(promptHistory.value)) }
+        return true
+    }
+
+    private fun changed(personal: Boolean) {
+        val rules = promptRules ?: return
+        val today = LocalDate.now().toString()
+        val before = promptHistory.value
+        promptHistory.update { it.changed(today, personal, rules) }
+        if (before != promptHistory.value) file.keepPrompts(Json.encodeToString(promptHistory.value))
+    }
 
     private lateinit var running: Running
 
@@ -244,6 +266,9 @@ class RecordStore internal constructor(
 
     init {
         scope.launch {
+            if (promptRules != null) file.prompts()?.let { text ->
+                promptHistory.value = runCatching { Json.decodeFromString<PromptHistory>(text) }.getOrDefault(PromptHistory())
+            }
             guide.value = tourTransition(guide.value, TourEvent.Read(file.tourMark()))
             open()
             reminders?.restore(file)
@@ -324,7 +349,7 @@ class RecordStore internal constructor(
             when {
                 !ok -> Made(null, message?.let { SaveResult.Refused(it, null) })
                 record == null || outcome == null || (seen.session != null && erase != seen.erase) -> Made(null, SaveResult.NotConfirmed)
-                else -> Made(record)
+                else -> Made(record, personal = outcome.values + (outcome.labScreenings ?: 0L) > 0L)
             }
         }
         is EngineResult.Failure -> Made(null, (answer.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, null) })
@@ -443,7 +468,7 @@ class RecordStore internal constructor(
     }
 
     /** What the engine made of a change: the next record, or why there is none. */
-    private class Made(val record: String?, val refused: SaveResult? = null, val commit: (() -> Unit) -> Unit = { it() })
+    private class Made(val record: String?, val refused: SaveResult? = null, val personal: Boolean = true, val commit: (() -> Unit) -> Unit = { it() })
 
     private suspend fun save(seen: Seen, switching: Boolean = false, tours: Boolean = true, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
         saveInTurn(record, seen, switching, tours, make)
@@ -481,7 +506,9 @@ class RecordStore internal constructor(
             else -> written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
         }
         if (result !is SaveResult.NotSaved) {
-            if (tours && guide.value is Tour.Active && !file.firstRunUnderWay()) advance(TourEvent.Saved)
+            val personal = made.personal && !switching && !file.firstRunUnderWay()
+            if (personal && result == SaveResult.Saved) changed(true)
+            if (personal && tours && guide.value is Tour.Active) advance(TourEvent.Saved)
             if (switching) file.keepUnitChoices("{}")
             cloud?.edited()
         }
@@ -841,6 +868,7 @@ class RecordStore internal constructor(
     private fun send(event: StoreEvent) {
         val next = transition(shown.value, event)
         if (::running.isInitialized && (next is Closed || next == StoreState.NoRecord)) running.defer()
+        if (event is Landed && next is StoreState.Ready && open != null && open?.text != next.record.text) changed(false)
         shown.value = next
     }
 

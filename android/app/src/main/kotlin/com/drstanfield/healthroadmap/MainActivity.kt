@@ -8,6 +8,7 @@ import com.drstanfield.healthroadmap.upload.LocalUploads
 import com.drstanfield.healthroadmap.upload.UploadSheet
 import com.drstanfield.healthroadmap.ui.restoreConsent
 import com.drstanfield.healthroadmap.ui.saveConsent
+import com.drstanfield.healthroadmap.cloud.SignInState
 import android.os.Build
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.LifecycleEventObserver
 import com.drstanfield.healthroadmap.health.HealthState
+import com.drstanfield.healthroadmap.healthconnect.Grants
 import com.drstanfield.healthroadmap.healthconnect.LiveModel
 import com.drstanfield.healthroadmap.healthconnect.LiveState
 import com.drstanfield.healthroadmap.healthconnect.Ticket
@@ -78,6 +80,7 @@ import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.AlcoholOver
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.FirstRunPages
+import com.drstanfield.healthroadmap.ui.LocalPrompts
 import com.drstanfield.healthroadmap.ui.LocalTour
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.ReminderRow
@@ -86,6 +89,7 @@ import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.ScreeningControls
 import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.TourControls
+import com.drstanfield.healthroadmap.ui.SyncSheet
 import com.drstanfield.healthroadmap.ui.SyncHost
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
@@ -129,16 +133,16 @@ open class MainActivity : ComponentActivity() {
         }
         // Registration can deliver a pending result synchronously after rotation.
         registered = launcher
-        if (live.state.value != LiveState.Requesting(ticket)) launcher.unregister()
+        if ((live.state.value as? LiveState.Requesting)?.ticket != ticket) launcher.unregister()
         return launcher
     }
 
-    internal fun connect() {
+    internal fun connect(wanted: Grants = permissions.keys) {
         if (model.store.live == null) return
-        live.connect { ticket ->
+        live.connect(wanted) { ticket ->
             val launcher = sheet(ticket)
             try {
-                launcher.launch(permissions.values.toSet())
+                launcher.launch(ticket.wanted.mapTo(mutableSetOf()) { permissions.getValue(it) })
             } catch (error: Exception) {
                 launcher.unregister()
                 throw error
@@ -200,7 +204,22 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+    internal val privacy by lazy { PrivacyCover(this) }
+
+    private fun cover(event: CoverEvent) {
+        if (Build.VERSION.SDK_INT < 33) privacy.send(event)
+    }
+
+    private fun behindPrompt() = model.store.drive?.state?.value is SignInState.Launched ||
+        (model.store.live != null && live.state.value is LiveState.Requesting)
+
+    override fun onStart() {
+        super.onStart()
+        if (Build.VERSION.SDK_INT < 33 && behindPrompt()) cover(CoverEvent.Resume)
+    }
+
     override fun onDestroy() {
+        cover(CoverEvent.Resume)
         windows.remove(this)
         super.onDestroy()
     }
@@ -240,18 +259,21 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        if (!isFinishing) cover(if (behindPrompt()) CoverEvent.Prompt else CoverEvent.Pause)
         unregisterReceiver(dayChanged)
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        cover(CoverEvent.Resume)
         val filter = IntentFilter().apply { calendarChanges.forEach { addAction(it) } }
         ContextCompat.registerReceiver(this, dayChanged, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         model.resume()
     }
 
     override fun onStop() {
+        if (!isFinishing) cover(CoverEvent.Stop)
         model.store.hidden()
         super.onStop()
     }
@@ -285,10 +307,14 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
     val clear = state.pages.isEmpty() && firstRun.state == FirstRun.Done && erase == Erase.Idle &&
         aboutYou.state is AboutYou.Showing && values.state is Values.Idle && medicines.state == Medicines.Idle &&
         screenings.state == Screenings.Idle() && supplements.state == Supplements.Idle()
+    val quiet = clear && (tour == Tour.New || tour == Tour.Done) && aboutYou.state == AboutYou.Showing() &&
+        (values.state as? Values.Idle)?.words == null && model.export.state == Export.Idle &&
+        (model.uploads?.door ?: Door.Outside) == Door.Outside && model.sheet == SyncSheet.Closed
     val controls = if (clear) TourControls(tour, model.store::tip) else LocalTour.current
     val health: @Composable (SaveableStateRegistry) -> Unit = { registry ->
         observe()
         CompositionLocalProvider(
+            LocalPrompts provides model.store.takeIf { quiet },
             LocalTour provides controls, LocalUpdates provides loop,
             LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {

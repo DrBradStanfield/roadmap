@@ -1,4 +1,8 @@
 {
+  "notificationsOff": "Notifications are off",
+  "allowNotifications": "Allow notifications for Dr Brad in Settings to get reminders.",
+  "ok": "OK",
+  "uploadTip": "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.",
   "parent": "creatinine",
   "derived": "egfr",
   "results": "lab:egfr",

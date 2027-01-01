@@ -113,6 +113,20 @@ class ReminderSwitchTest : DeletePages() {
         assertEquals(ReminderMode.Off, reminders.view.value.mode)
     }
 
+    /** US-83 AC25 */
+    @Test fun refusedSwitchExplainsHowToEnableNotifications() {
+        permission = Permission.Settings
+        open()
+        tap(words.toggle)
+        waitFor("Notifications are off")
+        stage.onNodeWithText(words.openSettings).assertIsEnabled()
+        tapInDialog("OK")
+        stage.waitUntil(20_000) { reminders.view.value.mode == ReminderMode.Off }
+        stage.onNodeWithText("Notifications are off").assertDoesNotExist()
+        stage.onNodeWithText(words.toggle).assertIsOff()
+        assertNull(alarm)
+    }
+
     @Test fun refusalAndReturnFromSettings() {
         permission = Permission.Settings
         open()

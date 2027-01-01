@@ -42,6 +42,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.drstanfield.healthroadmap.onboarding.PromptHistory
+import com.drstanfield.healthroadmap.onboarding.PromptRules
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +52,38 @@ import org.junit.Test
 class SyncPageTest {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
+
+    /** US-83 AC23 */
+    @Test fun backupThenReviewOnTheUncoveredPlan() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val rules = PromptRules(words)
+        val events = mutableListOf<SyncEvent>()
+        val sync = SyncControls("dropbox", words, Status("onPhone"), SignInState.None) { events += it }
+        val history = mutableStateOf(PromptHistory(2, days = setOf("a", "b")))
+        var reviews = 0
+        stage.activityRule.scenario.onActivity {
+            it.setContent {
+                Invitations(history.value, rules, Moment(true, true, true), sync, { _, spent ->
+                    history.value = spent
+                    true
+                }) { reviews++ }
+            }
+        }
+        stage.mainClock.advanceTimeBy(3000)
+        stage.onNodeWithText(words.getValue("backupTitle")).assertDoesNotExist()
+        stage.runOnIdle { history.value = history.value.changed("c", true, rules) }
+        stage.mainClock.advanceTimeBy(3500)
+        stage.onNodeWithText(words.getValue("backupTitle")).assertExists()
+        stage.onNodeWithText(words.getValue("notNow")).assertExists()
+        stage.runOnIdle { assertEquals(0, reviews) }
+        stage.onNodeWithText(words.getValue("backUp")).performScrollTo().performClick()
+        stage.mainClock.advanceTimeBy(5000)
+        stage.onNodeWithText(words.getValue("backupTitle")).assertDoesNotExist()
+        stage.runOnIdle {
+            assertEquals(listOf(SyncEvent.Open), events)
+            assertEquals(1, reviews)
+        }
+    }
 
     /** US-83 AC21 */
     @Test fun consentSurvivesRecompositionAndRejectsAnOldResult() {

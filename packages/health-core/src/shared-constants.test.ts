@@ -178,7 +178,14 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     expect(said).toContain(MOVE_CHANGED);
     const page = egfrSubject(false, false);
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
-    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
+    const reminders = swiftSource('Reminders/RemindersSection.swift');
+    const refusal = {
+      notificationsOff: /\.alert\("([^"]+)"/.exec(reminders)![1],
+      allowNotifications: /message: \{\s*Text\("([^"]+)"/.exec(reminders)![1],
+      ok: /Button\("([^"]+)", role: \.cancel/.exec(reminders)![1],
+      uploadTip: /static let line = "([^"]+)"\s+static let actionTitle/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
+    };
+    const table = { ...refusal, parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
   });
 
@@ -441,7 +448,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 });
 
 // The Swift table's digest covers its original keys. Pack the additional phone rows separately.
-it('US-83 AC6, AC21: both cloud pages use the iPhone’s words', async () => {
+it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () => {
   const provider = 'Dropbox';
   const line = (file: string, prefix: string, both = false) => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
@@ -473,7 +480,14 @@ it('US-83 AC6, AC21: both cloud pages use the iPhone’s words', async () => {
       outcomes[`refused/${chat}/${where}`] = erase('Your record is erased on this iPhone, but \\(') + local + words;
     }
   }
+  const backup = (prefix: string, both = false) => line('Onboarding/CloudPrompt.swift', prefix, both);
+  const review = swiftSource('App/ReviewPrompt.swift');
   const words = {
+    backupTitle: backup('Back up your record'), backupDetail: backup('Your record is only'),
+    backUp: /Button\("([^"]+)", action: backUp/.exec(swiftSource('Onboarding/CloudPrompt.swift'))![1], notNow: backup('Not now'),
+    backupSaves: String(tour().saves), reviewDays: /days.count >= (\d+)/.exec(review)![1],
+    reviewSeconds: /pause = Duration\.seconds\((\d+)\)/.exec(review)![1],
+    backupSeconds: /offer.waiting[\s\S]*?sleep\(for: .seconds\((\d+)\)/.exec(swiftSource('App/RootView.swift'))![1],
     title: page('Sync'), existing: welcome('I already'), record: welcome('Your record'),
     choose: welcome('Choose the cloud'), opening: welcome('Opening your'), retry: welcome('Try again'),
     onPhone: PHONE_WORDS.place, invite: status('Connect Dropbox'), connecting: status('Connecting to'),
@@ -510,6 +524,7 @@ it('US-83 AC6, AC21: both cloud pages use the iPhone’s words', async () => {
   const consent = line('SyncView', 'You sign in', true);
   const variants: Record<string, string> = {
     signingIn: line('ConnectCloudButton', 'Signing in'),
+    'both.backupDetail': backup('Your record is only', true),
     'both.invite': line('SyncStatusText', 'Connect Dropbox', true),
     'both.explanation': line('SyncView', 'Sync keeps', true),
     'both.picture': line('SyncDiagram', 'Your record moves', true),

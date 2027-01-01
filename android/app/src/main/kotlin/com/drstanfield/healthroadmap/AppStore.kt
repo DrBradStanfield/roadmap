@@ -15,6 +15,8 @@ import com.drstanfield.healthroadmap.reminders.PhoneDelivery
 import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import com.drstanfield.healthroadmap.healthconnect.PhoneReader
+import com.drstanfield.healthroadmap.onboarding.PromptRules
+import kotlinx.serialization.json.Json
 import java.io.File
 
 private val appStores = AppStores()
@@ -48,7 +50,9 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val reminders = Reminders(PhoneDelivery(app))
     val release by lazy { EngineDownloader.forApp(app) }
     val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
-    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop) {
+    val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
+    val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))
+    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules) {
         EngineHost.open(app.assets, it)
     }
 }

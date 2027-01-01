@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit = {}) {
     val list = rememberLazyListState()
+    Prompts(list, health)
     val cards = rememberCards()
     val keys = remember(health) { health.lines.mapTo(mutableSetOf()) { it.key } }
     val tour = LocalTour.current

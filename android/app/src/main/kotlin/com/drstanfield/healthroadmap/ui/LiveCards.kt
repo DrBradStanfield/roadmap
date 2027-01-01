@@ -21,7 +21,7 @@ internal val LocalLive = staticCompositionLocalOf<LiveControls?> { null }
 
 internal class LiveControls(
     private val table: LiveTable, private val model: LiveModel, private val settings: String,
-    private val connect: () -> Unit, private val manage: (Availability.Missing?) -> Unit,
+    private val connect: (Grants) -> Unit, private val manage: (Availability.Missing?) -> Unit,
 ) {
     private val measures = table.display.measures.filter { it.key in table.rules.fitness }
     private val sleep = table.display.measures.single { it.metric == Metric.sleep }
@@ -44,14 +44,24 @@ internal class LiveControls(
     }
 
     @Composable
+    private fun SleepConnect() {
+        Text(word("sleep"))
+        Text(word("permission"))
+        Button({ connect(setOf(Metric.sleep)) }) { Text(word("connect")) }
+        Quiet(word("disclosure"))
+    }
+
+    @Composable
     fun SleepCard(open: (Page) -> Unit) {
         val state by model.state.collectAsState()
         if (state is Unavailable || state is Checking || state == Away) return
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             when (val current = state) {
+                NotConnected -> SleepConnect()
                 is Showing, is NothingFound -> {
                     if (Metric.sleep !in (current as LiveState.Granted).grants) {
-                        TextButton({ manage(null) }) { Text(word("denied")) }
+                        SleepConnect()
+                        Manage()
                     } else if (current is Showing) {
                         SleepContent(table, sleep, current.readings.sleep) { open(Page.Fitness(sleep.key)) }
                     } else Quiet(word("empty"))
@@ -73,7 +83,7 @@ internal class LiveControls(
                 Text(word("fitness"))
                 Text(word("sleep"))
                 Text(word("permission"))
-                Button(connect) { Text(word("connect")) }
+                Button({ connect(Metric.entries.toSet()) }) { Text(word("connect")) }
             }
             is Unavailable -> when (state.reason) {
                 Availability.Missing.Unsupported -> Text(word("unavailable"))
