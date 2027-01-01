@@ -8,6 +8,13 @@ import { reviewFlags, type ReviewFlags } from './upload-rules';
 
 type ReadFile = UploadFile & { status: Extract<UploadFile['status'], { s: 'read' }> };
 
+// Only for parallel arrays built together. A missing partner cannot be skipped on Save.
+export function reviewAt<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new TypeError('Missing upload review item');
+  return item;
+}
+
 export interface UploadReview {
   // Read lab reports in picked order, indexed by classification.values[i].file.
   labFiles: Array<{
@@ -35,7 +42,7 @@ export interface ReviewedValue { file: string; ref: string; lab: boolean }
 export function reviewedWrites(review: UploadReview): ReviewedValue[] {
   // Written values must stay in the order of rows.
   return review.classification.values.filter((v) => v.sent && v.writes)
-    .map((v, k) => ({ file: review.labFiles[v.file].fileId, ref: v.ref, lab: review.classification.rows[k].kind === 'lab' }));
+    .map((v, k) => ({ file: reviewAt(review.labFiles, v.file).fileId, ref: v.ref, lab: reviewAt(review.classification.rows, k).kind === 'lab' }));
 }
 
 export function lostReplaces(review: UploadReview, s: UploadState): Array<{ id: string; ref: string }> {
@@ -126,19 +133,19 @@ export function uploadReview(s: UploadState, record: RoadmapFile, now: string): 
   const slots = slotIndex(record);
   const holderOf = (row: BulkRow) => slots.get(rowSlot(row))?.id;
   const flags = reviewFlags(s.platform);
-  const built = labs.map((f) => importFile(f, now, holderOf, flags));
+  const built = labs.map((f) => ({ f, ...importFile(f, now, holderOf, flags) }));
   const classified = classifyImportValues(built.map((b) => b.file), record, now);
   // A row holding typed text keeps its slot so no sibling moves. It blocks Save and is never written.
-  const holds = (v: ClassifiedValue) => labs[v.file].status.choices.typed?.[v.ref] !== undefined;
+  const holds = (v: ClassifiedValue) => reviewAt(labs, v.file).status.choices.typed?.[v.ref] !== undefined;
   const sentWritten = classified.values.filter((v) => v.sent && v.writes);
   const classification = {
-    values: classified.values.map((v) => (isOfferedRef(v.ref) ? ownReading(v.writes && holds(v) ? { ...v, writes: false } : v, built[v.file]) : v)),
-    rows: classified.rows.filter((_, k) => !holds(sentWritten[k])),
+    values: classified.values.map((v) => (isOfferedRef(v.ref) ? ownReading(v.writes && holds(v) ? { ...v, writes: false } : v, reviewAt(built, v.file)) : v)),
+    rows: classified.rows.filter((_, k) => !holds(reviewAt(sentWritten, k))),
   };
   const written = classification.values.filter((v) => v.sent && v.writes);
   const rowsByFile = new Map<string, BulkRow[]>();
   classification.rows.forEach((row, k) => {
-    const id = labs[written[k].file].id;
+    const id = reviewAt(labs, reviewAt(written, k).file).id;
     const rows = rowsByFile.get(id);
     if (rows) rows.push(row);
     else rowsByFile.set(id, [row]);
@@ -146,16 +153,16 @@ export function uploadReview(s: UploadState, record: RoadmapFile, now: string): 
   const held = new Map<string, string>();
   for (const v of classification.values) {
     if (v.copy || v.group !== 'unsure' || !v.reasons.includes('conflict')) continue;
-    const { file } = built[v.file];
+    const { file } = reviewAt(built, v.file);
     const day = file.days[v.ref];
     const row = day ? importRow(file.result, v.ref, day) : null;
     const holder = row && holderOf(row);
     if (holder) held.set(`${v.file}:${v.ref}`, holder);
   }
   return {
-    labFiles: labs.map((f, i) => ({
-      fileId: f.id, name: uploadFileName(f), day: built[i].day, days: built[i].days, waits: built[i].waits, ticked: built[i].ticked, replacing: built[i].replacing,
-      needsDay: built[i].needsDay, needsTestDay: built[i].needsTestDay, needsPreviousDay: built[i].needsPreviousDay, needsColumnDay: built[i].needsColumnDay,
+    labFiles: built.map(({ f, day, days, waits, ticked, replacing, needsDay, needsTestDay, needsPreviousDay, needsColumnDay }) => ({
+      fileId: f.id, name: uploadFileName(f), day, days, waits, ticked, replacing,
+      needsDay, needsTestDay, needsPreviousDay, needsColumnDay,
       previousMonth: [...(f.status.extraction.values ?? []), ...(f.status.extraction.additionalValues ?? [])].find((v) => v.printedMonth)?.printedMonth ?? null,
     })),
     classification,

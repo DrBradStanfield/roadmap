@@ -135,7 +135,10 @@ function sendFailed(s: UploadState, e: Extract<UploadEvent, { type: 'sendFailed'
     if (UNSENT.includes(f.status.s)) return failed(f, 'dailyLimit');
     return f.status.s === 'failed' && RETRYABLE[f.status.reason] ? failed(f, 'dailyLimit', f.status.attempt) : f;
   });
-  const dropped = files.filter((f, i) => dailyLimited(f) && !dailyLimited(s.files[i])).map((f) => f.id);
+  const dropped = files.flatMap((f, i) => {
+    const before = s.files[i];
+    return dailyLimited(f) && before && !dailyLimited(before) ? [f.id] : [];
+  });
   return pump({ ...s, files }, forget(s.run, dropped));
 }
 

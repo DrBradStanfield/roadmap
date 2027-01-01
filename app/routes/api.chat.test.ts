@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 import * as Sentry from '@sentry/react-router';
 
 const mocks = vi.hoisted(() => ({ appProxy: vi.fn(async () => ({})) }));
@@ -17,16 +18,16 @@ const db = vi.hoisted(() => ({
 }));
 function fakeClient(client: 'user' | 'admin') {
   return {
-    from(table: string) {
+    from(table: string): FakeQuery {
       const record = (op: string, ...args: unknown[]) => db.calls.push({ client, table, op, args });
       let op = 'select';
-      const chain: any = {
+      const chain: FakeQuery = {
         select: (...a: unknown[]) => { record('select', ...a); return chain; },
-        eq: (...a: unknown[]) => { record(`${op}.eq`, ...a); return op === 'update' ? Promise.resolve({ error: db.adminUpdateError }) : chain; },
+        eq: (...a: unknown[]) => { record(`${op}.eq`, ...a); return op === 'update' ? Promise.resolve({ data: null, error: db.adminUpdateError }) : chain; },
         or: (...a: unknown[]) => { record('or', ...a); return chain; },
         limit: async () => ({ data: db.adminUpdateError ? db.matchEvents : db.matchEvents.splice(0), error: null }),
         maybeSingle: async () => ({ data: db.owned ? { id: 'x' } : null, error: null }),
-        delete: () => { op = 'delete'; record('delete'); return { eq: () => ({ eq: async () => ({ error: null }) }) }; },
+        delete: () => { op = 'delete'; record('delete'); return { eq: () => ({ eq: async () => ({ data: null, error: null }) }) }; },
         update: (patch: unknown) => {
           op = 'update';
           record('update', patch);
@@ -76,7 +77,7 @@ beforeEach(() => {
     dsn: 'https://public@example.invalid/1',
     defaultIntegrations: false,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });
