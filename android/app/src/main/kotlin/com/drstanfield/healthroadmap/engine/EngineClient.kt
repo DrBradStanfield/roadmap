@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.engine
 
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
+import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStepEffect
@@ -89,6 +90,10 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
         text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
+
+    internal suspend fun chatEdits(record: String, edit: EngineEdit.ChatEdits, seen: Seen): ChatEditsPreview? =
+        optional(EngineDoor.CHAT_EDITS_JSON, listOf(record, edit.edits.toString(), Instant.now().wire(), deviceId,
+            edit.today, Json.encodeToString(seen.choices)), ChatEditsPreview.serializer())
 
     internal suspend fun chatContext(record: String, now: Instant): String? =
         text(EngineDoor.CHAT_CONTEXT_JSON, record, now.wire(), deviceId)

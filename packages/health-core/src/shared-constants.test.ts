@@ -376,7 +376,21 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
   });
 });
 
-it('US-84: the shared chat table matches the phone request and refusal words', () => {
+it('US-84: a citation keeps one level of balanced parentheses in its address', () => {
+  const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const token = new RegExp(table.links.token);
+  const rows = JSON.parse(readFileSync(join(__dirname, '__fixtures__/chat-link-cases.json'), 'utf8'));
+  for (const row of rows) {
+    if (row.shown) {
+      const match = token.exec(row.text);
+      expect(match?.[2]).toBe(row.ios[0]);
+      expect(row.text.replace(token, '$1')).toBe(row.shown);
+    }
+  }
+  expect(token.exec('[Source](https://example.org/a(b(c)))')?.[2]).toBeUndefined();
+});
+
+it('US-84: the shared chat table matches the phone request, chat screen and refusal words', () => {
   const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
   const client = swiftSource('Chat/ChatClient.swift');
   const keys = /static let contextKeys: Set<String> = \[([^\]]+)\]/.exec(client)![1];
@@ -390,10 +404,14 @@ it('US-84: the shared chat table matches the phone request and refusal words', (
   const gate = readCode(join(__dirname, '../../../app/lib/app-gate.server.ts'));
   const unsigned = /const unauthorized = .*?refuse\(401, reason, '([^']+)'/.exec(gate)![1];
   expect(table.words.NewKeyNextTap).toBe(unsigned + ' Please try again.');
-  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
+  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient', 'AIConsent', 'ChatHistoryList',
+    'ChatHistoryStore', 'ChatLimits', 'ChatTranscript', 'ChatBubble', 'ChatFollow', 'ChatEdits'].map(file =>
     swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
   for (const [key, sentence] of Object.entries(table.words)) {
-    if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
+    if (key === 'sharing') expect(swiftSource('Chat/AIConsent.swift')).toContain(`static let chatSharing = "${String(sentence).replace('this phone', 'this iPhone')}"`);
+    else if (['education', 'doctor', 'note'].includes(key)) expect(swiftSource('App/EducationNote.swift')).toContain(`"${sentence}"`);
+    else if (['menu', 'delete'].includes(key)) expect(sentence).toBe(key[0].toUpperCase() + key.slice(1));
+    else if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
     else if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
   }
 });

@@ -15,6 +15,7 @@ android {
 
     defaultConfig {
         applicationId = "com.drstanfield.healthroadmap"
+        buildConfigField("boolean", "CHAT_ENABLED", "false")
         minSdk = 28
         targetSdk = 37
         versionCode = 1
@@ -29,6 +30,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets.named("main") {
