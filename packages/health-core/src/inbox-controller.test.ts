@@ -127,3 +127,22 @@ it('US-82 AC14 Agree pressed while a check runs waits its turn', async () => {
   expect(d.io.live()!.record.profile.inbox).toBe(true);
   expect(c.view.ask).toBe(false);
 });
+
+it.each(['web', 'phone'] as const)('US-82 AC1, AC8 on the %s a check after a restart follows a setting changed on another device', async platform => {
+  const { d, source } = await waitingReview();
+  d.io.platform = platform;
+  const restart = () => new InboxController(d.io, source);
+  d.record.profile.inbox = false;
+  d.trace.length = 0;
+  const off = restart();
+  await off.auto();
+  expect(off.view.settings.checked).toBe(false);
+  expect(off.view.results).toBe(null);
+  expect(d.ledger).toBe(null);
+  expect(d.trace).not.toContain('list');
+  // The record another device switched on arrives with the refresh.
+  source.refresh.mockImplementationOnce(async () => { d.record.profile.inbox = true; return true; });
+  await off.auto();
+  expect(off.view.settings.checked).toBe(true);
+  expect(d.trace).toContain('list');
+});

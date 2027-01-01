@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. Every build has Dropbox off by default.
+health over the record on this phone. The first run makes that record, About you, a test's page, "Add blood test", a screening's page, supplements, medicines and the alcohol suggestion change it, and "Delete all my data" empties it. Every build has Dropbox and Google Drive off by default.
 
 ## Run it
 
@@ -29,12 +29,22 @@ The sample has no sender. The app’s Dropbox port refuses tokens without a matc
 
 ## Signed engine updates
 
-Nothing calls `engineupdates/EngineDownloader` or opens a download. The build packs the engine's
-`health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
+`ENGINE_UPDATES` is false. When enabled, a reminder start can use a proven download and never checks.
+The resumed activity runs one `UpdateLoop` with the app’s release client. It checks every five minutes, failed attempts included.
+Pulling down on My health asks for a check early. A staged engine waits for the list to be quiet and the phone’s record to match.
+The store queue drains earlier saves. The old host freezes between calls and retires before the replacement opens the record.
+If that fails, the previous source loads again. The swap waits while a cloud is linked or another window is open.
+
+The build packs the engine's `health-engine.json` and makes `engine-pins.json` from `ios/engine/signing-keys.json`.
 `nativeCompatBuild` in `engineupdates/EngineManifest.kt` is independent of `versionCode`. Level 22
 uses the 252 parity cases recorded in US-83 AC1 and the supplement list that `ios/engine-floor.json`
 requires. `HealthLines` reads that list and `SupplementListTest` exercises it. Rerun those tests and
 `EngineAssetsTest` with the bundled engine before relying on the level.
+
+Once an engine on trial opens the record, it runs the same code as a proven engine, so it may save.
+The trial lasts until Compose draws the first frame of My health with that engine’s screen.
+At the welcome and during the opening questions the download stays a candidate. Only the store’s rewrite on opening
+waits for the trial to pass. A save by the person or an open cloud session may happen sooner.
 
 Tink 1.7.0 (Apache 2.0, 1.73 MiB jar, already in the Gradle build tools) supplies Ed25519 on
 API 28 through 32 as well as later versions. OkHttp 4.12.0 (Apache 2.0, about 772 KiB jar)
@@ -57,9 +67,12 @@ comes back in front. Android's saved state goes outside the app, so Compose's is
 
 ## A connected cloud
 
-With `DROPBOX_SYNC` on, My health and About you open Sync. The welcome opens Connect before making a record.
+With `DROPBOX_SYNC` or `GOOGLE_DRIVE_SYNC` on, My health and About you open Sync. The welcome opens Connect before making a record.
 `SyncSheet` changes through its transition in `SyncPage.kt`. The page reads `sync-page.json`, generated alongside the shared constants from the iPhone and health-core.
-With the flag off the app ignores browser returns and refuses to open a linked file. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
+With both flags off the app ignores browser returns and refuses to open a linked file.
+Each enabled cloud has a row. Drive consent uses one result key per request. Rotation keeps the request in memory. A new process discards the old answer.
+The Drive account hint stays with the link through erase and goes after unlink. The foreground windows share one network callback per store.
+It calls the engine’s `cloudOnline` when the default network regains internet access. The common manifest declares `ACCESS_NETWORK_STATE` in every build. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
 A draft keeps the session it saw. A phone draft can enter the session reopened at launch with the same erase identity.
 Disconnect asks through the engine. The store holds its turn through the copy down and checks the saved file before removing the provider.
 The linked account owns its pending erase. Once a connection has opened a record, sync-history tells the engine to check for the same record on the next one. A phone that never finished connecting is not checked. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through

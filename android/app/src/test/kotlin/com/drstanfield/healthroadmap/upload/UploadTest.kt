@@ -41,6 +41,7 @@ class UploadTest {
     @Test fun door() {
         val pending = Door.Withdrawing()
         val busy = Door.Busy()
+        val problem = Door.Problem("folderEmpty")
         for ((from, tap, expected) in listOf(
             Triple(Door.Outside, pending, Door.Outside),
             Triple(busy, pending, pending),
@@ -70,6 +71,10 @@ class UploadTest {
             Triple(Door.Changed, busy, Door.Changed),
             Triple(Door.Changed, Door.Outside, Door.Outside),
             Triple(busy, Door.Failed, Door.Failed),
+            Triple(busy, problem, problem),
+            Triple(problem, busy, problem),
+            Triple(problem, Door.Outside, Door.Outside),
+            Triple(Door.Outside, problem, Door.Outside),
             Triple(Door.Failed, Door.Outside, Door.Outside),
             Triple(Door.Outside, Door.Failed, Door.Outside),
         )) assertSame(expected, transition(from, tap))

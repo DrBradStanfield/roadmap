@@ -1,14 +1,36 @@
 package com.drstanfield.healthroadmap.engineupdates
 
+import com.drstanfield.healthroadmap.BuildConfig
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.EngineBridge
+import com.drstanfield.healthroadmap.bridge.ScreenPlan
+import com.drstanfield.healthroadmap.chat.ChatState
+import com.drstanfield.healthroadmap.chat.ChatTurn
+import com.drstanfield.healthroadmap.chat.Exchange
+import com.drstanfield.healthroadmap.chat.Tail
+import com.drstanfield.healthroadmap.cloud.SignInFailure
+import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.EngineHttp
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader.Outcome
+import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.healthconnect.LiveState
+import com.drstanfield.healthroadmap.record.Original
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.upload.Door
+import com.drstanfield.healthroadmap.healthconnect.Ticket
 import java.io.File
 import java.time.Instant
 import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -62,6 +84,20 @@ class EngineUpdateTest {
         }.isFailure)
     }
 
+    @Test fun wrongPublicKeyAndMissingSignaturePaddingAreRefused() {
+        val keys = Json.decodeFromString<Map<String, String>>(File("../../ios/engine/signing-keys.json").readText())
+        val bytes = vector.bytes.encodeToByteArray()
+        val signature = vector.signature.encodeToByteArray()
+        for (key in keys.values) {
+            val verifier = Verifier(bundled, mapOf("test" to key))
+            assertThrows(IllegalArgumentException::class.java) { verifier.verify(bytes, signature, now) }
+        }
+        val verifier = Verifier(bundled, pins)
+        assertThrows(IllegalArgumentException::class.java) {
+            verifier.verify(bytes, vector.signature.trimEnd('=').encodeToByteArray(), now)
+        }
+    }
+
     @Test fun repositoryRelease() {
         val dirs = checkNotNull(File("../../ios/engine-release").listFiles())
             .filter { it.name.matches(Regex("bridge-[0-9a-f]{16}")) }
@@ -88,6 +124,18 @@ class EngineUpdateTest {
 
     private fun trial(version: Long) = if (version == 0L) Trial.None else Trial.Trying(version)
 
+    @Test fun onlyAPlanOrExpectedMissingDetailsCanConfirm() {
+        val plan = ScreenPlan(sections = emptyList(), tiles = emptyList())
+        for ((answer, accepts) in listOf(
+            plan to true,
+            ScreenPlan(error = "expected", planError = true) to true,
+            ScreenPlan(error = "thrown", planError = false) to false,
+            plan.copy(error = "thrown") to false,
+            ScreenPlan() to false,
+            plan.copy(tiles = null) to false,
+        )) assertEquals(accepts, answer.planned())
+    }
+
     @Test fun choicesAndTrials() {
         for (row in table.launches) {
             val initial = Ledger(Marks(floor = row.floor), staged = row.staged, proven = row.proven, bad = row.bad, trial = trial(row.trying))
@@ -101,7 +149,7 @@ class EngineUpdateTest {
             val first = initial.transition(event, 0)
             val (after, chosen) = when (row.event) {
                 "refused" -> first.ledger.transition(Event.Refused(checkNotNull(first.chosen), Event.Foreground), 0)
-                "unreadable" -> first.ledger.transition(Event.Unreadable(checkNotNull(first.chosen)), 0)
+                "unreadable" -> first.ledger.transition(Event.Defer(checkNotNull(first.chosen)), 0)
                 else -> first
             }
             if (event is Event.Confirm && row.running != row.trying) assertEquals(initial, after)
@@ -110,6 +158,34 @@ class EngineUpdateTest {
             assertEquals(row.failed, after.bad)
             assertEquals(row.passed, after.proven)
             assertEquals(trial(row.next), after.trial)
+        }
+    }
+
+    @Test fun recordAtLaunch() {
+        val trying = Ledger(staged = setOf(4L, 3L), proven = setOf(3L), trial = Trial.Trying(4))
+        val waiting = trying.copy(trial = Trial.None)
+        val proven = waiting.copy(proven = setOf(4L, 3L))
+        for ((start, event, expected) in listOf(
+            Triple(trying, Event.Defer(4), Decision(waiting)),
+            Triple(trying, Event.Defer(3), Decision(trying)),
+            Triple(waiting, Event.Foreground, Decision(trying, 4)),
+            Triple(waiting, Event.Confirm(4), Decision(waiting)),
+            Triple(trying, Event.Confirm(4), Decision(proven)),
+            Triple(proven, Event.RecordFailed(4, Comparison.Opened), Decision(proven)),
+            Triple(trying, Event.RecordFailed(3, Comparison.Opened), Decision(trying)),
+            Triple(trying, Event.RecordFailed(4, Comparison.Failed), Decision(waiting)),
+            Triple(trying, Event.RecordFailed(4, Comparison.Opened), Decision(waiting.copy(staged = setOf(3L), bad = setOf(4L)), 3)),
+        )) assertEquals(expected, start.transition(event, 0))
+    }
+
+    @Test fun backgroundRefusalOnlyEndsTheMatchingTrial() {
+        for ((trying, expected) in listOf(0L to 0L, 2L to 0L, 4L to 4L)) {
+            val start = Ledger(staged = setOf(4L, 2L, 1L), proven = setOf(2L, 1L), trial = trial(trying))
+            val (after, chosen) = start.transition(Event.Refused(2, Event.Background), 0)
+            assertEquals(trial(expected), after.trial)
+            assertEquals(setOf(2L), after.bad)
+            assertEquals(setOf(4L, 1L), after.staged)
+            assertEquals(1L, chosen ?: 0L)
         }
     }
 
@@ -122,7 +198,7 @@ class EngineUpdateTest {
     private fun downloader(
         folder: File, at: Instant = now, status: Int = 200, streamed: Boolean = false,
         storage: EngineStore = store(folder), facts: Bundled = bundled,
-        source: Map<String, String> = files, before: (String) -> Unit = {},
+        source: Map<String, String> = files, clock: () -> Instant = { at }, before: (String) -> Unit = {},
     ): EngineDownloader {
         val client = releaseClient().newBuilder().addInterceptor { chain ->
             val request = chain.request()
@@ -149,16 +225,157 @@ class EngineUpdateTest {
         assertFalse(client.followSslRedirects)
         assertEquals(15000, client.readTimeoutMillis)
         assertEquals(60000, client.callTimeoutMillis)
-        return EngineDownloader(storage, facts, pins, client) { at }
+        return EngineDownloader(storage, facts, pins, client, clock)
+    }
+
+    @Test fun everyUpdateTransition() {
+        val idle = Update.Idle
+        val check = Update.Checking
+        val pull = Update.Pulling
+        val pending = Update.Pending
+        val requested = Update.Requested
+        val frozen = Update.Frozen
+        val retired = Update.Retired
+        val rows = mapOf(
+            idle to listOf(check, pull, idle, idle, idle, idle),
+            check to listOf(check, check, pending, check, check, idle),
+            pull to listOf(pull, pull, requested, pull, pull, idle),
+            requested to listOf(check, pull, requested, frozen, requested, idle),
+            pending to listOf(check, pull, pending, frozen, pending, idle),
+            frozen to listOf(frozen, frozen, frozen, frozen, retired, idle),
+            retired to listOf(retired, retired, retired, retired, retired, idle),
+        )
+        for ((state, expected) in rows) assertEquals(expected, Update.Action.entries.map(state::transition))
+    }
+
+    @Test fun openCards() {
+        val a = Cards.Open(setOf("a"))
+        val both = Cards.Open(setOf("a", "b"))
+        val rows = listOf(
+            Cards.Closed to listOf(a, Cards.Closed),
+            a to listOf(a, Cards.Closed),
+            both to listOf(both, Cards.Open(setOf("b"))),
+        )
+        for ((cards, expected) in rows) assertEquals(expected, listOf(true, false).map { cards.transition("a", it) })
+    }
+
+    @Test fun lastInputStartsTheWait() {
+        val still = ListMotion.Still(0)
+        val touch = ListMotion.Moving(setOf(Input.Touch))
+        val scroll = ListMotion.Moving(setOf(Input.Scroll))
+        val both = ListMotion.Moving(Input.entries.toSet())
+        val end = ListMotion.Still(123)
+        val rows = mapOf(
+            still to listOf(touch, end, scroll, end),
+            touch to listOf(touch, end, both, touch),
+            scroll to listOf(both, scroll, scroll, end),
+            both to listOf(both, scroll, both, touch),
+        )
+        for ((motion, expected) in rows) {
+            val actual = Input.entries.flatMap { listOf(motion.transition(it, true, 123), motion.transition(it, false, 123)) }
+            assertEquals(expected, actual)
+        }
+    }
+
+    @Test fun featuresStayOff() {
+        assertFalse(BuildConfig.ENGINE_UPDATES)
+        assertFalse(BuildConfig.DROPBOX_SYNC)
+        assertFalse(BuildConfig.UPLOADS_ENABLED)
+        assertFalse(BuildConfig.CHAT_ENABLED)
+    }
+
+    @Test fun aPullOnlySkipsListConditions() {
+        val list = ListFacts(ListMotion.Still(0), true, emptySet())
+        val chat = ChatState(0, UUID.randomUUID())
+        val phone = CloudStep.Connection("", null, 0, null, false, 0, emptyList())
+        val consent = SignInState.Consent({ error("unused") }, 1L)
+        val opening = phone.copy(provider = "dropbox")
+        val linked = opening.copy(session = 1L)
+        for (update in listOf(Update.Pending, Update.Requested)) {
+            fun allowed(work: SwapFacts) = list.quiet(update, 30000, work)
+            val free = SwapFacts(connection = phone, chat = chat)
+            assertTrue(allowed(free))
+            assertTrue(allowed(free.copy(originals = listOf(Original.Done), live = LiveState.NotConnected)))
+            assertTrue(allowed(free.copy(signIns = listOf(SignInState.None, SignInState.Failed(SignInFailure.DECLINED)))))
+            for (state in listOf(SignInState.Exchanging(1), consent, SignInState.Launched(consent))) {
+                assertFalse(allowed(free.copy(signIns = listOf(SignInState.None, state))))
+            }
+            for (phase in ChatTurn.Phase.entries) {
+                assertEquals(phase == ChatTurn.Phase.Idle, allowed(free.copy(chat = chat.copy(turn = ChatTurn(phase)))))
+            }
+            assertFalse(allowed(free.copy(chat = chat.copy(tail = Tail.Pending(Exchange(""))))))
+            for (busy in listOf(
+                free.copy(connection = opening), free.copy(connection = linked),
+                free.copy(connection = phone.copy(session = 1L)),
+                free.copy(signIns = listOf(SignInState.Away)),
+                free.copy(originals = listOf(Original.Loading)),
+                free.copy(originals = listOf(Original.Showing(File("copy")))),
+                free.copy(live = LiveState.Requesting(Ticket())),
+                free.copy(pages = listOf(Page.Fitness("metric"))),
+                free.copy(erase = Erase.Erasing), free.copy(checking = true),
+                free.copy(pending = true), free.copy(chatErase = true), free.copy(linked = true),
+            )) assertFalse(allowed(busy))
+        }
+    }
+
+    @Test fun quietList() {
+        val still = ListMotion.Still(100)
+        val finger = still.transition(Input.Touch, true, 200)
+        val both = finger.transition(Input.Scroll, true, 300)
+        val fling = both.transition(Input.Touch, false, 400)
+        val stopped = fling.transition(Input.Scroll, false, 500)
+        assertEquals(ListMotion.Still(500), stopped)
+        val rows = listOf(
+            ListFacts(still, true, emptySet()) to true,
+            ListFacts(still, false, emptySet()) to false,
+            ListFacts(still, true, setOf("a")) to false,
+            ListFacts(finger, true, emptySet()) to false,
+            ListFacts(both, true, emptySet()) to false,
+            ListFacts(fling, true, emptySet()) to false,
+            ListFacts(stopped, true, emptySet()) to false,
+        )
+        for ((facts, automatic) in rows) {
+            assertEquals(automatic, facts.quiet(Update.Pending, 20100))
+            assertFalse(facts.quiet(Update.Pending, 20099))
+            assertEquals(facts.motion is ListMotion.Still, facts.quiet(Update.Requested, 501))
+            assertFalse(facts.quiet(Update.Checking, 20100))
+        }
+    }
+
+    @Test fun foregroundRepeatsAfterFailureAndStopsWithItsOwner() = runBlocking {
+        var time = now
+        val folder = temp.newFolder()
+        val client = downloader(folder, status = 302, clock = { time }) {
+            if (paths.size == 1) time = time.plusSeconds(300)
+        }
+        val loop = UpdateLoop { client }
+        val owner = launch { loop.run({ false }) { fail("no candidate") } }
+        withTimeout(5000) {
+            while (paths.size < 2) yield()
+            loop.pull()
+            while (paths.size < 3) yield()
+        }
+        owner.cancelAndJoin()
+        assertEquals(Update.Idle, loop.state.value)
+        assertEquals(List(3) { "manifest.json" }, paths)
+    }
+
+    @Test fun aPullBypassesTheWaitAndStartsAnother() {
+        val folder = temp.newFolder()
+        assertEquals(Outcome.Failed, downloader(folder, status = 302).foreground())
+        val next = downloader(folder, now.plusSeconds(1))
+        assertEquals(299000L, next.waitMillis())
+        assertEquals(Outcome.Staged, next.pull(Job()))
+        assertEquals(300000L, next.waitMillis())
     }
 
     @Test fun checks() {
         for (row in table.checks) {
             val folder = temp.newFolder()
             val first = downloader(folder, status = if (row.failed) 302 else 200)
-            assertEquals(if (row.failed) Outcome.Failed else Outcome.Staged, first.checkIfDue())
-            val second = downloader(folder, now.plusSeconds(row.elapsed)).checkIfDue()
-            assertEquals(when {
+            assertEquals(if (row.failed) Outcome.Failed else Outcome.Staged, first.foreground())
+            val second = downloader(folder, now.plusSeconds(row.elapsed)).foreground()
+            assertEquals("failed=${row.failed}, elapsed=${row.elapsed}", when {
                 !row.due -> Outcome.NotDue
                 row.failed -> Outcome.Staged
                 else -> Outcome.Current
@@ -166,7 +383,40 @@ class EngineUpdateTest {
         }
     }
 
-    @Test fun currentStartsSixHoursEvenWhenInstallWouldFail() {
+    @Test fun foregroundCountsAnAttemptEvenWhenItFails() {
+        for (elapsed in listOf(-1L, 0L, 299L, 300L, 301L)) {
+            val folder = temp.newFolder()
+            assertEquals(Outcome.Failed, downloader(folder, status = 302).foreground())
+            val second = downloader(folder, now.plusSeconds(elapsed)).foreground()
+            assertEquals(if (elapsed in 0..299) Outcome.NotDue else Outcome.Staged, second)
+        }
+    }
+
+    @Test fun recheckInstalledBytesWithoutInstallExpiry() {
+        for (candidate in listOf(manifest, manifest.copy(minAppBuild = 23), manifest.copy(notAfter = table.now))) {
+            val row = table.vectors.first { it.bytes == Json.encodeToString(candidate) }
+            val folder = temp.newFolder()
+            store(folder).locked(0) {
+                stage(candidate, row.bytes.encodeToByteArray(), row.signature.encodeToByteArray(), table.bundle.encodeToByteArray(), 0)
+                val verifier = Verifier(bundled, pins)
+                fun read() = source(candidate.version, verifier)
+                if (candidate.minAppBuild > nativeCompatBuild) {
+                    assertThrows(IllegalArgumentException::class.java) { read() }
+                } else {
+                    assertEquals(table.bundle, read())
+                    for (suffix in listOf("manifest.json", "manifest.sig", "js")) {
+                        val file = folder.resolve("${candidate.version}.$suffix")
+                        val bytes = file.readBytes()
+                        file.writeBytes(bytes.clone().also { it[0] = 0 })
+                        assertThrows(IllegalArgumentException::class.java) { read() }
+                        file.writeBytes(bytes)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun currentStartsFiveMinutesEvenWhenInstallWouldFail() {
         val facts = bundled.copy(version = manifest.version)
         for (candidate in listOf(manifest, manifest.copy(minAppBuild = 23), manifest.copy(notAfter = table.now))) {
             val row = table.vectors.first { it.bytes == Json.encodeToString(candidate) }
@@ -175,10 +425,10 @@ class EngineUpdateTest {
             files["manifest.sig"] = row.signature
             paths.clear()
             assertEquals(Outcome.Current, downloader(folder, facts = facts).checkIfDue())
-            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(21599), facts = facts).checkIfDue())
+            assertEquals(Outcome.NotDue, downloader(folder, now.plusSeconds(299), facts = facts).checkIfDue())
             assertEquals(listOf("manifest.json", "manifest.sig"), paths)
             store(folder).locked(facts.version) { assertTrue(ledger.staged.isEmpty()) }
-            assertEquals(Outcome.Current, downloader(folder, now.plusSeconds(21600), facts = facts).checkIfDue())
+            assertEquals(Outcome.Current, downloader(folder, now.plusSeconds(300), facts = facts).checkIfDue())
         }
     }
 
@@ -225,6 +475,41 @@ class EngineUpdateTest {
                 resume.countDown()
                 pool.shutdownNow()
             }
+        }
+    }
+
+    @Test fun olderSignedVersionNeverFetchesABundle() {
+        val folder = temp.newFolder()
+        val facts = bundled.copy(version = manifest.version + 1)
+        assertEquals(Outcome.Current, downloader(folder, facts = facts).checkIfDue())
+        assertEquals(listOf("manifest.json", "manifest.sig"), paths)
+        store(folder).locked(facts.version) { assertTrue(ledger.staged.isEmpty()) }
+    }
+
+    @Test fun restartAfterEachAtomicWrite() {
+        for (stop in 1..7) {
+            val folder = temp.newFolder()
+            var writes = 0
+            val interrupted = EngineStore(folder) {
+                if (++writes == stop) error("stop")
+            }
+            assertEquals(Outcome.Failed, downloader(folder, storage = interrupted).checkIfDue())
+            assertEquals(stop, writes)
+            val published = stop >= 6
+            store(folder).locked(0) {
+                if (published) {
+                    assertEquals(setOf(manifest.version), ledger.staged)
+                    assertEquals(Marks(manifest.version, manifest.minVersion), ledger.marks)
+                    assertEquals(Check.Checked(now.epochSecond), ledger.check)
+                } else {
+                    assertEquals(Ledger(), ledger)
+                }
+                for ((name, contents) in files) {
+                    val file = folder.resolve("${manifest.version}." + name.substringAfter("${manifest.sha256}."))
+                    if (published) assertEquals(contents, file.readText()) else assertFalse(file.exists())
+                }
+            }
+            assertEquals(if (published) Outcome.NotDue else Outcome.Staged, downloader(folder).checkIfDue())
         }
     }
 
@@ -309,6 +594,13 @@ class EngineUpdateTest {
             assertFalse(folder.resolve("${manifest.version}.js").exists())
         }
         assertEquals(Outcome.Current, client.checkIfDue())
+        val newer = table.vectors.single { it.accepted && Json.decodeFromString<EngineManifest>(it.bytes).version > manifest.version }
+        files["manifest.json"] = newer.bytes
+        files["manifest.sig"] = newer.signature
+        assertEquals(Outcome.Staged, downloader(folder, now.plusSeconds(300)).checkIfDue())
+        store(folder).locked(0) {
+            assertEquals(setOf(Json.decodeFromString<EngineManifest>(newer.bytes).version), ledger.staged)
+        }
     }
 
     @Test fun aDownloadStoppedBeforeItIsPublishedIsFetchedAgain() {

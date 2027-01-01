@@ -1,5 +1,9 @@
 package com.drstanfield.healthroadmap.record
 
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.MutableSharedFlow
+import android.content.Intent
 import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
 import com.drstanfield.healthroadmap.bridge.CloudRecordView
 import com.drstanfield.healthroadmap.bridge.CloudStep
@@ -15,12 +19,24 @@ import com.drstanfield.healthroadmap.bridge.UploadSaveResult
 import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.chat.ChatLine
 import com.drstanfield.healthroadmap.chat.UploadFile
+import com.drstanfield.healthroadmap.cloud.SignInState
+import com.drstanfield.healthroadmap.cloud.NetworkReturn
+import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.CloudProviders
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.InboxEvent
+import com.drstanfield.healthroadmap.engine.InboxReader
 import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.engineupdates.EngineBoot
+import com.drstanfield.healthroadmap.engineupdates.Running
+import com.drstanfield.healthroadmap.engineupdates.SwapFacts
+import com.drstanfield.healthroadmap.engineupdates.Update
+import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import com.drstanfield.healthroadmap.engineupdates.planned
+import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.RecordReader
 import com.drstanfield.healthroadmap.health.Removal
 import com.drstanfield.healthroadmap.health.SharedWords
@@ -46,6 +62,9 @@ import com.drstanfield.healthroadmap.values.MoveResult
 import com.drstanfield.healthroadmap.values.ValueEngine
 import com.drstanfield.healthroadmap.healthconnect.LiveAccess
 import java.io.File
+import com.drstanfield.healthroadmap.onboarding.PromptHistory
+import com.drstanfield.healthroadmap.onboarding.PromptRules
+import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -56,6 +75,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -63,22 +83,73 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+
+enum class SaveFeedback { Save, Tick }
 
 /**
  * Holds the record, and changes it one turn at a time in the order asked.
  * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
  */
-class RecordStore private constructor(private val file: RecordFile, providers: CloudProviders?, internal val reminders: Reminders?, internal val live: LiveAccess?, private val openEngine: suspend (EnginePorts) -> EngineHost) {
+class RecordStore internal constructor(
+    private val file: RecordFile,
+    providers: CloudProviders?,
+    internal val reminders: Reminders?,
+    internal val live: LiveAccess?,
+    private val updates: () -> EngineBoot? = { null },
+    internal val updater: UpdateLoop? = null,
+    observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
+    internal val promptRules: PromptRules? = null,
+    private val market: Market = Market { null },
+    inboxReader: (RecordStore.() -> InboxReader)? = null,
+    private val openEngine: suspend (EnginePorts) -> EngineHost,
+) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
-    internal constructor(file: RecordFile, reminders: Reminders?, live: LiveAccess?, open: suspend () -> EngineHost) : this(file, null, reminders, live, { open() })
-    internal constructor(providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null, open: suspend (EnginePorts) -> EngineHost) : this(providers.file, providers, reminders, live, open)
+    internal constructor(file: RecordFile, reminders: Reminders?, live: LiveAccess?, open: suspend () -> EngineHost) : this(file, null, reminders, live, openEngine = { open() })
+    internal constructor(
+        providers: CloudProviders, reminders: Reminders? = null, live: LiveAccess? = null,
+        network: (() -> Unit) -> NetworkReturn = ::NetworkReturn, open: suspend (EnginePorts) -> EngineHost,
+    ) : this(providers.file, providers, reminders, live, observe = network, openEngine = open)
+    internal constructor(box: Dropbox, reminders: Reminders? = null, open: suspend (EnginePorts) -> EngineHost) :
+        this(box.providers, reminders, open = open)
+    internal constructor(file: RecordFile, box: Dropbox?, reminders: Reminders?, updates: () -> EngineBoot?, updater: UpdateLoop? = null, open: suspend (EnginePorts) -> EngineHost) :
+        this(file, box?.providers, reminders, null, updates, updater, openEngine = open)
+
+    private val promptHistory = MutableStateFlow(PromptHistory())
+    internal val prompts = promptHistory.asStateFlow()
+
+    internal fun claim(before: PromptHistory, after: PromptHistory): Boolean {
+        if (!promptHistory.compareAndSet(before, after)) return false
+        enqueue { file.keepPrompts(Json.encodeToString(promptHistory.value)) }
+        return true
+    }
+
+    private fun changed(personal: Boolean) {
+        val rules = promptRules ?: return
+        val today = LocalDate.now().toString()
+        val before = promptHistory.value
+        promptHistory.update { it.changed(today, personal, rules) }
+        if (before != promptHistory.value) file.keepPrompts(Json.encodeToString(promptHistory.value))
+    }
+
+    private lateinit var running: Running
+
+    /** The engine the last swap went back from. Only a later one, or the next launch, tries again. */
+    private var refused = 0L
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
     val state: StateFlow<StoreState> = shown.asStateFlow()
+
+    // Several windows can be listening to the same store.
+    private val responses = MutableSharedFlow<AtomicReference<SaveFeedback?>>(extraBufferCapacity = 16)
+    internal val feedback = responses.mapNotNull { it.getAndSet(null) }
+
     private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private lateinit var engine: EngineClient
 
@@ -89,27 +160,74 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
 
     val eraser = Eraser(::erase)
     private val files = providers?.files ?: CloudFiles(file)
-    private val cloud = providers?.let { CloudConnection(it, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone) }
+    private val cloud = providers?.let {
+        CloudConnection(it, eraser, scope, ::enqueue, ::showCloud, ::retryCleanup, ::showPhone, inboxReader?.invoke(this))
+    }
     private val follow get() = FollowErase(file, engine, eraser) { clearPreferences() && file.clearOriginals() }
     internal val syncPage = cloud?.status?.asSharedFlow()
     internal val syncStatus: Flow<CloudStep.Status> = syncPage?.map { it.answer } ?: emptyFlow()
     internal val connectionRefused: Flow<String> = cloud?.refused ?: emptyFlow()
 
+    internal val drive get() = cloud?.drive
+    internal val network by lazy { observe(::online) }
+    internal fun online() = enqueue { if (shown.value !is Closed) cloud?.online() }
+
+    internal fun dismissDrive() {
+        val grant = drive ?: return
+        grant.dismiss()
+        // A tap may still be waiting for its turn to claim the attempt.
+        enqueue { grant.dismiss() }
+    }
+
+    internal fun consentReturned(consent: SignInState.Consent, data: Intent?) {
+        scope.launch { attempt { drive?.returned(consent, data) } }
+    }
+
     internal val signIns get() = cloud?.signIns
 
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
 
-    internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect = turn {
-        if (eraser.state.value != Erase.Idle) return@turn Disconnect.Failed
-        attempt { cloud?.disconnect(question) {
-            val copy = draw(it, emptyMap()) as? Landed
-            copy != null && retryCleanup(copy.record) == Cleanup.Done
-        } } ?: Disconnect.Failed
+    internal suspend fun leaveRecovery(question: Disconnect.Question? = null): Disconnect = turn {
+        if (eraser.state.value != Erase.Idle || shown.value != StoreState.NoRecord) return@turn Disconnect.Failed
+        attempt {
+            when (val disk = file.read()) {
+                RecordResult.Absent -> cloud?.leaveRecovery(question)
+                RecordResult.DidNotLoad -> Disconnect.Protected(Closed(Why.DidNotLoad))
+                RecordResult.Damaged -> Disconnect.Protected(Closed(Why.Damaged))
+                is RecordResult.Record -> when (val result = draw(disk.text, emptyMap())) {
+                    is CannotOpen -> Disconnect.Protected(result.closed)
+                    else -> Disconnect.Failed
+                }
+            }
+        } ?: Disconnect.Failed
+    }
+
+    internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
+        if (question != null) cloud?.inbox?.send(InboxEvent.End)
+        return turn {
+            val result = attempt {
+                if (eraser.state.value != Erase.Idle) return@attempt Disconnect.Failed
+                cloud?.disconnect(question) {
+                    val copy = draw(it, emptyMap()) as? Landed
+                    copy != null && retryCleanup(copy.record) == Cleanup.Done
+                }
+            } ?: Disconnect.Failed
+            if (question != null && result != Disconnect.Done && result != Disconnect.NothingCopied) refreshInbox(open)
+            result
+        }
+    }
+
+    private fun refreshInbox(record: OpenRecord?) {
+        val session = record?.session ?: return
+        cloud?.inboxView(CloudRecordView(record.text, record.seen.erase, session))
     }
 
     internal suspend fun beginSignIn(provider: String): String? = turn {
-        if (eraser.state.value != Erase.Idle || (shown.value is Closed && !file.checking())) return@turn null
-        val work = attempt { cloud?.begin(provider) } ?: return@turn null
+        val work = if (eraser.state.value == Erase.Idle && (shown.value !is Closed || file.checking())) attempt { cloud?.begin(provider) } else null
+        if (work == null) {
+            drive?.takeIf { it.provider == provider && latestSync?.provider != provider }?.notKept()
+            return@turn null
+        }
         scope.async { attempt(work) }
     }?.await()
 
@@ -117,10 +235,83 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
         turns.trySend { watched { attempt(work) } }
     }
 
+    internal suspend fun foreground(quiet: (SwapFacts) -> Boolean) {
+        val loop = updater ?: return
+        val boot = attempt { updates()?.foreground() } ?: return
+        loop.run(
+            newer = { newer(boot) },
+            swap = { job ->
+                if (withContext(Dispatchers.Main) { quiet(SwapFacts()) }) withContext(NonCancellable) { swap(boot, loop, job, quiet) }
+            },
+        )
+    }
+
+    internal suspend fun newer(boot: EngineBoot) =
+        turn { ::running.isInitialized && attempt { boot.newer(maxOf(running.version, refused)) } != null }
+
+    internal suspend fun swap(boot: EngineBoot, loop: UpdateLoop, job: Job, quiet: (SwapFacts) -> Boolean) = turn {
+        val ready = shown.value as? StoreState.Ready ?: return@turn
+        if (loop.state.value !is Update.Waiting || !ready.confirmed || running.awaitingFrame()) return@turn
+        if (file.firstRunUnderWay()) return@turn
+        val facts = SwapFacts(
+            connection = cloud?.snapshot,
+            linked = file.read(SyncFile.PROVIDER) != RecordResult.Absent,
+            pending = file.read(SyncFile.PENDING) != RecordResult.Absent,
+            checking = file.checking(),
+            chatErase = file.chatErasePending(),
+        )
+        if (!facts.quiet()) return@turn
+        val old = running
+        val id = file.deviceId() ?: return@turn
+        if ((file.read() as? RecordResult.Record)?.text != ready.record.text) return@turn
+        withContext(Dispatchers.Main) {
+            val current = facts.copy(
+                erase = eraser.state.value,
+                signIns = signIns?.values.orEmpty().map { it.value },
+                originals = previews.map { it() },
+            )
+            if (job.isActive && current.quiet() && quiet(current) && old.host.freeze()) {
+                loop.send(Update.Action.Freeze)
+            }
+        }
+        if (loop.state.value != Update.Frozen) return@turn
+        old.host.retire()
+        loop.send(Update.Action.Retire)
+        replaceHost(boot, old, ready.record, id, job)
+        loop.send(Update.Action.Finish)
+    }
+
+    private suspend fun replaceHost(boot: EngineBoot, old: Running, before: OpenRecord, id: String, job: Job) {
+        val ports = cloud?.ports ?: EnginePorts()
+        val wanted = attempt { boot.newer(old.version) }
+        val next = if (job.isActive) runCatching { downloaded(id, ports, boot, old.version) }.getOrNull() else null
+        send(SaveBegan)
+        val drawn = next?.second
+        if (next != null && drawn != null && drawn.text == before.text && job.isActive) {
+            running = next.first
+            engine.replace(running.host)
+            send(Landed(drawn))
+        } else {
+            if (job.isActive && wanted != null) refused = wanted
+            next?.first?.host?.discard()
+            // Only an engine that could not open is bad. A swap cut short by storage or by leaving is not that.
+            attempt { boot.defer() }
+            val back = runCatching { old.reopen() }.getOrNull()
+            if (back == null) send(DID_NOT_LOAD) else {
+                running = Running(back, old.version, old.reopen)
+                engine.replace(back)
+                send(Landed(before))
+            }
+        }
+    }
+
     internal fun hidden() = enqueue { cloud?.hidden() }
 
     init {
         scope.launch {
+            if (promptRules != null) file.prompts()?.let { text ->
+                promptHistory.value = runCatching { Json.decodeFromString<PromptHistory>(text) }.getOrDefault(PromptHistory())
+            }
             guide.value = tourTransition(guide.value, TourEvent.Read(file.tourMark()))
             open()
             reminders?.restore(file)
@@ -138,13 +329,15 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
 
+    internal val previews = mutableSetOf<() -> Original>()
+
     internal suspend fun preview(
         document: ShelfDocument, folders: Set<String>, copy: File,
     ): Original {
         val at = eraser.generation.value
         val record = open ?: return Original.Problem.Failed
         // Not a turn: a slow download must not hold up a save.
-        val shown = attempt { files.preview(record, document, folders, engine, copy, latestSync) }
+        val shown = attempt { files.preview(record, document, folders, engine, copy, latestSync?.answer) }
         val same = open?.let { it.session == record.session && it.seen.erase == record.seen.erase && it.seen.epoch == record.seen.epoch } == true
         if (eraser.accepts(at) && same) return shown ?: Original.Problem.Failed
         if (shown is Original.Showing) {
@@ -156,7 +349,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
 
     internal val uploads get() = engine
 
-    internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()?.answer
+    internal val latestSync get() = cloud?.status?.replayCache?.lastOrNull()
 
     internal fun uploadRecord(seen: Seen, at: Long) = open?.takeIf {
         (seen.session == it.session || accepts(seen, it)) && it.seen.erase == seen.erase && it.seen.epoch == seen.epoch && eraser.accepts(at)
@@ -199,7 +392,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
             when {
                 !ok -> Made(null, message?.let { SaveResult.Refused(it, null) })
                 record == null || outcome == null || (seen.session != null && erase != seen.erase) -> Made(null, SaveResult.NotConfirmed)
-                else -> Made(record)
+                else -> Made(record, personal = outcome.values + (outcome.labScreenings ?: 0L) > 0L)
             }
         }
         is EngineResult.Failure -> Made(null, (answer.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, null) })
@@ -226,8 +419,8 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     private fun OpenRecord.shows(edit: EngineEdit) = edit == EngineEdit.Units(seen.units) || edit == EngineEdit.LpaUnit(seen.lpaUnit)
 
     /** The edit is worked out in its own turn, from the record as it then stands. With none the record holds the change already, and a failure saves nothing. */
-    suspend fun save(seen: Seen, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
-        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch) }, { Made(null, if (it is RecordChanged) SaveResult.Refused(SharedWords.CHANGED, null) else null) })
+    suspend fun save(seen: Seen, feedback: SaveFeedback = SaveFeedback.Save, edit: suspend (OpenRecord) -> Result<EngineEdit?>): SaveResult = save(seen, switching = false) { record, epoch ->
+        edit(record).fold({ if (it == null) Made(record.text) else made(record, it, seen, epoch, feedback) }, { Made(null, if (it is RecordChanged) SaveResult.Refused(SharedWords.CHANGED, null) else null) })
     }
 
     private fun accepts(seen: Seen, record: OpenRecord) = cloud?.accepts(seen, record) ?: (seen.session == record.session)
@@ -235,10 +428,10 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     /** For an answer the page found in the record already. */
     suspend fun confirm(seen: Seen): SaveResult = change { record -> if (accepts(seen, record) && seen.erase == record.seen.erase) held(record) else SaveResult.Refused(SharedWords.CHANGED, null) }
 
-    private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long): Made {
+    private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long, feedback: SaveFeedback = SaveFeedback.Save): Made {
         val made = if (record.session == null) engine.edit(record.text, edit, seen, Instant.now(), epoch) else engine.cloudEdit(edit, seen)
         return when (made) {
-            is EngineResult.Answer -> Made(made.value.record)
+            is EngineResult.Answer -> Made(made.value.record, feedback = feedback)
             is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
             else -> Made(null)
         }
@@ -318,7 +511,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     }
 
     /** What the engine made of a change: the next record, or why there is none. */
-    private class Made(val record: String?, val refused: SaveResult? = null, val commit: (() -> Unit) -> Unit = { it() })
+    private class Made(val record: String?, val refused: SaveResult? = null, val personal: Boolean = true, val feedback: SaveFeedback = SaveFeedback.Save, val commit: (() -> Unit) -> Unit = { it() })
 
     private suspend fun save(seen: Seen, switching: Boolean = false, tours: Boolean = true, make: suspend (OpenRecord, epoch: Long) -> Made): SaveResult = change { record ->
         saveInTurn(record, seen, switching, tours, make)
@@ -356,7 +549,12 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
             else -> written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
         }
         if (result !is SaveResult.NotSaved) {
-            if (tours && guide.value is Tour.Active && !file.firstRunUnderWay()) advance(TourEvent.Saved)
+            val personal = made.personal && !switching && !file.firstRunUnderWay()
+            if (personal && result == SaveResult.Saved) {
+                changed(true)
+                responses.emit(AtomicReference(made.feedback))
+            }
+            if (personal && tours && guide.value is Tour.Active) advance(TourEvent.Saved)
             if (switching) file.keepUnitChoices("{}")
             cloud?.edited()
         }
@@ -412,6 +610,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
                 send(DID_NOT_LOAD)
             }
             if (outcome is CloudErase.Landed) attempt { keepUnits(before.seen.units) }
+            else if (outcome != CloudErase.Unknown) refreshInbox(open)
             return@turn EraseEvent.Ended(outcome)
         }
         if (cloud != null && attempt { cloud.prepareLocalChange() } != true) {
@@ -419,7 +618,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
         }
         send(SaveBegan)
         val erased = attempt {
-            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearPreferences, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
+            EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::clearPreferences, { newRecord() }).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         if (erased.record != null) guide.value = tourTransition(guide.value, TourEvent.Erased)
         when {
@@ -443,10 +642,11 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
         file.clearPreviews()
         val disconnected = live?.erase() != false
         val cleared = runCatching { file.clearUploadConsent() }.isSuccess
+        val inbox = file.inbox.cleanUp(erase = true)
         if (!file.clearReminders()) return false
         eraseCount++
         reminders?.erase(eraseCount)
-        return cleared && disconnected
+        return cleared && disconnected && inbox
     }
 
     internal suspend fun remind(event: ReminderEvent? = null, restore: Boolean = false) = turn {
@@ -512,9 +712,20 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
 
     private suspend fun open() {
         file.cleanUp()
+        if (cloud != null) cloud.launchClean else {
+            file.inbox.cleanUp(erase = false)
+            if (file.read(SyncFile.PROVIDER) == RecordResult.Absent) file.inbox.finishDisconnect()
+        }
         if (!file.checking()) file.finishChatErase()
+        // A build without sync must never edit a linked file without its pending mark.
+        if (cloud == null && file.read(SyncFile.PROVIDER) != RecordResult.Absent) return send(DID_NOT_LOAD)
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
-        if (!::engine.isInitialized) engine = EngineClient(openedEngine() ?: return send(DID_NOT_LOAD), id)
+        val first = if (::running.isInitialized && running.host.active) null else {
+            val (selected, drawn) = openedEngine(id) ?: return send(DID_NOT_LOAD)
+            running = selected
+            if (::engine.isInitialized) engine.replace(running.host) else engine = EngineClient(running.host, id)
+            drawn
+        }
         if (cloud != null && attempt { cloud.start(engine) } != true) return send(DID_NOT_LOAD)
         if (cloud != null && file.checking()) {
             eraser.send(EraseEvent.Interrupted)
@@ -523,7 +734,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
             attempt { cloud.visible() }
             return
         }
-        showWhatIsOnDisk()
+        showWhatIsOnDisk(first)
         if (shown.value !is Closed) attempt { cloud?.visible() }
     }
 
@@ -545,13 +756,19 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
         val choices = if (last != null && count.epoch > last.epoch) emptyMap() else open?.choices.orEmpty()
         send(if (shown.value == StoreState.NoRecord) CreateBegan else SaveBegan)
         val cleanup = attempt { follow.shown(view.record, count, chat) } ?: Cleanup.Unconfirmed
+        if (cleanup == Cleanup.Done) cloud?.inboxView(view)
         val drawn = attempt { draw(view.record, choices) } ?: DID_NOT_LOAD
         send(if (drawn is Landed) drawn.copy(confirmed = true) else drawn)
         return cleanup
     }
 
-    private suspend fun showWhatIsOnDisk() {
-        val event = if (cloud?.session != null) null else attempt { found(file.read(), open) }
+    private suspend fun showWhatIsOnDisk(first: OpenRecord? = null) {
+        val event = if (cloud?.session != null) null else attempt {
+            val disk = file.read()
+            if (first != null && first.session == null && first.choices == choices() && (disk as? RecordResult.Record)?.text == first.text) {
+                moved(Landed(first))
+            } else found(disk, open)
+        }
         if (cloud != null && event is Landed) {
             val seen = event.record.seen
             val last = attempt { file.counted() }
@@ -569,12 +786,37 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
     }
 
     /** A native library that will not load throws an Error, not an Exception. */
-    private suspend fun openedEngine(): EngineHost? = try {
-        openEngine(cloud?.ports ?: EnginePorts())
+    private suspend fun openedEngine(id: String): Pair<Running, OpenRecord?>? = try {
+        val ports = cloud?.ports ?: EnginePorts()
+        val download = runCatching {
+            updates()?.let { downloaded(id, ports, if (file.firstRunUnderWay()) it.duringFirstRun() else it) }
+        }.getOrElse { if (it is CancellationException) throw it else null }
+        download ?: (Running(openEngine(ports), reopen = { openEngine(ports) }) to null)
     } catch (stopped: CancellationException) {
         throw stopped
     } catch (_: Throwable) {
         null
+    }
+
+    private suspend fun downloaded(id: String, ports: EnginePorts, boot: EngineBoot, above: Long = 0): Pair<Running, OpenRecord?>? {
+        val disk = file.read()
+        if (disk == RecordResult.DidNotLoad || disk == RecordResult.Damaged) return null
+        val choices = choices()
+        val now = Instant.now()
+        suspend fun screen(host: EngineHost, text: String): OpenRecord {
+            val made = draw(text, choices, EngineClient(host, id), now)
+            check(made is Landed && made.record.health.screen.plan.planned())
+            return made.record
+        }
+        val bundledOpens: suspend () -> Boolean = {
+            disk is RecordResult.Record && boot.bundledOpens { screen(it, disk.text) }
+        }
+        return boot.downloaded(ports, bundledOpens, above) { host ->
+            if (disk is RecordResult.Record) screen(host, disk.text) else {
+                screen(host, checkNotNull(newRecord(EngineClient(host, id))))
+                null
+            }
+        }
     }
 
     /** Null when `work` threw. */
@@ -632,20 +874,27 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
         is RecordResult.Record -> if (known != null && onDisk.text == known.text && known.session == cloud?.session) Landed(known) else read(onDisk.text, confirmed = if (known == null) null else false)
     }
 
+    private fun choices() = file.unitChoices()?.let { runCatching { Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }.orEmpty()
+
     /** One found in place of the record that was open is not confirmed: this store did not see it reach the disk. */
     private suspend fun read(text: String, confirmed: Boolean?): StoreEvent {
-        val choices = file.unitChoices()?.let { runCatching { Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }.orEmpty()
+        val choices = choices()
         val drawn = when (val made = draw(text, choices)) {
             is Landed -> made.copy(confirmed = confirmed)
             else -> return made
         }
-        val moved = drawn.record.health.screen.movedRecord ?: return drawn
-        val result = file.replace(moved, over = text)
-        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices, drawn.record.session), confirmed = result == RecordResult.Saved)
+        return moved(drawn)
     }
 
-    private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {
-        val answer = engine.screen(text, Instant.now(), choices)
+    private fun moved(drawn: Landed): Landed {
+        val record = drawn.record
+        val moved = record.health.screen.movedRecord?.takeUnless { running.awaitingFrame() } ?: return drawn
+        val result = file.replace(moved, over = record.text)
+        return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, record.health, record.choices, record.session), confirmed = result == RecordResult.Saved)
+    }
+
+    private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine, now: Instant = Instant.now()): StoreEvent {
+        val answer = client.screen(text, now, choices, market.country())
         val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
@@ -660,17 +909,27 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
         }
     }
 
-    private suspend fun newRecord(): String? {
+    private suspend fun newRecord(client: EngineClient = engine): String? {
         val now = Instant.now()
-        val made = engine.newRecord(now, Locale.getDefault(), ZoneId.systemDefault().id) ?: return null
-        val units = phoneUnits() ?: return made
-        return engine.edit(made, EngineEdit.Units(units), Seen("", 0, units, "", emptyMap()), now).valueOrNull()?.record
+        val made = client.newRecord(now, Locale.getDefault(), ZoneId.systemDefault().id) ?: return null
+        val units = phoneUnits(client) ?: return made
+        return client.edit(made, EngineEdit.Units(units), Seen("", 0, units, "", emptyMap()), now).valueOrNull()?.record
     }
 
-    private suspend fun phoneUnits(): String? = engine.phoneUnitSystem(Locale.getDefault(), ZoneId.systemDefault().id)
+    private suspend fun phoneUnits(client: EngineClient = engine): String? = client.phoneUnitSystem(Locale.getDefault(), ZoneId.systemDefault().id)
 
     private fun send(event: StoreEvent) {
-        shown.value = transition(shown.value, event)
+        val next = transition(shown.value, event)
+        if (::running.isInitialized && (next is Closed || next == StoreState.NoRecord)) running.defer()
+        if (event is Landed && next is StoreState.Ready && open != null && open?.text != next.record.text) changed(false)
+        shown.value = next
+    }
+
+    internal fun awaitingFrame(health: Health) =
+        open?.health === health && running.awaitingFrame() && health.screen.plan.planned()
+
+    internal fun frameDrawn(health: Health) {
+        if (awaitingFrame(health)) enqueue { if (awaitingFrame(health)) running.drawn() }
     }
 
     private companion object {
@@ -682,3 +941,7 @@ class RecordStore private constructor(private val file: RecordFile, providers: C
 class RecordChanged : Exception()
 
 val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record
+
+internal fun interface Market {
+    fun country(): String?
+}

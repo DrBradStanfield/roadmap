@@ -49,8 +49,16 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class EngineClient(private val host: EngineHost, private val deviceId: String) {
+class EngineClient(host: EngineHost, private val deviceId: String) {
+    @Volatile private var host = host
+
+    internal fun replace(next: EngineHost) {
+        lastEditOrder = 0L
+        host = next
+    }
     internal suspend fun documentOriginal(id: String) = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf(id))
+
+    internal suspend fun inboxRun(request: String) = host.inboxRun(request)
 
     internal suspend fun uploadRules() = text(EngineDoor.UPLOAD_VERDICTS_JSON, "{}")
 
@@ -140,6 +148,7 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     internal suspend fun eraseHeld() = (host.call(EngineDoor.CLOUD_ERASE_HELD, emptyList()).valueOrNull() as? DoorAnswer.Text)?.text
 
+    internal suspend fun cloudOnline() = host.call(EngineDoor.CLOUD_ONLINE, emptyList())
     internal suspend fun cloudVisible() = host.call(EngineDoor.CLOUD_VISIBLE, emptyList())
 
     internal suspend fun cloudHidden() = host.call(EngineDoor.CLOUD_HIDDEN, emptyList())

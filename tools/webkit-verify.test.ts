@@ -404,9 +404,13 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
 describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one production deploy', () => {
   const teal = { active: true, within: true, outlineStyle: 'solid', outlineWidth: '2px', outlineColor: 'rgb(0, 124, 106)', outlineOffset: '-2px', boxShadow: 'none' };
   const noRing = { ...teal, outlineStyle: 'none', outlineWidth: '3px', outlineColor: 'rgb(43, 48, 54)', outlineOffset: '0px' };
+  interface FakeLocator {
+    sel: string; first(): FakeLocator; locator(sub: string): FakeLocator; focus(): Promise<void>;
+    evaluate(fn: { name: string }): Promise<object | boolean>; count(): Promise<number>; waitFor(): Promise<void>;
+  }
   const fake = (date: object, { formMissing = false } = {}) => {
     const taps: string[] = [];
-    const loc = (sel: string): any => ({
+    const loc = (sel: string): FakeLocator => ({
       sel,
       first: () => loc(sel),
       locator: (sub: string) => loc(`${sel} ${sub}`),

@@ -187,7 +187,7 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         val now = link()
         if (now == Link.DidNotLoad || now is Link.Connected && now.account == null) return Kept.NO
         if (now is Link.Connected && (now.provider != provider || now.account != account || !canUse(now))) return Kept.OTHER_ACCOUNT
-        if (now == Link.None && file.read(SyncFile.PENDING) != Absent) return Kept.NO
+        if (now == Link.None && (file.read(SyncFile.PENDING) != Absent || !file.inbox.finishDisconnect())) return Kept.NO
         val kept =
             file.keep(SyncFile.ACCOUNT, account) &&
                 keepTokens() &&
@@ -235,10 +235,14 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         file.clearPreviews()
         if (!file.unlink(checked, saved.provider, account)) return@holding false
         clearLeftovers()
-        true
     }
 
-    fun endFirstConnect(): Boolean = file.drop(SyncFile.FIRST_CONNECT)
+    internal fun leaveRecovery(saved: Link.Connected): Boolean = file.holding {
+        val account = saved.account ?: return@holding false
+        if (!saved.firstConnect || !file.unlinkRecovery(saved.provider, account)) return@holding false
+        clearLeftovers()
+        true
+    }
 
     /**
      * What a connect or a disconnect that stopped left behind. For a launch only: a sign-in under way has no provider yet.
@@ -246,9 +250,11 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
      */
     fun clearLeftovers() = file.holding {
         if (link() == Link.None) {
+            if (!file.inbox.finishDisconnect()) return@holding false
             val kept = setOf(SyncFile.PROVIDER, SyncFile.ATTEMPT, SyncFile.HISTORY)
             (SyncFile.entries - kept).forEach { file.drop(it) }
         }
+        true
     }
 
     private fun text(small: SyncFile): String? = (file.read(small) as? Record)?.text

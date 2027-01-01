@@ -49,7 +49,7 @@ import { LAB_TINT, LAB_TINT_DARK, MARKER_TINT, METRIC_TINT, METRIC_TINT_DARK } f
 import { categoryWords } from './plan-card-words';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
-import { UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
+import { FILE_NOTICE_TEXT, UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
 import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { liveWords } from './phone-words';
@@ -178,7 +178,7 @@ const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/Hea
   });
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
-  it('US-83 AC13, AC14 and AC16: record pages use the words on the iPhone', async () => {
+  it('US-83 AC13, AC14, AC16, AC28, AC29 and AC30: record pages use the words on the iPhone', async () => {
     const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'MoveTestFlow', 'MoveTestSheet', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
     const { exportFailed, ...iphone } = PAGE_WORDS;
     expect(exportFailed).toBe('Your record could not be exported.');
@@ -186,7 +186,22 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     expect(said).toContain(MOVE_CHANGED);
     const page = egfrSubject(false, false);
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
-    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
+    const reminders = swiftSource('Reminders/RemindersSection.swift');
+    const refusal = {
+      notificationsOff: /\.alert\("([^"]+)"/.exec(reminders)![1],
+      allowNotifications: /message: \{\s*Text\("([^"]+)"/.exec(reminders)![1],
+      ok: /Button\("([^"]+)", role: \.cancel/.exec(reminders)![1],
+      uploadTip: liveWords.tour.bloodTests + /( You can upload[^"]+)"/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
+    };
+    const hint = (file: string) => /\.accessibilityHint\("([^"]+)"\)/.exec(swiftSource(file + '.swift'))![1];
+    const actions = {
+      correct: /Button\("([^"]+)", action: open\)/.exec(swiftSource('MetricDetailView.swift'))![1],
+      correctionHint: hint('HistoryRow'), guideHint: hint('QuestionCardButton'),
+      browserHint: hint('SupplementProductBody'), uploadHint: hint('MyDataView+Sections'), undoHint: hint('Chat/ChatEdits'),
+      settings: /\.navigationTitle\("([^"]+)"\)/.exec(swiftSource('MyDataView.swift'))![1],
+      record: /func record\(\) -> Self \{ Self\(title: "([^"]+)"/.exec(swiftSource('SectionTitle.swift'))![1],
+    };
+    const table = { ...actions, ...refusal, parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
   });
 
@@ -449,14 +464,15 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 });
 
 // The Swift table's digest covers its original keys. Pack the additional phone rows separately.
-it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
+it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () => {
   const provider = 'Dropbox';
-  const line = (file: string, prefix: string) => {
+  const line = (file: string, prefix: string, both = false) => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
     const found = source.split('"').find(text => text.startsWith(prefix));
     if (!found) throw new Error(prefix);
-    return found.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
-      .split('This iPhone').join('This phone').split(' or Google Drive').join('');
+    const text = both ? found : found.replace(' or Google Drive', '');
+    return text.split('\\(provider.label)').join(provider).split('this iPhone').join(PLACE.android)
+      .split('This iPhone').join('This phone');
   };
   const page = (prefix: string) => line('SyncView', prefix);
   const status = (prefix: string) => line('SyncStatusText', prefix);
@@ -480,7 +496,14 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
       outcomes[`refused/${chat}/${where}`] = erase('Your record is erased on this iPhone, but \\(') + local + words;
     }
   }
+  const backup = (prefix: string, both = false) => line('Onboarding/CloudPrompt.swift', prefix, both);
+  const review = swiftSource('App/ReviewPrompt.swift');
   const words = {
+    backupTitle: backup('Back up your record'), backupDetail: backup('Your record is only'),
+    backUp: /Button\("([^"]+)", action: backUp/.exec(swiftSource('Onboarding/CloudPrompt.swift'))![1], notNow: backup('Not now'),
+    backupSaves: String(tour().saves), reviewDays: /days.count >= (\d+)/.exec(review)![1],
+    reviewSeconds: /pause = Duration\.seconds\((\d+)\)/.exec(review)![1],
+    backupSeconds: /offer.waiting[\s\S]*?sleep\(for: .seconds\((\d+)\)/.exec(swiftSource('App/RootView.swift'))![1],
     title: page('Sync'), existing: welcome('I already'), record: welcome('Your record'),
     choose: welcome('Choose the cloud'), opening: welcome('Opening your'), retry: welcome('Try again'),
     onPhone: PHONE_WORDS.place, invite: status('Connect Dropbox'), connecting: status('Connecting to'),
@@ -512,6 +535,29 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
   };
   expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);
+  const drive = line('CloudProvider', 'Google Drive');
+  const driveFolder = line('CloudProvider', 'Google Drive ›');
+  const consent = line('SyncView', 'You sign in', true);
+  const variants: Record<string, string> = {
+    signingIn: line('ConnectCloudButton', 'Signing in'),
+    'both.backupDetail': backup('Your record is only', true),
+    'both.invite': line('SyncStatusText', 'Connect Dropbox', true),
+    'both.explanation': line('SyncView', 'Sync keeps', true),
+    'both.picture': line('SyncDiagram', 'Your record moves', true),
+    'both.consent': consent.split(' To add')[0],
+    'both.consentUploads': consent,
+  };
+  for (const [key, value] of Object.entries(words)) {
+    if (!value.includes(provider)) continue;
+    variants[`google-drive.${key}`] = key === 'consent'
+      ? variants['both.consent'].replace("Dropbox's or ", '')
+      : value.split(folder).join(driveFolder).split(provider).join(drive);
+  }
+  expect(variants['both.consent']).not.toContain('Upload labs');
+  expect(variants['both.consentUploads']).toContain('Upload labs');
+  expect(variants['google-drive.connect']).toBe('Connect Google Drive');
+  expect(Object.values(variants).filter(text => text.includes('Dropbox') && !text.includes('Google'))).toEqual([]);
+  Object.assign(words, variants);
   await expect(`${JSON.stringify(words, null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/sync-page.json');
 });
 
@@ -570,4 +616,19 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
   expect(swift).toContain(` : "${uploadConsent.title}"`);
   expect(swift).toContain(`Text("${uploadConsent.agree}")`);
+});
+
+it('US-83 AC50–52: folder bounds and upload words follow the phone', () => {
+  const { uploadConsent: words } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const reader = swiftSource('LabUpload/LabFileReader.swift');
+  expect(reader.split('_').join('')).toContain(`maxFolderEntries = ${words.folderEntries}`);
+  for (const key of ['folderTooBig', 'folderTooLarge', 'folderEmpty', 'empty']) expect(reader).toContain(words[key]);
+  expect(swiftSource('LabUpload/LabUploadPicks.swift')).toContain(words.scanName);
+  expect(words.scanSteps).toEqual([[2000, 0.65], [2000, 0.5], [1600, 0.5]]);
+  const steps = words.scanSteps.map(([side, quality]: number[]) => `(${side}, ${quality})`).join(', ');
+  expect(swiftSource('LabUpload/LabUploadPicks.swift')).toContain(`[${steps}]`);
+  expect(words.done).toBe(UPLOAD_TEXT.done);
+  expect(words.truncated).toBe(FILE_NOTICE_TEXT.truncated);
+  expect(words.tooLarge).toBe(FILE_NOTICE_TEXT.tooLarge);
+  for (const key of ['folder', 'another', 'locked', 'pageLimit', 'tooManyPages'] as const) expect(words[key]).toBe(UPLOAD_TEXT[key]);
 });

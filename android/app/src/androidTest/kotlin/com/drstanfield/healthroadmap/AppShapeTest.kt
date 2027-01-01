@@ -94,7 +94,7 @@ class AppShapeTest {
     @Test
     fun onlyExpectedPermissionsAndLocalReminders() {
         val asked = app.requestedPermissions.orEmpty().filterNot { it.startsWith(context.packageName) }
-        val base = setOf("android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED")
+        val base = setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED")
         val reads = setOf("STEPS", "RESTING_HEART_RATE", "VO2_MAX", "SLEEP").map { "android.permission.health.READ_$it" }
         assertEquals(if (BuildConfig.HEALTH_CONNECT) base + reads else base, asked.toSet())
         val receiver = listOf(ReminderReceiver::class.java.name)
@@ -107,7 +107,7 @@ class AppShapeTest {
 
     /** US-83 AC21. The same manifest ships with either value of the Drive flag. */
     @Test fun onlyTheAppCanLaunchOrRunAService() {
-        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name), app.activities.orEmpty().map { it.name }.toSet())
+        assertEquals(setOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name, DriveActivity::class.java.name), app.activities.orEmpty().map { it.name }.toSet())
         assertEquals(listOf("${context.packageName}.record.StoppedSaveService"), app.services.orEmpty().map { it.name })
         val queries = mutableListOf<String>()
         context.assets.openXmlResourceParser("AndroidManifest.xml").use { xml ->

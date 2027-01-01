@@ -4,6 +4,7 @@
 // page stays, and the whole-tool error never shows. Synthetic values.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { Sentry } from '../lib/sentry';
 
 vi.mock('../lib/roadmap-data', () => ({ getShownErase: () => '' }));
@@ -18,8 +19,8 @@ vi.mock('./HistoryPanel', () => ({
 import { ValuePage } from './ValuePage';
 
 const CHART_TEXT = 'The chart could not load. Check your connection, then reload the page to see it.';
-const ldl = (id: string, value: number, day: string) =>
-  ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' }) as any;
+const ldl = (id: string, value: number, day: string): ApiMeasurement =>
+  ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' });
 
 beforeEach(() => { vi.clearAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -56,11 +57,11 @@ describe('US-62 AC37: a value page whose chart throws while drawing keeps the pa
 describe('US-62 AC37: the chart\'s Sentry tag takes the default scrub, not the upload\'s strict one', () => {
   it('keeps the error\'s own type and message and the tag, where the strict scrub would replace them', async () => {
     const { scrubEvent } = await vi.importActual<typeof import('../lib/sentry')>('../lib/sentry');
-    const event = (feature: string) => ({
+    const event = (feature: string): Parameters<typeof scrubEvent>[0] => ({
       type: undefined,
       tags: { feature },
       exception: { values: [{ type: 'TypeError', value: DRAW_ERROR, mechanism: { type: 'generic', handled: true } }] },
-    }) as any;
+    });
 
     const chart = scrubEvent(event('value_page_chart'));
     expect(chart?.tags).toEqual({ feature: 'value_page_chart' });

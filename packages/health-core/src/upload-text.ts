@@ -35,6 +35,13 @@ export const IMPORT_REVIEW_TEXT = {
 export const UPLOAD_LABS_LABEL = 'Upload labs';
 
 export const UPLOAD_TEXT = {
+  folder: 'Choose a folder',
+  another: 'Another page',
+  empty: 'There was nothing in this file the app can read.',
+  zipTooLarge: 'The files inside this ZIP are too large to read. Choose fewer or smaller files.',
+  locked: 'This PDF is locked. Choose an unlocked copy.',
+  tooManyPages: 'This PDF has too many pages. Only the first part was read.',
+  pageLimit: 'This report has reached the page limit. Start another report for the remaining pages.',
   unsupportedReview: 'This app can’t show every row in this review, so you can’t save it.',
   summaryFiles: (n: number, parts: readonly string[]) => `${plural(n, 'file')}${parts.length ? `: ${parts.join(', ')}` : ''}`,
   partKnown: (k: number) => IMPORT_REVIEW_TEXT.alreadySaved(k),

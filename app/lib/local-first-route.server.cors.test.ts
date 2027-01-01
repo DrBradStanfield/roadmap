@@ -28,7 +28,7 @@ describe('US-64 AC46: the CORS allow-list', () => {
 
   // A comment or string naming the header in a quoted key or a .set( call counts: reword it.
   // test-helpers files load only under vitest and never ship, so they are not scanned.
-  const app = productionFiles().map(([f]: [string, number]) => f).filter((f: string) => f.startsWith('app/') && !f.includes('.test-helpers.'))
+  const app = productionFiles().map(([f]) => String(f)).filter((f: string) => f.startsWith('app/') && !f.includes('.test-helpers.'))
     .map((f: string) => ({ f, text: readFileSync(join(ROOT, f), 'utf8') }));
   const setting = (pattern: RegExp) => app.filter(({ text }) => pattern.test(text)).map(({ f }) => f);
 

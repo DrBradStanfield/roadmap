@@ -44,8 +44,19 @@ class AboutYouPageTest {
 
     private fun open() {
         waitFor("My health")
-        stage.onNodeWithContentDescription(SharedWords.ABOUT_YOU).performClick()
+        stage.onNodeWithContentDescription("Settings").performClick()
         waitFor(SharedWords.BIRTH_YEAR)
+    }
+
+    /** US-83 AC30 */
+    @Test
+    fun settingsHasOneTitleAndDoneReturnsToMyHealth() {
+        open()
+        stage.onNodeWithText("Settings").assertIsDisplayed()
+        stage.onNodeWithText(SharedWords.ABOUT_YOU).assertIsDisplayed()
+        stage.onNodeWithText("Your record").performScrollTo().assertIsDisplayed()
+        stage.onNodeWithText("Done").performClick()
+        waitFor("My health")
     }
 
     private fun pick(label: String, choice: String) {

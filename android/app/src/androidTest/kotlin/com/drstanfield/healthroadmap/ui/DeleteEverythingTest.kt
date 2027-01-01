@@ -74,6 +74,15 @@ class DeleteEverythingTest : DeletePages() {
     }
 
     @Test
+    fun aNewActivityOpensBeforeTheEraseIsRead() {
+        show()
+        openDelete()
+        askTwice()
+        waitFor(DELETED)
+        onMain { Held() }
+    }
+
+    @Test
     fun aRefusalStaysOnThePageAndLosesNothing() {
         show()
         openDelete()
@@ -134,6 +143,8 @@ class DeleteEverythingTest : DeletePages() {
         show(bytes)
         waitFor("Your record could not be opened")
         stage.assertNothingIsCut()
+        tap("Settings")
+        waitFor("Done")
         tap("Delete all my data")
         askTwice()
         waitFor(DAMAGED)
@@ -192,6 +203,7 @@ class DeleteEverythingTest : DeletePages() {
             show(StoreStage.sample.encodeToByteArray().copyOf(900), dark = true)
             waitFor("Your record could not be opened")
             stage.assertNothingIsCut()
+            tap("Settings")
             tap("Delete all my data")
             waitFor("This deletes your health record and reminders on this phone.")
             stage.assertNothingIsCut()

@@ -15,7 +15,7 @@ describe('US-64 AC46: server code imports health-core by relative path', () => {
   it('no production file under app/, and no repo-root .mjs, imports @roadmap/health-core', () => {
     const packageImport = /\b(?:from|import|require)\s*\(?\s*['"`]@roadmap\/health-core\b/;
     // instrument-scrub.mjs is generated, so the file-size walker skips it; the image still runs it.
-    const files = [...productionFiles().map(([f]: [string, number]) => f), ...generatedFiles()].filter((f: string) => (f.startsWith('app/') && !f.includes('.test-helpers.')) || /^[^/]+\.mjs$/.test(f));
+    const files = [...productionFiles().map(([f]) => String(f)), ...generatedFiles()].filter((f: string) => (f.startsWith('app/') && !f.includes('.test-helpers.')) || /^[^/]+\.mjs$/.test(f));
     expect(files.length).toBeGreaterThan(50);
     expect(files).toEqual(expect.arrayContaining(['instrument.server.mjs', 'instrument-scrub.mjs', 'instrument-self-report.mjs']));
     expect(files.filter((f: string) => packageImport.test(readFileSync(join(ROOT, f), 'utf8')))).toEqual([]);

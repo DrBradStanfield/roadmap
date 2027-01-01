@@ -782,7 +782,7 @@ describe('US-32 AC38 — reviewer=1 is refused where it does not belong', () => 
     process.env.GOOGLE_DRIVE_CLIENT_ID = 'g-id';
     process.env.GOOGLE_DRIVE_SECRET = 'g-secret';
     const html = await consentHtml();
-    const google = allStates(html).find((state) => unpackSealed<{ provider: string }>('state', state)?.provider === 'google')!;
+    const google = allStates(html).find((state) => unpackSealed<{ provider: string; clientId: string }>('state', state)?.provider === 'google')!;
     const res = await signIn(google, USERNAME, PASSWORD);
     expect(res.status).toBe(400);
     expect(res.headers.get('location')).toBeNull();

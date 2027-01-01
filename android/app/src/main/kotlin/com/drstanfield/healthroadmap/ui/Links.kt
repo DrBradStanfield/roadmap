@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +32,7 @@ fun SourceLink(label: String, url: String) {
     val browser = LocalUriHandler.current
     val linked = isSourceLink(url)
     val colour = if (linked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    val press = if (linked) Modifier.clickable { runCatching { browser.openUri(url) } } else Modifier
+    val press = if (linked) Modifier.clickable(onClickLabel = pageWords().browserHint) { runCatching { browser.openUri(url) } } else Modifier
     Row(
         press.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -41,10 +43,12 @@ fun SourceLink(label: String, url: String) {
     }
 }
 
+internal fun Modifier.spokenAction(hint: String?) = if (hint == null) this else semantics { onClick(label = hint, action = null) }
+
 @Composable
-fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, ready: Boolean = true, under: String? = null, open: () -> Unit) {
+fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, ready: Boolean = true, under: String? = null, hint: String? = null, open: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(ready, onClick = open).heightIn(min = 52.dp).padding(horizontal = inset, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(ready, onClickLabel = hint, onClick = open).heightIn(min = 52.dp).padding(horizontal = inset, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

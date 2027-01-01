@@ -71,7 +71,7 @@ export function answerOutcome(status: number, upload = false): StorageOutcome {
 }
 
 export class StorageError extends Error {
-  readonly reason?: StorageFailureReason;
+  readonly reason: StorageFailureReason | undefined;
   readonly outcome: StorageOutcome;
   /** Show the hint unchanged. It describes the earlier successful write (US-31 AC8a). */
   earlierLanded?: true;
@@ -125,7 +125,7 @@ function unansweredHint(mayHaveWritten?: boolean): string {
 export async function fetchOrFail(
   provider: string,
   url: string | URL,
-  init?: RequestInit & { timeoutMs?: number; mayHaveWritten?: boolean },
+  init?: Omit<RequestInit, 'signal'> & { signal?: AbortSignal | null | undefined; timeoutMs?: number | undefined; mayHaveWritten?: boolean },
 ): Promise<Response> {
   // A silent socket can stall a save or hosted call until the platform kills it.
   // Preserve caller cancellation. The widget ships untranspiled to Safari 14/15,

@@ -19,6 +19,7 @@ vi.mock('./single-use-claims.server', () => ({
 }));
 
 import * as Sentry from '@sentry/react-router';
+import type { PlainKey } from './ip-key.server';
 import { claimProposal, resetMcpMemory } from './mcp-grants.server';
 import { createQuotaCounter, createRateLimiter, MAX_TRACKED_KEYS } from './rate-limiter';
 
@@ -33,7 +34,7 @@ const small = (make: (maxKeys: number) => (id: string) => boolean, name: string)
 
 const SETS: OneUseSet[] = [
   small((maxKeys) => {
-    const quota = createQuotaCounter(1, 1000, 100_000, { name: 'test one-use quota', maxKeys, oneUse: true });
+    const quota = createQuotaCounter<PlainKey>(1, 1000, 100_000, { name: 'test one-use quota', maxKeys, oneUse: true });
     return (id) => quota.take(id, 1);
   }, 'test one-use quota'),
   small((maxKeys) => createRateLimiter(1, 1000, 100_000, { name: 'test one-use limiter', maxKeys, oneUse: true }), 'test one-use limiter'),

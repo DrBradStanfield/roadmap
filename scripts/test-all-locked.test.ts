@@ -112,14 +112,14 @@ describe('lock holder liveness and takeover races (US-71 AC1)', () => {
     fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify({ pid: dead, started: 's', cwd: 'c' }));
     const real = fs.renameSync;
     let swapped = false;
-    (fs as any).renameSync = (a: string, b: string) => {
+    fs.renameSync = (a: fs.PathLike, b: fs.PathLike) => {
       if (!swapped && a === dir) {
         swapped = true;
         fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify({ pid: process.ppid, started: 'new', cwd: 'b' }));
       }
       return real(a, b);
     };
-    try { expect(tryAcquire(dir)).toBe(false); } finally { (fs as any).renameSync = real; }
+    try { expect(tryAcquire(dir)).toBe(false); } finally { fs.renameSync = real; }
     expect(readHolder(dir).pid).toBe(process.ppid);
     expect(fs.readdirSync(base).filter((f) => f.includes('stale'))).toEqual([]);
   });

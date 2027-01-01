@@ -52,8 +52,8 @@ internal class ChatLine(
     fun agreeLabs() = files.agreeLabs()
     fun withdrawLabs() = files.withdrawLabs()
 
-    suspend fun <T> openLab(digest: String, open: suspend (Map<String, String>) -> T) =
-        signed(LAB_PATH, digest, files::labsAgreed, open)
+    suspend fun <T> openLab(digest: String, allowed: () -> Boolean = files::labsAgreed, open: suspend (Map<String, String>) -> T) =
+        signed(LAB_PATH, digest, allowed, open)
 
     private suspend fun <T> signed(path: String, digest: String, allowed: () -> Boolean,
                                    send: suspend (Map<String, String>) -> T): T = sending.withLock {

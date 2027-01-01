@@ -1,0 +1,506 @@
+package com.drstanfield.healthroadmap.engineupdates
+
+import androidx.test.core.app.ActivityScenario
+import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.chat.ChatReply
+import com.drstanfield.healthroadmap.chat.Question
+import com.drstanfield.healthroadmap.chat.StoredChats
+import com.drstanfield.healthroadmap.cloud.Dropbox
+import com.drstanfield.healthroadmap.cloud.FakeDropbox
+import com.drstanfield.healthroadmap.cloud.GRANT
+import com.drstanfield.healthroadmap.cloud.back
+import com.drstanfield.healthroadmap.cloud.said
+import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.EnginePorts
+import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.appText
+import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engine.testText
+import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.health.HealthState
+import com.drstanfield.healthroadmap.health.draw
+import com.drstanfield.healthroadmap.health.sampleIntent
+import com.drstanfield.healthroadmap.record.Disk
+import com.drstanfield.healthroadmap.record.PhoneDisk
+import com.drstanfield.healthroadmap.record.RecordFile
+import com.drstanfield.healthroadmap.record.RecordResult
+import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.SaveResult
+import com.drstanfield.healthroadmap.record.StoppedSave
+import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.SyncFile
+import com.drstanfield.healthroadmap.record.changed
+import com.drstanfield.healthroadmap.record.open
+import com.drstanfield.healthroadmap.record.startStopped
+import com.google.crypto.tink.subtle.Ed25519Sign
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.util.Base64
+import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+
+/** US-83 AC12, US-25 AC18. A process stop, not a power cut. */
+class StoppedTrialTest {
+    private val context = instrumentation.targetContext
+    private val place = StoppedSave(context)
+    private val asset = Json.decodeFromString<Bundled>(appText("health-engine.json"))
+    private val facts = asset.copy(version = 0)
+    private val version = asset.version
+    private val keys = Ed25519Sign.KeyPair.newKeyPair()
+    private val pins = mapOf("test" to Base64.getEncoder().encodeToString(keys.publicKey))
+    private val template = Json.parseToJsonElement(testText("engine-update-cases.json")).jsonObject
+        .getValue("vectors").jsonArray.first().jsonObject.getValue("bytes").jsonPrimitive.content
+    private val store = EngineStore(place.engines)
+    private val sample = appText("sample-record.json")
+
+    @After fun leave() = place.reset()
+
+    private fun stage(extra: String = "") {
+        place.reset()
+        assertEquals(RecordResult.Saved, RecordFile(place.folder).create(sample))
+        place.publicKey.writeText(pins.getValue("test"))
+        val bundle = (appText("health-engine.js") + extra).encodeToByteArray()
+        val manifest = Json.decodeFromString<EngineManifest>(template).copy(
+            bridge = facts.bridge, schemaVersion = facts.schemaVersion, version = version, minVersion = 0,
+            size = bundle.size, sha256 = digest(bundle),
+        )
+        val bytes = Json.encodeToString(manifest).encodeToByteArray()
+        val signed = "health-roadmap-engine-manifest/v1\n".encodeToByteArray() + bytes
+        val signature = Base64.getEncoder().encode(Ed25519Sign(keys.privateKey).sign(signed))
+        store.locked(0) { stage(manifest, bytes, signature, bundle, 0) }
+    }
+
+    @Test fun stopBeforeEachStepAndLaunchAgain() {
+        val phases = mutableListOf<Int>()
+        do {
+            assertTrue("trial never finished", phases.size < 32)
+            stage()
+            assertTrue(context.startStopped(phases.size, StoppedSave.TRIAL).await(60, SECONDS))
+            assertTrue((RecordFile(place.folder).read() as? RecordResult.Record)?.text == sample)
+            store.locked(0) {
+                assertEquals(version, ledger.marks.high)
+                assertTrue(ledger.bad.isEmpty())
+                val before = ledger
+                val proven = version in before.proven
+                val trying = before.trial == Trial.Trying(version)
+                phases += if (proven) 2 else if (trying) 1 else 0
+                assertEquals(if (proven) version else null, decide(Event.Background))
+                assertEquals(before, ledger)
+                if (trying) {
+                    assertNull(decide(Event.Foreground))
+                    assertTrue(version in ledger.bad)
+                    assertNull(decide(Event.Foreground))
+                    assertFalse(place.engines.resolve("$version.js").exists())
+                } else {
+                    assertEquals(version, decide(Event.Foreground))
+                    assertEquals(if (proven) Trial.None else Trial.Trying(version), ledger.trial)
+                }
+            }
+        } while (!place.finished.exists())
+        assertEquals(phases.sorted(), phases)
+        assertEquals(listOf(0, 1, 2), phases.distinct())
+        assertTrue(phases.count { it == 1 } >= 10)
+    }
+
+    @Test fun readOnceAndRetryAConfirmationThatCouldNotBeWritten() = runBlocking {
+        stage()
+        val file = place.engines.resolve("$version.js")
+        var step = 0
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins) {
+            if (++step == 2) file.writeText("changed")
+        }
+        val result = checkNotNull(boot.downloaded(EnginePorts()) { Unit }).first
+        result.host.use {
+            assertEquals(version.toString(), it.version)
+            val blocked = place.engines.resolve("ledger.tmp")
+            assertTrue(blocked.mkdir())
+            result.drawn()
+            assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+            assertTrue(blocked.delete())
+            result.drawn()
+            assertEquals(setOf(version), store.locked(0) { ledger.proven })
+        }
+        assertNull(boot.downloaded(EnginePorts()) { Unit })
+        assertTrue(store.locked(0) { version in ledger.bad })
+    }
+
+    @Test fun refusedDownloadStillOpensTheSameRecord() = runBlocking {
+        stage()
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        place.engines.resolve("$version.manifest.sig").writeText("")
+        val record = RecordStore(RecordFile(place.folder), null, null, { boot }) { EngineHost.open(context.assets, it) }
+        withTimeout(30000) { record.state.first { it is StoreState.Ready || it is StoreState.Closed } }
+        assertTrue(record.open?.text == sample)
+        assertTrue(store.locked(0) { version in ledger.bad })
+    }
+
+    @Test fun aBackgroundStartRunsOnlyAProvenVersion() = runBlocking {
+        stage()
+        val background = EngineBoot(context, Event.Background, store, facts, pins)
+        assertNull(background.downloaded(EnginePorts()) { Unit })
+        assertEquals(Trial.None, store.locked(0) { ledger.trial })
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        val trial = checkNotNull(boot.downloaded(EnginePorts()) { Unit }).first
+        trial.drawn()
+        trial.host.discard()
+        val kept = checkNotNull(background.downloaded(EnginePorts()) { Unit }).first
+        assertEquals(version.toString(), kept.host.version)
+        kept.host.discard()
+        assertEquals(Trial.None, store.locked(0) { ledger.trial })
+    }
+
+    @Test fun aMissingStoreDoorFailsBeforeLiveAccess() = runBlocking {
+        stage("\nHealthEngine.cloudStepJson = undefined;")
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        var opened = 0
+        assertNull(boot.downloaded(EnginePorts()) { opened++ })
+        assertEquals(0, opened)
+        assertEquals(setOf(version), store.locked(0) { ledger.bad })
+    }
+
+    private val brokenScreen = """
+            const screen = HealthEngine.screenJson
+            HealthEngine.screenJson = (record, ...args) => {
+              if (JSON.parse(record).measurements.length) throw Error()
+              return screen(record, ...args)
+            }
+            void 0
+        """.trimIndent().let { "\n;$it" }
+
+    @Test fun aBrokenRealDrawFallsBackBeforeOpeningTheStore() = runBlocking {
+        stage(brokenScreen)
+        assertTrue(launch().open?.text == sample)
+        assertEquals(setOf(version), store.locked(0) { ledger.bad })
+    }
+
+    private suspend fun launch(file: RecordFile = RecordFile(place.folder)): RecordStore {
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        val record = RecordStore(file, null, null, { boot }) { EngineHost.open(context.assets, it) }
+        withTimeout(30000) { record.state.first { it != StoreState.Opening } }
+        return record
+    }
+
+    private fun candidate() = store.locked(0) {
+        assertEquals(Trial.None, ledger.trial)
+        assertTrue(ledger.proven.isEmpty())
+        assertTrue(ledger.bad.isEmpty())
+        assertEquals(version, decide(Event.Foreground))
+    }
+
+    @Test fun deathAfterOpeningBeforeTheFrame() {
+        stage()
+        assertTrue(context.startStopped(StoppedSave.BEFORE_FRAME, StoppedSave.TRIAL).await(60, SECONDS))
+        assertTrue(place.finished.exists())
+        store.locked(0) {
+            assertEquals(Trial.Trying(version), ledger.trial)
+            assertNull(decide(Event.Foreground))
+            assertEquals(setOf(version), ledger.bad)
+        }
+    }
+
+    @Test fun aTrialCanSaveButOnlyDrawingTheCurrentScreenConfirms() = runBlocking {
+        stage()
+        val file = RecordFile(place.folder)
+        val record = launch(file)
+        val before = checkNotNull(record.open)
+        val units = if (before.seen.units == "si") "conventional" else "si"
+        assertEquals(SaveResult.Saved, record.save(EngineEdit.Units(units), before.seen))
+        val after = checkNotNull(record.open)
+        assertTrue(after.text != before.text && (file.read() as? RecordResult.Record)?.text == after.text)
+        record.frameDrawn(before.health)
+        record.firstRunUnderWay()
+        assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+        ActivityScenario.launch<MainActivity>(sampleIntent).use {
+            it.draw(HealthState.Shown(after.health), store = record)
+            withTimeout(30000) {
+                while (store.locked(0) { version !in ledger.proven }) delay(50)
+            }
+        }
+    }
+
+    @Test fun aReminderStoreSwapsOnlyWhenQuietAndCanReturnToTheBundle() = runBlocking {
+        for (extra in listOf("", brokenScreen)) {
+            stage(extra)
+            val background = EngineBoot(context, Event.Background, store, facts, pins)
+            val loop = UpdateLoop { error("no network") }
+            var opens = 0
+            val record = RecordStore(RecordFile(place.folder), null, null, { background }, loop) {
+                opens++
+                EngineHost.open(context.assets, it)
+            }
+            withTimeout(30000) { record.state.first { it is StoreState.Ready } }
+            val before = checkNotNull(record.open)
+            val client = record.uploads
+            val contextForChat = client::chatContext
+            val boot = background.foreground()
+            assertNotNull(boot.newer(0))
+            loop.send(Update.Action.Check)
+            loop.send(Update.Action.Found)
+            record.swap(boot, loop, Job()) { false }
+            assertSame(before, record.open)
+            assertEquals(Update.Pending, loop.state.value)
+            assertEquals(Trial.None, store.locked(0) { ledger.trial })
+            val file = RecordFile(place.folder)
+            assertTrue(file.keep(SyncFile.PENDING, "unreadable"))
+            record.swap(boot, loop, Job()) { true }
+            assertSame(before, record.open)
+            assertEquals(Update.Pending, loop.state.value)
+            assertTrue(file.drop(SyncFile.PENDING))
+            record.swap(boot, loop, Job()) { true }
+            assertSame(client, record.uploads)
+            assertNotNull(client.uploadRules())
+            assertNotNull(contextForChat(sample, Instant.now()))
+            assertNotNull(client.reminders(sample, Instant.now()).valueOrNull())
+            assertEquals(Update.Idle, loop.state.value)
+            val after = checkNotNull(record.open)
+            assertTrue(after.text == sample)
+            if (extra.isEmpty()) {
+                assertEquals(1, opens)
+                assertNotSame(before, after)
+                assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+                record.frameDrawn(after.health)
+                record.firstRunUnderWay()
+                assertEquals(setOf(version), store.locked(0) { ledger.proven })
+            } else {
+                assertEquals(2, opens)
+                assertSame(before, after)
+                assertEquals(setOf(version), store.locked(0) { ledger.bad })
+            }
+            record.resume()
+            assertNotSame(after, record.open)
+        }
+    }
+
+    @Test fun anEngineThatCouldNotOpenIsNotTriedAgainUntilTheNextLaunch() = runBlocking {
+        stage()
+        var full = false
+        val step = { if (full) throw IOException() }
+        val background = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = RecordStore(RecordFile(place.folder), null, null, { background }, loop) { EngineHost.open(context.assets, it) }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            val boot = EngineBoot(context, Event.Foreground, store, facts, pins, step)
+            assertTrue(record.newer(boot))
+            full = true
+            loop.send(Update.Action.Check)
+            loop.send(Update.Action.Found)
+            record.swap(boot, loop, Job()) { true }
+            assertEquals(Update.Idle, loop.state.value)
+            assertTrue(record.open?.text == sample)
+            full = false
+            assertNotNull(boot.newer(0))
+            assertFalse(record.newer(boot))
+        }
+    }
+
+    @Test fun failedFallbackReopensOnResumeWithTheSameClient() = runBlocking<Unit> {
+        stage(brokenScreen)
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        var opens = 0
+        val record = RecordStore(RecordFile(place.folder), null, null, { boot }, loop) {
+            if (++opens == 2) throw IOException()
+            EngineHost.open(context.assets, it)
+        }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            val client = record.uploads
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            assertEquals(StoreState.Why.DidNotLoad, (record.state.value as StoreState.Closed).why)
+            record.resume()
+            assertTrue(record.open?.text == sample)
+            assertSame(client, record.uploads)
+            assertNotNull(client.uploadRules())
+        }
+    }
+
+    @Test fun connectionAndEraseFollowTheSwapAndALinkBlocksTheNextPull() = runBlocking<Unit> {
+        stage()
+        val file = RecordFile(place.folder)
+        val remote = FakeDropbox()
+        val box = Dropbox(file, HttpSender {
+            if (it.url.endsWith("/oauth2/token")) said(200, GRANT) else remote.send(it)
+        }, "StoppedSave")
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = RecordStore(file, box.providers, null, null, { boot }, loop,
+            inboxReader = { InboxReader { _, _, _, _ -> error("read") } },
+        ) { EngineHost.open(context.assets, it) }
+        withTimeout(60000) {
+            record.state.first { it is StoreState.Ready }
+            val book = StoredChats(record)
+            val before = checkNotNull(record.open)
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            val swapped = checkNotNull(record.open)
+            assertNotSame(before, swapped)
+            record.frameDrawn(swapped.health)
+            assertFalse(record.firstRunUnderWay())
+            assertEquals(setOf(version), store.locked(0) { ledger.proven })
+
+            // US-83 AC42. Off without a connection calls the replacement port's remove and load.
+            file.inbox.save("[]")
+            assertNotNull(record.uploads.inboxRun("""{"kind":"off"}"""))
+            assertEquals(null, file.inbox.load())
+            val address = checkNotNull(record.beginSignIn(box.signIn.provider))
+            assertTrue(box.signIn.returned(back(address, "code=made-up")))
+            record.syncStatus.first { it.status == "synced" }
+            val linked = checkNotNull(record.open)
+            assertNotNull(linked.session)
+            loop.send(Update.Action.Pull)
+            loop.send(Update.Action.Found)
+            record.swap(boot.foreground(), loop, Job()) { true }
+            assertEquals(Update.Requested, loop.state.value)
+            assertSame(linked, record.open)
+
+            val generation = record.eraser.generation.value
+            assertTrue(book.record(generation, Question("question"), ChatReply.Done("answer", false, null), ""))
+            val erased = checkNotNull(record.uploads.erase(checkNotNull(remote.record), Instant.now()).valueOrNull())
+            synchronized(remote) {
+                remote.files["/health-roadmap.json"] = FakeDropbox.Kept("later", erased.record.encodeToByteArray())
+            }
+            record.syncNow()
+            record.state.first { it is StoreState.Ready && it.record.seen.epoch > linked.seen.epoch }
+            assertTrue(record.eraser.generation.value > generation)
+            assertTrue(checkNotNull(book.list(record.eraser.generation.value)).isEmpty())
+            assertTrue(file.chatOnDisk() is RecordResult.Record)
+        }
+    }
+
+    @Test fun openingQuestionsLeaveTheCandidateForAnotherLaunch() = runBlocking {
+        stage()
+        val file = RecordFile(place.folder)
+        assertTrue(file.beginFirstRun())
+        val record = launch(file)
+        record.frameDrawn(checkNotNull(record.open).health)
+        assertTrue(record.firstRunUnderWay())
+        candidate()
+        assertTrue(launch(file).firstRunUnderWay())
+        candidate()
+    }
+
+    @Test fun onlyTheNextOpeningWritesTheMoveAfterTheFrame() = runBlocking {
+        stage("""
+            ;const originalScreen = HealthEngine.screenJson
+            HealthEngine.screenJson = (record, ...args) => {
+              const result = originalScreen(record, ...args)
+              if (!result.ok) return result
+              const answer = JSON.parse(result.value)
+              return { ...result, value: JSON.stringify({ ...answer, movedRecord: record + " " }) }
+            }
+            void 0
+        """)
+        val file = RecordFile(place.folder)
+        val record = launch(file)
+        val health = checkNotNull(record.open).health
+        assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+        assertTrue(health.screen.movedRecord == sample + " ")
+        assertTrue((file.read() as? RecordResult.Record)?.text == sample)
+        record.frameDrawn(health)
+        record.firstRunUnderWay()
+        assertEquals(setOf(version), store.locked(0) { ledger.proven })
+        assertTrue((file.read() as? RecordResult.Record)?.text == sample)
+        assertTrue(launch(file).open?.text == sample + " ")
+        assertTrue((file.read() as? RecordResult.Record)?.text == sample + " ")
+    }
+
+    @Test fun welcomeLeavesTheCandidateForAnotherLaunch() = runBlocking {
+        stage()
+        val file = RecordFile(place.folder)
+        assertTrue(file.remove())
+        val record = launch(file)
+        assertEquals(StoreState.NoRecord, record.state.value)
+        assertEquals(Trial.None, store.locked(0) { ledger.trial })
+        record.create()
+        val health = checkNotNull(record.open).health
+        assertTrue(health.screen.plan.planError == true)
+        record.frameDrawn(health)
+        record.firstRunUnderWay()
+        assertEquals(Trial.None, store.locked(0) { ledger.trial })
+        assertTrue(store.locked(0) { ledger.proven.isEmpty() && ledger.bad.isEmpty() })
+        val next = launch(file)
+        assertEquals(Trial.Trying(version), store.locked(0) { ledger.trial })
+        next.frameDrawn(checkNotNull(next.open).health)
+        next.firstRunUnderWay()
+        assertEquals(setOf(version), store.locked(0) { ledger.proven })
+    }
+
+    @Test fun neitherEngineCanOpenTheRecord() = runBlocking {
+        for (text in listOf("[]", changed(sample, "schemaVersion") { JsonPrimitive(99) })) {
+            stage()
+            val file = RecordFile(place.folder)
+            assertEquals(RecordResult.Saved, file.replace(text, sample))
+            assertTrue(launch(file).state.value is StoreState.Closed)
+            assertTrue((file.read() as? RecordResult.Record)?.text == text)
+            candidate()
+        }
+    }
+
+    @Test fun aReadFailureAfterSelectionEndsTheTrial() = runBlocking {
+        stage()
+        val disk = object : Disk by PhoneDisk {
+            var reads = 0
+            override fun read(file: File): ByteArray? {
+                if (file.name == "health-roadmap.json" && ++reads > 1) throw IOException()
+                return PhoneDisk.read(file)
+            }
+        }
+        assertTrue(launch(RecordFile(place.folder, disk)).state.value is StoreState.Closed)
+        candidate()
+    }
+
+    @Test fun aProvenEngineSurvivesARecordFailure() = runBlocking {
+        stage(brokenScreen)
+        store.locked(0) {
+            decide(Event.Foreground)
+            decide(Event.Confirm(version))
+        }
+        assertTrue(launch().open?.text == sample)
+        store.locked(0) {
+            assertTrue(ledger.bad.isEmpty())
+            assertEquals(version, decide(Event.Background))
+        }
+    }
+
+    @Test fun storageFailureNeverCountsAsARefusal() = runBlocking {
+        stage()
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        assertNull(boot.downloaded<Unit>(EnginePorts(), { true }) { throw IOException() })
+        candidate()
+    }
+
+    @Test fun unreadableWaitsButAFailedOpenWithBundledSuccessDoesNot() = runBlocking {
+        stage()
+        val boot = EngineBoot(context, Event.Foreground, store, facts, pins)
+        val file = place.engines.resolve("$version.js")
+        val held = place.engines.resolve("held")
+        assertTrue(file.renameTo(held))
+        assertNull(boot.downloaded(EnginePorts()) { Unit })
+        assertEquals(Trial.None, store.locked(0) { ledger.trial })
+        assertTrue(held.renameTo(file))
+        var opens = 0
+        repeat(2) { assertNull(boot.downloaded<Unit>(EnginePorts(), { true }) { opens++; error("open") }) }
+        assertEquals(1, opens)
+        assertEquals(setOf(version), store.locked(0) { ledger.bad })
+    }
+}

@@ -57,7 +57,11 @@ class HealthScreenTest {
         stage.onNodeWithText(card.title).performClick()
         for (words in listOfNotNull(card.description, card.reason) + card.references.orEmpty().map { it.label }) {
             stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText(card.title))
-            stage.onNodeWithText(words).performScrollTo().assertIsDisplayed()
+            val node = stage.onNodeWithText(words).performScrollTo()
+            node.assertIsDisplayed()
+            if (card.references.orEmpty().any { it.label == words && isSourceLink(it.url) }) {
+                assertEquals("Opens in your browser", node.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+            }
         }
         stage.onNodeWithText(card.title).performScrollTo().performClick()
         stage.onAllNodesWithText(card.description).fetchSemanticsNodes().let { assertTrue("still open", it.isEmpty()) }
@@ -75,6 +79,10 @@ class HealthScreenTest {
         val items = read.tiles.size + read.guides.size + 3 + if (read.due == null) 0 else 1
         val page = stage.scrollThrough(MEASURE_LIST, items)
         for (words in read.tiles.map { it.label } + read.guides.map { it.words } + "Unit") assertTrue(words, words in page)
+        for (guide in read.guides) {
+            shownIn(MEASURE_LIST, guide.words)
+            assertEquals("Opens a short guide", stage.onNodeWithText(guide.words).fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        }
         stage.onNodeWithTag(MEASURE_LIST).performScrollToNode(hasText("Show All Data"))
         stage.onNodeWithText("Show All Data").performClick()
         stage.waitUntil(WAIT) { stage.onAllNodesWithTag(HISTORY_LIST).fetchSemanticsNodes().isNotEmpty() }
@@ -97,7 +105,7 @@ class HealthScreenTest {
         stage.waitUntil(WAIT) { stage.onAllNodes(weight).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(weight).performClick()
         stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
-        stage.onNode(month).assertIsNotSelected().performClick()
+        stage.onNode(month).performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
         stage.activityRule.scenario.recreate()
         stage.waitUntil(WAIT) { stage.onAllNodes(month).fetchSemanticsNodes().isNotEmpty() }
         stage.onNode(month).assertIsSelected()
