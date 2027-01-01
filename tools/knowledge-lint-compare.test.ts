@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import * as lint from './knowledge-lint';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendFixQueue, contentHash, entryFrom, nextState, validateAllowList, type LintState, type Topic } from './knowledge-lint';
@@ -8,6 +8,7 @@ import {
   buildJobs, buildPrompt, estimate, parseFindings, runJobs, pendingJobs, settleState, evidenceLines, projectedUsd, modelCovered, suppressModel, main,
   DETECT_MODEL, type Job,
 } from './knowledge-lint-compare';
+import { REPO_ROOT, readLate, refuseWrites } from './test-helpers';
 
 const mk = (handle: string, type: 'guideline' | 'reference', body: string, keywords: string[]) =>
   entryFrom({ handle, type, title: handle, summary: '', keywords }, `---\ntitle: "${handle}"\n---\n${body}`);
@@ -418,5 +419,39 @@ describe('main', () => {
       expect(await main(['--run', '--max-calls', '5', '--max-usd', bad], process.cwd(), s => out.push(s))).toBe(1);
       expect(out.join('\n')).toMatch(/--max-usd/);
     }
+  });
+});
+
+describe('US-64 AC61 a long answer through a pipe', () => {
+  let root: string, show: string[];
+  // The tool reads the repo that holds its file, so a copy of it reads the made-up entry.
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'kcompare-')));
+    const tool = 'tools/knowledge-lint-compare.ts';
+    for (const d of ['tools', 'docs/blog', 'docs/loops/chat-health']) mkdirSync(join(root, d), { recursive: true });
+    cpSync(join(REPO_ROOT, tool), join(root, tool));
+    for (const f of ['tools/knowledge-lint.ts', 'tools/anthropic-messages.ts', 'packages', 'package.json']) symlinkSync(join(REPO_ROOT, f), join(root, f));
+    writeFileSync(join(root, lint.PATHS.index), JSON.stringify([{ handle: 'made-up', type: 'reference', title: 'Made up', summary: '', keywords: ['made up'] }]));
+    writeFileSync(join(root, 'docs/blog/made-up.md'), '---\ntitle: "Made up"\n---\nA made-up line.');
+    writeFileSync(join(root, lint.PATHS.topics), JSON.stringify({ topics: [{ topic: 'made up', headings: ['Made up'], handles: ['made-up'] }] }));
+    writeFileSync(join(root, lint.PATHS.algorithm), `### Made up\n${Array.from({ length: 12_000 }, (_, i) => `Made-up row ${i}.`).join('\n')}\n`);
+    show = [join(root, tool), '--all', '--show', '0'];
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('reaches a late reader whole, with exit code 0', () => {
+    const r = readLate(show, root);
+    expect(r.stdout.match(/Made-up row \d+\./g)).toHaveLength(12_000);
+    expect(r.stdout.endsWith('Report the contradictions between A and B as JSON.\n')).toBe(true);
+    expect([r.status, r.stderr]).toEqual([0, '']);
+  });
+  it('leaves no stack when the reader stops early, and keeps exit code 0', () => {
+    const r = readLate(show, root, 'head -n 1');
+    expect([r.status, r.stderr]).toEqual([0, '']);
+  });
+  it('ends with 1 when the answer cannot be written', () => {
+    const r = refuseWrites(show, root);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('EBADF');
   });
 });
