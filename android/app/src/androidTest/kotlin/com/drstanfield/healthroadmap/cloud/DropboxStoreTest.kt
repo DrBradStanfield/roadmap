@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.cloud
 
 import android.app.Application
 import android.content.Intent
+import com.drstanfield.healthroadmap.record.counted
 import com.drstanfield.healthroadmap.record.Original
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.rows
@@ -2366,13 +2367,18 @@ class DropboxStoreTest {
         assertTrue(reader.allowed.isEmpty())
     }
 
-    /** US-83 AC21, US-25 AC16c */
+    /** US-83 AC6, US-25 AC16c */
     @Test fun deleteStopsTheEmailRemindersOrSaysHowTo() = runBlocking {
         val rows = listOf(said(200) to "", said(503) to " emailReminder", HttpReply.Unreached(-1009) to " emailReminder")
         for ((reply, line) in rows) {
             val asked = mutableListOf<HttpRequest>()
             remote.before = {
-                if ("/reminders-v2/" in it.url) reply.also { _ -> asked += it } else null
+                if ("/reminders-v2/" in it.url) {
+                    asked += it
+                    // The phone is clear before the address answers.
+                    withTimeout(8_000) { while (phones.last().box.file.counted()?.epoch != 1L) delay(10) }
+                    reply
+                } else null
             }
             val record = Json.parseToJsonElement(StoreStage.sample).jsonObject + ("reminderOptIn" to buildJsonObject {
                 put("status", "active"); put("token", "test token+good"); put("email", "person@example.com")
