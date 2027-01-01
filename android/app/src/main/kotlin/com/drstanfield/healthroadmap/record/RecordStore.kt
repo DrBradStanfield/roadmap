@@ -155,7 +155,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
         val now = record.seen
         if (!eraser.accepts(at) || asked.erase != now.erase || asked.epoch != now.epoch) {
             preview(null)
-            return@save Made(null, SaveResult.Refused(SharedWords.CHANGED, null))
+            return@save Made(null, SaveResult.Refused(SharedWords.CHAT_ERASED, null))
         }
         if (edit is EngineEdit.ChatEdits && edit.part == "medications") {
             val answer = engine.chatEdits(record.text, edit, now)
@@ -201,7 +201,7 @@ class RecordStore private constructor(private val file: RecordFile, box: Dropbox
                 SaveResult.Saved
             }
             drawn !is Landed -> return SaveResult.NotSaved()
-            else -> written(cloud?.replace(next, record.text) ?: file.replace(next, record.text, made.commit), drawn.record, record)
+            else -> written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
         }
         if (result !is SaveResult.NotSaved) {
             if (switching) file.keepUnitChoices("{}")

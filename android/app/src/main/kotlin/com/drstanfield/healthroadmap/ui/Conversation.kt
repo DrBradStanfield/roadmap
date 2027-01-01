@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -113,7 +114,7 @@ private fun ColumnScope.Transcript(state: ChatState, table: ChatTable, model: Ch
 }
 
 @Composable
-private fun EditBanner(banner: Banner, table: ChatTable, enabled: Boolean, send: (EditEvent) -> Unit) {
+internal fun EditBanner(banner: Banner, table: ChatTable, enabled: Boolean, send: (EditEvent) -> Unit) {
     val words = table::words
     Card(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
         Column(Modifier.padding(12.dp), Arrangement.spacedBy(6.dp)) {
@@ -142,11 +143,12 @@ private fun EditBanner(banner: Banner, table: ChatTable, enabled: Boolean, send:
 @Composable
 private fun ColumnScope.Bubble(text: String, user: Boolean, table: ChatTable, sources: List<String>) {
     val colors = MaterialTheme.colorScheme
-    val shown = remember(text, user, colors) {
+    val address = LocalUriHandler.current
+    val shown = remember(text, user, colors, address) {
         if (user) AnnotatedString(text) else buildAnnotatedString {
             val styles = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline))
             table.answer(text) { run, url ->
-                if (url == null) appendRun(run) else withLink(LinkAnnotation.Url(url, styles)) { appendRun(run) }
+                if (url == null) appendRun(run) else withLink(LinkAnnotation.Url(url, styles) { runCatching { address.openUri(url) } }) { appendRun(run) }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.ui
 
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -12,8 +13,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.Screens
-import com.drstanfield.healthroadmap.bridge.ChatConversation
-import com.drstanfield.healthroadmap.bridge.ChatMessage
+import com.drstanfield.healthroadmap.bridge.*
 import com.drstanfield.healthroadmap.chat.*
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.health.Content
@@ -28,7 +28,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.*
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -66,6 +66,33 @@ class ChatScreenTest {
             event = replies.receive()
         }
         event
+    }
+
+    @Test fun aBannerOffersWhatItsStateAllows() {
+        val seen = Seen("", 0, "", "", emptyMap())
+        val undo = Json.encodeToJsonElement(EngineEdit.serializer(), EngineEdit.ChatUndo(emptyList()))
+        val line = ChatEditLine(text = "New line", replaces = "Old line")
+        val review = ChatEditReview(listOf(line), seen = JsonArray(emptyList()))
+        val change = EngineEdit.ChatEdits("medications", JsonArray(emptyList()), "")
+        val shown = mutableStateOf<Banner>(Banner.Updated(ChatEditMedications(listOf(line), undo), seen))
+        val sent = mutableListOf<EditEvent>()
+        stage.activityRule.scenario.onActivity { it.setContent { RoadmapTheme { EditBanner(shown.value, ChatTable(appText("shared-chat.json")), true) { sent += it } } } }
+        fun put(banner: Banner, here: List<String>, gone: List<String>) {
+            stage.runOnIdle { shown.value = banner }
+            for (key in here) node(key).assertIsDisplayed()
+            for (key in gone) node(key).assertDoesNotExist()
+        }
+        put(shown.value, listOf("updated", "undo", "close"), listOf("save", "notNow", "noUndo"))
+        stage.onNodeWithText("New line").assertIsDisplayed()
+        stage.onNodeWithText("${words("replaces")} Old line").assertIsDisplayed()
+        tap("undo")
+        assertTrue(sent.single() is Apply)
+        put(Banner.Updated(ChatEditMedications(listOf(line), null), seen), listOf("noUndo", "close"), listOf("undo"))
+        put(Banner.Review(review, change, seen), listOf("review", "save", "notNow"), listOf("undo", "close"))
+        tap("notNow")
+        assertTrue(sent.last() is Dismiss)
+        put(Banner.Review(review.copy(refusal = "Reason"), change, seen), listOf("close"), listOf("save", "notNow"))
+        stage.onNodeWithText("Reason").assertIsDisplayed()
     }
 
     @After fun close() {

@@ -25,8 +25,12 @@ internal class ChatTable(text: String) {
 
     private val inline by lazy { inlinePattern("(${tokens.pattern})") }
 
+    /** A star between two digits is a lab unit (10*3/uL), never emphasis (US-14 AC19). Code keeps its own. */
+    private val units = Regex("""(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|([0-9])\*(?=[0-9])""")
+
     fun answer(text: String, show: (InlineRun, String?) -> Unit) {
-        for (run in inlineRuns(text, pattern = inline)) {
+        val kept = text.replace(units) { found -> found.groups[2]?.let { "${it.value}\\*" } ?: found.value }
+        for (run in inlineRuns(kept, pattern = inline)) {
             val token = if (run.code) null else tokens.matchEntire(run.text)
             if (token == null) {
                 show(run, null)

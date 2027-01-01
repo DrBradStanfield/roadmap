@@ -50,6 +50,13 @@ class ChatTableTest {
         assertTrue(runs.single { it.text == "a@example.org" }.bold)
     }
 
+    // US-14 AC19, the words of ChatLinkTests.swift
+    @Test fun aLabUnitKeepsItsStar() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        val shown = buildString { chat.answer("White cells 6.1 10*3/uL, platelets 250 10*9/L, *high*, `10*3`") { run, _ -> append(run.text) } }
+        assertEquals("White cells 6.1 10*3/uL, platelets 250 10*9/L, high, 10*3", shown)
+    }
+
     @Test fun places() {
         val places = listOf(ChatPlace.Health, ChatPlace.Conversation, ChatPlace.Menu, ChatPlace.History)
         val rows = listOf(listOf(0, 1, 0, 0), listOf(0, 1, 2, 3), listOf(0, 1, 2, 2), listOf(0, 1, 3, 3))

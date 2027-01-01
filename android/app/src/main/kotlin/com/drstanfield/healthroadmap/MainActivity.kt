@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.drstanfield.healthroadmap.chat.ChatPlace
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Page
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == OPEN_HEALTH && BuildConfig.CHAT_ENABLED) model.chat.go(ChatPlace.Tap.Health)
         if (intent.action != OPEN_HEALTH || firstRun.state != FirstRun.Done || aboutYou.state !is AboutYou.Showing) return
         if (values.state !is Values.Idle || screenings.state !is Screenings.Idle || supplements.state !is Supplements.Idle) return
         if (medicines.state != Medicines.Idle || model.store.eraser.state.value != Erase.Idle || Page.Delete in model.state.value.pages) return
