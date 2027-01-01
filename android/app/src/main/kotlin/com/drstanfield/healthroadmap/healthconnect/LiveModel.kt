@@ -44,7 +44,8 @@ internal class LiveAccess(private val mark: File, val reader: LiveReader) {
     suspend fun erase(): Boolean {
         if (!clear()) return false
         try {
-            reader.revoke()
+            // Before Android 14 another app answers this, and every save waits behind an erase.
+            withTimeoutOrNull(2_000) { reader.revoke() }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {

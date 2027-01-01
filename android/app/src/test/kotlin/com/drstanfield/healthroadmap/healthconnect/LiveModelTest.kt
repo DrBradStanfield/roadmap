@@ -94,7 +94,7 @@ class LiveModelTest {
 
     @Test fun readingStartsAtALocalMidnightWithinThirtyDaysUS83AC22() = runBlocking {
         connect(steps)
-        assertTrue(reader.range!! <= java.time.Duration.ofDays(30))
+        assertTrue(reader.range <= java.time.Duration.ofDays(30))
         for ((zone, now, start) in listOf(
             Triple("Pacific/Auckland", "2027-01-01T14:37", "2026-12-03T00:00"),
             Triple("Asia/Kolkata", "2027-01-01T00:20", "2026-12-03T00:00"),
@@ -105,6 +105,13 @@ class LiveModelTest {
             fun at(text: String) = java.time.LocalDateTime.parse(text).atZone(place).toInstant()
             assertEquals(zone, at(start), firstMidnight(at(now), place))
         }
+    }
+
+    @Test fun anEraseDoesNotWaitForARevokeThatNeverAnswersUS83AC22() = runBlocking {
+        connect(steps)
+        reader.beforeRevoke = { kotlinx.coroutines.awaitCancellation() }
+        assertTrue(kotlinx.coroutines.withTimeout(10_000) { access.erase() })
+        assertFalse(access.connected())
     }
 
     @Test fun sheetAndEmptyResults() = runBlocking {

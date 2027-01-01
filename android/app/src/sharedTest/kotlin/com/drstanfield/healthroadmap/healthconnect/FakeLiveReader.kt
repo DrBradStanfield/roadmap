@@ -11,7 +11,7 @@ internal class FakeLiveReader(
 
     var beforeStatus: suspend () -> Unit = {}
     var beforeRead: suspend (Grants) -> Unit = {}
-    var beforeRevoke: () -> Unit = {}
+    var beforeRevoke: suspend () -> Unit = {}
     var check: (Grants) -> Grants = { it }
     lateinit var range: java.time.Duration
     val calls = mutableListOf<String>()
