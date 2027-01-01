@@ -66,7 +66,7 @@ export interface SupplementSave {
   doseUnit: string | null;
   status: FileSupplement['status'];
   // A new row without one starts now. An edit keeps its own.
-  startedAt?: string;
+  startedAt?: string | undefined;
 }
 
 // Stopping is a save with `status: 'stopped'` so the merge carries it. Never remove the row.
