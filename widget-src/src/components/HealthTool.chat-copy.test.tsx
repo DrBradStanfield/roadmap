@@ -13,7 +13,9 @@
 import { saveGuestMirror } from '../testing/guest-mirror';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor, act } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
+import type { InputPanelProps } from './InputPanel';
 import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT } from '../lib/storage';
 import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
@@ -31,16 +33,15 @@ vi.mock('../lib/roadmap-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../lib/roadmap-data')>();
   return { ...real, saveMedicine: vi.fn(real.saveMedicine), saveScreening: vi.fn(real.saveScreening) };
 });
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const chat = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
-vi.mock('./ChatEmbed', () => ({ ChatEmbed: (props: Record<string, unknown>) => { chat.props = props; return null; } }));
+type ChatEmbedProps = ComponentProps<typeof import('./ChatEmbed').ChatEmbed>;
+const chat = vi.hoisted(() => ({ props: null as null | ChatEmbedProps }));
+vi.mock('./ChatEmbed', () => ({ ChatEmbed: (props: ChatEmbedProps) => { chat.props = props; return null; } }));
 vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const panel = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
+const panel = vi.hoisted(() => ({ props: null as null | InputPanelProps }));
 vi.mock('./InputPanel', () => ({
-  InputPanel: (props: Record<string, unknown>) => { panel.props = props; return null; },
+  InputPanel: (props: InputPanelProps) => { panel.props = props; return null; },
 }));
 
 import { HealthTool } from './HealthTool';

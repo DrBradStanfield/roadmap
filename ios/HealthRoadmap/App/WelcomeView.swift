@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Education disclaimer stays above both buttons (App Review 1.4.1).
 struct WelcomeView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let sync: CloudSync?
     let start: () -> Void
     var connected: () -> Void = {}
@@ -49,7 +50,7 @@ struct WelcomeView: View {
                     .padding(.top, 12)
                 }
             }
-            Button("Get started") { apply(.getStarted) }
+            Button(phoneWords.welcome.start) { apply(.getStarted) }
             .buttonStyle(.accent)
             .padding(.top, 16)
             .accessibilityIdentifier("welcome.start")

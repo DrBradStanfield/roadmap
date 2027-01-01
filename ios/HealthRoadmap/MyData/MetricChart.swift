@@ -208,12 +208,13 @@ struct MetricChart: View {
 }
 
 struct MedicationMarkerList: View {
+    @Environment(\.phoneWords) private var phoneWords
     let markers: [ChartMarker]
 
     var body: some View {
         if !markers.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Recorded medication changes").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Text(phoneWords.history.changes).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(markers) { marker in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Rectangle().fill(MetricChart.markerColor).frame(width: 2, height: 12).accessibilityHidden(true)
@@ -223,7 +224,7 @@ struct MedicationMarkerList: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Recorded medication changes")
+            .accessibilityLabel(phoneWords.history.changes)
         }
     }
 }

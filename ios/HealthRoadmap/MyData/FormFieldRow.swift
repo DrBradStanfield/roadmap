@@ -130,6 +130,7 @@ struct FormFieldRow: View {
 /// Keep a stored day or out-of-range month exactly as stored.
 /// Save without a new pick writes nothing.
 struct MonthPickerSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let title: String
     /// YYYY-MM, oldest first.
     let months: [String]
@@ -166,8 +167,8 @@ struct MonthPickerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { if let month = Self.write(picked: picked, stored: current) { submit(month) } else { dismiss() } }.disabled(picked.isEmpty || state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.entry.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.entry.save) { if let month = Self.write(picked: picked, stored: current) { submit(month) } else { dismiss() } }.disabled(picked.isEmpty || state.busy) }
             }
             .onAppear { picked = choices.selected }
         }

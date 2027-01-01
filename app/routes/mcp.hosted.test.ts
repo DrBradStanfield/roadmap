@@ -1873,7 +1873,7 @@ describe('US-35 — the folder route, extract then commit (AC1, AC2, AC7, AC8, A
     for (const [zipName, files] of Object.entries(zips)) {
       const zip = new JSZip();
       for (const [path, bytes] of Object.entries(files)) zip.file(path, bytes);
-      cloud.docs.set(zipName, new Blob([await zip.generateAsync({ type: 'uint8array' })]));
+      cloud.docs.set(zipName, new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     }
     extractor = async (pages) => answer(members.find((m) => Buffer.from(m).toString('base64') === pages[0].content)!);
   }
@@ -1974,7 +1974,7 @@ describe('US-07 AC6 — the hosted get_plan is built for adults', () => {
 
     const plan = await callTool(access, 'get_plan', {});
     expect(plan.isError).toBe(false);
-    const data = OUTPUTS.get_plan.parse(plan.structured) as { suggestions: Array<{ id: string }> };
+    const data = OUTPUTS.get_plan.parse(plan.structured);
     expect(data.suggestions.map((s) => s.id)).toEqual(['adults-only']);
     expect(JSON.parse(plan.text).suggestions).toEqual(data.suggestions);
   });

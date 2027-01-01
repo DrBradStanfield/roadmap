@@ -145,7 +145,7 @@ final class TourGuide {
 
 protocol TourTip {
     static var step: TourStep { get }
-    static var line: String { get }
+    static func line(_ words: ResolvedWords) -> String
     static var actionTitle: String? { get }
     /// The anchor's side the card sits on.
     static var side: Edge { get }
@@ -157,26 +157,26 @@ extension TourTip {
     /// The last tip has nothing left to skip.
     static var skippable: Bool { step.next != .done }
     static var counter: String { "\(step.rawValue)/\(tipCount)" }
-    static var spokenCounter: String { "Tip \(step.rawValue) of \(tipCount)" }
+    static func spokenCounter(_ words: ResolvedWords) -> String { words.tour.spoken.filled(["index": "\(step.rawValue)", "count": "\(tipCount)"]) }
     private static var tipCount: Int { TourStep.allCases.filter(\.isTip).count }
-    static var nextTitle: String { step.next == .done ? "Done" : "Next" }
+    static func nextTitle(_ words: ResolvedWords) -> String { step.next == .done ? words.tour.done : words.tour.next }
 }
 
 struct SnapshotTip: TourTip {
     static let step = TourStep.snapshot
-    static let line = "Your numbers, grouped by topic. Tap any row for its history and what it means."
+    static func line(_ words: ResolvedWords) -> String { words.tour.snapshot }
     /// Above, so the card never covers the numbers it describes.
     static let side = Edge.top
 }
 
 struct FoundationTip: TourTip {
     static let step = TourStep.foundation
-    static let line = "Each card comes with the reason and the evidence. Tap a card to read it."
+    static func line(_ words: ResolvedWords) -> String { words.tour.foundation }
 }
 
 struct BloodTestsTip: TourTip {
     static let step = TourStep.bloodTests
-    static let line = "The more data you add, the fuller your record. You can upload lab reports to fill these in for you."
+    static func line(_ words: ResolvedWords) -> String { "\(words.tour.bloodTests) You can upload lab reports to fill these in for you." }
     static let actionTitle: String? = uploadLabsLabel
 }
 
@@ -213,6 +213,7 @@ private struct TourTipAnchor<T: TourTip>: ViewModifier {
 }
 
 private struct TourTipCard: View {
+    @Environment(\.phoneWords) private var phoneWords
     let tip: any TourTip.Type
     let width: CGFloat
     let send: (TourState.Event) -> Void
@@ -228,7 +229,7 @@ private struct TourTipCard: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(tip.line)
+            Text(tip.line(phoneWords))
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -244,6 +245,7 @@ private struct TourTipCard: View {
 }
 
 private struct TourControls: View {
+    @Environment(\.phoneWords) private var phoneWords
     let tip: any TourTip.Type
     let skip: () -> Void
     let next: () -> Void
@@ -253,14 +255,14 @@ private struct TourControls: View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) {
                 counter
-                button(tip.nextTitle, next, weight: .semibold, alignment: .leading)
-                if tip.skippable { button("Skip tour", skip, weight: .regular, alignment: .leading) }
+                button(tip.nextTitle(phoneWords), next, weight: .semibold, alignment: .leading)
+                if tip.skippable { button(phoneWords.tour.skip, skip, weight: .regular, alignment: .leading) }
             }
         } else {
             HStack(spacing: 8) {
-                if tip.skippable { button("Skip tour", skip, weight: .regular, alignment: .leading) }
+                if tip.skippable { button(phoneWords.tour.skip, skip, weight: .regular, alignment: .leading) }
                 counter
-                button(tip.nextTitle, next, weight: .semibold, alignment: .trailing)
+                button(tip.nextTitle(phoneWords), next, weight: .semibold, alignment: .trailing)
             }
         }
     }
@@ -268,7 +270,7 @@ private struct TourControls: View {
     private var counter: some View {
         Text(tip.counter)
             .font(.subheadline.monospacedDigit())
-            .accessibilityLabel(tip.spokenCounter)
+            .accessibilityLabel(tip.spokenCounter(phoneWords))
     }
 
     private func button(_ title: String, _ action: @escaping () -> Void, weight: Font.Weight, alignment: Alignment) -> some View {

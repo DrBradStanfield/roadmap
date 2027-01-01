@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.server.json",
+  "files": ["app/routes/app.ab-testing.test.tsx"],
+  "exclude": []
+}

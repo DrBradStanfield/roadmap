@@ -23,10 +23,12 @@ const MARKER = 'MARKER_7b3e';
 const FIXED_MESSAGE = 'Sentry scrub pipeline error';
 const FIXED_EXCEPTION = { values: [{ type: 'SentryPipelineError', value: 'dropped' }] };
 const ALLOWED = ['event_id', 'timestamp', 'platform', 'level', 'release', 'environment', 'sdk', 'message', 'exception'];
-type Item = [{ type: string }, Record<string, any>];
+type Item = [{ type: string }, Sentry.Event];
+// An event has a message or an exception.
+type SentEvent = Sentry.Event & { sdk: Sentry.SdkInfo } & ({ message: string } | { message?: undefined; exception: { values: Sentry.Exception[] } });
 type Envelope = [Record<string, unknown>, Item[]];
 const items = () => (envelopes as Envelope[]).flatMap(([, list]) => list);
-const events = () => items().filter(([h]) => h.type === 'event').map(([, p]) => p);
+const events = () => items().filter(([h]) => h.type === 'event').map(([, p]) => p as SentEvent);
 const plan = { lock: false, freeze: false, throwingGetter: false };
 /** At the marking hook, per SDK self-report: the hint's flag, and whether the event held the planted content. */
 const seen: Array<{ own: unknown; marker: boolean }> = [];

@@ -67,7 +67,7 @@ extension AppParts {
             sync.putBack()
             return nil
         }
-        return AppParts(engine: next.choice.engine, version: next.choice.version, store: next.store, files: files, outside: outside, updater: updater)
+        return AppParts(choice: next.choice, store: next.store, files: files, outside: outside, updater: updater)
     }
 
     /// The new engine with the record it drew, once this one has stopped for good.

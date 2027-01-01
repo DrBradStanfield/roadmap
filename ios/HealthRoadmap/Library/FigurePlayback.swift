@@ -86,6 +86,7 @@ enum FigurePlayback: Equatable, Sendable {
 }
 
 struct FigureStage: View {
+    @Environment(\.phoneWords) private var phoneWords
     let figure: SceneArt
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
@@ -120,7 +121,7 @@ struct FigureStage: View {
         .accessibilityElement(children: .ignore)
         .spoken(figure.label)
         .accessibilityHint(canPress ? figure.pauseLabel ?? "" : "")
-        .accessibilityValue(playback == .paused(run: playback.run) ? "Paused" : "")
+        .accessibilityValue(playback == .paused(run: playback.run) ? phoneWords.guides.paused : "")
         .accessibilityAddTraits(canPress ? .isButton : [])
         .task(id: playback) {
             guard case .resting(let run) = playback, !reduceMotion else { return }

@@ -65,4 +65,15 @@ describe('US-64 AC56: CI type-checks the tools, the scripts and the build settin
     for (const f of ['tools/edit-record.ts', 'scripts/rebuild-blog-index.ts', 'vite.config.ts', 'vitest.config.ts', 'widget-src/vite.config.widgets.ts']) expect(wanted).toContain(f);
     expect(wanted.filter((f) => !covered.has(join(ROOT, f)))).toEqual([]);
   });
+
+  // Where x.test.ts and x.test.tsx stand side by side, a wildcard takes only the first: name the other under "files".
+  it('tsconfig.server-tests.json covers every .ts and .tsx file in app/, tests included', () => {
+    const file = join(ROOT, 'tsconfig.server-tests.json');
+    const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(file, ts.sys.readFile).config, ts.sys, ROOT, undefined, file);
+    expect(parsed.errors).toEqual([]);
+    const covered = new Set(parsed.fileNames.map((f) => resolve(f)));
+    const wanted = execFileSync('git', ['ls-files', 'app/*.ts', 'app/*.tsx'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+    expect(wanted).toContain('app/routes/app.ab-testing.test.tsx');
+    expect(wanted.filter((f) => !covered.has(join(ROOT, f)))).toEqual([]);
+  });
 });

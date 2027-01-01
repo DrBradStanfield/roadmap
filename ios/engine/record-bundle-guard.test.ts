@@ -59,3 +59,10 @@ describe('US-77 AC2: the iPhone engine bundles the record plan, not the full pla
     expect(EXCLUDED_TEXT.filter((needle) => text.includes(needle)).length).toBeGreaterThan(0);
   }, 120_000);
 });
+
+it('US-25 AC94 keeps erase and mixed fixtures out of the phone labels module', async () => {
+  const { metafile } = await bundle('packages/health-core/src/phone-words.ts');
+  const inputs = healthCoreInputs(metafile);
+  expect(inputs).toContain('entry-words.ts');
+  expect(inputs.filter(name => name.startsWith('erase') || name.includes('__fixtures__'))).toEqual([]);
+});

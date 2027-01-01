@@ -35,7 +35,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LAB_EGFR, egfrSubject } from './plan-rows';
-import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PAGE_WORDS, PHONE_WORDS, QUESTION_WORDS, REMINDER_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PAGE_WORDS, PHONE_WORDS, QUESTION_WORDS, REMINDER_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
+import { ERASE_WORDS } from './erase-words';
 import { SCREENING_GUIDES } from './screening-page';
 import { MOVE_CHANGED } from './move-test-view';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
@@ -51,6 +52,7 @@ import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
 import { FILE_NOTICE_TEXT, UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
 import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
+import { liveWords } from './phone-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
 import { cmToFeetInches } from './units-display';
 import { BIRTH_YEAR_MIN, PRESSURE_ORDER, birthInFuture } from './validation';
@@ -110,12 +112,12 @@ function tour() {
   const state = swiftSource('Onboarding/TourState.swift');
   const view = swiftSource('MyDataView.swift');
   const order = /case notStarted, (.*), done/.exec(state)![1].split(', ');
-  const lines = new Map([...tips.matchAll(/static let step = TourStep\.(\w+)\s+static let line = "([^"]+)"/g)].map(m => [m[1], m[2]]));
-  const [done, next] = /nextTitle: String .*\? "([^"]+)" : "([^"]+)"/.exec(tips)!.slice(1);
+  const lines = new Map([...tips.matchAll(/static let step = TourStep\.(\w+)\s+static func line.*? \{ (?:"\\\()?"([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const [done, next] = /func nextTitle.*\? "([^"]+)" : "([^"]+)"/.exec(tips)!.slice(1);
   const skip = /button\("([^"]+)", skip/.exec(tips)![1];
   const rows = /let rows = \[(page\..*?)\]/.exec(view)![1].split(', ').map(row => row.slice(5));
-  const counter = (name: string, index: number) => new RegExp('var ' + name + ': String .*?"([^"]+)"').exec(tips)![1]
-    .replace('\\(step.rawValue)', String(index + 1)).replace('\\(tipCount)', String(order.length));
+  const counter = (name: string, index: number) => new RegExp('(?:var|func) ' + name + '\\b.*?"([^"]+)"').exec(tips)![1]
+    .replace(/\\\(step.rawValue\)|\{index\}/, String(index + 1)).replace(/\\\(tipCount\)|\{count\}/, String(order.length));
   return {
     saves: Number(/endsTour: Bool .*>= (\d+)/.exec(swiftSource('Onboarding/CloudPrompt.swift'))![1]),
     visible: Number(/min\(frame.height, (\d+)\)/.exec(state)![1]),
@@ -123,7 +125,7 @@ function tour() {
       const line = lines.get(step)!;
       const last = index === order.length - 1;
       return {
-        step, line: step === 'bloodTests' ? line.slice(0, line.indexOf('. ') + 1) : line,
+        step, line,
         counter: counter('counter', index), spoken: counter('spokenCounter', index),
         next: last ? done : next, skip: last ? null : skip,
         rows: step === 'snapshot' ? rows : [],
@@ -167,7 +169,13 @@ function generate() {
 }
 
 const swiftTests = () => readCode(join(__dirname, '../../../ios/HealthRoadmapTests/SharedConstantsTableTests.swift'));
-const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`));
+/** A label the iPhone draws from the phone words (`phoneWords.entry.save`, US-25 AC94) reads here as its packaged text. */
+const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`))
+  .replace(/\b(?:phoneWords|words)\.(\w+)\.(\w+)/g, (_, group: string, key: string) => {
+    const word = (liveWords as Record<string, Record<string, string>>)[group]?.[key];
+    if (word === undefined) throw new Error(`${file}: no phone word ${group}.${key}`);
+    return `"${word}"`;
+  });
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
   it('US-83 AC13, AC14, AC16, AC28, AC29 and AC30: record pages use the words on the iPhone', async () => {
@@ -363,7 +371,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     });
 
     it('US-83 AC5: the screening words and guide questions are the iPhone\'s', () => {
-      const sheet = ['MyData/RecordScreeningTestView', 'MyData/FormFieldRow', 'App/SheetClosed'].map((name) => swiftSource(`${name}.swift`)).join('\n');
+      const sheet = ['MyData/RecordScreeningTestView', 'MyData/ScreeningSheet', 'MyData/FormFieldRow', 'App/SheetClosed'].map((name) => swiftSource(`${name}.swift`)).join('\n');
       for (const word of Object.values(table.screeningWords)) expect(sheet.includes(`"${word}"`), word).toBe(true);
       const said = [...swiftSource('ScreeningInfoCard.swift').matchAll(/static let (\w+) = "(.*)"/g)].map(([, id, words]) => [id, words]);
       expect(SCREENING_GUIDES).toEqual(Object.fromEntries(said));
@@ -383,7 +391,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       const { ranges, previous, ...words } = table.chartWords;
       const said = ['DayText', 'MetricDetailView', 'PageHeadline', 'MetricChart'].map((name) => swiftSource(`${name}.swift`)).join('\n');
       for (const word of Object.values(words)) expect(said.includes(`"${word}"`), word).toBe(true);
-      expect(match('ValueRow.swift', /previous\.map \{ "(.*)" \}/)[1].replace('\\($0)', '{value}')).toBe(previous);
+      expect(match('ValueRow.swift', /previous\.map \{ "(.*?)"\.filled\(\["value": \$0\]\)/)[1]).toBe(previous);
       const letters = Object.fromEntries([...swiftSource('ChartRange.swift').matchAll(/(\w+) = "(\w+)"/g)].map(([, name, range]) => [name, range]));
       const spoken = [...swiftSource('ChartRange.swift').matchAll(/case \.(\w+): "(.*)"/g)].map(([, name, word]) => [letters[name], word]);
       expect(ranges).toEqual(Object.fromEntries(spoken));
@@ -403,7 +411,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 
     it('US-83 AC4: a drawing and its steps are spoken as on the iPhone', () => {
       const { step, showStep, paused } = table.figureWords;
-      expect(match('Library/LibraryBlocks.swift', /accessibilityLabel\("(Step .*)"\)/)[1].replace('\\(index + 1)', '{number}')).toBe(step);
+      expect(match('Library/LibraryBlocks.swift', /accessibilityLabel\("(Step .*?)"\.filled/)[1]).toBe(step);
       expect(match('Library/LibraryBlocks.swift', /accessibilityHint\("(.*illustration)"\)/)[1]).toBe(showStep.replace(' ', 's '));
       expect(match('Library/FigurePlayback.swift', /accessibilityValue\(playback == \.paused\(run: playback\.run\) \? "(.*)" : ""\)/)[1]).toBe(paused);
     });

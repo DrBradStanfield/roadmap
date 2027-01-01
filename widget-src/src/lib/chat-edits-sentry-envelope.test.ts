@@ -54,16 +54,20 @@ const HEADER_NOISE: Record<string, (v: unknown) => boolean> = { event_id: HEX32,
 const EVENT_NOISE: Record<string, (v: unknown) => boolean> = {
   event_id: HEX32, timestamp: EPOCH, 'contexts.trace.trace_id': HEX32, 'contexts.trace.span_id': HEX16, 'breadcrumbs[].timestamp': EPOCH,
 };
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const child = (owner: unknown, key: string) => (isRecord(owner) ? owner[key] : undefined);
 function blank(target: Record<string, unknown>, paths: Record<string, (v: unknown) => boolean>) {
   for (const [path, shape] of Object.entries(paths)) {
     const [head, tail] = path.split('[].');
     const keys = head.split('.');
-    const parents = (tail ? (keys.reduce<any>((o, k) => o?.[k], target) ?? []) as Record<string, unknown>[] : [target]);
+    const parents = (tail ? (keys.reduce(child, target) ?? []) as Record<string, unknown>[] : [target]);
     const leafPath = tail ? tail.split('.') : keys;
     for (const parent of parents) {
-      const owner = leafPath.slice(0, -1).reduce<any>((o, k) => o?.[k], parent);
+      const owner = leafPath.slice(0, -1).reduce(child, parent);
       const leaf = leafPath.at(-1)!;
-      if (owner === undefined || !(leaf in owner)) continue;
+      if (owner === undefined) continue;
+      if (!isRecord(owner)) throw new Error(`${path} does not lead to an object`);
+      if (!(leaf in owner)) continue;
       if (!shape(owner[leaf])) throw new Error(`${path} does not have the SDK's shape: a real field may sit there`);
       owner[leaf] = '<sdk>';
     }

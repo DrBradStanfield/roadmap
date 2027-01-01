@@ -100,7 +100,7 @@ const NOT_RUN = {
 };
 const conv = { op: 'insert', table: 'chat_conversations', row: { user_id: id, title: 'Synthetic title' } };
 const user = { op: 'insert', table: 'chat_messages', row: { id: expect.any(String), conversation_id: id, user_id: id, role: 'user', content: 'hello' } };
-const asstId = () => (mocks.writes.find((w) => w.op === 'insert' && w.row.role === 'assistant') as { row: { id: unknown } }).row.id;
+const asstId = () => mocks.writes.filter((w) => w.op === 'insert').find((w) => w.row.role === 'assistant')!.row.id;
 const asst = () => ({ op: 'insert', table: 'chat_messages', row: { id: asstId(), conversation_id: id, user_id: id, role: 'assistant',
   content: 'Synthetic answer', input_tokens: 1, output_tokens: 1, model: 'test', is_fallback: false, failure_mode: null, error_detail: null } });
 const event = () => ({ op: 'insert', table: 'chat_match_events', row: { message_id: asstId(), conversation_id: id, user_id: id, message: 'hello',
