@@ -241,12 +241,12 @@ open class MainActivity : ComponentActivity() {
         val work = store.copy(
             pages = screen.pages,
             live = model.store.live?.let { live.state.value },
-            door = model.uploads?.door ?: Door.Outside,
+            door = (model.uploads ?: model.inboxEntry)?.door ?: Door.Outside,
             chat = if (BuildConfig.CHAT_ENABLED) model.chat.state.value else null,
             consent = if (BuildConfig.CHAT_ENABLED) model.consent.state.value else null,
         )
         val mode = model.store.updater?.state?.value ?: return false
-        return listWatch.quiet((mode as? Update.Restarting)?.waiting ?: mode, work)
+        return listWatch.quiet(mode.uncovered, work)
     }
 
     override fun onNewIntent(intent: Intent) {

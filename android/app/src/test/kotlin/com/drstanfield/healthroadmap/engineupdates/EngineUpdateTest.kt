@@ -236,6 +236,8 @@ class EngineUpdateTest {
         val requested = Update.Requested(30000)
         val cover = Update.Restarting(pending)
         assertSame(cover, pending.transition(Update.Action.Freeze, 0, cover))
+        assertSame(pending, cover.uncovered)
+        assertSame(pending, pending.uncovered)
         val frozen = Update.Frozen
         val retired = Update.Retired
         val rows = mapOf(
@@ -334,6 +336,8 @@ class EngineUpdateTest {
             linked.copy(counted = false) to Swap.Wait,
             linked.copy(firstConnect = true) to Swap.Wait,
             linked.copy(attempt = true) to Swap.Wait,
+            linked.copy(exported = true) to Swap.Wait,
+            SwapFacts(exported = true) to Swap.InPlace,
             linked.copy(pending = true) to Swap.Wait,
             linked.copy(checking = true) to Swap.Wait,
             linked.copy(chatErase = true) to Swap.Wait,

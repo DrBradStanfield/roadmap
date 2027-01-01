@@ -47,6 +47,7 @@ internal data class SwapFacts(
     val linked: Boolean = false,
     val status: String? = null,
     val attempt: Boolean = false,
+    val exported: Boolean = false,
     val firstConnect: Boolean = false,
     val counted: Boolean = false,
     val pending: Boolean = false,
@@ -58,7 +59,7 @@ internal data class SwapFacts(
         if (!clear()) return Swap.Wait
         if (!linked && connection?.provider == null && connection?.session == null) return Swap.InPlace
         if (!linked || connection?.provider == null || connection.session == null) return Swap.Wait
-        if (connection.firstConnect || firstConnect || attempt || !counted || status != "synced") return Swap.Wait
+        if (connection.firstConnect || firstConnect || attempt || exported || !counted || status != "synced") return Swap.Wait
         return Swap.Restart
     }
 

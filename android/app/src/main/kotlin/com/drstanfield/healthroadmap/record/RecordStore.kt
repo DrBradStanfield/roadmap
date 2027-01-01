@@ -268,12 +268,16 @@ class RecordStore internal constructor(
         try {
             cover.drawn.await()
             turn {
-                if (shown.value !== ready || loop.state.value !== cover || file.restarted() != refused) return@turn
-                if (attempt { boot.newer(running.version) } != refused) return@turn
+                if (shown.value !== ready || loop.state.value !== cover) return@turn
+                val version = attempt { boot.newer(maxOf(refused, running.version)) } ?: return@turn
                 val facts = facts(ready) ?: return@turn
                 if (facts.decision() != Swap.Restart) return@turn
+                if (!withContext(Dispatchers.Main) { job.isActive && clear(facts, quiet) }) return@turn
+                val marked = file.markRestart(version)
                 withContext(Dispatchers.Main) {
-                    if (job.isActive && clear(facts, quiet)) runCatching { restart(job) }
+                    if (marked && !(job.isActive && clear(facts, quiet))) return@withContext
+                    refused = version
+                    if (marked) runCatching { restart(job) }
                 }
             }
         } finally {
@@ -294,13 +298,8 @@ class RecordStore internal constructor(
                 return@turn null
             }
             Swap.Restart -> {
-                val version = attempt { boot.newer(maxOf(refused, running.version)) } ?: return@turn null
+                attempt { boot.newer(maxOf(refused, running.version)) } ?: return@turn null
                 if (!withContext(Dispatchers.Main) { job.isActive && clear(facts, quiet) }) return@turn null
-                refused = version
-                if (!file.markRestart(version)) {
-                    loop.send(Update.Action.Finish)
-                    return@turn null
-                }
                 loop.send(Update.Action.Freeze, cover = Update.Restarting(waiting))
                 ready
             }
@@ -319,12 +318,13 @@ class RecordStore internal constructor(
             if (session.session != ready.record.session || status?.provider != link.text) return@holding null
         }
         SwapFacts(
-            inbox = inbox?.occupied == true,
+            inbox = inbox?.atRest == false,
             connection = session,
             linked = linked,
             status = status?.answer?.status,
             counted = linked && runCatching { file.counted() }.getOrNull() == EraseWatch.Counted(seen.epoch, seen.erase),
             attempt = linked && file.read(SyncFile.ATTEMPT) != RecordResult.Absent,
+            exported = file.exported(),
             firstConnect = linked && file.read(SyncFile.FIRST_CONNECT) != RecordResult.Absent,
             pending = file.read(SyncFile.PENDING) != RecordResult.Absent,
             checking = file.checking(),
@@ -334,7 +334,7 @@ class RecordStore internal constructor(
 
     private fun clear(facts: SwapFacts, quiet: (SwapFacts) -> Boolean): Boolean {
         val current = facts.copy(
-            inbox = inbox?.occupied == true,
+            inbox = inbox?.atRest == false,
             erase = eraser.state.value,
             signIns = signIns?.values.orEmpty().map { it.value },
             originals = previews.map { it() },

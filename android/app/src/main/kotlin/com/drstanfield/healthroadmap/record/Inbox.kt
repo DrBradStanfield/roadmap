@@ -73,6 +73,8 @@ internal class Inbox(
     private val settling = Mutex()
     private val uploads = Mutex()
     val occupied get() = commands.isLocked || stopping.isLocked || uploads.isLocked || busy || review != null || settling.isLocked
+    /** An answer still to be saved is not [occupied]: the next automatic check saves it. */
+    val atRest get() = !occupied && ending == null
 
     init {
         cloud.publishInbox = ::show

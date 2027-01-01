@@ -27,6 +27,9 @@ internal sealed interface Update {
     }
     data object Retired : Update
 
+    /** The mode under a restart cover, so the check behind the cover asks what the first one asked. */
+    val uncovered: Update get() = if (this is Restarting) waiting else this
+
     enum class Action { Check, Pull, Found, Freeze, Retire, Finish, Tick }
 
     fun transition(action: Action, now: Long, cover: Cover = Frozen): Update = when (action) {

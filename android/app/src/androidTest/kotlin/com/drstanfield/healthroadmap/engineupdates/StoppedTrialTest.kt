@@ -16,6 +16,7 @@ import com.drstanfield.healthroadmap.record.EraseWatch
 import com.drstanfield.healthroadmap.record.EraseLook
 import com.drstanfield.healthroadmap.record.look
 import com.drstanfield.healthroadmap.record.counted
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import com.drstanfield.healthroadmap.cloud.back
 import com.drstanfield.healthroadmap.cloud.said
@@ -523,8 +524,12 @@ class StoppedTrialTest {
         loop.send(Update.Action.Check)
         loop.send(Update.Action.Found)
         var requests = 0
-        withTimeout(30000) { record.swap(boot.foreground(), loop, Job(), { requests++ }) { true } }
+        withTimeout(30000) {
+            launch { (loop.state.first { it is Update.Restarting } as Update.Restarting).drawn.complete(Unit) }
+            record.swap(boot.foreground(), loop, Job(), { requests++ }) { true }
+        }
         assertEquals(version, file.restarted())
+        assertFalse(record.newer(boot.foreground()))
         assertEquals(0, requests)
         assertEquals(Update.Idle, loop.state.value)
         assertNotNull(record.open?.session)
@@ -540,7 +545,44 @@ class StoppedTrialTest {
         assertFalse(record.newer(boot.foreground()))
     }
 
-    @Test fun aPendingWriteDuringTheCoverStopsTheRestart() = runBlocking<Unit> {
+    @Test fun aChangeDuringTheCoverStopsThatRestartAndLeavesTheVersionFree() = runBlocking<Unit> {
+        val file = linked()
+        val boot = EngineBoot(context, Event.Background, store, facts, pins)
+        val loop = UpdateLoop { error("no network") }
+        val record = linkedLaunch(file, boot, loop)
+        val count = checkNotNull(file.counted())
+        var requests = 0
+        var quiet = true
+        suspend fun ask(during: () -> Unit) = withTimeout(30000) {
+            loop.send(Update.Action.Check)
+            loop.send(Update.Action.Found)
+            launch {
+                val cover = loop.state.first { it is Update.Restarting } as Update.Restarting
+                during()
+                cover.drawn.complete(Unit)
+            }
+            record.swap(boot.foreground(), loop, Job(), { requests++ }) { quiet }
+            assertEquals(Update.Idle, loop.state.value)
+        }
+        val changes = listOf<Pair<() -> Unit, () -> Unit>>(
+            { assertTrue(file.keep(SyncFile.PENDING, "1")) } to { assertTrue(file.drop(SyncFile.PENDING)) },
+            { assertTrue(file.keep(SyncFile.ATTEMPT, "1")) } to { assertTrue(file.drop(SyncFile.ATTEMPT)) },
+            { assertTrue(file.look(EraseLook.Shown(count.copy(epoch = count.epoch + 1)))) } to { assertTrue(file.look(EraseLook.Shown(count))) },
+            { quiet = false } to { quiet = true },
+        )
+        for ((change, undo) in changes) {
+            ask(change)
+            assertEquals(0, requests)
+            assertEquals(0L, file.restarted())
+            assertNotNull(record.open?.session)
+            undo()
+        }
+        ask { }
+        assertEquals(1, requests)
+        assertEquals(version, file.restarted())
+    }
+
+    @Test fun aStopWhileCoveredTakesTheCoverAway() = runBlocking<Unit> {
         val file = linked()
         val boot = EngineBoot(context, Event.Background, store, facts, pins)
         val loop = UpdateLoop { error("no network") }
@@ -548,18 +590,12 @@ class StoppedTrialTest {
         loop.send(Update.Action.Check)
         loop.send(Update.Action.Found)
         var requests = 0
-        withTimeout(30000) {
-            launch {
-                val cover = loop.state.first { it is Update.Restarting } as Update.Restarting
-                assertTrue(file.keep(SyncFile.PENDING, "1"))
-                cover.drawn.complete(Unit)
-            }
-            record.swap(boot.foreground(), loop, Job(), { requests++ }) { true }
-        }
+        val swap = launch { record.swap(boot.foreground(), loop, Job(), { requests++ }) { true } }
+        withTimeout(30000) { loop.state.first { it is Update.Restarting } }
+        swap.cancelAndJoin()
         assertEquals(Update.Idle, loop.state.value)
         assertEquals(0, requests)
-        assertNotNull(record.open?.session)
-        assertFalse(record.newer(boot.foreground()))
+        assertEquals(0L, file.restarted())
     }
 
     @Test fun stoppedRestartOpensTheTrialOrReturnsToTheBundle() = runBlocking<Unit> {
