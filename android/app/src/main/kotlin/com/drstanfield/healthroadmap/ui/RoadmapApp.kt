@@ -112,6 +112,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     BackHandler(state.pages.isNotEmpty(), leave)
     Over(values.over ?: supplements.open ?: medicines.state as? Medicines.Open) { over ->
         if (over is Values.Searching) return@Over TestSearchPage(over.search, values)
+        if (over is Values.Moving) return@Over MoveTestSheet(over, values)
         if (over is Values.Open) return@Over ValueSheetPage(over.sheet, values.words, values.send)
         if (over is Supplements.Open) return@Over SupplementPageShown(over.page, supplements)
         if (over is Medicines.Open) return@Over MedicinePage(over.sheet, medicines)

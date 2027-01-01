@@ -92,8 +92,9 @@ internal class ValuesStage(name: String) {
     /** Waits until the engine and the disk have both answered. */
     fun rests() = waitUntil("rest") {
         when (val now = model.state) {
-            is Values.Idle -> true
+            is Values.Idle, is Values.Moved -> true
             is Values.Removing -> true
+            is Values.Moving -> now.view !is MoveView.Reading && now.flow !is MoveFlow.Saving
             is Values.Changing -> false
             is Values.Searching -> now.search.turn.entry is Entry.Judged
             is Values.Open -> now.sheet.turn.entry !is Entry.Waiting && !now.sheet.turn.busy

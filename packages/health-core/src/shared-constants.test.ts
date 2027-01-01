@@ -32,6 +32,7 @@ import { describe, expect, it } from 'vitest';
 import { LAB_EGFR, egfrSubject } from './plan-rows';
 import { BLOOD_TEST_WORDS, CHART_WORDS, DOCUMENT_WORDS, ENTRY_WORDS, ERASE_WORDS, FIGURE_WORDS, MEDICINE_WORDS, PAGE_WORDS, PHONE_WORDS, QUESTION_WORDS, REMINDER_WORDS, SCREENING_WORDS, SUPPLEMENT_WORDS } from './entry-words';
 import { SCREENING_GUIDES } from './screening-page';
+import { MOVE_CHANGED } from './move-test-view';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { TYPED_VALUE_KEPT } from './device-import';
 import { cutText, MAX_HISTORY_MESSAGES } from './chat-history';
@@ -97,6 +98,35 @@ function welcomeWords() {
   };
 }
 
+// US-83 AC5. Only the first sentence of the last tip applies without lab upload.
+function tour() {
+  const tips = swiftSource('Onboarding/TourTips.swift');
+  const state = swiftSource('Onboarding/TourState.swift');
+  const view = swiftSource('MyDataView.swift');
+  const order = /case notStarted, (.*), done/.exec(state)![1].split(', ');
+  const lines = new Map([...tips.matchAll(/static let step = TourStep\.(\w+)\s+static let line = "([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const [done, next] = /nextTitle: String .*\? "([^"]+)" : "([^"]+)"/.exec(tips)!.slice(1);
+  const skip = /button\("([^"]+)", skip/.exec(tips)![1];
+  const rows = /let rows = \[(page\..*?)\]/.exec(view)![1].split(', ').map(row => row.slice(5));
+  const counter = (name: string, index: number) => new RegExp('var ' + name + ': String .*?"([^"]+)"').exec(tips)![1]
+    .replace('\\(step.rawValue)', String(index + 1)).replace('\\(tipCount)', String(order.length));
+  return {
+    saves: Number(/endsTour: Bool .*>= (\d+)/.exec(swiftSource('Onboarding/CloudPrompt.swift'))![1]),
+    visible: Number(/min\(frame.height, (\d+)\)/.exec(state)![1]),
+    tips: order.map((step, index) => {
+      const line = lines.get(step)!;
+      const last = index === order.length - 1;
+      return {
+        step, line: step === 'bloodTests' ? line.slice(0, line.indexOf('. ') + 1) : line,
+        counter: counter('counter', index), spoken: counter('spokenCounter', index),
+        next: last ? done : next, skip: last ? null : skip,
+        rows: step === 'snapshot' ? rows : [],
+        topic: step === 'foundation' ? /firstWeightCard: String.*self\[\.(\w+)\]/.exec(swiftSource('TopicPlan.swift'))![1] : step,
+      };
+    }),
+  };
+}
+
 function generate() {
   return {
     reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts',
@@ -118,6 +148,7 @@ function generate() {
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
     welcomeWords: welcomeWords(),
+    tour: tour(),
     entryWords: ENTRY_WORDS, questionWords: QUESTION_WORDS, reminderWords: REMINDER_WORDS, eraseWords: ERASE_WORDS, screeningWords: SCREENING_WORDS, supplementWords: SUPPLEMENT_WORDS, medicineWords: MEDICINE_WORDS, bloodTestWords: BLOOD_TEST_WORDS, chartWords: CHART_WORDS, figureWords: FIGURE_WORDS, documentWords: DOCUMENT_WORDS, phoneWords: PHONE_WORDS,
     pressureOrder: PRESSURE_ORDER,
     typedValueKept: TYPED_VALUE_KEPT,
@@ -133,13 +164,14 @@ const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/Hea
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
   it('US-83 AC13, AC14 and AC16: record pages use the words on the iPhone', async () => {
-    const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
+    const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'MoveTestFlow', 'MoveTestSheet', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
     const { exportFailed, ...iphone } = PAGE_WORDS;
     expect(exportFailed).toBe('Your record could not be exported.');
     for (const word of Object.values(iphone)) expect(said).toContain('"' + word + '"');
+    expect(said).toContain(MOVE_CHANGED);
     const page = egfrSubject(false, false);
     if (page.kind !== 'core') throw new Error('Missing calculated result page');
-    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS };
+    const table = { parent: page.metric, derived: LAB_EGFR, results: 'lab:' + LAB_EGFR, ...PAGE_WORDS, moveChanged: MOVE_CHANGED };
     await expect(JSON.stringify(table, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/page-words.json');
   });
 
@@ -376,7 +408,21 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
   });
 });
 
-it('US-84: the shared chat table matches the phone request and refusal words', () => {
+it('US-84: a citation keeps one level of balanced parentheses in its address', () => {
+  const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const token = new RegExp(table.links.token);
+  const rows = JSON.parse(readFileSync(join(__dirname, '__fixtures__/chat-link-cases.json'), 'utf8'));
+  for (const row of rows) {
+    if (row.shown) {
+      const match = token.exec(row.text);
+      expect(match?.[2]).toBe(row.ios[0]);
+      expect(row.text.replace(token, '$1')).toBe(row.shown);
+    }
+  }
+  expect(token.exec('[Source](https://example.org/a(b(c)))')?.[2]).toBeUndefined();
+});
+
+it('US-84: the shared chat table matches the phone request, chat screen and refusal words', () => {
   const table = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
   const client = swiftSource('Chat/ChatClient.swift');
   const keys = /static let contextKeys: Set<String> = \[([^\]]+)\]/.exec(client)![1];
@@ -390,10 +436,14 @@ it('US-84: the shared chat table matches the phone request and refusal words', (
   const gate = readCode(join(__dirname, '../../../app/lib/app-gate.server.ts'));
   const unsigned = /const unauthorized = .*?refuse\(401, reason, '([^']+)'/.exec(gate)![1];
   expect(table.words.NewKeyNextTap).toBe(unsigned + ' Please try again.');
-  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
+  const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient', 'AIConsent', 'ChatHistoryList',
+    'ChatHistoryStore', 'ChatLimits', 'ChatTranscript', 'ChatBubble', 'ChatFollow', 'ChatEdits'].map(file =>
     swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
   for (const [key, sentence] of Object.entries(table.words)) {
-    if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
+    if (key === 'sharing') expect(swiftSource('Chat/AIConsent.swift')).toContain(`static let chatSharing = "${String(sentence).replace('this phone', 'this iPhone')}"`);
+    else if (['education', 'doctor', 'note'].includes(key)) expect(swiftSource('App/EducationNote.swift')).toContain(`"${sentence}"`);
+    else if (['menu', 'delete'].includes(key)) expect(sentence).toBe(key[0].toUpperCase() + key.slice(1));
+    else if (key === 'chatPending') expect(swiftSource('MyData/EraseText.swift')).toContain(String(sentence).replace('this phone', 'this iPhone'));
     else if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
   }
 });

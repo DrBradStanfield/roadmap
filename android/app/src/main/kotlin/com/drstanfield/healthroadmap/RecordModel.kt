@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
+import com.drstanfield.healthroadmap.chat.ChatConsent
+import com.drstanfield.healthroadmap.chat.ChatFiles
+import com.drstanfield.healthroadmap.chat.ChatModel
 import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
@@ -27,11 +30,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private lateinit var sharing: ChatConsent
+
 class RecordModel(application: Application, internal val store: RecordStore) : ViewModel() {
     internal val export = RecordExport(application)
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
     private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
+    internal val consent by lazy {
+        if (!::sharing.isInitialized) sharing = ChatConsent(ChatFiles(application.noBackupFilesDir))
+        sharing
+    }
+    internal val chat by lazy { ChatModel(viewModelScope, store, store.chatLine(application)) }
     val tints: RowTints = RowTints.read(shared)
     val words: QuestionWords = QuestionWords.read(shared)
 

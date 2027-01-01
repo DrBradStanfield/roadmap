@@ -226,7 +226,7 @@ class RecordFileTest {
         assertEquals((kept + TEMPORARY).toSet(), disk.files.keys)
         disk.file().cleanUp()
         assertEquals(kept.toSet(), disk.files.keys)
-        val steps = listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "remove .reminders.tmp", "remove .chat-history.json.tmp", "remove .chat-erase.tmp") +
+        val steps = listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "remove .reminders.tmp", "remove .chat-history.json.tmp", "remove .chat-erase.tmp", "remove .tour.tmp") +
             SyncFile.entries.map { "remove .${it.fileName}.tmp" } + "unlock"
         assertEquals(steps, disk.log.takeLast(steps.size))
         assertFalse(disk.log.any { it.startsWith("read") })
