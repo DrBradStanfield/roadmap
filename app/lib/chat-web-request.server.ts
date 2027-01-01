@@ -5,8 +5,8 @@ import { clientKey } from './ip-key.server';
 import { MAX_MESSAGE_LENGTH } from './chat.server';
 import { validConversationId } from './chat-turn-io.server';
 
-// A record of 2 MB has about this many brackets and commas.
-const MAX_PARTS = 100_000;
+// The fullest real request has about 2,600 brackets and commas: clients send at most 24 values per measure.
+const MAX_PARTS = 20_000;
 
 // Runs before auth.
 export async function readChatBody(request: Request, app: boolean): Promise<Response | { body: ReturnType<typeof JSON.parse> }> {
