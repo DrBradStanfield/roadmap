@@ -1,4 +1,7 @@
 import { expect, it, vi } from 'vitest';
+
+vi.mock('../shopify.server', () => ({}));
+
 import { readChatBody } from './chat-web-request.server';
 
 const post = (text: string) => new Request('https://example.test/api/chat', { method: 'POST', body: text });
