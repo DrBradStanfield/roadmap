@@ -60,7 +60,14 @@ class StoppedSaveService : Service() {
         val record = RecordStore(RecordFile(place.folder), null, null, { boot }) { EngineHost.open(assets, it) }
         record.state.first { it is StoreState.Ready || it is StoreState.Closed }
         record.firstRunUnderWay()
-        if (record.open != null && store.locked(0) { ledger.proven.isNotEmpty() }) place.finished.writeText("drawn")
+        val health = checkNotNull(record.open).health
+        if (stop == StoppedSave.BEFORE_FRAME) {
+            place.finished.writeText("opened")
+            die()
+        }
+        record.frameDrawn(health)
+        record.firstRunUnderWay()
+        if (store.locked(0) { ledger.proven.isNotEmpty() }) place.finished.writeText("drawn")
         die()
     }
 
@@ -140,6 +147,7 @@ internal class StoppedSave(context: Context) {
         const val SIGN_IN = 5
         const val OFFLINE = 6
         const val TRIAL = 7
+        const val BEFORE_FRAME = -1
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

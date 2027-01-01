@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -32,14 +33,17 @@ import com.drstanfield.healthroadmap.values.isPressure
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?) {
+fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit = {}) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     fun goTo(line: Int) {
         if (line >= 0) scope.launch { list.animateScrollToItem(line) }
     }
     LazyColumn(
-        Modifier.fillMaxSize().testTag(HEALTH_LIST),
+        Modifier.fillMaxSize().testTag(HEALTH_LIST).drawWithContent {
+            drawContent()
+            drawn(health)
+        },
         state = list,
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
     ) {

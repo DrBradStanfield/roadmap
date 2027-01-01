@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,9 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.pages
@@ -27,6 +30,7 @@ import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.OPEN_HEALTH
 import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
@@ -127,6 +131,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         ScreeningControls(screenings.state, model.words, screenings::send),
         SupplementControls(supplements.state, model.words, supplements),
         MedicineControls(medicines.state, model.words, medicines), model::figure, model::open, kept,
+        drawn = model.store.afterDraw(LocalView.current),
         aboutYou = { health ->
             AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
                 model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
@@ -136,6 +141,11 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send, firstRun::welcomeUnits) } },
     ) { model.send(HealthEvent.Back) }
     AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+}
+
+internal fun RecordStore.afterDraw(view: View): (Health) -> Unit = { health ->
+    // A child can finish drawing before the rest of the window fails.
+    if (awaitingFrame(health)) view.post { frameDrawn(health) }
 }
 
 internal val calendarChanges = setOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)

@@ -128,7 +128,7 @@ class EngineUpdateTest {
             val first = initial.transition(event, 0)
             val (after, chosen) = when (row.event) {
                 "refused" -> first.ledger.transition(Event.Refused(checkNotNull(first.chosen), Event.Foreground), 0)
-                "unreadable" -> first.ledger.transition(Event.Unreadable(checkNotNull(first.chosen)), 0)
+                "unreadable" -> first.ledger.transition(Event.Defer(checkNotNull(first.chosen)), 0)
                 else -> first
             }
             if (event is Event.Confirm && row.running != row.trying) assertEquals(initial, after)
@@ -138,6 +138,23 @@ class EngineUpdateTest {
             assertEquals(row.passed, after.proven)
             assertEquals(trial(row.next), after.trial)
         }
+    }
+
+    @Test fun recordAtLaunch() {
+        val trying = Ledger(staged = setOf(4L, 3L), proven = setOf(3L), trial = Trial.Trying(4))
+        val waiting = trying.copy(trial = Trial.None)
+        val proven = waiting.copy(proven = setOf(4L, 3L))
+        for ((start, event, expected) in listOf(
+            Triple(trying, Event.Defer(4), Decision(waiting)),
+            Triple(trying, Event.Defer(3), Decision(trying)),
+            Triple(waiting, Event.Foreground, Decision(trying, 4)),
+            Triple(waiting, Event.Confirm(4), Decision(waiting)),
+            Triple(trying, Event.Confirm(4), Decision(proven)),
+            Triple(proven, Event.RecordFailed(4, Comparison.Opened), Decision(proven)),
+            Triple(trying, Event.RecordFailed(3, Comparison.Opened), Decision(trying)),
+            Triple(trying, Event.RecordFailed(4, Comparison.Failed), Decision(waiting)),
+            Triple(trying, Event.RecordFailed(4, Comparison.Opened), Decision(waiting.copy(staged = setOf(3L), bad = setOf(4L)), 3)),
+        )) assertEquals(expected, start.transition(event, 0))
     }
 
     @Test fun backgroundRefusalOnlyEndsTheMatchingTrial() {

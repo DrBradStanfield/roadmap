@@ -16,6 +16,7 @@ import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
 import com.drstanfield.healthroadmap.engineupdates.planned
+import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.RecordReader
 import com.drstanfield.healthroadmap.health.Removal
 import com.drstanfield.healthroadmap.health.SharedWords
@@ -319,9 +320,10 @@ class RecordStore internal constructor(
             drawn
         }
         if (cloud != null && attempt { cloud.start(engine) } != true) return send(DID_NOT_LOAD)
-        if (first != null && first.session == cloud?.session && first.choices == choices() && (file.read() as? RecordResult.Record)?.text == first.text) {
+        val disk = file.read()
+        if (first != null && first.session == cloud?.session && first.choices == choices() && (disk as? RecordResult.Record)?.text == first.text) {
             send(attempt { moved(Landed(first)) } ?: DID_NOT_LOAD)
-        } else showWhatIsOnDisk()
+        } else send(attempt { found(disk, open) } ?: DID_NOT_LOAD)
         if (shown.value !is Closed) attempt { cloud?.visible() }
     }
 
@@ -342,23 +344,34 @@ class RecordStore internal constructor(
     /** A native library that will not load throws an Error, not an Exception. */
     private suspend fun openedEngine(id: String): Pair<Running, OpenRecord?>? = try {
         val ports = cloud?.ports ?: EnginePorts()
-        val download = runCatching {
-            val boot = updates() ?: return@runCatching null
-            val disk = file.read()
-            if (disk == RecordResult.DidNotLoad || disk == RecordResult.Damaged) return@runCatching null
-            boot.downloaded(ports) { host ->
-                val client = EngineClient(host, id)
-                val text = (disk as? RecordResult.Record)?.text ?: checkNotNull(newRecord(client))
-                val made = draw(text, choices(), client)
-                check(made is Landed && made.record.health.screen.plan.planned())
-                made.record.takeIf { disk is RecordResult.Record }
-            }
-        }.getOrElse { if (it is CancellationException) throw it else null }
+        val download = runCatching { downloaded(id, ports) }.getOrElse { if (it is CancellationException) throw it else null }
         download ?: (Running(openEngine(ports)) to null)
     } catch (stopped: CancellationException) {
         throw stopped
     } catch (_: Throwable) {
         null
+    }
+
+    private suspend fun downloaded(id: String, ports: EnginePorts): Pair<Running, OpenRecord?>? {
+        val boot = updates() ?: return null
+        val disk = file.read()
+        if (disk == RecordResult.DidNotLoad || disk == RecordResult.Damaged) return null
+        val choices = choices()
+        val now = Instant.now()
+        suspend fun screen(host: EngineHost, text: String): OpenRecord {
+            val made = draw(text, choices, EngineClient(host, id), now)
+            check(made is Landed && made.record.health.screen.plan.planned())
+            return made.record
+        }
+        val bundledOpens: suspend () -> Boolean = {
+            disk is RecordResult.Record && boot.bundledOpens { screen(it, disk.text) }
+        }
+        return boot.downloaded(ports, bundledOpens) { host ->
+            if (disk is RecordResult.Record) screen(host, disk.text) else {
+                screen(host, checkNotNull(newRecord(EngineClient(host, id))))
+                null
+            }
+        }
     }
 
     /** Null when `work` threw. */
@@ -428,13 +441,13 @@ class RecordStore internal constructor(
 
     private fun moved(drawn: Landed): Landed {
         val record = drawn.record
-        val moved = record.health.screen.movedRecord ?: return drawn
+        val moved = record.health.screen.movedRecord?.takeUnless { running.awaitingFrame() } ?: return drawn
         val result = file.replace(moved, over = record.text)
         return if (result is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, record.health, record.choices, record.session), confirmed = result == RecordResult.Saved)
     }
 
-    private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine): StoreEvent {
-        val answer = client.screen(text, Instant.now(), choices)
+    private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine, now: Instant = Instant.now()): StoreEvent {
+        val answer = client.screen(text, now, choices)
         val health = answer.valueOrNull()?.let(::healthOf) ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
@@ -459,8 +472,16 @@ class RecordStore internal constructor(
     private suspend fun phoneUnits(client: EngineClient = engine): String? = client.phoneUnitSystem(Locale.getDefault(), ZoneId.systemDefault().id)
 
     private fun send(event: StoreEvent) {
-        shown.value = transition(shown.value, event)
-        if (shown.value is StoreState.Ready && open?.health?.screen?.plan?.planned() == true) running.drawn()
+        val next = transition(shown.value, event)
+        if (::running.isInitialized && (next is Closed || next == StoreState.NoRecord)) running.defer()
+        shown.value = next
+    }
+
+    internal fun awaitingFrame(health: Health) =
+        open?.health === health && running.awaitingFrame() && health.screen.plan.planned()
+
+    internal fun frameDrawn(health: Health) {
+        if (awaitingFrame(health)) enqueue { running.drawn() }
     }
 
     private companion object {

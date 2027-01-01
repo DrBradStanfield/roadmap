@@ -37,6 +37,10 @@ uses the 252 parity cases recorded in US-83 AC1 and the supplement list that `io
 requires. `HealthLines` reads that list and `SupplementListTest` exercises it. Rerun those tests and
 `EngineAssetsTest` with the bundled engine before relying on the level.
 
+Once an engine on trial opens the record, it runs the same code as a proven engine, so it may save.
+The trial lasts until Compose draws the first frame of My health with that engine’s screen.
+At the welcome there is no record, so the download stays a candidate for another launch.
+
 Tink 1.7.0 (Apache 2.0, 1.73 MiB jar, already in the Gradle build tools) supplies Ed25519 on
 API 28 through 32 as well as later versions. OkHttp 4.12.0 (Apache 2.0, about 772 KiB jar)
 gives the release client its own cookie and redirect settings and a whole-call timeout.

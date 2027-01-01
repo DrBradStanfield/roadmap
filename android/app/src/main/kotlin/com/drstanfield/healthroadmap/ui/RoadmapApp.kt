@@ -72,6 +72,7 @@ fun RoadmapApp(
     aboutYou: @Composable (Health) -> Unit = {},
     dismiss: ((AlcoholWords) -> Unit)? = {},
     cover: (@Composable () -> Unit)? = null,
+    drawn: (Health) -> Unit = {},
     back: () -> Unit,
 ) {
     val figures = remember(figure) { Figures(values.words.figureWords, figure) }
@@ -89,7 +90,7 @@ fun RoadmapApp(
                     }
                 }
                 cover != null && !state.deleting -> cover()
-                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, back) }
+                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, drawn, back) }
                 else -> Waiting()
             }
         }
@@ -98,7 +99,7 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -107,7 +108,7 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     val below = state.pages.belowSheet
     val sheet = state.pages.drop(below.size)
     val shown = @Composable { page: Page?, close: () -> Unit ->
-        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, close) }
+        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, screenings, supplements, medicines, open, aboutYou, dismiss, drawn, close) }
     }
     BackHandler(state.pages.isNotEmpty(), leave)
     Over(values.over ?: supplements.open ?: medicines.state as? Medicines.Open) { over ->
@@ -148,8 +149,8 @@ private fun <T : Any> Over(over: T?, content: @Composable (T?) -> Unit) = Animat
 ) { content(it) }
 
 @Composable
-private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss)
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, screenings: ScreeningControls, supplements: SupplementControls, medicines: MedicineControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: ((AlcoholWords) -> Unit)?, drawn: (Health) -> Unit, leave: () -> Unit) = when (page) {
+    null -> HealthList(state.health, tints, values, supplements, medicines, open, dismiss, drawn)
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
         if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }

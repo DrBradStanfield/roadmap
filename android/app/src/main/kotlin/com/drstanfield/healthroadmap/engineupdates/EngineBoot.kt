@@ -11,7 +11,24 @@ import kotlinx.serialization.json.Json
 
 internal fun ScreenPlan.planned() = if (error != null) planError == true else sections != null && tiles != null
 
-internal class Running(val host: EngineHost, val drawn: () -> Unit = {})
+internal class Running(
+    val host: EngineHost,
+    initial: Trial = Trial.None,
+    private val finish: (Event) -> Trial = { Trial.None },
+) {
+    @Volatile private var trial = initial
+
+    fun awaitingFrame() = trial is Trial.Trying
+
+    fun drawn() = end { Event.Confirm(it) }
+
+    fun defer() = end { Event.Defer(it) }
+
+    private fun end(event: (Long) -> Event) {
+        val current = trial as? Trial.Trying ?: return
+        runCatching { trial = finish(event(current.version)) }
+    }
+}
 
 internal class EngineBoot(
     private val context: Context,
@@ -23,18 +40,56 @@ internal class EngineBoot(
 ) {
     private val verifier = Verifier(bundled, pins)
 
-    suspend fun <T> downloaded(ports: EnginePorts, open: suspend (EngineHost) -> T): Pair<Running, T>? {
+    suspend fun <T> downloaded(
+        ports: EnginePorts,
+        bundledOpens: suspend () -> Boolean = { false },
+        open: suspend (EngineHost) -> T,
+    ): Pair<Running, T>? {
         var event: Event = launch
         while (true) {
             val candidate = store.locked(bundled.version) { choose(event) } ?: return null
-            try {
-                return load(candidate, ports, open)
+            val live = try {
+                load(candidate, ports)
             } catch (stopped: CancellationException) {
                 throw stopped
+            } catch (_: IOException) {
+                event = Event.Defer(candidate.version)
+                continue
             } catch (_: Throwable) {
                 event = Event.Refused(candidate.version, launch)
+                continue
+            }
+            try {
+                val first = open(live)
+                step()
+                return running(live, candidate) to first
+            } catch (stopped: CancellationException) {
+                live.discard()
+                throw stopped
+            } catch (failure: Throwable) {
+                live.discard()
+                event = if (failure is IOException || candidate.trial == Trial.None) Event.Defer(candidate.version)
+                else Event.RecordFailed(candidate.version, comparison(bundledOpens))
             }
         }
+    }
+
+    suspend fun bundledOpens(screen: suspend (EngineHost) -> Unit): Boolean {
+        val host = EngineHost.open(context.assets)
+        try {
+            screen(host)
+            return true
+        } finally {
+            host.discard()
+        }
+    }
+
+    private suspend fun comparison(check: suspend () -> Boolean) = try {
+        if (check()) Comparison.Opened else Comparison.Failed
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (_: Throwable) {
+        Comparison.Failed
     }
 
     private class Candidate(val version: Long, val source: String, val trial: Trial)
@@ -45,11 +100,12 @@ internal class EngineBoot(
             step()
             try {
                 val source = source(version, verifier)
-                return Candidate(version, source, ledger.trial)
+                val trial = if (launch == Event.Foreground) ledger.trial else Trial.None
+                return Candidate(version, source, trial)
             } catch (failure: Exception) {
                 val event = when (failure) {
                     is CharacterCodingException, is IllegalArgumentException -> Event.Refused(version, launch)
-                    is IOException -> Event.Unreadable(version)
+                    is IOException -> Event.Defer(version)
                     else -> throw failure
                 }
                 version = decide(event) ?: return null
@@ -57,7 +113,7 @@ internal class EngineBoot(
         }
     }
 
-    private suspend fun <T> load(candidate: Candidate, ports: EnginePorts, open: suspend (EngineHost) -> T): Pair<Running, T> {
+    private suspend fun load(candidate: Candidate, ports: EnginePorts): EngineHost {
         val prelude = context.asset("engine-host.js")
         step()
         val isolated = EngineHost.open(prelude, candidate.source, EnginePorts(phone = MemoryPhone()))
@@ -73,28 +129,20 @@ internal class EngineBoot(
         try {
             live.verifyContract(candidate.version, bundled.schemaVersion)
             step()
-            val first = open(live)
-            step()
-            return running(live, candidate.version, candidate.trial) to first
+            return live
         } catch (failed: Throwable) {
             live.discard()
             throw failed
         }
     }
 
-    private fun running(host: EngineHost, version: Long, initial: Trial): Running {
-        var trial = initial
-        return Running(host) {
-            if (trial == Trial.Trying(version)) {
-                runCatching {
-                    step()
-                    trial = store.locked(bundled.version) {
-                        decide(Event.Confirm(version))
-                        ledger.trial
-                    }
-                    step()
-                }
-            }
+    private fun running(host: EngineHost, candidate: Candidate) = Running(host, candidate.trial) { event ->
+        step()
+        val trial = store.locked(bundled.version) {
+            decide(event)
+            ledger.trial
         }
+        step()
+        if (trial == candidate.trial) trial else Trial.None
     }
 }

@@ -26,13 +26,16 @@ internal sealed interface Trial {
     @Serializable data class Trying(val version: Long) : Trial
 }
 
+internal enum class Comparison { Opened, Failed }
+
 internal sealed interface Event {
     sealed interface Launch : Event
     data object Foreground : Launch
     data object Background : Launch
     data class Confirm(val version: Long) : Event
     data class Refused(val version: Long, val launch: Launch) : Event
-    data class Unreadable(val version: Long) : Event
+    data class RecordFailed(val version: Long, val bundled: Comparison) : Event
+    data class Defer(val version: Long) : Event
     data class Checked(val at: Long) : Event
     data class Stage(val manifest: EngineManifest, val at: Long) : Event
 }
@@ -51,7 +54,10 @@ internal data class Ledger(
         Event.Background -> launch(bundled, bad, Event.Background)
         is Event.Confirm -> Decision(confirm(event.version))
         is Event.Refused -> endTrial(event.version).launch(bundled, bad + event.version, event.launch)
-        is Event.Unreadable -> Decision(endTrial(event.version))
+        is Event.RecordFailed -> if (event.bundled == Comparison.Opened && trial == Trial.Trying(event.version) && event.version !in proven) {
+            transition(Event.Refused(event.version, Event.Foreground), bundled)
+        } else Decision(endTrial(event.version))
+        is Event.Defer -> Decision(endTrial(event.version))
         is Event.Checked -> Decision(copy(check = Check.Checked(event.at)))
         is Event.Stage -> with(event.manifest) {
             require(marks.mayStage(version, bundled))
