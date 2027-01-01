@@ -14,7 +14,6 @@
     "app/routes/api.chat-guards.test.ts": 3,
     "app/routes/api.chat-inflight.test.ts": 3,
     "app/routes/api.chat.prompt-missing.test.ts": 3,
-    "app/routes/app._index.owner-gate.test.ts": 2,
     "packages/health-core/src/merge-ties.test.ts": 2,
     "scripts/test-all-locked.test.ts": 2,
     "tools/test-chatbot-matching.test.ts": 2,

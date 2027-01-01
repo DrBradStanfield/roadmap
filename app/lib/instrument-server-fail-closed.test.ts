@@ -176,7 +176,7 @@ describe('US-09 AC7i: a server scrub hook that throws sends nothing', () => {
     // The very object each hook returned is what went out.
     for (const payload of sent) expect(mode.outputs).toContain(payload);
     // The message is scrubbed (stack frames keep their source lines, which quote this file).
-    const [, event] = content().find((item): item is ErrorItem => item[0].type === 'event')!;
+    const [, event] = content().find((item): item is ErrorItem => item[0].type === 'event' && item[1].exception?.values !== undefined)!;
     expect(event.exception.values[0].value).not.toContain('3.2');
     expect(errorLog).not.toHaveBeenCalled();
   });
