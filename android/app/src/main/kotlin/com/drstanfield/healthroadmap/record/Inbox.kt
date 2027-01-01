@@ -150,7 +150,7 @@ internal class Inbox(
 
     private suspend fun send(kind: String, order: Long) {
         val start = cloud.countedScope() ?: return
-        if (order != shownAt || (!settle() && kind != "off")) return
+        if (order != shownAt || (kind != "off" && !settle())) return
         if (start != cloud.countedScope() || order != shownAt) return
         if (kind == "off") return stop(start, order)
         if (file.owesOff()) {

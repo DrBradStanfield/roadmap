@@ -465,7 +465,11 @@ class DropboxStoreTest {
         inbox.run("enable").join()
         assertEquals(1, reads)
         assertFalse(phone.consent.labsAgreed())
-        phone.consent.agreeLabs()
+        // Agreeing to an upload never cancels an off the Inbox still owes.
+        phone.box.file.inbox.oweOff()
+        val store = phone.store
+        assertTrue(store.uploadConsent(store.opened().seen, store.eraser.generation.value) { phone.consent.agreeLabs() })
+        assertTrue(phone.box.file.inbox.owesOff())
         assertTrue(phone.store.withdrawUpload {
             assertTrue(phone.box.file.inbox.owesOff())
             assertFalse(inbox.claim(Any()))
