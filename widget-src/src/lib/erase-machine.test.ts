@@ -10,7 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createEraseStore, refusal, type EraseDoors } from './erase-machine';
 import {
   initialEraseState, transition, unreachable,
-  type EraseEffect, type EraseEvent, type EraseState, type FirstRead,
+  type EraseEffect, type EraseEvent, type EraseState, type FirstRead, type Reach,
 } from '@roadmap/health-core/erase-machine';
 import { epochOf } from '@roadmap/health-core/erase-identity';
 
@@ -25,9 +25,9 @@ const O = id(3, '2026-11-01T10:00:12.000Z'); // this tab's own erase, ending abo
 
 const set = (...ids: string[]) => new Set(ids);
 /** `read`: the page's first read, 'shown' unless given (ledger H37). `reads`: the last read id minted, 0 unless given.
- *  `reach`: the heard erase's latest read id, `reads` unless given, or 'failed' (H39). */
-type Extra = { heard?: string; reach?: number | 'failed'; reads?: number; said?: Set<string>; counted?: Set<string>; pending?: string; shownBy?: EraseState['shownBy']; refused?: string; read?: FirstRead };
-const reachOf = (x: Extra) => (x.reach === 'failed' ? { kind: 'failed' as const } : { kind: 'reading' as const, read: x.reach ?? x.reads ?? 0 });
+ *  `reach`: the heard erase's read state, 'reading' unless given. */
+type Extra = { heard?: string; reach?: Reach['kind']; reads?: number; said?: Set<string>; counted?: Set<string>; pending?: string; shownBy?: EraseState['shownBy']; refused?: string; read?: FirstRead };
+const reachOf = (x: Extra): Reach => (x.reach === 'failed' ? { kind: 'failed' } : { kind: x.reach ?? 'reading', read: x.reads ?? 0 });
 const common = (shown: string, x: Extra) =>
   ({ read: x.read ?? 'shown', shown, shownBy: x.shownBy ?? 'own', heard: x.heard === undefined ? null : { identity: x.heard, reach: reachOf(x) }, reads: x.reads ?? 0, said: x.said ?? set(), counted: x.counted ?? set(), pending: x.pending ?? null });
 /** Idle, the first read not yet shown: the old `loading` phase (ledger H37). */
@@ -172,20 +172,41 @@ const rows: Array<[string, string, EraseState, EraseEvent, EraseState | 'same', 
   ['H39', 'idle, nothing heard: a read fails: nothing', idle(W), failed(1), 'same', []],
   ['H39', 'erasing: the heard erase\'s latest read, begun before, fails: failed (own-end or own-failed reads it again or drops it)', erasing(W, X, { reads: 1 }), failed(1), erasing(W, X, { reach: 'failed', reads: 1 }), []],
   ['H39', 'loading: the heard erase\'s latest read fails: failed (loaded reads it again)', loading(W, X, { reads: 1 }), failed(1), loading(W, X, { reach: 'failed', reads: 1 }), []],
-  // Every step that asks for a read while failed mints the next id and is reading again.
-  ['H39 Q4', 'idle, failed: refused under an erase already said: reading read 2, no alert', idle(W, { heard: X, reach: 'failed', reads: 1, said: set(W) }), { type: 'refused', askedUnder: W }, idle(W, { heard: X, reads: 2, said: set(W) }), [READ(2)]],
-  ['H39 Q3', 'idle, failed: refused, news: reading read 2, alerted first', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'refused', askedUnder: W }, idle(W, { heard: X, reads: 2, said: set(W) }), [ALERT, READ(2)]],
-  ['H39', 'idle, failed: the same erase arrives again: reading read 2', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'arrived', identity: X }, idle(W, { heard: X, reads: 2 }), [READ(2)]],
-  ['H39', 'idle, failed: a newer erase arrives: heard, reading read 2', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'arrived', identity: Z }, idle(W, { heard: Z, reads: 2 }), [READ(2)]],
-  ['H39', 'loading, failed: loaded: reading read 2', loading(W, X, { reach: 'failed', reads: 1 }), LOADED, idle(W, { heard: X, reads: 2 }), [READ(2)]],
-  ['H39', 'erasing, failed: own-failed: reading read 2, the failure said', erasing(W, X, { reach: 'failed', reads: 1 }), FAILED, idle(W, { heard: X, reads: 2 }), [READ(2), SAY_FAILED]],
+  // Every step that asks for a read while failed mints the next id and retries.
+  ['H39 Q4', 'idle, failed: refused under an erase already said: retrying read 2, no alert', idle(W, { heard: X, reach: 'failed', reads: 1, said: set(W) }), { type: 'refused', askedUnder: W }, idle(W, { heard: X, reach: 'retrying', reads: 2, said: set(W) }), [READ(2)]],
+  ['H39 Q3', 'idle, failed: refused, news: retrying read 2, alerted first', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'refused', askedUnder: W }, idle(W, { heard: X, reach: 'retrying', reads: 2, said: set(W) }), [ALERT, READ(2)]],
+  ['H39', 'idle, failed: the same erase arrives again: retrying read 2', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'arrived', identity: X }, idle(W, { heard: X, reach: 'retrying', reads: 2 }), [READ(2)]],
+  ['H39', 'idle, failed: a newer erase arrives: heard, retrying read 2', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'arrived', identity: Z }, idle(W, { heard: Z, reach: 'retrying', reads: 2 }), [READ(2)]],
+  ['H39', 'loading, failed: loaded: retrying read 2', loading(W, X, { reach: 'failed', reads: 1 }), LOADED, idle(W, { heard: X, reach: 'retrying', reads: 2 }), [READ(2)]],
+  ['H39', 'erasing, failed: own-failed: retrying read 2, the failure said', erasing(W, X, { reach: 'failed', reads: 1 }), FAILED, idle(W, { heard: X, reach: 'retrying', reads: 2 }), [READ(2), SAY_FAILED]],
   ['H39', 'erasing, failed, heard above the end: own-end keeps it, reading read 2', erasing(W, O, { reach: 'failed', reads: 1 }), end(Z), idle(Z, { heard: O, reads: 2, said: set(W) }), [FORGET, CLEAR, READ(2), SAY]],
-  ['H39', 'erasing, failed: another erase arrives: heard, reading the last id minted (its first read comes at the end)', erasing(W, X, { reach: 'failed', reads: 1 }), { type: 'arrived', identity: Z }, erasing(W, Z, { reads: 1 }), []],
+  ['H39', 'erasing, failed: another erase arrives: still hidden until the end', erasing(W, X, { reach: 'failed', reads: 1 }), { type: 'arrived', identity: Z }, erasing(W, Z, { reach: 'failed', reads: 1 }), []],
+  ['US-16 AC7', 'a late failure leaves the retry in flight', idle(W, { heard: X, reach: 'retrying', reads: 2 }), failed(1), 'same', []],
+  ['US-16 AC7', 'the retry fails', idle(W, { heard: X, reach: 'retrying', reads: 2 }), failed(2), idle(W, { heard: X, reach: 'failed', reads: 2 }), []],
+  ['US-16 AC7', 'own-end forgets the hidden record during a retry', erasing(W, X, { reach: 'retrying', reads: 2 }), end(Z), idle(Z, { reads: 2, said: set(W) }), [FORGET, CLEAR, SAY]],
   // F4: a settled read clears heard, failed or not; loading keeps it for loaded.
   ['H39 F4', 'idle, a same-epoch erase heard and failed: a read of the shown erase lands: heard cleared, nothing else', idle(X, { heard: E, reach: 'failed', reads: 1 }), { type: 'read', identity: X }, idle(X, { reads: 1 }), []],
   ['H39 F4', 'idle, heard and failed: a read at another identity of its epoch lands: shown, heard cleared', idle(W, { heard: X, reach: 'failed', reads: 1 }), { type: 'read', identity: E }, idle(E, { pending: E, shownBy: 'remote', reads: 1 }), [CLEAR]],
   ['H39 F4', 'loading, heard and failed: the first read lands: heard kept, as today', loading(W, X, { reach: 'failed', reads: 1 }), { type: 'read', identity: E }, loading(E, X, { reach: 'failed', reads: 1, pending: E, shownBy: 'remote' }), [CLEAR]],
 ];
+
+it('US-16 AC7: the record stays hidden through retries until a read lands', () => {
+  const steps: [EraseEvent, boolean][] = [
+    [LOADED, false],
+    [{ type: 'arrived', identity: E }, false],
+    [failed(1), true],
+    [{ type: 'arrived', identity: E }, true],
+    [{ type: 'refused', askedUnder: W }, true],
+    [{ type: 'own-start' }, true],
+    [FAILED, true],
+    [{ type: 'read', identity: E }, false],
+  ];
+  let state = initialEraseState(W);
+  for (const [event, hidden] of steps) {
+    state = transition(state, event).state;
+    expect(unreachable(state), event.type).toBe(hidden);
+  }
+});
 
 describe('erase machine: unreachable (H39, US-16 AC2g)', () => {
   it.each<[string, EraseState, boolean]>([
@@ -377,7 +398,7 @@ describe('erase machine: a refused save while an erase is heard cannot loop by i
     expect(refusal(store, X)).toEqual({ news: true, reads: true });
     expect(refusal(store, X)).toEqual({ news: false, reads: true });
     expect(d.calls).toEqual(['read 1', 'alert-refused', 'read 2', 'read 3']); // the arrival's, then one per refusal; the first said (2b-3); the door gets the id
-    expect(store.getSnapshot()).toEqual(idle(X, { heard: Z, said: set(X), reads: 3 }));
+    expect(store.getSnapshot()).toEqual(idle(X, { heard: Z, reach: 'retrying', said: set(X), reads: 3 }));
   });
   it('then the read that shows the heard erase ends it: a later refusal reads nothing', () => {
     const result = run(idle(X, { heard: Z, said: set(X) }), [{ type: 'read', identity: Z }, { type: 'refused', askedUnder: X }]);

@@ -30,15 +30,15 @@ const isSpace = (char: string) => char === '\t' || /\p{Zs}/u.test(char);
 function trimSpaces(text: string): string {
   let start = 0;
   let end = text.length;
-  while (start < end && isSpace(text[start])) start++;
-  while (end > start && isSpace(text[end - 1])) end--;
+  while (start < end && isSpace(text.charAt(start))) start++;
+  while (end > start && isSpace(text.charAt(end - 1))) end--;
   return text.slice(start, end);
 }
 
 const LINE_END = /[\n\r\u2028\u2029]/;
 function textAfter(line: string, length: number): string | null {
   let end = length;
-  while (end < line.length && /\s/.test(line[end])) end++;
+  while (end < line.length && /\s/.test(line.charAt(end))) end++;
   if (end === line.length) end -= 1;
   if (end <= length) return null;
   const text = line.slice(end);
@@ -96,7 +96,7 @@ export function documentBlocks(markdown: string, title: string | null, rules: Bl
       continue;
     }
     const heading = headingOf(line);
-    const bullet = '-*+'.includes(line[0]) ? (rules.trimLines ? textAfter(line, 1) : /^.\s+([\s\S]*)$/.exec(line)?.[1] ?? null) : null;
+    const bullet = '-*+'.includes(line.charAt(0)) ? (rules.trimLines ? textAfter(line, 1) : /^.\s+([\s\S]*)$/.exec(line)?.[1] ?? null) : null;
     const numbered = numberedOf(line);
     if (heading) {
       open = start({ kind: 'heading', ...heading });

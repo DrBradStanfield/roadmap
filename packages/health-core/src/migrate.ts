@@ -90,7 +90,7 @@ function recoveredClock(raw: Record<string, unknown>): string {
     ['medications', 'updatedAt'], ['medicationHistory', 'updatedAt'],
     ['supplements', 'updatedAt'], ['supplementHistory', 'updatedAt'], ['reminderPreferences', 'updatedAt'],
     ['screeningHistory', 'createdAt'], ['medicationRecords', 'createdAt'], ['medicationDecisions', 'createdAt'],
-  ]) {
+  ] satisfies [string, string][]) {
     for (const row of asArray(raw[key])) {
       if (isObject(row)) stamps.push(row[clock]);
     }

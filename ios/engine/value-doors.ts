@@ -92,6 +92,7 @@ export function bloodTestSearchJson(ask: string): string {
 
 export function phoneHoldsJson(phoneJson: string, shownJson: string, nowIso: string, deviceId: string): string {
   checkArgs('phoneHoldsJson', arguments);
-  const [phone, shown] = [phoneJson, shownJson].map((record) => readRecord(record, nowIso, deviceId));
+  const phone = readRecord(phoneJson, nowIso, deviceId);
+  const shown = readRecord(shownJson, nowIso, deviceId);
   return JSON.stringify(copyHolds(phone, shown, { now: nowIso, deviceId }));
 }

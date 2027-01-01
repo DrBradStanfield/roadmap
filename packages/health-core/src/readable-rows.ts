@@ -71,7 +71,7 @@ const PROFILE: Record<string, (v: unknown) => boolean> = {
   reportEmailCaptured: opt((v) => typeof v === 'boolean'),
   alcohol: oneOf(ALCOHOL_ANSWERS),
 };
-const PROFILE_FIELDS = Object.keys(PROFILE);
+const PROFILE_FIELDS = Object.entries(PROFILE);
 
 export function isReadableRow(key: RowArray, row: unknown): boolean {
   return isObject(row) && ROWS[key](row as Row);
@@ -142,7 +142,7 @@ export function readableView(file: RoadmapFile): ReadableView {
   if (seen && seen.profile === file.profile && seen.lengths.every((n, i) => n === lengths[i])) return seen.view;
 
   const profile = file.profile as unknown as Row;
-  const badFields = PROFILE_FIELDS.filter((field) => !PROFILE[field](profile[field]));
+  const badFields = PROFILE_FIELDS.filter(([field, valid]) => !valid(profile[field])).map(([field]) => field);
   const badArrays = ROW_ARRAYS.filter((key) => !(file[key] as unknown as Row[]).every((row) => ROWS[key](row)));
   const repaired = (['measurements', 'labValues'] as const).filter((key) => {
     const rows = file[key] as unknown as ChainRow[];

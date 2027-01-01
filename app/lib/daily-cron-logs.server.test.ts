@@ -27,7 +27,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 // Answers the trending run's three Shopify calls: one article's sessions, so 1 entry.
 const okAdmin = {
-  graphql: async (query: string, opts?: { variables?: any }) => {
+  graphql: async (query: string, opts?: { variables?: { metafields?: Array<{ value: string }> } }) => {
     let body: unknown;
     if (query.includes('shopifyqlQuery')) {
       body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {

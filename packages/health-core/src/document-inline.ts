@@ -29,8 +29,11 @@ export function inlineRuns(text: string, style: Omit<InlineRun, 'text'> = {}): I
     else if (link) runs.push(...inlineRuns(link, style));
     else if (strike) runs.push(...inlineRuns(strike, { ...style, strike: true }));
     else {
-      const marks = (low ?? star).length;
-      runs.push(...inlineRuns(lowWords ?? starWords, { ...style, ...(marks > 1 && { bold: true }), ...(marks !== 2 && { italic: true }) }));
+      const marker = low ?? star;
+      const words = lowWords ?? starWords;
+      if (!marker || !words) throw new Error('Emphasis needs a marker and text');
+      const marks = marker.length;
+      runs.push(...inlineRuns(words, { ...style, ...(marks > 1 && { bold: true }), ...(marks !== 2 && { italic: true }) }));
     }
   }
   plain(text.slice(at));

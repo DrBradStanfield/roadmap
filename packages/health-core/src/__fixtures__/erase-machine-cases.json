@@ -2191,7 +2191,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -2218,7 +2218,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -2245,7 +2245,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -2272,7 +2272,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -2371,7 +2371,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -2403,7 +2403,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -3068,7 +3068,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -3095,7 +3095,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -3122,7 +3122,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -3149,7 +3149,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -3248,7 +3248,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -3280,7 +3280,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 2
           }
         },
@@ -6767,7 +6767,7 @@
         "heard": {
           "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
           "reach": {
-            "kind": "reading",
+            "kind": "retrying",
             "read": 3
           }
         },

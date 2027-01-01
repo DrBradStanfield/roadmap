@@ -87,7 +87,10 @@ export type ValidatedHealthInputs = z.infer<typeof healthInputSchema>;
 // Never catch that error as a validation failure. It would expose untrusted keys to the model.
 function isInputFieldValid(key: string, value: unknown, schema = healthInputSchema): boolean {
   const shape = schema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
-  return !Object.prototype.hasOwnProperty.call(shape, key) || shape[key].safeParse(value).success;
+  if (!Object.prototype.hasOwnProperty.call(shape, key)) return true;
+  const field = shape[key];
+  if (!field) throw new Error('Input field needs a schema');
+  return field.safeParse(value).success;
 }
 
 // Unknown fields pass without validation.
