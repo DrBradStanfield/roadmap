@@ -234,6 +234,10 @@ class EngineUpdateTest {
         val pull = Update.Pulling(30000)
         val pending = Update.Pending
         val requested = Update.Requested(30000)
+        val cover = Update.Restarting(pending)
+        assertSame(cover, pending.transition(Update.Action.Freeze, 0, cover))
+        assertSame(pending, cover.uncovered)
+        assertSame(pending, pending.uncovered)
         val frozen = Update.Frozen
         val retired = Update.Retired
         val rows = mapOf(
@@ -242,6 +246,7 @@ class EngineUpdateTest {
             pull to listOf(pull, pull, requested, pull, pull, idle),
             requested to listOf(check, pull, requested, frozen, requested, idle),
             pending to listOf(check, pull, pending, frozen, pending, idle),
+            cover to listOf(cover, cover, cover, cover, cover, idle),
             frozen to listOf(frozen, frozen, frozen, frozen, retired, idle),
             retired to listOf(retired, retired, retired, retired, retired, idle),
         )
@@ -316,6 +321,31 @@ class EngineUpdateTest {
                 free.copy(pending = true), free.copy(chatErase = true), free.copy(linked = true),
             )) assertFalse(allowed(busy))
         }
+    }
+
+    @Test fun swapDecision() {
+        val session = CloudStep.Connection("", "dropbox", 0, 1L, false, 0, emptyList())
+        val linked = SwapFacts(connection = session, linked = true, counted = true, status = "synced")
+        val rows = listOf(
+            SwapFacts() to Swap.InPlace,
+            linked to Swap.Restart,
+            linked.copy(linked = false) to Swap.Wait,
+            linked.copy(connection = session.copy(session = null)) to Swap.Wait,
+            linked.copy(connection = session.copy(firstConnect = true)) to Swap.Wait,
+            linked.copy(status = "problem") to Swap.Wait,
+            linked.copy(counted = false) to Swap.Wait,
+            linked.copy(firstConnect = true) to Swap.Wait,
+            linked.copy(attempt = true) to Swap.Wait,
+            linked.copy(exported = true) to Swap.Wait,
+            SwapFacts(exported = true) to Swap.InPlace,
+            linked.copy(pending = true) to Swap.Wait,
+            linked.copy(checking = true) to Swap.Wait,
+            linked.copy(chatErase = true) to Swap.Wait,
+            linked.copy(inbox = true) to Swap.Wait,
+            linked.copy(erase = Erase.Erasing) to Swap.Wait,
+            linked.copy(signIns = listOf(SignInState.Away)) to Swap.Wait,
+        )
+        for ((work, expected) in rows) assertEquals(expected, work.decision())
     }
 
     @Test fun quietList() {
