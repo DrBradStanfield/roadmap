@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.dropbox
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,7 @@ class SignInReturnActivity : Activity() {
         intent = Intent()
         val app = application
         CoroutineScope(Dispatchers.Main).launch {
-            if (dropbox(app).signIn.returned(address)) {
+            if (BuildConfig.DROPBOX_SYNC && dropbox(app).signIn.returned(address)) {
                 app.startActivity(
                     Intent(app, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),

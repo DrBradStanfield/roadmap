@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import com.drstanfield.healthroadmap.BuildConfig
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.dropbox
 import com.drstanfield.healthroadmap.engine.instrumentation
@@ -85,6 +86,11 @@ class SignInReturnTest {
     fun theAttemptsOwnReturnOpensTheAppAndLeavesNoAddressBehind() = runBlocking {
         val own = back(signIn.begin()!!, "error=access_denied")
         arrive(own)
+        if (!BuildConfig.DROPBOX_SYNC) {
+            assertEquals(SignInState.Away, signIn.state.value)
+            assertTrue(steps.none { it == "MainActivity opened" })
+            return@runBlocking
+        }
         await("MainActivity opened")
         assertEquals(SignInState.Failed(SignInFailure.DECLINED), signIn.state.value)
         for (intent in held) assertNull(intent.data)

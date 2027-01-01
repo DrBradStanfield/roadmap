@@ -43,7 +43,11 @@ fun DocumentPage(document: ShelfDocument, words: QuestionWords.Document) = Reade
         Quiet(document.dated(words))
         document.sourceFileName?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
-    val blocks = remember(document) { document.shown }
+    DocumentBody(remember(document) { document.shown })
+}
+
+@Composable
+internal fun DocumentBody(blocks: List<ShelfBlock>) {
     if (blocks.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { blocks.forEach { Block(it) } } }
 }
 

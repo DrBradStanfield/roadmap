@@ -42,7 +42,7 @@ export function metricRows<T>(coreRow: (metric: string) => T, waist: T, pressure
   const withKidney = (metric: string) => metric === 'creatinine' ? [coreRow(metric), ...egfr] : [coreRow(metric)];
   return {
     weight: [waist, ...(weightAskedWithHeight ? [] : [coreRow('weight')]), coreRow('hba1c')],
-    bloodPressure: [pressure, ...withKidney('creatinine')],
+    bloodPressure: [pressure, ...withKidney('creatinine')] satisfies [T, ...T[]],
     bloodTests: blood.flatMap(withKidney),
   };
 }

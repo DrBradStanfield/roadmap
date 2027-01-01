@@ -73,7 +73,7 @@ function memory(file: RoadmapFile, now: string) {
       if (!held) return false;
       const { group, v: anchor } = held;
       const prior = latest(group.filter((v) => v.displayName && succeeds(anchor, v)));
-      const context = !anchor.displayName && anchor.providerStatus === 'entered-in-error' && prior.length === 1 ? prior[0] : anchor;
+      const context = !anchor.displayName && anchor.providerStatus === 'entered-in-error' && prior.length === 1 && prior[0] ? prior[0] : anchor;
       if (!matches(context).some((t) => material(t) === signature) ||
         current({ ...anchor, status: 'active' }, decision.createdAt) !== taking) return false;
       const equivalent = (v: Row) => matches(v).some((t) => material(t) === signature);
@@ -122,11 +122,11 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       const { key, drugs, dose } = target;
       const held = answers.find((m) => m.key === key);
       const answer = file.medications.find((m) => m.medicationKey === key);
-      const matches = held?.drug && drugs.length === 1 && drugs[0] === held.drug;
+      const match = held?.drug && drugs.length === 1 && drugs[0] === held.drug ? held : undefined;
       if (taking) {
         // Skip only when no dose is saved; a saved dose that reads as none still gets the record's dose.
-        if (matches && (dose == null || answer?.doseValue == null || (dose === held.dose && answer.doseUnit === 'mg'))) continue;
-      } else if (takingClasses.has(key) || !matches || blockers.has(drugs[0]) ||
+        if (match && (dose == null || answer?.doseValue == null || (dose === match.dose && answer.doseUnit === 'mg'))) continue;
+      } else if (takingClasses.has(key) || !match?.drug || blockers.has(match.drug) ||
         !answer || !stopAppliesToAnswer(row, answer.updatedAt, now)) continue;
       if (remembered(row, target, taking)) continue;
       if (taking) takingClasses.add(key);

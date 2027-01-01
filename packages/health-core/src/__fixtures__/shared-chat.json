@@ -1,4 +1,27 @@
 {
+  "uploadConsent": {
+    "label": "Upload labs",
+    "close": "Close",
+    "menu": "Menu",
+    "withdraw": "Stop sharing",
+    "withdrawFailed": "The upload stopped, but this phone couldn’t save your choice. Please try Stop sharing again.",
+    "sources": "Where are your medical records?",
+    "files": "Files",
+    "photos": "Photos",
+    "scan": "Scan",
+    "failure": "Something went wrong, so this report was not read. Please try again.",
+    "unsupportedReview": "This app can’t show every row in this review, so you can’t save it.",
+    "again": "Choose another file",
+    "title": "Before you upload",
+    "paragraphs": [
+      "When you upload a lab report, or put one in your Inbox folder, the app sends the report's text, or a picture of each page that has no text, to read the values on it.",
+      "They go through Dr Brad's server to **Anthropic**, the company that makes the Claude AI, which reads the values. Dr Brad's server keeps none of it.",
+      "Anthropic handles it under its terms for business customers: it does not train its AI on it, and it may keep it for a limited time for safety checks.",
+      "The values you confirm are saved in your record. If your record syncs with Dropbox or Google Drive, a report you pick from Files is also saved there.",
+      "You can stop sharing at any time from this screen's menu."
+    ],
+    "agree": "Agree and continue"
+  },
   "bodyBytes": 2097152,
   "contextBytes": 524288,
   "historyMessages": 20,

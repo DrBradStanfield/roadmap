@@ -1,13 +1,18 @@
 package com.drstanfield.healthroadmap.record
 
+import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.DropboxTokens
 import com.drstanfield.healthroadmap.cloud.SavedTokens
 import com.drstanfield.healthroadmap.cloud.SealedFiles
+import com.drstanfield.healthroadmap.bridge.EngineDoor
+import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.TokenAnswer
 import com.drstanfield.healthroadmap.engine.instrumentation
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +39,24 @@ class StoppedPortTest {
         assertEquals("what had landed went back", landed.sorted(), landed)
         assertTrue("$landed", landed.last() && landed.count { !it } > 15)
         return landed
+    }
+
+    @Test
+    fun aStoppedDisconnectKeepsTheLinkOrTheCheckedCopy() {
+        stopAtEveryStep(StoppedSave.DISCONNECT) { at, file ->
+            val port = CloudFiles(file)
+            file.cleanUp()
+            port.clearLeftovers()
+            if (port.link() == Link.None) {
+                assertEquals(at, StoppedSave.record("new", large = false), port.read())
+                assertEquals(at, Kept.YES, port.connect("dropbox", "another", true) { true })
+                true
+            } else {
+                assertEquals(at, "made-up", (port.link() as Link.Connected).account)
+                assertTrue(at, file.read(SyncFile.TOKENS) is RecordResult.Record)
+                false
+            }
+        }
     }
 
     @Test
@@ -66,6 +89,50 @@ class StoppedPortTest {
             if (!connected) assertEquals(at, emptyList<String>(), place.folder.list().orEmpty().filter { "sync" in it } - "sync-attempt")
             connected
         }
+    }
+
+    @Test
+    fun aStopAtEachWriteAndRequestNeverReopensAnErasedCopy() = runBlocking {
+        for (offline in 0..1) stopErase(offline)
+    }
+
+    private suspend fun stopErase(offline: Int) {
+        val old = StoreStage.sample
+        var step = 0
+        do {
+            place.reset()
+            place.cloud.writeText(old)
+            val file = RecordFile(place.folder)
+            assertEquals(RecordResult.Saved, file.create(old))
+            val box = Dropbox(file, place.remote(), "StoppedSave")
+            assertEquals(Kept.YES, box.files.connect("dropbox", "made-up", false) {
+                box.tokens.keep(SavedTokens("test-token-good", "test-refresh-good", Long.MAX_VALUE))
+            })
+            assertTrue(step < 400)
+            assertTrue(context.startStopped(step++, StoppedSave.CLOUD_ERASE, offline).await(60, TimeUnit.SECONDS))
+            val remote = place.remote()
+            val phone = (file.read() as? RecordResult.Record)?.let { OnFile(it.text).epoch } ?: 0L
+            val epoch = maxOf(phone, OnFile(remote.record!!).epoch)
+            if (offline == 1 && phone > 0) assertTrue(CloudFiles(file).pending("get") > 0)
+            val interrupted = file.checking()
+            val restart = Dropbox(file, remote, "StoppedSave")
+            lateinit var host: EngineHost
+            try {
+                val store = RecordStore(restart) { ports -> EngineHost.open(context.assets, ports).also { host = it } }
+                withTimeout(30_000) { store.syncStatus.first { it.status == "synced" } }
+                if (interrupted) assertEquals(Erase.Finished(CloudErase.Unknown), store.eraser.state.value)
+                host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+                assertEquals(epoch, store.opened().seen.epoch)
+                assertEquals(epoch, OnFile(remote.record!!).epoch)
+                if (epoch > 0) {
+                    assertTrue(file.firstRunUnderWay())
+                    assertTrue(OnFile(remote.record!!).isEmpty)
+                }
+                if (place.finished.exists()) assertEquals(1L, epoch)
+            } finally {
+                host.close()
+            }
+        } while (!place.finished.exists())
     }
 
     @Test

@@ -123,12 +123,14 @@ function supplements({ active, stopped, choices, layout }: Data['supplements'], 
 function cardGroups(cards: PlanCard[], links: Map<string, string>): Group[] {
   const groups: Group[] = [];
   let previous: PlanCard | undefined;
+  let group: Group | undefined;
   for (const card of cards) {
-    if (previous?.category !== card.category || previous.priority !== card.priority) {
+    if (!group || previous?.category !== card.category || previous.priority !== card.priority) {
       const badge = card.suggestions.length > 1 ? PRIORITY_WORDS[card.priority] : undefined;
-      groups.push({ lines: [], badge, category: badge && categoryWords(card.category) });
+      group = { lines: [], badge, category: badge && categoryWords(card.category) };
+      groups.push(group);
     }
-    for (const { id } of card.suggestions) groups[groups.length - 1].lines.push({ kind: 'suggestion', id, question: links.get(id) });
+    for (const { id } of card.suggestions) group.lines.push({ kind: 'suggestion', id, question: links.get(id) });
     previous = card;
   }
   return groups;
@@ -178,7 +180,7 @@ export function healthLayout<Documents>(screen: AssembledScreen<Documents>, file
     let groups = topicGroups(id, cards, rows[id] ?? [], after, plan);
     if (id === 'supplements') {
       const taking = supplements(data.supplements, list);
-      if (groups.length) groups[0].heading = data.supplements.layout.cards;
+      if (groups[0]) groups[0].heading = data.supplements.layout.cards;
       groups = list ? taking : data.supplements.layout.order.flatMap(part => part === 'taking' ? taking : groups);
     }
     if (groups.length) layout.topics.push({ id, groups });

@@ -200,10 +200,11 @@ describe('US-16 AC2a: the table keeps the machine\'s documented rules', () => {
 // US-16 AC7: the web hides the record on this query, through its own Delete too.
 describe('unreachable', () => {
   const base = { read: 'shown', reads: 3 } as const;
-  const state = (phase: 'idle' | 'erasing', reach: 'failed' | 'reading' | null, read: 'shown' | 'failed' = base.read) =>
-    ({ phase, read, heard: reach && { identity: 'e2', reach: reach === 'failed' ? { kind: 'failed' } : { kind: 'reading', read: 3 } } }) as unknown as EraseState;
+  const state = (phase: 'idle' | 'erasing', reach: Reach['kind'] | null, read: 'shown' | 'failed' = base.read) =>
+    ({ phase, read, heard: reach && { identity: 'e2', reach: reach === 'failed' ? { kind: 'failed' } : { kind: reach, read: 3 } } }) as unknown as EraseState;
   it.each([
     ['idle, the heard erase could not be read', state('idle', 'failed'), true],
+    ['retry in progress', state('idle', 'retrying'), true],
     ['Delete pressed on that screen: still hidden', state('erasing', 'failed'), true],
     ['Delete on a loaded record, overtaken by another erase still being read', state('erasing', 'reading'), false],
     ['no erase heard', state('idle', null), false],

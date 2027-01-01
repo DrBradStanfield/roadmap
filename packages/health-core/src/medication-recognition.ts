@@ -114,7 +114,7 @@ function strength(r: Row, name: string, key: RecordDrugKey, drugs: string[], com
   const mg = strengths[0];
   const embedded = word('half|twice|two|every\\s+other\\s+day|weekly|alternate\\s+days|thrice').test(name);
   // Compare decimal strings before converting so small deviations cannot round onto a listed dose.
-  const dose = clear && !embedded && !combination && key !== 'glp1' && key !== 'pcsk9i' && strengths.length === 1
+  const dose = clear && !embedded && !combination && key !== 'glp1' && key !== 'pcsk9i' && strengths.length === 1 && mg !== undefined
     && !/[/%<>≤≥\d]/.test(name.replace(/\d+(?:\.\d+)?\s*mg/i, ''))
     && listed.some((n) => String(n) === mg.replace(/\.0+$/, '')) && consistent(r, Number(mg)) ? Number(mg) : null;
   const information = clear && !dose && word('tablet|tablets').test(name) ? strengths.map((s) => 'Tablet strength ' + s + ' mg') : [];

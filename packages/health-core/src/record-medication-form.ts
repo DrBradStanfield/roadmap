@@ -49,8 +49,10 @@ export type RecordMedicationSave = MedicationSave & { medicationKey: RecordDrugK
 export function recordMedicationWrite(meds: MedicationInputs, field: string, value: string): RecordMedicationSave | null {
   const save = (medicationKey: RecordDrugKey, drugName: string, doseValue: number | null = null, doseUnit: string | null = null): RecordMedicationSave =>
     ({ medicationKey, drugName, doseValue, doseUnit });
-  const pickDrug = (key: RecordDrugKey, drugs: Record<string, { doses: number[] }>) =>
-    Object.prototype.hasOwnProperty.call(drugs, value) ? save(key, value, drugs[value].doses[0], 'mg') : save(key, value);
+  const pickDrug = (key: RecordDrugKey, drugs: Record<string, { doses: number[] }>) => {
+    const drug = Object.prototype.hasOwnProperty.call(drugs, value) ? drugs[value] : undefined;
+    return drug ? save(key, value, drug.doses[0], 'mg') : save(key, value);
+  };
   switch (field) {
     case 'statin': return pickDrug('statin', STATIN_DRUGS);
     case 'statin_dose': return save('statin', meds.statin?.drug ?? 'none', parseInt(value, 10), 'mg');
