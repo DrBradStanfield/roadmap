@@ -2618,7 +2618,7 @@ puts each in a topic's cards or on a row (a medicine question by key, a screenin
 id), an urgent one in both. `HealthPage` reads it once per draw (`RecordStore.draws`: an edit,
 and also a redraw at foreground, midnight or a storefront switch, which moves no `revision`;
 review round 2), with the two series below, and turns it into `[DrawnTopic]`, every topic's parts in order, which `MyDataView`
-only maps to views (US-73 AC31). `HealthLayout.drawn` makes the same value from the engine's layout, which nothing draws yet. So a test on the page is a test on what
+only maps to views (US-73 AC32). `HealthLayout.drawn` makes the same value from the engine's layout, which nothing draws yet. So a test on the page is a test on what
 is drawn (each suggestion exactly once; an urgent one in its card and on its row). An unknown
 topic goes under Other, and with no layout every card does, so nothing is dropped. An urgent
 card leads its section and the red banner scrolls to it. The waist-to-height row reads

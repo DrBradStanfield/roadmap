@@ -1,7 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// My health's order has two producers, today's in the app and the engine's layout, and one view that draws either (US-73 AC31).
+/// My health's order has two producers, today's in the app and the engine's layout, and one view that draws either (US-73 AC32).
 /// Only today's is drawn. These tests name each place where the engine's would draw something else.
 @MainActor
 final class DrawnTopicTests: XCTestCase {
@@ -104,7 +104,7 @@ final class DrawnTopicTests: XCTestCase {
         }
     }
 
-    func testTheEnginesOrderDrawsWhatTodaysDoes_US73_AC31() throws {
+    func testTheEnginesOrderDrawsWhatTodaysDoes_US73_AC32() throws {
         for (name, json) in try records() {
             let (today, engine) = try both(json)
             XCTAssertEqual(differences(today, engine), [], name)
@@ -117,7 +117,7 @@ final class DrawnTopicTests: XCTestCase {
     }
 
     /// No badge, foot, notice, target or other sentence in the engine's layout is ever drawn.
-    func testTheLayoutsOwnWordsAreNeverDrawn_US73_AC31() throws {
+    func testTheLayoutsOwnWordsAreNeverDrawn_US73_AC32() throws {
         for (name, json) in try records() {
             let engine = try both(json).engine
             var flags = 0
