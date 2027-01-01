@@ -25,13 +25,15 @@ class AppShapeTest {
     )
 
     @Test
-    fun onlyTheExpectedActivitiesAreExported() {
+    fun onlyTheExpectedComponentsAreExportedUS83AC22() {
         val parts = listOf<Array<out ComponentInfo>?>(app.activities, app.services, app.receivers, app.providers).flatMap { it.orEmpty().toList() }
         val expected = mutableSetOf(MainActivity::class.java.name, SignInReturnActivity::class.java.name)
         val rationale = "${context.packageName}.healthconnect.PermissionsRationaleActivity"
         val alias = "${context.packageName}.ViewPermissionUsageActivity"
+        val service = "androidx.health.platform.client.impl.sdkservice.HealthDataSdkService"
+        assertEquals(BuildConfig.HEALTH_CONNECT, app.services.orEmpty().any { it.name == service })
         if (BuildConfig.HEALTH_CONNECT) {
-            expected += setOf(rationale, alias)
+            expected += setOf(rationale, alias, service)
             val usage = app.activities.orEmpty().single { it.name == alias }
             assertEquals(rationale, usage.targetActivity)
             assertEquals("android.permission.START_VIEW_PERMISSION_USAGE", usage.permission)

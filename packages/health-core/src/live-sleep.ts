@@ -10,7 +10,7 @@ export const sleepRules = {
   stageSummary: 'average',
 } as const;
 
-type Stage = { start: number; end: number; type: string };
+type Stage = { start: number; end: number; type: string; day?: string; hour?: number };
 type Session = { start: number; end: number; day: string; hour: number; source: string; stages: Stage[] };
 type Segment = Stage & { source: string; group: string };
 const groups: Record<string, string> = liveDisplay.stages;
@@ -32,7 +32,8 @@ function night(day: string, all: Segment[]) {
   const sources = [...new Set(ranked.map(s => s.source))].sort();
   const winner = sources.map(source => ({ source, score: lengthOf(ranked.filter(s => s.source === source)) }))
     .sort((a, b) => b.score - a.score)[0]?.source;
-  const chosen = all.filter(s => winner === undefined || s.source === winner);
+  const chosen = winner === undefined ? all : all.filter(s => s.source === winner).map(s =>
+    s.type === sleepRules.unstaged ? { ...s, type: groups.sleeping, group: groups.sleeping } : s);
   for (const rule of sleepRules.headlines) {
     const duration = lengthOf(chosen.filter(s => s.group === rule.field));
     if (!duration) continue;
@@ -46,11 +47,14 @@ function night(day: string, all: Segment[]) {
 export function sleepNights(sessions: Session[], today: string) {
   const days = new Map<string, Segment[]>();
   for (const session of sessions) {
-    const day = nightDay(session.day, session.hour);
-    if (day > today || session.end <= session.start) continue;
-    const rows = days.get(day) ?? [];
-    rows.push(...segments(session));
-    days.set(day, rows);
+    if (session.end <= session.start) continue;
+    for (const segment of segments(session)) {
+      const day = nightDay(segment.day ?? session.day, segment.hour ?? session.hour);
+      if (day > today) continue;
+      const rows = days.get(day) ?? [];
+      rows.push(segment);
+      days.set(day, rows);
+    }
   }
   return [...days.keys()].sort().flatMap(day => night(day, days.get(day)!) ?? []);
 }

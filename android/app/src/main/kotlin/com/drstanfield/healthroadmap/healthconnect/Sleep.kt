@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.healthconnect
 
 import androidx.health.connect.client.records.SleepSessionRecord as Record
 import com.drstanfield.healthroadmap.entry.Unprinted
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
@@ -38,16 +39,31 @@ internal class Sleep(table: LiveTable) {
         }
     }
 
-    fun nights(rows: List<SleepSession>, zone: ZoneId, today: LocalDate): List<Night> =
-        rows.filter { it.end > it.start }.groupBy { maths.nightDay(it.start.atZone(it.offset ?: zone)) }
-            .toSortedMap().mapNotNull { (day, held) -> if (day > today) null else night(day, held.flatMap(::segments)) }
+    fun nights(rows: List<SleepSession>, zone: ZoneId, today: LocalDate): List<Night> {
+        val days = sortedMapOf<LocalDate, MutableList<Segment>>()
+        for (row in rows) {
+            if (row.end <= row.start) continue
+            for (segment in segments(row)) {
+                val start = Instant.ofEpochMilli(segment.start).atZone(row.offset ?: zone)
+                val day = maths.nightDay(start)
+                if (day <= today) days.getOrPut(day) { mutableListOf() }.add(segment)
+            }
+        }
+        return days.mapNotNull { (day, held) -> night(day, held) }
+    }
+
+    private fun unspecified(segment: Segment): Segment {
+        if (segment.type != rules.unstaged) return segment
+        val group = maths.stages.getValue("sleeping")
+        return Segment(segment.source, group, group, segment.start, segment.end)
+    }
 
     private fun length(rows: List<Segment>) = maths.covered(rows.map { it.start.toDouble() to it.end.toDouble() }) / 1000
 
     private fun night(day: LocalDate, all: List<Segment>): Night? {
         val source = all.filter { it.type in rules.rankSourcesBy }.groupBy { it.source }.toSortedMap()
             .maxByOrNull { length(it.value) }?.key
-        val chosen = all.filter { source == null || it.source == source }
+        val chosen = if (source == null) all else all.filter { it.source == source }.map(::unspecified)
         for (rule in rules.headlines) {
             val duration = length(chosen.filter { it.group == rule.field })
             if (duration <= 0) continue

@@ -6,6 +6,10 @@ import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.healthconnect.FakeLiveReader
+import com.drstanfield.healthroadmap.healthconnect.LiveAccess
+import com.drstanfield.healthroadmap.healthconnect.Metric
+import com.drstanfield.healthroadmap.healthconnect.Readings
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseEvent
 import com.drstanfield.healthroadmap.record.EraseOutcome
@@ -42,9 +46,10 @@ class DropboxStoreTest {
     private val remote = FakeDropbox()
     private val phones = mutableListOf<Phone>()
 
-    private inner class Phone {
+    private inner class Phone(val reader: FakeLiveReader? = null) {
         private val alias = "DropboxStoreTest-${phones.size}"
         private val stage = SignInStage(alias)
+        val live = reader?.let { LiveAccess(java.io.File(stage.folder, "live"), it) }
         private val file = RecordFile(stage.folder)
         private val http = HttpSender { if (it.url.endsWith("/oauth2/token")) stage.send(it) else remote.send(it) }
         lateinit var host: EngineHost
@@ -67,7 +72,7 @@ class DropboxStoreTest {
         fun launch() {
             if (::host.isInitialized) host.close()
             box = Dropbox(file, http, alias)
-            store = RecordStore(box, Reminders(delivery)) { EngineHost.open(instrumentation.targetContext.assets, it).also { opened -> host = opened } }
+            store = RecordStore(box, Reminders(delivery), live) { EngineHost.open(instrumentation.targetContext.assets, it).also { opened -> host = opened } }
         }
 
         fun leave() {
@@ -174,6 +179,33 @@ class DropboxStoreTest {
                 assertFalse((phone.box.files.link() as Link.Connected).firstConnect)
                 assertTrue("mg/L" in remote.record!!)
             }
+        }
+    }
+
+    @Test fun eraseHereAndOnAnotherPhoneEndLiveAccessUS83AC22() = runBlocking {
+        withTimeout(60_000) {
+            val grants = setOf(Metric.steps)
+            fun phone() = Phone(FakeLiveReader(Readings(emptyMap()), grants))
+            val here = phone()
+            val other = phone()
+            here.connect()
+            assertEquals(SaveResult.Saved, other.store.create())
+            for (phone in listOf(here, other)) {
+                assertTrue(checkNotNull(phone.live).connect { true })
+                assertEquals(grants, checkNotNull(phone.reader).request(grants))
+            }
+            other.erase(EraseOutcome.Deleted)
+            assertFalse(checkNotNull(other.live).connected())
+            assertTrue(checkNotNull(other.reader).allowed.isEmpty())
+            assertTrue(checkNotNull(here.live).connected())
+            val epoch = other.store.opened().seen.epoch
+            assertTrue(epoch > here.store.opened().seen.epoch)
+            val erased = FakeDropbox.Kept("erased", other.text.encodeToByteArray())
+            synchronized(remote) { remote.files["/health-roadmap.json"] = erased }
+            here.store.resume()
+            here.store.state.first { (it as? StoreState.Open)?.record?.seen?.epoch == epoch }
+            assertFalse(checkNotNull(here.live).connected())
+            assertTrue(checkNotNull(here.reader).allowed.isEmpty())
         }
     }
 

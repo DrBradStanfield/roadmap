@@ -1,12 +1,12 @@
 package com.drstanfield.healthroadmap.healthconnect
 
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import com.drstanfield.healthroadmap.healthconnect.LiveEvent.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
 import java.io.File
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -62,6 +62,14 @@ internal class LiveModel(
     private val held = MutableStateFlow<LiveState>(Away)
     val state = held.asStateFlow()
 
+    private val views = mutableStateMapOf<String, FitnessView>()
+
+    fun view(key: String, opening: String): FitnessView = views[key] ?: FitnessView.Opening(opening)
+
+    fun change(key: String, opening: String, event: FitnessEvent) {
+        if (held.value is Showing) views[key] = transition(view(key, opening), event)
+    }
+
     init {
         scope.launch { merge(erasures, access.disconnected).collect { stop(Erase) } }
     }
@@ -70,6 +78,13 @@ internal class LiveModel(
 
     private fun send(event: LiveEvent) {
         held.value = transition(held.value, event)
+        when (event) {
+            Erase -> views.clear()
+            Leave -> views.keys.toList().forEach { key ->
+                views[key] = transition(views.getValue(key), FitnessEvent.ClearSelection)
+            }
+            else -> Unit
+        }
     }
 
     private fun stop(event: LiveEvent) {
@@ -82,7 +97,7 @@ internal class LiveModel(
     }
 
     fun resume() {
-        if (held.value == Away || held.value is Answered) refresh()
+        if (held.value !is Checking) refresh()
     }
 
     fun refresh() {
@@ -132,9 +147,8 @@ internal class LiveModel(
     private fun read(state: Reading): Unit = run(state.ticket, Failure.Read) {
         try {
             val rows = withContext(io) {
-                val zone = ZoneId.systemDefault()
-                val start = LocalDate.now(zone).minusMonths(1).atStartOfDay(zone).toInstant()
-                reader.read(state.grants, start, Instant.now())
+                val now = Instant.now()
+                reader.read(state.grants, now.minus(30, ChronoUnit.DAYS), now)
             }
             val checked = withContext(io) { if (access.connected()) reader.grants() else emptySet() }
             send(Finished(state.ticket, checked, rows))

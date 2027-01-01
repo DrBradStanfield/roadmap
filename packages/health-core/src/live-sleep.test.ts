@@ -8,7 +8,18 @@ const stage = (type: string, from = start, until = end) => ({ type, start: from,
 const session = (source: string, ...stages: ReturnType<typeof stage>[]) =>
   ({ source, start, end, day: '2026-03-07', hour: 23, stages });
 const staged = session('b', stage('light'), stage('deep', start, start + 1));
+const evening = start - 3 * 3600;
+const nap = { ...session('b'), start: end, end: end + 3600, day: today, hour: 4 };
+const long = { ...session('b', stage('light', evening)), start: evening, hour: 20 };
+const cutoff = start - 5 * 3600;
+const early = { ...session('a'), start: cutoff - 1200, end: cutoff + 7 * 3600, hour: 17, stages: [
+  { ...stage('light', cutoff - 1200, cutoff), hour: 17 },
+  { ...stage('deep', cutoff, cutoff + 7 * 3600), hour: 18 },
+] };
 const cases = [
+  { name: 'same source nap', rows: [long, nap], field: 'asleep', duration: 8 * 3600 },
+  { name: 'overlapping nap', rows: [long, { ...nap, start: end - 60, hour: 3 }], field: 'asleep', duration: 8 * 3600 },
+  { name: 'other source nap', rows: [long, { ...nap, source: 'a' }], field: 'asleep', duration: 7 * 3600 },
   { name: 'overlap', rows: [staged, staged], field: 'asleep', duration: end - start },
   { name: 'sources', rows: [staged, session('a', stage('rem', start, start + 1))], field: 'asleep', duration: end - start },
   { name: 'clock change', rows: [session('a', stage('sleeping'))], field: 'asleep', duration: 4 * 3600 },
@@ -22,6 +33,14 @@ it.each(cases)('US-83 AC22 sleep $name', ({ rows, field, duration }) => {
   const nights = sleepNights(rows, today);
   if (!field) expect(nights).toEqual([]);
   else expect(nights).toMatchObject([{ day: today, field, duration }]);
+});
+
+it('US-83 AC22 dates each segment from its own local start', () => {
+  expect(sleepNights([early], today)).toMatchObject([
+    { day: early.day, duration: 1200 },
+    { day: today, duration: 7 * 3600 },
+  ]);
+  expect(sleepNights([long, nap], today)[0].stages.light).toBe(7 * 3600);
 });
 
 const mixed = [staged, { ...session('a', stage('rem', start, start + 1)), day: '2026-03-06' },
@@ -43,7 +62,7 @@ it('US-83 AC22 ranks sources by joined staged time and joins awake intervals', (
 });
 
 it('US-83 AC22 supplies the same cases to the phone', async () => {
-  const table = [...cases, { rows: mixed }].map(({ rows }) => {
+  const table = [...cases, { rows: mixed }, { rows: [early] }].map(({ rows }) => {
     const nights = sleepNights(rows, today);
     return { rows, nights, average: sleepAverage(nights) ?? null };
   });

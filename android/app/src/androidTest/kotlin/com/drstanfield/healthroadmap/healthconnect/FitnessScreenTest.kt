@@ -85,6 +85,20 @@ class FitnessScreenTest {
     private fun word(key: String) = stage.onNodeWithText(table.display.words.getValue(key))
     private fun row(key: String) = hasContentDescription(measures.first { it.key == key }.title + ",", substring = true) and hasClickAction()
 
+    @Test fun noSleepInvitationWithoutHealthConnectUS83AC22() = with(stage) {
+        show(false)
+        runOnIdle { model.resume() }
+        list.performScrollToNode(hasTestTag("sleep.liveMetrics"))
+        val invitation = hasText(table.display.words.getValue("sleep")) and hasAnyAncestor(hasTestTag("sleep.liveMetrics"))
+        onNode(invitation).assertExists()
+        for (reason in Availability.Missing.entries) {
+            reader.status = reason
+            runOnIdle { model.resume() }
+            onNode(invitation).assertDoesNotExist()
+        }
+        Unit
+    }
+
     @Test fun accessStatesUS83AC22() = with(stage) {
         show(false)
         word("connect").assertDoesNotExist()
@@ -220,7 +234,7 @@ class FitnessScreenTest {
             runOnIdle { model.resume() }
             onNodeWithText(table.display.ranges.last().range).assertIsSelected()
             reader.allowed = grants - measure.metric
-            runOnIdle { model.refresh() }
+            runOnIdle { model.resume() }
             onNode(chart).assertDoesNotExist()
             word("denied").assertExists()
             onNodeWithText(settings).assertExists()

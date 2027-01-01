@@ -51,7 +51,7 @@ internal class PhoneReader(private val context: Context) : LiveReader {
         val range = TimeRangeFilter.between(from, until)
         val rows = mutableMapOf<Metric, List<LivePoint>>()
         val sleep = mutableListOf<SleepSession>()
-        for (metric in metrics) try {
+        for (metric in metrics) readRange(metric, ::grants) {
             when (metric) {
                 Metric.steps -> rows[metric] = steps(range)
                 Metric.restingHeartRate -> rows[metric] = pages(RestingHeartRateRecord::class, range) {
@@ -65,8 +65,6 @@ internal class PhoneReader(private val context: Context) : LiveReader {
                         session.stages.map { SleepStage(it.startTime, it.endTime, it.stage) }, session.metadata.dataOrigin.packageName)
                 }
             }
-        } catch (_: SecurityException) {
-            throw LostGrant(metric)
         }
         return Readings(rows, sleep)
     }
@@ -81,13 +79,29 @@ internal class PhoneReader(private val context: Context) : LiveReader {
 
     private suspend fun <R : Record, T> pages(type: KClass<R>, range: TimeRangeFilter, take: (R) -> T): List<T> {
         val rows = mutableListOf<T>()
-        val source = client
-        var token: String? = null
-        do {
-            val page = source.readRecords(ReadRecordsRequest(type, range, pageToken = token))
+        forEachPage { token ->
+            val page = client.readRecords(ReadRecordsRequest(type, range, pageToken = token))
             page.records.mapTo(rows, take)
-            token = page.pageToken
-        } while (token != null)
+            page.pageToken
+        }
         return rows
+    }
+}
+
+internal suspend fun forEachPage(fetch: suspend (String?) -> String?) {
+    val seen = mutableSetOf<String>()
+    var token: String? = null
+    do {
+        token = fetch(token)
+    } while (!token.isNullOrEmpty() && seen.add(token))
+}
+
+internal suspend fun readRange(metric: Metric, grants: suspend () -> Grants, read: suspend () -> Unit) {
+    try {
+        read()
+    } catch (error: Exception) {
+        if (error !is SecurityException && error !is IllegalArgumentException) throw error
+        // A provider can refuse the history window while the metric is still granted.
+        if (metric !in grants()) throw LostGrant(metric)
     }
 }

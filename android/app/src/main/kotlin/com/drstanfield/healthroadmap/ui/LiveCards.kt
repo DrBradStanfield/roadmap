@@ -6,13 +6,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import com.drstanfield.healthroadmap.health.ChartView
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.healthconnect.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
@@ -49,6 +46,7 @@ internal class LiveControls(
     @Composable
     fun SleepCard(open: (Page) -> Unit) {
         val state by model.state.collectAsState()
+        if (state is Unavailable || state is Checking || state == Away) return
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             when (val current = state) {
                 is Showing, is NothingFound -> {
@@ -105,17 +103,17 @@ internal class LiveControls(
     fun PageFor(key: String, back: () -> Unit) {
         val measure = table.display.measures.first { it.key == key }
         val state by model.state.collectAsState()
-        var view by rememberSaveable(stateSaver = viewSaver) {
-            mutableStateOf<FitnessView>(FitnessView.Opening(table.rules.fitness[key]?.opening ?: table.rules.hourly))
-        }
+        val opening = table.rules.fitness[key]?.opening ?: table.rules.hourly
+        val view = model.view(key, opening)
+        fun send(event: FitnessEvent) = model.change(key, opening, event)
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             PageBar(measure.title, back)
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
                 Access(state, listOf(measure)) { item, readings ->
-                    DisposableEffect(readings) { onDispose { view = transition(view, FitnessEvent.ClearSelection) } }
-                    Ranges(table, view.range) { view = transition(view, FitnessEvent.Pick(it)) }
-                    if (item == sleep) SleepPage(table, sleep, readings.sleep, view) { view = transition(view, it) }
-                    else Plot(metric(item), readings[item.metric], view) { view = transition(view, it) }
+                    DisposableEffect(key) { onDispose { send(FitnessEvent.ClearSelection) } }
+                    Ranges(table, view.range) { send(FitnessEvent.Pick(it)) }
+                    if (item == sleep) SleepPage(table, sleep, readings.sleep, view, ::send)
+                    else Plot(metric(item), readings[item.metric], view, ::send)
                 }
                 Quiet(word("history"))
                 Quiet(word("disclosure"))
@@ -123,19 +121,6 @@ internal class LiveControls(
         }
     }
 }
-
-private val viewSaver = listSaver<FitnessView, Any>(
-    save = {
-        when (it) {
-            is FitnessView.Opening, is FitnessView.Earlier -> listOf(it.range)
-            is FitnessView.Viewing -> listOf(it.range, it.chart.back, checkNotNull(it.chart.newest))
-        }
-    },
-    restore = {
-        if (it.size == 1) FitnessView.Opening(it[0] as String)
-        else FitnessView.Viewing(it[0] as String, ChartView(it[2] as Long, back = it[1] as Double))
-    },
-)
 
 @Composable
 private fun FitnessRow(metric: Fitness, rows: List<LivePoint>, open: () -> Unit) {

@@ -1,5 +1,10 @@
 package com.drstanfield.healthroadmap.healthconnect
 
+import com.drstanfield.healthroadmap.health.ChartData
+import com.drstanfield.healthroadmap.health.ChartEvent
+import com.drstanfield.healthroadmap.health.ChartPoint
+import com.drstanfield.healthroadmap.health.ChartView
+import com.drstanfield.healthroadmap.health.ChartWindow
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
 import java.io.File
 import java.time.Instant
@@ -58,16 +63,38 @@ class LiveModelTest {
         assertEquals("Showing", showing.toString())
         assertEquals(0L, folder.root.listFiles()!!.single().length())
         model.resume()
-        assertSame(showing, state)
+        assertTrue(state is Showing)
         model.leave()
         assertEquals(Away, state)
         reader.calls.clear()
         model.resume()
         assertEquals(listOf("availability", "grants", "read", "grants"), reader.calls)
         reader.allowed = emptySet()
-        model.leave()
         model.resume()
         assertEquals(Denied, state)
+    }
+
+    @Test fun chartPositionStaysInThisWindowUntilEraseUS83AC22() = runBlocking {
+        connect(steps)
+        val key = Metric.steps.name
+        val opening = "D"
+        val axis = ChartData.LiveAxis(0, 48, 24, true) { "" }
+        val points = listOf(ChartPoint(1, point.value, false))
+        val data = ChartData(listOf(points), emptyList(), emptyList(), axis)
+        val chart = ChartWindow(data, ChartView())
+        model.change(key, opening, FitnessEvent.Move(chart, ChartEvent.Moved(Math.PI)))
+        model.leave()
+        model.resume()
+        val view = model.view(key, opening) as FitnessView.Viewing
+        assertEquals(Math.PI, view.chart.back, 0.0)
+        assertEquals(FitnessView.Opening(opening), window().view(key, opening))
+        assertTrue(access.erase())
+        assertEquals(FitnessView.Opening(opening), model.view(key, opening))
+    }
+
+    @Test fun historyStopsAtThirtyDaysUS83AC22() = runBlocking {
+        connect(steps)
+        assertEquals(java.time.Duration.ofDays(30), reader.range)
     }
 
     @Test fun sheetAndEmptyResults() = runBlocking {

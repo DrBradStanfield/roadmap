@@ -153,7 +153,8 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 
 androidComponents {
     onVariants { variant ->
-        if (healthConnect) variant.sources.manifests.addStaticManifestFile("src/healthConnect/AndroidManifest.xml")
+        val manifest = if (healthConnect) "healthConnect" else "noHealthConnect"
+        variant.sources.manifests.addStaticManifestFile("src/$manifest/AndroidManifest.xml")
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)

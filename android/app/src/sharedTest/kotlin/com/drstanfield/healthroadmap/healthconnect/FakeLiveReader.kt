@@ -13,6 +13,7 @@ internal class FakeLiveReader(
     var beforeRead: suspend (Grants) -> Unit = {}
     var beforeRevoke: () -> Unit = {}
     var check: (Grants) -> Grants = { it }
+    lateinit var range: java.time.Duration
     val calls = mutableListOf<String>()
 
     override suspend fun availability(): Availability {
@@ -27,6 +28,7 @@ internal class FakeLiveReader(
     }
 
     override suspend fun read(metrics: Grants, from: Instant, until: Instant): Readings {
+        range = java.time.Duration.between(from, until)
         calls += "read"
         beforeRead(metrics)
         (metrics - allowed).firstOrNull()?.let { throw LostGrant(it) }

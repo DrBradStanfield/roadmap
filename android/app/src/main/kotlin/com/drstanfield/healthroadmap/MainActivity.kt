@@ -9,6 +9,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,15 +86,32 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
-    private fun sheet(ticket: Ticket) = activityResultRegistry.register(
-        ticket.key, PermissionController.createRequestPermissionResultContract(),
-    ) { answer ->
-        live.answer(ticket, granted(answer))
-        if (lifecycle.currentState == Lifecycle.State.RESUMED) live.resume()
+    private fun sheet(ticket: Ticket): ActivityResultLauncher<Set<String>> {
+        var registered: ActivityResultLauncher<Set<String>>? = null
+        val launcher = activityResultRegistry.register(
+            ticket.key, PermissionController.createRequestPermissionResultContract(),
+        ) { answer ->
+            registered?.unregister()
+            live.answer(ticket, granted(answer))
+            if (lifecycle.currentState == Lifecycle.State.RESUMED) live.resume()
+        }
+        // Registration can deliver a pending result synchronously after rotation.
+        registered = launcher
+        if (live.state.value != LiveState.Requesting(ticket)) launcher.unregister()
+        return launcher
     }
 
     internal fun connect() {
-        if (model.store.live != null) live.connect { sheet(it).launch(permissions.values.toSet()) }
+        if (model.store.live == null) return
+        live.connect { ticket ->
+            val launcher = sheet(ticket)
+            try {
+                launcher.launch(permissions.values.toSet())
+            } catch (error: Exception) {
+                launcher.unregister()
+                throw error
+            }
+        }
     }
 
     @Composable
