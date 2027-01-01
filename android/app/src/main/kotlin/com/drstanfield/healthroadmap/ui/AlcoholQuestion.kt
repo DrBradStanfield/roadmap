@@ -19,15 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.bridge.AlcoholWords
-import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouEvent
 import com.drstanfield.healthroadmap.onboarding.offered
 
 /** What the alcohol suggestion's Dismiss asks, and what came of it. */
 @Composable
-fun AlcoholOver(state: AboutYou, words: QuestionWords, send: (AboutYouEvent) -> Unit) = when (state) {
-    is AboutYou.Asking -> AskDialog(state.words, words.entryWords.cancel, send)
+fun AlcoholOver(state: AboutYou, send: (AboutYouEvent) -> Unit) = when (state) {
+    is AboutYou.Asking -> AskDialog(state.words, phoneWord("common.cancel"), send)
     is AboutYou.Telling -> MessageDialog(state.words, state.notSaved) { send(AboutYouEvent.Closed) }
     is AboutYou.Showing, is AboutYou.Saving, is AboutYou.Height -> Unit
 }

@@ -112,13 +112,13 @@ fun MeasurePage(page: Page.Measure, health: Health, tints: RowTints, values: Val
                                 seen?.let { values.send(ValuesEvent.Opened(Shown(row, null, it), LocalDate.now())) }
                             }
                         }
-                        if (page.read is Load.Unread) TextButton({ open(page) }, Modifier.padding(horizontal = 8.dp)) { Text(words.retry) }
+                        if (page.read is Load.Unread) TextButton({ open(page) }, Modifier.padding(horizontal = 8.dp)) { Text(phoneWord("common.retry")) }
                     }
                 }
             }
         }
         if (read != null && read.history.rows.isNotEmpty()) {
-            item("all") { BandRow(Part.TOP) { OpensPage(values.words.chartWords.all) { open(Page.AllData(row, page.read)) } } }
+            item("all") { BandRow(Part.TOP) { OpensPage(phoneWord("history.all")) { open(Page.AllData(row, page.read)) } } }
             item("unit") {
                 BandRow(Part.BOTTOM) {
                     UnitRow(read.history.unit, unitMenu(read.row, read.seen, values.words.lpaUnits), values.ready) { values.send(ValuesEvent.UnitTapped(Shown(read.row, null, read.seen), it)) }

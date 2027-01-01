@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.drstanfield.healthroadmap.engine.filled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,7 @@ internal fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionW
                     data.alcoholAnswers?.offered?.let { offered ->
                         MenuRow(SharedWords.ALCOHOL, offered[profile.alcohol], offered, profile.alcohol, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Alcohol(it))) }
                     }
-                    MenuRow(words.questionWords.units, SYSTEMS[data.unitSystem], SYSTEMS, data.unitSystem, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Units(it))) }
+                    MenuRow(phoneWord("common.units"), SYSTEMS[data.unitSystem], SYSTEMS, data.unitSystem, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Units(it))) }
                 }
             }
         }
@@ -102,13 +103,13 @@ private fun HeightDialog(question: Question, profile: MyDataProfile, words: Ques
     val problem = question.entry.problem()
     AlertDialog(
         onDismissRequest = { send(AboutYouEvent.Closed) },
-        confirmButton = { TextButton({ ask(EntryEvent.Continued(question.revision)) }, enabled = question.canContinue) { Text(words.entryWords.save) } },
-        dismissButton = { TextButton({ send(AboutYouEvent.Closed) }, enabled = !question.busy) { Text(words.entryWords.cancel) } },
+        confirmButton = { TextButton({ ask(EntryEvent.Continued(question.revision)) }, enabled = question.canContinue) { Text(phoneWord("common.save")) } },
+        dismissButton = { TextButton({ send(AboutYouEvent.Closed) }, enabled = !question.busy) { Text(phoneWord("common.cancel")) } },
         title = { Text(words.questionWords.height) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 TypedBoxes(question, words, Modifier.fillMaxWidth(), ask)
-                if (problem == null) profile.heightText?.let { Quiet(words.entryWords.now.replace("{value} {unit}", it)) }
+                if (problem == null) profile.heightText?.let { Quiet(phoneWord("entry.now").filled("value" to it, "unit" to "").trim()) }
                 Problem(problem)
             }
         },
@@ -122,7 +123,7 @@ internal fun ExportRow(export: RecordExport, ready: Boolean) {
     Column(Modifier.padding(horizontal = 16.dp)) {
         if (export.state == Export.Failed) Quiet(words.exportFailed)
         TextButton({ export.start(words.fileName) }, enabled = enabled) {
-            Text(if (export.state == Export.Failed) words.retry else words.exportTitle, style = MaterialTheme.typography.bodyLarge)
+            Text(if (export.state == Export.Failed) phoneWord("common.retry") else words.exportTitle, style = MaterialTheme.typography.bodyLarge)
         }
         Quiet(words.warning.replace("{file}", words.fileName))
     }

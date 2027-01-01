@@ -49,7 +49,6 @@ class MedicineControls(val state: Medicines, val words: QuestionWords, private v
 /** The iPhone's medicine sheet, over the whole screen. The status, medicine and dose are saved together, on Save. */
 @Composable
 fun MedicinePage(sheet: MedicineSheet, controls: MedicineControls) {
-    val words = controls.words.medicineWords
     val (opened, draft, turn) = sheet
     val row = opened.row
     val close = { controls.send(MedicinesEvent.Closed) }
@@ -58,8 +57,8 @@ fun MedicinePage(sheet: MedicineSheet, controls: MedicineControls) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
         SheetBar(
             row.label,
-            cancel = { TextButton(close, enabled = !turn.busy) { Text(controls.words.entryWords.cancel, style = MaterialTheme.typography.bodyLarge) } },
-            save = { TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(controls.words.entryWords.save, style = MaterialTheme.typography.titleMedium) } },
+            cancel = { TextButton(close, enabled = !turn.busy) { Text(phoneWord("common.cancel"), style = MaterialTheme.typography.bodyLarge) } },
+            save = { TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(phoneWord("common.save"), style = MaterialTheme.typography.titleMedium) } },
         )
         val scroll = rememberScrollState()
         // The words come last, where the keyboard can hide them. They are laid out in the next frame.
@@ -70,17 +69,17 @@ fun MedicinePage(sheet: MedicineSheet, controls: MedicineControls) {
             }
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            Options(words.status, words.statuses, draft.status, !turn.busy) { ask(MedicineEvent.StatusPicked(it)) }
-            if (sheet.asksMedicine) Options(words.medicine, row.choices.associate { it.value to it.label }, draft.drug, !turn.busy) { ask(MedicineEvent.DrugPicked(it)) }
+            Options(phoneWord("medicine.status"), controls.words.medicineWords.statuses, draft.status, !turn.busy) { ask(MedicineEvent.StatusPicked(it)) }
+            if (sheet.asksMedicine) Options(phoneWord("medicine.medicine"), row.choices.associate { it.value to it.label }, draft.drug, !turn.busy) { ask(MedicineEvent.DrugPicked(it)) }
             if (sheet.asksDose) {
                 SheetCard {
-                    Heading(words.dose)
+                    Heading(phoneWord("medicine.dose"))
                     (draft.dose as? Dose.Held)?.let { Quiet("${it.mg.plain()} ${row.doseUnit ?: MG}") }
-                    DoseChips(sheet, words) { ask(MedicineEvent.DosePicked(it)) }
+                    DoseChips(sheet) { ask(MedicineEvent.DosePicked(it)) }
                     (draft.dose as? Dose.Typed)?.let { dose ->
                         val focus = remember { FocusRequester() }
                         LaunchedEffect(Unit) { focus.requestFocus() }
-                        NumberBox(dose.text, words.dose, MG, controls.words.entryWords.placeholder, TypedNumber.VALUE, Modifier.fillMaxWidth().focusRequester(focus)) { ask(MedicineEvent.DosePicked(Dose.Typed(it))) }
+                        NumberBox(dose.text, phoneWord("medicine.dose"), MG, controls.words.entryWords.placeholder, TypedNumber.VALUE, Modifier.fillMaxWidth().focusRequester(focus)) { ask(MedicineEvent.DosePicked(Dose.Typed(it))) }
                     }
                 }
             }
@@ -90,12 +89,12 @@ fun MedicinePage(sheet: MedicineSheet, controls: MedicineControls) {
 }
 
 @Composable
-private fun DoseChips(sheet: MedicineSheet, words: QuestionWords.Medicine, pick: (Dose) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(if (largeText()) 8.dp else 0.dp)) {
+private fun DoseChips(sheet: MedicineSheet, pick: (Dose) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(if (largeText()) 8.dp else 0.dp)) {
     val picked = sheet.draft.dose
     val chip = @Composable { label: String, dose: Dose, on: Boolean ->
         FilterChip(on, { if (!on) pick(dose) }, { Text(label, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyLarge) }, Modifier.semantics { role = Role.RadioButton }, !sheet.turn.busy)
     }
     for (mg in sheet.doses) chip("${mg.plain()} $MG", Dose.Listed(mg), picked == Dose.Listed(mg))
-    if (sheet.opened.row.typedDose) chip(words.other, Dose.Typed(""), picked is Dose.Typed)
-    chip(words.notSure, Dose.NotSure, picked == Dose.NotSure)
+    if (sheet.opened.row.typedDose) chip(phoneWord("medicine.other"), Dose.Typed(""), picked is Dose.Typed)
+    chip(phoneWord("common.notSure"), Dose.NotSure, picked == Dose.NotSure)
 }

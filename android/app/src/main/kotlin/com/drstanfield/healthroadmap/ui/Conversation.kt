@@ -47,8 +47,8 @@ internal fun ColumnScope.Conversation(state: ChatState, table: ChatTable, model:
             is ChatThreadRead.Loading -> Text(stringResource(R.string.loading))
             is ChatThreadRead.Failed -> {
                 Text(words("openFailed"), color = MaterialTheme.colorScheme.error)
-                OutlinedButton(model::retry) { Text(words("retry")) }
-                OutlinedButton(model::newChat) { Text(words("newChat")) }
+                OutlinedButton(model::retry) { Text(phoneWord("common.retry")) }
+                OutlinedButton(model::newChat) { Text(phoneWord("chat.newChat")) }
             }
             is ChatThreadRead.Ready -> if (empty) {
                 Text(words("intro"))
@@ -62,16 +62,16 @@ internal fun ColumnScope.Conversation(state: ChatState, table: ChatTable, model:
     }
     if (!empty && state.follow == ChatFollow.Reading && state.thread.canAsk) {
         TextButton({ model.follow(ChatFollow.Event.ToLatest) }, Modifier.align(Alignment.CenterHorizontally)) {
-            Text(words("latest"))
+            Text(phoneWord("chat.latest"))
         }
     }
     HorizontalDivider()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        WordsBox(state.draft.text, words("ask"), Modifier.weight(1f),
+        WordsBox(state.draft.text, phoneWord("chat.ask"), Modifier.weight(1f),
             maxLines = if (LocalDensity.current.fontScale >= 1.5f) 2 else 5, type = model::type)
-        if (state.turn.canStop) Button(model::stop) { Text(words("stop")) }
+        if (state.turn.canStop) Button(model::stop) { Text(phoneWord("chat.stop")) }
         else Button({ focus.clearFocus(); model.send() }, enabled = state.canAsk && state.draft.text.isNotBlank()) {
-            Text(words("send"))
+            Text(phoneWord("chat.send"))
         }
     }
     if (state.draft.cut) Text(words("cutNotice"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -98,8 +98,8 @@ private fun ColumnScope.Transcript(state: ChatState, table: ChatTable, model: Ch
     if (tail is Tail.Pending) {
         val status = when (val event = tail.status) {
             is ChatReply.Status -> event.text + "…"
-            is ChatReply.Text -> words("answering")
-            else -> words("thinking")
+            is ChatReply.Text -> phoneWord("chat.answering")
+            else -> phoneWord("chat.thinking")
         }
         Text(status, announce)
     } else if (tail is Tail.Failed) {
@@ -109,7 +109,7 @@ private fun ColumnScope.Transcript(state: ChatState, table: ChatTable, model: Ch
             else -> words("failed")
         }
         Text(reason, announce, color = MaterialTheme.colorScheme.error)
-        OutlinedButton(model::retry) { Text(words("retry")) }
+        OutlinedButton(model::retry) { Text(phoneWord("common.retry")) }
     }
 }
 
@@ -131,10 +131,10 @@ internal fun EditBanner(banner: Banner, table: ChatTable, enabled: Boolean, send
             if (banner is Banner.Updated && banner.edit == null) Text(words("noUndo"))
             if (banner is Banner.Review) banner.part.refusal?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (banner.edit != null) Button({ send(Apply(banner)) }, Modifier.spokenAction(pageWords().undoHint.takeIf { banner is Banner.Updated }), enabled = enabled) {
-                Text(words(if (banner is Banner.Updated) "undo" else "save"))
+                Text(if (banner is Banner.Updated) words("undo") else phoneWord("common.save"))
             }
             TextButton({ send(Dismiss(banner)) }, enabled = enabled) {
-                Text(words(if (banner is Banner.Review && banner.edit != null) "notNow" else "close"))
+                Text(if (banner is Banner.Review && banner.edit != null) words("notNow") else phoneWord("common.close"))
             }
         }
     }
@@ -157,7 +157,7 @@ private fun ColumnScope.Bubble(text: String, user: Boolean, table: ChatTable, so
         SelectionContainer { Text(shown, Modifier.padding(12.dp)) }
     }
     if (sources.isNotEmpty()) {
-        Text(table.words("sources"), style = MaterialTheme.typography.labelMedium)
+        Text(phoneWord("chat.sources"), style = MaterialTheme.typography.labelMedium)
         for (title in sources) Text(title, style = MaterialTheme.typography.bodySmall)
     }
 }

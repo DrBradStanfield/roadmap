@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import com.drstanfield.healthroadmap.upload.LocalUploads
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.drstanfield.healthroadmap.engine.filled
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -113,6 +114,8 @@ private suspend fun LazyListState.bring(index: Int, offset: Int, instant: Boolea
 internal fun TourTip(plan: TourPlan, controls: TourControls) {
     val state = controls.state as? Tour.Showing ?: return
     val tip = plan.tips[state.place.index]
+    val last = state.place.index == plan.tips.lastIndex
+    val spoken = phoneWord("tour.spoken").filled("index" to "${state.place.index + 1}", "count" to "${plan.tips.size}")
     val large = LocalDensity.current.fontScale >= 1.5f
     fun send(action: TipAction) = controls.send(TourEvent.AtList(state, action, plan))
     Popup(
@@ -122,25 +125,26 @@ internal fun TourTip(plan: TourPlan, controls: TourControls) {
     ) {
         Surface(Modifier.padding(12.dp).widthIn(max = 440.dp).fillMaxWidth(), shape = MaterialTheme.shapes.large, shadowElevation = 8.dp) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val uploads = LocalUploads.current.takeIf { state.place.index == plan.tips.lastIndex }
-                Text(if (uploads == null) tip.line else pageWords().uploadTip, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                val uploads = LocalUploads.current.takeIf { last }
+                val line = if (last) phoneWord("tour.bloodTests") else tip.line
+                Text(if (uploads == null) line else line + pageWords().uploadTip.removePrefix(tip.line), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 if (uploads != null) {
                     Button({
                         send(TipAction.Close)
                         uploads.open()
                     }, Modifier.spokenAction(pageWords().uploadHint), enabled = uploads.ready(LocalSync.current?.status)) { Text(uploads.word("label")) }
                 }
-                Buttons(tip, large, ::send)
+                Buttons(tip, spoken, if (last) phoneWord("tour.done") else phoneWord("tour.next"), large, ::send)
             }
         }
     }
 }
 
 @Composable
-private fun Buttons(tip: Tip, large: Boolean, send: (TipAction) -> Unit) {
-    val count = @Composable { Text(tip.counter, Modifier.clearAndSetSemantics { contentDescription = tip.spoken }) }
-    val next = @Composable { TextButton({ send(TipAction.Close) }) { Text(tip.next) } }
-    val skip = @Composable { if (tip.skip != null) TextButton({ send(TipAction.Skip) }) { Text(tip.skip) } }
+private fun Buttons(tip: Tip, spoken: String, title: String, large: Boolean, send: (TipAction) -> Unit) {
+    val count = @Composable { Text(tip.counter, Modifier.clearAndSetSemantics { contentDescription = spoken }) }
+    val next = @Composable { TextButton({ send(TipAction.Close) }) { Text(title) } }
+    val skip = @Composable { if (tip.skip != null) TextButton({ send(TipAction.Skip) }) { Text(phoneWord("tour.skip")) } }
     if (large) {
         count()
         next()

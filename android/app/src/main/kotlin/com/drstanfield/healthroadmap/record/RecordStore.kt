@@ -30,6 +30,7 @@ import com.drstanfield.healthroadmap.engine.EnginePorts
 import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.InboxEvent
 import com.drstanfield.healthroadmap.engine.InboxReader
+import com.drstanfield.healthroadmap.engine.parts
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.Running
@@ -111,6 +112,7 @@ class RecordStore internal constructor(
     private val market: Market = Market { null },
     inboxReader: (RecordStore.() -> InboxReader)? = null,
     inboxEnabled: Boolean = com.drstanfield.healthroadmap.BuildConfig.INBOX_ENABLED,
+    private val packagedWords: () -> String? = { null },
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
     constructor(file: RecordFile, reminders: Reminders? = null, open: suspend () -> EngineHost) : this(file, reminders, null, open)
@@ -360,6 +362,15 @@ class RecordStore internal constructor(
         loop.send(Update.Action.Finish)
     }
 
+    internal val words get() = if (::engine.isInitialized) engine.words else null
+
+    private suspend fun install(selected: Running, id: String, drawn: OpenRecord?): OpenRecord? {
+        val parts = selected.host.parts(packagedWords())
+        running = selected
+        if (::engine.isInitialized) engine.replace(parts) else engine = EngineClient(parts, id)
+        return drawn?.run { OpenRecord(text, Health(health.screen, health.lines, parts.words), choices, session) }
+    }
+
     private suspend fun replaceHost(boot: EngineBoot, old: Running, before: OpenRecord, id: String, job: Job) {
         val ports = cloud?.ports ?: EnginePorts()
         val wanted = attempt { boot.newer(old.version) }
@@ -367,9 +378,7 @@ class RecordStore internal constructor(
         send(SaveBegan)
         val drawn = next?.second
         if (next != null && drawn != null && drawn.text == before.text && job.isActive) {
-            running = next.first
-            engine.replace(running.host)
-            send(Landed(drawn))
+            send(Landed(checkNotNull(install(next.first, id, drawn))))
         } else {
             if (job.isActive && wanted != null) refused = wanted
             next?.first?.host?.discard()
@@ -377,8 +386,7 @@ class RecordStore internal constructor(
             attempt { boot.defer() }
             val back = runCatching { old.reopen() }.getOrNull()
             if (back == null) send(DID_NOT_LOAD) else {
-                running = Running(back, old.version, old.reopen)
-                engine.replace(back)
+                install(Running(back, old.version, old.reopen), id, null)
                 send(Landed(before))
             }
         }
@@ -827,9 +835,7 @@ class RecordStore internal constructor(
         val first = if (::running.isInitialized && running.host.active) null else {
             if (updater != null) refused = maxOf(refused, file.restarted())
             val (selected, drawn) = openedEngine(id) ?: return send(DID_NOT_LOAD)
-            running = selected
-            if (::engine.isInitialized) engine.replace(running.host) else engine = EngineClient(running.host, id)
-            drawn
+            install(selected, id, drawn)
         }
         if (cloud != null && attempt { cloud.start(engine) } != true) return send(DID_NOT_LOAD)
         if (cloud != null && file.checking()) {
@@ -1001,7 +1007,7 @@ class RecordStore internal constructor(
     private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine, now: Instant = Instant.now()): StoreEvent {
         val answer = client.screen(text, now, choices, market.country())
         val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
-        return Landed(OpenRecord(text, health, choices, cloud?.session))
+        return Landed(OpenRecord(text, Health(health.screen, health.lines, client.words), choices, cloud?.session))
     }
 
     private fun closed(answer: EngineResult<*>): Closed {

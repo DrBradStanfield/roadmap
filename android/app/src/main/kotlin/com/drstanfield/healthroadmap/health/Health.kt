@@ -16,10 +16,11 @@ import com.drstanfield.healthroadmap.bridge.SupplementListRow
 import com.drstanfield.healthroadmap.bridge.SupplementListWords
 import com.drstanfield.healthroadmap.bridge.SupplementSaved
 import com.drstanfield.healthroadmap.bridge.TopicLabel
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import java.math.BigDecimal
 
 /** My health as drawn, top to bottom. */
-class Health(val screen: ScreenAnswer, val lines: List<Line>) {
+class Health(val screen: ScreenAnswer, val lines: List<Line>, val words: ResolvedWords? = null) {
     /** Which erase the record is from. Another one is another record: nothing drawn over the first belongs to it. */
     val erase: String get() = screen.erase.orEmpty()
 

@@ -60,6 +60,7 @@ import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.ui.ListWatch
 import com.drstanfield.healthroadmap.ui.LocalListWatch
+import com.drstanfield.healthroadmap.ui.LocalPhoneWords
 import com.drstanfield.healthroadmap.ui.LocalUpdates
 import com.drstanfield.healthroadmap.ui.Waiting
 import kotlinx.coroutines.Dispatchers
@@ -346,11 +347,14 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
             ) { model.send(HealthEvent.Back) }
             model.uploads?.let { UploadSheet(it) }
         }
-        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+        AlcoholOver(aboutYou.state, aboutYou::send)
     }
     SyncHost(model, firstRun.state) {
         val tabs = BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle
-        if (tabs) ChatTabs(model.chat, model.consent, kept, health) else health(kept)
+        val words = (state as? HealthState.Shown)?.health?.words ?: model.store.words
+        CompositionLocalProvider(LocalPhoneWords provides words) {
+            if (tabs) ChatTabs(model.chat, model.consent, kept, health) else health(kept)
+        }
         model.inboxEntry?.let {
             val home = !tabs || model.chat.state.collectAsState().value.place == ChatPlace.Health
             val settings = state.pages.lastOrNull() == Page.AboutYou

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import com.drstanfield.healthroadmap.engine.ResolvedWords
+import com.drstanfield.healthroadmap.engine.packagedWords
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -32,7 +34,6 @@ internal class PageWords(
     val parent: String,
     val derived: String,
     val results: String,
-    val retry: String,
     val failed: String,
     val held: String,
     val lab: String,
@@ -47,5 +48,17 @@ internal fun pageWords() = LocalPageWords.current
 @Composable
 internal fun rememberPageWords(): PageWords {
     val assets = LocalContext.current.assets
-    return remember(assets) { assets.open("page-words.json").use { Json.decodeFromString<PageWords>(it.readBytes().decodeToString()) } }
+    return remember(assets) { assets.open("page-words.json").use { Json { ignoreUnknownKeys = true }.decodeFromString<PageWords>(it.readBytes().decodeToString()) } }
+}
+
+internal val LocalPhoneWords = staticCompositionLocalOf<ResolvedWords?> { null }
+
+@Composable
+internal fun phoneWord(key: String) = phoneWords().phoneWord(key)
+
+@Composable
+internal fun phoneWords(): ResolvedWords {
+    LocalPhoneWords.current?.let { return it }
+    val assets = LocalContext.current.assets
+    return remember(assets) { ResolvedWords(assets.packagedWords()) }
 }
