@@ -9,6 +9,7 @@ import com.drstanfield.healthroadmap.bridge.LibraryReadingItem
 import com.drstanfield.healthroadmap.bridge.LibraryReadingPiece
 import com.drstanfield.healthroadmap.bridge.LibraryReadingSection
 import com.drstanfield.healthroadmap.bridge.MetricHistory
+import com.drstanfield.healthroadmap.bridge.MoveTestAnswer
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
@@ -55,6 +56,7 @@ class RecordReader(private val engine: EngineClient, private val record: OpenRec
                 tiles = details.tiles,
                 guides = details.guides,
                 removals = removals(drawn, history),
+                movable = engine.moveTest(record.text, record.seen) { put("kind", "eligible") } as? MoveTestAnswer.Eligible,
             )
         }
     }

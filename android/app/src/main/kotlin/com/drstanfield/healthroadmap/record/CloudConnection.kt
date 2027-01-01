@@ -125,8 +125,9 @@ internal class CloudConnection(
 
     fun create(text: String) = if (connection.provider == null) box.file.create(text) else files.replace(text, null)
 
-    fun replace(text: String, over: String) =
-        if (connection.provider == null) box.file.replace(text, over) else files.replace(text, over)
+    /** `commit` holds the phone's own write alone. A connected record is refused by its session instead. */
+    fun replace(text: String, over: String, commit: (() -> Unit) -> Unit) =
+        if (connection.provider == null) box.file.replace(text, over, commit) else files.replace(text, over)
 
     suspend fun edited() {
         if (connection.provider != null) send("edited")

@@ -74,6 +74,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
+    private val tour = File(folder, "tour")
     private val firstRun = File(folder, "first-run")
 
     private val chat = File(folder, "chat-history.json")
@@ -216,6 +217,14 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     fun keepUnitChoices(json: String): Boolean = keep(choices, json)
 
+    internal fun tourMark(): String = when (val found = read(tour)) {
+        is Record -> found.text
+        Absent -> ""
+        else -> "done"
+    }
+
+    internal fun keepTour(mark: String) = keep(tour, mark)
+
     private val reminders = File(folder, "reminders")
 
     internal fun reminders() = (read(reminders) as? Record)?.text
@@ -243,6 +252,8 @@ class RecordFile internal constructor(private val folder: File, private val disk
     /** True once the folder is synced without the mark, which confirms every save before it too. */
     fun endFirstRun(): Boolean = drop(firstRun)
 
+    internal fun clearTour(): Boolean = drop(tour)
+
     private fun drop(file: File): Boolean = synchronized(saving) {
         runCatching {
             val lock = try {
@@ -263,7 +274,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { (listOf(record, device, choices, firstRun, reminders, chat, pending) + SyncFile.entries.map { it.file }).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { (listOf(record, device, choices, firstRun, reminders, chat, pending, tour) + SyncFile.entries.map { it.file }).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }
@@ -280,12 +291,15 @@ class RecordFile internal constructor(private val folder: File, private val disk
         Damaged
     }
 
-    private fun save(text: String, over: ByteArray?, prepare: () -> Boolean = { true }): RecordResult = synchronized(saving) {
+    internal fun replace(text: String, over: String, commit: (() -> Unit) -> Unit) =
+        save(text, over.encodeToByteArray(), commit)
+
+    private fun save(text: String, over: ByteArray?, commit: (() -> Unit) -> Unit = { it() }, prepare: () -> Boolean = { true }): RecordResult = synchronized(saving) {
         try {
             if (over == null) makeFolder()
             disk.lock(lockFile()).use {
                 val there = try { disk.read(record) } catch (_: Exception) { return NotSaved(DidNotLoad) }
-                if ((if (over == null) there == null else over.contentEquals(there)) && prepare()) put(record, text) else NotSaved(onDisk(there))
+                if ((if (over == null) there == null else over.contentEquals(there)) && prepare()) put(record, text, commit) else NotSaved(onDisk(there))
             }
         } catch (error: Exception) {
             NotSaved(read(record), reason(error))
