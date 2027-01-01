@@ -101,7 +101,8 @@ internal suspend fun readRange(metric: Metric, grants: suspend () -> Grants, rea
         read()
     } catch (error: Exception) {
         if (error !is SecurityException && error !is IllegalArgumentException) throw error
-        // A provider can refuse the history window while the metric is still granted.
         if (metric !in grants()) throw LostGrant(metric)
+        // Still granted: say the read failed, never that there is no data.
+        throw IllegalStateException(error)
     }
 }

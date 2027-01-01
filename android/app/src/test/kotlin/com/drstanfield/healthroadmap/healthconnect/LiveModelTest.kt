@@ -92,9 +92,19 @@ class LiveModelTest {
         assertEquals(FitnessView.Opening(opening), model.view(key, opening))
     }
 
-    @Test fun historyStopsAtThirtyDaysUS83AC22() = runBlocking {
+    @Test fun readingStartsAtALocalMidnightWithinThirtyDaysUS83AC22() = runBlocking {
         connect(steps)
-        assertEquals(java.time.Duration.ofDays(30), reader.range)
+        assertTrue(reader.range!! <= java.time.Duration.ofDays(30))
+        for ((zone, now, start) in listOf(
+            Triple("Pacific/Auckland", "2027-01-01T14:37", "2026-12-03T00:00"),
+            Triple("Asia/Kolkata", "2027-01-01T00:20", "2026-12-03T00:00"),
+            // The clocks went back on 1 November: 29 days and a late evening are over 30 days.
+            Triple("America/New_York", "2026-11-10T23:30", "2026-10-13T00:00"),
+        )) {
+            val place = java.time.ZoneId.of(zone)
+            fun at(text: String) = java.time.LocalDateTime.parse(text).atZone(place).toInstant()
+            assertEquals(zone, at(start), firstMidnight(at(now), place))
+        }
     }
 
     @Test fun sheetAndEmptyResults() = runBlocking {

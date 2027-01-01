@@ -5,8 +5,9 @@ import androidx.lifecycle.ViewModel
 import com.drstanfield.healthroadmap.healthconnect.LiveEvent.*
 import com.drstanfield.healthroadmap.healthconnect.LiveState.*
 import java.io.File
+import java.time.Duration
 import java.time.Instant
-import java.time.temporal.ChronoUnit
+import java.time.ZoneId
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,6 +16,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.merge
 
 internal class LostGrant(val metric: Metric) : SecurityException()
+
+/** Hourly steps are cut from this instant, so it is a local midnight. Without the history permission Health Connect stops at 30 days. */
+internal fun firstMidnight(now: Instant, zone: ZoneId): Instant {
+    val day = now.atZone(zone).toLocalDate()
+    val start = day.minusDays(29).atStartOfDay(zone).toInstant()
+    return if (Duration.between(start, now) <= Duration.ofDays(30)) start else day.minusDays(28).atStartOfDay(zone).toInstant()
+}
 
 internal class LiveAccess(private val mark: File, val reader: LiveReader) {
     @Volatile var revision = 0L
@@ -148,7 +156,7 @@ internal class LiveModel(
         try {
             val rows = withContext(io) {
                 val now = Instant.now()
-                reader.read(state.grants, now.minus(30, ChronoUnit.DAYS), now)
+                reader.read(state.grants, firstMidnight(now, ZoneId.systemDefault()), now)
             }
             val checked = withContext(io) { if (access.connected()) reader.grants() else emptySet() }
             send(Finished(state.ticket, checked, rows))

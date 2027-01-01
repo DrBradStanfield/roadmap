@@ -16,15 +16,14 @@ class PhoneReaderTest {
         }
     }
 
-    @Test fun rangeRefusalOnlyDropsThatRangeUS83AC22() = runBlocking {
+    @Test fun aRefusedReadIsAFailureWhileTheGrantStandsUS83AC22() = runBlocking {
         val steps = Metric.steps
-        val rows = mutableListOf<Metric>()
-        for (metric in listOf(steps, Metric.vo2Max, Metric.sleep)) readRange(metric, { Metric.entries.toSet() }) {
-            if (metric == steps) throw SecurityException()
-            if (metric == Metric.vo2Max) throw IllegalArgumentException()
-            rows += metric
+        for (refusal in listOf(SecurityException(), IllegalArgumentException())) try {
+            readRange(steps, { Metric.entries.toSet() }) { throw refusal }
+            fail()
+        } catch (failed: IllegalStateException) {
+            assertSame(refusal, failed.cause)
         }
-        assertEquals(listOf(Metric.sleep), rows)
         try {
             readRange(steps, { emptySet() }) { throw SecurityException() }
             fail()
