@@ -61,7 +61,7 @@ class SleepTest {
         val week = FitnessView.Opening("W")
         val cases = listOf(
             Triple(latest, FitnessEvent.NightAt(1, 1), earlier),
-            Triple(earlier, FitnessEvent.ClearSelection, latest),
+            Triple(earlier, FitnessEvent.ClearSelection, earlier),
             Triple(earlier, FitnessEvent.NightAt(2, 1), earlier),
             Triple(earlier, FitnessEvent.NightAt(0, 1), latest),
             Triple(earlier, FitnessEvent.Pick(latest.range), earlier),

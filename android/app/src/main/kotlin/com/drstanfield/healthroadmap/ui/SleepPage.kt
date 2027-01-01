@@ -130,7 +130,7 @@ private fun SleepRange(table: LiveTable, measure: Measure, nights: List<Night>, 
         Text(maths.duration(total.seconds), style = MaterialTheme.typography.titleLarge)
     }
     val read = nights[window.reading]
-    val said = dates.day(read.day.toString()) + ", " + words.getValue(read.total.rule.title) + " " + maths.duration(read.total.seconds)
+    val said = if (total == null) words.getValue("emptyRange").replace("{metric}", measure.title) else dates.day(read.day.toString()) + ", " + words.getValue(read.total.rule.title) + " " + maths.duration(read.total.seconds)
     val tint = checkNotNull(colourOf(measure.tint))
     BoxWithConstraints {
         val axis = valueAxis(data)

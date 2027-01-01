@@ -86,8 +86,7 @@ internal sealed interface FitnessEvent {
 
 internal fun transition(view: FitnessView, event: FitnessEvent): FitnessView = when (event) {
     FitnessEvent.ClearSelection -> when (view) {
-        is FitnessView.Earlier -> FitnessView.Opening(view.range)
-        is FitnessView.Opening -> view
+        is FitnessView.Earlier, is FitnessView.Opening -> view
         is FitnessView.Viewing -> view.copy(chart = view.chart.copy(marked = null))
     }
     is FitnessEvent.NightAt -> when {
