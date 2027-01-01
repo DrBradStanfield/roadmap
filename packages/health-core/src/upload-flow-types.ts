@@ -38,7 +38,7 @@ export type FileStage = FileStatus['s'];
 // original: false means a photo or scan. Never store, count or archive it as an original.
 export interface UploadFile {
   id: string; name: string; zip?: string; bytes: number; hash: string | null; original?: false;
-  pages: { count: number; truncated: boolean } | null; status: FileStatus;
+  pages: { count: number; truncated: boolean; pageCut?: boolean } | null; status: FileStatus;
 }
 // unstored counts originals missing from the cloud. Skips count reviewed rows another writer took.
 // refused includes review and commit refusals. refusedCodes covers only the commit.
@@ -76,11 +76,11 @@ export type UploadEvent =
   | { type: 'picked'; files: PickedFile[]; needsConsent: boolean; now: string }
   | { type: 'consented' }
   | { type: 'listed'; run: number; zip: string; members: ZipMember[] }
-  | { type: 'zipFailed'; run: number; zip: string }
+  | { type: 'zipFailed'; run: number; zip: string; reason?: 'tooLarge' }
   | { type: 'hashed'; run: number; id: string; hash: string; known: Known | null }
-  | { type: 'hashFailed'; run: number; id: string }
-  | { type: 'converted'; run: number; id: string; pages: number; truncated: boolean }
-  | { type: 'convertFailed'; run: number; id: string; reason: 'unreadable' | 'timeout' }
+  | { type: 'hashFailed'; run: number; id: string; reason?: 'empty' }
+  | { type: 'converted'; run: number; id: string; pages: number; truncated: boolean; pageCut?: boolean }
+  | { type: 'convertFailed'; run: number; id: string; reason: 'unreadable' | 'timeout' | 'locked' | 'empty' | 'tooLarge' }
   | { type: 'answered'; run: number; id: string; extraction: UnifiedExtractionResult; legacy: boolean; now: string } // legacy means legacyMatch said known.
   | { type: 'sendFailed'; run: number; id: string; failure: UploadFailure; detail?: FailDetail }
   | { type: 'runRefused'; run: number; reason: RunRefusal }

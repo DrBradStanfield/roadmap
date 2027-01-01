@@ -12,6 +12,7 @@ import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineDownloader
 import com.drstanfield.healthroadmap.engineupdates.Event
 import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import com.drstanfield.healthroadmap.record.Market
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.reminders.PhoneDelivery
@@ -40,7 +41,7 @@ internal class AppStores {
         }
         val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         stores.getOrPut(sample && debug) {
-            if (sample && debug) RecordStore(sampleFile(app)) { EngineHost.open(app.assets) }
+            if (sample && debug) RecordStore(sampleFile(app), null, null, null, market = Market { "US" }) { EngineHost.open(app.assets) }
             else phoneStore(app, launch)
         }
     }
@@ -53,12 +54,14 @@ private fun phoneStore(app: Application, launch: Event.Launch): RecordStore {
     val reminders = Reminders(PhoneDelivery(app))
     val release by lazy { EngineDownloader.forApp(app) }
     val loop = if (BuildConfig.ENGINE_UPDATES) UpdateLoop { release } else null
+    val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
+    val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))
     val reader: (RecordStore.() -> InboxReader)? = if (BuildConfig.INBOX_ENABLED && BuildConfig.DROPBOX_SYNC) {
         { InboxRead(app, file.inbox.cache, { uploads }, { open?.seen?.units }) }
     } else null
-    val table = app.assets.open("sync-page.json").bufferedReader().use { it.readText() }
-    val rules = PromptRules(Json.decodeFromString<Map<String, String>>(table))
-    return RecordStore(file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules, inboxReader = reader) {
+    return RecordStore(
+        file, providers, reminders, live, { loop?.let { EngineBoot(app, launch) } }, loop, promptRules = rules, inboxReader = reader,
+    ) {
         EngineHost.open(app.assets, it)
     }
 }

@@ -2,7 +2,7 @@ import { fileNameLine, MAX_FILE_NAME_LENGTH, zipMemberName } from './lab-extract
 import type { FailDetail, UploadFailure } from './upload-failure';
 import { choose, NO_CHOICES, untick } from './upload-choices';
 import { fileVerdict, requestFlags, UPLOAD_LIMITS, zipMemberVerdict, type UploadPlatform, type UploadReader } from './upload-rules';
-import { LEFT_OUT_TEXT } from './upload-text';
+import { FILE_NOTICE_TEXT, LEFT_OUT_TEXT, UPLOAD_TEXT } from './upload-text';
 import type { FailReason, FileStage, FileStatus, Open, Pick, PickedFile, RunRefusal, UploadEffect, UploadEvent, UploadFile, UploadState, UploadStep } from './upload-flow-types';
 export type * from './upload-flow-types';
 
@@ -135,7 +135,10 @@ function sendFailed(s: UploadState, e: Extract<UploadEvent, { type: 'sendFailed'
     if (UNSENT.includes(f.status.s)) return failed(f, 'dailyLimit');
     return f.status.s === 'failed' && RETRYABLE[f.status.reason] ? failed(f, 'dailyLimit', f.status.attempt) : f;
   });
-  const dropped = files.filter((f, i) => dailyLimited(f) && !dailyLimited(s.files[i])).map((f) => f.id);
+  const dropped = files.flatMap((f, i) => {
+    const before = s.files[i];
+    return dailyLimited(f) && before && !dailyLimited(before) ? [f.id] : [];
+  });
   return pump({ ...s, files }, forget(s.run, dropped));
 }
 
@@ -146,7 +149,7 @@ function settled(step: UploadStep): UploadStep {
 }
 
 function zipFailed(s: UploadState, e: Extract<UploadEvent, { type: 'zipFailed' }>): UploadStep {
-  const step = fileStep(s, { id: e.zip }, 'listing', (f) => [failed(f, 'zipUnreadable'), forget(e.run, [f.id])]);
+  const step = fileStep(s, { id: e.zip }, 'listing', (f) => [failed(f, 'zipUnreadable', 0, e.reason && { message: UPLOAD_TEXT.zipTooLarge }), forget(e.run, [f.id])]);
   return step.state === s ? step : settled(step);
 }
 
@@ -227,11 +230,16 @@ export function transition(s: UploadState, e: UploadEvent): UploadStep {
         return [known, e.known.archiveOnly ? [] : forget(e.run, [f.id])];
       });
     case 'hashFailed':
-      return fileStep(s, e, 'hashing', (f) => [failed(f, 'bytesUnreadable'), []]);
+      return fileStep(s, e, 'hashing', (f) => [failed(f, 'bytesUnreadable', 0, e.reason && { message: UPLOAD_TEXT[e.reason] }), []]);
     case 'converted':
-      return fileStep(s, e, 'converting', (f) => [{ ...f, pages: { count: e.pages, truncated: e.truncated }, status: { s: 'ready', attempt: 1 } }, []]);
+      return fileStep(s, e, 'converting', (f) => [{ ...f, pages: { count: e.pages, truncated: e.truncated, ...(e.pageCut ? { pageCut: true } : {}) }, status: { s: 'ready', attempt: 1 } }, []]);
     case 'convertFailed':
-      return fileStep(s, e, 'converting', (f) => [failed(f, e.reason), []]);
+      return fileStep(s, e, 'converting', (f) => {
+        const reason = e.reason;
+        if (reason === 'unreadable' || reason === 'timeout') return [failed(f, reason), []];
+        const message = reason === 'tooLarge' ? FILE_NOTICE_TEXT.tooLarge : UPLOAD_TEXT[reason];
+        return [failed(f, 'unreadable', 0, { message }), []];
+      });
     case 'answered': return answered(s, e);
     case 'sendFailed': return sendFailed(s, e);
     case 'runRefused': return s.phase === 'open' ? runRefused(s, e.reason) : same(s);

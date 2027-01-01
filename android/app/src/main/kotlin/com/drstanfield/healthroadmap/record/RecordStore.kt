@@ -104,8 +104,9 @@ class RecordStore internal constructor(
     private val updates: () -> EngineBoot? = { null },
     internal val updater: UpdateLoop? = null,
     observe: (() -> Unit) -> NetworkReturn = ::NetworkReturn,
-    inboxReader: (RecordStore.() -> InboxReader)? = null,
     internal val promptRules: PromptRules? = null,
+    private val market: Market = Market { null },
+    inboxReader: (RecordStore.() -> InboxReader)? = null,
     inboxEnabled: Boolean = com.drstanfield.healthroadmap.BuildConfig.INBOX_ENABLED,
     private val openEngine: suspend (EnginePorts) -> EngineHost,
 ) {
@@ -187,6 +188,21 @@ class RecordStore internal constructor(
     internal val signIns get() = cloud?.signIns
 
     internal fun syncNow() = enqueue { if (eraser.state.value == Erase.Idle) cloud?.syncNow() }
+
+    internal suspend fun leaveRecovery(question: Disconnect.Question? = null): Disconnect = turn {
+        if (eraser.state.value != Erase.Idle || shown.value != StoreState.NoRecord) return@turn Disconnect.Failed
+        attempt {
+            when (val disk = file.read()) {
+                RecordResult.Absent -> cloud?.leaveRecovery(question)
+                RecordResult.DidNotLoad -> Disconnect.Protected(Closed(Why.DidNotLoad))
+                RecordResult.Damaged -> Disconnect.Protected(Closed(Why.Damaged))
+                is RecordResult.Record -> when (val result = draw(disk.text, emptyMap())) {
+                    is CannotOpen -> Disconnect.Protected(result.closed)
+                    else -> Disconnect.Failed
+                }
+            }
+        } ?: Disconnect.Failed
+    }
 
     internal suspend fun disconnect(question: Disconnect.Question? = null): Disconnect {
         if (question != null) {
@@ -764,7 +780,7 @@ class RecordStore internal constructor(
         val choices = if (last != null && count.epoch > last.epoch) emptyMap() else open?.choices.orEmpty()
         send(if (shown.value == StoreState.NoRecord) CreateBegan else SaveBegan)
         val cleanup = attempt { follow.shown(view.record, count, chat) } ?: Cleanup.Unconfirmed
-        if (cleanup == Cleanup.Done && last != count) cloud?.inboxView(view)
+        if (cleanup == Cleanup.Done) cloud?.inboxView(view)
         val drawn = attempt { draw(view.record, choices) } ?: DID_NOT_LOAD
         send(if (drawn is Landed) drawn.copy(confirmed = true) else drawn)
         return cleanup
@@ -902,7 +918,7 @@ class RecordStore internal constructor(
     }
 
     private suspend fun draw(text: String, choices: Map<String, String>, client: EngineClient = engine, now: Instant = Instant.now()): StoreEvent {
-        val answer = client.screen(text, now, choices)
+        val answer = client.screen(text, now, choices, market.country())
         val health = answer.valueOrNull()?.let { healthOf(it, live != null) } ?: return CannotOpen(closed(answer))
         return Landed(OpenRecord(text, health, choices, cloud?.session))
     }
@@ -951,3 +967,7 @@ class RecordStore internal constructor(
 class RecordChanged : Exception()
 
 val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.record
+
+internal fun interface Market {
+    fun country(): String?
+}

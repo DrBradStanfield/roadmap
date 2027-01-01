@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,20 +46,23 @@ fun HealthList(health: Health, tints: RowTints, values: ValueControls, supplemen
     fun goTo(line: Int) {
         if (line >= 0) scope.launch { list.animateScrollToItem(line) }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().watchList(list, cards, keys).testTag(HEALTH_LIST).drawWithContent {
-            drawContent()
-            drawn(health)
-        },
-        state = list,
-        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
-    ) {
-        itemsIndexed(health.lines, key = { _, line -> line.key }, contentType = { _, line -> line.content::class }) { index, line ->
-            BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
-                Column(Modifier.testTag(line.key)) {
-                    if (index == anchor) TourTip(values.words.tour, tour)
-                    Over(line)
-                    ContentRow(line.content, CardOpening(cards, line.key), tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
+    val products = remember(list) { ProductPositions(list) }
+    ProductFrame(products, cards, health) {
+        LazyColumn(
+            Modifier.fillMaxSize().imePadding().watchList(list, cards, keys).testTag(HEALTH_LIST).drawWithContent {
+                drawContent()
+                drawn(health)
+            },
+            state = list,
+            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+        ) {
+            itemsIndexed(health.lines, key = { _, line -> line.key }, contentType = { _, line -> line.content::class }) { index, line ->
+                BandRow(line.part, line.topic?.band.colour() ?: MaterialTheme.colorScheme.background) {
+                    Column(Modifier.testTag(line.key)) {
+                        if (index == anchor) TourTip(values.words.tour, tour)
+                        Over(line)
+                        ContentRow(line.content, CardOpening(cards, line.key, products, index), tints, { goTo(health.screening(it)) }, { goTo(health.heading(it)) }, values, supplements, medicines, open, dismiss)
+                    }
                 }
             }
         }

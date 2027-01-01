@@ -48,7 +48,7 @@ import { LAB_TINT, LAB_TINT_DARK, MARKER_TINT, METRIC_TINT, METRIC_TINT_DARK } f
 import { categoryWords } from './plan-card-words';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
-import { UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
+import { FILE_NOTICE_TEXT, UPLOAD_LABS_LABEL, UPLOAD_TEXT } from './upload-text';
 import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
@@ -608,4 +608,19 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
   expect(swift).toContain(` : "${uploadConsent.title}"`);
   expect(swift).toContain(`Text("${uploadConsent.agree}")`);
+});
+
+it('US-83 AC50–52: folder bounds and upload words follow the phone', () => {
+  const { uploadConsent: words } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const reader = swiftSource('LabUpload/LabFileReader.swift');
+  expect(reader.split('_').join('')).toContain(`maxFolderEntries = ${words.folderEntries}`);
+  for (const key of ['folderTooBig', 'folderTooLarge', 'folderEmpty', 'empty']) expect(reader).toContain(words[key]);
+  expect(swiftSource('LabUpload/LabUploadPicks.swift')).toContain(words.scanName);
+  expect(words.scanSteps).toEqual([[2000, 0.65], [2000, 0.5], [1600, 0.5]]);
+  const steps = words.scanSteps.map(([side, quality]: number[]) => `(${side}, ${quality})`).join(', ');
+  expect(swiftSource('LabUpload/LabUploadPicks.swift')).toContain(`[${steps}]`);
+  expect(words.done).toBe(UPLOAD_TEXT.done);
+  expect(words.truncated).toBe(FILE_NOTICE_TEXT.truncated);
+  expect(words.tooLarge).toBe(FILE_NOTICE_TEXT.tooLarge);
+  for (const key of ['folder', 'another', 'locked', 'pageLimit', 'tooManyPages'] as const) expect(words[key]).toBe(UPLOAD_TEXT[key]);
 });

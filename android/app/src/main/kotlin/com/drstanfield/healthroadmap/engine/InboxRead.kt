@@ -34,17 +34,18 @@ internal class InboxRead(
         try {
             val engine = client()
             val rules = FileRules(checkNotNull(engine.uploadRules()))
-            check(bytes.size <= rules.limits.fileBytes)
+            val type = rules.listedType(name)
+            // The file itself can never be read, so it must not hold up the ones after it.
+            if (type == null || bytes.isEmpty() || bytes.size > rules.limits.fileBytes) return unreadable(request)
             UploadCache(phone, rules, folder).use { cache ->
-                val source = cache.hold(name, rules.type(name), true) { it.writeBytes(bytes) }
+                val source = cache.hold(name, type, true) { it.writeBytes(bytes) }
                 val files = PhoneUploads(cache, engine, listOf(source))
                 val id = files.picks.keys.single()
                 val pages = try {
                     files.convert(id)
                 } catch (failure: ReadFailure) {
                     currentCoroutineContext().ensureActive()
-                    if (failure is PageWriteFailure || !request.allowed()) return droppedRead()
-                    return buildJsonObject { put("failure", "unreadable") }
+                    return if (failure is PageWriteFailure) droppedRead() else unreadable(request)
                 }
                 currentCoroutineContext().ensureActive()
                 return send(cache.root, request, files.pages(id), units() ?: "si", flags).inboxAnswer(pages)
@@ -55,6 +56,9 @@ internal class InboxRead(
         }
     }
 }
+
+private fun unreadable(request: InboxRequest) =
+    if (request.allowed()) buildJsonObject { put("failure", "unreadable") } else droppedRead()
 
 internal fun droppedRead() = labFailure("dropped").inboxAnswer(null)
 

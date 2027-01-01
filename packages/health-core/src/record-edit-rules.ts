@@ -13,7 +13,7 @@ export interface EditContext {
   now: string;
   /** Latest accepted day (`YYYY-MM-DD`). Defaults to local today.
    * Headless writers pass `latestDayOnEarth(now)` to allow users ahead of local time. */
-  latestDay?: string;
+  latestDay?: string | undefined;
 }
 
 export type EditRejectionReason =
@@ -92,7 +92,7 @@ export function slotOfRow(row: FileMeasurement | FileLabValue, day = dayOf(row.r
   return `${slotBase(row)}@${day}`;
 }
 
-export type LabQuantity = { name: string; value: number; unit: string; comparator?: Comparator };
+export type LabQuantity = { name: string; value: number; unit: string; comparator?: Comparator | undefined };
 
 /** Convert each side by its own name. BUN keeps its factor into the urea slot. */
 export function sameLabQuantity(held: LabQuantity, offered: LabQuantity): boolean {

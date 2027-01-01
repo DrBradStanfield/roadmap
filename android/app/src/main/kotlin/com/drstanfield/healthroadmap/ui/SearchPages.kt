@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -70,9 +71,13 @@ fun TestSearchPage(search: TestSearch, controls: ValueControls) {
     }
 }
 
-/** Words as they are typed. The box itself says the placeholder to TalkBack, empty or filled. */
+/** Words as they are typed. The box itself says its label to TalkBack, empty or filled. */
 @Composable
-fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default, maxLines: Int = 1, type: (String) -> Unit) {
+fun WordsBox(
+    text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default,
+    maxLines: Int = 1, label: String = placeholder, enabled: Boolean = true, actions: KeyboardActions = KeyboardActions.Default,
+    type: (String) -> Unit,
+) {
     var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     OutlinedTextField(
         if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length)),
@@ -80,12 +85,14 @@ fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: Ke
             typed = it
             if (it.text != text) type(it.text)
         },
-        modifier.semantics { contentDescription = placeholder },
+        modifier.semantics { contentDescription = label },
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = { Text(placeholder, Modifier.clearAndSetSemantics {}) },
         singleLine = maxLines == 1,
         maxLines = maxLines,
         keyboardOptions = keyboard,
+        keyboardActions = actions,
+        enabled = enabled,
         shape = RoundedCornerShape(14.dp),
     )
 }

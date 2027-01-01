@@ -27,6 +27,10 @@ import com.drstanfield.healthroadmap.engineupdates.EngineBoot
 import com.drstanfield.healthroadmap.engineupdates.EngineStore
 import com.drstanfield.healthroadmap.engineupdates.Event
 import com.drstanfield.healthroadmap.engineupdates.asset
+import com.drstanfield.healthroadmap.engine.EngineClient
+import com.drstanfield.healthroadmap.upload.Capture
+import com.drstanfield.healthroadmap.upload.FileRules
+import com.drstanfield.healthroadmap.upload.UploadCache
 import java.io.Closeable
 import java.io.File
 import java.io.FileDescriptor
@@ -46,8 +50,18 @@ class StoppedSaveService : Service() {
             place.finished.writeText("done")
             die()
         }
+        if (message.arg1 == StoppedSave.CAMERA) {
+            val rules = runBlocking {
+                EngineHost.open(assets).use { FileRules(checkNotNull(EngineClient(it, "").uploadRules())) }
+            }
+            val cache = UploadCache(this, rules)
+            cache.hold("page.jpg", "image/jpeg", false) { it.writeBytes(byteArrayOf(1)) }
+            Capture(cache)
+            die()
+        }
         if (message.arg1 == StoppedSave.TRIAL) trial(place, message.what)
         if (message.arg1 in StoppedSave.LIFT..StoppedSave.LEAVE) driveStore(place, message.arg1, StoppingDisk(message.what, counting = false))
+        if (message.arg1 == StoppedSave.RECOVERY) recovery(place, StoppingDisk(message.what, counting = false))
         val drive = message.arg2 >= 2
         if (message.arg1 == StoppedSave.CLOUD_ERASE) cloudErase(place, drive, StoppingDisk(message.what, counting = false), message.arg2 % 2 == 1)
         if (message.arg1 == StoppedSave.OFFLINE) offline(place, drive, StoppingDisk(message.what, counting = false))
@@ -197,6 +211,21 @@ class StoppedSaveService : Service() {
         die()
     }
 
+    private fun recovery(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val remote = place.drive()
+        val http = HttpSender { request ->
+            if (!disk.counting) HttpReply.Unreached(-1009) else remote.send(request).also { place.cloud.writeText(remote.record) }
+        }
+        val box = Dropbox(RecordFile(place.folder, disk), http, "StoppedSave", remote)
+        val store = RecordStore(box.providers) { EngineHost.open(assets, it) }
+        store.syncStatus.first { it.status == "problem" }
+        disk.counting = true
+        val ask = store.leaveRecovery() as Disconnect.Question
+        check(store.leaveRecovery(ask) == Disconnect.NothingCopied)
+        place.finished.writeText("done")
+        die()
+    }
+
     private fun offline(place: StoppedSave, drive: Boolean, disk: StoppingDisk): Nothing = runBlocking {
         val box = Dropbox(RecordFile(place.folder, disk), HttpSender { HttpReply.Unreached(-1009) }, "StoppedSave", if (drive) OneDriveRecord("") else null)
         val store = RecordStore(box.providers) { EngineHost.open(assets, it) }
@@ -245,8 +274,10 @@ internal class StoppedSave(context: Context) {
         const val PORT = 4
         const val SIGN_IN = 5
         const val OFFLINE = 6
-        const val INBOX = 13
+        const val INBOX = 15
         const val TRIAL = 12
+        const val RECOVERY = 13
+        const val CAMERA = 14
         const val BEFORE_FRAME = -1
         const val DISCONNECT = 7
         const val CLOUD_ERASE = 8

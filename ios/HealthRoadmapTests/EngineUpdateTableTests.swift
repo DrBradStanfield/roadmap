@@ -142,13 +142,7 @@ final class EngineUpdateTableTests: XCTestCase {
                 try folder.write(state)
             }
             let outcome = await check(start.addingTimeInterval(TimeInterval(row.elapsed)))
-            if row.failed {
-                XCTExpectFailure("EngineUpdater.start records lastCheck before the request succeeds.") {
-                    XCTAssertEqual(outcome != .notDue, row.due)
-                }
-            } else {
-                XCTAssertEqual(outcome != .notDue, row.due)
-            }
+            XCTAssertEqual(outcome != .notDue, row.due, "\(row.elapsed) s, failed: \(row.failed)")
         }
     }
 }

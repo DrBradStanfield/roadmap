@@ -237,7 +237,12 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         clearLeftovers()
     }
 
-    fun endFirstConnect(): Boolean = file.drop(SyncFile.FIRST_CONNECT)
+    internal fun leaveRecovery(saved: Link.Connected): Boolean = file.holding {
+        val account = saved.account ?: return@holding false
+        if (!saved.firstConnect || !file.unlinkRecovery(saved.provider, account)) return@holding false
+        clearLeftovers()
+        true
+    }
 
     /**
      * What a connect or a disconnect that stopped left behind. For a launch only: a sign-in under way has no provider yet.

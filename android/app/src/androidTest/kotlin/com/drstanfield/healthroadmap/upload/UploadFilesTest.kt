@@ -65,6 +65,12 @@ class UploadFilesTest {
         val limits = JSONObject(answer)
         limits.getJSONObject("limits").put("fileBytes", 2).put("folderBytes", 2)
         UploadCache(context, FileRules(limits.toString())).use { cache ->
+            val failure = assertThrows(ReadFailure::class.java) {
+                cache.readAll(listOf("a.pdf", "b.pdf")) { name ->
+                    cache.document(name, 2, { null }) { byteArrayOf(1, 2).inputStream() }
+                }
+            }
+            assertEquals("selectionTooLarge", failure.reason)
             val picked = cache.readAll(listOf("a.other", "b", "c.pdf", "d.pdf", "e.pdf")) { name ->
                 val length = when (name) {
                     "c.pdf" -> 99L
@@ -109,6 +115,7 @@ class UploadFilesTest {
         }
         capture.close()
         assertEquals(listOf("empty.pdf", "gone.pdf", "Photo.jpg", "", "good.pdf"), picked.map { it.name })
+        assertEquals("empty", assertThrows(ReadFailure::class.java) { picked.first().stream() }.reason)
         for (item in picked.take(4)) {
             assertEquals(0L, item.length)
             assertThrows(ReadFailure::class.java) { item.stream() }
@@ -188,7 +195,7 @@ class UploadFilesTest {
         assertThrows(ReadFailure::class.java) { files.document(Uri.parse("content://invalid/missing")) }
     }
 
-    @Test fun mixedPagesAndLifetime() {
+    @Test fun mixedPagesAndLifetime() = runBlocking<Unit> {
         val pdf = files.hold("test.pdf", "application/pdf", true) { file ->
             val doc = PdfDocument()
             try {
@@ -205,6 +212,7 @@ class UploadFilesTest {
         val small = JSONObject(answer).apply { getJSONObject("limits").put("pdfPages", 2).put("textPageChars", 30) }
         val pages = pdf.convert(FileRules(small.toString()))
         assertTrue(pages.truncated)
+        assertEquals(3, pages.total)
         assertEquals(2, pages.files.size)
         assertEquals("image/jpeg", pages.files.first().type)
         val next = pages.files.last()
@@ -217,6 +225,18 @@ class UploadFilesTest {
         pdf.answer()
         assertThrows(ReadFailure::class.java) { next.stream() }
         assertTrue(pdf.digest().matches(Regex("sha256-[0-9a-f]{64}")))
+        // US-83 AC52
+        val locked = assertThrows(ReadFailure::class.java) { pdf.convert(rules) { throw SecurityException() } }
+        assertEquals("locked", locked.reason)
+        UploadCache(context, FileRules(small.toString())).use { cache ->
+            EngineHost.open(context.assets).use { host ->
+                val phone = PhoneUploads(cache, EngineClient(host, ""), listOf(pdf))
+                val id = phone.picks.keys.single()
+                assertFalse(phone.cutPages(id))
+                phone.convert(id)
+                assertTrue(phone.cutPages(id))
+            }
+        }
         pdf.forget()
         assertThrows(ReadFailure::class.java) { pdf.digest() }
     }
@@ -253,7 +273,9 @@ class UploadFilesTest {
             assertEquals(dropped, missing.read("page.png", bytes, flags, request))
             val failed = InboxRead(context, folder, { client }, { "si" }) { _, _, _, _, _ -> throw ReadFailure("late") }
             assertEquals(dropped, failed.read("page.png", bytes, flags, request))
-            assertEquals(dropped, read.read("page.png", byteArrayOf(), flags, request))
+            val unreadable = Json.parseToJsonElement("""{"failure":"unreadable"}""")
+            assertEquals(unreadable, read.read("page.png", byteArrayOf(), flags, request))
+            assertEquals(unreadable, read.read("page.unlisted", bytes, flags, request))
             assertTrue(checkNotNull(folder.list()).isEmpty())
             assertTrue(folder.delete())
             folder.writeText("occupied")

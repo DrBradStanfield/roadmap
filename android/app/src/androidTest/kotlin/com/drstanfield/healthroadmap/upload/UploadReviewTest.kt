@@ -134,6 +134,29 @@ class UploadReviewTest {
         }
     }
 
+    /** US-83 AC51 */
+    @Test fun backAsksBeforeDiscardingHeldPages() {
+        val camera = CameraReportTest()
+        try {
+            camera.withPage { entry ->
+                stage.activityRule.scenario.onActivity { activity ->
+                    activity.setContent { UploadSheet(entry) }
+                }
+                val count = entry.word("pageCount").replace("{count}", "1")
+                stage.onNodeWithText(count).assertIsDisplayed()
+                com.drstanfield.healthroadmap.engine.instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                stage.waitUntil(5_000) { entry.door is Door.Discard }
+                stage.onNodeWithText(entry.word("keep")).performClick()
+                stage.onNodeWithText(count).assertIsDisplayed()
+                stage.onNodeWithText(entry.word("close")).performClick()
+                stage.onNodeWithText(entry.word("discard")).performClick()
+                stage.runOnIdle { assertEquals(Door.Outside, entry.door) }
+            }
+        } finally {
+            camera.leave()
+        }
+    }
+
     @Test fun menuWithdrawsAtSources() {
         val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
         fun word(key: String) = words.getValue(key).jsonPrimitive.content

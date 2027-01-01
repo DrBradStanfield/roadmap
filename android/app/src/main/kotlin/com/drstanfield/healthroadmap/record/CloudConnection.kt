@@ -249,11 +249,37 @@ internal class CloudConnection(
         visible()
     }
 
+    suspend fun leaveRecovery(question: Disconnect.Question?): Disconnect {
+        val saved = files.link() as? Link.Connected ?: return Disconnect.Failed
+        if (!connection.firstConnect || !saved.firstConnect || saved.provider != connection.provider ||
+            session != null || status.replayCache.lastOrNull()?.answer?.status != "problem"
+        ) return Disconnect.Failed
+        if (file.read(SyncFile.PENDING) != RecordResult.Absent || file.checking() || file.chatErasePending()) return Disconnect.Failed
+        return engine.disconnect(saved.provider, connection.signInKey, question) leave@{ held ->
+            val failed = CloudStep.Outcome("failed", false)
+            if (held != "none" || !providers.leave()) return@leave failed
+            val close = (engine.cloudClose().valueOrNull() as? DoorAnswer.Text)?.text
+            val answer = afterClose(close)
+            if (close != "none" || answer.outcome != "done" || !files.leaveRecovery(saved)) return@leave failed
+            providers.clearExcept()
+            send("disconnectStarted")
+            send("disconnectEnded") {
+                put("attempt", connection.attempt)
+                put("close", "closed")
+            }
+            phone()
+            answer
+        }
+    }
+
     suspend fun disconnect(question: Disconnect.Question?, readable: suspend (String) -> Boolean): Disconnect {
         val provider = connection.provider ?: return Disconnect.Failed
         if (file.checking()) return Disconnect.Failed
         val failed = CloudStep.Outcome("failed", false)
         return engine.disconnect(provider, connection.signInKey, question) leave@{
+            if (!connection.firstConnect && file.read(SyncFile.FIRST_CONNECT) != RecordResult.Absent &&
+                !file.remember(provider)
+            ) return@leave failed
             if (!providers.leave()) return@leave failed
             send("disconnectStarted")
             val closing = connection.attempt
@@ -282,12 +308,7 @@ internal class CloudConnection(
         lateinit var answer: CloudStep.Outcome
         val checked = files.copyDown {
             val close = (engine.cloudClose(copyDown = true).valueOrNull() as? DoorAnswer.Text)?.text
-            val check = buildJsonObject {
-                put("ask", "afterClose")
-                put("close", close)
-                put("forSwitch", false)
-            }
-            answer = engine.cloudStep(check.toString()) as CloudStep.Outcome
+            answer = afterClose(close)
             answer.outcome == "done"
         }
         if (checked != null && readable(checked.text) && files.disconnect(checked)) {
@@ -295,6 +316,15 @@ internal class CloudConnection(
             return answer
         }
         return CloudStep.Outcome("failed", false)
+    }
+
+    private suspend fun afterClose(close: String?): CloudStep.Outcome {
+        val check = buildJsonObject {
+            put("ask", "afterClose")
+            put("close", close)
+            put("forSwitch", false)
+        }
+        return engine.cloudStep(check.toString()) as CloudStep.Outcome
     }
 
     suspend fun flushUpload() {
@@ -357,7 +387,8 @@ internal class CloudConnection(
             next.provider == null || next.firstConnect || type == "disconnectStarted" -> transition(launchDraft, LaunchEvent.End)
             else -> next.session?.let { transition(launchDraft, LaunchEvent.Opened(it)) } ?: launchDraft
         }
-        if (before?.firstConnect == true && !next.firstConnect) files.endFirstConnect()
+        // A first open that landed while the person was editing has joined the two copies too.
+        if (before?.firstConnect == true && !next.firstConnect) next.provider?.let(file::remember)
         runEffects(next, returned, view)
         if (type == "opened" && view != null) {
             inboxView(view)
@@ -382,7 +413,7 @@ internal class CloudConnection(
             is Effect.Open -> open(effect)
             is Effect.CloseSession -> engine.cloudClose()
             is Effect.Refuse -> refusals.trySend(effect.message)
-            is Effect.Remember -> file.keep(SyncFile.HISTORY, effect.provider)
+            is Effect.Remember -> file.remember(effect.provider)
             Effect.Cancel -> returned?.grant?.notKept()
         }
         if (view != null && next.session == view.session && next.effects.none { it is Effect.ShowCloud }) show(view, ChatStep.Check)
