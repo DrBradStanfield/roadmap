@@ -202,8 +202,64 @@ final class DrawnTopicTests: XCTestCase {
             try refused(fewer, "\(topic["id"] ?? "") left out")
         }
         try refused(Self.with(answer.layout, 0, 0) { $0 + [["kind": "row", "id": "not-in-the-record"]] }, "an unknown row")
+        for (id, topic) in [("whtr", "weight"), ("egfr", "bloodTests"), ("nonHdl", "cholesterol")] {
+            let (t, g) = try place(topic, in: answer.layout) { $0["id"] as? String == id }
+            try refused(Self.with(answer.layout, t, g) { lines in
+                lines.map { line in line["id"] as? String == id ? line.merging(["opens": "ldl"]) { _, new in new } : line }
+            }, "\(id) opens another page")
+        }
         XCTAssertEqual(kinds, ["row", "derived", "suggestion", "screening", "question", "medicine", "supplement", "stopped", "action", "slot"], "every kind was tried")
         XCTAssertGreaterThan(checked, 100)
+    }
+
+    /// The first group of a topic that holds such a line.
+    private func place(_ id: String, in layout: [String: Any], _ holds: ([String: Any]) -> Bool) throws -> (topic: Int, group: Int) {
+        let t = try XCTUnwrap(Self.topics(layout).firstIndex { $0["id"] as? String == id })
+        return (t, try XCTUnwrap(Self.groups(Self.topics(layout)[t]).firstIndex { Self.lines($0).contains(where: holds) }, id))
+    }
+
+    /// A layout that holds everything once, but that the view would draw otherwise than it was sent.
+    func testALayoutDrawnOtherwiseThanSentIsRefused_US73_AC33() throws {
+        let answer = try everything()
+        let own = try answer.page(nil)
+        func regrouped(_ topic: Int, _ change: ([[String: Any]]) -> [[String: Any]]) -> [String: Any] {
+            var (layout, all) = (answer.layout, Self.topics(answer.layout))
+            all[topic]["groups"] = change(Self.groups(all[topic]))
+            layout["topics"] = all
+            return layout
+        }
+        func refused(_ layout: [String: Any], _ why: String) throws {
+            XCTAssertNil(HealthPage.engineOrder(try answer.read(layout), answer.data, answer.plan, answer.topics, answer.questions), why)
+            XCTAssertEqual(try answer.page(layout), own, why)
+        }
+        let screening = try place("screening", in: answer.layout) { $0["kind"] as? String == "screening" }
+        try refused(regrouped(screening.topic) { groups in
+            var (groups, half) = (groups, groups[screening.group])
+            let lines = Self.lines(half)
+            XCTAssertGreaterThan(lines.count, 1)
+            half["lines"] = Array(lines.prefix(1))
+            groups[screening.group]["lines"] = Array(lines.dropFirst())
+            return groups.prefix(screening.group) + [half] + groups.dropFirst(screening.group)
+        }, "a section in two halves")
+
+        // The guide at the end of a topic, moved between its two cards: whole and once, but out of its kind's place.
+        let guide = try place("weight", in: answer.layout) { $0["kind"] as? String == "question" }
+        let card = try place("weight", in: answer.layout) { $0["kind"] as? String == "suggestion" }
+        let question = try XCTUnwrap(Self.lines(Self.groups(Self.topics(answer.layout)[guide.topic])[guide.group]).first)
+        func mixed(_ between: Bool) -> [String: Any] {
+            regrouped(guide.topic) { groups in
+                let isCard = { (group: [String: Any]) in Self.lines(group).contains { $0["kind"] as? String == "suggestion" } }
+                let cards = groups.filter(isCard).flatMap(Self.lines)
+                let lines = between ? cards.prefix(1) + [question] + cards.dropFirst() : cards + [question]
+                let rest = groups.enumerated().filter { !isCard($0.element) && $0.offset != guide.group }
+                return rest.filter { $0.offset < card.group }.map(\.element) + [["lines": Array(lines)]] + rest.filter { $0.offset > card.group }.map(\.element)
+            }
+        }
+        XCTAssertNotNil(HealthPage.engineOrder(try answer.read(mixed(false)), answer.data, answer.plan, answer.topics, answer.questions), "cards, then the guide")
+        try refused(mixed(true), "a guide between two cards of one group")
+
+        let list = try place("supplements", in: answer.layout) { $0["kind"] as? String == "supplement" }
+        try refused(regrouped(list.topic) { $0.reversed() }, "the supplements taken before the list")
     }
 
     /// Topics, groups and rows follow the engine. A card moved out of US-73 AC4's order does not.

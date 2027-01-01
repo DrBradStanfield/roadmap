@@ -38,6 +38,7 @@ extension HealthPage {
         if data.screeningNote != nil {
             items.append("screening: note")
         } else {
+            add("screening", "section", data.screenings.filter { !$0.groups.isEmpty }.map(\.item))
             for group in data.screenings.flatMap(\.groups) {
                 add("screening", "group", [group.id])
                 // Its row says the first. Its sheet says the rest.
@@ -58,11 +59,11 @@ extension HealthPage {
     private static func values(_ data: MyData, _ add: (String, String, [String]) -> Void) {
         let (rows, tests) = (data.planRows?.value, data.bloodTests.map(\.id))
         let kidneys = tests.filter { $0 == "creatinine" }
-        let egfr = !kidneys.isEmpty && data.egfr?.value != nil && rows?.egfrOpens != nil ? ["egfr"] : []
+        let egfr = !kidneys.isEmpty && data.egfr?.value != nil && rows?.egfrOpens != nil ? ["egfr opens \(rows?.egfrOpens ?? "")"] : []
         let (pressure, body) = (data.vitals.filter { $0.metric == MyData.bloodPressure }, data.vitals.filter { $0.metric != MyData.bloodPressure })
-        add("weight", "value", body.map { $0.metric == "waist" && data.whtr?.value?.latest != nil ? "whtr" : $0.id } + tests.filter { $0 == "hba1c" })
+        add("weight", "value", body.map { $0.metric == "waist" && data.whtr?.value?.latest != nil ? "whtr opens waist" : $0.id } + tests.filter { $0 == "hba1c" })
         add("bloodPressure", "value", pressure.map(\.id) + kidneys + egfr)
-        add("cholesterol", "value", rows?.cholesterol ?? [])
+        add("cholesterol", "value", (rows?.cholesterol ?? []).map { $0 == "nonHdl" ? "nonHdl opens \(rows?.nonHdlOpens ?? "")" : $0 })
         let labs = (data.labTests ?? []).map(\.id).filter { egfr.isEmpty || $0 != rows?.egfrHides }
         add("bloodTests", "value", tests + (rows?.listsPsa?.value == true ? [data.psa.id] : []) + egfr + labs + ["add"])
     }
@@ -87,7 +88,7 @@ private extension DrawnTopic.Part {
         case .providerMedicines: ["providerMedicines"]
         case .screeningNote: ["note"]
         case .screenings(let sections, let advice):
-            sections.flatMap(\.groups).flatMap { group in ["group \(group.id)"] + (advice[group.id].map { ["advice \($0.id)"] } ?? []) }
+            sections.map { "section \($0.item)" } + sections.flatMap(\.groups).flatMap { group in ["group \(group.id)"] + (advice[group.id].map { ["advice \($0.id)"] } ?? []) }
         case .supplements(let drawn):
             ((drawn.list?.rows ?? []) + (drawn.list?.group?.rows ?? [])).map { "offered \($0.key)" }
                 + drawn.others.map { "taken \($0.key)" } + drawn.stopped.map { "stopped \($0.key)" } + ["add"]
@@ -95,12 +96,18 @@ private extension DrawnTopic.Part {
     }
 }
 
+private extension FormSection {
+    /// By all its screenings, so a section drawn in two halves matches neither.
+    var item: String { groups.map(\.id).sorted().joined(separator: ", ") }
+}
+
 private extension DrawnTopic.Value {
     var item: String {
         switch id {
         // The ratio stands in the waist's place, under its own name.
-        case MyDataView.firstRow: label == page.label ? page.id : "whtr"
-        case "egfr.plan": "egfr"
+        case MyDataView.firstRow: label == page.label ? page.id : "whtr opens \(page.id)"
+        case "egfr.plan": "egfr opens \(page.id)"
+        case "nonHdl": "nonHdl opens \(page.id)"
         default: id
         }
     }

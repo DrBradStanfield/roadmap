@@ -11,11 +11,11 @@ export function expectedItems({ myData: d, plan }: Answer): string[] {
   const add = (topic: string, kind: string, ids: readonly string[]) => items.push(...ids.map(id => `${topic}: ${kind} ${id}`));
   const has = (metric: string) => d.bloodTests.some(r => r.metric === metric);
   const pressure = (metric: string) => metric === 'blood_pressure';
-  const egfr = d.egfr && d.planRows.egfrOpens && has('creatinine') ? ['egfr'] : [];
+  const egfr = d.egfr && d.planRows.egfrOpens && has('creatinine') ? [`egfr opens ${d.planRows.egfrOpens}`] : [];
   const vitals = d.vitals.map(r => r.metric);
-  add('weight', 'value', [...vitals.filter(m => !pressure(m)).map(m => (m === 'waist' && d.whtr ? 'whtr' : m)), ...has('hba1c') ? ['hba1c'] : []]);
+  add('weight', 'value', [...vitals.filter(m => !pressure(m)).map(m => (m === 'waist' && d.whtr ? 'whtr opens waist' : m)), ...has('hba1c') ? ['hba1c'] : []]);
   add('bloodPressure', 'value', [...vitals.filter(pressure), ...has('creatinine') ? ['creatinine'] : [], ...egfr]);
-  add('cholesterol', 'value', d.planRows.cholesterol);
+  add('cholesterol', 'value', d.planRows.cholesterol.map(id => (id === 'nonHdl' ? `nonHdl opens ${d.planRows.nonHdlOpens}` : id)));
   add('bloodTests', 'value', [...d.bloodTests.map(r => r.metric), ...d.planRows.listsPsa ? ['psa'] : [], ...egfr,
     ...d.labTests.map(r => 'lab:' + r.metric).filter(id => !(egfr.length && id === d.planRows.egfrHides)), 'add']);
   items.push('sleep: live', 'fitness: live', 'cholesterol: providerMedicines');
@@ -46,6 +46,7 @@ export function expectedItems({ myData: d, plan }: Answer): string[] {
     // Its row says the first. Its sheet says the rest.
     add('screening', 'advice', onRows.filter(r => r.group === id).flatMap(r => r.suggestions.slice(0, 1).map(s => s.id)));
   }
+  if (d.screeningNote == null) add('screening', 'section', d.screenings.filter(s => s.groups.length).map(s => s.groups.map(g => g.id).sort().join(', ')));
   const drawn = new Set([...[...cards.values()].flat(), ...onRows.flatMap(r => r.suggestions.map(s => s.id)),
     ...offered.flatMap(r => [r.card?.id, ...r.product?.inside.map(i => i.card?.id) ?? []])]);
   // The waist row asks for the waist itself.
@@ -63,9 +64,11 @@ export function layoutItems({ topics }: HealthLayout): string[] {
   return topics.flatMap(({ id: topic, groups }) => {
     const lines = groups.flatMap(g => g.lines);
     const cards = lines.flatMap(l => (l.kind === 'suggestion' ? [l.id] : []));
-    return [topic, ...lines.flatMap(line => {
+    const sections = groups.map(g => g.lines.flatMap(l => (l.kind === 'screening' ? [l.id] : [])).sort().join(', ')).filter(Boolean);
+    return [topic, ...sections.map(ids => `${topic}: section ${ids}`), ...lines.flatMap(line => {
       switch (line.kind) {
-        case 'row': case 'derived': return [`value ${line.id}`];
+        case 'row': return [`value ${line.id}`];
+        case 'derived': return [`value ${line.id} opens ${line.opens}`];
         case 'suggestion': return [`card ${cards.indexOf(line.id) + 1} ${line.id}`, ...line.question ? [`question ${line.question}`] : []];
         case 'question': case 'medicine': return [`${line.kind} ${line.id}`];
         case 'screening': return [`group ${line.id}`, ...line.suggestions.slice(0, 1).map(id => `advice ${id}`)];
@@ -78,10 +81,27 @@ export function layoutItems({ topics }: HealthLayout): string[] {
   }).sort();
 }
 
-/** The order of everything but the cards, which US-73 AC4 orders by priority. A group's cards are a set. */
+/** The iPhone draws a group's kinds in this order, and the supplement list from its first group to its last as one. It
+ *  refuses any other. */
+const DRAWN = ['slot', 'row', 'addBloodTest', 'suggestion', 'question', 'medicine', 'screening', 'list', 'more', 'active', 'addSupplement', 'stopped'];
+export const misordered = ({ layout, myData }: Answer) => {
+  const more = ('list' in myData.supplements && myData.supplements.list?.group?.rows.map(r => r.key)) || [];
+  const rank = (l: HealthLayout['topics'][number]['groups'][number]['lines'][number]) => DRAWN.indexOf(
+    l.kind === 'derived' ? 'row' : l.kind === 'action' ? l.id : l.kind !== 'supplement' ? l.kind : l.source === 'list' && more.includes(l.id) ? 'more' : l.source);
+  return layout.topics.flatMap(({ id, groups }) => {
+    const drawn = groups.map(g => g.lines.map(rank));
+    const isList = drawn.map(ranks => ranks.some(r => r >= DRAWN.indexOf('list')));
+    const first = isList.indexOf(true);
+    if (first >= 0) drawn.splice(first, isList.lastIndexOf(true) + 1 - first, drawn.slice(first, isList.lastIndexOf(true) + 1).flat());
+    return drawn.filter(ranks => ranks.some((r, i) => r < ranks[i - 1])).map(ranks => `${id}: ${ranks.map(r => DRAWN[r]).join(', ')}`);
+  });
+};
+
+/** The order of everything but the cards, which US-73 AC4 orders by priority. A group's cards are a set.
+ *  `without` leaves out lines by kind and id. */
 export const layoutOrder = ({ topics }: HealthLayout, without: readonly string[] = []) => topics.map(({ id, groups }) => ({
   id, groups: groups.map(({ lines }) => {
-    const cards = lines.filter(l => l.kind === 'suggestion').map(l => l.id).filter(card => !without.includes(card)).sort();
-    return [...lines.filter(l => l.kind !== 'suggestion').map(l => `${l.kind} ${l.id}`), ...cards.length ? [cards.join(', ')] : []];
+    const cards = lines.filter(l => l.kind === 'suggestion').map(l => l.id).filter(card => !without.includes(`suggestion ${card}`)).sort();
+    return [...lines.filter(l => l.kind !== 'suggestion').map(l => `${l.kind} ${l.id}`).filter(line => !without.includes(line)), ...cards.length ? [cards.join(', ')] : []];
   }).filter(group => group.length),
 }));
