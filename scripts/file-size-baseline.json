@@ -2,11 +2,6 @@
   "limit": 500,
   "exempt": {},
   "files": {
-    "packages/health-core/src/record-edits.ts": 455,
-    "packages/health-core/src/units.ts": 463,
-    "packages/health-core/src/lab-catalog.ts": 802,
-    "widget-src/src/components/HealthTool.tsx": 478,
-    "app/routes/api.chat.ts": 686,
-    "app/lib/chat.server.ts": 483
+    "packages/health-core/src/lab-catalog.ts": 565
   }
 }
