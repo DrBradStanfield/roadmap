@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.supplements
 
+import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -8,6 +9,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -27,10 +29,12 @@ import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Health
+import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.healthOf
 import com.drstanfield.healthroadmap.health.tints
 import com.drstanfield.healthroadmap.medicines.Medicines
+import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.opened
@@ -45,6 +49,7 @@ import com.drstanfield.healthroadmap.ui.SupplementControls
 import com.drstanfield.healthroadmap.ui.ValueControls
 import com.drstanfield.healthroadmap.values.Values
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -228,16 +233,115 @@ class ProductTest : SupplementPages() {
     }
 
     @Test
-    fun doneSavesTheInlineField() {
+    fun ordinarySourcesAreOpenWithTheCard() {
+        val health = answer(null)
+        val line = health.lines.first { !(it.content as? Content.Supplement)?.row?.card?.references.isNullOrEmpty() }
+        val row = (line.content as Content.Supplement).row
+        check(row.product == null)
+        display(Health(health.screen, listOf(line)))
+        click(hasText(row.title))
+        stage.onNode(hasTestTag("supplement.sources")).assertDoesNotExist()
+        for (source in checkNotNull(row.card?.references)) assertTrue(count(hasText(source.label)) > 0)
+    }
+
+    private fun inlineField(): Content.Supplement {
         show(taking())
         val list = checkNotNull(runBlocking { store.opened() }.health.screen.myData.supplements.list)
-        val row = list.rows.first { it.dose }
-        tapTick(row.title)
-        val field = hasContentDescription(list.words.whichOne) and hasSetTextAction()
-        toList(field)
-        stage.onNode(field).performClick()
-        stage.onNode(field).performTextReplacement("xyz")
-        stage.onNode(field).performImeAction()
+        tapTick(list.rows.first { it.dose }.title)
+        toList(hasSetTextAction())
+        return runBlocking { store.opened() }.health.lines.mapNotNull { it.content as? Content.Supplement }.single { it.taken != null }
+    }
+
+    @Test
+    fun theDosePageUsesTheSavedName() {
+        val item = inlineField()
+        stage.onNode(hasSetTextAction()).performClick().performTextReplacement(" xyz ")
+        stage.onNode(hasText(checkNotNull(item.day)) and hasClickAction()).performClick()
+        waitFor("Dose")
+        assertEquals("xyz", sheet.draft.name)
+        assertEquals("xyz", stored.single().name)
+    }
+
+    @Test
+    fun aRefusalKeepsTheInlineDraft() {
+        inlineField()
+        files.disk.isFull = true
+        val field = stage.onNode(hasSetTextAction())
+        field.performClick().performTextReplacement("xyz").performImeAction()
+        waitFor(SharedWords.NOT_SAVED)
+        tapInDialog("OK")
+        stage.onNode(hasSetTextAction() and hasText("xyz")).assertExists()
+        files.disk.isFull = false
+        field.performClick().performImeAction()
+        waitUntil("the retry lands") { stored.singleOrNull()?.name == "xyz" }
+    }
+
+    private fun refuseWhile(busy: (Content.Supplement) -> Unit) {
+        val item = inlineField()
+        val go = CountDownLatch(1)
+        files.disk.isFull = true
+        files.disk.otherWriter = { go.await() }
+        try {
+            stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz").performImeAction()
+            stage.onNode(hasText("xyz")).assertExists()
+            onMain { busy(item) }
+        } finally {
+            go.countDown()
+        }
+        waitUntil("the name has its own refusal") { held.supplements.refusal != null }
+        waitFor(SharedWords.NOT_SAVED)
+    }
+
+    @Test
+    fun theRefusalAppearsOverSearch() = refuseWhile {
+        held.supplements.search()
+        assertTrue(held.supplements.state is Supplements.Open)
+    }
+
+    @Test
+    fun aTickCannotConsumeTheRefusal() = refuseWhile {
+        held.supplements.tap(SupplementChange.Stop(checkNotNull(it.taken).key))
+        assertTrue(held.supplements.state is Supplements.Saving)
+    }
+
+    @Test
+    fun aLowFieldStaysAboveTheKeyboard() {
+        inlineField()
+        val view = stage.activity.window.decorView
+        val field = stage.onNode(hasSetTextAction())
+        val target = view.height * 0.8f
+        val distance = field.fetchSemanticsNode().boundsInWindow.center.y - target
+        stage.onNodeWithTag(HEALTH_LIST).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
+        stage.waitForIdle()
+        val before = field.fetchSemanticsNode().boundsInWindow
+        assertTrue(before.center.y > view.height / 2)
+        fun keyboardTop() = view.height - view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+        field.performClick()
+        stage.waitUntil(20_000) { view.rootWindowInsets.isVisible(WindowInsets.Type.ime()) && keyboardTop() < before.bottom }
+        stage.waitForIdle()
+        stage.waitUntil(5_000) {
+            val node = field.fetchSemanticsNode()
+            node.boundsInWindow.height >= node.size.height - 1 &&
+                node.boundsInWindow.bottom <= keyboardTop()
+        }
+        field.assertIsDisplayed()
+    }
+
+    @Test
+    fun oneLabelAndOneLine() {
+        val words = checkNotNull(inlineField().words)
+        val field = stage.onNode(hasSetTextAction() and hasContentDescription(words.whichOne))
+        val height = field.fetchSemanticsNode().size.height
+        stage.onNode(hasText(words.placeholder)).assertDoesNotExist()
+        field.performClick().performTextReplacement("xyz ".repeat(60))
+        assertEquals(height, field.fetchSemanticsNode().size.height)
+        assertEquals(1, count(hasContentDescription(words.whichOne)))
+    }
+
+    @Test
+    fun doneSavesTheInlineField() {
+        inlineField()
+        stage.onNode(hasSetTextAction()).performClick().performTextReplacement("xyz").performImeAction()
         waitUntil("the inline change is saved") { stored.singleOrNull()?.name == "xyz" }
     }
 }

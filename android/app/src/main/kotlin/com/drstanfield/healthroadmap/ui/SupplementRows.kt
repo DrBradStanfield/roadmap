@@ -22,6 +22,8 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.supplements.Brand
 import com.drstanfield.healthroadmap.supplements.SupplementChange
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.supplements.SupplementsEvent
@@ -35,7 +37,11 @@ class SupplementControls(val state: Supplements, val words: QuestionWords, priva
     val open: Supplements.Open? get() = (state as? Supplements.Stopping)?.let { Supplements.Open(it.sheet) } ?: state as? Supplements.Open
 
     fun change(change: SupplementChange) = model?.tap(change) ?: Unit
-    fun rename(key: String, own: String, text: String) = model?.rename(key, own, text) ?: Unit
+    internal fun current(entry: SupplementEntry) = model?.current(entry.key) ?: entry
+    internal fun brand(key: String) = model?.brand(key) ?: Brand.Reading
+    internal fun brand(row: Content.Supplement, event: Brand.Event) = model?.brand(row, event) ?: Unit
+    internal val refusal get() = model?.refusal
+    internal fun read(key: String) = model?.read(key) ?: Unit
     fun edit(entry: SupplementEntry, own: String?, day: String?) = model?.open(entry, own, day) ?: Unit
     fun search() = model?.search() ?: Unit
     fun send(event: SupplementsEvent) = model?.send(event) ?: Unit
@@ -47,7 +53,7 @@ private val BESIDE_TICK = 52.dp
 @Composable
 internal fun SupplementRow(content: Content.Supplement, controls: SupplementControls, open: CardOpening) {
     val row = content.row
-    val mark = if (row.card?.references.isNullOrEmpty()) null else productControls().sources
+    val mark = if (row.card?.references.isNullOrEmpty()) null else SharedWords.SOURCES
     val focus = LocalFocusManager.current
     val tick = { controls.change(SupplementChange.Tick(row.key)) }
     fun change() {
@@ -61,7 +67,7 @@ internal fun SupplementRow(content: Content.Supplement, controls: SupplementCont
     Column {
         Ticked(row.title, row.ticked, controls.ready, ::change) {
             Opening(row.title, marked = mark, closed = row.line, start = BESIDE_TICK, opened = open, body = if (row.product != null) open.body else Modifier) {
-                row.card?.let { SuggestionDetails(it, product = productControls()) }
+                row.card?.let { SuggestionDetails(it) }
                 if (row.product != null && content.words != null) {
                     ProductBody(row.product, content.words.inside, open::close) {
                         content.confirm?.let { MainButton(it, controls.ready, tick) }
@@ -70,14 +76,14 @@ internal fun SupplementRow(content: Content.Supplement, controls: SupplementCont
             }
         }
         if (content.taken != null && content.day != null) {
-            val own = content.taken.name.takeIf { it != row.name }
+            val own = controls.current(content.taken).name.takeIf { it != row.name }
             Entry(own ?: content.day, content.taken, content.addDose, content.day.takeIf { own != null }, controls.ready) {
+                controls.brand(content, Brand.Event.Dose)
                 focus.clearFocus()
-                controls.edit(content.taken, row.name, content.day)
             }
             content.words?.let { words ->
-                WhichOne(words, own.orEmpty(), controls.ready, Modifier.padding(start = BESIDE_TICK, end = 16.dp, bottom = 16.dp)) {
-                    controls.rename(content.taken.key, row.name, it)
+                WhichOne(words, controls.brand(content.taken.key), own.orEmpty(), controls.ready, Modifier.padding(start = BESIDE_TICK, end = 16.dp, bottom = 16.dp)) {
+                    controls.brand(content, it)
                 }
             }
         }
