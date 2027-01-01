@@ -221,7 +221,7 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
     const entries = book.entries.map((e): Entry => e.status === 'waiting' && event.changed.includes(e.sha256)
       ? { status: 'changedPending', file: e.file } : e);
     const originals: Originals = {};
-    for (const e of entries) if (e.status === 'waiting' && e.sha256 in event.originals) originals[e.sha256] = event.originals[e.sha256];
+    for (const e of entries) if (e.status === 'waiting' && e.sha256 in event.originals) Object.assign(originals, { [e.sha256]: event.originals[e.sha256] });
     return advance({ book: event.changed.length ? { ...book, entries } : book, originals, sent: 0, queue: [] });
   }
   if (state.phase === 'reviewing') {

@@ -13,7 +13,6 @@ import { placeReadings, readingRank, sameReading, type Quantity } from './review
 import { METRIC_LABELS } from './mappings';
 import { DOCUMENT_TYPES, type DocumentType } from './validation';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
-import type { MetricType } from './units';
 
 export { IMPORT_REVIEW_TEXT, KIND_WORDS } from './upload-text';
 
@@ -124,7 +123,7 @@ function slotOf(row: BulkRow): { slot: string; quantity: Quantity } {
   const limit = row.comparator ? { comparator: row.comparator } : null;
   const slot = slotFor(row, target);
   if (row.kind === 'measurement') return { slot, quantity: { valueSI: row.value, ...limit } };
-  const asCore = !target.asLab ? coreStored(target.named as MetricType, row.value, row.unit)?.value : undefined;
+  const asCore = !target.asLab && target.named ? coreStored(target.named, row.value, row.unit)?.value : undefined;
   return { slot, quantity: asCore !== undefined ? { valueSI: asCore, ...limit } : { lab: { name: row.metricName, value: row.value, unit: row.unit, ...limit } } };
 }
 

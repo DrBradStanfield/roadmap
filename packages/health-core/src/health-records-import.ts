@@ -9,7 +9,7 @@ import { dayOf, latestDayOnEarth } from './merge';
 import { coreStored, createCoreRow, isActive, isBloodTestKey, labRowSlot } from './blood-tests';
 import { measurementValueFault, newId, sameValue, slotOfRow, stampUpdatedAt } from './record-edits';
 import { toStoredLab } from './record-edits-bulk';
-import { createLabValue, type FileLabValue, type RoadmapFile } from './roadmap-file';
+import { createLabValue, type BloodMetric, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { recordResults, type Observation, type quantity } from './health-records-fhir';
 
 export interface ClinicalRecordInput { sourceId: string; resourceType: string; fhirVersion: string; json: string }
@@ -130,10 +130,10 @@ function drawnAt(effective: string | undefined, now: string): string | null {
 }
 
 // Core values use SI units. Other values use the catalogue unit. With a comparator, value is the bound.
-interface Reading {
-  core: boolean; metric: string; value: number; unit: string; referenceLow: number | null; referenceHigh: number | null;
-  recordedAt: string; comparator?: Comparator;
-}
+type Reading = ({ core: true; metric: BloodMetric } | { core: false; metric: string }) & {
+  value: number; unit: string; referenceLow: number | null; referenceHigh: number | null;
+  recordedAt: string; comparator: Comparator | undefined;
+};
 
 const slotAt = (reading: Reading, recordedAt: string) => `${labRowSlot({ metricName: reading.metric, core: reading.core })}@${dayOf(recordedAt)}`;
 
@@ -172,7 +172,7 @@ function writtenBefore(a: Row, b: Row): boolean {
   return order < 0 || (order === 0 && versionOrder(String(b.externalId).slice(String(b.externalId).indexOf('#') + 1), String(a.externalId)) === 1);
 }
 
-function sameContent(a: Row, b: Pick<Row, 'value' | 'unit' | 'comparator'>): boolean {
+function sameContent(a: Row, b: Pick<Reading, 'value' | 'unit' | 'comparator'>): boolean {
   return sameValue(a.value, b.value) && a.unit === b.unit && comparatorOf(a).comparator === b.comparator;
 }
 
