@@ -2,6 +2,7 @@ package com.drstanfield.healthroadmap.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -38,8 +39,13 @@ internal class PageWords(
     val unavailable: String,
 )
 
+internal val LocalPageWords = staticCompositionLocalOf<PageWords> { error("Missing RoadmapTheme") }
+
 @Composable
-internal fun pageWords(): PageWords {
+internal fun pageWords() = LocalPageWords.current
+
+@Composable
+internal fun rememberPageWords(): PageWords {
     val assets = LocalContext.current.assets
     return remember(assets) { assets.open("page-words.json").use { Json.decodeFromString<PageWords>(it.readBytes().decodeToString()) } }
 }

@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.ui
 
+import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.onboarding.*
+import com.drstanfield.healthroadmap.values.Values
 import com.drstanfield.healthroadmap.ui.Prompt.*
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -17,6 +19,23 @@ class PromptsTest {
         assertEquals(Idle, transition(Idle, two, quiet, rules, "v"))
         assertEquals(due, two.changed("c", true, rules))
         assertEquals(due, due.changed("d", true, rules))
+    }
+
+    @Test fun backupWaitsForPagesSheetsToursAndMessages() {
+        fun offer(
+            pages: List<Page> = emptyList(), sheet: SyncSheet = SyncSheet.Closed,
+            tour: Tour = Tour.Done, values: Values = Values.Idle(), about: AboutYou = AboutYou.Showing(),
+        ): Prompt {
+            val moment = quiet.copy(quiet = quietForPrompts(pages, sheet, tour, values, about))
+            return transition(WaitingBackup, due, moment, rules, "v")
+        }
+        assertEquals(WaitingBackup, offer())
+        assertEquals(Idle, offer(pages = listOf(Page.AboutYou)))
+        assertEquals(Idle, offer(sheet = SyncSheet.Page))
+        assertEquals(Idle, offer(tour = Tour.Showing(Place(0, 0))))
+        assertEquals(Idle, offer(values = Values.Idle("message")))
+        assertEquals(Idle, offer(about = AboutYou.Showing("message")))
+        assertEquals(Backup, transition(Backup, due.copy(offered = true), quiet.copy(quiet = false), rules, "v"))
     }
 
     @Test fun offersWaitForAQuietListAndBackupGoesFirst() {

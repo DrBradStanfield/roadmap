@@ -8,6 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -20,10 +22,14 @@ import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.health.Content
 import com.drstanfield.healthroadmap.health.Health
+import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.PromptHistory
 import com.drstanfield.healthroadmap.onboarding.PromptRules
+import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.ui.Prompt.*
+import com.drstanfield.healthroadmap.values.Values
 import kotlinx.coroutines.delay
 
 internal sealed interface Prompt {
@@ -54,6 +60,15 @@ internal fun transition(state: Prompt, history: PromptHistory, moment: Moment, r
     else -> Idle
 }
 
+internal fun quietForPrompts(pages: List<Page>, sheet: SyncSheet, tour: Tour, values: Values, about: AboutYou) =
+    pages.isEmpty() && sheet == SyncSheet.Closed && (tour == Tour.New || tour == Tour.Done) &&
+        values is Values.Idle && values.words == null && about == AboutYou.Showing()
+
+private val promptSaver = Saver<Prompt, String>(
+    save = { if (it == Backup) "backup" else null },
+    restore = { Backup },
+)
+
 internal val LocalPrompts = compositionLocalOf<RecordStore?> { null }
 
 @Composable
@@ -79,7 +94,7 @@ internal fun Invitations(
     history: PromptHistory, rules: PromptRules, moment: Moment, sync: SyncControls?,
     claim: (PromptHistory, PromptHistory) -> Boolean, review: () -> Unit = {},
 ) {
-    var state by remember { mutableStateOf<Prompt>(Idle) }
+    var state by rememberSaveable(stateSaver = promptSaver) { mutableStateOf<Prompt>(Idle) }
     val version = BuildConfig.VERSION_NAME
     val next = transition(state, history, moment, rules, version)
     LaunchedEffect(next, history) {

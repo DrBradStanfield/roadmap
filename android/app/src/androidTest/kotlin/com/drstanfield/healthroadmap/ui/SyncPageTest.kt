@@ -10,6 +10,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
@@ -45,6 +46,7 @@ import kotlinx.serialization.json.put
 import com.drstanfield.healthroadmap.onboarding.PromptHistory
 import com.drstanfield.healthroadmap.onboarding.PromptRules
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 
@@ -52,6 +54,52 @@ import org.junit.Test
 class SyncPageTest {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
+
+    /** US-83 AC23 */
+    @Test fun recreationKeepsTheSpentOfferUntilDismissal() {
+        val words = Json.decodeFromString<Map<String, String>>(appText("sync-page.json"))
+        val rules = PromptRules(words)
+        val sync = SyncControls("dropbox", words, Status("onPhone"), SignInState.None) {}
+        val history = mutableStateOf(PromptHistory(saves = rules.saves))
+        val scenario = stage.activityRule.scenario
+        fun show() {
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    CompositionLocalProvider(LocalSaveableStateRegistry provides activity.kept) {
+                        Invitations(history.value, rules, Moment(true, true, false), sync, { before, spent ->
+                            check(!before.offered)
+                            history.value = spent
+                            true
+                        })
+                    }
+                }
+            }
+            stage.mainClock.advanceTimeBy((rules.backupSeconds + 1) * 1000)
+        }
+        show()
+        stage.onNodeWithText(words.getValue("backupTitle")).assertExists()
+        scenario.recreate()
+        show()
+        stage.onNodeWithText(words.getValue("notNow")).performScrollTo().performClick()
+        stage.onNodeWithText(words.getValue("backupTitle")).assertDoesNotExist()
+        scenario.recreate()
+        show()
+        stage.onNodeWithText(words.getValue("backupTitle")).assertDoesNotExist()
+    }
+
+    /** US-83 AC28, AC29 */
+    @Test fun pageWordsAreSharedAcrossCallSites() {
+        stage.activityRule.scenario.onActivity {
+            it.setContent {
+                RoadmapTheme {
+                    val first = pageWords()
+                    val second = pageWords()
+                    assertSame(first, second)
+                }
+            }
+        }
+        stage.waitForIdle()
+    }
 
     /** US-83 AC23 */
     @Test fun backupThenReviewOnTheUncoveredPlan() {

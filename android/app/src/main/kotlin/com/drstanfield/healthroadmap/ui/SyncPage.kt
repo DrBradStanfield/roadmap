@@ -159,7 +159,7 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     val store = model.store
     val signIns = store.signIns ?: return content()
     val page = store.syncPage ?: return content()
-    val snapshot by page.collectAsState(null)
+    val snapshot by page.collectAsState(store.latestSync)
     val attempts = signIns.mapValues { it.value.collectAsState().value }
     val drive = store.drive
     val activity = LocalActivity.current as? ComponentActivity
