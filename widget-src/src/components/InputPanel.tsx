@@ -44,7 +44,7 @@ import type { FormKit } from './form-kit';
 import { ScreeningQuestions } from './ScreeningQuestions';
 import { BoneDensity } from './BoneDensity';
 import { AboutRows, AlcoholField, BirthFields, SexField } from './AboutYou';
-import { HeightField, useHeightPair } from './HeightField';
+import { HeightField, HeightWeightCheck, useHeightPair } from './HeightField';
 import { LpaChecks } from './LpaChecks';
 import { LongitudinalField, WEIGHT_FIELD } from './LongitudinalField';
 import { MyDataTable } from './MyDataTable';
@@ -223,6 +223,10 @@ export function InputPanel({
     return getDisplayRange(metric, fieldUnit(field));
   };
 
+  // The saved weight counts while its box still shows it, or where there is no box.
+  const weightKg = inputs.weightKg
+    ?? (weightInProfile && rawInputs.weightKg !== undefined ? undefined : previousMeasurements.find(m => m.metricType === 'weight')?.value);
+  const sizeCheck = <HeightWeightCheck heightCm={unitSystem === 'si' && unreadable.heightCm ? undefined : inputs.heightCm} weightKg={weightKg}/>;
   // US-02 AC9: the field being typed in keeps its range error back while more
   // digits could still fix it ("19" on the way to 190); leaving the field or
   // pressing Enter shows it. Display only: what saves is unchanged.
@@ -325,7 +329,7 @@ export function InputPanel({
               in is never remounted under the cursor. */}
           {aboutYouLow ? (
             <AboutRows form={form} allErrors={allErrors} unitSystem={unitSystem} planAge={planBasis?.age}
-              editors={{ height: heightField, sex: sexField, birth: birthFields, alcohol: <AlcoholField form={form}/> }}/>
+              editors={{ height: <>{heightField}{sizeCheck}</>, sex: sexField, birth: birthFields, alcohol: <AlcoholField form={form}/> }}/>
           ) : (
             <>
               <div className="sex-height-row">
@@ -336,6 +340,7 @@ export function InputPanel({
                 {sexInRow && sexField}
               </div>
               {weightInProfile && rawInputs.weightKg === '' && <WeightStillCounts {...savedOf('weightKg')} onOpen={openPage}/>}
+              {sizeCheck}
               {!sexInRow && valueShown && <div className="stage-reveal profile-step">{sexField}</div>}
               {birthShown && <div className="stage-reveal profile-step">{birthFields}</div>}
             </>
