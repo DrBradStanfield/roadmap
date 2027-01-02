@@ -357,7 +357,8 @@ function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day
 
 // A delivery is a set. Read each result's versions together, results that hold a day first, so a day given up is free for the others.
 // The latest draw goes first. Pairs cannot each choose a key, since three results could go round in a circle:
-// one result without a draw time sends its whole day to `lastUpdated`. A withdrawn result does not count.
+// one result without a draw time sends its whole day to `lastUpdated`. A withdrawn result does not count,
+// and is read before the others, so it cannot take a typed value away after them.
 // `place` is the result's position in the delivery.
 function parsedInOrder(
   records: ClinicalRecordInput[], holds: (identity: string) => boolean, wants: (identity: string, versions: Read[]) => ReturnType<typeof wantedDay>,
@@ -372,11 +373,10 @@ function parsedInOrder(
   }
   const results = [...groups].map(([identity, found], place) => {
     const versions = oldestFirst(found);
-    return { identity, versions, place, held: Number(holds(identity)), stamp: Math.max(...versions.map((v) => stampOf(v) || 0)), ...wants(identity, versions) };
+    return { identity, versions, place, gone: versions.at(-1)?.obs.status === 'entered-in-error', held: Number(holds(identity)), stamp: Math.max(...versions.map((v) => stampOf(v) || 0)), ...wants(identity, versions) };
   });
-  const byUpdate = new Set(results.flatMap(({ versions, day, drawn }) => (
-    drawn === Infinity && versions.at(-1)?.obs.status !== 'entered-in-error' ? [day] : [])));
-  const drawOf = ({ day, drawn }: { day: string | undefined; drawn: number }) => (byUpdate.has(day) ? 0 : drawn);
+  const byUpdate = new Set(results.flatMap(({ gone, day, drawn }) => (drawn === Infinity && !gone ? [day] : [])));
+  const drawOf = ({ gone, day, drawn }: (typeof results)[number]) => (gone ? Infinity : byUpdate.has(day) ? 0 : drawn);
   results.sort((a, b) => b.held - a.held || drawOf(b) - drawOf(a) || b.stamp - a.stamp || cmpStr(a.identity, b.identity));
   return [...unread, ...results.flatMap(({ versions, place }) => versions.map((v) => ({ ...v, place })))];
 }

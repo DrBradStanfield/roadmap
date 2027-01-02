@@ -1671,6 +1671,13 @@ describe('US-72 AC9a: one delivery is a set', () => {
       expect(lands([morning, evening, gone, again])).toEqual([4.6]);
     });
 
+    it('a result withdrawn in the same delivery is read first, so the day keeps the result that equals the typed value', () => {
+      const typed = appendMeasurement(empty(), { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+      if (!typed.ok) throw new Error('setup');
+      const gone = event({ id: 'm', version: 6, value: 4.6, status: 'entered-in-error', drawn: at('07:00') });
+      expect(lands([morning, gone, evening], typed.file)).toEqual([3.1]);
+    });
+
     it('a day that its holder amends and then gives up in one delivery goes to the later draw', () => {
       const holder = run(empty(), [morning]).file;
       const [amended, gone] = (['amended', 'entered-in-error'] as const).map((status, i) => event({ id: 'm', version: 6 + i, value: 4.1, status, drawn: at('07:00') }));
