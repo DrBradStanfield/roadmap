@@ -325,6 +325,14 @@ it('US-80 AC8 keeps points and sends the three links on Capsules ingredients', (
   expect(capsules?.inside.flatMap(row => row.sources ?? [])).toHaveLength(3);
 });
 
+it('US-07 AC1: screenJson offers the cervical methods in order', () => {
+  const screen = DOORS.screenJson.result.parse(JSON.parse(rows[1].screenJson));
+  const fields = screen.myData.screenings.flatMap(section => section.groups.flatMap(group => group.fields));
+  expect(fields.find(field => 'key' in field && field.key === 'cervical_method')).toMatchObject({
+    options: ['', 'hpv_every_5yr', 'hpv_self_every_3yr', 'cotest_every_5yr', 'pap_every_3yr', 'other', 'not_yet_started'].map(value => ({ value })),
+  });
+});
+
 it('screenJson keeps My health when the plan needs details', () => {
   const screens = rows.map(({ screenJson }) => DOORS.screenJson.result.parse(JSON.parse(screenJson)));
   expect(screens.map((s) => s.myData.unitSystem)).toEqual(['si', 'si', 'si', 'conventional', 'si', 'si', 'si', 'si', 'si']);

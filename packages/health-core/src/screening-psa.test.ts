@@ -202,7 +202,7 @@ describe('US-07 AC1i: roadmap_text.html (spec lines 108-109)', () => {
   });
 
   it('no new reference: [159] is still Siegel 2019 ([160] came later, US-07 AC21)', () => {
-    expect(REF_LIST).toHaveLength(176); // Later additions include [167] to [176] for the supplement guide.
+    expect(REF_LIST).toHaveLength(177); // Later additions include [167] to [176] for the supplement guide and [177] for cervical screening.
     expect(REF_LIST[158]).toContain('Global patterns and trends in colorectal cancer incidence in young adults');
   });
 });

@@ -1042,6 +1042,19 @@ describe('US-17 AC1b, US-11 AC4c — erasing your data reaches the server row to
     expect((f.mock.calls[0][1] as RequestInit).keepalive).toBe(true);
   });
 
+  it('US-11 AC15: a Drive row whose status cannot be read is cancelled with the Drive proof too', async () => {
+    const unclear = { ...ACTIVE, status: 'paused' as 'active' };
+    getReminderOptIn.mockReturnValue(unclear);
+    const f = mockFetchOk({ ok: true });
+    const { cancelRemindersForErase } = await loadReminders();
+
+    const commit = await cancelRemindersForErase();
+    getReminderOptIn.mockReturnValue(undefined);
+    await commit({ observed: unclear, landed: undefined });
+
+    expect(postedBody(f)).toEqual({ op: 'cancel', token: 'cap-token', idToken: 'signed-id-token' });
+  });
+
   it('is not counted as an opt-out — they erased everything, they did not judge reminders', async () => {
     getReminderOptIn.mockReturnValueOnce(ACTIVE).mockReturnValue(undefined); // the erased record holds no token
     const f = mockFetchOk({ ok: true });
@@ -1111,6 +1124,8 @@ describe('US-11 AC4c, AC15 — the EraseCancel transition and what the commit se
     ['not a token active in the copy that took the write', set(on('test-token-a'), on('test-token-b')), [on('test-token-a'), undefined], ['test-token-b']],
     ['a standing token never observed changes nothing', on('test-token-a'), [on('test-token-c')], ['test-token-a']],
     ['nothing observed, nothing sent', undefined, [undefined], []],
+    ['a row whose status cannot be read is cancelled', set(on('test-token-a', 'paused' as 'active'), { ...on('test-token-b'), status: undefined } as unknown as FileReminderOptIn), [undefined], ['test-token-a', 'test-token-b']],
+    ['a standing row whose status cannot be read is no consent', on('test-token-a'), [on('test-token-a', 'paused' as 'active')], ['test-token-a']],
   ];
   it.each(sends)('toCancel: %s', async (_name, observed, standing, out) => {
     await loadReminders();
