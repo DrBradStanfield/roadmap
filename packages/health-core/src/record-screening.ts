@@ -41,7 +41,7 @@ export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   {
     id: 'cervical', sex: 'female', ages: [25, 65], methods: ['hpv_every_5yr', 'hpv_self_every_3yr', 'cotest_every_5yr', 'pap_every_3yr'],
     authority: { name: 'American Cancer Society', tag: 'ACS', references: [ACS],
-      statement: 'The American Cancer Society recommends an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65.' },
+      statement: 'The American Cancer Society recommends an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65. If none of these is possible, it accepts a Pap smear every 3 years.' },
   },
   {
     id: 'lung', ages: [50, 80], methods: ['annual_ldct'], smokers: true,

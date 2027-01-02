@@ -397,7 +397,7 @@
         "priority": "attention",
         "title": "Start cervical cancer screening",
         "description": "An HPV test collected by your doctor every 5 years is preferred. A self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, are also options. If none of these is possible, a Pap test every 3 years. Discuss with your doctor.",
-        "reason": "The American Cancer Society recommends an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65.",
+        "reason": "The American Cancer Society recommends an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65. If none of these is possible, it accepts a Pap smear every 3 years.",
         "guidelines": [
           "ACS"
         ],
@@ -1037,7 +1037,7 @@
         "priority": "attention",
         "title": "Start cervical cancer screening",
         "description": "An HPV test collected by your doctor every 5 years is preferred. A self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, are also options. If none of these is possible, a Pap test every 3 years. Discuss with your doctor.",
-        "reason": "The American Cancer Society recommends an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65.",
+        "reason": "The American Cancer Society recommends an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65. If none of these is possible, it accepts a Pap smear every 3 years.",
         "guidelines": [
           "ACS"
         ],
@@ -1677,7 +1677,7 @@
         "priority": "attention",
         "title": "Start cervical cancer screening",
         "description": "An HPV test collected by your doctor every 5 years is preferred. A self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, are also options. If none of these is possible, a Pap test every 3 years. Discuss with your doctor.",
-        "reason": "The American Cancer Society recommends an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65.",
+        "reason": "The American Cancer Society recommends an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65. If none of these is possible, it accepts a Pap smear every 3 years.",
         "guidelines": [
           "ACS"
         ],
@@ -2470,7 +2470,7 @@
         "priority": "attention",
         "title": "Start cervical cancer screening",
         "description": "An HPV test collected by your doctor every 5 years is preferred. A self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, are also options. If none of these is possible, a Pap test every 3 years. Discuss with your doctor.",
-        "reason": "The American Cancer Society recommends an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65.",
+        "reason": "The American Cancer Society recommends an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65. If none of these is possible, it accepts a Pap smear every 3 years.",
         "guidelines": [
           "ACS"
         ],

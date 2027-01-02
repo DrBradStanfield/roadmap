@@ -58,7 +58,8 @@ describe('US-77: each number in the record screening table is the repo\'s', () =
       return 'name' in a ? a.statement : a[sex!].statement;
     };
     expect(statement('colorectal')).toContain(`a colonoscopy every ${SCREENING_INTERVALS.colonoscopy_10yr / 12} years`);
-    expect(statement('cervical')).toContain(`an HPV test every ${SCREENING_INTERVALS.hpv_every_5yr / 12} years (preferred), or a Pap smear every ${SCREENING_INTERVALS.pap_every_3yr / 12} years`);
+    expect(statement('cervical')).toContain(`an HPV test collected by your doctor every ${SCREENING_INTERVALS.hpv_every_5yr / 12} years (preferred), or a self-collected HPV test every ${SCREENING_INTERVALS.hpv_self_every_3yr / 12} years, or an HPV and Pap co-test every ${SCREENING_INTERVALS.cotest_every_5yr / 12} years`);
+    expect(statement('cervical')).toContain(`a Pap smear every ${SCREENING_INTERVALS.pap_every_3yr / 12} years`);
     expect(statement('lung')).toContain(`${LUNG_PACK_YEARS} pack-years`);
     for (const [id, sex] of [['lung'], ['prostate'], ['endometrial'], ['dexa', 'female']] as const) {
       const evidence = SCREENING_EVIDENCE[`screening-${id}`].reason;
