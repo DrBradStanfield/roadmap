@@ -39,7 +39,7 @@ export function mergeOptIn(local: FileReminderOptIn | undefined, remote: FileRem
 // An active token that survived the erase is live consent. Never cancel it.
 export function toCancel(observed: FileReminderOptIn | undefined, standing: (FileReminderOptIn | undefined)[]): ReminderTokenRow[] {
   const live = new Set(standing.flatMap(rowsOf).filter((row) => row.status === 'active').map((row) => row.token));
-  return rowsOf(observed).filter((row) => row.status === 'active' && !live.has(row.token));
+  return rowsOf(observed).filter((row) => row.status !== 'cancelled' && !live.has(row.token));
 }
 
 // True when a re-read lost an opt-in row this save wrote.

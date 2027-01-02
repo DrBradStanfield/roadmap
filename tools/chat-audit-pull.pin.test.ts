@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +70,10 @@ beforeAll(() => {
   out.md = norm(readFileSync(join(dir, 'conversations.md'), 'utf8'));
   out.html = norm(readFileSync(join(dir, 'conversations.html'), 'utf8'));
 }, 120_000);
+
+it('the files it writes are for this user only', () => {
+  for (const f of ['conversations.md', 'conversations.html']) expect(statSync(join(dir, f)).mode & 0o077, f).toBe(0);
+});
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
