@@ -87,5 +87,5 @@ export function pressureReadings(rows: readonly DayRow[]): DayReading[] {
 
 // Trend days run oldest first. With exactOnly, limits are omitted.
 export function trendReadings(readings: DayReading[], now: Date, exactOnly: boolean): DayReading[] {
-  return recentTrend(exactOnly ? readings.filter(r => !r.comparator) : readings, now);
+  return recentTrend(exactOnly ? readings.filter(r => !r.comparator && !r.dia?.comparator) : readings, now);
 }

@@ -1,4 +1,4 @@
-import { useId, useMemo, useReducer } from 'react';
+import { useEffect, useId, useMemo, useReducer, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { deleteDocument, getShownErase, readDocumentFile } from '../lib/roadmap-data';
 import { DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
@@ -11,6 +11,12 @@ import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
 import './DocumentLightbox.css';
 
+// Give a new tab or a download time to take the blob before revoking.
+const revokeLater = (url: string) => { setTimeout(() => URL.revokeObjectURL(url), 60_000); };
+
+// The link replaces the pressed button. Take the focus only if nothing else has it.
+const takeFocus = (link: HTMLAnchorElement | null) => { if (document.activeElement === document.body) link?.focus(); };
+
 interface DocumentLightboxProps {
   doc: DocumentView;
   /** The row to return focus to on close. */
@@ -22,6 +28,8 @@ interface DocumentLightboxProps {
 export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: DocumentLightboxProps) {
   const [deleteStep, sendDelete] = useReducer(deleteTransition, 'idle');
   const [original, sendOriginal] = useReducer(originalTransition, 'idle');
+  const [readUrl, setReadUrl] = useState<string | null>(null);
+  useEffect(() => () => { if (readUrl) revokeLater(readUrl); }, [readUrl]);
   const isMobile = useIsMobile(768);
 
   const dialogRef = useModalDialog(opener);
@@ -51,7 +59,9 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
     const type = originalPreview(doc.fileRef, doc.mimeType, blob.type)?.type;
     const url = URL.createObjectURL(new Blob([blob], { type: type ?? 'application/octet-stream' }));
     if (type) {
+      // A slow read outlasts the press and the browser blocks the tab. `noopener` hides that, so always leave a link.
       window.open(url, '_blank', 'noopener');
+      setReadUrl(url);
     } else {
       const link = document.createElement('a');
       link.setAttribute('data-clarity-mask', 'true');
@@ -60,9 +70,8 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
       document.body.appendChild(link);
       link.click();
       link.remove();
+      revokeLater(url);
     }
-    // Give the new tab or the download time to take the blob before revoking.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
   const handleDelete = async () => {
@@ -105,7 +114,9 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
         />
 
         <div className="doc-lightbox-footer">
-          {doc.fileRef && (
+          {readUrl ? (
+            <a className="doc-view-original-btn" href={readUrl} target="_blank" rel="noopener" ref={takeFocus}>View original file</a>
+          ) : doc.fileRef && (
             <button className="doc-view-original-btn" onClick={handleViewOriginal} disabled={original === 'opening'}>
               {original === 'opening' ? 'Opening…' : 'View original file'}
             </button>

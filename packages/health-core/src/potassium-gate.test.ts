@@ -9,7 +9,7 @@ import { chatContextForServer } from './chat-payload';
 import { computePlan, derivePlanInputs } from './plan';
 import { recordPlanWithKidney } from './record-plan';
 import { projectFormInputs } from './record-draft';
-import { highPotassiumOf } from './plan-inputs';
+import { labFactsOf } from './plan-inputs';
 import { createEmptyFile, createLabValue, createMeasurement, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { runRoadmap } from './run-roadmap';
 import { drinkWarningApplies } from './supplement-list';
@@ -76,7 +76,7 @@ describe.each([
   const foods = (json: string | null) => /high-potassium|Increase potassium-rich/.test(json!);
 
   it('the form keeps it while a value is being typed', () => {
-    const { planInputs } = projectFormInputs({ heightCm: 165, weightKg: 70 }, rows, null, NOW, highPotassiumOf(file.labValues));
+    const { planInputs } = projectFormInputs({ heightCm: 165, weightKg: 70 }, rows, labFactsOf(file.labValues), NOW);
     expect(planInputs.highPotassium).toBe(true);
   });
 
