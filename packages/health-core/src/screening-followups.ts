@@ -16,7 +16,7 @@ const DECLINED_WORDS: Record<string, { title?: string; declined: string }> = {
   lung_annual_ldct: { declined: 'follow-up imaging after your abnormal LDCT result' },
 };
 
-const CERVICAL_RESULT: Record<string, string> = { hpv_every_5yr: 'HPV', pap_every_3yr: 'Pap' };
+const CERVICAL_RESULT: Record<string, string> = { hpv_every_5yr: 'HPV', hpv_self_every_3yr: 'self-collected HPV', cotest_every_5yr: 'co-test', pap_every_3yr: 'Pap' };
 
 // Null means fall through to the routine overdue or up-to-date card.
 export function screeningFollowupCard(
@@ -96,5 +96,5 @@ export function screeningFollowupCard(
     };
   }
 
-  return followupMonthCard(type, result, followupStatus, followupDate);
+  return followupMonthCard(type, result, followupStatus, followupDate, method);
 }

@@ -149,7 +149,7 @@ describe('US-13 AC32: every screening a document can name', () => {
   // The scan the reader gives for each stored method.
   const byMethod: Record<string, string> = {
     fit_annual: 'other', colonoscopy_10yr: 'colonoscopy', 'colorectal other': 'other', annual: 'mammogram', biennial: 'mammogram',
-    hpv_every_5yr: 'other', pap_every_3yr: 'none', 'cervical other': 'other', annual_ldct: 'ct', dexa_scan: 'dexa',
+    hpv_every_5yr: 'other', hpv_self_every_3yr: 'other', cotest_every_5yr: 'other', pap_every_3yr: 'none', 'cervical other': 'other', annual_ldct: 'ct', dexa_scan: 'dexa',
   };
   const methods = SCREENING_RULES.filter((r) => r.result).flatMap((r) => r.choice.options.filter((o) => o.months).map((o) => ({ rule: r, method: o.value, scan: byMethod[o.value] ?? byMethod[`${r.id} ${o.value}`] })));
   it.each(CLIENTS.flatMap((client) => methods.map((m) => [client, m.rule.id, m.method, m.scan, m.rule] as const)))('%s: %s with %s stored, by %s: the row moves to the new test', async (client, id, method, scan, rule) => {
