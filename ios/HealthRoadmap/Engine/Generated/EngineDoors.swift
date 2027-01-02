@@ -14,6 +14,8 @@ extension HealthEngine {
             && optionalCall("medicationReviewSaveJson")
     }
 
+    var sendsPhoneWords: Bool { optionalCall("phoneWordsJson") }
+
     /// `applyEditJson`: answers at once.
     func doorApplyEditJson(recordJson: String, editJson: String, nowIso: String, deviceId: String, unitsJson: String) throws -> EditOutcome {
         try JSONDecoder().decode(EditOutcome.self, from: Data(call("applyEditJson", [recordJson, editJson, nowIso, deviceId, unitsJson]).utf8))

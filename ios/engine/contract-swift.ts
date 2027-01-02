@@ -379,7 +379,8 @@ export function engineDoorsSwift(schema = contractSchema()): string {
     if (!schema.doors[name]?.optionalDoor) throw new Error(`Expected ${name} to exist as an optional medicine door`);
   }
   lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
-    ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
+    ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }',
+    '', `    var sendsPhoneWords: Bool { optionalCall(${quote(WORD_DOORS[0])}) }`);
   for (const [name, door] of Object.entries(schema.doors)) if (!APART.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${capitalized(name)}Event`;
