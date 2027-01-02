@@ -104,6 +104,7 @@
 /* Thread list sidebar */
 
 .chat-thread-list {
+  position: relative; /* Keeps each row's unseen live text inside the scrolling list. */
   flex: 1;
   overflow-y: auto;
   background: #fafafa;

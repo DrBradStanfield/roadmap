@@ -10,7 +10,7 @@ import { render, fireEvent, cleanup } from '@testing-library/react';
 const surface = vi.hoisted(() => ({ SHOPIFY_SURFACE: true, LOCAL_FIRST: true }));
 vi.mock('../lib/build-flags', () => surface);
 import { ChatThreadList, COPY_KEPT } from './ChatThreadList';
-import { cascaded, focusOn } from '../testing/css-cascade';
+import { cascaded, focusOn, nest } from '../testing/css-cascade';
 
 const conversations = [
   { id: 'c1', title: 'Old thread', updatedAt: 'x', createdAt: 'x' },
@@ -116,6 +116,30 @@ describe('US-15 AC46e: Delete asks once, as a document\'s does', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
+  it.each<[string, Partial<Parameters<typeof ChatThreadList>[0]>]>([
+    ['another tab deletes the chat', { conversations: conversations.slice(1) }],
+    ['the list cannot be read', { list: 'failed' }],
+  ])('%s: the question goes with the row, and the row that returns asks again', (_name, gone) => {
+    const { view, onDelete } = asked();
+    const draw = (props: Partial<Parameters<typeof ChatThreadList>[0]>) => view.rerender(
+      <ChatThreadList conversations={conversations} list="read" activeConversationId={null} className="t" onSelect={vi.fn()} onNew={vi.fn()} onDelete={onDelete} {...props} />);
+    const said = () => [...view.container.querySelectorAll('[aria-live="polite"]')].map((el) => el.textContent).join('');
+    draw(gone);
+    expect([view.queryByText('Old thread'), said()]).toEqual([null, '']);
+    draw({});
+    expect([view.queryByText('Confirm Delete'), said()]).toEqual([null, '']);
+    fireEvent.click(view.getByRole('button', { name: 'Delete conversation Old thread' }));
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('a finger on empty ground takes the question back where no blur follows, and one on the button does not', () => {
+    const { view, del } = asked();
+    fireEvent.pointerDown(del);
+    expect(del.textContent).toBe('Confirm Delete');
+    fireEvent.pointerDown(view.container);
+    expect([del.textContent, document.activeElement]).toEqual(['✕', del]);
+  });
+
   it('a double-click only asks, and a click of its own then deletes', () => {
     const { view, onDelete } = list();
     const del = view.getByRole('button', { name: 'Delete conversation Old thread' });
@@ -136,6 +160,11 @@ describe('US-15 AC46e: Delete asks once, as a document\'s does', () => {
   it('a mouse press on "Confirm Delete" does not move the focus, so Safari keeps the question', () => {
     const { del } = asked();
     expect(fireEvent.mouseDown(del)).toBe(false);
+  });
+
+  it('styles.css: the closed drawer beside the plan is hidden, so the browser takes the focus, and the question, away', () => {
+    expect(cascaded(nest('chat-embed-drawer'), 'visibility', 390)).toBe('hidden');
+    expect(cascaded(nest('chat-embed-drawer chat-embed-drawer--open'), 'visibility', 390)).toBe('visible');
   });
 
   it('styles.css: the question is shown without hover, and its row keeps its height', () => {
