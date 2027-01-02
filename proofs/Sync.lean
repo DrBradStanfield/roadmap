@@ -97,7 +97,6 @@ def verify (d : Doc) (g : File) (i : Nat) (a : Store) (t : Turn) : Decision :=
   | .missing => .stop (failSave .possible ⟨default, 0⟩ .unclear)
   | _ => .stop (failSave .possible s .unclear)
 
--- A replacement after the revision check can still race an unconditional upload.
 def response (q : Request) (t : Turn) :=
   if (t.race.getD q.base).rev = q.version then t.reply else Reply.conflict
 

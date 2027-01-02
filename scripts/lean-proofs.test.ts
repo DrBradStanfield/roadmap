@@ -108,7 +108,8 @@ describe('US-64 AC63: prove.mjs', () => {
     expect(fixture(plain, { ...passed, ...counts }).run().status).toBe(1);
   });
 
-  it.each(['axiom', 'sorry', 'run_cmd', '#eval', 'macro', 'elab', 'skipKernelTC', 'warningAsError', 'native_decide'])(
+  it.each(['axiom', 'sorry', 'run_cmd', '#eval', 'macro', 'elab', 'skipKernelTC', 'warningAsError', 'native_decide',
+    'run_meta', 'macro_rules', 'elab_rules', 'syntax', 'notation', 'infixl', 'implemented_by', 'extern', 'csimp', 'unsafe', 'initialize'])(
     'refuses %s before running Lean', (word) => {
       const { dir, run } = fixture(plain + '\n' + word);
       const result = run();
