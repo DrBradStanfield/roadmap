@@ -38,14 +38,9 @@ export const followupDateMin = (r: ScreeningRule, s: ScreeningInputs): string =>
 export const isNewAbnormal = (r: ScreeningRule, s: ScreeningInputs): boolean => r.newAbnormalRestarts === 'discuss' && opensFollowup(r, readScreening(s, r.result!.key))
   && !readScreening(s, followupStatusKey(r)) && !!readScreening(s, `${r.id}_followup_date`);
 
-// Always write stamped nulls so the cleared answers win a merge.
+// Always write stamped nulls so the cleared answers win a merge. A date write never clears.
 export function reopenClears(s: ScreeningInputs, key: string, value: string): string[] {
   const r = ruleOf('colorectal');
-  const colonoscopy = key === 'colorectal_followup_date' || (key === r.dateKey && s.colorectalMethod === 'colonoscopy_10yr');
-  if (colonoscopy && s.colorectalFollowupIntervalYears) {
-    const previous = monthOf(s.colorectalFollowupDate), next = monthOf(value);
-    if (previous && next > previous && next > monthOf(readScreening(s, key))) return [r.followupInterval!.key];
-  }
   return key === r.result!.key && reopens(value, s.colorectalLastDate, s.colorectalFollowupDate) ? chainKeys(r).slice(1) : [];
 }
 

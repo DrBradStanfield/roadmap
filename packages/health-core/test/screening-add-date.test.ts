@@ -87,6 +87,12 @@ it.each(ROWS)('US-17 AC15 #1903: %s %s %s without a last date follows the full p
   }
 });
 
+it('US-17 AC15 #1903, US-77 AC18: before the phone\'s own ages a reviewed bone density reaches email alone', () => {
+  const file = person({ dexaScreening: 'dexa_scan', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: '2025-03' }, 60);
+  const due = (items: Array<{ category: string; dueAt: string }>) => items.filter((item) => item.category === 'screening_dexa').map((item) => item.dueAt);
+  expect([due(computeReminderSchedule(file, NOW)), due(phoneReminders(file, NOW).upcoming)]).toEqual([['2026-03-01'], []]);
+});
+
 it('US-17 AC15 #1903: a future scan month is missing and the dated review still sets the due month', () => {
   const file = person({ dexaScreening: 'dexa_scan', dexaLastDate: '2026-11', dexaResult: 'osteoporosis',
     dexaFollowupStatus: 'completed', dexaFollowupDate: '2026-03' });

@@ -246,9 +246,8 @@ describe('US-07 AC1j: the clears (the new engine clears what an older one kept)'
     expect(clears('colorectal_method', 'not_yet_started')).toEqual(['colorectal_last_date', 'colorectal_result', 'colorectal_followup_status', 'colorectal_followup_date', I]);
   });
 
-  it('only a later colonoscopy month replaces the report', () => {
-    for (const month of ['', '2025-04', '2025-06']) expect(clears('colorectal_followup_date', month)).toEqual([]);
-    expect(clears('colorectal_followup_date', '2025-08')).toEqual([I]);
+  it('a new colonoscopy date keeps it', () => {
+    expect(clears('colorectal_followup_date', '2025-08')).toEqual([]);
   });
 
   it('applied to the file, a clear leaves the field null and the plan reads none', () => {

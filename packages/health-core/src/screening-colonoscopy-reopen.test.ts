@@ -3,7 +3,7 @@
 // the follow-up questions afresh. No new words." Colorectal only. While the last screening's month is later
 // than the follow-up's, the form asks the result again (shownColorectalResult: blank, follow-up hidden).
 // Writing abnormal then clears the follow-up status, date and time (screeningWrites, web and iPhone), always,
-// so the stamped nulls win a merge.
+// so the stamped nulls win a merge. A date write never clears; the plan reads the stored answers as they are.
 import { rawDose } from './mappings';
 import { describe, expect, it } from 'vitest';
 import { screeningForm, screeningWrites } from './input-form';
@@ -111,17 +111,10 @@ describe('US-07 AC1j: the abnormal result written for a newer last screening sta
   });
 });
 
-describe('US-07 AC1j: a later colonoscopy retires the old interval', () => {
-  it.each(METHODS)('%s: a later last date retires the interval only for Colonoscopy', (method) => {
-    const colonoscopy = method === 'colonoscopy_10yr';
-    expect(screeningWrites(old(method), 'colorectal_last_date', '2026-07')).toEqual([['colorectal_last_date', '2026-07'], ...(colonoscopy ? [[I, '']] : [])]);
-    expect(followup(answer(fileWith(old(method)), 'colorectal_last_date', '2026-07'))).toEqual(['completed', '2020-01', colonoscopy ? null : 5]);
-  });
-
-  it('saving the same or an earlier colonoscopy month keeps the time', () => {
-    for (const month of ['2026-07', '2026-06']) {
-      expect(screeningWrites(newer('colonoscopy_10yr'), 'colorectal_last_date', month)).toEqual([['colorectal_last_date', month]]);
-    }
+describe('US-07 AC1j: a date write never clears anything', () => {
+  it.each(METHODS)('%s: a new last date over the old follow-up writes the date alone', (method) => {
+    expect(screeningWrites(old(method), 'colorectal_last_date', '2026-07')).toEqual([['colorectal_last_date', '2026-07']]);
+    expect(followup(answer(fileWith(old(method)), 'colorectal_last_date', '2026-07'))).toEqual(['completed', '2020-01', 5]);
   });
 
   it('the December-first half-edit (2025-12, then 2024-12) keeps every follow-up answer', () => {
