@@ -3,6 +3,7 @@
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
 
 @file:OptIn(ExperimentalSerializationApi::class)
+@file:UseSerializers(StrictLongSerializer::class, StrictDoubleSerializer::class, StrictBooleanSerializer::class)
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -10,6 +11,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -319,7 +321,7 @@ fun readFailedEvent(text: String): FailedEvent? {
     val fields = runCatching { answers.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
     return FailedEvent(
         kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind),
-        eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),
+        eraseEpoch = (fields["eraseEpoch"] as? JsonPrimitive)?.let(::strictLong),
         phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
         eraseHeldWords = (fields["eraseHeldWords"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
     )

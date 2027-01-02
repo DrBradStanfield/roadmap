@@ -38,7 +38,9 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
 const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
-  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
+  'JsonContentPolymorphicSerializer', 'DeserializationStrategy',
+  'UseSerializers', 'StrictLongSerializer', 'StrictDoubleSerializer', 'StrictBooleanSerializer', 'KSerializer', 'SerializationException', 'SerialDescriptor',
+  'PrimitiveKind', 'Decoder', 'Encoder', 'JsonDecoder', 'JsonNull', 'JsonPrimitive']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -194,8 +196,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     expect(allTypes).toContain('fun readFailedEvent(text: String): FailedEvent?');
     expect(allTypes).toContain('kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind)');
     // As Swift's JSONDecoder: 3.0 and 1e2 read as an int; "3", 3.5 and an overflow do not.
-    expect(allTypes).toContain('eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }'
-      + '?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),');
+    expect(allTypes).toContain('eraseEpoch = (fields["eraseEpoch"] as? JsonPrimitive)?.let(::strictLong),');
     expect(allTypes).not.toContain('longOrNull');
     expect(allTypes).toContain('phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content');
   });
@@ -210,6 +211,17 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     const optional = Object.values(schema.types).flatMap((s) => (s.type === 'object' ? s.fields : s.type === 'union' ? s.cases.flatMap((c) => c.fields) : []))
       .filter((f) => f.optional);
     expect(optional.length).toBeGreaterThan(10);
+  });
+
+  it('US-25 AC54, D19: every generated type file reads Long, Double and Boolean as Swift JSONDecoder does', () => {
+    const strict = '@file:UseSerializers(StrictLongSerializer::class, StrictDoubleSerializer::class, StrictBooleanSerializer::class)';
+    for (const path of TYPES) expect(read(path).split('\n'), path).toContain(strict);
+    expect(read(DOORS)).not.toContain('UseSerializers');
+    const contract = read(CONTRACT);
+    for (const name of ['Long', 'Double', 'Boolean']) expect(contract).toContain(`internal object Strict${name}Serializer : KSerializer<${name}>`);
+    // A quoted number is not an int; an int is any integral number that fits, tried as a Long before BigDecimal.
+    expect(contract).toContain('if (value.isString || value is JsonNull) return null');
+    expect(contract).toContain('return value.content.toLongOrNull()\n        ?: runCatching { value.content.toBigDecimalOrNull()?.longValueExact() }.getOrNull()');
   });
 
   it('each file is structurally sound: balanced brackets, no Swift-only tokens, every referenced type declared', () => {
