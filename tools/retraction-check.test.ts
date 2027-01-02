@@ -27,7 +27,7 @@ function collect(files: Record<string, string>) {
   }
 }
 
-async function run(files: Record<string, string>, reply: (dois: string[], attempt: number) => unknown) {
+async function run(files: Record<string, string>, reply: (dois: string[], attempt: number) => unknown, told: Record<string, string[]> = {}) {
   const requests: string[][] = [];
   const headers: unknown[] = [];
   const server = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -43,7 +43,7 @@ async function run(files: Record<string, string>, reply: (dois: string[], attemp
     return typeof body === 'string' ? new Response(body) : Response.json(body);
   });
   try {
-    const result = await check(collect(files), 1);
+    const result = await check(collect(files), 1, told);
     for (const [i, batch] of requests.entries()) {
       expect(headers[i]).toEqual([
         'https://api.crossref.org/works', 'CitationChecker/1.0', 'DOI,title,update-to,updated-by', batch.length,
@@ -68,7 +68,7 @@ describe('US-07 AC41 monthly citation report', () => {
     }, () => ok(
       { DOI: other, 'updated-by': [update('withdrawal')], 'update-to': [{ ...update('retraction'), DOI: study }] },
       { DOI: study.toUpperCase(), 'updated-by': [update('expression_of_concern'), update('retraction')] },
-    ));
+    ), { [other]: ['withdrawal'] });
     expect(result.requests).toEqual([[study, other]]);
     expect(result.code).toBe(1);
     expect(result.lines).toEqual([
@@ -80,7 +80,7 @@ describe('US-07 AC41 monthly citation report', () => {
 
   it('does not fail on a known study or treat a notice as the study', async () => {
     const result = await run({ 'docs/products.md': `Retracted: ${study}\n${other}` },
-      () => ok(paper, { DOI: other, 'update-to': [{ ...update('retraction'), DOI: study }] }));
+      () => ok(paper, { DOI: other, 'update-to': [{ ...update('retraction'), DOI: study }] }), { [study]: ['retraction'] });
     expect(result.code).toBe(0);
     expect(result.lines).toEqual([`Known\t${study}\tretraction 2026-01-02\tdocs/products.md`]);
   });
@@ -115,13 +115,40 @@ describe('US-07 AC41 monthly citation report', () => {
     expect(result.lines).toEqual([`${study}\tretraction 2026-01-02\tdocs/products.md`]);
   });
 
+  it('a listed concern is known, but a later retraction of the same study is new', async () => {
+    const told = { [study]: ['expression of concern'] };
+    const ask = (...types: string[]) => run({ 'docs/products.md': study }, () => ok({ DOI: study, 'updated-by': types.map(update) }), told);
+    expect((await ask('expression_of_concern')).code).toBe(0);
+    expect((await ask('expression_of_concern', 'retraction')).code).toBe(1);
+  });
+
+  it('a notice our text gives about one study says nothing about another in the same article', async () => {
+    const text = `**Update, January 2027:** the journal has since retracted ${other}.\n${study}`;
+    expect((await run({ 'docs/blog/sub/article.md': text }, () => ok(paper, { DOI: other }), { [other]: ['retraction'] })).code).toBe(1);
+  });
+
   it.each([
-    ['a concern the article names elsewhere', `${study}\nThe journal published an expression of concern.`, 'expression_of_concern', 0],
-    ['a retraction after a named concern', `${study}\nThe journal published an expression of concern.`, 'retraction', 1],
-    ['a retraction under the article\'s dated notice', `**Update, January 2027:** the journal has since retracted this study.\n${study}`, 'retraction', 0],
-  ])('%s', async (_name, text, type, code) => {
-    const result = await run({ 'docs/blog/sub/article.md': text }, () => ok({ DOI: study, 'updated-by': [update(type)] }));
-    expect(result.code).toBe(code);
+    [{ 'updated-by': [update('removal')] }, 'removal 2026-01-02'],
+    [{ 'updated-by': [update('partial_retraction')] }, 'retraction 2026-01-02'],
+    [{ 'updated-by': [update('retration')] }, 'notice "retration" 2026-01-02'],
+    [{ title: ['WITHDRAWN: A study'] }, 'title says withdrawn'],
+    [{ title: ['RETRACTED ARTICLE: A study'], 'updated-by': [update('corrigendum')] }, 'title says retracted'],
+  ])('reports %j', async (item, text) => {
+    const result = await run({ 'docs/products.md': study }, () => ok({ DOI: study, ...item }));
+    expect(result.code).toBe(1);
+    expect(result.lines).toEqual([`${study}\t${text}\tdocs/products.md`]);
+  });
+
+  it('does not take an empty answer for a batch of missing studies', async () => {
+    const result = await run({ 'docs/products.md': `${study}\n${other}` }, () => ok());
+    expect(result.code).toBe(2);
+    expect(result.error).toContain('2 of 2');
+  });
+
+  it('a record that comes back unreadable is a failure, not a missing record', async () => {
+    const result = await run({ 'docs/products.md': `${study}\n${other}` }, (_, n) =>
+      n === 1 ? ok({ DOI: other }) : ok({ DOI: study, 'updated-by': [{ type: 'retraction' }] }));
+    expect(result.code).toBe(2);
   });
 
   it.each(['disconnect', '{', {}, ok(paper, paper), ok({ DOI: other }), ok({ DOI: study, 'updated-by': {} }),

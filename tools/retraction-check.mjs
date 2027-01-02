@@ -9,6 +9,17 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WORKS = 'https://api.crossref.org/works';
 const BATCH = 40;
 
+// Notices our text already tells the reader about. A new kind of notice on the same study is still reported.
+const TOLD = {
+  '10.1016/j.fertnstert.2003.11.041': ['expression of concern'],
+  '10.1016/j.jacadv.2025.101686': ['expression of concern', 'retraction'],
+  '10.1017/s0007114519003416': ['expression of concern'],
+  '10.1038/srep12770': ['retraction'],
+  '10.1155/2014/798957': ['expression of concern'],
+  '10.2147/dmso.s27665': ['retraction'],
+  '10.2337/diacare.26.12.3215': ['expression of concern'],
+};
+
 function* documents(root, dir) {
   for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -32,18 +43,8 @@ function sources(root) {
 export function citations(root = ROOT) {
   const studies = new Map();
   for (const file of sources(root)) {
-    const text = readFileSync(join(root, file), 'utf8');
-    const concern = /expression of concern/i.test(text);
-    const noticed = /^\*\*Update, [^\n]*\b(retracted|withdrawn)\b/im.test(text);
-    for (const line of text.split('\n')) {
-      const marked = noticed || /\b(retracted|withdrawn)\b/i.test(line);
-      for (const { doi } of doiMatches(line).matches) {
-        const study = studies.get(doi) ?? { files: new Set(), known: true, concern: true };
-        study.files.add(file);
-        study.known &&= marked;
-        study.concern &&= marked || concern;
-        studies.set(doi, study);
-      }
+    for (const line of readFileSync(join(root, file), 'utf8').split('\n')) {
+      for (const { doi } of doiMatches(line).matches) studies.set(doi, (studies.get(doi) ?? new Set()).add(file));
     }
   }
   return studies;
@@ -71,7 +72,10 @@ const kinds = new Map([
   ['expression of concern', 'expression of concern'],
   ['withdrawal', 'withdrawal'],
   ['withdrawn', 'withdrawal'],
+  ['removal', 'removal'],
+  ['partial retraction', 'retraction'],
 ]);
+const harmless = /^(correction|corrected|corrigendum|erratum|err|addendum|clarification|comment|new (version|edition)|version of record)\b/;
 
 function notices(item) {
   if ('title' in item && (!Array.isArray(item.title) || item.title.some(t => typeof t !== 'string'))) {
@@ -83,14 +87,18 @@ function notices(item) {
     if (!Array.isArray(item[key])) throw new Error('Invalid updates');
     for (const update of item[key]) {
       if (typeof update?.type !== 'string' || !update.type.trim()) throw new Error('Invalid notice');
-      const kind = kinds.get(update.type.toLowerCase().trim().replace(/[-_ ]+/g, ' '));
-      if (!kind) continue;
+      const type = update.type.toLowerCase().trim().replace(/[-_ ]+/g, ' ');
+      if (harmless.test(type)) continue;
+      const kind = kinds.get(type) ?? `notice "${type}"`;
       // A notice points to the affected work. The reverse link lives on the study.
       const target = key === 'update-to' ? update.DOI : item.DOI;
       if (typeof target !== 'string' || !/^10\.\d{4,9}\/\S+$/.test(target)) throw new Error('Invalid target');
-      found.push({ doi: target.toLowerCase(), text: `${kind} ${noticeDate(update.updated)}` });
+      found.push({ doi: target.toLowerCase(), kind, text: `${kind} ${noticeDate(update.updated)}` });
     }
   }
+  const doi = item.DOI.toLowerCase();
+  const title = /^\W*(retracted|withdrawn|removed)( article)?\s*[:.]/i.exec(item.title?.[0] ?? '')?.[1].toLowerCase();
+  if (title && !found.some(notice => notice.doi === doi)) found.push({ doi, kind: title, text: `title says ${title}` });
   return found;
 }
 
@@ -132,14 +140,14 @@ async function checkBatch(dois, delay, findings) {
       const records = await request(asked);
       for (const doi of asked) if (!records.has(doi)) silent.add(doi);
       for (const [doi, item] of records) {
+        silent.delete(doi);
         try {
           for (const notice of notices(item)) {
-            const updates = findings.get(notice.doi) ?? new Set();
-            updates.add(notice.text);
+            const updates = findings.get(notice.doi) ?? new Map();
+            updates.set(notice.text, notice.kind);
             findings.set(notice.doi, updates);
           }
           pending.delete(doi);
-          silent.delete(doi);
         } catch (error) {
           reason = error.message;
         }
@@ -149,11 +157,13 @@ async function checkBatch(dois, delay, findings) {
       if (/^HTTP (429|5)/.test(reason)) tries = 4;
     }
   }
+  // A whole batch with no record is a broken answer, not 40 missing studies.
+  if (dois.length > 1 && silent.size === dois.length) return { missing: dois.length, reason: 'Empty Crossref answer', unlisted: [] };
   const unlisted = [...silent].filter(doi => pending.delete(doi));
   return { missing: pending.size, reason, unlisted };
 }
 
-export async function check(studies, delay = 500) {
+export async function check(studies, delay = 500, told = TOLD) {
   const dois = [...studies.keys()].sort();
   const findings = new Map();
   const errors = new Set();
@@ -171,13 +181,11 @@ export async function check(studies, delay = 500) {
   for (const doi of dois) {
     const updates = findings.get(doi);
     if (!updates) continue;
-    const study = studies.get(doi);
-    const line = [doi, [...updates].sort().join(', '), [...study.files].join(', ')].join('\t');
-    const told = [...updates].every(text => text.startsWith('expression of concern')) ? study.concern : study.known;
-    if (told) known.push('Known\t' + line);
+    const line = [doi, [...updates.keys()].sort().join(', '), [...studies.get(doi)].join(', ')].join('\t');
+    if ([...updates.values()].every(kind => told[doi]?.includes(kind))) known.push('Known\t' + line);
     else fresh.push(line);
   }
-  const lines = [...fresh, ...known, ...unlisted.map(doi => `No Crossref record\t${doi}\t${[...studies.get(doi).files].join(', ')}`)];
+  const lines = [...fresh, ...known, ...unlisted.map(doi => `No Crossref record\t${doi}\t${[...studies.get(doi)].join(', ')}`)];
   if (!dois.length) return { code: 2, lines, error: 'No DOIs collected' };
   if (missing) return { code: 2, lines, error: `Could not check ${missing} of ${dois.length} DOIs (${[...errors].join(', ')})` };
   return { code: fresh.length ? 1 : 0, lines, error: '' };
