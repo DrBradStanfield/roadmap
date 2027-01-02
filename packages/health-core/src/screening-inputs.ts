@@ -36,7 +36,7 @@ export function followupIsEarlier(r: ScreeningRule, value: (key: string) => unkn
 
 const COLORECTAL_METHODS = ['fit_annual', 'colonoscopy_10yr', 'other', 'not_yet_started'] as const;
 const BREAST_FREQUENCIES = ['annual', 'biennial', 'not_yet_started'] as const;
-const CERVICAL_METHODS = ['hpv_every_5yr', 'pap_every_3yr', 'other', 'not_yet_started'] as const;
+const CERVICAL_METHODS = ['hpv_every_5yr', 'hpv_self_every_3yr', 'cotest_every_5yr', 'pap_every_3yr', 'other', 'not_yet_started'] as const;
 const SCREENING_RESULTS = ['normal', 'abnormal', 'awaiting'] as const;
 const FOLLOWUP_STATUSES = ['not_organized', 'scheduled', 'completed', 'agreed_not_having'] as const;
 const SMOKING_HISTORIES = ['never_smoked', 'former_smoker', 'current_smoker'] as const;

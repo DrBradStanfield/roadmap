@@ -39,8 +39,42 @@ const asked = (f: RoadmapFile, age = 41) => Object.fromEntries(screeningForm(age
   .filter((g) => g.id === 'cervical').flatMap((g) => g.fields).flatMap((x) => (x.kind === 'choice' || x.kind === 'month' ? [[x.key.replace('cervical_', ''), x.value]] : [])));
 const DISCUSS = 'attention: Discuss your new cervical result', ADD_DATE = 'attention: Add your colposcopy date', ORGANIZE = 'urgent: Organize colposcopy', UP_TO_DATE = 'info: Cervical screening up to date', DECIDED = 'info: Colposcopy: decided with your doctor';
 
+describe.each([
+  ['hpv_self_every_3yr', 'follow-up cervical test', 'a positive self-collected HPV test', '2029-04-01'],
+  ['cotest_every_5yr', 'colposcopy', 'an abnormal co-test result', '2031-04-01'],
+])('US-07 AC1 Change 11: %s', (method, followup, finding, next) => {
+  const test = (age: number, result: string) => say(person(age), 1, ['method', method], ['last_date', '2026-04'], ['result', result]);
+
+  it('uses the same routine month on both schedules', () => {
+    const file = test(41, 'normal');
+    expect([due(file), due(file, recordReminderSchedule)]).toEqual([[next], [next]]);
+  });
+
+  it('counts My health and the reminders from a late follow-up, as the plan does (Brad 2027-01-02)', () => {
+    const last = method === 'hpv_self_every_3yr' ? '2023-04' : '2021-04';
+    const file = say(person(), 1, ['method', method], ['last_date', last], ['result', 'abnormal'],
+      ['followup_status', 'completed'], ['followup_date', '2026-03']);
+    expect([cards(file), due(file), due(file, recordReminderSchedule)]).toEqual([[UP_TO_DATE], ['2027-03-01'], ['2027-03-01']]);
+    expect(computeRecordPlan(file, NOW)?.suggestions.filter(mine)).toMatchObject([{ title: 'Cervical screening up to date' }]);
+  });
+
+  it.each([41, 66])('keeps the follow-up through completion at %i', (age) => {
+    const file = test(age, 'abnormal');
+    expect(computePlan(file, NOW).results.suggestions.filter(mine)).toMatchObject([{
+      title: `Organize ${followup}`, priority: 'urgent',
+      description: `Your screening showed ${finding}. Please organize a ${followup} with your doctor.`,
+    }]);
+    const booked = say(file, 2, ['followup_status', 'scheduled'], ['followup_date', '2026-07']);
+    expect(computePlan(booked, NOW).results.suggestions.filter(mine)).toMatchObject([{
+      title: 'Cervical follow-up scheduled', description: `Your ${followup} is scheduled. Keep your appointment.`,
+    }]);
+    const done = say(booked, 3, ['followup_status', 'completed']);
+    expect([cards(done), due(done)]).toEqual([[UP_TO_DATE], ['2027-07-01']]);
+  });
+});
+
 describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up', () => {
-  it.each([['hpv_every_5yr', 'HPV'], ['pap_every_3yr', 'Pap'], ['other', 'cervical screening']])('%s: the approved words, with the test\'s own name', (method, name) => {
+  it.each([['hpv_every_5yr', 'HPV'], ['hpv_self_every_3yr', 'self-collected HPV'], ['cotest_every_5yr', 'co-test'], ['pap_every_3yr', 'Pap'], ['other', 'cervical screening']])('%s: the approved words, with the test\'s own name', (method, name) => {
     const file = byAdding(say(followed(), 2, ['method', method]), 5, '2026-12', method);
     expect(computePlan(file, NOW).results.suggestions.filter(mine)).toMatchObject([{ id: 'screening-cervical-followup', priority: 'attention', title: 'Discuss your new cervical result',
       description: `You recorded an abnormal ${name} result after your last follow-up. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.` }]);

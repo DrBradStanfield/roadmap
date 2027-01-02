@@ -215,7 +215,7 @@ it('US-30 AC17: every Cancer screening field drawn, and every write it sends, is
     table[`psa ${label}`] = drawn(55, 'male', { prostate_discussion: 'will_screen' }, extra);
   }
   table['no age'] = drawn(undefined, 'male', EVERY);
-  expect(Object.keys(table)).toHaveLength(893);
+  expect(Object.keys(table)).toHaveLength(897);
   expect(Object.values(table).some(keys => keys.includes('colorectal_method'))).toBe(true);
 });
 

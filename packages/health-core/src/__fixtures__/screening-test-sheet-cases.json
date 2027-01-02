@@ -5431,6 +5431,14 @@
                 "label": "HPV test every 5 years (preferred)"
               },
               {
+                "value": "hpv_self_every_3yr",
+                "label": "Self-collected HPV test every 3 years"
+              },
+              {
+                "value": "cotest_every_5yr",
+                "label": "HPV and Pap co-test every 5 years"
+              },
+              {
                 "value": "pap_every_3yr",
                 "label": "Pap test every 3 years"
               },
@@ -5452,6 +5460,14 @@
           {
             "value": "hpv_every_5yr",
             "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "hpv_self_every_3yr",
+            "label": "Self-collected HPV test every 3 years"
+          },
+          {
+            "value": "cotest_every_5yr",
+            "label": "HPV and Pap co-test every 5 years"
           },
           {
             "value": "pap_every_3yr",
@@ -5810,6 +5826,14 @@
                 "label": "HPV test every 5 years (preferred)"
               },
               {
+                "value": "hpv_self_every_3yr",
+                "label": "Self-collected HPV test every 3 years"
+              },
+              {
+                "value": "cotest_every_5yr",
+                "label": "HPV and Pap co-test every 5 years"
+              },
+              {
                 "value": "pap_every_3yr",
                 "label": "Pap test every 3 years"
               },
@@ -5862,6 +5886,14 @@
           {
             "value": "hpv_every_5yr",
             "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "hpv_self_every_3yr",
+            "label": "Self-collected HPV test every 3 years"
+          },
+          {
+            "value": "cotest_every_5yr",
+            "label": "HPV and Pap co-test every 5 years"
           },
           {
             "value": "pap_every_3yr",
@@ -6766,6 +6798,14 @@
                 "label": "HPV test every 5 years (preferred)"
               },
               {
+                "value": "hpv_self_every_3yr",
+                "label": "Self-collected HPV test every 3 years"
+              },
+              {
+                "value": "cotest_every_5yr",
+                "label": "HPV and Pap co-test every 5 years"
+              },
+              {
                 "value": "pap_every_3yr",
                 "label": "Pap test every 3 years"
               },
@@ -6818,6 +6858,14 @@
           {
             "value": "hpv_every_5yr",
             "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "hpv_self_every_3yr",
+            "label": "Self-collected HPV test every 3 years"
+          },
+          {
+            "value": "cotest_every_5yr",
+            "label": "HPV and Pap co-test every 5 years"
           },
           {
             "value": "pap_every_3yr",

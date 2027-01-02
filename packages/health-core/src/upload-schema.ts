@@ -89,7 +89,7 @@ const file = strict({
   id: text, name: text, zip: z.optional(text), bytes: z.number(), hash: maybeText, original: z.optional(z.literal(false)),
   pages: z.nullable(strict({ count, truncated: z.boolean(), pageCut: z.optional(z.boolean()) })), status,
 });
-const pick = { inbox: z.optional(strict({ account: text, erase: text })), platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
+const pick = { shownFits: z.optional(z.array(text)), inbox: z.optional(strict({ account: text, erase: text })), platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
 const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boolean() })));
 const reviewedFits = z.optional(z.array(text)), reviewedLetters = reviewedFits;
@@ -168,7 +168,7 @@ export const UPLOAD_EFFECT = z.discriminatedUnion('type', [
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const pin = <T extends true>(): T => true as T;
 pin<Same<z.infer<typeof UPLOAD_STATE>, UploadState>>();
-pin<Same<z.infer<typeof UPLOAD_EVENT>, Exclude<UploadEvent, { type: 'alreadyRead' }>>>();
+pin<Same<z.infer<typeof UPLOAD_EVENT>, Exclude<UploadEvent, { type: 'alreadyRead' | 'fitsShown' } | { reason: 'heic' }>>>();
 pin<Same<z.infer<typeof UPLOAD_EFFECT>, UploadEffect>>();
 pin<Same<z.infer<typeof change>, ChoiceChange>>();
 pin<Same<z.infer<typeof choices>, FileChoices>>();

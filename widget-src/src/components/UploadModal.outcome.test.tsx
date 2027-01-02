@@ -99,6 +99,33 @@ describe('US-12 AC9: every file not fully read is named with a reason', () => {
     expect(reasonFor('locked.pdf')).toMatch(/^Could not open it/);
   });
 
+  it('US-12 AC42: names a HEIC photo this browser cannot open, once, with what to do, on review and done', async () => {
+    const WORDS = "This browser can't open HEIC photos. Save the photo as a JPEG and add it again, or use Safari on a Mac or iPhone.";
+    vi.stubGlobal('ImageDecoder', { isTypeSupported: async () => false });
+    Object.assign(uploadStub.api!, { isImage: () => true, resizeImage: async () => { throw new Error('Failed to load image'); } });
+    render_(); pick(pdf('good.pdf'), new File(['\0\0\0\x18ftypheic'], 'IMG_0001.HEIC'));
+    await findReviewValue('3.9');
+    expect(reasonFor('IMG_0001.HEIC')).toBe(WORDS);
+    await waitFor(() => expect(outcomes()).toHaveLength(1));
+    expect(outcomes()[0]).toEqual(expect.objectContaining({ picked: 2, withValues: 1, openFailed: 1 }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save / }));
+    await screen.findByRole('button', { name: 'Done' });
+    expect(reasonFor('IMG_0001.HEIC')).toBe(WORDS);
+    vi.unstubAllGlobals();
+  });
+
+  it('US-12 AC42: a HEIC photo picked alone says the same on the failed-read screen', async () => {
+    vi.stubGlobal('ImageDecoder', { isTypeSupported: async () => false });
+    Object.assign(uploadStub.api!, { isImage: () => true, resizeImage: async () => { throw new Error('Failed to load image'); } });
+    render_(); pick(new File(['\0\0\0\x18ftypheic'], 'IMG_0001.HEIC'));
+    await screen.findByText(/No readable files found/);
+    expect([...document.querySelectorAll('.upload-file-notices li')].map((li) => li.textContent)).toEqual([
+      "IMG_0001.HEIC This browser can't open HEIC photos. Save the photo as a JPEG and add it again, or use Safari on a Mac or iPhone.",
+    ]);
+    expect(outcomes()[0]).toEqual(expect.objectContaining({ picked: 1, openFailed: 1 }));
+    vi.unstubAllGlobals();
+  });
+
   it('names a file with no readable pages (not a PDF or photo)', async () => {
     render_(); pick(pdf('good.pdf'), new File(['x'], 'notes.txt'));
     await findReviewValue('3.9');

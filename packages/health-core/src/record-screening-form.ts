@@ -1,7 +1,7 @@
 import { birthInBounds } from './calc-basic';
 import { rawDose } from './mappings';
 import { screeningForm, type FormSection } from './input-form';
-import { derivePlanInputs, type PlanInputs } from './plan-inputs';
+import { derivePlanInputs, type PlanParts } from './plan-inputs';
 import type { RoadmapFile } from './roadmap-file';
 import { ruleOf, screeningAge } from './screening-rules';
 import { screeningNote } from './screening-note';
@@ -17,7 +17,7 @@ export interface RecordScreeningForms {
 }
 
 // If supplied, derived must be the record's inputs at now.
-export function recordScreeningForms(file: RoadmapFile, now: Date, derived: PlanInputs = derivePlanInputs(file, rawDose, now)): RecordScreeningForms {
+export function recordScreeningForms(file: RoadmapFile, now: Date, derived: PlanParts = derivePlanInputs(file, rawDose, now)): RecordScreeningForms {
   const { inputs, screenings } = derived;
   const age = screeningAge(birthInBounds(inputs, now), now);
   const sections = screeningForm(age, inputs.sex, screenings, 'record').map((section) => ({

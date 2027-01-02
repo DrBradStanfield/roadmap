@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { setScreening } from '@roadmap/health-core/state-edits';
 import { UPLOAD_ENGINE } from '../testing/upload-engine';
 import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
@@ -29,9 +30,9 @@ const read = (values: unknown[]): Import => ({ result: { classification: 'lab_re
 const core = (metric: string, v: number, unit = 'mmol/L') => ({ metric, valueSI: v, displayValue: v, displayUnit: unit, confidence: 'high' });
 const setFieldUnit = vi.fn();
 
-function open(record: RoadmapFile | null = null) {
+function open(record: RoadmapFile | null = null, age?: number) {
   vi.mocked(recordFileSync).mockReturnValue(record);
-  const view = render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onSetFieldUnit={setFieldUnit} onComplete={() => {}} />);
+  const view = render(<UploadModal {...(age !== undefined && { age })} open onOpen={() => {}} onClose={() => {}} unitSystem="si" onSetFieldUnit={setFieldUnit} onComplete={() => {}} />);
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'labs.pdf', { type: 'application/pdf' })] } });
   return view;
 }
@@ -108,4 +109,31 @@ describe('mount 3b: the record the list reads', () => {
     const s = vi.mocked(saveUpload).mock.calls[0][1];
     expect(s.phase === 'saving' && s.files[0].status.s === 'read' && s.files[0].status.choices.edits).toEqual({ v0: 3.1 });
   });
+});
+
+it.each([
+  ['Negative', true], ['Positive', true], ['Negative', false],
+] as const)('US-12 AC6a: %s FIT lost on redraw, ticked %s', async (result, ticked) => {
+  const now = new Date().toISOString();
+  const record = createEmptyFile({ deviceId: 'web', now });
+  const lab = read([core('ldl', 2.8)]);
+  vi.mocked(labImport).mockResolvedValue({ result: { ...lab.result!, stoolTests: [
+    { name: 'FIT', result, day: DAY, previous: false, range: '', flag: '', unit: '', symptoms: '' },
+  ] } } as Import);
+  const view = open(record, 60);
+  const tick = await screen.findByRole('checkbox', { name: /FIT test/ }) as HTMLInputElement;
+  expect(tick.checked).toBe(true);
+  if (!ticked) fireEvent.click(tick);
+  const changed = setScreening(record, 'colorectal_last_date', DAY, now);
+  vi.mocked(recordFileSync).mockReturnValue(changed);
+  view.rerender(<UploadModal age={60} open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} />);
+  expect(screen.queryByRole('checkbox', { name: /FIT test/ })).toBeNull();
+  vi.mocked(saveUpload).mockImplementationOnce(async (engine, state, at, io, person) => {
+    const save = await engine.uploadSave(state, changed, at, false, { ...io, stopped: () => false, write: async () => {} }, person);
+    if (!save.ok) throw Error(save.reason);
+    return { ok: true, outcome: save.commit(changed).outcome, added: [] };
+  });
+  fireEvent.click(screen.getByRole('button', { name: /^Save / }));
+  await screen.findByRole('button', { name: 'Done' });
+  expect(screen.queryAllByText('Your screening answers changed during review, so the FIT was not saved.')).toHaveLength(ticked ? 1 : 0);
 });

@@ -289,8 +289,8 @@ export function loadUnitPreference(): UnitSystem | null {
 
 // In sandboxed iframes (about:srcdoc), property access throws SecurityError.
 
-export function safeGetItem(key: string): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
+export function safeGetItem(key: string, onError: string | null = null): string | null {
+  try { return localStorage.getItem(key); } catch { return onError; }
 }
 
 export function safeSetItem(key: string, value: string): boolean {

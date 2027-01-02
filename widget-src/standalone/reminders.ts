@@ -249,6 +249,15 @@ export async function optInToReminders(
   throw refused;
 }
 
+type AutoEnrol = 'eligible' | 'off';
+
+type ChoiceRead = { kind: 'device'; marker: string | null } | { kind: 'record'; choice: FileReminderOptIn | undefined };
+
+function transition(state: AutoEnrol, read: ChoiceRead): AutoEnrol {
+  if (read.kind === 'device') return read.marker === null ? state : 'off';
+  return read.choice === undefined || read.choice?.status === 'active' ? state : 'off';
+}
+
 /**
  * Default-on enrolment (US-17 AC1, Brad 2026-08-11): connecting a cloud IS the
  * consent, so reminders start ON and stay on until the user turns them off.
@@ -281,13 +290,13 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
   // would be invisible to the very ratio this decision reverts on.)
   if (!SHOPIFY_SURFACE) return;
   if (!remindersSupported(backend)) return; // AC6: no cloud → no account email → never enrolled
-  if (safeGetItem(AUTO_ENROL_BLOCKED_KEY)) return;
+  const device = transition('eligible', { kind: 'device', marker: safeGetItem(AUTO_ENROL_BLOCKED_KEY, '1') });
   if (isKnownMinorNow()) return; // US-07 AC6: never enrol a known minor
 
   const optIn = getReminderOptIn();
   // The erase the opt-in was read under: the provider sync below writes under it, or not at all (US-16 AC2a).
   const erase = getShownErase();
-  if (optIn?.status === 'cancelled') return; // AC4 — their decision, on every device, forever
+  if (transition(device, { kind: 'record', choice: optIn }) === 'off') return;
   if (optIn?.status === 'active' && optIn.provider === backend) return;
 
   try {
@@ -390,7 +399,7 @@ export async function cancelRemindersForErase(): Promise<(seen?: EraseSeen) => P
   try {
     // A Drive row the erase has observed so far gets the proof, whatever the token order, fetched
     // before the swap so the commit leaves at once (reviews R2, R3).
-    const drive = rowsOf(getEraseObserved() ?? getReminderOptIn()).some((row) => row.status === 'active' && row.provider === 'google-drive');
+    const drive = rowsOf(getEraseObserved() ?? getReminderOptIn()).some((row) => row.status !== 'cancelled' && row.provider === 'google-drive');
     teardown = eraseCancelTransition(teardown, { type: 'proved', proof: drive ? await cancelProofFor('google-drive') : null });
   } catch {
     teardown = eraseCancelTransition(teardown, { type: 'failed' }); // what failed may quote the token or proof: nothing of it is kept
