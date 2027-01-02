@@ -233,3 +233,49 @@ describe('US-14 AC9b: a document that could not be deleted says so', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+// `noopener` hides whether the tab opened, so the link is there either way.
+describe('US-14 AC20: once the original is read, "View original file" is a link to it', () => {
+  const REF = 'Lab reports/2024-06-01 Panel.pdf';
+  const button = () => screen.getByRole('button', { name: 'View original file' });
+
+  it('the link opens the file already read, cut off from this page, and takes the focus the button had', async () => {
+    vi.mocked(readDocumentFile).mockResolvedValue(new Blob(['%PDF-1.4']));
+    const view = render(<DocumentLightbox doc={doc(REF)} onClose={() => {}} />);
+    button().focus();
+    fireEvent.click(button());
+    const link = await screen.findByRole('link', { name: 'View original file' });
+    expect(open).toHaveBeenCalledExactlyOnceWith('blob:x', '_blank', 'noopener');
+    expect(['href', 'target', 'rel'].map((name) => link.getAttribute(name))).toEqual(['blob:x', '_blank', 'noopener']);
+    expect(document.activeElement).toBe(link);
+    expect([screen.queryByRole('button', { name: 'View original file' }), screen.queryByRole('alert')]).toEqual([null, null]);
+    vi.useFakeTimers();
+    view.unmount();
+    vi.advanceTimersByTime(59_999);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled(); // a tab may still be loading it
+    vi.advanceTimersByTime(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:x');
+    vi.useRealTimers();
+  });
+
+  it('leaves the focus where the person has moved it', async () => {
+    let arrive!: (b: Blob) => void;
+    vi.mocked(readDocumentFile).mockReturnValue(new Promise((r) => { arrive = r; }));
+    render(<DocumentLightbox doc={doc(REF)} onClose={() => {}} />);
+    fireEvent.click(button());
+    const other = screen.getByRole('button', { name: 'Delete Document' });
+    other.focus();
+    await act(async () => { arrive(new Blob(['%PDF-1.4'])); });
+    expect(screen.getByRole('link', { name: 'View original file' })).toBeTruthy();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('a file that may only download keeps the button, and its address is released', async () => {
+    const later = vi.spyOn(globalThis, 'setTimeout');
+    await viewOriginal('Other documents/2024-06-01 Scan.svg', new Blob(['<svg/>'], { type: 'image/svg+xml' }));
+    expect(button()).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    (later.mock.calls.find(([, ms]) => ms === 60_000)![0] as () => void)();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:x');
+  });
+});

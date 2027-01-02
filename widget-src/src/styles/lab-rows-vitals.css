@@ -301,6 +301,7 @@
 .doc-view-original-btn {
   background: #fff; color: var(--color-brand-text); border: 1px solid var(--color-brand); border-radius: 8px;
   font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
 }
 .doc-view-original-btn:hover { background: #f0faf8; }
 .doc-view-original-btn:disabled { opacity: 0.5; cursor: default; }
