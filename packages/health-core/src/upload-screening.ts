@@ -229,7 +229,8 @@ export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox
 
 export function answersBlockFit(rows: StoolTest[], fix: DocumentFix, record: RoadmapFile, now: string): boolean {
   const read = readStoolTest(rows);
-  if (read.kind !== 'clear') return false;
+  // A phone can draw the review from before an untick after it, so read the tick here too.
+  if (read.kind !== 'clear' || fix.screening === false) return false;
   const day = validDay(fix.date === undefined ? read.day : fix.date, { now });
   return !!day && !takesLetter(record, ruleOf('colorectal'), FIT, day, now);
 }

@@ -174,6 +174,16 @@ describe('US-12 AC6a: a FIT lost on a phone redraw', () => {
     expect(done(saving, out.outcome)).toEqual(path === 'unticked' || path === 'saved' ? [] : [line]);
   });
 
+  it('a late view from before the untick brings back no line', async () => {
+    const before = batch();
+    ready(before);
+    const s = chose(before, { screening: false });
+    ready(before);
+    const saving = redraw(s);
+    const out = await save(saving, COLONOSCOPY);
+    expect(done(saving, out.outcome)).toEqual([]);
+  });
+
   it('a different review and an older app inherit no ready rows', () => {
     const s = batch();
     ready(s);
