@@ -22,6 +22,10 @@ export interface SlotReading {
   edited?: boolean;
   /** Unsent readings never take a slot. */
   sent: boolean;
+  /** The index of the other half of this blood pressure. The two take their day together or not at all. */
+  partner?: number | undefined;
+  /** A higher number gives way to every lower one, before rank. Default 0. */
+  yields?: number;
 }
 
 // Saved matches the record, free is empty, conflict differs from the record.
@@ -33,17 +37,24 @@ export type SlotPlace = 'saved' | 'free' | 'conflict' | 'duplicate' | 'hidden';
 export function placeReadings(readings: readonly SlotReading[], held: (slot: string) => Quantity | undefined): SlotPlacement[] {
   const claims = new Map<string, { rank: number; index: number; heldEqual: boolean }>();
   const places: SlotPlacement[] = new Array(readings.length);
-  const order = [...readings.entries()].sort(([i, a], [j, b]) => a.rank - b.rank || i - j);
-  for (const [i, r] of order) {
-    const prev = held(r.slot);
-    const equalHeld = !r.edited && !!prev && sameReading(r.quantity, prev);
-    const winner = claims.get(r.slot);
-    const blocked = r.sent && !!winner && !(winner.rank === r.rank && winner.heldEqual);
-    if (!blocked && r.sent) claims.set(r.slot, { rank: r.rank, index: i, heldEqual: equalHeld });
-    const w = winner && readings[winner.index];
-    places[i] = equalHeld ? { place: 'saved' }
-      : blocked && winner && w ? { place: !r.edited && !w.edited && sameReading(r.quantity, w.quantity) ? 'duplicate' : 'hidden', winner: winner.index }
-        : { place: prev ? 'conflict' : 'free' };
+  const order = [...readings.keys()].sort((a, b) => (readings[a]!.yields ?? 0) - (readings[b]!.yields ?? 0) || readings[a]!.rank - readings[b]!.rank || a - b);
+  const equalsHeld = ({ slot, quantity, edited }: SlotReading) => {
+    const prev = held(slot);
+    return !edited && !!prev && sameReading(quantity, prev);
+  };
+  for (const first of order) {
+    if (places[first]) continue;
+    const { rank, sent, partner } = readings[first]!;
+    const whole = (partner === undefined ? [first] : [first, partner]).map((index) => ({ index, r: readings[index]!, claim: claims.get(readings[index]!.slot) }));
+    const blocked = sent && whole.some(({ claim }) => claim && !(claim.rank === rank && claim.heldEqual));
+    const heldEqual = whole.every(({ r }) => equalsHeld(r));
+    for (const { index, r, claim } of whole) {
+      if (!blocked && sent) claims.set(r.slot, { rank, index, heldEqual });
+      const w = claim && readings[claim.index];
+      places[index] = equalsHeld(r) ? { place: 'saved' }
+        : blocked && claim && w ? { place: !r.edited && !w.edited && sameReading(r.quantity, w.quantity) ? 'duplicate' : 'hidden', winner: claim.index }
+          : { place: held(r.slot) ? 'conflict' : 'free' };
+    }
   }
   return places;
 }

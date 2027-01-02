@@ -1,5 +1,5 @@
 import { UNDATED_PREVIOUS } from './lab-extraction';
-import { classifyImportValues, importRow, isCoreRef, isOfferedRef, offeredValues, PROBE_DAY, reportImportFile, rowSlot, valueDays, type ClassifiedValue, type ImportClassification, type ImportFile } from './import-review';
+import { classifyImportValues, importRow, isOfferedRef, offeredValues, PROBE_DAY, reportImportFile, rowSlot, valueAt, valueDays, type ClassifiedValue, type ImportClassification, type ImportFile } from './import-review';
 import { validDay } from './record-edits';
 import { slotIndex, bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
@@ -123,7 +123,7 @@ function columnPicks(columnDays: Readonly<Record<string, string>> | undefined, r
 }
 
 function ownReading(v: ClassifiedValue, file: ReturnType<typeof importFile>): ClassifiedValue {
-  if (file.undatable.includes(v.ref)) return { file: v.file, ref: v.ref, label: v.label, sent: false, writes: false, group: 'notSaved', reason: isCoreRef(v.ref) ? 'futureCoreDay' : 'futureDay' };
+  if (file.undatable.includes(v.ref)) return { file: v.file, ref: v.ref, label: v.label, sent: false, writes: false, group: 'notSaved', reason: valueAt(file.file.result, v.ref)?.kind === 'core' ? 'futureCoreDay' : 'futureDay' };
   return v;
 }
 

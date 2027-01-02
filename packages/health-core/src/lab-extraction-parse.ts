@@ -1,4 +1,6 @@
-import { distinctLabRows } from './distinct-lab-rows';
+import { labRowKey } from './distinct-lab-rows';
+import { OTHER_HALF } from './pressure-halves';
+import { pressureMates } from './pressure-readings';
 import * as z from './zod';
 import { type MetricType } from './units';
 import { reportedToCanonical } from './units-reported';
@@ -207,8 +209,19 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
   // A printed name must never displace a row that kept its own core metric that day.
   const reportDayOf = (d?: string) => (!d || d === reportDay ? '' : d);
   const blank: typeof parsed.values = [];
-  const readings = <T extends object>(rows: T[]) => mode === 'full' ? distinctLabRows(rows) : rows;
-  const planned = readings(parsed.values).flatMap(v => {
+  // Blood pressures pair by their place in the list, so a repeated number leaves only with its other half.
+  const readings = <T extends { recordedAt?: string | undefined }>(rows: T[], nameOf: (row: T) => string): T[] => {
+    if (mode !== 'full') return rows;
+    const halves = rows.map(v => ({ metric: resolveCoreMetricName(nameOf(v)) ?? '', column: reportDayOf(v.recordedAt), list: 'one' }));
+    const mates = pressureMates(halves);
+    const seen = new Set<string>();
+    return rows.filter((v, i) => {
+      const mate = mates[i]!;
+      const key = labRowKey(v) + (typeof mate === 'number' ? labRowKey(rows[mate]!) : mate === 'unknown' && OTHER_HALF.has(halves[i]!.metric) ? i : '');
+      return !seen.has(key) && !!seen.add(key);
+    });
+  };
+  const planned = readings(parsed.values, v => v.metric).flatMap(v => {
     const printedName = printedOf(v);
     const coreKey = VALID_METRICS.includes(v.metric as MetricType);
     if (!printedName && coreKey) return [{ v, printedName, name: v.metric, to: v.metric, lab: false }];
@@ -228,16 +241,18 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
   const labIn: LabIn[] = [];
   for (const { v, printedName, name, to, lab } of planned) {
     const isHeld = held.has(`${to}@${reportDayOf(v.recordedAt)}`);
-    if (lab || (isHeld && !VALID_METRICS.includes(v.metric as MetricType))) {
+    const coreKey = VALID_METRICS.includes(v.metric as MetricType);
+    // A blood pressure named in words keeps its place among the values.
+    if (lab || (isHeld && !coreKey && !(mode === 'full' && OTHER_HALF.has(to)))) {
       labIn.push({ name, value: v.value, unit: v.unit, referenceLow: null, referenceHigh: null, recordedAt: v.recordedAt, printedMonth: v.printedMonth, printedName, ...comparatorOf(v), confidence: v.confidence, ...(v.question ? { question: v.question } : null) });
-    } else if (to === v.metric || isHeld) {
+    } else if (to === v.metric || (isHeld && coreKey)) {
       coreIn.push({ ...v, printedName });
     } else {
       if (!(to === 'creatinine' && creatinineUnitRefused(v))) held.add(`${to}@${reportDayOf(v.recordedAt)}`);
       coreIn.push({ ...v, metric: to, printedName });
     }
   }
-  for (const v of readings(parsed.additionalValues)) {
+  for (const v of readings(parsed.additionalValues, v => v.name)) {
     const printedName = printedOf(v);
     labIn.push(printedName ? { ...v, name: filingName(v.name, printedName), printedName } : { ...v, printedName });
   }

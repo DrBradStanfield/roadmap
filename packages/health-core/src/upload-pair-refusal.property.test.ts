@@ -9,11 +9,12 @@
  * - O3 (review R7): every row the list said saves is written, as many as are written, and no row it showed refused is.
  * - O4: a row the list shows refused for a reason its number does not show, a copy included (owner, 2026-12-07), has the
  *   same words on the phone. Mutation: `!v.copy` restored on the view row's `error` (upload-view.ts) fails O4.
- * Mutation: the pair rule in classifyImportValues skipped (import-review.ts, `return false` at the top of `leftOut`)
+ * Mutation: the pair rule in classifyImportValues skipped (import-review.ts, `refused` left empty)
  * fails O1 on seed 54. Synthetic values only.
  */
 import { describe, expect, it } from 'vitest';
 import { core, EMPTY, NOW, recordWith } from './import-review.test-helpers';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { RoadmapFile } from './roadmap-file';
 import type { ExtractedValue } from './lab-extraction';
 import { NO_CHOICES, type FileChoices } from './upload-choices';
@@ -138,7 +139,7 @@ describe('US-13 AC27: no Save writes half a blood pressure whose other half was 
         expect(phone.get(key), `O4 seed ${seed}: ${key}`).toBe(list.rows.find((r) => r.key === key)!.error);
       }
       if (!view.save.enabled) continue;
-      if (review.classification.values.some((v) => v.refusal && 'measurement' in v.refusal && v.refusal.measurement.index === -1)) reached.leftOut++;
+      if (review.classification.values.some((v) => v.refusal && 'measurement' in v.refusal && v.refusal.measurement.message === PRESSURE_NEEDS_BOTH)) reached.leftOut++;
       const broken = brokenDays(files, record);
       const saving = transition(s, { type: 'saveStarted', reviewed: reviewedWrites(review) }).state;
       const out = await uploadSave(saving, record, NOW, false, off);

@@ -121,8 +121,8 @@ describe('US-13 AC27: a blood pressure is one reading; no half is saved without 
     // A report's pair with one half out leaves its good half out; another report's lone half that day then has no pair.
     ['one report\'s pair with the top out, another report\'s top alone, one day: nothing saved', [labRead('f0', { values: bp(400, 80) }), labRead('f1', { values: bp(120, 80).slice(0, 1) })], ['refused', 'refused', 'refused'], []],
     ['halves split over two reports on one day: refused together', [labRead('f0', { values: bp(400, 80).slice(0, 1) }), labRead('f1', { values: bp(400, 80).slice(1) })], ['refused', 'refused'], []],
-    // A report that repeats a half on one day: the half's pair is the reading that lands, so the good pair saves.
-    ['a repeated top number, one out of range: the good pair saves', [labRead('f0', { values: [...bp(400, 80), half('systolic_bp', 120)] })], ['refused', 'saves', 'saves'], [`diastolic_bp ${DAY} 80`, `systolic_bp ${DAY} 120`]],
+    // A report that repeats a top on one day: the bottom belongs to the top it stands beside, and nothing says it is the second one's.
+    ['a misread top with its bottom, and a second top: refused together', [labRead('f0', { values: [...bp(400, 80), half('systolic_bp', 120)] })], ['refused', 'refused', 'refused'], []],
   ])('%s', async (_, files, statuses, written) => {
     const s = open(files);
     const { list, view } = see(s);

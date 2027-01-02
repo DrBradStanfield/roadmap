@@ -1,4 +1,4 @@
-import { isCoreRef, offeredValues, type ClassifiedValue, type OfferedValue } from './import-review';
+import { offeredValues, type ClassifiedValue, type OfferedValue } from './import-review';
 import { cellRange, isCellMetric } from './cell-unit';
 import { rangeFault, type MetricType } from './units';
 import type { TypedText } from './upload-choices';
@@ -57,7 +57,7 @@ export function candidates(review: UploadReview, s: UploadState): Candidate[] {
       const fault = faultOf(at, v, typed, candidate);
       const selected = ticked && !keptConflict(review, v) && !undatable(v);
       // `refused` skips a core value while Save writes the rest. A lab's refusal stays separate.
-      const refused = !typed && selected && fault !== null && isCoreRef(at.ref);
+      const refused = !typed && selected && fault !== null && at.kind === 'core';
       return [{ file, fileId: lab.fileId, ref: at.ref, at, v, ticked, typed, edit, candidate, fault, selected, refused, blocks: !!typed }];
     });
   });

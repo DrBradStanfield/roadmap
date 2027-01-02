@@ -1,10 +1,11 @@
-import { UNDATED_PREVIOUS, isUrineOrRatioUnit, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
+import { UNDATED_PREVIOUS, isUrineOrRatioUnit, resolveCoreMetricName, resolveLabValues, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
 import { labTestLabel } from './lab-catalog';
 import { DAY_NOT_HAPPENED, LAB_DAY_REFUSAL } from './lab-series';
 import { validDay } from './record-edits';
 import { slotKey } from './record-edit-rules';
 import { slotIndex, bulkAppendValues, type BulkAppendResult, type BulkRow } from './record-edits-bulk';
 import { OTHER_HALF, PRESSURE_NEEDS_BOTH } from './pressure-halves';
+import { pressureMates } from './pressure-readings';
 import { dayOf } from './record-time';
 import { bulkRowTarget } from './bulk-row-target';
 import { coreStored } from './blood-tests';
@@ -30,19 +31,38 @@ export interface ImportOptions { correctsId?: string; edited?: { value: number }
 export type OfferedValue = { ref: string; kind: 'core'; value: ExtractedValue } | { ref: string; kind: 'lab'; value: AdditionalLabValue };
 type Offers = Partial<Pick<UnifiedExtractionResult, 'values' | 'additionalValues'>>;
 
+// A blood pressure in the additional list is a core value. It keeps its ref, so stored choices stay valid.
+function additionalAt(value: AdditionalLabValue, i: number): OfferedValue {
+  const ref = `a${i}`;
+  const metric = resolveCoreMetricName(value.name);
+  const [core] = metric && OTHER_HALF.has(metric) ? resolveLabValues([{ ...value, metric, confidence: value.confidence ?? 'high' }]) : [];
+  return core ? { ref, kind: 'core', value: core } : { ref, kind: 'lab', value };
+}
+
 export const offeredValues = (result: Offers): OfferedValue[] => [
   ...(result.values ?? []).map((value, i): OfferedValue => ({ ref: `v${i}`, kind: 'core', value })),
-  ...(result.additionalValues ?? []).map((value, i): OfferedValue => ({ ref: `a${i}`, kind: 'lab', value })),
+  ...(result.additionalValues ?? []).map(additionalAt),
 ];
 
 export function valueAt(result: Offers, ref: string): OfferedValue | undefined {
   const i = Number(ref.slice(1));
   const core = ref[0] === 'v' && Number.isInteger(i) ? result.values?.[i] : undefined;
   const lab = ref[0] === 'a' && Number.isInteger(i) ? result.additionalValues?.[i] : undefined;
-  return core ? { ref, kind: 'core', value: core } : lab ? { ref, kind: 'lab', value: lab } : undefined;
+  return core ? { ref, kind: 'core', value: core } : lab && additionalAt(lab, i);
 }
 
-export const isCoreRef = (ref: string) => ref[0] === 'v';
+/** For each blood pressure ref, the ref of its other half, `alone` or `unknown` (pressure-readings.ts). */
+export function printedMates(result: Offers & Pick<ImportFile['result'], 'unreadValues'>): Map<string, string> {
+  const rows = [
+    ...offeredValues(result).map(({ ref, kind, value }) => ({ ref, list: ref[0]!, metric: kind === 'core' ? value.metric : '', column: value.recordedAt ?? '' })),
+    ...(result.unreadValues ?? []).map((v) => ({ ref: '', list: null, metric: resolveCoreMetricName(v.name) ?? '', column: v.recordedAt ?? '' })),
+  ];
+  const mates = pressureMates(rows);
+  return new Map(rows.flatMap(({ ref, metric }, i) => {
+    const mate = mates[i]!;
+    return OTHER_HALF.has(metric) ? [[ref, typeof mate === 'number' ? rows[mate]!.ref : mate] as const] : [];
+  }));
+}
 
 /** `moving` maps printed days to picked days. Days in `waiting` have no valid pick yet. */
 export interface ColumnDays { moving: ReadonlyMap<string, string>; waiting: ReadonlySet<string> }
@@ -142,7 +162,9 @@ const isOtherHalf = (a: BulkRow, b: BulkRow | null): boolean =>
 /** Placeholder day used on an empty record to probe refusals for undated values. */
 export const PROBE_DAY = '2000-01-01';
 
-type Info = { file: number; ref: string; label: string; reasons: UnsureReason[]; rank: 0 | 1 | 2 };
+/** `mate` is set on a blood pressure half (`printedMates`). */
+type Info = { file: number; ref: string; mate?: string | undefined; label: string; reasons: UnsureReason[]; rank: 0 | 1 | 2 };
+type Sent = Info & { row: BulkRow };
 type Group = ClassifiedValue extends infer V ? V extends ClassifiedValue ? Omit<V, 'file' | 'ref' | 'label' | 'sent'> : never : never;
 
 function groupsOf(rows: Array<{ row: BulkRow; reasons: UnsureReason[] }>, record: RoadmapFile, held: (slot: string) => Quantity | undefined, now: string): Group[] {
@@ -168,15 +190,42 @@ function groupsOf(rows: Array<{ row: BulkRow; reasons: UnsureReason[] }>, record
   });
 }
 
+const withoutReplace = ({ correctsId: _, ...row }: BulkRow): BulkRow => row;
+const isKept = ({ row }: Sent, held: (slot: string) => Quantity | undefined) => !row.correctsId && held(rowSlot(row)) !== undefined;
+const allEqual = (rows: readonly Sent[]) => rows.every(({ row }) => sameReading(slotOf(row).quantity, slotOf(rows[0]!.row).quantity));
+const unpaired = ({ mate }: Sent) => mate === 'alone' || mate === 'unknown';
+
+const mateOf = (sent: readonly Sent[], { file, mate }: Sent) => (mate === undefined ? -1 : sent.findIndex((other) => other.file === file && other.ref === mate));
+
+// Who takes a day first: 0 a printed pair that can be saved (and every other test), 1 a number that may go in on its
+// own, 2 a blood pressure that is refused, so it never holds the day of one that can be saved. The two halves of a page
+// cut in two are each a 1: the write saves them together or refuses both (pressureDayFaults).
+function standings(sent: readonly Sent[], held: (slot: string) => Quantity | undefined, now: string): Array<0 | 1 | 2> {
+  const saves = (rows: readonly Sent[]) => bulkAppendValues(createEmptyFile({ deviceId: 'review', now }), rows.map(({ row }) => withoutReplace(row)), now).outcomes.every((o) => o === 'written');
+  // With two different numbers nothing says which one belongs.
+  const certain = (s: Sent) => s.mate === 'alone' && allEqual(sent.filter((same) => unpaired(same) && rowSlot(same.row) === rowSlot(s.row)));
+  const own = sent.map((s) => {
+    if (s.mate === undefined) return 0;
+    const mate = sent[mateOf(sent, s)];
+    if (mate && saves([s, mate])) return 0;
+    if (refusedAlone(s.row, now)) return 2;
+    if (s.row.correctsId) return s.mate !== 'unknown' && (!mate || isKept(mate, held)) ? 1 : 2;
+    return certain(s) && !isKept(s, held) ? 1 : 2;
+  });
+  // A top and a bottom of two readings, each under its own Replace, are not one reading.
+  return own.map((standing, i) => (standing === 1 && sent.some((s, k) => own[k] === 1 && isOtherHalf(sent[i]!.row, s.row) && !(certain(s) && certain(sent[i]!))) ? 2 : standing));
+}
+
 /** Recompute before saving whenever a day, tick, edit or Replace changes. */
 export function classifyImportValues(files: readonly ImportFile[], record: RoadmapFile, now: string): ImportClassification {
   const empty = createEmptyFile({ deviceId: 'review', now });
-  const sent: Array<Info & { row: BulkRow }> = [];
+  const sent: Sent[] = [];
   const unsent: Array<Info & { day: string | null }> = [];
   files.forEach(({ result, rows, days }, file) => {
     if (result.classification !== 'lab_report') return;
+    const mates = printedMates(result);
     const add = (ref: string, label: string, reasons: UnsureReason[], recordedAt?: string) => {
-      const info: Info = { file, ref, label, reasons, rank: readingRank(recordedAt, UNDATED_PREVIOUS) };
+      const info: Info = { file, ref, mate: mates.get(ref), label, reasons, rank: readingRank(recordedAt, UNDATED_PREVIOUS) };
       const row = rows[ref];
       if (row && isClinicalDay(row.recordedAt)) sent.push({ ...info, row });
       else unsent.push({ ...info, day: isClinicalDay(days[ref]) ? days[ref]!.slice(0, 10) : null });
@@ -197,10 +246,12 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
   const placed = indexed.filter(({ i }) => !alone[i]);
   const held = heldReadings(record);
   const heldEmpty = heldReadings(empty);
-  const kept = sent.map((x) => !x.row.correctsId && held(rowSlot(x.row)) !== undefined);
-  const placements = placeReadings(placed.map(({ item: { row, rank } }) => ({
-    ...slotOf(row), rank, edited: row.source === 'lab_import_edited', sent: true,
-  })), held);
+  const standing = standings(sent, held, now);
+  const placements = placeReadings(placed.map(({ item: { row, rank }, i }) => {
+    const printed = standing[i] === 0 ? mateOf(sent, sent[i]!) : -1;
+    const mate = printed < 0 ? -1 : placed.findIndex((other) => other.i === printed);
+    return { ...slotOf(row), rank, yields: standing[i]!, edited: row.source === 'lab_import_edited', sent: true, partner: mate < 0 ? undefined : mate };
+  }), held);
   const places = new Map(placed.map(({ i }, k) => {
     const placement = placements[k];
     if (!placement) throw new Error('Placed reading needs a slot');
@@ -224,23 +275,17 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     if (!group) throw new Error('Import batch needs a group per row');
     return group;
   };
-  classify(batch);
-  // Ignore kept readings. If the report sends matching BP halves and all fail alone,
-  // omit even a correction or completion. Recheck other reports without it.
-  const leftOut = new Set(batch.filter(({ i, item }) => {
-    if (!groupOf(i).writes) return false;
-    const others = indexed.filter(({ item: other, i: j }) => other.file === item.file && isOtherHalf(item.row, other.row) && !kept[j]);
-    return others.length > 0 && others.every(({ i }) => alone[i]);
-  }));
-  if (leftOut.size) {
-    classify(batch.filter(entry => !leftOut.has(entry)));
-    for (const { i, item } of leftOut) {
-      const g = groupOf(i);
-      const measurement: BulkAppendResult['measurementRefusals'][number] = {
-        index: -1, metricType: bulkRowTarget(item.row).metric, reason: 'invalid-value', message: PRESSURE_NEEDS_BOTH,
-      };
-      groups.set(i, { group: 'unsure', reasons: [...new Set([...(g.group === 'unsure' ? g.reasons : []), 'outOfRange' as const])], writes: false, refusal: { measurement } });
-    }
+  // One number does not go in when its other half was misread, or differs from a saved one that the person keeps.
+  // Two halves alone count as one reading.
+  const splits = (s: Sent) => !s.row.correctsId && sent.some((other, k) => isOtherHalf(s.row, other.row)
+    && (s.mate === 'alone' ? other.mate === 'alone' : k === mateOf(sent, s)) && (alone[k] || (isKept(other, held) && places.get(k)?.place === 'conflict')));
+  const refused = new Set(batch.filter(({ i, item }) => item.mate !== undefined && !alone[i] && !isKept(item, held) && (standing[i] === 2 || splits(item))));
+  classify(batch.filter((entry) => !refused.has(entry)));
+  for (const { i, item } of refused) {
+    // The words for its own fault or its reading's, as on a day that holds nothing.
+    const mate = splits(item) ? undefined : sent[mateOf(sent, item)];
+    const [group] = groupsOf([item, ...(mate ? [mate] : [])].map(({ row, reasons }) => ({ row: withoutReplace(row), reasons })), empty, held, now);
+    groups.set(i, { ...group!, writes: false });
   }
   const label = (s: Info, sentHere: boolean) => ({ file: s.file, ref: s.ref, label: s.label, sent: sentHere });
   const values: ClassifiedValue[] = batch.map(({ i, item }) => ({ ...label(item, true), ...groupOf(i) }));
@@ -261,14 +306,15 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     const edited = file.options?.[u.ref]?.edited;
     return importRow(file.result, u.ref, u.day ?? PROBE_DAY, edited ? { edited } : {});
   };
-  // Preview a blood pressure half with its own report’s other half for that day.
-  const otherHalf = (u: Info, row: BulkRow): BulkRow | undefined => {
-    const rows = [...sent.filter((s) => s.file === u.file).map((s) => s.row), ...unsent.filter((v) => v.file === u.file && v !== u).map(preview)];
-    return rows.find((r) => isOtherHalf(row, r)) ?? undefined;
+  // Preview a blood pressure half with the other half of its own reading.
+  const otherHalf = (u: Info): BulkRow | null | undefined => {
+    const isMate = (v: Info) => v.file === u.file && v.ref === u.mate;
+    const waiting = unsent.find(isMate);
+    return sent.find(isMate)?.row ?? (waiting && preview(waiting));
   };
   for (const u of unsent) {
     const row = preview(u)!;
-    const half = otherHalf(u, row);
+    const half = otherHalf(u);
     const probe = [{ row, reasons: [...u.reasons] }, ...(half ? [{ row: half, reasons: [] }] : [])];
     const [g] = u.day ? groupsOf(probe, record, held, now) : groupsOf(probe, empty, heldEmpty, now);
     if (!g) throw new Error('Preview needs a group');
