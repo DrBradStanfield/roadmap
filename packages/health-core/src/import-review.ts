@@ -195,43 +195,25 @@ const isKept = ({ row }: Sent, held: (slot: string) => Quantity | undefined) => 
 const allEqual = (rows: readonly Sent[]) => rows.every(({ row }) => sameReading(slotOf(row).quantity, slotOf(rows[0]!.row).quantity));
 const unpaired = ({ mate }: Sent) => mate === 'alone' || mate === 'unknown';
 
-// A printed pair, or a page cut in two: halves alone in their reports join when every unpaired top of the day is
-// one number, and every unpaired bottom too. With two different numbers nothing says which one belongs.
-function pressurePartners(sent: readonly Sent[]): Map<number, number> {
-  const loose = sent.filter(unpaired).sort((a, b) => a.rank - b.rank);
-  const firstAlone = (rows: readonly Sent[]) => rows.find(({ mate }) => mate === 'alone');
-  return new Map(sent.flatMap((s, i): Array<[number, number]> => {
-    if (s.mate === undefined || s.mate === 'unknown') return [];
-    const same = loose.filter((other) => rowSlot(other.row) === rowSlot(s.row));
-    const others = loose.filter((other) => isOtherHalf(s.row, other.row));
-    const partner = s.mate !== 'alone' ? sent.find((other) => other.file === s.file && other.ref === s.mate)
-      : firstAlone(same) === s && allEqual(same) && allEqual(others) ? firstAlone(others) : undefined;
-    return partner ? [[i, sent.indexOf(partner)]] : [];
-  }));
-}
+const mateOf = (sent: readonly Sent[], { file, mate }: Sent) => (mate === undefined ? -1 : sent.findIndex((other) => other.file === file && other.ref === mate));
 
-// What a reading gives way to: a whole reading first, then halves joined from two reports, then a half beside the
-// record. A blood pressure that cannot be saved comes last, so it never holds the day of one that can.
-const YIELDS = { whole: 0, joined: 1, besideRecord: 2, refused: 3 };
-
-function standings(sent: readonly Sent[], partners: ReadonlyMap<number, number>, held: (slot: string) => Quantity | undefined, now: string): Array<keyof typeof YIELDS> {
+// Who takes a day first: 0 a printed pair that can be saved (and every other test), 1 a number that may go in on its
+// own, 2 a blood pressure that is refused, so it never holds the day of one that can be saved. The two halves of a page
+// cut in two are each a 1: the write saves them together or refuses both (pressureDayFaults).
+function standings(sent: readonly Sent[], held: (slot: string) => Quantity | undefined, now: string): Array<0 | 1 | 2> {
   const saves = (rows: readonly Sent[]) => bulkAppendValues(createEmptyFile({ deviceId: 'review', now }), rows.map(({ row }) => withoutReplace(row)), now).outcomes.every((o) => o === 'written');
-  // A half goes beside the record under Replace, or as the day's one number for the half the record misses.
-  const besideRecord = (s: Sent, partner: Sent | undefined) => {
-    if (refusedAlone(s.row, now)) return false;
-    if (s.row.correctsId) return s.mate !== 'unknown' && (!partner || isKept(partner, held));
-    const other = slotKey('measurement', OTHER_HALF.get(bulkRowTarget(s.row).metric)!, s.row.recordedAt);
-    return !partner && s.mate === 'alone' && !isKept(s, held) && held(other) !== undefined
-      && allEqual(sent.filter((same) => unpaired(same) && rowSlot(same.row) === rowSlot(s.row)));
-  };
-  const own = sent.map((s, i): keyof typeof YIELDS => {
-    if (s.mate === undefined) return 'whole';
-    const partner = sent[partners.get(i) ?? -1];
-    if (partner && saves([s, partner])) return s.mate === 'alone' ? 'joined' : 'whole';
-    return besideRecord(s, partner) ? 'besideRecord' : 'refused';
+  // With two different numbers nothing says which one belongs.
+  const certain = (s: Sent) => s.mate === 'alone' && allEqual(sent.filter((same) => unpaired(same) && rowSlot(same.row) === rowSlot(s.row)));
+  const own = sent.map((s) => {
+    if (s.mate === undefined) return 0;
+    const mate = sent[mateOf(sent, s)];
+    if (mate && saves([s, mate])) return 0;
+    if (refusedAlone(s.row, now)) return 2;
+    if (s.row.correctsId) return s.mate !== 'unknown' && (!mate || isKept(mate, held)) ? 1 : 2;
+    return certain(s) && !isKept(s, held) ? 1 : 2;
   });
-  // Two halves beside the record are not one reading.
-  return own.map((standing, i) => (standing === 'besideRecord' && sent.some((s, k) => own[k] === standing && isOtherHalf(sent[i]!.row, s.row)) ? 'refused' : standing));
+  // A top and a bottom of two readings, each under its own Replace, are not one reading.
+  return own.map((standing, i) => (standing === 1 && sent.some((s, k) => own[k] === 1 && isOtherHalf(sent[i]!.row, s.row) && !(certain(s) && certain(sent[i]!))) ? 2 : standing));
 }
 
 /** Recompute before saving whenever a day, tick, edit or Replace changes. */
@@ -264,11 +246,11 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
   const placed = indexed.filter(({ i }) => !alone[i]);
   const held = heldReadings(record);
   const heldEmpty = heldReadings(empty);
-  const partners = pressurePartners(sent);
-  const standing = standings(sent, partners, held, now);
+  const standing = standings(sent, held, now);
   const placements = placeReadings(placed.map(({ item: { row, rank }, i }) => {
-    const partner = standing[i] === 'whole' || standing[i] === 'joined' ? placed.findIndex((other) => other.i === partners.get(i)) : -1;
-    return { ...slotOf(row), rank, edited: row.source === 'lab_import_edited', sent: true, partner: partner < 0 ? undefined : partner, yields: YIELDS[standing[i]!] };
+    const printed = standing[i] === 0 ? mateOf(sent, sent[i]!) : -1;
+    const mate = printed < 0 ? -1 : placed.findIndex((other) => other.i === printed);
+    return { ...slotOf(row), rank, yields: standing[i]!, edited: row.source === 'lab_import_edited', sent: true, partner: mate < 0 ? undefined : mate };
   }), held);
   const places = new Map(placed.map(({ i }, k) => {
     const placement = placements[k];
@@ -293,16 +275,14 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     if (!group) throw new Error('Import batch needs a group per row');
     return group;
   };
-  // A reading never leaves one number beside a saved half the person keeps.
-  const splits = (i: number) => {
-    const partner = partners.get(i);
-    return partner !== undefined && !sent[i]!.row.correctsId && isKept(sent[partner]!, held) && places.get(partner)?.place === 'conflict';
-  };
-  const refused = new Set(batch.filter(({ i, item }) => item.mate !== undefined && !alone[i] && !isKept(item, held) && (standing[i] === 'refused' || splits(i))));
+  // A reading never leaves one number beside a saved half the person keeps. Two halves alone count as one.
+  const splits = (s: Sent) => !s.row.correctsId && sent.some((other, k) => isOtherHalf(s.row, other.row)
+    && (s.mate === 'alone' ? other.mate === 'alone' : k === mateOf(sent, s)) && isKept(other, held) && places.get(k)?.place === 'conflict');
+  const refused = new Set(batch.filter(({ i, item }) => item.mate !== undefined && !alone[i] && !isKept(item, held) && (standing[i] === 2 || splits(item))));
   classify(batch.filter((entry) => !refused.has(entry)));
   for (const { i, item } of refused) {
     // The words for its own fault or its reading's, as on a day that holds nothing.
-    const partner = splits(i) ? undefined : sent[partners.get(i) ?? -1];
+    const partner = splits(item) ? undefined : sent[mateOf(sent, item)];
     const [group] = groupsOf([item, ...(partner ? [partner] : [])].map(({ row, reasons }) => ({ row: withoutReplace(row), reasons })), empty, held, now);
     groups.set(i, { ...group!, writes: false });
   }
@@ -311,10 +291,10 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
   sent.forEach((s, i) => {
     if (!loses(i)) return;
     const placement = places.get(i);
-    if (!placement) throw new Error('Displaced reading needs a place');
+    if (placement?.winner === undefined) throw new Error('Displaced reading needs a winner');
     const { place, winner } = placement;
-    const won = winner === undefined ? undefined : groupOf(winner);
-    const inherited: Group = place === 'hidden' || !won ? { group: 'notSaved', reason: 'sameDay', writes: false }
+    const won = groupOf(winner);
+    const inherited: Group = place === 'hidden' ? { group: 'notSaved', reason: 'sameDay', writes: false }
       : won.writes || won.group === 'saved' ? { group: 'saved', writes: false, duplicate: true } : { ...won, writes: false, copy: true };
     values.push({ ...label(s, true), ...inherited } as ClassifiedValue);
   });

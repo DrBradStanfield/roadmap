@@ -24,7 +24,7 @@ export interface SlotReading {
   sent: boolean;
   /** The index of the other half of this blood pressure. The two take their day together or not at all. */
   partner?: number | undefined;
-  /** A higher number gives way to every lower one. Default 0. */
+  /** A higher number gives way to every lower one, before rank. Default 0. */
   yields?: number;
 }
 
@@ -52,9 +52,8 @@ export function placeReadings(readings: readonly SlotReading[], held: (slot: str
       if (!blocked && sent) claims.set(r.slot, { rank, index, heldEqual });
       const w = claim && readings[claim.index];
       places[index] = equalsHeld(r) ? { place: 'saved' }
-        : !blocked ? { place: held(r.slot) ? 'conflict' : 'free' }
-          : claim && w ? { place: !r.edited && !w.edited && sameReading(r.quantity, w.quantity) ? 'duplicate' : 'hidden', winner: claim.index }
-            : { place: 'hidden' };
+        : blocked && claim && w ? { place: !r.edited && !w.edited && sameReading(r.quantity, w.quantity) ? 'duplicate' : 'hidden', winner: claim.index }
+          : { place: held(r.slot) ? 'conflict' : 'free' };
     }
   }
   return places;
