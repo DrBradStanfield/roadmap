@@ -1215,18 +1215,19 @@ class DropboxStoreTest {
     @Test fun anUnreadableUploadAnswerStillShowsAsWaiting() = review(extra = """
         ;(() => {
           const save = HealthEngine.uploadSaveJson;
-          HealthEngine.uploadSaveJson = (...args) => {
-            const answer = save(...args);
-            return answer && answer.then ? answer.then(() => '{') : '{';
+          HealthEngine.uploadSaveJson = async (...args) => {
+            const answer = await save(...args);
+            const text = typeof answer === 'string' ? answer : answer.value;
+            return text && JSON.parse(text).record ? '{' : answer;
           };
         })();
     """) { runner, shown ->
         remote.before = { request ->
-            HttpReply.Unreached(-1009).takeIf { request.headers["dropbox-api-arg"].orEmpty().contains("health-roadmap.json") }
+            HttpReply.Unreached(-1009).takeIf { request.url.endsWith("/upload") && "health-roadmap.json" in request.headers["dropbox-api-arg"].orEmpty() }
         }
         runner.save(shown)
         assertEquals(Upload.NotConfirmed, runner.state.first { it == Upload.NotConfirmed || it == Upload.Closed ||
-            it is Upload.Running && it.view.done != null })
+            it is Upload.Running && it.view.phase in listOf("done", "review") && it !== shown })
         assertTrue("## Plan" in text)
         assertTrue(store.latestSync?.answer?.status in listOf("saving", "problem"))
     }
