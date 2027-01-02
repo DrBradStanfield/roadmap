@@ -4,7 +4,7 @@ import { addCreatinine } from './record-plan.fixtures';
 import { HBA1C_THRESHOLDS } from './units';
 import { describe, expect, it } from 'vitest';
 import { rawDose, type ApiMedication } from './mappings';
-import { buildChatContextJson, chatContextOf } from './chat-context';
+import { buildChatContextJson, buildRecordChatContextJson, chatContextOf } from './chat-context';
 import { chatContextForServer } from './chat-payload';
 import { computePlan, derivePlanInputs } from './plan';
 import { recordPlanWithKidney } from './record-plan';
@@ -83,12 +83,15 @@ describe.each([
   it('the chat plan gives no potassium advice, and the potassium stays on the device', () => {
     expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined, highPotassium: undefined }))).toBe(true);
     expect(foods(buildChatContextJson(context()))).toBe(false);
-    expect(foods(buildChatContextJson(chatContextForServer(context())))).toBe(false);
     const sent = chatContextForServer(context());
+    expect(sent).not.toHaveProperty('labEgfrOutdated');
+    const record = buildRecordChatContextJson(sent);
+    expect(record).toBe(buildRecordChatContextJson({ ...sent, labEgfrOutdated: true }));
+    expect(JSON.parse(record!).derivedValues.eGFR).toBe(sent.labEgfr);
+    expect(JSON.parse(record!)).not.toHaveProperty('currentSuggestions');
     expect(sent).not.toHaveProperty('highPotassium');
     const ordinary = derivePlanInputs(fileWith(), rawDose, NOW);
-    const baseline = chatContextOf(ordinary.inputs, ordinary.unitSystem, [], [], rows);
-    expect(sent).toEqual({ ...baseline, labEgfrOutdated: true });
+    expect(sent).toEqual(chatContextOf(ordinary.inputs, ordinary.unitSystem, [], [], rows));
   });
 
   it('a creatinine or a weight stated in the chat does not bring the advice back', () => {

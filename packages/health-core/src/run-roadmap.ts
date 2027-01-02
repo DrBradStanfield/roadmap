@@ -214,7 +214,6 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
     } else {
       delete payload.labEgfr;
       delete payload.labEgfrDate;
-      // Without a saved creatinine newer than the lab eGFR, the mark came from a high potassium, so it stays.
       const savedDays = Array.isArray(history.creatinine) ? history.creatinine.map((p) => String(obj(p).date ?? '')) : [];
       if (base.labEgfrDate !== undefined && savedDays.some((day) => day > String(base.labEgfrDate))) delete payload.labEgfrOutdated;
       // Drop the limit too, or buildChatContextJson restores labEgfr.
