@@ -226,13 +226,13 @@ export function InputPanel({
     return getDisplayRange(metric, fieldUnit(field));
   };
 
-  // US-02 AC9: the field being typed in keeps its range error back while more
-  // digits could still fix it ("19" on the way to 190); leaving the field or
-  // pressing Enter shows it. Display only: what saves is unchanged.
   // The saved weight counts while its box still shows it, or where there is no box.
   const weightKg = inputs.weightKg
     ?? (weightInProfile && rawInputs.weightKg !== undefined ? undefined : previousMeasurements.find(m => m.metricType === 'weight')?.value);
   const misfit = unreadable.heightCm ? null : heightWeightCheck(inputs.heightCm, weightKg);
+  // US-02 AC9: the field being typed in keeps its range error back while more
+  // digits could still fix it ("19" on the way to 190); leaving the field or
+  // pressing Enter shows it. Display only: what saves is unchanged.
   const rangeWait = useRangeWait(misfit, HEIGHT_AND_WEIGHT);
   // Held only while the field still shows the text typed: a unit switch or a
   // chat fill shows another number, judged at once (N7). The feet and inches
@@ -343,8 +343,8 @@ export function InputPanel({
                   advanceToMyHealth={advanceToMyHealth} hasApiResponse={hasApiResponse} scheduleLongitudinalSave={scheduleLongitudinalSave} flushLongitudinalSave={flushLongitudinalSave}/>}
                 {sexInRow && sexField}
               </div>
-              {sizeCheck}
               {weightInProfile && rawInputs.weightKg === '' && <WeightStillCounts {...savedOf('weightKg')} onOpen={openPage}/>}
+              {sizeCheck}
               {!sexInRow && valueShown && <div className="stage-reveal profile-step">{sexField}</div>}
               {birthShown && <div className="stage-reveal profile-step">{birthFields}</div>}
             </>

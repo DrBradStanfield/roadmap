@@ -288,14 +288,16 @@
 .sex-height-row > .health-field {
   margin-bottom: 0;
 }
-/* US-02 AC28: the line stays on the page while empty, and then takes no room. */
-.height-weight-check {
+/* US-02 AC28: the line stays on the page while empty, and then takes no room. Dawn's `p:empty { display: none }`
+   would take it out of the accessibility tree, so its first words could go unspoken. */
+.health-tool .height-weight-check {
+  display: block;
   margin: 0;
   font-size: 14px;
   line-height: 1.4;
   color: var(--color-text);
 }
-.height-weight-check:not(:empty) {
+.health-tool .height-weight-check:not(:empty) {
   margin-top: 8px;
 }
 /* US-62 AC38: a saved weight cleared from its box, across the whole row. */
