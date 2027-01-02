@@ -1990,8 +1990,7 @@
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
-   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_date=2026-07": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed,undated": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -2034,15 +2033,13 @@
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_method=not_yet_started": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_last_date=2026-04": "clear colorectal_followup_interval_years",
    "colorectal_result=": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
-   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_date=2026-07": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:other,last=2026-04,abnormal,fu=completed,undated": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -2091,8 +2088,7 @@
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
-   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_date=2026-07": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2023-06,years=5,newer-last": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -2104,8 +2100,7 @@
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
-   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_date=2026-07": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:fit_annual,last=2026-04,abnormal,fu=scheduled@2023-06,newer-last": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date",

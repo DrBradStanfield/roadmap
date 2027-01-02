@@ -95,7 +95,7 @@ describe('US-07 AC1j: the colonoscopy follow-up time on the web form', () => {
   });
 });
 
-// US-07 AC1j (Brad 2026-11-12): "The new abnormal result starts the follow-up again."
+// US-07 AC1j (Brad 2026-11-12): "The new abnormal result starts the follow-up again." A date write never clears.
 // With a last date later than the follow-up, the form asks the result again (blank, follow-up hidden); choosing
 // Abnormal clears the follow-up status, date and time through screeningWrites, the iPhone's one write path
 // (ios/engine/my-data-forms.ts). Each date is one select of whole months (US-06 AC16): one choice, one write.
@@ -147,14 +147,14 @@ describe('US-07 AC1j: the colonoscopy date picker stays on or after the last scr
   const select = (id: string) => document.querySelector<HTMLSelectElement>(`select#${id}`);
   const offered = (id: string) => [...select(id)!.options].map(o => o.value).filter(Boolean);
 
-  it('US-07 AC1j #1791: switching method keeps the interval until a later colonoscopy', () => {
+  it('US-07 AC1j #1791: switching method, then a later last month, keeps the interval', () => {
     const run = live(STORED);
     fireEvent.change(select('colorectal-method')!, { target: { value: 'colonoscopy_10yr' } });
     run.sync();
     expect(select('colorectal-followup-interval')!.value).toBe(STORED.colorectal_followup_interval_years);
     fireEvent.change(select('colorectal_last_date')!, { target: { value: '2026-03' } });
     expect(run.writes).toEqual([
-      ['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2026-03'], ['colorectal_followup_interval_years', ''],
+      ['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2026-03'],
     ]);
   });
 

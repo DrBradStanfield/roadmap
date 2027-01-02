@@ -73,8 +73,6 @@ const clears: Record<string, Record<string, string>> = {
 function expectedPick(key: string, value: string, answers: Answers) {
   if (!value || value === 'not_yet_started' || value === 'never_smoked' || value === 'not_organized' || value === 'agreed_not_having') return clears[key] ?? {};
   if (key.endsWith('_result') && value !== 'abnormal') return clears[key];
-  if ((key === 'colorectal_followup_date' || (key === 'colorectal_last_date' && answers.colorectal_method === 'colonoscopy_10yr'))
-    && answers.colorectal_followup_date && value > answers.colorectal_followup_date) return interval;
   if (key === 'colorectal_followup_status' && (value !== 'completed' || answers[key] !== value)) return interval;
   return {};
 }
