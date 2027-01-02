@@ -72,7 +72,7 @@ beforeAll(() => {
 }, 120_000);
 
 it('the files it writes are for this user only', () => {
-  for (const f of ['conversations.md', 'conversations.html']) expect(statSync(join(dir, f)).mode & 0o077, f).toBe(0);
+  for (const f of ['.', 'conversations.md', 'conversations.html']) expect(statSync(join(dir, f)).mode & 0o077, f).toBe(0);
 });
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

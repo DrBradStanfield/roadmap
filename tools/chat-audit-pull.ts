@@ -317,6 +317,7 @@ console.log(`  HTML:       ${skipHtml ? 'no (--no-html)' : 'yes'}\n`);
 
 process.umask(0o077); // the files hold people's chats: this user only
 fs.mkdirSync(outputDir, { recursive: true });
+fs.chmodSync(outputDir, 0o700);
 
 let messages: Message[];
 let routing: RoutingEvent[];
