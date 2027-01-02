@@ -9,6 +9,9 @@ import { ROOT } from './file-size-baseline.mjs';
 const SUBJECTS = ['proofs/Erase.lean', 'proofs/Merge.lean', 'proofs/Sync.lean'];
 // A theorem leaves this list only with the owner's word.
 const PROMISES: Record<string, string[]> = {
+  'Erase.lean': [
+    'countStep', 'epoch', 'failedRead', 'heardEpoch', 'hidden', 'latest', 'once', 'ownFailed', 'readyStep', 'retry', 'saidOnce', 'saveGate', 'throughRetries',
+  ],
   'Merge.lean': ['comm', 'epoch', 'erased', 'gateComm', 'live', 'marked', 'normalized', 'retained', 'self', 'unique'],
 };
 
