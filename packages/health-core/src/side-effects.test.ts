@@ -40,7 +40,7 @@ const EXCUSED: Record<string, string[]> = {
   ],
   './src/upload-schema.ts': [
     `pin<Same<z.infer<typeof UPLOAD_STATE>, UploadState>>();`,
-    `pin<Same<z.infer<typeof UPLOAD_EVENT>, Exclude<UploadEvent, { type: 'alreadyRead' | 'fitsShown' }>>>();`,
+    `pin<Same<z.infer<typeof UPLOAD_EVENT>, Exclude<UploadEvent, { type: 'alreadyRead' | 'fitsShown' } | { reason: 'heic' }>>>();`,
     `pin<Same<z.infer<typeof UPLOAD_EFFECT>, UploadEffect>>();`,
     `pin<Same<z.infer<typeof change>, ChoiceChange>>();`,
     `pin<Same<z.infer<typeof choices>, FileChoices>>();`,

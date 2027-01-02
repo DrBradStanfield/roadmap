@@ -138,6 +138,7 @@ export function longDate(day: string): string | null {
 
 export const FILE_NOTICE_TEXT = {
   openFailed: 'Could not open it. It may be password-protected, damaged, or not a PDF, photo or .docx file.',
+  heic: "This browser can't open HEIC photos. Save the photo as a JPEG and add it again, or use Safari on a Mac or iPhone.",
   tooLarge: `Too large to read. The limit is ${IMPORT_LIMITS.websiteFileMb} MB per file.`,
   truncated: 'This file is long, so only its first part was read.',
   documentOnly: 'Filed as a document. No blood test values found.',

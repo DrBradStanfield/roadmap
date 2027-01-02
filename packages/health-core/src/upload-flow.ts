@@ -237,7 +237,7 @@ export function transition(s: UploadState, e: UploadEvent): UploadStep {
       return fileStep(s, e, 'converting', (f) => {
         const reason = e.reason;
         if (reason === 'unreadable' || reason === 'timeout') return [failed(f, reason), []];
-        const message = reason === 'tooLarge' ? FILE_NOTICE_TEXT.tooLarge : UPLOAD_TEXT[reason];
+        const message = reason === 'tooLarge' || reason === 'heic' ? FILE_NOTICE_TEXT[reason] : UPLOAD_TEXT[reason];
         return [failed(f, 'unreadable', 0, { message }), []];
       });
     case 'answered': return answered(s, e);
