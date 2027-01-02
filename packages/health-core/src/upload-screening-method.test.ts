@@ -12,6 +12,7 @@ import { ruleOf, type ScreeningId } from './screening-rules';
 import { agreedAnswerCounts, screeningFieldName } from './file-inputs';
 import { setScreening } from './state-edits';
 import { NO_CHOICES, type DocumentFix } from './upload-choices';
+import type { ScreeningPerson } from './upload-screening';
 import { initialUpload, transition, type UploadFile, type UploadState } from './upload-flow';
 import { screeningForm } from './input-form';
 import { uploadListPage } from './upload-list-page';
@@ -29,7 +30,7 @@ const extraction = ({ type, scan, day = '2026-10-20' }: Letter): UnifiedExtracti
 const files = (letters: Letter[]): UploadFile[] => letters.map((l, i) => ({ id: `f${i}`, name: `f${i}.pdf`, bytes: 1, hash: `h${i}`, pages: { count: 1, truncated: false },
   status: { s: 'read', extraction: extraction(l), choices: { ...NO_CHOICES, document: { result: 'normal', ...l.fix } } } }));
 const saving = (picked: UploadFile[]): UploadState => ({ phase: 'saving', platform: 'web', run: 1, files: picked, reviewedFits: picked.filter(f => f.status.s === 'read' && f.status.extraction.stoolTests).map(f => f.id), started: NOW, firstRead: NOW, attempt: 1 });
-async function commit(s: UploadState, record = RECORD, at = record, person = PERSON) {
+async function commit(s: UploadState, record = RECORD, at = record, person: ScreeningPerson = PERSON) {
   let n = 0; const out = await uploadSave(s, record, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {}, now: () => NOW, newId: () => `id-${n++}` }, person); if (!out.ok) throw new Error(out.reason); return out.commit(at);
 }
 const save = async (...args: Parameters<typeof commit>) => (await commit(...args)).file;
@@ -425,4 +426,47 @@ it('US-13 AC30: an unstamped blank newer than the unread test does not promote N
   const other: RoadmapFile = { ...RECORD, screenings: { updatedAt: '2026-10-31T00:00:00Z', colorectalMethod: 'other', colorectalLastDate: '2020-06', colorectalResult: 'normal' } };
   for (const [a, b] of [[ours, other], [other, ours]])
     expect(held(mergeFiles(a, b, { deviceId: 'x', now: NOW }), 'colorectal')).toEqual(['other', '2020-06', 'normal']);
+});
+
+for (const platform of ['web', 'phone'] as const) {
+  it.each([
+    ['gone', {}, true],
+    ['unticked', { screening: false }, false],
+    ['edited date', { date: null }, false],
+    ['cleared result', { result: '' }, false],
+  ] as const)('US-12 AC6a: %s after a ticked FIT was ready on ' + platform, async (_, edit, explain) => {
+    for (const result of ['Negative', 'Positive']) {
+      const batch = [fit(result), ...files([{ type: 'breast', scan: 'mammogram' }])];
+      const open: UploadState = { phase: 'open', platform, files: batch, run: 1, started: NOW, firstRead: NOW };
+      const ready = uploadListPage(open, RECORD, NOW, uploadReview(open, RECORD, NOW), false, PERSON).fits;
+      const ids = ready?.filter(row => row.ready).map(row => row.fileId) ?? [];
+      expect(ids).toEqual(['a']);
+      const shown = transition(open, { type: 'fitsShown', ids }).state;
+      expect(transition(shown, { type: 'fitsShown', ids }).state).toBe(shown);
+      const current = explain ? shown : transition(shown, { type: 'chose', id: 'a', change: { document: edit }, now: NOW }).state;
+      const changed = answers('colorectal', 'other', DAY);
+      const page = uploadListPage(current, changed, NOW, uploadReview(current, changed, NOW), false, PERSON);
+      const reviewedFits = page.fits?.filter(row => row.ready).map(row => row.fileId);
+      expect(reviewedFits ?? []).toEqual([]);
+      const s = transition(current, { type: 'saveStarted', ...(reviewedFits && { reviewedFits }), reviewedLetters: ['f0'] }).state;
+      const { outcome } = await commit(s, changed, changed, { ...PERSON, letters: true });
+      expect(outcome.labScreenings).toBeUndefined();
+      expect(outcome.refused).toEqual(explain ? [{ line: 'Your screening answers changed during review, so the FIT was not saved.' }] : undefined);
+    }
+  });
+}
+
+it('US-12 AC6a: two ready FITs disabled on redraw give one line, and a restored row can save', async () => {
+  const batch = [fit('Negative', DAY, { date: DAY }), fit('Positive', DAY, { date: DAY }, '', 'b')];
+  const open: UploadState = { phase: 'open', platform: 'web', files: batch, run: 1, started: NOW, firstRead: NOW };
+  const shown = transition(open, { type: 'fitsShown', ids: ['a', 'b'] }).state;
+  const changed = answers('colorectal', 'fit_annual', DAY);
+  expect(rows(batch, PERSON.age, changed).map(r => r.screening?.disabled)).toEqual([true, true]);
+  const saving = transition(shown, { type: 'saveStarted', reviewedFits: [] }).state;
+  const { outcome } = await commit(saving, changed);
+  expect(outcome.refused).toEqual([{ line: 'Your screening answers changed during review, so the FIT was not saved.' }]);
+  const retry = transition(saving, { type: 'saveFailed', run: 1, attempt: 1, message: '' }).state;
+  const again = transition(retry, { type: 'saveStarted', reviewedFits: ['a', 'b'] }).state;
+  const restored = await commit(again);
+  expect([restored.outcome.labScreenings, restored.outcome.refused]).toEqual([1, undefined]);
 });
