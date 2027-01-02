@@ -36,7 +36,8 @@ export function transition(state: MoveTestState, event: MoveTestEvent): MoveTest
       return { phase: 'saving', opened: state.opened, from: state.from, to: state.to, answers: state.answers };
     case 'landed':
       if (event.outcome.status === 'ok' || event.outcome.status === 'changed') {
-        return state.phase === 'unasked' ? state : { phase: 'closed', opened: state.opened };
+        // The same state while nothing is open, so the page does not take the focus again.
+        return panel ? { phase: 'closed', opened: panel.opened } : state;
       }
       if (state.phase !== 'saving' || state.opened !== event.opened) return state;
       return { phase: 'open', opened: state.opened, from: state.from, to: state.to, answers: state.answers, failure: event.outcome };

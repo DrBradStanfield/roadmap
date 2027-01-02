@@ -185,6 +185,19 @@ describe.each(Object.entries(PANELS))('%s', (_panel, { at, open }) => {
   });
 });
 
+it('an erase after a move that is done leaves the focus on the page', async () => {
+  const view = await page();
+  await openMove(view);
+  await press(moveButton(view));
+  await wait(1500);
+  expect(panel(view)).toBeNull();
+  act(() => (document.activeElement as HTMLElement).blur());
+  expect(document.activeElement).toBe(document.body);
+  await otherDevice(erased(again(true)));
+  expect([...view.container.querySelectorAll<HTMLInputElement>('.bt-timeline .bt-cell-movable input')].map(i => i.value)).toContain(FROM);
+  expect(document.activeElement).toBe(document.body);
+});
+
 describe('a save under way as another device\'s erase is shown', () => {
   /** The store's own write, held until the erase is on screen, then asked for real. */
   function hold(name: 'addLabValue' | 'correctValue' | 'moveBloodTest') {
