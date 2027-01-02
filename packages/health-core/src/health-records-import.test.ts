@@ -1706,6 +1706,8 @@ describe('US-72 AC9a: one delivery is a set', () => {
       expect(lands([morning, amended(at('20:00')), noon])).toEqual([4.1]);
       expect(lands([evening, event({ id: 'e', version: 2, value: 3.3, status: 'amended' }), noon])).toEqual([3.3]);
       expect(lands([morning, amended('2026-10-22T20:00:00Z'), noon])).toEqual([4.1, 2.5]);
+      // A lab that corrects the time from 19:00 to 08:00: the newest version's time counts, not the latest one sent.
+      expect(lands([evening, event({ id: 'e', version: 2, value: 3.3, status: 'corrected', drawn: at('08:00') }), noon])).toEqual([2.5]);
     });
 
     it('with dates only the newest lastUpdated lands, and with no lastUpdated the identity decides', () => {
@@ -1800,6 +1802,15 @@ describe('US-72 AC9a: one delivery is a set', () => {
       const first = event({ id: 'a', version: 1, value: 4.6, drawn: '2026-10-21T07:00:00Z' });
       expect(shown([first, withdrawn, released('a', 3, 4.4, '2026-10-24T09:00:00Z'), evening])).toEqual(['2026-10-21 3.1']);
       expect(shown([first, released('a', 3, 4.4, '2026-10-24T09:00:00Z'), evening])).toEqual(['2026-10-21 3.1']);
+    });
+
+    it('a result withdrawn and sent again with only `issued`, and no other result beside it, lands on its first day', () => {
+      expect(shown([a, withdrawn, released('a', 3, 4.4, '2026-10-24T09:00:00Z')])).toEqual(['2026-10-21 4.4']);
+    });
+
+    it('Limit: a typed value equal to the result leaves no trace of it, so a later delivery with only `issued` lands on its release day', () => {
+      const once = run(typed(4.6), [a]).file;
+      expect(shown([released('a', 4, 4.1, '2026-10-25T09:00:00Z')], once)).toEqual(['2026-10-21 4.6', '2026-10-25 4.1']);
     });
 
     it('a missing or malformed date is no other day either', () => {
