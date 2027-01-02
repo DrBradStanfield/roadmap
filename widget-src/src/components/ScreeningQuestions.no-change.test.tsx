@@ -93,6 +93,8 @@ describe('US-79 AC29 — the cancer screening card as the shared record screen b
     ['colorectal not yet started', 'female', 50, { colorectal_method: 'not_yet_started' }],
     ['colorectal method, no date', 'female', 50, { colorectal_method: 'fit_annual' }],
     ['breast annual, awaiting', 'female', 47, { breast_frequency: 'annual', breast_last_date: '2025-06', breast_result: 'awaiting' }],
+    ['US-07 AC1: self-collected HPV', 'female', 30, { cervical_method: 'hpv_self_every_3yr' }],
+    ['US-07 AC1: HPV and Pap co-test', 'female', 30, { cervical_method: 'cotest_every_5yr' }],
     ['cervical HPV, abnormal, scheduled', 'female', 30, { cervical_method: 'hpv_every_5yr', cervical_last_date: '2025-01', cervical_result: 'abnormal', cervical_followup_status: 'scheduled' }],
     ['lung never smoked', 'male', 60, { lung_smoking_history: 'never_smoked' }],
     ['lung 15 pack-years, nothing else', 'male', 60, { lung_smoking_history: 'current_smoker', lung_pack_years: '15' }],

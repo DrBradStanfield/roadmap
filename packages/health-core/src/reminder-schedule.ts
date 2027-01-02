@@ -116,8 +116,6 @@ function screeningSchedule(
   // Outside the routine gate only a follow-up is left to remind of (Dr Brad's rule).
   const followupKeeps = (r: ScreeningRule, status: string | undefined, ...answers: [method: string | undefined, lastDate: string | undefined, result: string | undefined]) =>
     status !== AGREED_NOT_HAVING && followupRuns(r, age, sex, ...answers);
-  // Outside the routine gate, a completed, dated follow-up sets the reminder alone, as on its card.
-  const followupDue = (routine: boolean, after: Date | null, ...others: Array<Date | null>) => (!routine && after) || earliest(after, ...others);
 
   if ((takes(COLORECTAL) || followupKeeps(COLORECTAL, s.colorectalFollowupStatus, s.colorectalMethod, s.colorectalLastDate, s.colorectalResult))
     && s.colorectalLastDate && s.colorectalMethod && s.colorectalMethod !== 'not_yet_started') {
@@ -138,8 +136,9 @@ function screeningSchedule(
 
   if ((takes(CERVICAL) || followupKeeps(CERVICAL, s.cervicalFollowupStatus, s.cervicalMethod, s.cervicalLastDate, s.cervicalResult))
     && s.cervicalLastDate && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
-    push(CERVICAL, s.cervicalMethod, followupDue(takes(CERVICAL),
-      completedFollowupDue('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate, s),
+    push(CERVICAL, s.cervicalMethod, completedFollowupDue(
+      'cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate, s,
+    ) ?? earliest(
       getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
       followupDueDate(CERVICAL, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalLastDate),
     ));
