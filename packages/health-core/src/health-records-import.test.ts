@@ -1505,9 +1505,9 @@ it('US-04 AC12, US-72 AC8: the same re-issue stays out of an empty slot but can 
 });
 
 describe('US-72 AC9a: one delivery is a set', () => {
-  type Event = { id: string; version: number; value: number; status?: string; stamped?: boolean };
-  const event = ({ id, version, value, status = 'final', stamped = true }: Event) => rec(obs(R4_LDL, {
-    id, status, meta: stamped ? { lastUpdated: `2026-10-${21 + version}T10:00:00Z` } : { versionId: String(version) }, valueQuantity: { value, unit: 'mmol/L' },
+  type Event = { id: string; version: number; value: number; status?: string; stamped?: boolean; drawn?: string };
+  const event = ({ id, version, value, status = 'final', stamped = true, drawn = '2026-10-21' }: Event) => rec(obs(R4_LDL, {
+    id, status, effectiveDateTime: drawn, meta: stamped ? { lastUpdated: `2026-10-${21 + version}T10:00:00Z` } : { versionId: String(version) }, valueQuantity: { value, unit: 'mmol/L' },
   }));
   const orders = <T,>(items: T[]): T[][] => (items.length < 2 ? [items]
     : items.flatMap((item, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest])));
@@ -1585,10 +1585,106 @@ describe('US-72 AC9a: one delivery is a set', () => {
     }
   });
 
+  describe('AC9b: two results for one free day', () => {
+    const at = (time: string) => `2026-10-21T${time}:00Z`;
+    const lands = (events: object[], file = empty()) => {
+      const values = orders(events).map((batch) => active(run(file, batch, LATER).file).sort((m, n) => n - m));
+      for (const value of values) expect(value).toEqual(values[0]);
+      return values[0];
+    };
+    const morning = event({ id: 'm', version: 5, value: 4.6, drawn: at('07:00') });
+    const evening = event({ id: 'e', version: 1, value: 3.1, drawn: at('19:00') });
+    const dateOnly = event({ id: 'd', version: 3, value: 2.5 });
+
+    it('the latest draw lands, also when the lab updated the earlier one last', () => {
+      expect(lands([morning, evening])).toEqual([3.1]);
+      expect(lands([withdrawn, morning, evening], held)).toEqual([3.1]);
+    });
+
+    it('a day with a date-only result goes by lastUpdated, since pairs alone go round in a circle', () => {
+      expect(lands([morning, evening])).toEqual([3.1]);
+      expect(lands([evening, dateOnly])).toEqual([2.5]);
+      expect(lands([dateOnly, morning])).toEqual([4.6]);
+      expect(lands([morning, evening, dateOnly])).toEqual([4.6]);
+    });
+
+    it('a date-only result of another day or test, or one that cannot land, does not change the key', () => {
+      const other = { id: 'd', version: 3, value: 2.5 };
+      for (const aside of [
+        event({ ...other, drawn: '2026-10-20' }), rec(lab('2085-9', 1.3, 'mmol/L')), event({ ...other, status: 'preliminary' }),
+        rec(obs(R4_LDL, { id: 'd', valueQuantity: { value: 2.5, unit: 'bananas' } })),
+      ]) expect(lands([morning, evening, aside])).toContain(3.1);
+    });
+
+    it('a withdrawn date-only result does not change the key, sent before or in the same delivery', () => {
+      const gone = event({ id: 'd', version: 4, value: 2.5, status: 'entered-in-error' });
+      expect(lands([morning, evening, dateOnly, gone])).toEqual([3.1]);
+      expect(lands([morning, evening, withdrawn], held)).toEqual([3.1]);
+    });
+
+    it('draw times compare as instants, whatever their offsets', () => {
+      const ahead = event({ id: 'm', version: 5, value: 4.6, drawn: '2026-10-21T12:00:00+13:00' });
+      const behind = event({ id: 'e', version: 1, value: 3.1, drawn: '2026-10-21T08:00:00-05:00' });
+      expect(lands([ahead, behind])).toEqual([3.1]);
+      const sameInstant = event({ id: 'e', version: 1, value: 3.1, drawn: '2026-10-21T01:00:00+02:00' });
+      expect(lands([ahead, sameInstant])).toEqual([4.6]);
+    });
+
+    it('a period counts by its start; `issued` is no draw time', () => {
+      const other = (patch: object, lastUpdated: string) => rec(obs(R4_LDL, { id: 'p', effectiveDateTime: undefined, meta: { lastUpdated }, valueQuantity: { value: 2.5, unit: 'mmol/L' }, ...patch }));
+      const period = { effectivePeriod: { start: at('08:00'), end: at('23:00') } };
+      expect(lands([evening, other(period, '2026-10-30T10:00:00Z')])).toEqual([3.1]);
+      expect(lands([morning, other(period, '2026-10-20T10:00:00Z')])).toEqual([2.5]);
+      expect(lands([morning, evening, other({ issued: at('23:00') }, '2026-10-20T10:00:00Z')])).toEqual([4.6]);
+    });
+
+    it('a result counts by the newest draw time its versions give for the day it takes', () => {
+      const noon = event({ id: 'n', version: 9, value: 2.5, drawn: at('12:00') });
+      const amended = (drawn: string) => event({ id: 'm', version: 6, value: 4.1, status: 'amended', drawn });
+      expect(lands([morning, amended(at('20:00')), noon])).toEqual([4.1]);
+      expect(lands([evening, event({ id: 'e', version: 2, value: 3.3, status: 'amended' }), noon])).toEqual([3.3]);
+      expect(lands([morning, amended('2026-10-22T20:00:00Z'), noon])).toEqual([4.1, 2.5]);
+    });
+
+    it('with dates only the newest lastUpdated lands, and with no lastUpdated the identity decides', () => {
+      expect(lands([b, c])).toEqual([2.5]);
+      const bare = (id: string, value: number, drawn: string) => rec(obs(R4_LDL, { id, effectiveDateTime: drawn, valueQuantity: { value, unit: 'mmol/L' } }));
+      expect(lands([bare('x', 4.6, '2026-10-21'), bare('y', 3.1, '2026-10-21')])).toEqual([4.6]);
+      expect(lands([bare('x', 4.6, at('07:00')), bare('y', 3.1, at('19:00'))])).toEqual([3.1]);
+      expect(lands([bare('x', 4.6, at('07:00')), bare('y', 3.1, at('07:00'))])).toEqual([4.6]);
+    });
+
+    it('a result that holds the day stays against a later draw, and its amendment corrects it', () => {
+      const holder = run(empty(), [morning]).file;
+      expect(lands([evening], holder)).toEqual([4.6]);
+      expect(lands([event({ id: 'm', version: 6, value: 4.1, status: 'amended', drawn: at('07:00') }), evening], holder)).toEqual([4.1]);
+    });
+
+    it('a day that its holder amends and then gives up in one delivery goes to the later draw', () => {
+      const holder = run(empty(), [morning]).file;
+      const [amended, gone] = (['amended', 'entered-in-error'] as const).map((status, i) => event({ id: 'm', version: 6 + i, value: 4.1, status, drawn: at('07:00') }));
+      expect(lands([amended, gone, evening], holder)).toEqual([3.1]);
+    });
+
+    it('a version that moves an earlier withdrawn result to another day is not read and does not change the key', () => {
+      const freed = run(held, [withdrawn], LATER).file;
+      expect(lands([morning, evening, event({ id: 'a', version: 9, value: 2.5, drawn: '2026-10-22' })], freed)).toEqual([3.1]);
+    });
+
+    it('a result the lab withdrew earlier keeps its day when a new version gives no date or only `issued`', () => {
+      const file = run(run(empty(), [morning]).file, [event({ id: 'm', version: 6, value: 4.6, status: 'entered-in-error', drawn: at('07:00') })], LATER).file;
+      for (const issued of [undefined, '2026-10-24T09:00:00Z']) {
+        const again = rec(obs(R4_LDL, { id: 'm', effectiveDateTime: undefined, issued, meta: { lastUpdated: '2026-10-29T10:00:00Z' }, valueQuantity: { value: 4.4, unit: 'mmol/L' } }));
+        expect(lands([again, evening, event({ id: 'n', version: 2, value: 2.5, drawn: at('08:00') })], file)).toEqual([4.4]);
+      }
+    });
+  });
+
   it('every order of a random delivery gives one record and one set of counts', async () => {
     const events = (max: number) => fc.uniqueArray(fc.record({
       id: fc.constantFrom('a', 'b', 'c'), version: fc.integer({ min: 1, max: 5 }), value: fc.constantFrom(4.6, 3.1, 2.5),
       status: fc.constantFrom('final', 'amended', 'entered-in-error'),
+      drawn: fc.constantFrom('2026-10-21', '2026-10-21T07:00:00Z', '2026-10-21T19:00:00Z', '2026-10-21T23:00:00+13:00', '2026-10-22T07:00:00Z'),
     }), { maxLength: max, selector: ({ id, version }) => `${id}${version}` });
     await fc.assert(fc.property(events(3), events(4), fc.constantFrom(undefined, 3.1, 4.2), (before, delivery, edit) => {
       let file = run(empty(), before.map(event)).file;

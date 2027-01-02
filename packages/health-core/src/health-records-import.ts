@@ -168,6 +168,13 @@ function readingOf(obs: Observation, now: string, held?: string): Reading | 'und
 
 type Row = FileLabValue;
 
+// FHIR `issued` is release time, not draw time. An amendment dated only by `issued` keeps the existing day.
+function slotOfReading(obs: Observation, reading: Reading, established: Row | undefined): string {
+  if (established && !obs.effectiveDateTime && !obs.effectivePeriod?.start
+    && slotAt(reading, established.recordedAt) === slotOfRow(established)) return slotOfRow(established);
+  return slotAt(reading, reading.recordedAt);
+}
+
 function writtenBefore(a: Row, b: Row): boolean {
   const order = Math.sign(Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return order < 0 || (order === 0 && versionOrder(String(b.externalId).slice(String(b.externalId).indexOf('#') + 1), String(a.externalId)) === 1);
@@ -221,9 +228,14 @@ export function importHealthRecords(
     if (undated) counts.undated = (counts.undated ?? 0) + 1;
   };
 
+  const newest = (of: number[]) => of.reduce<number | undefined>((a, b) => (a === undefined || writtenBefore(rowAt(a), rowAt(b)) ? b : a), undefined);
   const holds = (identity: string) => byIdentity.get(identity)?.some((at) => isActive(rowAt(at))) ?? false;
+  const wants = (identity: string, versions: Read[]) => {
+    const prior = newest(byIdentity.get(identity) ?? []);
+    return wantedDay(versions, prior === undefined ? undefined : rowAt(prior), now);
+  };
   const places: number[] = [];
-  for (const { identity, obs, place } of parsedInOrder(records, holds)) {
+  for (const { identity, obs, place } of parsedInOrder(records, holds, wants)) {
     if (!obs) { notRead(); continue; }
     const version = versionOf(obs);
     const externalId = `${identity}#${version}`;
@@ -243,7 +255,6 @@ export function importHealthRecords(
       continue;
     }
     if (mine.some((at) => isStale(version, externalIdAt(at), withdrawal))) { counts.alreadyInRecord++; continue; }
-    const newest = (of: number[]) => of.reduce<number | undefined>((a, b) => (a === undefined || writtenBefore(rowAt(a), rowAt(b)) ? b : a), undefined);
     const current = active ?? newest(mine);
     const mark = (reading?: Reading) => {
       if (current === undefined) throw new Error('Version marker needs a prior row');
@@ -271,11 +282,8 @@ export function importHealthRecords(
     if (reading === 'undated') { notRead(true); continue; }
     if (!reading) { notRead(); continue; }
 
-    let slot = slotAt(reading, reading.recordedAt);
-    // FHIR `issued` is release time, not draw time; keep the existing day for amendments dated only by `issued`.
     const established = current === undefined ? undefined : rows[current];
-    if (established && !obs.effectiveDateTime && !obs.effectivePeriod?.start
-      && slotAt(reading, established.recordedAt) === slotOfRow(established)) slot = slotOfRow(established);
+    const slot = slotOfReading(obs, reading, established);
     if (established && slotOfRow(established) !== slot) { notRead(); continue; }
     const labWithdrew = active === undefined && established !== undefined && isMarkerId(String(established.externalId))
       && versionPartsOf(String(established.externalId))?.[2] === 'entered-in-error';
@@ -329,9 +337,31 @@ function correctsRow(rows: readonly Row[], row: Row, ids: ReadonlySet<string>): 
 type Read = { identity: string; obs: Observation };
 const stampOf = ({ obs }: Read) => Date.parse(obs.meta?.lastUpdated ?? '');
 
+// The day a result takes is its first version's, and its draw time the newest one given for that day.
+// Infinity means no draw time: only a date, or only `issued`.
+function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day: string | undefined; drawn: number } {
+  let day: string | undefined;
+  let drawn = Infinity;
+  for (const { obs } of versions) {
+    const reading = LANDS.has(obs.status) ? readingOf(obs, now, prior?.recordedAt) : null;
+    if (!reading || reading === 'undated') continue;
+    const slot = slotOfReading(obs, reading, prior);
+    if (slot !== (prior ? slotOfRow(prior) : day ?? slot)) continue;
+    day = slot;
+    const effective = obs.effectiveDateTime ?? obs.effectivePeriod?.start;
+    const at = effective && !ISO_DATE.test(effective) ? drawnAt(effective, now) : null;
+    if (at) drawn = Date.parse(at);
+  }
+  return { day, drawn };
+}
+
 // A delivery is a set. Read each result's versions together, results that hold a day first, so a day given up is free for the others.
+// The latest draw goes first. Pairs cannot each choose a key, since three results could go round in a circle:
+// one result without a draw time sends its whole day to `lastUpdated`. A withdrawn result does not count.
 // `place` is the result's position in the delivery.
-function parsedInOrder(records: ClinicalRecordInput[], holds: (identity: string) => boolean): Array<(Read | { identity: null; obs: null }) & { place: number }> {
+function parsedInOrder(
+  records: ClinicalRecordInput[], holds: (identity: string) => boolean, wants: (identity: string, versions: Read[]) => ReturnType<typeof wantedDay>,
+): Array<(Read | { identity: null; obs: null }) & { place: number }> {
   const unread: Array<{ identity: null; obs: null; place: number }> = [];
   const groups = new Map<string, Read[]>();
   for (const result of records.flatMap(recordResults)) {
@@ -340,9 +370,14 @@ function parsedInOrder(records: ClinicalRecordInput[], holds: (identity: string)
     if (versions) versions.push(result);
     else groups.set(result.identity, [result]);
   }
-  const results = [...groups].map(([identity, versions], place) => (
-    { identity, versions: oldestFirst(versions), place, held: Number(holds(identity)), stamp: Math.max(...versions.map((v) => stampOf(v) || 0)) }));
-  results.sort((a, b) => b.held - a.held || b.stamp - a.stamp || cmpStr(a.identity, b.identity));
+  const results = [...groups].map(([identity, found], place) => {
+    const versions = oldestFirst(found);
+    return { identity, versions, place, held: Number(holds(identity)), stamp: Math.max(...versions.map((v) => stampOf(v) || 0)), ...wants(identity, versions) };
+  });
+  const byUpdate = new Set(results.flatMap(({ versions, day, drawn }) => (
+    drawn === Infinity && versions.at(-1)?.obs.status !== 'entered-in-error' ? [day] : [])));
+  const drawOf = ({ day, drawn }: { day: string | undefined; drawn: number }) => (byUpdate.has(day) ? 0 : drawn);
+  results.sort((a, b) => b.held - a.held || drawOf(b) - drawOf(a) || b.stamp - a.stamp || cmpStr(a.identity, b.identity));
   return [...unread, ...results.flatMap(({ versions, place }) => versions.map((v) => ({ ...v, place })))];
 }
 
