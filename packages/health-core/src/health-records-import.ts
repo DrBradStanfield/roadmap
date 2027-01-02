@@ -168,10 +168,13 @@ function readingOf(obs: Observation, now: string, held?: string): Reading | 'und
 
 type Row = FileLabValue;
 
+// Where a result stands: its row or, before it has one, its first version in the delivery that could land.
+type Stand = { slot: string; recordedAt: string };
+const standOf = (row: Row | undefined): Stand | undefined => row && { slot: slotOfRow(row), recordedAt: row.recordedAt };
+
 // FHIR `issued` is release time, not draw time. An amendment dated only by `issued` keeps the existing day.
-function slotOfReading(obs: Observation, reading: Reading, established: Row | undefined): string {
-  if (established && !obs.effectiveDateTime && !obs.effectivePeriod?.start
-    && slotAt(reading, established.recordedAt) === slotOfRow(established)) return slotOfRow(established);
+function slotOfReading(obs: Observation, reading: Reading, stand: Stand | undefined): string {
+  if (stand && !obs.effectiveDateTime && !obs.effectivePeriod?.start && slotAt(reading, stand.recordedAt) === stand.slot) return stand.slot;
   return slotAt(reading, reading.recordedAt);
 }
 
@@ -238,9 +241,10 @@ export function importHealthRecords(
       const version = versionOf(obs);
       return !known.has(`${identity}#${version}`) && !mine.some((at) => isStale(version, externalIdAt(at), obs.status === 'entered-in-error'));
     });
-    return wantedDay(unread, prior === undefined ? undefined : rowAt(prior), now);
+    return wantedDay(unread, standOf(prior === undefined ? undefined : rowAt(prior)), now);
   };
   const places: number[] = [];
+  const firsts = new Map<string, Stand>();
   for (const { identity, obs, place } of parsedInOrder(records, holds, wants)) {
     if (!obs) { notRead(); continue; }
     const version = versionOf(obs);
@@ -284,12 +288,14 @@ export function importHealthRecords(
     }
     if (!LANDS.has(obs.status)) { notRead(); continue; }
 
-    const reading = readingOf(obs, now, current === undefined ? undefined : rowAt(current).recordedAt);
+    const established = current === undefined ? undefined : rows[current];
+    const stand = standOf(established) ?? firsts.get(identity);
+    const reading = readingOf(obs, now, stand?.recordedAt);
     if (reading === 'undated') { notRead(true); continue; }
     if (!reading) { notRead(); continue; }
 
-    const established = current === undefined ? undefined : rows[current];
-    const slot = slotOfReading(obs, reading, established);
+    const slot = slotOfReading(obs, reading, stand);
+    if (!stand) firsts.set(identity, { slot, recordedAt: reading.recordedAt });
     if (established && slotOfRow(established) !== slot) { notRead(); continue; }
     const labWithdrew = active === undefined && established !== undefined && isMarkerId(String(established.externalId))
       && versionPartsOf(String(established.externalId))?.[2] === 'entered-in-error';
@@ -305,7 +311,7 @@ export function importHealthRecords(
     if (old && active === undefined && old.source === 'health_records') { counts.alreadyInRecord++; continue; }
     if (old && sameContent(old, reading)) { if (lostMerge) mark(reading); counts.alreadyInRecord++; continue; }
     let correctsId: string | null = null;
-    let recordedAt = slot === slotAt(reading, reading.recordedAt) ? reading.recordedAt : established!.recordedAt;
+    let recordedAt = slot === slotAt(reading, reading.recordedAt) ? reading.recordedAt : stand!.recordedAt;
     // A FHIR correction can replace a typed or uploaded value for the same test and day.
     if (held !== undefined && old) {
       rows[held] = { ...old, status: 'entered-in-error' };
@@ -346,7 +352,7 @@ const stampOf = ({ obs }: Read) => Date.parse(obs.meta?.lastUpdated ?? '');
 // The day a result takes is its first version's, and its draw time the newest one given for that day.
 // It is gone when a withdrawal is the last of its versions that changes anything: a cancelled one after it does not.
 // Infinity means no draw time: only a date, only `issued`, or exactly midnight as written, which can stand for a date alone.
-function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day: string | undefined; drawn: number; stamp: number; gone: boolean } {
+function wantedDay(versions: Read[], stand: Stand | undefined, now: string): { day: string | undefined; drawn: number; stamp: number; gone: boolean } {
   let day: string | undefined;
   let drawn = Infinity;
   let stamp = 0;
@@ -354,10 +360,11 @@ function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day
   for (const version of versions) {
     const { obs } = version;
     if (obs.status === 'entered-in-error') gone = true;
-    const reading = LANDS.has(obs.status) ? readingOf(obs, now, prior?.recordedAt) : null;
+    const reading = LANDS.has(obs.status) ? readingOf(obs, now, stand?.recordedAt) : null;
     if (!reading || reading === 'undated') continue;
-    const slot = slotOfReading(obs, reading, prior);
-    if (slot !== (prior ? slotOfRow(prior) : day ?? slot)) continue;
+    const slot = slotOfReading(obs, reading, stand);
+    stand ??= { slot, recordedAt: reading.recordedAt };
+    if (slot !== stand.slot) continue;
     day = slot;
     gone = false;
     stamp = Math.max(stamp, stampOf(version) || 0);
