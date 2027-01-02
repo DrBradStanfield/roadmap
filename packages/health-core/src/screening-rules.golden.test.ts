@@ -73,6 +73,11 @@ describe('US-06 AC41, US-07, US-17: A2-1 golden pin of the screening rules', () 
     for (const [id, lines] of Object.entries(golden.forms)) expect(actual.forms[id], id).toEqual(lines);
   });
 
+  it('US-07, US-17 #471: Other method counts from the completed cervical follow-up', () => {
+    const row = actual.cases['B f30 cervical:other,last=2026-04,abnormal,fu=completed@2026-07'];
+    expect(row.due).toEqual([expect.stringMatching(/2027-07-01$/)]);
+  });
+
   it('A2-1 golden pin, US-07 and US-17: every case gives the same cards, reminder items, follow-ups and form', () => {
     expect(Object.keys(actual.cases)).toEqual(Object.keys(golden.cases));
     for (const [name, out] of Object.entries(golden.cases)) expect(actual.cases[name], name).toEqual(out);

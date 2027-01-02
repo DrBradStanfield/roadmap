@@ -66,7 +66,7 @@ export function getScreeningNextDueDate(lastDate: string | undefined, method: st
   return new Date(year, month - 1 + intervalMonths);
 }
 
-// Brad, 2027-01-01: only mammograms keep the earlier routine date.
+// Only mammograms keep the earlier routine date (Brad, 2027-01-01 and 2027-01-02).
 // Lung-RADS v2022, note 2 counts from the CT being interpreted.
 export function followupCardDue(
   type: ScreeningId, method: string | undefined, result: string | undefined, status: string | undefined,

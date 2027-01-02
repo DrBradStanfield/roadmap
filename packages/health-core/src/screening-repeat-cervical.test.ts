@@ -50,12 +50,12 @@ describe.each([
     expect([due(file), due(file, recordReminderSchedule)]).toEqual([[next], [next]]);
   });
 
-  it('keeps the earlier routine month on My health and reminders after a late follow-up', () => {
+  it('counts My health and the reminders from a late follow-up, as the plan does (Brad 2027-01-02)', () => {
     const last = method === 'hpv_self_every_3yr' ? '2023-04' : '2021-04';
     const file = say(person(), 1, ['method', method], ['last_date', last], ['result', 'abnormal'],
       ['followup_status', 'completed'], ['followup_date', '2026-03']);
-    expect([cards(file), due(file), due(file, recordReminderSchedule)]).toEqual([[UP_TO_DATE], ['2026-04-01'], ['2026-04-01']]);
-    expect(computeRecordPlan(file, NOW)?.suggestions.filter(mine)).toMatchObject([{ title: 'Cervical screening overdue' }]);
+    expect([cards(file), due(file), due(file, recordReminderSchedule)]).toEqual([[UP_TO_DATE], ['2027-03-01'], ['2027-03-01']]);
+    expect(computeRecordPlan(file, NOW)?.suggestions.filter(mine)).toMatchObject([{ title: 'Cervical screening up to date' }]);
   });
 
   it.each([41, 66])('keeps the follow-up through completion at %i', (age) => {
