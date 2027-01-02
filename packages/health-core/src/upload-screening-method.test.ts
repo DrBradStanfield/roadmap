@@ -375,15 +375,43 @@ it('US-13 AC30: a FIT that gave way to a colonoscopy letter in the same save is 
   expect(outcome).toMatchObject({ screenings: 1 });
   expect(outcome.refused).toBeUndefined();
 });
-it('US-13 AC30, AC33: a ready letter refused at the commit silences the line on the iPhone, not on the website', async () => {
-  const s = { ...saving([fit(), ...files([{ type: 'colorectal', scan: 'colonoscopy' }])]), reviewedLetters: ['f0'] } as UploadState;
-  const later = answers('colorectal', 'colonoscopy_10yr', '2026-10-25');
-  for (const [platform, lines] of [['web', 1], ['phone', undefined]] as const) {
-    const { file, outcome } = await commit({ ...s, platform } as UploadState, RECORD, later, { ...PERSON, letters: true } as typeof PERSON);
-    expect(file.screenings, platform).toBe(later.screenings);
-    expect(outcome.refused?.length, platform).toBe(lines);
+for (const platform of ['web', 'phone'] as const) for (const result of ['Negative', 'Positive']) {
+  it.each(['before Save', 'at commit'])(
+    `US-12/US-14: ${platform} explains a refused ${result} FIT when answers change %s`, async (when) => {
+      const letter = files([{ type: 'colorectal', scan: 'colonoscopy' }]);
+      const later = fit('Negative', '2026-10-21', {}, '', 'b');
+      const person = { ...PERSON, letters: true };
+      for (const [other, changed, screenings, lab] of [
+        [letter, answers('colorectal', 'colonoscopy_10yr', '2026-10-25'), 0, 0],
+        [letter, answers('colorectal', 'colonoscopy_10yr', '2026-05'), 1, 0],
+        [[later], answers('colorectal', 'fit_annual', DAY), 1, 1],
+      ] as const) {
+        const s = { ...saving([fit(result), ...other]), platform, reviewedLetters: ['f0'] } as UploadState;
+        const { file, outcome } = await commit(s, when === 'before Save' ? changed : RECORD, changed, person);
+        expect([outcome.screenings ?? 0, outcome.labScreenings ?? 0]).toEqual([screenings, lab]);
+        const done = { ...s, phase: 'done' as const, outcome } as UploadState;
+        expect(uploadView(done, file, NOW, uploadReview(done, file, NOW), false).done?.notSaved).toEqual([
+          'Your screening answers changed during review, so the FIT was not saved.',
+        ]);
+      }
+    });
+}
+it('US-12/US-14: an unticked FIT stays silent and two eligible FITs do not imply a change', async () => {
+  const changed = answers('colorectal', 'fit_annual', DAY);
+  const later = fit('Negative', '2026-10-21', {}, '', 'b');
+  for (const platform of ['web', 'phone'] as const) {
+    for (const [picked, record] of [
+      [[fit('Positive', DAY, { screening: false }), later], changed],
+      [[fit(), later], RECORD],
+    ] as const) {
+      const batch = [...picked];
+      const reviewedFits = rows(batch, PERSON.age).filter(row => row.ready).map(row => row.fileId);
+      const { outcome } = await commit({ ...saving(batch), platform, reviewedFits } as UploadState, record);
+      expect([outcome.labScreenings, outcome.refused]).toEqual([1, undefined]);
+    }
   }
 });
+
 it('US-13 AC30: a FIT that is saved, or was not ready on the review, brings no line', async () => {
   for (const platform of ['web', 'phone']) for (const [reviewedFits, labScreenings] of [[['a'], 1], [[], undefined]]) {
     const { outcome } = await commit({ ...saving([fit()]), platform, reviewedFits } as UploadState);
