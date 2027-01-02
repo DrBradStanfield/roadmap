@@ -126,7 +126,7 @@ function outcomeOf(f: UploadFile, h: HeldFile | undefined): { result?: FileResul
       }
       if (st.reason === 'noKey') return { notices: [] };
       if (st.reason === 'zipEmpty') return { notices: [{ name, reason: 'openFailed', text: EMPTY_ZIP_TEXT }] };
-      return { notices: [h?.note ?? { name, reason: 'openFailed' }] };
+      return { notices: [h?.note ?? { name, reason: 'openFailed', ...(st.detail && 'message' in st.detail ? { text: st.detail.message } : null) }] };
     }
     default: return { notices: [] };
   }
