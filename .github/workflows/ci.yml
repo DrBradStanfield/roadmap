@@ -26,10 +26,10 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# Three jobs (US-64 AC12, Brad 2026-11-04): the suite took 7.6 of CI's 9
+# Four jobs (US-64 AC12, Brad 2026-11-04): the suite took 7.6 of CI's 9
 # minutes on one runner, and every PR waited on it. `checks` runs the builds
 # and storefront bundle tests; `unit` splits the suite by file over 6 runners per zone; `test` passes
-# only when both did. Its name is the check auto-ship.yml waits for, so keep it.
+# only when the other three did. Its name is the check auto-ship.yml waits for, so keep it.
 # The suite runs twice, in UTC and in Los Angeles (US-64 AC22, Brad 2026-11-06):
 # a test that assumes UTC passed CI and failed on Brad's Mac in Auckland (PR 911),
 # and 153 failed in a US zone. Since 2026-11-12 (Brad) a PR runs UTC only, 6
@@ -211,7 +211,7 @@ jobs:
       - run: npm ci
       - name: Get Lean 4.37.1, and refuse any other file
         run: |
-          curl -sSfL --retry 3 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          curl -sSfL --retry 3 --retry-all-errors --connect-timeout 20 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
           echo "dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst" | sha256sum -c
           mkdir "$RUNNER_TEMP/lean"
           tar --zstd -xf lean.tar.zst -C "$RUNNER_TEMP/lean" --strip-components=1

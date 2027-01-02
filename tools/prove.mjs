@@ -16,8 +16,50 @@ export const proofs = () => readdirSync(join(root, 'proofs')).filter((file) => f
 /** @param {string} file the test that compares this proof's model with the shipping code */
 export const modelTestOf = (file) => `packages/health-core/src/${file.replace('.lean', '').toLowerCase()}-model.test.ts`;
 
+const forbidden = /\b(?:axiom|sorry|run_cmd|macro|elab|skipKernelTC|warningAsError|native_decide)\b|#eval\b/;
+
 /** @param {string} text */
-export const theoremsIn = (text) => [...text.matchAll(/^(?:private )?theorem (\S+)/gm)].map((m) => m[1]);
+function uncomment(text, keepStrings = false) {
+  let depth = 0;
+  let code = '';
+  for (let i = 0; i < text.length;) {
+    if (text.startsWith('/-', i)) {
+      depth++;
+      code += ' ';
+      i += 2;
+    } else if (depth && text.startsWith('-/', i)) {
+      depth--;
+      i += 2;
+    } else if (depth) i++;
+    else if (text.startsWith('--', i)) {
+      while (i < text.length && text[i] !== '\n') i++;
+    } else if (text[i] === '"') {
+      const start = i++;
+      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+      i++;
+      code += keepStrings ? text.slice(start, i) : '""';
+    } else code += text[i++];
+  }
+  return code;
+}
+
+/** @param {string} text */
+export function theoremsIn(text) {
+  const names = [];
+  const scope = [];
+  for (const line of uncomment(text).split('\n')) {
+    const command = line.trim().replace(/^(?:@\[[^\]]*\]\s*)+/, '');
+    if (/^namespace\s/.test(command)) scope.push(command.split(/\s+/)[1]);
+    if (/^section\b/.test(command)) scope.push('');
+    if (/^end\b/.test(command)) scope.pop();
+    const name = command.match(/^(?:(?:private|protected)\s+)?theorem\s+([^\s:({]+)/)?.[1];
+    if (name) names.push([...scope, name].filter(Boolean).join('.'));
+  }
+  return names;
+}
+
+/** @param {string} text */
+export const promisesIn = (text) => [...uncomment(text).matchAll(/:= @(\S+)$/gm)].map((m) => m[1]);
 
 /**
  * @param {string[]} theorems
@@ -25,7 +67,7 @@ export const theoremsIn = (text) => [...text.matchAll(/^(?:private )?theorem (\S
  * @returns {string[]} what is wrong, empty when every theorem is proved
  */
 export function unproved(theorems, output) {
-  const flat = output.replace(/\s+/g, ' ');
+  const flat = output.replace(/'_private\..*?\.\d+\./g, "'").replace(/\s+/g, ' ');
   return theorems.flatMap((name) => {
     if (flat.includes(`'${name}' does not depend on any axioms`)) return [];
     const used = flat.split(`'${name}' depends on axioms: [`)[1]?.split(']')[0];
@@ -41,10 +83,17 @@ function prove(lean) {
   try {
     return proofs().flatMap((file) => {
       const text = readFileSync(join(root, 'proofs', file), 'utf8');
+      const word = uncomment(text, true).match(forbidden)?.[0];
+      if (word) return [`${file}: forbidden ${word} outside comments`];
+      const statements = readFileSync(join(root, 'proofs/statements', file), 'utf8');
       const theorems = theoremsIn(text);
+      const promised = promisesIn(statements);
+      if (!promised.length) return [`${file}: no statements`];
+      const missing = promised.filter((name) => !theorems.includes(name));
+      if (missing.length) return [`${file}: missing theorem ${missing.join(', ')}`];
       const copy = join(scratch, file);
-      writeFileSync(copy, `${text}\n${theorems.map((name) => `#print axioms ${name}`).join('\n')}\n`);
-      const run = spawnSync(lean, ['-DwarningAsError=true', copy], { encoding: 'utf8' });
+      writeFileSync(copy, `${text}\n${statements}\n${theorems.map((name) => `#print axioms ${name}`).join('\n')}\n`);
+      const run = spawnSync(lean, ['-DwarningAsError=true', '-Ddebug.skipKernelTC=false', copy], { encoding: 'utf8' });
       if (run.status !== 0) return [`${file}: ${run.error?.message ?? `${run.stdout}${run.stderr}`}`];
       console.log(`${file}: ${theorems.length} theorems checked`);
       return unproved(theorems, run.stdout).map((problem) => `${file}: ${problem}`);
@@ -54,11 +103,21 @@ function prove(lean) {
   }
 }
 
+function compare() {
+  const run = spawnSync('npx', ['vitest', 'run', '--reporter=json', ...proofs().map(modelTestOf)], {
+    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  if (run.status !== 0) return [run.error?.message ?? run.stdout];
+  const result = JSON.parse(run.stdout);
+  if (result.numPassedTests > 0 && result.numPendingTests === 0 && result.numTodoTests === 0) return [];
+  return ['Expected at least one passing comparison and none skipped'];
+}
+
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const lean = process.env.LEAN_BIN;
   const problems = lean ? prove(lean) : ['LEAN_BIN is not set'];
+  if (!problems.length) problems.push(...compare());
   for (const problem of problems) console.error(problem);
-  const compared = problems.length ? null : spawnSync('npx', ['vitest', 'run', ...proofs().map(modelTestOf)], { cwd: root, stdio: 'inherit' });
-  process.exitCode = compared?.status === 0 ? 0 : 1;
+  process.exitCode = problems.length ? 1 : 0;
 }

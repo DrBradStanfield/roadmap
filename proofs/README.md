@@ -1,13 +1,15 @@
-# Measurement merge
+# Merge, erase and sync
 
 From the repository root run `LEAN_BIN=<path to Lean 4.37.1> node tools/prove.mjs`.
-It checks every proof here, then compares each model with the shipping code.
-Only Lean's bundled library is used. A bare `lean proofs/Merge.lean` passes an
-unfinished proof with a warning, so it is not the check.
+Both the proof check and the TypeScript comparisons need `LEAN_BIN`.
+The runner appends each file in `statements/` to a temporary copy of its proof.
+Lean checks the full statements and reports the axioms each theorem uses.
+A definition used in a statement can still be weakened. Its text is not pinned.
+The command fails if no comparison passes or any comparison is skipped.
 
-## What equality covers
+## Merge
 
-Compare measurement maps by id, erased roots, coverage, erase instant,
+Compare measurement and lab rows by id, the erase list, coverage, erase instant,
 epoch and Lamport clock. Array order, other record fields, wall-clock
 metadata and the distinction between a missing list and an empty list
 claiming no coverage are outside this projection.
@@ -36,7 +38,39 @@ claiming no coverage are outside this projection.
 
 ## Random histories
 
-The shared random histories exercise manual edits, corrections and erases.
+The 20,000 random histories exercise manual edits, corrections and erases.
 They also put one ordinary or crisis-range imported blood pressure pair
 opposite typed values on the same day. Neither imported half is corrected.
 They check the projection against TypeScript, not a formal translation.
+
+## Erase steps
+
+`erase-model.test.ts` compares every state, hidden flag, first-load save
+gate and ordered effect in 20,000 seeded histories.
+
+The proofs cover epoch order and ties, hiding through retries and Delete,
+the first load, refusal recovery, failed Delete and counting each remote
+identity at most once on commit. Identities pair an integer epoch with an
+opaque stamp. Supply the epoch from `epochOf` and preserve identity equality.
+The model starts at dispatch. It leaves out parsing, store and network I/O,
+the caller's stale-read checks, React timing and actual write acceptance.
+
+## Sync
+
+`sync-model.test.ts` compares the save result, ordered writes and final store
+with SyncManager on 5,000 seeded scripts and a table of edge cases.
+
+US-10 AC4, AC4c, AC6a and AC16 cover fresh reads and merges, the five
+attempts, verification and uncertain writes. Revisions are opaque numbers
+with zero for absence. Each turn can replace the file before the read,
+at the revision check, before upload and before verification. The proof
+uses the adapter's actual uploaded body and typed outcomes. It concerns
+the instant of upload and the verification read, with no later durability
+claim. For an unchanged upload, `change` uses `Merge.lean`'s retention
+rule for an admitted row whose root neither copy lists.
+
+The comparison edits a fixed local copy with append-only ids and two
+ordered fields. The proofs parameterize merge and the document checks.
+They take files after migration and compare canonical bodies. Parsing,
+in-place edits during save, observers, warning text and provider I/O are
+outside the model.
