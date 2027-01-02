@@ -11,6 +11,7 @@ import { removeValues } from './record-remove';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as fc from 'fast-check';
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { HEALTH_RECORDS_LOINC, importHealthRecords, isVersionMarker, type ClinicalRecordInput } from './health-records-import';
@@ -1501,4 +1502,392 @@ it('US-04 AC12, US-72 AC8: the same re-issue stays out of an empty slot but can 
     const result = run(typed.file, [version], LATER).file;
     expect(result.labValues.filter(r => r.status === 'active')).toEqual([expect.objectContaining({ value, correctsId: typed.row.id })]);
   }
+});
+
+describe('US-72 AC9a: one delivery is a set', () => {
+  type Event = { id: string; version: number; value: number; status?: string; stamped?: boolean; drawn?: string };
+  const event = ({ id, version, value, status = 'final', stamped = true, drawn = '2026-10-21' }: Event) => rec(obs(R4_LDL, {
+    id, status, effectiveDateTime: drawn, meta: stamped ? { lastUpdated: `2026-10-${21 + version}T10:00:00Z` } : { versionId: String(version) }, valueQuantity: { value, unit: 'mmol/L' },
+  }));
+  const orders = <T,>(items: T[]): T[][] => (items.length < 2 ? [items]
+    : items.flatMap((item, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest])));
+  const active = (file: RoadmapFile) => file.labValues.filter((m) => m.status === 'active').map((m) => m.value);
+  // Row ids are random, so name a row by its version.
+  const content = (file: RoadmapFile) => file.labValues.map(({ id: _id, correctsId, ...row }) => (
+    JSON.stringify({ ...row, corrects: file.labValues.find((m) => m.id === correctsId)?.externalId }))).sort();
+  const a = event({ id: 'a', version: 1, value: 4.6 });
+  const withdrawn = event({ id: 'a', version: 2, value: 4.6, status: 'entered-in-error' });
+  const b = event({ id: 'b', version: 1, value: 3.1 });
+  const c = event({ id: 'c', version: 3, value: 2.5 });
+  const held = run(empty(), [a]).file;
+
+  it('AC7: a result fills the day that a withdrawal in the same delivery frees, in either order, and is counted once', () => {
+    for (const batch of [[withdrawn, b], [b, withdrawn]]) {
+      const { file, counts } = run(held, batch, LATER);
+      expect(active(file)).toEqual([3.1]);
+      expect(counts).toEqual({ added: 1, corrected: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0 });
+    }
+  });
+
+  it('of two results for one free day the newest lands, in every order', () => {
+    for (const batch of orders([withdrawn, b, c])) {
+      const { file, counts } = run(held, batch, LATER);
+      expect(active(file)).toEqual([2.5]);
+      expect(counts).toEqual({ added: 1, corrected: 0, withdrawn: 1, alreadyInRecord: 1, notRead: 0 });
+    }
+    const tied = event({ id: 'd', version: 1, value: 2.9 });
+    for (const batch of orders([b, tied])) expect(active(run(empty(), batch).file)).toEqual([3.1]);
+  });
+
+  it('a result the lab sends and withdraws in one delivery takes no day from another, in every order', () => {
+    const gone = event({ id: 'b', version: 4, value: 3.1, status: 'entered-in-error' });
+    for (const batch of orders([a, b, gone])) expect(active(run(empty(), batch).file)).toEqual([4.6]);
+  });
+
+  it('AC5: versions with no lastUpdated are read by their whole-number versionId, and a withdrawal after a result with its stamp', () => {
+    const first = event({ id: 'a', version: 9, value: 4.6, stamped: false });
+    const gone = event({ id: 'a', version: 10, value: 4.6, status: 'entered-in-error', stamped: false });
+    const sameStamp = event({ id: 'a', version: 1, value: 4.6, status: 'entered-in-error' });
+    for (const batch of [...orders([first, gone]), ...orders([a, sameStamp])]) {
+      const { file, counts } = run(empty(), batch);
+      expect(active(file)).toEqual([]);
+      expect(counts).toMatchObject({ added: 1, withdrawn: 1, notRead: 0 });
+    }
+  });
+
+  it('new rows stay in the delivery\'s order when their days do not meet', () => {
+    const batch = [rec(lab('2276-4', 85, 'ng/mL')), c, rec(lab('3016-3', 2, 'mIU/L', { meta: { lastUpdated: '2026-10-30T10:00:00Z' } }))];
+    expect(run(empty(), batch).file.labValues.map((m) => m.metricName)).toEqual(['ferritin', 'ldl', 'tsh']);
+  });
+
+  it('a result counts with its newest version, and a withdrawn result holds no day', () => {
+    const amended = event({ id: 'a', version: 4, value: 4.1, status: 'amended' });
+    for (const batch of orders([a, amended, c])) expect(active(run(empty(), batch).file)).toEqual([4.1]);
+    const freed = run(held, [withdrawn], LATER).file;
+    const again = event({ id: 'a', version: 3, value: 4.4 });
+    for (const batch of orders([again, event({ id: 'b', version: 5, value: 3.1 })])) expect(active(run(freed, batch, LATER).file)).toEqual([3.1]);
+  });
+
+  it('a version marker keeps its place among the new rows', () => {
+    const marker = event({ id: 'a', version: 2, value: 4.6 });
+    const batch = [rec(lab('2276-4', 85, 'ng/mL')), rec(lab('3016-3', 2, 'mIU/L', { meta: { lastUpdated: '2026-10-30T10:00:00Z' } })), marker];
+    expect(run(held, batch, LATER).file.labValues.slice(1).map((m) => m.metricName)).toEqual(['ferritin', 'tsh', 'ldl']);
+  });
+
+  it('Limit: versions without one common order keep the delivery\'s order', () => {
+    const ldl = (status: string, meta: object) => rec(obs(R4_LDL, { id: 'a', status, meta }));
+    for (const [first, gone] of [
+      [ldl('final', { versionId: '9', lastUpdated: '2026-10-22T10:00:00Z' }), ldl('entered-in-error', { versionId: '10' })],
+      [ldl('final', { versionId: 'x' }), ldl('entered-in-error', { versionId: 'y' })],
+    ]) {
+      expect(active(run(empty(), [first, gone]).file)).toEqual([]);
+      expect(active(run(empty(), [gone, first]).file)).toEqual([4.6]);
+    }
+  });
+
+  describe('AC9b: two results for one free day', () => {
+    const at = (time: string) => `2026-10-21T${time}:00Z`;
+    const lands = (events: ClinicalRecordInput[], file = empty()) => {
+      const values = orders(events).map((batch) => active(run(file, batch, LATER).file).sort((m, n) => n - m));
+      for (const value of values) expect(value).toEqual(values[0]);
+      return values[0];
+    };
+    const morning = event({ id: 'm', version: 5, value: 4.6, drawn: at('07:00') });
+    const evening = event({ id: 'e', version: 1, value: 3.1, drawn: at('19:00') });
+    const dateOnly = event({ id: 'd', version: 3, value: 2.5 });
+
+    it('the latest draw lands, also when the lab updated the earlier one last', () => {
+      expect(lands([morning, evening])).toEqual([3.1]);
+      expect(lands([withdrawn, morning, evening], held)).toEqual([3.1]);
+    });
+
+    it('a day with a date-only result goes by lastUpdated, since pairs alone go round in a circle', () => {
+      expect(lands([morning, evening])).toEqual([3.1]);
+      expect(lands([evening, dateOnly])).toEqual([2.5]);
+      expect(lands([dateOnly, morning])).toEqual([4.6]);
+      expect(lands([morning, evening, dateOnly])).toEqual([4.6]);
+    });
+
+    it('a date-only result of another day or test, or one that cannot land, does not change the key', () => {
+      const other = { id: 'd', version: 3, value: 2.5 };
+      for (const aside of [
+        event({ ...other, drawn: '2026-10-20' }), rec(lab('2085-9', 1.3, 'mmol/L')), event({ ...other, status: 'preliminary' }),
+        rec(obs(R4_LDL, { id: 'd', valueQuantity: { value: 2.5, unit: 'bananas' } })),
+      ]) expect(lands([morning, evening, aside])).toContain(3.1);
+    });
+
+    it('a withdrawn date-only result does not change the key, sent before or in the same delivery', () => {
+      const gone = event({ id: 'd', version: 4, value: 2.5, status: 'entered-in-error' });
+      expect(lands([morning, evening, dateOnly, gone])).toEqual([3.1]);
+      expect(lands([morning, evening, withdrawn], held)).toEqual([3.1]);
+    });
+
+    it('a result withdrawn and then sent in a form that cannot land is still withdrawn', () => {
+      const typed = appendMeasurement(empty(), { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+      if (!typed.ok) throw new Error('setup');
+      const g = (version: number, over: object) => event({ id: 'g', version, value: 2.5, drawn: at('07:00'), ...over });
+      const unreadable = rec(obs(R4_LDL, { id: 'g', effectiveDateTime: at('07:00'), meta: { lastUpdated: '2026-10-24T10:00:00Z' }, valueQuantity: { value: 2.5, unit: 'bananas' } }));
+      for (const last of [g(3, { status: 'cancelled' }), g(3, { drawn: '2026-10-22T07:00:00Z' }), unreadable]) {
+        expect(lands([evening, g(1, {}), g(2, { status: 'entered-in-error' }), last], typed.file)).toEqual([3.1]);
+      }
+    });
+
+    it('a version the record already knows does not change the key', () => {
+      const known = run(empty(), [dateOnly]).file;
+      const removed = { ...known, labValues: known.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      expect(lands([morning, evening], removed)).toEqual([3.1]);
+      expect(lands([morning, evening, dateOnly], removed)).toEqual([3.1]);
+      expect(lands([morning, evening, event({ id: 'd', version: 2, value: 2.7 })], removed)).toEqual([3.1]);
+      expect(lands([morning, evening, event({ id: 'd', version: 3, value: 2.7 })], removed)).toEqual([3.1]);
+      const noOrder = rec(obs(R4_LDL, { id: 'x', effectiveDateTime: '2026-10-21', meta: { versionId: 'x' }, valueQuantity: { value: 2.5, unit: 'mmol/L' } }));
+      const once = run(empty(), [noOrder]).file;
+      const gone = { ...once, labValues: once.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      expect(lands([morning, evening, noOrder], gone)).toEqual([3.1]);
+    });
+
+    it('a known withdrawal of a copy that a merge brought back frees the day first', () => {
+      const gone = run(held, [withdrawn], LATER).file;
+      const back = { ...gone, labValues: gone.labValues.map((m, i) => (i === 0 ? { ...m, status: 'active' as const } : m)) };
+      expect(active(back)).toEqual([4.6]);
+      expect(lands([withdrawn, evening], back)).toEqual([3.1]);
+    });
+
+    it('a version that cannot land, or that the record knows, does not make its result the newest', () => {
+      const other = event({ id: 'e', version: 5, value: 3.1 });
+      const first = event({ id: 'x', version: 1, value: 2.5 });
+      expect(lands([first, event({ id: 'x', version: 9, value: 2.5, status: 'cancelled' }), other])).toEqual([3.1]);
+      const last = event({ id: 'x', version: 9, value: 2.5 });
+      const known = run(empty(), [last]).file;
+      const removed = { ...known, labValues: known.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      const bare = event({ id: 'x', version: 10, value: 2.2, stamped: false });
+      expect(lands([bare, other], removed)).toEqual([3.1]);
+      expect(lands([last, bare, other], removed)).toEqual([3.1]);
+    });
+
+    it('a result with no lastUpdated ranks last, and three results do not go round in a circle', () => {
+      const bare = event({ id: 'b', version: 1, value: 2.9, stamped: false });
+      expect(lands([event({ id: 'a', version: 3, value: 2.5 }), bare, event({ id: 'c', version: 5, value: 3.1 })])).toEqual([3.1]);
+    });
+
+    it('a version with no lastUpdated does not take the newest one away from its result', () => {
+      const bare = event({ id: 'a', version: 1, value: 4.1, stamped: false });
+      expect(lands([event({ id: 'a', version: 4, value: 4.1 }), bare, event({ id: 'b', version: 2, value: 3.1 })])).toEqual([4.1]);
+    });
+
+    it('a withdrawal at the stamp of a version the record knows still makes its result withdrawn', () => {
+      const removed = { ...held, labValues: held.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      const bare = event({ id: 'a', version: 1, value: 2.5, stamped: false });
+      const gone = event({ id: 'a', version: 1, value: 2.5, status: 'entered-in-error' });
+      // No common order, so the delivery's order of these two holds.
+      for (const batch of orders([bare, gone, morning, evening]).filter((o) => o.indexOf(bare) < o.indexOf(gone))) {
+        expect(active(run(removed, batch, LATER).file)).toEqual([3.1]);
+      }
+    });
+
+    it('draw times compare as instants, whatever their offsets', () => {
+      const ahead = event({ id: 'm', version: 5, value: 4.6, drawn: '2026-10-21T12:00:00+13:00' });
+      const behind = event({ id: 'e', version: 1, value: 3.1, drawn: '2026-10-21T08:00:00-05:00' });
+      expect(lands([ahead, behind])).toEqual([3.1]);
+      const sameInstant = event({ id: 'e', version: 1, value: 3.1, drawn: '2026-10-21T01:00:00+02:00' });
+      expect(lands([ahead, sameInstant])).toEqual([4.6]);
+    });
+
+    it('a period counts by its start; `issued` is no draw time', () => {
+      const other = (patch: object, lastUpdated: string) => rec(obs(R4_LDL, { id: 'p', effectiveDateTime: undefined, meta: { lastUpdated }, valueQuantity: { value: 2.5, unit: 'mmol/L' }, ...patch }));
+      const period = { effectivePeriod: { start: at('08:00'), end: at('23:00') } };
+      expect(lands([evening, other(period, '2026-10-30T10:00:00Z')])).toEqual([3.1]);
+      expect(lands([morning, other(period, '2026-10-20T10:00:00Z')])).toEqual([2.5]);
+      expect(lands([morning, evening, other({ issued: at('23:00') }, '2026-10-20T10:00:00Z')])).toEqual([4.6]);
+    });
+
+    it('a result counts by the newest draw time its versions give for the day it takes', () => {
+      const noon = event({ id: 'n', version: 9, value: 2.5, drawn: at('12:00') });
+      const amended = (drawn: string) => event({ id: 'm', version: 6, value: 4.1, status: 'amended', drawn });
+      expect(lands([morning, amended(at('20:00')), noon])).toEqual([4.1]);
+      expect(lands([evening, event({ id: 'e', version: 2, value: 3.3, status: 'amended' }), noon])).toEqual([3.3]);
+      expect(lands([morning, amended('2026-10-22T20:00:00Z'), noon])).toEqual([4.1, 2.5]);
+      // A lab that corrects the time from 19:00 to 08:00: the newest version's time counts, not the latest one sent.
+      expect(lands([evening, event({ id: 'e', version: 2, value: 3.3, status: 'corrected', drawn: at('08:00') }), noon])).toEqual([2.5]);
+    });
+
+    it('with dates only the newest lastUpdated lands, and with no lastUpdated the identity decides', () => {
+      expect(lands([b, c])).toEqual([2.5]);
+      const bare = (id: string, value: number, drawn: string) => rec(obs(R4_LDL, { id, effectiveDateTime: drawn, valueQuantity: { value, unit: 'mmol/L' } }));
+      expect(lands([bare('x', 4.6, '2026-10-21'), bare('y', 3.1, '2026-10-21')])).toEqual([4.6]);
+      expect(lands([bare('x', 4.6, at('07:00')), bare('y', 3.1, at('19:00'))])).toEqual([3.1]);
+      expect(lands([bare('x', 4.6, at('07:00')), bare('y', 3.1, at('07:00'))])).toEqual([4.6]);
+    });
+
+    it('a result that holds the day stays against a later draw, and its amendment corrects it', () => {
+      const holder = run(empty(), [morning]).file;
+      expect(lands([evening], holder)).toEqual([4.6]);
+      expect(lands([event({ id: 'm', version: 6, value: 4.1, status: 'amended', drawn: at('07:00') }), evening], holder)).toEqual([4.1]);
+    });
+
+    it('a typed value equal to the latest draw gives way to an earlier draw, since the day is not free (AC9)', () => {
+      const typed = appendMeasurement(empty(), { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+      if (!typed.ok) throw new Error('setup');
+      expect(lands([morning, evening], typed.file)).toEqual([4.6]);
+    });
+
+    it('a date-only result that the lab withdrew and sent again counts for the key', () => {
+      const [gone, again] = (['entered-in-error', 'final'] as const).map((status, i) => event({ id: 'd', version: 3 + i, value: 2.5, status }));
+      expect(lands([morning, evening, gone, again])).toEqual([4.6]);
+    });
+
+    it('a result withdrawn in the same delivery is read first, so the day keeps the result that equals the typed value', () => {
+      const typed = appendMeasurement(empty(), { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+      if (!typed.ok) throw new Error('setup');
+      const gone = event({ id: 'm', version: 6, value: 4.6, status: 'entered-in-error', drawn: at('07:00') });
+      expect(lands([morning, gone, evening], typed.file)).toEqual([3.1]);
+    });
+
+    it('a draw at exactly midnight counts as a date without a time', () => {
+      for (const midnight of ['2026-10-21T00:00:00Z', '2026-10-21T00:00:00.000-05:00', '2026-10-21T00:00:00+13:00']) {
+        const bare = (version: number) => event({ id: 'z', version, value: 2.5, drawn: midnight });
+        expect(lands([evening, bare(3)])).toEqual([2.5]);
+        expect(lands([morning, bare(3)])).toEqual([4.6]);
+        expect(lands([morning, evening, bare(3)])).toEqual([4.6]);
+        expect(lands([dateOnly, bare(4)])).toEqual([2.5]);
+      }
+      for (const justAfter of ['2026-10-21T00:00:00.5Z', '2026-10-21T00:00:01Z', '2026-10-21T04:00:00Z']) {
+        expect(lands([evening, event({ id: 'z', version: 3, value: 2.5, drawn: justAfter })])).toEqual([3.1]);
+      }
+    });
+
+    it('a day that its holder amends and then gives up in one delivery goes to the later draw', () => {
+      const holder = run(empty(), [morning]).file;
+      const [amended, gone] = (['amended', 'entered-in-error'] as const).map((status, i) => event({ id: 'm', version: 6 + i, value: 4.1, status, drawn: at('07:00') }));
+      expect(lands([amended, gone, evening], holder)).toEqual([3.1]);
+    });
+
+    it('a version that moves an earlier withdrawn result to another day is not read and does not change the key', () => {
+      const freed = run(held, [withdrawn], LATER).file;
+      expect(lands([morning, evening, event({ id: 'a', version: 9, value: 2.5, drawn: '2026-10-22' })], freed)).toEqual([3.1]);
+    });
+
+    it('a result the lab withdrew earlier keeps its day when a new version gives no date or only `issued`', () => {
+      const file = run(run(empty(), [morning]).file, [event({ id: 'm', version: 6, value: 4.6, status: 'entered-in-error', drawn: at('07:00') })], LATER).file;
+      for (const issued of [undefined, '2026-10-24T09:00:00Z']) {
+        const again = rec(obs(R4_LDL, { id: 'm', effectiveDateTime: undefined, issued, meta: { lastUpdated: '2026-10-29T10:00:00Z' }, valueQuantity: { value: 4.4, unit: 'mmol/L' } }));
+        expect(lands([again, evening, event({ id: 'n', version: 2, value: 2.5, drawn: at('08:00') })], file)).toEqual([4.4]);
+      }
+    });
+  });
+
+  describe('AC3: a later version without an effective date keeps the day of its result\'s first version', () => {
+    const shown = (events: ClinicalRecordInput[], file = empty()) => {
+      const all = orders(events).map((batch) => run(file, batch, LATER).file.labValues
+        .filter((m) => m.status === 'active').map((m) => `${m.recordedAt.slice(0, 10)} ${m.value}`).sort());
+      for (const one of all) expect(one).toEqual(all[0]);
+      return all[0];
+    };
+    const released = (id: string, version: number, value: number, issued: string | undefined, over: object = {}) => rec(obs(R4_LDL, {
+      id, status: 'amended', effectiveDateTime: undefined, issued, meta: { lastUpdated: `2026-10-${21 + version}T10:00:00Z` }, valueQuantity: { value, unit: 'mmol/L' }, ...over,
+    }));
+    const typed = (value: number) => {
+      const made = appendMeasurement(empty(), { metricType: 'ldl', value, recordedAt: '2026-10-21', now: NOW });
+      if (!made.ok) throw new Error('setup');
+      return made.file;
+    };
+    const evening = event({ id: 'e', version: 1, value: 3.1, drawn: '2026-10-21T19:00:00Z' });
+
+    it('the amended result is the newest of its day, and its release day stays empty', () => {
+      const amended = released('a', 4, 4.1, '2026-10-25T09:00:00Z');
+      expect(shown([a, amended, event({ id: 'b', version: 2, value: 3.1 })])).toEqual(['2026-10-21 4.1']);
+      expect(shown([a, amended, event({ id: 'b', version: 5, value: 3.1 })])).toEqual(['2026-10-21 3.1']);
+    });
+
+    it('a result sent again after its withdrawal keeps its draw time, so a later draw takes the day', () => {
+      const first = event({ id: 'a', version: 1, value: 4.6, drawn: '2026-10-21T07:00:00Z' });
+      expect(shown([first, withdrawn, released('a', 3, 4.4, '2026-10-24T09:00:00Z'), evening])).toEqual(['2026-10-21 3.1']);
+      expect(shown([first, released('a', 3, 4.4, '2026-10-24T09:00:00Z'), evening])).toEqual(['2026-10-21 3.1']);
+    });
+
+    it('a result withdrawn and sent again with only `issued`, and no other result beside it, lands on its first day', () => {
+      expect(shown([a, withdrawn, released('a', 3, 4.4, '2026-10-24T09:00:00Z')])).toEqual(['2026-10-21 4.4']);
+    });
+
+    it('Limit: a typed value equal to the result leaves no trace of it, so a later delivery with only `issued` lands on its release day', () => {
+      const once = run(typed(4.6), [a]).file;
+      expect(shown([released('a', 4, 4.1, '2026-10-25T09:00:00Z')], once)).toEqual(['2026-10-21 4.6', '2026-10-25 4.1']);
+    });
+
+    it('a missing or malformed date is no other day either', () => {
+      for (const over of [{}, { effectiveDateTime: '21/10/2026' }, { effectivePeriod: { start: 'x' } }, { issued: 'x' }]) {
+        const later = released('a', 4, 4.1, undefined, over);
+        expect(shown([a, later, event({ id: 'b', version: 2, value: 3.1 })])).toEqual(['2026-10-21 4.1']);
+        expect(shown([a, later, event({ id: 'b', version: 5, value: 3.1 })])).toEqual(['2026-10-21 3.1']);
+      }
+    });
+
+    it('results with only `issued` take their first release day', () => {
+      const first = released('a', 1, 4.6, '2026-10-22T09:00:00Z', { status: 'final' });
+      const again = released('a', 4, 4.1, '2026-10-25T09:00:00Z');
+      expect(shown([first, again])).toEqual(['2026-10-22 4.1']);
+      expect(shown([first, again, released('b', 2, 3.1, '2026-10-22T11:00:00Z')])).toEqual(['2026-10-22 4.1']);
+      expect(shown([first, again, released('b', 2, 3.1, '2026-10-25T11:00:00Z')])).toEqual(['2026-10-22 4.1', '2026-10-25 3.1']);
+    });
+
+    it('a typed value equal to the first version is corrected on its own day by the next one', () => {
+      for (const issued of ['2026-10-25T09:00:00Z', 'x', undefined]) expect(shown([a, released('a', 4, 4.1, issued)], typed(4.6))).toEqual(['2026-10-21 4.1']);
+    });
+
+    it('a period with a start on another day, or a code of another test, is a move and is not read (AC6)', () => {
+      for (const over of [{ effectivePeriod: { start: '2026-10-22' } }, { code: { coding: [{ system: 'http://loinc.org', code: '2085-9' }] } }]) {
+        const moved = released('a', 4, 1.3, '2026-10-25T09:00:00Z', over);
+        expect(shown([a, moved])).toEqual(['2026-10-21 4.6']);
+        expect(shown([moved], held)).toEqual(['2026-10-21 4.6']);
+      }
+    });
+
+    it('when a result lost its first day and landed on another, its row gives the day; without a row, its first version does', () => {
+      const lost = event({ id: 'a', version: 1, value: 4.6, drawn: '2026-10-21T07:00:00Z' });
+      const moved = event({ id: 'a', version: 3, value: 4.1, drawn: '2026-10-22T07:00:00Z' });
+      const last = released('a', 4, 4.0, '2026-10-25T09:00:00Z');
+      expect(shown([evening, lost, moved, last])).toEqual(['2026-10-21 3.1', '2026-10-22 4']);
+      const made = appendMeasurement(empty(), { metricType: 'ldl', value: 4.1, recordedAt: '2026-10-22', now: NOW });
+      if (!made.ok) throw new Error('setup');
+      expect(shown([evening, lost, moved, last], made.file)).toEqual(['2026-10-21 3.1', '2026-10-22 4.1']);
+    });
+
+    it('a first version that cannot land gives no day', () => {
+      const amended = released('a', 4, 4.1, '2026-10-25T09:00:00Z');
+      for (const over of [{ status: 'preliminary' }, { valueQuantity: { value: 4.6, unit: 'bananas' } }, { effectiveDateTime: 'x' }]) {
+        const first = rec(obs(R4_LDL, { id: 'a', effectiveDateTime: '2026-10-21', meta: { lastUpdated: '2026-10-22T10:00:00Z' }, ...over }));
+        expect(shown([first, amended])).toEqual(['2026-10-25 4.1']);
+      }
+    });
+  });
+
+  it('every order of a random delivery gives one record and one set of counts, with no row on a day that only a later release names', async () => {
+    const events = (max: number) => fc.uniqueArray(fc.record({
+      id: fc.constantFrom('a', 'b', 'c'), version: fc.integer({ min: 1, max: 5 }), value: fc.constantFrom(4.6, 3.1, 2.5),
+      status: fc.constantFrom('final', 'amended', 'entered-in-error'),
+      drawn: fc.constantFrom('2026-10-21', '2026-10-21T07:00:00Z', '2026-10-21T19:00:00Z', '2026-10-21T23:00:00+13:00', '2026-10-22T07:00:00Z', undefined, undefined, 'x'),
+      issued: fc.constantFrom('2026-10-21T09:00:00Z', '2026-10-24T09:00:00Z', '2026-10-25T09:00:00Z'),
+    }), { maxLength: max, selector: ({ id, version }) => `${id}${version}` });
+    const sent = ({ id, version, value, status, drawn, issued }: { id: string; version: number; value: number; status: string; drawn: string | undefined; issued: string }) => rec(obs(R4_LDL, {
+      id, status, effectiveDateTime: drawn, issued, meta: { lastUpdated: `2026-10-${21 + version}T10:00:00Z` }, valueQuantity: { value, unit: 'mmol/L' },
+    }));
+    await fc.assert(fc.property(events(3), events(4), fc.constantFrom(undefined, 3.1, 4.2), (before, delivery, edit) => {
+      let file = run(empty(), before.map(sent)).file;
+      const shown = file.labValues.find((m) => m.status === 'active');
+      if (shown && edit) {
+        const edited = correctValue(file, { id: shown.id, newValue: edit, now: LATER });
+        if (edited.ok) ({ file } = edited);
+      }
+      const results = orders(delivery.map(sent)).map((batch) => run(file, batch, LATER));
+      for (const result of results) {
+        expect(result.counts).toEqual(results[0].counts);
+        expect(content(result.file)).toEqual(content(results[0].file));
+      }
+      for (const id of new Set(delivery.map((e) => e.id))) {
+        const first = delivery.filter((e) => e.id === id && e.status !== 'entered-in-error' && e.drawn !== 'x').sort((m, n) => m.version - n.version)[0];
+        if (!first?.drawn || before.some((e) => e.id === id)) continue;
+        const rows = results[0].file.labValues.filter((m) => m.externalId?.includes(`|${id}#`));
+        expect(rows.filter((m) => /-2[45]T/.test(m.recordedAt))).toEqual([]);
+      }
+    }), { numRuns: 300 });
+  });
 });
