@@ -380,7 +380,7 @@ export function engineDoorsSwift(schema = contractSchema()): string {
   }
   lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
     ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }',
-    '', `    var sendsPhoneWords: Bool { optionalCall(${quote(WORD_DOORS[0])}) }`);
+    '', `    var sendsPhoneWords: Bool { ${WORD_DOORS.map((name) => `optionalCall(${quote(name)})`).join(' && ')} }`);
   for (const [name, door] of Object.entries(schema.doors)) if (!APART.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${capitalized(name)}Event`;
