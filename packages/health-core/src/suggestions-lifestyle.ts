@@ -16,7 +16,7 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
   suggestions.push(...proteinTargetCards(ctx));
 
   if (isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age)) {
-    const showSubstitute = potassiumSafe && (inputs.hba1c === undefined || inputs.hba1c < HBA1C_THRESHOLDS.diabetes);
+    const showSubstitute = potassiumSafe && (inputs.hba1c === undefined ? !inputs.limits?.hba1c : inputs.hba1c < HBA1C_THRESHOLDS.diabetes);
     suggestions.push({
       id: 'low-salt',
       category: 'nutrition',
