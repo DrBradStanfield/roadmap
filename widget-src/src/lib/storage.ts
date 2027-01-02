@@ -150,7 +150,7 @@ export function saveToLocalStorage(erase: string, saved: LoadedData): void {
     localStorage.setItem(MIRROR_KEY, JSON.stringify(data));
     window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
   } catch (error) {
-    console.warn('Failed to save to localStorage:', error);
+    console.warn('Failed to save to localStorage:', (error as Error).name);
   }
 }
 
@@ -196,7 +196,7 @@ export function loadFromLocalStorage(): LoadedData | null {
         ? (({ raisedBefore, ...row }) => ({ ...row, metricType: 'psa', ...(raisedBefore === true && { raisedBefore }) }))(data.psa) : null,
     };
   } catch (error) {
-    console.warn('Failed to load from localStorage:', error);
+    console.warn('Failed to load from localStorage:', (error as Error).name);
     return null;
   }
 }
@@ -209,7 +209,7 @@ export function clearLocalStorage(): void {
     // An embed on this page must mute after an erase.
     window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
   } catch (error) {
-    console.warn('Failed to clear localStorage:', error);
+    console.warn('Failed to clear localStorage:', (error as Error).name);
   }
 }
 
@@ -273,7 +273,7 @@ export function saveUnitPreference(system: UnitSystem): void {
   try {
     localStorage.setItem(UNIT_PREF_KEY, system);
   } catch (error) {
-    console.warn('Failed to save unit preference:', error);
+    console.warn('Failed to save unit preference:', (error as Error).name);
   }
 }
 
