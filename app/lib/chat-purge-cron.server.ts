@@ -4,6 +4,7 @@ import { archiveQuestions, type ArchiveCounts, type Held } from './chat-question
 import { dailyCron, MACHINE_LABEL } from './daily-cron.server';
 import { utcNowParts } from './cron-helpers.server';
 import { recordServerEvent } from './product-events.server';
+import { safeErrorWords } from './safe-error-fields.server';
 
 const TARGET_HOUR_UTC = 4;
 
@@ -114,6 +115,7 @@ function skipping<Q extends { not: (column: 'id', operator: 'in', value: string)
 
 interface Fallible {
   error: { message: string } | null;
+  status: number;
 }
 
 // Skip stuck rows so they cannot hide rows behind them.
@@ -128,8 +130,8 @@ async function purgeInBatches<T extends { id: string }>(
   const sent = new Set<string>();
   const skip: string[] = [];
   for (;;) {
-    const { data, error } = await stale(skip);
-    if (error) throw new Error(`${label} purge select failed: ${error.message}`);
+    const { data, error, status } = await stale(skip);
+    if (error) throw new Error(`${label} purge select failed: ${safeErrorWords(error, status)}`);
     if (!data?.length) return cleared;
     const back = data.filter((r) => sent.has(r.id));
     if (mode.onNoProgress === 'end') for (const r of back) mode.stuck.ids.add(r.id);
@@ -144,8 +146,8 @@ async function purgeInBatches<T extends { id: string }>(
     }
     for (const r of data) sent.add(r.id);
 
-    const { error: updateError } = await clear(data);
-    if (updateError) throw new Error(`${label} purge update failed: ${updateError.message}`);
+    const { error: updateError, status: updateStatus } = await clear(data);
+    if (updateError) throw new Error(`${label} purge update failed: ${safeErrorWords(updateError, updateStatus)}`);
     cleared += data.length;
   }
 }
@@ -168,7 +170,7 @@ async function clearMatchEventRows(admin: NonNullable<typeof supabaseAdmin>, row
   for (const row of rows) {
     const context = { ...row.router_context };
     for (const key of QUESTION_KEYS) delete context[key];
-    const { error } = await admin
+    const { error, status } = await admin
       .from('chat_match_events')
       .update({
         message: null,
@@ -177,9 +179,9 @@ async function clearMatchEventRows(admin: NonNullable<typeof supabaseAdmin>, row
         router_context: row.router_context === null ? null : context,
       })
       .eq('id', row.id);
-    if (error) return { error };
+    if (error) return { error, status };
   }
-  return { error: null };
+  return { error: null, status: 0 };
 }
 
 const HELD_COLUMNS = 'id, router_context, created_at, message, classification, conversation_id';
@@ -209,7 +211,7 @@ function purgeMatchEvents(admin: NonNullable<typeof supabaseAdmin>, cutoff: stri
 // An update can match nothing without error. Hold only rows confirmed blank,
 // never rows another writer deleted.
 async function holdBlanked(admin: NonNullable<typeof supabaseAdmin>, rows: MatchEventRow[], held: Held): Promise<Fallible> {
-  const { data, error } = await admin
+  const { data, error, status } = await admin
     .from('chat_match_events')
     .select('id')
     .in('id', rows.map((r) => r.id))
@@ -217,10 +219,10 @@ async function holdBlanked(admin: NonNullable<typeof supabaseAdmin>, rows: Match
     .is('router_raw', null)
     .is('router_error', null)
     .limit(rows.length);
-  if (error) return { error };
+  if (error) return { error, status };
   const blank = new Set((data ?? []).map((r: { id: string }) => r.id));
   holdQuestions(rows.filter((r) => blank.has(r.id)), held);
-  return { error: null };
+  return { error: null, status: 0 };
 }
 
 // Use only the row's own question, never `first` or `recent`, to avoid duplicates.

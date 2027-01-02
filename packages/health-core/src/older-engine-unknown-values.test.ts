@@ -5,6 +5,8 @@
  * does not know, and that value's field stamp, when it loads, edits and
  * merges a record a newer device wrote. If one fails, the change that adds
  * that value must wait for an iPhone engine release.
+ * This engine knows the co-test and the self-collected HPV test, so 'stopped' is the method it does not know.
+ * Limit: adding an earlier test on an engine that does not know the stored method replaces it (`recordScreeningTest`).
  *
  * What is proven: the stored file keeps the value and its stamp through
  * migrateFile, health-core's own writes and mergeFiles. The edits in case 2
@@ -178,8 +180,8 @@ describe('US-06 AC3, Change 11: an older engine keeps a screening value it does 
     });
     // colorectalMethod has no sibling clear: only its own answer writes it, and that replaces it (as below).
 
-    it("an unknown cervical method shows no date or result, and picking 'hpv_every_5yr' replaces 'cotest_every_5yr'", () => {
-      const loaded = load({ cervicalMethod: 'cotest_every_5yr' });
+    it("an unknown cervical method shows no date or result, and picking 'hpv_every_5yr' replaces 'stopped'", () => {
+      const loaded = load({ cervicalMethod: 'stopped' });
       const keys = screeningForm(62, 'female', derivePlanInputs(loaded, rawDose).screenings).flatMap((s) => s.groups)
         .filter((g) => g.id === 'cervical').flatMap((g) => g.fields).map((f) => ('key' in f ? f.key : ''));
       expect(keys).toEqual(['cervical_method']);

@@ -1,4 +1,5 @@
 import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs } from './types';
+import { STAGE1_POTASSIUM } from './evidence-flags';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { adultsOnlyCard, attachEvidence, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
@@ -8,7 +9,7 @@ import { buildLipidSuggestions, lipidMarkerFor } from './suggestions-lipids';
 import { buildScreeningSuggestions } from './suggestions-screening';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import { LIMIT_NOT_GRADED, limitOf, limitSIText, type LimitField } from './lab-limits';
-import { type UnitSystem, type MetricType } from './units';
+import { EGFR_THRESHOLDS, type UnitSystem, type MetricType } from './units';
 import { formatGradedReading, getDisplayLabel } from './units-display';
 
 export { joinWithAnd, medicinesShown } from './suggestions-context';
@@ -69,7 +70,14 @@ export function generateSuggestions(
     ...buildSupplementSuggestions(ctx),
   ];
 
-  return withEvidence(applyUnknownAgeMedicineGate(suggestions, results));
+  const cards = withEvidence(applyUnknownAgeMedicineGate(suggestions, results));
+  // Unlike the food card, the stage 1 reason keeps the phrase for unknown or outdated eGFR.
+  const lowEgfr = !inputs.labEgfrOutdated && results.eGFR !== undefined && results.eGFR < EGFR_THRESHOLDS.mildlyDecreased;
+  if (inputs.highPotassium || lowEgfr) {
+    const stage1 = cards.find(card => card.id === 'bp-stage1');
+    if (stage1?.reason) stage1.reason = stage1.reason.replace(STAGE1_POTASSIUM, '');
+  }
+  return cards;
 }
 
 // Medicine cards need a known age of 18 or over.

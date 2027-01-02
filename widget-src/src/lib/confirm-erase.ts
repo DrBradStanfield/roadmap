@@ -12,6 +12,7 @@ export function confirmErase(): boolean | Promise<boolean> {
   const intro = document.createElement('p');
   intro.id = 'hr-erase-summary';
   intro.textContent = ERASE_SUMMARY;
+  dialog.setAttribute('data-clarity-mask', 'true');
   dialog.setAttribute('aria-labelledby', title.id);
   dialog.setAttribute('aria-describedby', intro.id);
   dialog.style.cssText = 'max-width:min(30rem,85vw);max-height:80vh;overflow:auto;border:0;border-radius:12px;padding:20px;font:16px/1.5 system-ui;letter-spacing:normal;background:#fff;color:#1a1a1a;color-scheme:light';

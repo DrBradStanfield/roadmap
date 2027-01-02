@@ -469,6 +469,12 @@ describe('sanitizeInputs — prototype-chain keys', () => {
   // chat turn, reachable by any storefront visitor. Own-properties only.
   const PROTO_PAYLOAD = () => JSON.parse('{"heightCm":180,"sex":"male","__proto__":1}');
 
+  it("US-15 AC11: reads the other fields when that name holds an object", () => {
+    const result = sanitizeInputs(JSON.parse(`{"heightCm":180,"__proto__":{},"sex":"male"}`));
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+    expect(Object.keys(result)).toEqual(["heightCm", "sex"]);
+  });
+
   it('neither keeps nor names __proto__', () => {
     const result = sanitizeInputs(PROTO_PAYLOAD());
     expect(Object.prototype.hasOwnProperty.call(result, '__proto__')).toBe(false);

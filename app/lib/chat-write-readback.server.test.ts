@@ -163,3 +163,12 @@ it('US-15 AC70: a new chat and its first question are saved under the id the dat
   expect(opened).toEqual({ conversationId: id });
   expect(tables.chat_messages).toMatchObject([{ conversation_id: id, content: 'Synthetic question' }]);
 });
+
+it.each<[Answer, number | null]>([['normal', 1], ['refused', null], ['empty 404', null], ['no count', null]])('US-15 AC85b: a read of the saved turns that ends "%s" gives %s turns', async (readBack, turns) => {
+  plan = { write: 'normal', lands: true, readBack };
+  const { openTurnRows } = await import('./chat-web-turn-rows.server');
+  const { readStoredHistory } = await import('./chat-web-conversations.server');
+  const me = await person(true);
+  await openTurnRows(me, 'transcript', CHAT, 'Synthetic question');
+  expect((await readStoredHistory(me, CHAT))?.length ?? null).toBe(turns);
+});

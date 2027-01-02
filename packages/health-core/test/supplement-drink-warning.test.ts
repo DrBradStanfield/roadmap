@@ -2,6 +2,9 @@
 // recorded eGFR below 45, the plan's potassium gate threshold, current or outdated. One pure function,
 // drinkWarningApplies; the overlay (productSupplementMenu) reads it, and the record plan hands it the eGFR its own
 // potassium gate read. The medicine half: supplement-drink-medicines.test.ts.
+import { screenJson } from '../../../ios/engine/entry';
+import { setPlace } from '../../../ios/engine/place';
+import { buildRecordScreen } from '../src/record-screen';
 import { rawDose } from '../src/mappings';
 import { describe, expect, it } from 'vitest';
 import { computeRecordPlan, recordPlanWithKidney } from '../src/record-plan';
@@ -112,4 +115,29 @@ describe('US-80 AC26: the record plan gives the eGFR its potassium gate read', (
     const file = addLabEgfr(adultFile, 44);
     expect(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, rawDose, new Date(NOW)))!.plan).toEqual(computeRecordPlan(file, new Date(NOW), {}));
   });
+});
+
+it.each(['US', 'AU'])('US-80 AC26: only the drink disappears for an upper limit in %s', market => {
+  const keys = (rows: Array<{ key: string }>) => rows.map(row => row.key);
+  const expected = keysOf(market, kidney(undefined));
+  expect(expected).toContain(DRINK.key);
+  for (const comparator of ['<', '>'] as const) {
+    const file = addLabEgfr(adultFile, 60, comparator);
+    const wanted = comparator === '<' ? expected.filter(key => key !== DRINK.key) : expected;
+    const web = buildRecordScreen(file, NOW, {}, {
+      idOf: JSON.stringify, documentShelf: () => [],
+      supplementMenu: (cards, results, warning) => productSupplementMenu(cards, ctx(market, warning, { results })),
+    });
+    const { supplements } = web.myData;
+    expect('list' in supplements && keys(supplements.list.rows)).toEqual(wanted);
+    try {
+      for (const place of ['iPhone', 'phone'] as const) {
+        setPlace(place);
+        const screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone', '{}', market === 'US', market));
+        expect(keys(screen.myData.supplements.list.rows)).toEqual(wanted);
+      }
+    } finally {
+      setPlace('iPhone');
+    }
+  }
 });

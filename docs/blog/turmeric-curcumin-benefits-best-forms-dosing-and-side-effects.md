@@ -487,7 +487,7 @@ The curcuminoids make up about 3 to 5% of turmeric, though products vary conside
 
 [6] Jamwal R. "Bioavailable curcumin formulations: A review of pharmacokinetic studies in healthy volunteers." *J Integr Med*. 2018;16(6):367-374. doi: [10.1016/j.joim.2018.07.001](https://doi.org/10.1016/j.joim.2018.07.001)
 
-[7] Flory S, et al. "Influence of curcumin formulation on the bioaccessibility, metabolism, and bioavailability of curcumin." *Mol Nutr Food Res*. 2021;65(19):e2100613. doi: [10.1002/mnfr.202100613](https://doi.org/10.1002/mnfr.202100613)
+[7] Flory S, et al. "Increasing Post-Digestive Solubility of Curcumin Is the Most Successful Strategy to Improve its Oral Bioavailability: A Randomized Cross-Over Trial in Healthy Adults and In Vitro Bioaccessibility Experiments." *Mol Nutr Food Res*. 2021;65(24):2100613. doi: [10.1002/mnfr.202100613](https://doi.org/10.1002/mnfr.202100613)
 
 [8] Shoba G, et al. "Influence of piperine on the pharmacokinetics of curcumin in animals and human volunteers." *Planta Med*. 1998;64(4):353-356. doi: [10.1055/s-2006-957450](https://doi.org/10.1055/s-2006-957450)
 

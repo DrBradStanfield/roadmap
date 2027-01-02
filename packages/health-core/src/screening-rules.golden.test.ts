@@ -56,6 +56,12 @@ describe('US-06 AC41, US-07, US-17: A2-1 golden pin of the screening rules', () 
     for (const [name, row] of Object.entries(golden.writes)) expect(actual.writes[name], name).toEqual(row);
   });
 
+  it('US-07 AC1j #1791: choosing another method never clears the report time', () => {
+    for (const row of Object.values(actual.writes)) {
+      for (const method of ['fit_annual', 'colonoscopy_10yr', 'other']) expect(row[`colorectal_method=${method}`]).toBeUndefined();
+    }
+  });
+
   it('A2-1 golden pin, US-07: the plan words every screening card the same', () => {
     expect(actual.cards).toEqual(golden.cards);
   });
@@ -65,6 +71,11 @@ describe('US-06 AC41, US-07, US-17: A2-1 golden pin of the screening rules', () 
     for (const [id, lines] of Object.entries(golden.groups)) expect(actual.groups[id], id).toEqual(lines);
     expect(Object.keys(actual.forms)).toEqual(Object.keys(golden.forms));
     for (const [id, lines] of Object.entries(golden.forms)) expect(actual.forms[id], id).toEqual(lines);
+  });
+
+  it('US-07, US-17 #471: Other method counts from the completed cervical follow-up', () => {
+    const row = actual.cases['B f30 cervical:other,last=2026-04,abnormal,fu=completed@2026-07'];
+    expect(row.due).toEqual([expect.stringMatching(/2027-07-01$/)]);
   });
 
   it('A2-1 golden pin, US-07 and US-17: every case gives the same cards, reminder items, follow-ups and form', () => {

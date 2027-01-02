@@ -750,6 +750,25 @@ describe('US-72 AC7 and AC8: withdrawn, and the person\'s call', () => {
     expect(file.labValues.filter((m) => m.status === 'active')).toEqual([expect.objectContaining({ value: 4.2, source: 'manual_correction' })]);
   });
 
+  it('AC8: after two versions land in one import and the person removes the value, a third version with the newest content is a marker only', () => {
+    const version = (id: string, value: number) => rec(obs(R4_LDL, { meta: { versionId: id }, valueQuantity: { value, unit: 'mmol/L' } }));
+    const two = run(empty(), [version('1', 4.6), version('2', 4.1)]).file;
+    const rejected: RoadmapFile = { ...two, labValues: two.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+    const { file, counts } = run(rejected, [version('3', 4.1)], LATER);
+    expect(counts).toMatchObject({ added: 0, corrected: 0, alreadyInRecord: 1 });
+    expect(file.labValues.filter((m) => m.status === 'active')).toEqual([]);
+  });
+
+  it('AC8, AC9: a hand edit made after a re-stamp stands against the next re-stamp with the same value', () => {
+    const version = (id: string) => rec(obs(R4_LDL, { meta: { versionId: id } }));
+    const restamped = run(run(empty(), [version('1')]).file, [version('2')]).file;
+    const fixed = correctValue(restamped, { id: restamped.labValues[0].id, newValue: 4.2, now: LATER });
+    if (!fixed.ok) throw new Error('setup');
+    const { file, counts } = run(fixed.file, [version('3')], LATER);
+    expect(counts).toMatchObject({ added: 0, corrected: 0, alreadyInRecord: 1 });
+    expect(file.labValues.filter((m) => m.status === 'active').map((m) => m.value)).toEqual([4.2]);
+  });
+
   it('AC8: after the person\'s rejection, an unseen older version is stale and stays out', () => {
     const v2 = run(empty(), [rec(obs(R4_LDL, { meta: { versionId: '2' } }))]).file;
     const rejected: RoadmapFile = { ...v2, labValues: v2.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };

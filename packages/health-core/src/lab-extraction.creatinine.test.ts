@@ -34,7 +34,7 @@ describe('US-12 AC15: a creatinine in a unit the table does not know is refused,
   });
 
   it('a blank unit is refused, not guessed from the number (ACR 2 used to become 177 µmol/L)', () => {
-    const result = extract([creat(2, ''), { metric: 'creatinine', value: 2, unit: null, confidence: 'high' }]);
+    const result = extract([creat(2, ''), { metric: 'creatinine', value: 3, unit: null, confidence: 'high' }]);
     expect(result.values).toEqual([]);
     expect(result.refusedValues?.map(r => [r.unit, r.reason])).toEqual([['', 'No unit was printed.'], ['', 'No unit was printed.']]);
   });

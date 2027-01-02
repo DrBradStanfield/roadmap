@@ -228,7 +228,7 @@ For strength: 81% of strength gains come from just 1-4 sets per exercise per wee
 
 ### High-volume exercise and coronary plaque
 
-**2026 Master@Heart study (Circulation):** High-volume, high-intensity endurance athletes (marathon runners, cyclists) have approximately **6x more coronary artery plaque** than low-volume exercisers, as measured by wearable-verified exercise data. However, despite the increased plaque burden, high-volume exercisers have the **lowest all-cause mortality**.
+**2026 Master@Heart study (Circulation):** High-volume, high-intensity endurance athletes (marathon runners, cyclists) have **about six times the odds of having any plaque** compared with low-volume exercisers, as measured by wearable-verified exercise data.
 
 **Brad's position:** This finding reinforces the case for aggressive LDL-C and ApoB lowering — not for reducing exercise. High-volume exercise is strongly protective for mortality, but the increased plaque burden highlights that even very fit individuals are not immune to atherosclerosis. The solution is to keep exercising AND address atherogenic lipoproteins aggressively (Brad's target: LDL-C <55 mg/dL for essentially everyone). Exercise cannot outrun a high ApoB. Patients should not reduce exercise volume because of plaque concerns — they should ensure their lipids are optimally managed alongside their training.
 

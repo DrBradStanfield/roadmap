@@ -239,9 +239,9 @@ describe('US-07 AC1j: the clears (the new engine clears what an older one kept)'
     expect(clears('colorectal_followup_status', 'completed')).toEqual([]);
   });
 
-  it('a new method clears it; the same method does not; not yet started clears the whole chain', () => {
-    expect(clears('colorectal_method', 'colonoscopy_10yr')).toEqual([I]);
-    expect(clears('colorectal_method', 'other')).toEqual([I]);
+  it('a method choice keeps it; not yet started clears the whole chain', () => {
+    expect(clears('colorectal_method', 'colonoscopy_10yr')).toEqual([]);
+    expect(clears('colorectal_method', 'other')).toEqual([]);
     expect(clears('colorectal_method', 'fit_annual')).toEqual([]);
     expect(clears('colorectal_method', 'not_yet_started')).toEqual(['colorectal_last_date', 'colorectal_result', 'colorectal_followup_status', 'colorectal_followup_date', I]);
   });
@@ -348,6 +348,15 @@ describe('US-07 AC1j: a stale follow-up time never survives the gate reopening (
     computeNextDueDates({ sex: 'male', age: 60 }, derivePlanInputs(file, rawDose).screenings, {}, []).find((i) => i.category === 'screening_colorectal')?.dueAt;
   const reopen: Array<[string, string]> = [['colorectal_result', 'abnormal'], ['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2028-09']];
 
+  it('US-07 AC1j #1791: switching to Colonoscopy keeps the advised card and reminder', () => {
+    const file = fileWith(done('fit_annual', '2026-03', 1));
+    const switched = answer(file, 'colorectal_method', 'colonoscopy_10yr', NOW.toISOString());
+    for (const f of [file, switched]) {
+      expect([followupCards(f), reminder(f)]).toEqual([[D_TEXT.replace('{due}', 'Mar 2027')], '2027-03-01']);
+    }
+    expect(reminder(answer(switched, I, '2', NOW.toISOString()))).toBe('2028-03-01');
+  });
+
   it('writing completed from another status clears a leftover time; completed again keeps it', () => {
     const on = done('fit_annual', '2025-06', 10);
     for (const status of ['scheduled', 'not_organized', undefined] as const) {
@@ -435,7 +444,7 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
     const between = HTML.slice(HTML.indexOf('</ul>', from), HTML.indexOf('Age 76-85:'));
     expect(between).toContain(`<li data-mce-fragment="1">${bullet}</li>`);
     const refs = HTML.slice(HTML.indexOf('<h2 id="references">'), HTML.indexOf('<h2 id="changelog">')).match(/^<li>.*$/gm) ?? [];
-    expect(refs).toHaveLength(176); // Later additions include [167] to [176] for the supplement guide.
+    expect(refs).toHaveLength(177); // Later additions include [167] to [176] for the supplement guide and [177] for cervical screening.
   });
 
   it('the Changelog line comes after Change 3\'s PSA line, dated 12 November 2026', () => {

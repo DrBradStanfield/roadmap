@@ -53,7 +53,7 @@ const userTurns = (rows: Array<{ role: string; content: string }>) => { const us
 it.each([[1, [1]], [5, [5]], [50, [50]], [199, [199]], [200, [200, 1]], [1000, [200, 1]], [1500, [200, 1]]])('US-15 AC85a: a chat of %i rows gives the model, the router and the re-serve check what the whole chat gives', async (count, reads) => {
   const rows = chat(count);
   const { auth, reads: seen } = database(rows);
-  const history = await readStoredHistory(auth, 'c1');
+  const history = (await readStoredHistory(auth, 'c1'))!;
   expect(seen).toEqual(reads);
   expect(buildConversationMessages(history, 'Next?')).toEqual(buildConversationMessages(whole(rows), 'Next?'));
   expect(userTurns(history)).toEqual(userTurns(whole(rows)));
@@ -62,17 +62,17 @@ it.each([[1, [1]], [5, [5]], [50, [50]], [199, [199]], [200, [200, 1]], [1000, [
 
 it('US-15 AC85a: purged turns stay out, and the first question is the first one that still has its words', async () => {
   const rows = chat(1500).map((r, i) => (i < 601 ? { ...r, content: null } : r));
-  const history = await readStoredHistory(database(rows).auth, 'c1');
+  const history = (await readStoredHistory(database(rows).auth, 'c1'))!;
   expect(history[0].content).toBe(rows[602].content);
   expect(buildConversationMessages(history, 'Next?')).toEqual(buildConversationMessages(whole(rows), 'Next?'));
   const mostly = chat(1500).map((r, i) => (i < 1450 ? { ...r, content: null } : r));
-  expect((await readStoredHistory(database(mostly).auth, 'c1')).map((m) => m.content)).toEqual(whole(mostly).map((m) => m.content));
+  expect((await readStoredHistory(database(mostly).auth, 'c1'))!.map((m) => m.content)).toEqual(whole(mostly).map((m) => m.content));
   expect(await readStoredHistory(database(rows.map((r) => ({ ...r, content: null }))).auth, 'c1')).toEqual([]);
 });
 
 it('US-15 AC85a: rows with one timestamp keep one order in the history and the transcript', async () => {
   const rows = chat(1201).map((r) => ({ ...r, created_at: '2026-12-01T00:00:00Z' }));
-  const history = await readStoredHistory(database(rows).auth, 'c1');
+  const history = (await readStoredHistory(database(rows).auth, 'c1'))!;
   expect(history.map((m) => m.content)).toEqual([rows[0], ...rows.slice(-200)].map((r) => r.content));
   const { messages } = await (await loadMessages(database(rows).auth, 'c1')).json();
   expect(messages.map((m: { id: string }) => m.id)).toEqual(rows.map((r) => r.id));
@@ -90,5 +90,5 @@ it('US-15 AC85a: a page that fails fails the transcript; a failed read of the fi
   vi.spyOn(console, 'error').mockImplementation(() => {});
   expect((await loadMessages(database(chat(1500), 2).auth, 'c1')).status).toBe(500);
   expect(await readStoredHistory(database(chat(1500), 2).auth, 'c1')).toHaveLength(200);
-  expect(await readStoredHistory(database(chat(5), 1).auth, 'c1')).toEqual([]);
+  expect(await readStoredHistory(database(chat(5), 1).auth, 'c1')).toBeNull();
 });

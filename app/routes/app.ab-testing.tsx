@@ -6,6 +6,7 @@ import * as z from "../../packages/health-core/src/zod-classic";
 
 import type { AdminApiContext } from "../shopify.server";
 import { authenticateAdmin, authenticateOwnerAdmin } from "../lib/admin-shop.server";
+import { safeErrorFields } from "../lib/safe-error-fields.server";
 import { zod3Message } from "../../packages/health-core/src/zod-message";
 import {
   getABTests,
@@ -100,7 +101,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     await Promise.all(resultPromises);
     return data({ tests, resultsMap, error: null });
   } catch (e) {
-    console.error("AB testing dashboard error:", e);
+    console.error("AB testing dashboard error:", safeErrorFields(e));
     const resultsMap: Record<string, ABTestResults> = {};
     return data({ tests: [], resultsMap, error: "Failed to load A/B tests." });
   }

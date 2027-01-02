@@ -190,7 +190,7 @@ function prominentUnsubscribeBlock(unsubscribeUrl: string): string {
       <div style="border:1px solid #e5e7eb;border-radius:6px;padding:14px;margin:24px 0 0;text-align:center;">
         <p style="color:#555;font-size:13px;line-height:1.5;margin:0;">
           Didn't ask for these reminders, or got this by mistake?
-          <a href="${unsubscribeUrl}" style="color:#2563eb;text-decoration:underline;">Stop them with one click</a>. No sign-in, no questions.
+          <a href="${unsubscribeUrl}" style="color:#2563eb;text-decoration:underline;">Stop them here</a>. No sign-in, no questions.
         </p>
       </div>`;
 }
@@ -318,7 +318,7 @@ export function buildPlanReadyEmailHtml(
       <p style="color:#555;font-size:14px;line-height:1.6;margin:0 0 16px;">
         We'll also email you when something in your plan comes due: a blood
         test, a screening, or a medication review. That's a few emails a year at
-        most, and every one has a one-click unsubscribe.
+        most, and every one has an unsubscribe link.
       </p>
       ${calendar}
       <p style="color:#555;font-size:14px;line-height:1.6;margin:${calendar ? '24px' : '0'} 0 16px;">
