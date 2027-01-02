@@ -18,6 +18,17 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
     expect(exact).not.toHaveProperty('diastolicLimit');
   });
 
+  it('the row leaves out of its trend a day whose systolic was printed as a limit (US-12 AC20a)', () => {
+    const file = edited(nz(), NOW,
+      { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-02' },
+      { kind: 'bloodPressure', systolic: 125, diastolic: 78, day: '2026-10-10' },
+      { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-10-20' });
+    const trend = () => myData(file, LATER).vitals.find((row) => row.metric === 'blood_pressure')!.trend;
+    expect(trend()).toEqual([118, 125, 120]);
+    file.measurements.find((row) => row.metricType === 'systolic_bp' && row.recordedAt.startsWith('2026-10-10'))!.comparator = '<';
+    expect(trend()).toEqual([118, 120]);
+  });
+
   // US-03 AC14: the phone's correction sends a half left as shown at its stored value, so a
   // 128.4 printed "128" is never rewritten as 128.
   it('each row carries its halves\' stored values beside their printed ones (US-03 AC14)', () => {
