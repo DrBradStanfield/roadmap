@@ -8,6 +8,7 @@ export const SAME_SLOT = 'This test already has a value on that day in another c
 export const cellName = (test: string, day: string, draft = false) => [test, draft && 'New', longDate(day)].filter(Boolean).join(', ');
 
 interface BackfillCellProps {
+  id?: string;
   metric: MetricType;
   /** The cell's spoken name (`cellName`), never a value. */
   name: string;
@@ -27,9 +28,10 @@ interface BackfillCellProps {
   draft?: boolean;
 }
 
-export function BackfillCell({ metric, name, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange, pinned, draft }: BackfillCellProps) {
+export function BackfillCell({ id, metric, name, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange, pinned, draft }: BackfillCellProps) {
   return (
     <NumericInputCell
+      id={id}
       metric={metric}
       display={display}
       value={value}

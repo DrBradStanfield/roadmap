@@ -1,5 +1,7 @@
+import { createPortal } from 'react-dom';
+import { checkCellUnit, UnitCheck } from './UnitCheck';
 
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
 import { numberText } from '@roadmap/health-core/typed-number';
 import type { MetricType } from '@roadmap/health-core/units';
@@ -47,6 +49,7 @@ export function BatchDateCell({ date, pinned, move }: { date: string; pinned: bo
 }
 
 interface ValueCellProps {
+  unitChecks?: RefObject<HTMLDivElement>;
   historyRow?: boolean;
   // Absent for a lab value, which is edited in its stored unit.
   metric?: MetricType;
@@ -94,7 +97,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
+  unitChecks, historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
 }: ValueCellProps) {
   const id = useId();
   const context = describedBy(labelledBy, name && id);
@@ -198,7 +201,7 @@ export function ValueCell({
     ? !!validateTypedValue(core.metric, text, core.display).error
     : readLab(text) === undefined;
 
-  const verdict = (how: 'enter' | 'leave'): Verdict => {
+  const verdict = (how: 'enter' | 'leave', confirmedText?: string): Verdict => {
     const now = machine.current;
     if (!isOpen(now)) return 'unchanged';
     const { typed } = now;
@@ -209,7 +212,12 @@ export function ValueCell({
     if (unusable(typed)) return 'unusable';
     const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readLab(typed))!;
     const newValue = core ? cellToSI(core.metric, parsed, core.display) : parsed;
-    return sameAsSaved(parsed, initialDisplay, newValue, value) ? 'unchanged' : { save: newValue };
+    if (sameAsSaved(parsed, initialDisplay, newValue, value)) return 'unchanged';
+    if (unitChecks && core && typed !== confirmedText) {
+      const check = checkCellUnit(core.metric, parsed, core.display);
+      if (check) return { check };
+    }
+    return { save: newValue };
   };
   latest.current = { leaveForUnit, verdict, onCorrect };
 
@@ -240,6 +248,12 @@ export function ValueCell({
         onBlur={historyRow ? undefined : e => ownUnitControl(e.relatedTarget) ? leaveForUnit() : send({ type: 'blurred' })}
       />
     );
+    const result = unitChecks && state.kind !== 'saving' && verdict('enter');
+    if (unitChecks?.current && typeof result === 'object' && 'check' in result) {
+      const save = () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter', state.typed) });
+      const notice = <UnitCheck name={name ?? ''} check={result.check} save={save} edit={() => inputRef.current?.focus()}/>;
+      return <>{input}{createPortal(notice, unitChecks.current)}</>;
+    }
     if (!historyRow) return input;
     const cancel = () => send({ type: 'escape' });
     return (
