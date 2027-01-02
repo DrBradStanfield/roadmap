@@ -147,6 +147,17 @@ describe('US-07 AC1j: the colonoscopy date picker stays on or after the last scr
   const select = (id: string) => document.querySelector<HTMLSelectElement>(`select#${id}`);
   const offered = (id: string) => [...select(id)!.options].map(o => o.value).filter(Boolean);
 
+  it('US-07 AC1j #1791: switching method, then a later last month, keeps the interval', () => {
+    const run = live(STORED);
+    fireEvent.change(select('colorectal-method')!, { target: { value: 'colonoscopy_10yr' } });
+    run.sync();
+    expect(select('colorectal-followup-interval')!.value).toBe(STORED.colorectal_followup_interval_years);
+    fireEvent.change(select('colorectal_last_date')!, { target: { value: '2026-03' } });
+    expect(run.writes).toEqual([
+      ['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2026-03'],
+    ]);
+  });
+
   it('the follow-up date offers no month before the last screening\'s; one choice writes one month and the result stays', () => {
     const run = live(STORED);
     const months = offered('colorectal_followup_date');

@@ -32,7 +32,7 @@ export const WAIT_MS = { delay: 150, press: 1000, release: 0 } as const;
 
 // unchanged includes empty text. A save value is in stored units.
 // refused is why text left in the editor cannot be saved.
-export type Verdict = 'unitChanged' | 'unchanged' | 'unusable' | { refused: string } | { save: number };
+export type Verdict = { check: { question: string; stated: string } } | 'unitChanged' | 'unchanged' | 'unusable' | { refused: string } | { save: number };
 
 export type ValueCellEvent =
   | { type: 'opened'; row: string; unit?: CellUnit; openAt: string; text: string }
@@ -72,6 +72,7 @@ function submit(s: Extract<ValueCellState, { kind: 'editing' | 'blurPending' }>,
   if (verdict === 'unitChanged') return closed(UNIT_CHANGED, how === 'enter');
   if (verdict === 'unchanged') return closed(undefined, how === 'enter');
   if (verdict === 'unusable') return how === 'enter' ? stay(s) : closed();
+  if ('check' in verdict) return stay({ kind: 'editing', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed });
   if ('refused' in verdict) return verdict.refused ? stay({ kind: 'closed', refused: verdict.refused }) : closed();
   return { state: { kind: 'saving', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed, how }, effects: [{ type: 'save', row: s.row, value: verdict.save, erase: s.openAt }] };
 }

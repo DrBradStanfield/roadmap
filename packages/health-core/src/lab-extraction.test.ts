@@ -28,6 +28,7 @@ import {
   uploadLimitSignal,
   LIMIT_TEST_WORDS,
 } from './lab-extraction';
+import { core, extra } from './import-review.test-helpers';
 import { oneLine } from './plan';
 
 describe('US-12: pagesToContentBlocks', () => {
@@ -211,14 +212,40 @@ describe('US-12 AC11: a core test filed under additionalValues becomes the core 
     classification: 'lab_report', reportDate: null, values, additionalValues, document: null,
   }), 'full');
 
+  it('US-12 AC35: counts a repeated core row once and keeps a different question', () => {
+    const { metric, displayValue: value, displayUnit: unit, confidence } = core();
+    const row = { metric, value, unit, confidence };
+    const changed = { ...row, question: '?' };
+    const result = extract([row, { ...row }, changed], []);
+    expect(result.values.map(v => v.question)).toEqual([undefined, changed.question]);
+    expect(result.droppedValueCount).toBe(0);
+  });
+
+  it.each(['Urine creatinine', 'Uncatalogued test'])('US-12 AC35: keeps distinct ranges for %s', name => {
+    const row = extra({ name });
+    const changed = { ...row, referenceHigh: row.value };
+    const result = extract([], [row, { ...row }, changed]);
+    expect(result.additionalValues.map(v => v.referenceHigh)).toEqual([undefined, changed.referenceHigh]);
+    expect(result.droppedValueCount).toBe(0);
+  });
+
+  const panel = [
+    { name: 'systolic_bp', value: 118, unit: 'mmHg' },
+    { name: 'diastolic_bp', value: 65, unit: 'mmHg' },
+    { name: 'apolipoprotein_b', value: 0.69, unit: 'g/L', referenceLow: null, referenceHigh: 0.8 },
+    { name: 'PSA', value: 0.82, unit: 'ug/L' },
+    { name: 'tsh', value: 4.56, unit: 'mIU/L' },
+  ];
+
+  it('US-12 AC35: repeated pressure halves promote once without leaving extra lab rows', () => {
+    const pressure = panel.slice(0, 2);
+    const result = extract([], [...pressure, ...pressure]);
+    expect(result.values.map(v => v.metric)).toEqual(pressure.map(v => v.name));
+    expect(result.additionalValues).toEqual([]);
+  });
+
   it('moves systolic_bp, diastolic_bp, apolipoprotein_b and psa to values, converted like any core row', () => {
-    const result = extract([], [
-      { name: 'systolic_bp', value: 118, unit: 'mmHg' },
-      { name: 'diastolic_bp', value: 65, unit: 'mmHg' },
-      { name: 'apolipoprotein_b', value: 0.69, unit: 'g/L', referenceLow: null, referenceHigh: 0.8 },
-      { name: 'PSA', value: 0.82, unit: 'ug/L' },
-      { name: 'tsh', value: 4.56, unit: 'mIU/L' },
-    ]);
+    const result = extract([], panel);
     expect(result.values.map(v => [v.metric, v.valueSI])).toEqual([
       ['systolic_bp', 118], ['diastolic_bp', 65], ['apob', 0.69], ['psa', 0.82],
     ]);

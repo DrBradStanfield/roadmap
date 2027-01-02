@@ -74,3 +74,8 @@ export function useAutoAdvance(frame = false): (opts: { ambiguous: boolean; adva
     }, opts.advance);
   };
 }
+
+export function weightAdvance(text: string, value: number | undefined, range: { min: number; max: number }, advance: () => void) {
+  if (value === undefined || value < range.min || value > range.max || !/^\d{2,3}([.,]\d)?$/.test(text)) return null;
+  return { ambiguous: /^\d+$/.test(text) && value < range.max, advance };
+}

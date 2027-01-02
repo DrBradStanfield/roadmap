@@ -19,9 +19,9 @@ const copied = (value: number) => mirrorOf({ ...NO_RECORD, labRows: [createLabVa
   id: 'k', metricName: 'Potassium', value, unit: 'mmol/L', recordedAt: '2026-08-01', createdAt: '2026-08-01T00:00:00.000Z' }) as unknown as ApiLabValue] }, new Date('2026-09-01')).highPotassium;
 
 it.each([[5.4, undefined], [5.5, true]])('a potassium of %s: the chat is told %s', (value, mark) => {
-  expect(chatInputs(copied(value)).labEgfrOutdated).toBe(mark);
+  expect(chatInputs(copied(value)).highPotassium).toBe(mark);
 });
 
 it('only a literal true counts', () => {
-  expect(chatInputs('yes').labEgfrOutdated).toBeUndefined();
+  expect(chatInputs('yes').highPotassium).toBeUndefined();
 });

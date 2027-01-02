@@ -11,9 +11,9 @@ import { labUnitForEvent } from './product-events';
 import type { RoadmapFile } from './roadmap-file';
 import type { MetricTypeValue } from './validation';
 import type { RefusedCode, SaveOutcome, UploadState } from './upload-flow';
-import { storedHashes, uploadSavePlan } from './upload-plan';
+import { fitRows, storedHashes, uploadSavePlan } from './upload-plan';
 import { reviewAt, reviewedWrites, uploadReview } from './upload-review';
-import { writeScreeningDates, type ScreeningPerson } from './upload-screening';
+import { answersBlockFit, readyFit, writeScreeningDates, type ScreeningPerson } from './upload-screening';
 import { candidates } from './upload-candidates';
 import { measurementRefusalText } from './upload-text';
 import { saveBlocked } from './upload-view';
@@ -148,10 +148,18 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       }
       const { file: out, written: screenings, labScreenings } = writeScreeningDates(filed, boxes, now);
       const screeningsOffered = s.inbox && plan.fits?.filter(row => row.screening).length;
-      // No FIT was written, so a changed date is a letter's. A phone counts each letter it drew as ready.
-      const letterSaved = s.platform === 'web' ? out.screenings.colorectalLastDate !== filed.screenings.colorectalLastDate : letters.some(b => b.type === 'colorectal');
-      if (s.reviewedFits?.length && !labScreenings && !letterSaved) {
-        refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
+      if (s.reviewedFits?.length || s.shownFits?.length) {
+        // A redraw can remove a ticked row from the save request. Never add it back to the writes.
+        const lost = s.files.some(({ id, status }) => s.shownFits?.includes(id) && !s.reviewedFits?.includes(id)
+          && status.s === 'read' && status.extraction.stoolTests && answersBlockFit(status.extraction.stoolTests, status.choices.document, record, now));
+        // Compare with the record before this batch's letters and other FITs compete for the same date.
+        const blockedFit = (rows: ReturnType<typeof fitRows>) => {
+          const ready = new Set(rows.filter(row => readyFit(row.screening)).map(row => row.fileId));
+          return s.reviewedFits?.some(id => !ready.has(id));
+        };
+        if (lost || blockedFit(plan.fits ?? []) || (file !== record && blockedFit(fitRows(s, file, now, person)))) {
+          refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
+        }
       }
       const stored = storedHashes(out);
       const missing = [...nominated].filter((h) => !stored.has(h));
