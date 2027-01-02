@@ -275,15 +275,16 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     if (!group) throw new Error('Import batch needs a group per row');
     return group;
   };
-  // A reading never leaves one number beside a saved half the person keeps. Two halves alone count as one.
+  // One number does not go in when its other half was misread, or differs from a saved one that the person keeps.
+  // Two halves alone count as one reading.
   const splits = (s: Sent) => !s.row.correctsId && sent.some((other, k) => isOtherHalf(s.row, other.row)
-    && (s.mate === 'alone' ? other.mate === 'alone' : k === mateOf(sent, s)) && isKept(other, held) && places.get(k)?.place === 'conflict');
+    && (s.mate === 'alone' ? other.mate === 'alone' : k === mateOf(sent, s)) && (alone[k] || (isKept(other, held) && places.get(k)?.place === 'conflict')));
   const refused = new Set(batch.filter(({ i, item }) => item.mate !== undefined && !alone[i] && !isKept(item, held) && (standing[i] === 2 || splits(item))));
   classify(batch.filter((entry) => !refused.has(entry)));
   for (const { i, item } of refused) {
     // The words for its own fault or its reading's, as on a day that holds nothing.
-    const partner = splits(item) ? undefined : sent[mateOf(sent, item)];
-    const [group] = groupsOf([item, ...(partner ? [partner] : [])].map(({ row, reasons }) => ({ row: withoutReplace(row), reasons })), empty, held, now);
+    const mate = splits(item) ? undefined : sent[mateOf(sent, item)];
+    const [group] = groupsOf([item, ...(mate ? [mate] : [])].map(({ row, reasons }) => ({ row: withoutReplace(row), reasons })), empty, held, now);
     groups.set(i, { ...group!, writes: false });
   }
   const label = (s: Info, sentHere: boolean) => ({ file: s.file, ref: s.ref, label: s.label, sent: sentHere });

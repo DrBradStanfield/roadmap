@@ -54,6 +54,10 @@ describe('US-13 AC27: a page cut in two', () => {
 
 describe('US-13 AC27: a day of the record', () => {
   it('a half alone completes a saved half', () => expectDay([{ values: 'S120' }], '120/80', '/80'));
+  it.each<[string, Report[], string]>([
+    ['bottom', [{ values: 'S120' }, { values: 'D300' }], '/80'], ['bottom under Replace', [{ values: 'S120' }, { values: 'D300', choices: { replace: { v0: 'held-diastolic_bp' } } }], '/80'],
+    ['top', [{ values: 'S400' }, { values: 'D80' }], '120/'],
+  ])('a half alone does not complete a saved half beside a misread %s alone', (_name, reports, held) => expectDay(reports, held, held));
   it('a pair completes a saved half it agrees with', () => expectDay([{ values: 'S120 D80' }], '120/80', '/80'));
   it('a pair that differs from a saved half leaves it, and waits for Replace', () => expectDay([{ values: 'S120 D85' }], '/80', '/80'));
   it('under Replace the pair goes in whole', () => expectDay([{ values: 'S120 D85', choices: { replace: { v1: 'held-diastolic_bp' } } }], '120/85', '/80'));
