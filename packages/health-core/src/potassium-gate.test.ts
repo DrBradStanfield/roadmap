@@ -1,7 +1,7 @@
 // US-07 AC39 (Dr Brad's rule, 2026-12-31): no potassium advice when the newest saved potassium is 5.5 mmol/L or more.
 import { describe, expect, it } from 'vitest';
 import { rawDose, type ApiMedication } from './mappings';
-import { buildChatContextJson, chatContextOf } from './chat-context';
+import { buildChatContextJson, buildRecordChatContextJson, chatContextOf } from './chat-context';
 import { chatContextForServer } from './chat-payload';
 import { computePlan, derivePlanInputs } from './plan';
 import { recordPlanWithKidney } from './record-plan';
@@ -78,8 +78,13 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
   it('the chat plan gives no potassium advice, and the potassium stays on the device', () => {
     expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined, highPotassium: undefined }))).toBe(true);
     expect(foods(buildChatContextJson(context()))).toBe(false);
-    expect(foods(buildChatContextJson(chatContextForServer(context())))).toBe(false);
-    expect(chatContextForServer(context())).not.toHaveProperty('highPotassium');
+    const sent = chatContextForServer(context());
+    expect(sent).not.toHaveProperty('labEgfrOutdated');
+    const record = buildRecordChatContextJson(sent);
+    expect(record).toBe(buildRecordChatContextJson({ ...sent, labEgfrOutdated: true }));
+    expect(JSON.parse(record!).derivedValues.eGFR).toBe(sent.labEgfr);
+    expect(JSON.parse(record!)).not.toHaveProperty('currentSuggestions');
+    expect(sent).not.toHaveProperty('highPotassium');
   });
 
   it('a creatinine or a weight stated in the chat does not bring the advice back', () => {
