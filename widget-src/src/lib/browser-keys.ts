@@ -59,7 +59,7 @@ export const browserKeys = {
       CLEARED_ERASE_KEY, PENDING_MIRROR_KEY, LIFTED_REVISION_KEY, AUTH_KEY, GUEST_SESSION_KEY, OWED_KEY,
       BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY,
     ],
-    clearPrefixes: [NAMED_FILE_PREFIX, IDENTITY_DAY_KEY, DOC_KEY_PREFIX],
+    clearPrefixes: [NAMED_FILE_PREFIX, IDENTITY_DAY_KEY, DOC_KEY_PREFIX, `${BT_TIMELINE_DRAFT_KEY}:`, `${VITALS_DRAFT_KEY}:`],
     clearLast: LOG_OFF_SIGNAL_KEY,
     keep: {
       [LOG_OFF_ID_KEY]: 'Identifies the current sign-in generation',

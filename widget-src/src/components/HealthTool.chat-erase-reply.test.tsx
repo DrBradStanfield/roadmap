@@ -63,6 +63,7 @@ import { HealthTool } from './HealthTool';
 import { openAboutYou } from '../testing/health-tool-harness';
 import { deleteButton } from '../testing/settings';
 import { answerErase } from '../testing/erase-dialog';
+import { keptDraft } from '../testing/kept-drafts';
 
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
@@ -184,7 +185,7 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await wait(1500);
     await replyLands();
     expect(await cloudMedications(cloud)).not.toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     expect(profileBanner()).toBeNull();
     expect(bodyText()).not.toContain('Medication updated from chat.');
     expect(bodyText()).toContain(RECORD_CHANGED_SINCE_ASKED);
@@ -207,7 +208,7 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     expect(await cloudMedications(cloud)).not.toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     expect(profileBanner()).toBeNull();
     expect(bodyText()).not.toContain('Medication updated from chat.');
     // The words outlast the erase they report.
@@ -227,14 +228,14 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await replyLands();
     expect(bodyText()).not.toContain('Medication updated from chat.');
     expect(profileBanner()).toBeNull();
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     expect(bodyText()).toContain(ERASE_IN_PROGRESS);
     expect(bodyText()).not.toContain(RECORD_CHANGED_SINCE_ASKED);
     read.release();
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     expect(await cloudMedications(cloud)).not.toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     expect(bodyText()).not.toContain('Medication updated from chat.');
     // The erase it reported has landed and shows: the banner goes.
     expect(bodyText()).not.toContain(ERASE_IN_PROGRESS);
@@ -398,7 +399,7 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await ask(view);
     await replyLands();
     expect(await cloudMedications(cloud)).toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
     expect(profileBanner()).not.toBeNull();
     expect(bodyText()).toContain('Medication updated from chat.');
     expect(bodyText()).not.toContain(RECORD_CHANGED_SINCE_ASKED);

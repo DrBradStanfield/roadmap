@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from './matrix-save';
 import { VITALS_DRAFT_KEY } from './browser-keys';
+import { keptDraft } from '../testing/kept-drafts';
 
 // A log-off stops a page's writes for good, so each test loads a fresh page.
 let StartingInfoVitals: typeof import('../components/StartingInfoVitals').StartingInfoVitals;
@@ -42,7 +43,7 @@ describe('US-09 AC2e: matrix drafts after another tab logs off', () => {
   it('control: before any log-off a typed value is kept as a draft', () => {
     storage.noteDevicePage(); // the page's record is open, on this device (US-11 AC6)
     fireEvent.change(weightInput(), { target: { value: '80' } });
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).not.toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).not.toBeNull();
   });
 
   it('after a heard log-off, a typed value is not written, and the draft key is left alone', () => {
@@ -55,6 +56,6 @@ describe('US-09 AC2e: matrix drafts after another tab logs off', () => {
     const theirs = JSON.stringify({ draft: { values: { weight: '79' } }, backfills: {}, meta: {} });
     localStorage.setItem(VITALS_DRAFT_KEY, theirs);
     fireEvent.change(weightInput(), { target: { value: '81' } });
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(theirs);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(theirs);
   });
 });

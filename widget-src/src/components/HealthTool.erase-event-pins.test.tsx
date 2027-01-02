@@ -91,6 +91,7 @@ vi.mock('../lib/roadmap-data', async (importOriginal) => {
 });
 
 import { HealthTool } from './HealthTool';
+import { keptDraft } from '../testing/kept-drafts';
 
 const FILE_KEY = 'health_roadmap_file_v2';
 const PROFILE = { sex: 'male' as const, heightCm: 180, birthYear: 1974, birthMonth: 1 };
@@ -136,12 +137,12 @@ function chatMakesBanners() {
 async function matrixHoldsDraft(view: RenderResult) {
   act(() => chat.proposeEdit!([ldlDraft()]));
   await settle(50);
-  expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
+  expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
   expect(numberPaths(chat.context!(), 3.2)).toEqual([]); // unsaved: the chat never reads it (US-03 AC6)
   expect([...view.container.querySelectorAll<HTMLInputElement>('.bt-timeline input')].some(i => i.value === '3.2')).toBe(true);
 }
 const draftGone = (view: RenderResult) => {
-  expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+  expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
   expect(numberPaths(chat.context!(), 3.2)).toEqual([]);
   expect([...view.container.querySelectorAll<HTMLInputElement>('.bt-timeline input')].some(i => i.value === '3.2')).toBe(false);
 };
@@ -413,14 +414,14 @@ describe('US-16 AC2a, US-11 AC6: this tab\'s erase whose write fails (useErase e
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const remove = Storage.prototype.removeItem;
     const refusing = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-      if (key === BT_TIMELINE_DRAFT_KEY) return; // refused, silently
+      if (key.startsWith(BT_TIMELINE_DRAFT_KEY)) return; // refused, silently
       remove.call(this, key);
     });
     try {
       fireEvent.click(await waitFor(() => deleteButton()));
       await waitFor(() => expect(alerts).toHaveLength(1), { timeout: 3000 });
       await settle(50);
-      expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull(); // still stored: the clear stays owed
+      expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).not.toBeNull(); // still stored: the clear stays owed
       expect(getShownErase()).toBe(getEraseIdentity());
       expect(banners()).toHaveLength(0);
       expect(numberPaths(chat.context!(), 3.2)).toEqual([]);
@@ -429,7 +430,7 @@ describe('US-16 AC2a, US-11 AC6: this tab\'s erase whose write fails (useErase e
       refusing.mockRestore();
     }
     await initRoadmapStore(new MemoryAdapter(cloud)); // the next load
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
   });
 
   it('US-11 AC12: the write lands and both clears fail (the session\'s, then the page\'s): one report, and the done message carries no warning', async () => {
@@ -440,7 +441,7 @@ describe('US-16 AC2a, US-11 AC6: this tab\'s erase whose write fails (useErase e
     vi.mocked(Sentry.captureException).mockClear();
     const remove = Storage.prototype.removeItem;
     const refusing = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-      if (key === BT_TIMELINE_DRAFT_KEY) return; // refused, silently: each clear fails to read back
+      if (key.startsWith(BT_TIMELINE_DRAFT_KEY)) return; // refused, silently: each clear fails to read back
       remove.call(this, key);
     });
     try {
@@ -477,7 +478,7 @@ describe('US-11 AC6: an out-of-date tab cannot delete data; it is told to reload
     expect(forgot).not.toHaveBeenCalled();
     expect(getEraseIdentity()).toBe(before);
     expect(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))).toEqual(device);
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2'); // the draft stays
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2'); // the draft stays
     expect(deleteButton().hasAttribute('disabled')).toBe(false); // back at rest
   });
 });

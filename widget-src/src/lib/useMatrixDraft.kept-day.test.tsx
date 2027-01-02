@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { BloodTestTimeline } from '../components/BloodTestTimeline';
 import { StartingInfoVitals } from '../components/StartingInfoVitals';
 import { BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, noteDevicePage } from './storage';
+import { keptDraft } from '../testing/kept-drafts';
 
 // This page's record is open, on this device: the drafts it keeps are its own (US-11 AC6).
 noteDevicePage();
@@ -22,7 +23,7 @@ const draftCell = (root: HTMLElement, label: string) => [...root.querySelectorAl
 /** The New column's header as a person reads it: its day and month. */
 const header = (root: HTMLElement) => root.querySelector('.bt-cell-draft-date .bt-date-day')?.textContent;
 /** The day the device keeps with the draft: none for an unpicked column, which is today's on every load (AC1). */
-const keptDate = (key: string) => JSON.parse(localStorage.getItem(key)!).value.draft.date;
+const keptDate = (key: string) => JSON.parse(keptDraft(key)!).value.draft.date;
 
 function bloodGrid() {
   const onSaveBatch: Mock = vi.fn().mockResolvedValue(new Map());
@@ -43,6 +44,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
     const hdl = draftCell(view.container, 'HDL cholesterol');
     expect([date.value, header(view.container), hdl.value]).toEqual([day, shown, '1.4']);
     // A day the calendar does not have is dropped, never kept as a picked today.
+    fireEvent.change(hdl, { target: { value: '1.40' } });
     expect(keptDate(BT_TIMELINE_DRAFT_KEY)).toBe(stored);
     fireEvent.keyDown(hdl, { key: 'Enter' });
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
@@ -66,7 +68,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
     const backfills = { '2026-08-15': { hdl: '1.4' } };
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ backfills, meta: {} }));
     const { date } = bloodGrid();
-    expect([date.value, JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).value.backfills]).toEqual([TODAY, backfills]);
+    expect([date.value, JSON.parse(keptDraft(BT_TIMELINE_DRAFT_KEY)!).backfills]).toEqual([TODAY, backfills]);
   });
 
   it('vitals, 29 February of a year that has none: the column is today\'s and the weight typed is kept and saved under today', async () => {
@@ -76,6 +78,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
       unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
     const weight = draftCell(view.container, 'Weight');
     expect([(view.getByLabelText('Choose draft date') as HTMLInputElement).value, header(view.container), weight.value]).toEqual([TODAY, '26 Nov', '80']);
+    fireEvent.change(weight, { target: { value: '80.0' } });
     expect(keptDate(VITALS_DRAFT_KEY)).toBeUndefined();
     fireEvent.keyDown(weight, { key: 'Enter' });
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });

@@ -41,6 +41,7 @@ vi.mock('./UploadModal', () => ({
 
 import { HealthTool } from './HealthTool';
 import { loadUploadWindow } from '../testing/upload-window';
+import { keptDraft } from '../testing/kept-drafts';
 
 useHealthToolLifecycle();
 beforeEach(async () => { hooks.onStart = null; hooks.proposeEdit = null; await loadUploadWindow(); });
@@ -195,7 +196,7 @@ describe('US-62 AC57: the hidden grids draw their saved days once the table firs
         hidePage();
         await settled();
         expect(await rowsOf('waist')).toEqual([]);
-        expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value).toMatchObject({ backfills: { [SAVED_DAY]: { waist: '90' } } });
+        expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value).toMatchObject({ backfills: { [SAVED_DAY]: { waist: '90' } } });
       } finally {
         showPage();
       }

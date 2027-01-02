@@ -23,13 +23,14 @@ import type { MemoryCloud as MemoryCloudType } from '@roadmap/health-core/memory
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, LPA_CHECK_KEPT_KEY, VITALS_DRAFT_KEY } from '../lib/storage';
+import { keptDraft } from '../testing/kept-drafts';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 
 const BACKEND_KEY = 'health_roadmap_backend';
 const MEMORY = 'memory'; // MemoryAdapter's id
-const draftKeys = () => [localStorage.getItem(BT_TIMELINE_DRAFT_KEY), localStorage.getItem(VITALS_DRAFT_KEY)];
+const draftKeys = () => [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY].map((grid) => Object.keys(localStorage).find((key) => key.startsWith(grid)) ?? null);
 const originalKeys = () => Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX)).sort();
 const pdf = (text: string) => new Blob([`%PDF-1.4 ${text}`], { type: 'application/pdf' });
 /** Past the re-read's throttle. */
@@ -78,6 +79,12 @@ async function openPage(cloud: MemoryCloudType | null, cloudUnreachable = false)
       React.act(() => matrix!.type([null, 'ldl'], value));
       React.act(() => root!.unmount());
       root = null;
+    },
+    /** The matrix open on this page while another page's is, until `close`. */
+    openMatrix() {
+      mount();
+      const opened = root!;
+      return { type: (value: string) => React.act(() => matrix!.type([null, 'ldl'], value)), close: () => { React.act(() => opened.unmount()); root = null; } };
     },
     /** What the matrix shows when it mounts on this page: the draft it restored, if any. */
     restoredDraft() {
@@ -143,7 +150,7 @@ describe('US-11 AC1, AC6: a draft typed before an erase is gone, whichever tab t
     const cloud = await chosenCloud();
     const tab = await openPage(cloud);
     tab.typeDraft('2.7');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
 
     expect((await tab.store.deleteAllData()).success).toBe(true);
 
@@ -191,12 +198,63 @@ describe('US-11 AC1, AC6: a draft typed before an erase is gone, whichever tab t
     expect(older).not.toBe(x.store.eraseIdentity);
 
     y.typeDraft('2.7'); // Y shows the erase before the new one
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
     later();
     expect(await y.store.refreshFromRemote()).toBe(true);
 
     expect(draftKeys()).toEqual([null, null]);
     expect((await openPage(cloud)).restoredDraft()).toBeNull();
+  });
+});
+
+describe('US-03 AC5b: two tabs each keep a draft, and an erase or a log-off in either removes both', () => {
+  const held = () => Object.keys(localStorage).filter((key) => key.startsWith(BT_TIMELINE_DRAFT_KEY)).length;
+  async function twoDrafts() {
+    const cloud = await chosenCloud();
+    const a = await openPage(cloud);
+    const b = await openPage(cloud);
+    const grids = [a.openMatrix(), b.openMatrix()];
+    grids[0].type('2.7');
+    grids[1].type('2.9');
+    grids.forEach((grid) => grid.close());
+    expect(held()).toBe(2);
+    return { cloud, a, b };
+  }
+
+  it.each(['a', 'b'] as const)('tab %s erases: no draft is left, and none comes back after the other tab types or reloads', async (eraser) => {
+    const tabs = await twoDrafts();
+    const other = eraser === 'a' ? tabs.b : tabs.a;
+    expect((await tabs[eraser].store.deleteAllData()).success).toBe(true);
+    tabs[eraser].store.showErase(tabs[eraser].store.eraseIdentity); // the page shows the erase
+    expect(held()).toBe(0);
+    expect(other.restoredDraft()).toBeNull();
+
+    other.typeDraft('3.1'); // still shows the record from before the erase
+    expect(tabs[eraser].restoredDraft()).toBeNull();
+    expect((await openPage(tabs.cloud)).restoredDraft()).toBeNull();
+    expect(held()).toBe(0);
+  });
+
+  it.each(['a', 'b'] as const)('log-off after tab %s typed last: no draft is left, and the next person sees none', async (last) => {
+    const tabs = await twoDrafts();
+    tabs[last].typeDraft('3.3');
+    vi.stubGlobal('location', { reload: vi.fn() });
+    vi.stubGlobal('fetch', vi.fn(() => { throw new Error('no network in this test'); }));
+    const { logOff } = await import('../../standalone/connect');
+    await logOff('self-host');
+    expect(held()).toBe(0);
+    tabs.a.typeDraft('3.5'); // a tab that has not reloaded
+    tabs.b.typeDraft('3.5');
+    expect(held()).toBe(0);
+    expect((await openPage(null)).restoredDraft()).toBeNull();
+  });
+
+  it('a page from before this that logs off leaves this page\'s key: the next load does not offer it, and removes it', async () => {
+    const { cloud } = await twoDrafts();
+    localStorage.setItem('health_roadmap_log_off_id', 'a-later-log-off'); // that page clears only the keys it knows
+    const next = await openPage(cloud);
+    expect(next.restoredDraft()).toBeNull();
+    expect(held()).toBe(0);
   });
 });
 
@@ -279,7 +337,7 @@ describe('US-09 AC2d: log-off removes every off-file leftover, those written aft
     tab.keepLpa('row-a');
     const fallback = await openPage(null, true); // a tab of this browser that could not read the cloud
     const ref = await fallback.upload('lipids');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
     expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).not.toBeNull();
     expect(originalKeys()).toEqual([DOC_KEY_PREFIX + ref]);
 
@@ -321,13 +379,13 @@ describe('US-11 AC18: what is written under an erase stays, whichever tab clears
     tab.typeDraft('before');
     const remove = Storage.prototype.removeItem;
     const refusal = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-      if (key !== BT_TIMELINE_DRAFT_KEY) remove.call(this, key);
+      if (!key.startsWith(BT_TIMELINE_DRAFT_KEY)) remove.call(this, key);
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       expect((await tab.store.deleteAllData()).success).toBe(true);
       tab.store.clearOffFileData(); // the page's own clear after the erase
-      expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull(); // both removals refused
+      expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).not.toBeNull(); // both removals refused
       tab.store.showErase(tab.store.eraseIdentity); // the page shows the erase
       expect(tab.restoredDraft()).toBeNull(); // written under the earlier erase: not this page's
       tab.typeDraft('after');
@@ -360,7 +418,7 @@ describe('US-11 AC18, US-09 AC23: a full store meets a stamped write as it met a
     const tab = await openPage(null);
     const write = Storage.prototype.setItem;
     const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-      if (key === BT_TIMELINE_DRAFT_KEY || key === LPA_CHECK_KEPT_KEY || key.startsWith(DOC_KEY_PREFIX)) {
+      if (key.startsWith(BT_TIMELINE_DRAFT_KEY) || key === LPA_CHECK_KEPT_KEY || key.startsWith(DOC_KEY_PREFIX)) {
         throw new DOMException('full', 'QuotaExceededError');
       }
       write.call(this, key, value);
@@ -374,7 +432,7 @@ describe('US-11 AC18, US-09 AC23: a full store meets a stamped write as it met a
     } finally {
       full.mockRestore();
     }
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
     expect(originalKeys()).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isLpaUnit } from '@roadmap/health-core/cell-unit';
 import { localDay } from '@roadmap/health-core/merge';
 import { DAY_NOT_HAPPENED } from '@roadmap/health-core/lab-series';
@@ -6,9 +6,9 @@ import { isCalendarDay } from '@roadmap/health-core/measurement-history';
 import type { ProposedFieldEdit } from '@roadmap/health-core/chat-edits';
 import type { LpaUnit, MetricType, UnitSystem } from '@roadmap/health-core/units';
 import type { CellUnit } from './blood-test-cell';
-import { chosenRecord, DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
+import { chosenRecord, draftKeys, DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import type { SaveTask } from './matrix-save';
-import { draftShownUnder, laterDraft } from './stamped-storage';
+import { draftShownUnder } from './stamped-storage';
 import { getShownErase } from './roadmap-data';
 
 export type Offer = ProposedFieldEdit & { date: string };
@@ -35,9 +35,12 @@ const PAGE = Math.random().toString(36).slice(2);
 // Original chat units and values belong to this page only. JSON omits symbol keys.
 const CHAT = Symbol();
 
+// The cell reads as another key holds it, so this page does not store it. JSON omits symbol keys.
+const KEPT = Symbol();
+
 // Keep the rows shown when typing began until the cell empties or its day changes.
 // Further typing clears the refusal without accepting a different row.
-interface CellMeta { unit?: CellUnit; expected?: Expected; byHand?: string; [CHAT]?: Offer[]; refused?: string }
+interface CellMeta { unit?: CellUnit; expected?: Expected; byHand?: string; at?: number; [CHAT]?: Offer[]; [KEPT]?: true; refused?: string }
 
 export interface MatrixDraft<K extends string> {
   /** Stored only when explicitly picked; omitted means today on every load. */
@@ -77,6 +80,63 @@ function loadDraft<K extends string>(storageKey: string): MatrixDraft<K> | null 
   }
 }
 
+function storeDraft<K extends string>(storageKey: string, value: MatrixDraft<K>): boolean {
+  if (holdsText(value)) return safeSetItem(storageKey, JSON.stringify({ erase: getShownErase(), record: chosenRecord(), value }));
+  safeRemoveItem(storageKey);
+  return true;
+}
+
+interface Cell<K extends string> { id: string; column: string | null; typed: Typed<K>; meta: CellMeta }
+type IdOf<K extends string> = (cell: CellRef<K>) => string;
+type Kept = { key: string; id: string; mark: string };
+
+const typedAt = ({ meta }: { meta: CellMeta }) => Number(meta.at) || 0; // none from a page that kept no time
+const markOf = <K extends string>(cell: Cell<K>) => JSON.stringify([typedAt(cell), cell.typed]);
+
+function cellsIn<K extends string>({ draft, backfills, meta }: MatrixDraft<K>, idOf: IdOf<K>): Cell<K>[] {
+  const cells = new Map<string, Cell<K>>();
+  for (const [column, values] of [[null, draft.values] as const, ...Object.entries(backfills)]) {
+    for (const [key, text] of Object.entries(isObject(values) ? values : {}) as Array<[K, string]>) {
+      if (!text) continue;
+      const id = idOf([column, key]);
+      const cell = cells.get(id) ?? { id, column, typed: {}, meta: isObject(meta[id]) ? meta[id] : {} };
+      Object.assign(cell.typed, { [key]: text });
+      cells.set(id, cell);
+    }
+  }
+  return [...cells.values()];
+}
+
+function draftOf<K extends string>(date: string | undefined, cells: Cell<K>[]): MatrixDraft<K> {
+  const draft: MatrixDraft<K> = { draft: { date, values: {} }, backfills: Object.create(null), meta: {} };
+  for (const { id, column, typed, meta } of cells) {
+    Object.assign(column === null ? draft.draft.values : (draft.backfills[column] ??= {}), typed);
+    draft.meta[id] = meta;
+  }
+  return draft;
+}
+
+// Offer the newest text of each cell. Older text for it goes only when that cell is changed, saved or emptied here.
+// The New column has one day, so text typed under another day stays under its own key for a later visit.
+function openDrafts<K extends string>(grid: string, idOf: IdOf<K>): { state: MatrixDraft<K>; kept: Kept[] } {
+  const found = draftKeys(grid).flatMap((key) => {
+    const draft = loadDraft<K>(key);
+    return draft ? cellsIn(draft, idOf).map(cell => ({ ...cell, key, date: draft.draft.date, day: dayOf(draft) })) : [];
+  }).sort((a, b) => typedAt(b) - typedAt(a));
+  const newest = found.find(c => c.column === null) ?? found[0];
+  const offered = found.filter(c => c.column !== null || c.day === newest.day);
+  return {
+    state: draftOf(newest?.date, offered.filter((c, i) => offered.findIndex(o => o.id === c.id) === i).map(c => ({ ...c, meta: { ...c.meta, [KEPT]: true } }))),
+    kept: offered.map(c => ({ key: c.key, id: c.id, mark: markOf(c) })),
+  };
+}
+
+// Text typed since this page read the key has another mark and stays.
+function release<K extends string>({ key, id, mark }: Kept, idOf: IdOf<K>): void {
+  const draft = loadDraft<K>(key);
+  if (draft) storeDraft(key, draftOf(draft.draft.date, cellsIn(draft, idOf).filter(c => c.id !== id || markOf(c) !== mark)));
+}
+
 function withCell<K extends string>(
   state: MatrixDraft<K>, [column, key]: CellRef<K>, typed: string, id: string, sameCell: (k: K) => boolean,
   meta: (was: CellMeta | undefined) => CellMeta,
@@ -107,20 +167,19 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
 }) {
   const { onScreen, rowsUnder, cellOf = (key: K) => key, legacyUnit } = record;
   const idOf = ([column, key]: CellRef<K>) => `${column ?? 'new'}|${cellOf(key)}`;
-  const [state, setState] = useState<MatrixDraft<K>>(() => {
+  const [opened] = useState(() => {
     // Restore only on the chosen record so another record's draft is never loaded.
-    const kept = pageOnChosenRecord() ? loadDraft<K>(storageKey) : null;
-    if (!kept) return EMPTY;
-    const meta = { ...kept.meta };
-    for (const [column, cells] of [[null, kept.draft.values] as const, ...Object.entries(kept.backfills)]) {
-      for (const [key, typed] of Object.entries(isObject(cells) ? cells : {}) as Array<[K, unknown]>) {
-        const id = idOf([column, key]);
-        const unit = legacyUnit?.(key);
-        if (typed && unit && !meta[id]?.unit) meta[id] = { ...meta[id], unit };
-      }
+    if (!pageOnChosenRecord()) return { state: EMPTY, kept: [] };
+    const { state, kept } = openDrafts(storageKey, idOf);
+    for (const { id, typed, meta } of cellsIn(state, idOf)) {
+      const unit = legacyUnit?.(Object.keys(typed)[0] as K);
+      if (unit && !meta.unit) state.meta[id] = { ...meta, unit, [KEPT]: undefined };
     }
-    return { ...kept, meta };
+    return { state, kept };
   });
+  const kept = useRef<Kept[]>(opened.kept);
+  const ownKey = useRef(`${storageKey}:${Math.random().toString(36).slice(2)}`).current;
+  const [state, setState] = useState<MatrixDraft<K>>(opened.state);
   const date = dayOf(state);
   const { values } = state.draft;
   const metaOf = (cell: CellRef<K>): CellMeta | undefined => state.meta[idOf(cell)];
@@ -132,14 +191,16 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
   const erase = getShownErase();
   const submittedRecord = chosenRecord();
   useEffect(() => {
-    // Clear the draft if this page began log-off. Otherwise, off the chosen record,
-    // leave storage alone because another tab may own the draft.
-    if (ownLogOffHasBegun()) { safeRemoveItem(storageKey); return; }
-    // Do not overwrite a draft saved under a later erase in another tab.
-    const record = chosenRecord();
-    if (!pageOnChosenRecord() || erase !== getShownErase() || laterDraft(safeGetItem(storageKey), erase, record)) return;
-    if (holdsText(state)) safeSetItem(storageKey, JSON.stringify({ erase, record, value: state }));
-    else safeRemoveItem(storageKey);
+    // Clear every page's draft if this page began log-off. Otherwise, off the chosen record, leave storage alone.
+    if (ownLogOffHasBegun()) { draftKeys(storageKey).forEach(safeRemoveItem); return; }
+    if (!pageOnChosenRecord() || erase !== getShownErase()) return;
+    const stored = storeDraft(ownKey, draftOf(state.draft.date, cellsIn(state, idOf).filter(c => !c.meta[KEPT])));
+    kept.current = kept.current.filter((k) => {
+      const meta = state.meta[k.id];
+      if (meta && (meta[KEPT] || !stored)) return true;
+      release(k, idOf);
+      return false;
+    });
   }, [storageKey, state]);
 
   // Drop in-memory draft on erase so the next keystroke or blur cannot write old values into the new record.
@@ -184,7 +245,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
         if (!blocked) {
           if (column === null) next = { ...next, draft: { ...next.draft, date: day } };
           next = set(next, [column, key], typed, was => ({
-            unit, expected: was?.expected ?? rowsUnder(day, key),
+            unit, expected: was?.expected ?? rowsUnder(day, key), at: Date.now(),
             [CHAT]: source ? [...(was?.[CHAT] ?? []).filter(f => f.field !== source.edit.field), source.edit] : [],
           }));
         }
@@ -200,7 +261,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     // Includes invalid, restored and displaced text.
     holdsText: holdsText(state),
     type: (cell: CellRef<K>, typed: string, unit?: CellUnit) => setState((s) => set(s, cell, typed, (was) => ({
-      unit, expected: was?.expected ?? rowsUnder(cell[0] ?? dayOf(s), cell[1]), byHand: PAGE,
+      unit, expected: was?.expected ?? rowsUnder(cell[0] ?? dayOf(s), cell[1]), byHand: PAGE, at: Date.now(),
     }))),
     // iOS Reset sends an empty string. Keep the current day.
     setDate: (day: string) => {
@@ -208,7 +269,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
       setState((s) => {
         const meta = { ...s.meta };
         if (day !== dayOf(s)) {
-          for (const key of Object.keys(s.draft.values) as K[]) meta[idOf([null, key])] = { ...meta[idOf([null, key])], [CHAT]: undefined, expected: rowsUnder(day, key) };
+          for (const key of Object.keys(s.draft.values) as K[]) meta[idOf([null, key])] = { ...meta[idOf([null, key])], [CHAT]: undefined, [KEPT]: undefined, at: Date.now(), expected: rowsUnder(day, key) };
         }
         return { ...s, draft: { ...s.draft, date: day }, meta };
       });
@@ -227,7 +288,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
       const meta = { ...s.meta };
       for (const column of [null, ...Object.keys(s.backfills)]) {
         const id = idOf([column, key]);
-        if (meta[id]?.unit === from && meta[id]?.byHand === PAGE) meta[id] = { ...meta[id], unit: to };
+        if (meta[id]?.unit === from && meta[id]?.byHand === PAGE) meta[id] = { ...meta[id], unit: to, [KEPT]: undefined };
       }
       return { ...s, meta };
     }),
@@ -242,7 +303,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
       for (const [column, keys, refused] of answers) {
         const id = idOf([column, keys[0]]);
         if (column === null && keys.some(k => s.draft.values[k] !== values[k])) continue;
-        if (refused) next = { ...next, meta: { ...next.meta, [id]: { ...next.meta[id], refused } } };
+        if (refused) next = { ...next, meta: { ...next.meta, [id]: { ...next.meta[id], refused, [KEPT]: undefined } } };
         else for (const key of keys) next = set(next, [column, key], '', was => was ?? {});
       }
       return holdsAny(next.draft.values) ? next : { ...next, draft: { values: next.draft.values } };

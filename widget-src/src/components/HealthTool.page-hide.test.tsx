@@ -56,6 +56,7 @@ vi.mock('../hooks/useListSaves', async importOriginal => {
 
 import { HealthTool } from './HealthTool';
 import { loadUploadWindow } from '../testing/upload-window';
+import { keptDraft } from '../testing/kept-drafts';
 
 type Hide = 'hidden' | 'pagehide';
 /** Every order the browser sends them in. */
@@ -210,7 +211,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
     const seen = hide(sequence, () => [...measured('systolic_bp'), ...measured('diastolic_bp')].length);
     expect(seen).toEqual(sequence.map(() => 0));
     expect(writes.mock.calls.length).toBe(before);
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value).toMatchObject({ draft: { values: { sys: '120', dia: '80' } } });
+    expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value).toMatchObject({ draft: { values: { sys: '120', dia: '80' } } });
   });
 
   it(`US-03 AC5: a hide while an upload's start is still saving the drafts loses nothing and writes the value once`, async () => {

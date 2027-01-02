@@ -16,6 +16,7 @@ import {
   MIRROR_KEY, DRAFTS_CLEARED_EVENT, noteCloudPage,
 } from '../src/lib/storage';
 import { BACKEND_KEY, type Backend } from './connect';
+import { keptDraft } from '../src/testing/kept-drafts';
 let logOff: typeof import('./connect').logOff;
 let resolveRemembered: typeof import('./connect').resolveRemembered;
 
@@ -117,8 +118,8 @@ describe('shared-device cloud log-off clears off-file health data', () => {
     window.addEventListener(DRAFTS_CLEARED_EVENT, cleared);
     // Assert at the navigation boundary, not only after logOff resolves.
     vi.mocked(location.reload).mockImplementation(() => {
-      expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
-      expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+      expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+      expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
     });
     try { await logOff(backend); }
     finally { window.removeEventListener(DRAFTS_CLEARED_EVENT, cleared); }
@@ -155,8 +156,8 @@ describe('shared-device cloud log-off clears off-file health data', () => {
     // These assertions expose the retained-value path, not just key deletion.
     expect(input(current.container, 'LDL cholesterol').value).toBe('');
     expect(input(current.container, 'Weight').value).toBe('');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
     expect(save).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -166,8 +167,8 @@ describe('shared-device cloud log-off clears off-file health data', () => {
     cloud.disconnect.mockRejectedValueOnce(new Error('Synthetic disconnect refusal'));
     vi.spyOn(console, 'warn').mockImplementation(noop);
     await logOff('dropbox');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
     expect(location.reload).toHaveBeenCalledTimes(1);
     expect(cloud.delete).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();

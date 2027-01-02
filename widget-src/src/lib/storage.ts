@@ -223,12 +223,20 @@ export { LPA_CHECK_KEPT_KEY } from './browser-keys';
 // Followed by the provider. Holds the UTC day of the last cloud id count; log-off removes it.
 export { IDENTITY_DAY_KEY } from './browser-keys';
 
+// Each page writes a grid's draft under a key of its own. A page from before that writes the grid's plain key.
+export function draftKeys(grid: string): string[] {
+  try { return Object.keys(localStorage).filter((key) => key === grid || key.startsWith(`${grid}:`)); } catch { return []; }
+}
+
 // A failed read or listing fails the clear.
 function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean {
   const run = (key: string, kind: EntryKind) => { try { return visit(key, kind); } catch { return false; } };
   let clean = [run(BT_TIMELINE_DRAFT_KEY, 'draft'), run(VITALS_DRAFT_KEY, 'draft'), run(LPA_CHECK_KEPT_KEY, 'answers')].every(Boolean);
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith(DOC_KEY_PREFIX) && !run(key, 'document')) clean = false;
+    for (const key of Object.keys(localStorage)) {
+      const kind = key.startsWith(DOC_KEY_PREFIX) ? 'document' : [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY].some((grid) => key.startsWith(`${grid}:`)) ? 'draft' : null;
+      if (kind && !run(key, kind)) clean = false;
+    }
   } catch { return false; }
   return clean;
 }

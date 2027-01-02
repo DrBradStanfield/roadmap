@@ -45,6 +45,7 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
 import { HealthTool } from './HealthTool';
+import { keptDraft } from '../testing/kept-drafts';
 
 /** The chat's one request, held until the test answers it with a streamed `done` line. */
 const net = { sent: 0, answer: null as null | ((proposedEdits: unknown[]) => void) };
@@ -151,7 +152,7 @@ describe('US-67 AC2: an unreadable entry refuses its part, on screen only for th
     await ask(view);
     await replyLands([statin, badLdl, ldl]);
     expect(await cloudMedications(cloud)).toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     const review = refusal('review')!;
     expect(review.textContent).toContain(CHAT_VALUES_UNREADABLE);
     expect(review.textContent).not.toContain('Medication updated');
@@ -169,7 +170,7 @@ describe('US-67 AC2: an unreadable entry refuses its part, on screen only for th
     expect(bodyText()).not.toContain(CHAT_MEDS_UNREADABLE);
     expect(document.body.querySelector('.chat-edit-refusal')).toBeNull();
     expect(await cloudMedications(cloud)).not.toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     expect(reportedKinds()).toEqual([{ level: 'warning', tags: { feature: 'chat-edits', invalid: 'medication' } }]);
   });
 
@@ -188,7 +189,7 @@ describe('US-67 AC2: an unreadable entry refuses its part, on screen only for th
     await newChat();
     await replyLands([statin, badLdl, ldl]);
     expect(await cloudMedications(cloud)).not.toContain('atorvastatin');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').not.toContain('3.2');
     expect(document.body.querySelector('.chat-edit-refusal')).toBeNull();
     expect(bodyText()).not.toContain('Medication updated from chat.');
     expect(Array.from(document.body.querySelectorAll('.chat-banners button')).some((b) => b.textContent === 'Undo')).toBe(false);

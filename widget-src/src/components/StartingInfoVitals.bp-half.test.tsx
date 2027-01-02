@@ -14,6 +14,7 @@ import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from '../lib/matrix-save';
 import { noteDevicePage, VITALS_DRAFT_KEY } from '../lib/storage';
 import { StartingInfoVitals } from './StartingInfoVitals';
+import { keptDraft } from '../testing/kept-drafts';
 
 noteDevicePage();
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -51,7 +52,7 @@ describe('US-02 AC17: half a blood pressure in the vitals table', () => {
     expect(onSave).not.toHaveBeenCalled();
     // The typed half stays, on screen and in the draft kept on the device.
     expect(sys.value).toBe('128');
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ sys: '128' });
+    expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ sys: '128' });
   });
 
   it('leaving the table with only the bottom number typed shows the sentence and saves nothing', async () => {
