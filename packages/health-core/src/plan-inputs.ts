@@ -9,7 +9,7 @@ import { latestActivePerMetric } from './measurement-history';
 import { cmpStr, dayOf, localDay } from './merge';
 import type { FileLabValue, RoadmapFile } from './roadmap-file';
 import type { CreatinineDay, HealthInputs, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
-import { HIGH_POTASSIUM, unitSystemOf, type UnitSystem } from './units';
+import { HIGH_POTASSIUM, rangeFault, UNIT_DEFS, unitSystemOf, type UnitSystem } from './units';
 import { PRESSURE_ORDER, sanitizeInputs, type validateHealthInputs } from './validation';
 
 
@@ -64,7 +64,7 @@ const LAB_FACTS: Record<keyof LabFacts, LabFactRule> = {
   potassium: {
     named: (row) => isBloodPotassium(row.metricName),
     usable: hasPotassiumUnit,
-    join: (inputs, fact) => ({ ...inputs, ...highPotassiumFrom(fact) }),
+    join: ({ highPotassium: _was, ...inputs }, fact) => ({ ...inputs, ...highPotassiumFrom(fact) }),
   },
   egfr: {
     named: (row) => labSlotKey(row.metricName) === 'egfr',
@@ -150,10 +150,12 @@ export function withLabEgfr<T extends Partial<HealthInputs>>(
   const usable = sanitizeInputs({ creatinine: inputs.creatinine, birthYear: inputs.birthYear, birthMonth: inputs.birthMonth, sex: inputs.sex });
   // A typed, unsaved creatinine has no date (null). Use today for the age calculation.
   const day = creatinineDay ?? today;
-  const newer = !!lab && (usable.creatinine !== undefined || !!kept.creatinine) && day > lab.labEgfrDate;
+  // Dr Brad, 2027-01-02: too high to be real still means a newer test. Below the range does not count yet.
+  const tooHigh = inputs.creatinine !== undefined && rangeFault(UNIT_DEFS.creatinine.validationRange.si, inputs.creatinine) === 'above';
+  const newer = !!lab && (usable.creatinine !== undefined || tooHigh || !!kept.creatinine) && day > lab.labEgfrDate;
   // Never calculate eGFR from a creatinine printed as a limit or taken by a known minor.
   const adult = usable.birthYear !== undefined && !isKnownMinorOnDay(usable.birthYear, usable.birthMonth, day);
-  const ours = !lab || (newer && !kept.creatinine && adult && usable.sex !== undefined);
+  const ours = !lab || (newer && !tooHigh && !kept.creatinine && adult && usable.sex !== undefined);
   // A lab limit that does not decide leaves no eGFR. Never calculate one from an older creatinine.
   const { labEgfrLimit, ...value } = lab ?? {};
   const out = ours ? { ...rest, ...others } : {

@@ -63,6 +63,13 @@ describe('US-07 AC39a: a saved record and a draft join the facts in one step', (
     expect(projectFormInputs({ heightCm: 1 }, saved.currentRows, labFactsOf(file.labValues), NOW).planInputs).toMatchObject(both);
   });
 
+  it('joined twice, high and then normal, the potassium mark goes', () => {
+    const join = (value: number, inputs: Partial<HealthInputs>) => withLabFacts(inputs, null, labFactsOf([potassium(value, '2026-08-03')]), NOW);
+    const high = join(5.87, { heightCm: 165 });
+    expect(high).toHaveProperty('highPotassium', true);
+    expect(join(4.9, high)).toEqual({ heightCm: 165 });
+  });
+
   it('a draft that skips the step does not compile', () => {
     type Draft<Inputs> = Omit<PlanInputs, 'inputs'> & { inputs: Inputs };
     const typed = { ...derivePlanInputs(file, rawDose, NOW).inputs, creatinine: 80 };
