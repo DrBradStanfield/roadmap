@@ -69,6 +69,17 @@ it('keeps previous units and only plots three or more points', () => {
   expect(report(single).tables[0].columns).toEqual(['Measurements', 'Latest', 'Date']);
 });
 
+it.each<['systolic_bp' | 'diastolic_bp' | null, number[] | null]>([[null, [118, 125, 120]], ['systolic_bp', null], ['diastolic_bp', null]])(
+  'draws no blood pressure trend when a limit (%s) leaves two exact days (US-62 AC45)', (limit, trend) => {
+    const file = empty();
+    file.measurements = [['2026-12-01', 118, 76], ['2026-12-05', 125, 78], ['2026-12-10', 120, 80]].flatMap(([day, systolic, diastolic], n) =>
+      ([['systolic_bp', systolic], ['diastolic_bp', diastolic]] as [string, number][]).map(([metricType, value]) => ({
+        ...createMeasurement({ id: `${metricType}-${n}`, metricType, value, recordedAt: String(day), createdAt: now }),
+        ...(n === 1 && metricType === limit && { comparator: '<' as const }),
+      })));
+    expect(report(file).rows.find(r => r.label === 'Blood pressure')).toMatchObject({ value: '120/80 mmHg', trend });
+  });
+
 it('keeps taking, provider status and active supplements only', () => {
   const file = full();
   const { model } = report(file);
