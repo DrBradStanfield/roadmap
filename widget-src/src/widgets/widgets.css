@@ -47,17 +47,20 @@
    block's inline script), with its results. Measured in WebKit on the live theme with this bundle
    swapped in, 2026-11-18: empty 199.2, 210.8, 230.4 px and with results 400.8, 429.2, 499.2 px at
    1280, 390 and 320 (no next-step link; a link adds its own height). Re-measure if the card changes.
-   2027-01-02: where BMI stands above the target the results are 40 px taller, 50 at 320 (WebKit, the store's own theme CSS). */
+   2027-01-02: where BMI stands above the target the results are 40 px taller, 50 at 320 (WebKit, the store's own theme CSS);
+   only a saved weight shows a BMI, so only hr-widget--weight keeps that room. */
 .hr-widget-block .hr-widget { min-height: 200px; }
 .hr-widget-block .hr-widget.hr-widget--saved { min-height: 401px; }
-@media (max-width: 590px) { .hr-widget-block .hr-widget.hr-widget--saved { min-height: 441px; } }
+@media (max-width: 590px) { .hr-widget-block .hr-widget.hr-widget--saved.hr-widget--weight { min-height: 441px; } }
 @media (max-width: 420px) {
   .hr-widget-block .hr-widget { min-height: 211px; }
-  .hr-widget-block .hr-widget.hr-widget--saved { min-height: 470px; }
+  .hr-widget-block .hr-widget.hr-widget--saved { min-height: 430px; }
+  .hr-widget-block .hr-widget.hr-widget--saved.hr-widget--weight { min-height: 470px; }
 }
 @media (max-width: 340px) {
   .hr-widget-block .hr-widget { min-height: 231px; }
-  .hr-widget-block .hr-widget.hr-widget--saved { min-height: 550px; }
+  .hr-widget-block .hr-widget.hr-widget--saved { min-height: 500px; }
+  .hr-widget-block .hr-widget.hr-widget--saved.hr-widget--weight { min-height: 550px; }
 }
 .hr-widget-form { display: flex; flex-direction: column; gap: 14px; }
 

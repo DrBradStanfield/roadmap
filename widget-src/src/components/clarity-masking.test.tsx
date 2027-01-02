@@ -74,11 +74,11 @@ describe('Clarity masking — health values never reach a session recording', ()
     const schema = JSON.parse(liquid.split('{% schema %}')[1].split('{% endschema %}')[0]);
     expect([schema.javascript, schema.stylesheet]).toEqual(['health-widgets.js', 'health-widgets.css']);
     expect(liquid).not.toMatch(/<script\s+src|asset_url|stylesheet_tag/);
-    // B3 (Brad 2026-11-18): one inline script, read-only, sending nothing, which sets one constant class.
+    // B3 (Brad 2026-11-18): one inline script, read-only, sending nothing, which sets two constant classes.
     const inline = [...liquid.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     expect(inline).toHaveLength(1);
     expect(inline[0]).not.toMatch(/fetch|XMLHttpRequest|sendBeacon|setItem|removeItem|innerHTML|cookie|\.src\b|import\(/);
-    expect([...inline[0].matchAll(/classList\.add\('([^']+)'\)/g)].map((m) => m[1])).toEqual(['hr-widget--saved']);
+    expect([...inline[0].matchAll(/classList\.add\('([^']+)'\)/g)].map((m) => m[1])).toEqual(['hr-widget--saved', 'hr-widget--weight']);
     // Brad 2026-11-18: an optional heading (escaped) and text beside the calculator (Shopify's richtext), outside the masked root.
     expect(schema.settings.map((s: { id: string; type: string }) => `${s.id}:${s.type}`)).toEqual(['heading:text', 'aside:richtext', 'next_url:url', 'next_label:text']);
     expect(liquid).toContain('{{ block.settings.heading | escape }}');
@@ -101,7 +101,14 @@ describe('Clarity masking — health values never reach a session recording', ()
     };
     const m = (metricType: string, status = 'active') => ({ metricType, status, value: 1 });
     expect(run({ profile: { heightCm: 178 }, measurements: [m('waist')] })).toEqual(['hr-widget--saved']);
-    expect(run({ profile: { heightCm: 178 }, measurements: [m('weight')] })).toEqual(['hr-widget--saved']);
+    // The second class says only that a weight is saved, whatever its value.
+    const both = ['hr-widget--saved', 'hr-widget--weight'];
+    expect(run({ profile: { heightCm: 178 }, measurements: [m('weight')] })).toEqual(both);
+    expect(run({ profile: { heightCm: 178 }, measurements: [m('waist'), m('weight')] })).toEqual(both);
+    expect(run({ profile: { heightCm: 178 }, measurements: [{ ...m('weight'), value: 300 }, m('waist')] })).toEqual(both);
+    expect(run({ profile: { heightCm: 178 }, measurements: [m('waist'), m('weight', 'entered-in-error')] })).toEqual(['hr-widget--saved']);
+    expect(run({ profile: {}, measurements: [m('waist'), m('weight')] })).toEqual([]);
+    expect(run({ profile: { heightCm: 178 } })).toEqual([]);
     expect(run({ profile: { heightCm: 178 }, measurements: [m('waist', 'entered-in-error'), m('ldl')] })).toEqual([]);
     expect(run({ profile: {}, measurements: [m('waist')] })).toEqual([]);
     expect(run(undefined)).toEqual([]);
