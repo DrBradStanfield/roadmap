@@ -181,7 +181,9 @@ generates.
 - `EngineContract.kt`: the bridge id, the contract hash, the doors the engine must have, the
   natives the host supplies, the events and values the engine publishes, and a
   kotlinx.serialization type for each edit, failure and conversion.
-- `EngineScreen.kt`, `EngineAnswers.kt` and `EngineOptionalAnswers.kt` hold the remaining answer types.
+- `EngineScreen.kt`, `EngineDocuments.kt`, `EngineAnswers.kt`, `EngineMoveTest.kt`,
+  `EngineAppleHealthDays.kt`, `EngineLibraryReading.kt`, `EngineOptionalAnswers.kt`,
+  `EngineSupplements.kt`, `EngineInbox.kt` and `EngineUpload.kt` hold the remaining answer types.
 - `EngineDoors.kt`: every door by name, with its kind (sync, promise, settle), whether it is
   optional, whether it answers the failure envelope, its arguments and its typed answer.
 
