@@ -4,7 +4,7 @@ import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
   AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
-  intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
+  intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
 import type { MetricType } from './units';
@@ -189,14 +189,15 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   const byResult = SCREENING_RULES.find((r) => r.result?.key === key);
   if (byChoice?.result && byChoice.dateKey) {
     const closes = byChoice.id === 'dexa' ? value !== onlyMethod(byChoice) : value === byChoice.notStarted || value === '';
-    clear(...(closes ? [byChoice.dateKey, ...chainKeys(byChoice)] : intervalClosedBy(key, value, readScreening(scr, key))));
+    if (closes) clear(byChoice.dateKey, ...chainKeys(byChoice));
   } else if (key === 'lung_smoking_history') {
     if (value === 'never_smoked' || value === '') clear('lung_pack_years', LUNG.choice.key, LUNG.dateKey!, ...chainKeys(LUNG));
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
     const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key)!, dateKey = `${r.id}_followup_date`;
-    clear(...(!followupStarted(value) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    if (!followupStarted(value)) clear(dateKey);
+    if (r.followupInterval && (value !== 'completed' || readScreening(scr, key) !== 'completed')) clear(r.followupInterval.key);
     // A new follow-up never takes over an earlier one's month, which `screeningsToInputs` hides. The page needs this write; in the file the status has blanked it.
     if (asksEachResult(r) && followupStarted(value) && !followupStarted(readScreening(scr, key))) writes.push([dateKey, '']);
   }

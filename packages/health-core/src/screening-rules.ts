@@ -374,13 +374,6 @@ export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key:
   return [{ key: q.key, label: q.label, options: [{ value: '', label: q.notGiven }, ...years] }];
 }
 
-// `before` is the stored answer. The result and "Not yet started" close the interval with the chain.
-export function intervalClosedBy(key: string, value: string, before = ''): string[] {
-  const r = SCREENING_RULES.find((x) => x.choice.key === key || `${x.id}_followup_status` === key);
-  if (!r?.followupInterval) return [];
-  return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
-}
-
 /** A follow-up of this result is booked or done. */
 export const followupStarted = (status: unknown): boolean => status === 'scheduled' || status === 'completed';
 
