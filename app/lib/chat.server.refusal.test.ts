@@ -39,7 +39,7 @@ describe('US-15 AC13: the answer body comes from the model pin', () => {
     const fetchMock = respond('end_turn', [{ type: 'text', text: 'An answer.' }]);
     await getChatCompletion([], [{ role: 'user', content: 'hi' }], true, undefined, { purpose: 'CHAT' });
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.model).toBe('claude-sonnet-5-5');
+    expect(body.model).toBe('claude-sonnet-5-6');
     expect(body.max_tokens).toBe(4096);
     expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
     expect(body.output_config).toEqual({ effort: 'medium' });
@@ -49,8 +49,8 @@ describe('US-15 AC13: the answer body comes from the model pin', () => {
   it('US-15 AC78: with no model given, the body and the result name CHAT_MODEL', async () => {
     const fetchMock = respond('end_turn', [{ type: 'text', text: 'An answer.' }]);
     const result = await getChatCompletion([], [{ role: 'user', content: 'hi' }], false, undefined, { purpose: 'CHAT' });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('claude-sonnet-5-5');
-    expect(result.model).toBe('claude-sonnet-5-5');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('claude-sonnet-5-6');
+    expect(result.model).toBe('claude-sonnet-5-6');
   });
 
   it('US-15 AC78: opts.model sends that model with the same effort and cap, and the result names it', async () => {
