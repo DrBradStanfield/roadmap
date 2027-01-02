@@ -107,10 +107,15 @@
 .hr-widget-v { font-family: var(--font-heading-family, inherit); font-size: 40px; font-weight: 700; line-height: 1.1; color: var(--hrw-ink); }
 .hr-widget-s { font-size: 20px; font-weight: 700; }
 .hr-widget-s .hr-widget-status { font-size: 20px; }
-.hr-widget-bmi-cat { white-space: nowrap; } /* "– Overweight" moves down whole on a narrow phone */
+/* "– Overweight range" moves down whole, and wraps only when wider than the card. */
+.hr-widget-bmi-cat { display: inline-block; width: max-content; max-width: 100%; }
+.hr-widget-bmi-cat .hr-widget-status { display: inline; }
 .hr-widget-status { display: inline-block; font-size: 15px; font-weight: 700; color: var(--hrw-ink); }
-.hr-widget-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.hr-widget-grid > div { min-width: 0; overflow-wrap: anywhere; }
+/* Two equal cells side by side; they stack when a range word is wider than half. */
+.hr-widget-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.hr-widget-grid > div { flex: 1 1 auto; width: min-content; min-width: calc(50% - 6px); overflow-wrap: anywhere; }
+/* A theme section can size the block to its content; cells that may stack would make the card narrower. */
+.hr-widget-block:has(.hr-widget-grid) { width: 100%; }
 .hr-widget-next {
   display: block; text-align: center; padding: 13px 16px; border: 1.5px solid var(--hrw-green); border-radius: 10px;
   color: var(--hrw-green); font-weight: 700; text-decoration: none; overflow-wrap: anywhere;

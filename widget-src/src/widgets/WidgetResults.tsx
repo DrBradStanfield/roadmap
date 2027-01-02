@@ -132,9 +132,9 @@ export function ResultsView({ results }: { results: Results | null }) {
                 <div className="hr-widget-k">Body mass index (BMI)</div>
                 {/* Keep blank categories and pad missing dashes so Clarity cannot tell whether a grade is present. */}
                 <div className="hr-widget-s">
-                  {fixed(statTileText(results.bmi), WIDTH.bmi)}
+                  {fixed(statTileText(results.bmi), WIDTH.bmi)}{' '}
                   <span className="hr-widget-bmi-cat">
-                    <span aria-hidden="true">{results.bmi.status?.label ? ' – ' : ` ${PAD} `}</span>
+                    <span aria-hidden="true">{results.bmi.status?.label ? '– ' : `${PAD} `}</span>
                     <span className="hr-widget-status">{fixed(results.bmi.status?.label, WIDTH.category)}</span>
                   </span>
                 </div>
