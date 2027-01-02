@@ -40,3 +40,16 @@ The shared random histories exercise manual edits, corrections and erases.
 They also put one ordinary or crisis-range imported blood pressure pair
 opposite typed values on the same day. Neither imported half is corrected.
 They check the projection against TypeScript, not a formal translation.
+
+## Erase steps
+
+Run `lean -DwarningAsError=true proofs/Erase.lean`. With `LEAN_BIN` set,
+`erase-model.test.ts` compares every state, hidden flag, first-load save
+gate and ordered effect in 20,000 seeded histories.
+
+The proofs cover epoch order and ties, hiding through retries and Delete,
+the first load, refusal recovery, failed Delete and counting each remote
+identity at most once on commit. Identities pair an integer epoch with an
+opaque stamp. Supply the epoch from `epochOf` and preserve identity equality.
+The model starts at dispatch. It leaves out parsing, store and network I/O,
+the caller's stale-read checks, React timing and actual write acceptance.
