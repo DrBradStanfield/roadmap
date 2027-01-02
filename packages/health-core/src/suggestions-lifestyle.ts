@@ -1,6 +1,6 @@
 import type { Suggestion } from './types';
 import { isBpAboveGoal } from './bp-tier';
-import { TRIGLYCERIDES_THRESHOLDS } from './units';
+import { HBA1C_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS } from './units';
 import { isBmiElevated, type SuggestionContext } from './suggestions-context';
 import { HIGH_POTASSIUM_TEXT, LIPID_DIET_ADVICE, LOW_SALT_TEXT, REDUCE_ALCOHOL_ID, exerciseCard, fiberCard, measurementPrompts, proteinTargetCards, sleepCard } from './suggestions-lifestyle-always';
 
@@ -16,13 +16,14 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
   suggestions.push(...proteinTargetCards(ctx));
 
   if (isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age)) {
+    const showSubstitute = potassiumSafe && (inputs.hba1c === undefined || inputs.hba1c < HBA1C_THRESHOLDS.diabetes);
     suggestions.push({
       id: 'low-salt',
       category: 'nutrition',
       priority: 'info',
       title: 'Reduce sodium intake',
       description: LOW_SALT_TEXT
-        + (potassiumSafe ? ' A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees.' : ''),
+        + (showSubstitute ? ' A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees.' : ''),
     });
   }
 
