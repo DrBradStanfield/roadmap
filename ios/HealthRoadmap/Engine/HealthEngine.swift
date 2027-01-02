@@ -119,7 +119,7 @@ actor HealthEngine {
     // screen, plan and history take per-test units as JSON. Use "{}" for none.
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
         // Only an engine that also sends the labels lays out a page for this app.
-        let laysOut: Bool? = exports.objectForKeyedSubscript("phoneWordsJson")?.isUndefined == false ? true : nil
+        let laysOut: Bool? = optionalCall("phoneWordsJson") ? true : nil
         let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units,
                                      isUS: storefront == AppStoreCountry.us, market: storefront, includeLayout: laysOut, hasSettings: laysOut)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,

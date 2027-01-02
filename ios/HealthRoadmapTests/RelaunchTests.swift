@@ -807,9 +807,9 @@ final class RelaunchTests: XCTestCase, CloudFixtures {
         let launch = await launch(old)
         await launch.refresh(old, within: .seconds(3))
         try await Task.sleep(for: .milliseconds(3200))
+        old.open.touched()
         hold.open()
         await until("staged") { !updater.running && engines.stagedVersions() == [version] }
-        old.open.touched()
         try await Task.sleep(for: .milliseconds(2200))
         XCTAssertFalse(launch.state.relaunching)
         XCTAssertEqual(launch.changes, 0)
