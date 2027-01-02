@@ -210,7 +210,8 @@ describe('US-12 AC41: a stool list with a row that does not fit is read row by r
       const unmarked = read({ ...row, day: 5, previous: false });
       const text = ['name', 'result', 'unit', 'flag'].every((key) => typeof row[key] === 'string') && (typeof row.range === 'string' || row.result === 'Negative');
       const hidden = row.previous === true || (!!row.previous && unmarked === 'normal');
-      if ((unmarked === 'normal' && !text) || [read(row, NEGATIVE), read(NEGATIVE, row)].some((r) => (r === 'normal') !== hidden)
+      const copy = Object.entries(NEGATIVE).every(([key, cell]) => (row[key] ?? '') === cell); // one result read twice (AC35)
+      if ((unmarked === 'normal' && !text) || [read(row, NEGATIVE), read(NEGATIVE, row)].some((r) => (r === 'normal') !== (hidden || copy))
         || (row.previous && [read(row, FIT), read(FIT, row)].some((r) => r !== 'abnormal'))) wrong.push(row);
     }
     expect(wrong).toEqual([]);

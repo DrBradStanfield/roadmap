@@ -21,6 +21,7 @@ import { BackfillCell, SAME_SLOT, cellName } from './MatrixInputCells';
 export { SAME_SLOT } from './MatrixInputCells';
 import { CommitTickButton } from './CommitTickButton';
 import { DraftDateCell } from './DraftDateCell';
+import { checkCellUnit, type UnitNotice } from './UnitCheck';
 import { LpaChecks } from './LpaChecks';
 import { LpaUnitControl } from './LpaUnitControl';
 import type { MoveHeaders } from './MoveTestPanel';
@@ -175,11 +176,13 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
       parsed.set(`${column ?? 'draft'}.${metric}`, cell);
       const date = column ?? draft.date;
       if (column === null && !savable[metric]) return [];
-      return [{ column, date, metric, unit: cell.unit, si: date === draft.date && clashes(metric) ? null : cell.si }];
+      const si = date === draft.date && clashes(metric) ? null : cell.si;
+      const check = si !== null && cell.number !== undefined ? checkCellUnit(metric, cell.number, cell.unit) : null;
+      return [{ column, date, metric, unit: cell.unit, si, check }];
     });
   const cells = [...Object.entries(backfills).flatMap(([date, typed]) => cellsOf(date, typed)), ...cellsOf(null, draft.values)];
-  const ready = cells.filter(c => c.si !== null);
-  const line = matrixSaveLine(isSaving, ready.length > 0, ready.length < cells.length,
+  const ready = cells.filter(c => c.si !== null && !c.check);
+  const line = matrixSaveLine(isSaving, ready.length > 0, cells.some(c => c.si === null),
     cells.some(c => refusal([c.column, c.metric])));
 
   const prefillCell: BloodTestPrefillFn = (metric, value, fromUnit, date, source, check) => {
@@ -200,21 +203,35 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   usePrefillRef(prefillCell, prefillRef);
 
   const claim = useRef(false); // Guards against double-save before isSaving updates.
-  const handleSave = () => withClaim(claim, async () => {
-    if (ready.length === 0 || isSaving || hasApiResponse === false) return;
-    const refusedSlots = await onSaveBatch(ready.map(c => ({
+  const save = (batch: typeof cells) => withClaim(claim, async () => {
+    if (batch.length === 0 || isSaving || hasApiResponse === false) return;
+    const refusedSlots = await onSaveBatch(batch.map(c => ({
       date: c.date, values: { [c.metric]: c.si! }, expected: expected([c.column, c.metric]), unit: c.unit,
     })));
-    settle(ready.map(c => {
+    settle(batch.map(c => {
       const status = refusedSlots.get(slotOf(c.date, c.metric));
       return [c.column, [c.metric], status && saveErrorText(status)];
     }));
     if (refusedSlots.size === 0) setActiveCell(null);
   });
 
+  const handleSave = () => save(ready);
   usePrefillRef(handleSave, flushRef);
 
+  const checks = useRef<HTMLDivElement>(null);
   const gridId = useId();
+  const notices = new Map<string, UnitNotice>();
+  for (const cell of cells) {
+    if (!cell.check) continue;
+    const key = `${cell.column ?? 'draft'}.${cell.metric}`;
+    const edit = () => document.getElementById(gridId + key)?.focus();
+    notices.set(key, {
+      target: checks, check: cell.check, say, edit,
+      name: cellName(METRIC_LABELS[cell.metric] ?? cell.metric, cell.date, cell.column === null),
+      disabled: isSaving || hasApiResponse === false,
+      save: () => { edit(); void save([cell]); },
+    });
+  }
   const rootRef = useRef<HTMLDivElement>(null);
   // Hiding the page must never commit a matrix draft.
   useSaveOnLeave(rootRef, handleSave);
@@ -280,7 +297,8 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     const cell = parsed.get(cellId);
                     return (
                       <BackfillCell draft
-                        key={cellId}
+                        key={cellId} id={gridId + cellId}
+                        unitNotice={notices.get(cellId)}
                         metric={row.metric}
                         name={cellName(row.label, c.date, true)}
                         display={display}
@@ -301,7 +319,8 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     const cell = parsed.get(cellId);
                     return (
                       <BackfillCell
-                        key={cellId}
+                        key={cellId} id={gridId + cellId}
+                        unitNotice={notices.get(cellId)}
                         metric={row.metric}
                         name={cellName(row.label, c.date)}
                         display={display}
@@ -321,6 +340,8 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                   const cellId = `${c.date}.${row.metric}`;
                   return (
                     <ValueCell
+                      cellId={gridId + cellId}
+                      unitChecks={checks}
                       key={cellId}
                       metric={row.metric}
                       name={cellName(row.label, c.date)}
@@ -357,6 +378,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
           </div>
         </div>
       </div>
+      <div ref={checks}/>
       {cellMessages}
       {asksLpa && onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
     </div>

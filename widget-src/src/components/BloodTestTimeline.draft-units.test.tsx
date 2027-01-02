@@ -9,11 +9,12 @@
  * chip or a unit system the record brings. (Lp(a): BloodTestTimeline.lpa.test.tsx.)
  */
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { render, cleanup, act, within } from '@testing-library/react';
+import { render, cleanup, act, within, fireEvent } from '@testing-library/react';
 import { useRef, useState, type MutableRefObject } from 'react';
 import { useUnits } from '../hooks/useUnits';
 import { toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
-import type { ApiMeasurement } from '@roadmap/health-core/mappings';
+import { UNIT_SWAP_FLOORS } from '@roadmap/health-core/units-reported';
+import { METRIC_LABELS, type ApiMeasurement } from '@roadmap/health-core/mappings';
 import { BloodTestTimeline, type BloodTestPrefillFn } from './BloodTestTimeline';
 import { press, pressMouse, releaseMouse, showPage, typeInto } from '../testing/matrix-gestures';
 import { cellText } from '../lib/blood-test-cell';
@@ -90,11 +91,107 @@ function page(rows: ApiMeasurement[] = [], start?: UnitSystem, mountedIn: UnitSy
   /** What the commit saved, by metric and day, in SI. */
   const saved = (call = 0): Record<string, number> => Object.assign({}, ...(onSaveBatch.mock.calls.at(call)![0] as SaveTask[])
     .map((t) => Object.fromEntries(Object.entries(t.values).map(([m, v]) => [`${m}@${t.date}`, v]))));
-  return { row, cell, ldl, pill, chip, elsewhere, fromRecord, leave, saved, prefillRef };
+  return { view, onSaveBatch, row, cell, ldl, pill, chip, elsewhere, fromRecord, leave, saved, prefillRef };
 }
 /** The draft column's saved value for `metric` (the saved column here is 2026-08-15). */
 const draftValue = (saved: Record<string, number>, metric = 'ldl') =>
   Object.entries(saved).find(([k]) => k.startsWith(`${metric}@`) && k !== `${metric}@2026-08-15`)![1];
+
+it.each([['ldl', '1', '135'], ['triglycerides', '15', '150']])('US-03 AC7 waits for the rest of %s', async (metric, prefix, full) => {
+  const p = page([], undefined, 'conventional');
+  const input = p.cell(METRIC_LABELS[metric]);
+  typeInto(input, prefix);
+  await wait(799);
+  expect(p.view.container.querySelector('.lpa-check')).toBeNull();
+  typeInto(input, full);
+  await wait(800);
+  expect(p.view.container.querySelector('.lpa-check')).toBeNull();
+  typeInto(input, prefix);
+  await wait(800);
+  expect(p.view.container.querySelector('.lpa-check')).toBeTruthy();
+});
+
+it('US-03 AC7 describes and announces the held cell on blur', async () => {
+  const p = page([], undefined, 'conventional');
+  typeInto(p.ldl(), '1');
+  await p.leave();
+  expect(p.onSaveBatch).not.toHaveBeenCalled();
+  const question = p.view.container.querySelector('.lpa-check p')!;
+  expect(p.ldl().getAttribute('aria-invalid')).toBe('true');
+  expect(document.getElementById(p.ldl().getAttribute('aria-describedby')!)).toBe(question);
+  expect(question.hasAttribute('role')).toBe(false);
+  expect(p.view.container.querySelector('.bt-cell-messages')?.textContent).toContain(question.textContent);
+});
+
+it.each(['draft', 'backfill'])('US-03 AC7 Save returns focus to the %s', async kind => {
+  const p = page(history([['hdl', 1.2, '2026-08-15']]), undefined, 'conventional');
+  const input = p.cell('LDL cholesterol', `.bt-cell-${kind} input`);
+  typeInto(input, '1');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await wait(0);
+  expect(p.onSaveBatch).not.toHaveBeenCalled();
+  const button = p.view.getByRole('button', { name: /^Save .*mg/ });
+  act(() => button.focus());
+  fireEvent.click(button);
+  await wait(0);
+  expect(document.activeElement === input).toBe(true);
+});
+
+it.each(Object.keys(UNIT_SWAP_FLOORS))('US-03 AC7 checks the mg/dL box for %s', async metric => {
+  const p = page([], undefined, 'conventional');
+  typeInto(p.cell(METRIC_LABELS[metric]), '0.1');
+  await p.leave();
+  expect(p.onSaveBatch).not.toHaveBeenCalled();
+  expect(p.view.getByRole('button', { name: 'Save 0.1 mg/dL' })).toBeTruthy();
+});
+
+it('US-03 AC7 keeps focus when the saved row replaces the backfill', async () => {
+  const day = '2026-08-15';
+  const rows = history([['hdl', 1.2, day]]);
+  const draw = (bloodTestHistory: ApiMeasurement[]) => (
+    <BloodTestTimeline bloodTestHistory={bloodTestHistory} unitSystem="conventional" unitOverrides={{}}
+      onToggleFieldUnit={() => ({ from: 'conventional', to: 'si' })} onCorrectValue={async () => 'ok'}
+      onSaveBatch={async () => new Map()} isSaving={false} hasApiResponse prefillRef={{ current: null }}/>
+  );
+  const view = render(draw(rows));
+  const row = () => view.getByText('LDL cholesterol').closest('.bt-row')!;
+  typeInto(row().querySelector<HTMLInputElement>('.bt-cell-backfill input')!, '3.4');
+  const button = view.getByRole('button', { name: /^Save .*mg/ });
+  act(() => button.focus());
+  fireEvent.click(button);
+  await wait(0);
+  view.rerender(draw(history([['hdl', 1.2, day], ['ldl', mgdl(3.4), day]])));
+  await wait(0);
+  expect(document.activeElement === row().querySelector('.bt-cell-clickable')).toBe(true);
+});
+
+it('US-03 AC7 asks about a possible unit swap before saving as typed', async () => {
+  const p = page([], undefined, 'conventional');
+  typeInto(p.ldl(), '3.4');
+  await p.leave();
+  expect(p.onSaveBatch).not.toHaveBeenCalled();
+  expect(within(p.view.container.querySelector<HTMLElement>('.lpa-check')!).getByText('3.4 mg/dL is 0.09 mmol/L, below any usual result; was the printed unit mmol/L?')).toBeTruthy();
+  fireEvent.click(p.view.getByRole('button', { name: 'Save 3.4 mg/dL' }));
+  await wait(0);
+  expect(draftValue(p.saved())).toBeCloseTo(mgdl(3.4), 6);
+});
+
+it('US-03 AC7 holds only the backfill in question and checks the new text again', async () => {
+  const p = page(history([['hdl', 1.2, '2026-08-15']]), undefined, 'conventional');
+  const backfill = p.cell('LDL cholesterol', '.bt-cell-backfill input');
+  typeInto(backfill, '3.4');
+  typeInto(p.ldl(), '135');
+  fireEvent.keyDown(backfill, { key: 'Enter' });
+  await wait(0);
+  expect(Object.values(p.saved())).toEqual([expect.closeTo(mgdl(135), 6)]);
+  fireEvent.click(p.view.getByRole('button', { name: 'Edit' }));
+  expect(document.activeElement === backfill).toBe(true);
+  typeInto(backfill, '3.5');
+  expect(p.view.queryByRole('button', { name: 'Save 3.4 mg/dL' })).toBeNull();
+  fireEvent.click(p.view.getByRole('button', { name: 'Save 3.5 mg/dL' }));
+  await wait(0);
+  expect(p.saved(-1)['ldl@2026-08-15']).toBeCloseTo(mgdl(3.5), 6);
+});
 
 describe('US-04 AC1, US-05 AC2: a row\'s chip re-reads the cells typed by hand on this load (Brad, 2026-10-13)', () => {
   it('3.5 typed by hand in mmol/L, then its chip: it reads 3.5 mg/dL and saves so', async () => {
@@ -103,6 +200,8 @@ describe('US-04 AC1, US-05 AC2: a row\'s chip re-reads the cells typed by hand o
     p.chip();
     expect(p.ldl().value).toBe('3.5');
     await p.leave();
+    fireEvent.click(p.view.getByRole('button', { name: 'Save 3.5 mg/dL' }));
+    await wait(0);
     expect(Object.values(p.saved())).toEqual([expect.closeTo(mgdl(3.5), 6)]);
   });
 
@@ -114,7 +213,9 @@ describe('US-04 AC1, US-05 AC2: a row\'s chip re-reads the cells typed by hand o
     expect(p.ldl().value).toBe('3.5');
     expect(p.cell('HDL cholesterol').value).toBe('1.2');
     await p.leave();
-    expect(draftValue(p.saved())).toBeCloseTo(mgdl(3.5), 6);
+    fireEvent.click(p.view.getByRole('button', { name: 'Save 3.5 mg/dL' }));
+    await wait(0);
+    expect(draftValue(p.saved(-1))).toBeCloseTo(mgdl(3.5), 6);
     expect(draftValue(p.saved(), 'hdl')).toBe(1.2);
   });
 
@@ -309,6 +410,8 @@ describe('US-34 AC7a, US-05 AC2: a chip pressed while the record\'s units arrive
     expect(chip().textContent).toBe('mg/dL');
     press(ldl());
     press(view.getByRole('button', { name: 'Elsewhere' }));
+    await wait(0);
+    fireEvent.click(view.getByRole('button', { name: 'Save 3.5 mg/dL' }));
     await wait(0);
     const tasks = onSaveBatch.mock.calls.at(0)![0] as SaveTask[];
     expect(tasks.flatMap((t) => Object.values(t.values))).toEqual([expect.closeTo(mgdl(3.5), 6)]);
