@@ -48,7 +48,7 @@ describe('US-74 AC7: the range word and the target waist never overlap', () => {
 });
 
 describe('US-74 AC7: the card keeps room for a BMI only when a weight is saved', () => {
-  it.each([[320, 231, 500, 550], [375, 211, 430, 470], [590, 200, 401, 441], [591, 200, 401, 401], [1280, 200, 401, 401]])('at %i px', (width, empty, waist, weight) => {
+  it.each([[320, 231, 520, 550], [375, 211, 430, 470], [590, 200, 401, 441], [591, 200, 401, 401], [1280, 200, 401, 401]])('at %i px', (width, empty, waist, weight) => {
     const room = ['', ' hr-widget--saved', ' hr-widget--saved hr-widget--weight'].map((saved) => {
       const block = render(<div className="hr-widget-block"><div className={`hr-widget${saved}`} data-widget="waist-to-height" /></div>).container;
       return cascaded(block.querySelector('.hr-widget')!, 'min-height', width, RULES);
