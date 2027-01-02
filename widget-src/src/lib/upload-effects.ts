@@ -181,7 +181,7 @@ export async function readInbox(units: UnitSystem, info: Parameters<Read>[1], or
     if (!await permitted() || !wanted()) return { failure: 'dropped' };
     const read = await readPages(upload, info.name, file);
     if (!await permitted() || !wanted()) return { failure: 'dropped' };
-    if (!read.pages.length) return { failure: read.failed ?? 'unreadable' };
+    if (!read.pages.length) return { failure: read.failed === 'timeout' ? 'timeout' : 'unreadable' };
     const sent = await sendPages(read.pages, units, { signal: abort.signal, inbox });
     return { ...sent, pages: { count: read.pages.length, truncated: read.truncated } };
   }, () => abort.abort());

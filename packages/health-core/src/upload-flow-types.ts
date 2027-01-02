@@ -81,6 +81,7 @@ export type UploadEvent =
   | { type: 'hashFailed'; run: number; id: string; reason?: 'empty' }
   | { type: 'converted'; run: number; id: string; pages: number; truncated: boolean; pageCut?: boolean }
   | { type: 'convertFailed'; run: number; id: string; reason: 'unreadable' | 'timeout' | 'locked' | 'empty' | 'tooLarge' }
+  | { type: 'convertFailed'; run: number; id: string; reason: 'heic' } // Website only. No phone may send it.
   | { type: 'answered'; run: number; id: string; extraction: UnifiedExtractionResult; legacy: boolean; now: string } // legacy means legacyMatch said known.
   | { type: 'sendFailed'; run: number; id: string; failure: UploadFailure; detail?: FailDetail }
   | { type: 'runRefused'; run: number; reason: RunRefusal }

@@ -99,6 +99,21 @@ describe('US-12 AC9: every file not fully read is named with a reason', () => {
     expect(reasonFor('locked.pdf')).toMatch(/^Could not open it/);
   });
 
+  it('US-12 AC42: names a HEIC photo this browser cannot open, once, with what to do, on review and done', async () => {
+    const WORDS = "This browser can't open HEIC photos. Use Safari, or save the photo as a JPEG and add it again.";
+    vi.stubGlobal('ImageDecoder', { isTypeSupported: async () => false });
+    Object.assign(uploadStub.api!, { isImage: () => true, resizeImage: async () => { throw new Error('Failed to load image'); } });
+    render_(); pick(pdf('good.pdf'), new File(['\0\0\0\x18ftypheic'], 'IMG_0001.HEIC'));
+    await findReviewValue('3.9');
+    expect(reasonFor('IMG_0001.HEIC')).toBe(WORDS);
+    await waitFor(() => expect(outcomes()).toHaveLength(1));
+    expect(outcomes()[0]).toEqual(expect.objectContaining({ picked: 2, withValues: 1, openFailed: 1 }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save / }));
+    await screen.findByRole('button', { name: 'Done' });
+    expect(reasonFor('IMG_0001.HEIC')).toBe(WORDS);
+    vi.unstubAllGlobals();
+  });
+
   it('names a file with no readable pages (not a PDF or photo)', async () => {
     render_(); pick(pdf('good.pdf'), new File(['x'], 'notes.txt'));
     await findReviewValue('3.9');
