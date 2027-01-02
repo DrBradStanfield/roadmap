@@ -17,6 +17,13 @@ describe('US-15 AC7e: safeErrorFields', () => {
     expect(safeErrorFields({ code: 'email_exists', status: 422 })).toEqual({ code: 'email_exists', status: 422 });
   });
 
+  it('takes the status of a database reply beside its error, keeps the name, and shows no status of 0', () => {
+    expect(safeErrorFields({ code: '57014' }, 500)).toEqual({ code: '57014', status: 500 });
+    expect(safeErrorFields(new TypeError('x'), 504)).toEqual({ name: 'TypeError', code: 'unknown', status: 504 });
+    for (const none of [0, undefined]) expect(safeErrorFields({ code: '' }, none)).toEqual({ code: 'unknown' });
+    expect(safeErrorFields({ status: 422 }, 0)).toEqual({ code: 'unknown', status: 422 });
+  });
+
   it('issue #927: refuses an all-digit code longer than a SQLSTATE, the shape of a Shopify customer id', () => {
     expect(safeErrorFields({ code: '7012345678901' })).toEqual({ code: 'unknown' });
     expect(safeErrorFields({ code: '123456' })).toEqual({ code: 'unknown' });
@@ -62,6 +69,30 @@ describe('US-15 AC7e (issue #928): server logs name an error by safeErrorFields 
     const source = readCode(file);
     // A console.error/warn with a bare error variable as any argument after the first.
     const raw = source.match(/console\.(?:error|warn)\([^;]*?,\s*(?:error|err|e)\s*[,)]/g) ?? [];
+    expect(raw).toEqual([]);
+  });
+});
+
+// These also keep an error's text out of thrown words, Sentry extras and the browser console.
+const CODE_ONLY = [
+  'app/lib/chat-purge-cron.server.ts',
+  'app/lib/product-events.server.ts',
+  'app/lib/youtube-bot-store.server.ts',
+  'app/lib/discord-bot-persist.server.ts',
+  'app/lib/discord-bot-history.server.ts',
+  'app/lib/reminder-v2.server.ts',
+  'app/lib/reminder-v2-day-stamp.server.ts',
+  'app/lib/supabase-ab.server.ts',
+  'app/lib/route-helpers.server.ts',
+  'app/routes/app._index.tsx',
+  'app/routes/app.ab-testing.tsx',
+  'widget-src/src/lib/storage.ts',
+];
+
+describe('US-15 AC7e: these files name an error by its code or name', () => {
+  it.each(CODE_ONLY)('%s writes no error text', (file) => {
+    // An error variable as a later console argument, its message, or the error inside a string.
+    const raw = readCode(file).match(/console\.\w+\([^;]*?(?:,|JSON\.stringify\()\s*(?:[\w.]*(?:err|error)s?|e)\s*[,)]|(?:err|error|\be)\??\.message\b|(?:\$\{|\bString\()(?:[\w.]*(?:err|error)|e)[})]/gi) ?? [];
     expect(raw).toEqual([]);
   });
 });

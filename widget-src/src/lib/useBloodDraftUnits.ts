@@ -49,7 +49,7 @@ export function useBloodDraftUnits({ rows, unitSystem, unitOverrides, onToggleFi
     const error = typed && !unit ? UNCLEAR_UNIT : checked?.error ?? null;
     const si = unit && checked?.number !== undefined ? cellToSI(metric, checked.number, unit) : null;
     const value = unit === display || si === null ? typed : cellText(metric, si, display);
-    return { unit: unit ?? display, value, error, si: error ? null : si };
+    return { unit: unit ?? display, value, number: checked?.number, error, si: error ? null : si };
   };
   return { lpaUnit, pickLpaUnit, toggleUnit, fieldUnit, read };
 }

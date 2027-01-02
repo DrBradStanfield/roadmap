@@ -118,11 +118,7 @@ export function fieldBounds(field: string): { min: number; max: number } | undef
 // Preserve unknown fields such as unitSystem.
 // One invalid value must never cost the whole record.
 export function sanitizeInputs(inputs: Partial<HealthInputs>, schema = healthInputSchema): Partial<HealthInputs> {
-  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(inputs)) {
-    if (isInputFieldValid(key, value, schema)) result[key] = value;
-  }
-  return result as Partial<HealthInputs>;
+  return Object.fromEntries(Object.entries(inputs).filter(([key, value]) => key !== '__proto__' && isInputFieldValid(key, value, schema)));
 }
 
 // Returns only schema field names (never unknown keys or values) so the list is safe to send to the model.

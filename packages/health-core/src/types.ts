@@ -28,7 +28,7 @@ export interface HealthInputs {
   // A newer creatinine cannot be read yet without sex or age.
   // The lab eGFR still sets the protein target but opens no potassium advice.
   labEgfrOutdated?: true;
-  // The newest saved potassium is HIGH_POTASSIUM or more, so no potassium advice.
+  // The newest saved potassium closes advice under highPotassiumOf.
   highPotassium?: true;
   // Stored as 1=si, 2=conventional in DB.
   unitSystem?: 'si' | 'conventional';

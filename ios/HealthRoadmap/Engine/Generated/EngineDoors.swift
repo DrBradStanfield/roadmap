@@ -14,6 +14,8 @@ extension HealthEngine {
             && optionalCall("medicationReviewSaveJson")
     }
 
+    var sendsPhoneWords: Bool { optionalCall("phoneWordsJson") }
+
     /// `applyEditJson`: answers at once.
     func doorApplyEditJson(recordJson: String, editJson: String, nowIso: String, deviceId: String, unitsJson: String) throws -> EditOutcome {
         try JSONDecoder().decode(EditOutcome.self, from: Data(call("applyEditJson", [recordJson, editJson, nowIso, deviceId, unitsJson]).utf8))
@@ -102,10 +104,8 @@ extension HealthEngine {
     func doorCloudOpen(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil, joinRule: String? = nil) async throws -> String {
         var arguments: [Any] = [provider, deviceId, firstConnect, mergePhone]
         if let sameRecordOnly { arguments.append(sameRecordOnly) }
-        if let joinRule {
-            while arguments.count < 5 { arguments.append(undefinedArgument) }
-            arguments.append(joinRule)
-        }
+        while joinRule != nil, arguments.count < 5 { arguments.append(undefinedArgument) }
+        if let joinRule { arguments.append(joinRule) }
         return try await callAsync("cloudOpen", arguments)
     }
 
@@ -113,10 +113,8 @@ extension HealthEngine {
     func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil, joinRule: String? = nil, read: @escaping (JSValue) throws -> T) async throws -> T {
         var arguments: [Any] = [provider, deviceId, firstConnect, mergePhone]
         if let sameRecordOnly { arguments.append(sameRecordOnly) }
-        if let joinRule {
-            while arguments.count < 5 { arguments.append(undefinedArgument) }
-            arguments.append(joinRule)
-        }
+        while joinRule != nil, arguments.count < 5 { arguments.append(undefinedArgument) }
+        if let joinRule { arguments.append(joinRule) }
         return try await callAsync("cloudOpen", arguments, read: read)
     }
 
@@ -227,17 +225,15 @@ extension HealthEngine {
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil, includeLayout: Bool? = nil) throws -> ScreenAnswer {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil, includeLayout: Bool? = nil, hasSettings: Bool? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
-        if let market {
-            while arguments.count < 5 { arguments.append(undefinedArgument) }
-            arguments.append(market)
-        }
-        if let includeLayout {
-            while arguments.count < 6 { arguments.append(undefinedArgument) }
-            arguments.append(includeLayout)
-        }
+        while market != nil, arguments.count < 5 { arguments.append(undefinedArgument) }
+        if let market { arguments.append(market) }
+        while includeLayout != nil, arguments.count < 6 { arguments.append(undefinedArgument) }
+        if let includeLayout { arguments.append(includeLayout) }
+        while hasSettings != nil, arguments.count < 7 { arguments.append(undefinedArgument) }
+        if let hasSettings { arguments.append(hasSettings) }
         return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 

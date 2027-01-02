@@ -15,7 +15,7 @@ export function FloatingUploadIndicator({ progress, phase, onClick, buttonRef }:
     : phase === 'reviewing' ? 'Ready for review. Click to open'
     : 'Processing health records...';
   return createPortal((
-    <div ref={buttonRef} className="floating-upload-indicator" onClick={onClick} role="button" tabIndex={0}
+    <div ref={buttonRef} className="floating-upload-indicator" data-clarity-mask="true" onClick={onClick} role="button" tabIndex={0}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}>
       <div className="floating-upload-text">{label}</div>
       {phase === 'reading' && (

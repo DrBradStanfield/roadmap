@@ -5,6 +5,7 @@ import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_
 import { rawDose, type ApiMeasurement } from './mappings';
 import { localDay } from './merge';
 import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanInputs, type PlanLab } from './plan-inputs';
+import type { Comparator } from './lab-limits';
 import { planMeasures } from './plan-measures';
 import type { RoadmapFile } from './roadmap-file';
 import { RECORD_SCREENING_VIEWS, recordScreeningCards, type ScreeningView } from './record-screening';
@@ -55,7 +56,8 @@ export function computeRecordPlan(file: RoadmapFile, now: Date, unitOverrides?: 
 
 /** The supplement list uses the returned eGFR, outdated or not, and potassium to omit the fiber drink. */
 export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides: Partial<Record<MetricType, UnitSystem>> | undefined,
-  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>>): { plan: RecordPlan; eGFR: number | undefined; highPotassium: boolean } | null {
+  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>>):
+  { plan: RecordPlan; eGFR: number | undefined; egfrComparator?: Comparator | undefined; highPotassium: boolean } | null {
   const validation = validateHealthInputs(derived.inputs, now);
   const inputs = planInputsFrom(derived.inputs, validation);
   if (!inputs) return null;
@@ -93,5 +95,5 @@ export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
-  return { plan, eGFR: measures.eGFR, highPotassium: !!inputs.highPotassium };
+  return { plan, eGFR: measures.eGFR, egfrComparator: inputs.limits?.labEgfr?.comparator, highPotassium: !!inputs.highPotassium };
 }

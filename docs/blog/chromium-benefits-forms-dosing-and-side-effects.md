@@ -148,8 +148,6 @@ PCOS is a common endocrine disorder affecting women of reproductive age, charact
 
 **Weight and metabolic outcomes.** Maleki et al. (2018) conducted a systematic review concluding that chromium supplementation does not improve weight loss or metabolic and hormonal variables in PCOS patients [54].
 
-**Individual trial (IVF patients).** Jamilian et al. (2018) gave 40 infertile women with PCOS who were candidates for IVF 200 mcg/day of chromium or placebo for 8 weeks. Chromium lowered fasting glucose, insulin and insulin resistance and reduced oxidative stress; its lipid results are under Dyslipidemia below [55].
-
 **Synthesis.** The evidence on chromium for PCOS is mixed. One meta-analysis found small reductions in BMI, free testosterone and fasting insulin, another found testosterone rose, and effects on insulin resistance are small and of uncertain clinical significance. Larger, longer trials are needed before chromium can be recommended as a standard treatment for PCOS.
 
 ### Dyslipidemia (Cholesterol and Triglycerides)
@@ -157,8 +155,6 @@ PCOS is a common endocrine disorder affecting women of reproductive age, charact
 Numerous studies have found associations between poor chromium status and elevated blood cholesterol levels, prompting research into whether supplementation might improve lipid profiles [23].
 
 **In type 2 diabetes (negative result).** A trial of 71 participants with poorly controlled type 2 diabetes found that 600 mcg/day chromium picolinate for 4 months had no effect on total cholesterol, HDL, LDL, or triglycerides (Paiva et al., *J Trace Elem Med Biol*, 2015) [28].
-
-**In PCOS (positive result).** The same 8-week IVF trial in 40 infertile women with PCOS (see above) found that 200 mcg/day chromium significantly decreased serum triglycerides (-19.2 vs +8.3 mg/dL) and total cholesterol (-15.3 vs -0.6 mg/dL) compared to placebo (Jamilian et al., *Biol Trace Elem Res*, 2018) [55].
 
 **HDL and triglyceride effects (meta-analyses).** Multiple meta-analyses examining chromium in diabetes and PCOS have shown no significant changes in total cholesterol or LDL cholesterol [1][35][36]. However, some meta-analyses have found that chromium increases HDL cholesterol by 1.73-4.64 mg/dL and decreases triglycerides by 11.71-26.57 mg/dL [1].
 
@@ -492,7 +488,7 @@ This is debated. The US Food and Nutrition Board considers it essential (2001), 
 
 [54] Maleki V, Izadi A, Farsad-Naeimi A, Alizadeh M. "Chromium supplementation does not improve weight loss or metabolic and hormonal variables in patients with polycystic ovary syndrome: A systematic review." *Nutr Res*. 2018;56:1-10. [https://pubmed.ncbi.nlm.nih.gov/30055769/](https://pubmed.ncbi.nlm.nih.gov/30055769/)
 
-[55] Jamilian M, Zadeh Modarres S, Amiri Siavashani M, et al. "The influences of chromium supplementation on glycemic control, markers of cardio-metabolic risk, and oxidative stress in infertile polycystic ovary syndrome women candidate for in vitro fertilization: a randomized, double-blind, placebo-controlled trial." *Biol Trace Elem Res*. 2018;185(1):48-55. [https://pubmed.ncbi.nlm.nih.gov/29307112/](https://pubmed.ncbi.nlm.nih.gov/29307112/)
+[55] Removed. The journal is investigating this trial.
 
 [56] Anton SD, Morrison CD, Cefalu WT, et al. "Effects of chromium picolinate on food intake and satiety." *Diabetes Technol Ther*. 2008;10(5):405-412. [https://pubmed.ncbi.nlm.nih.gov/18715218/](https://pubmed.ncbi.nlm.nih.gov/18715218/)
 

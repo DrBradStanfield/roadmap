@@ -6,8 +6,10 @@ youtube: "https://www.youtube.com/watch?v=JE1EACWZiWw"
 publishedAt: "2025-04-16T22:47:20Z"
 tags: ["Research"]
 keywords: ["atherosclerosis","blood pressure","calcium","cardiovascular","cholesterol","diabetes","hba1c","hdl","hypertension","inflammation","ldl","obesity","statin"]
-summary: “Dr Brad's KETO-CTA post: lean mass hyper-responders (LMHRs) on ketogenic diets show rapid coronary plaque progression despite pristine metabolic health, matching plaque growth rates of type 2 diabetics. Covers high LDL, ApoB, atherosclerosis, keto diet cardiovascular risk.”
+summary: “RETRACTED STUDY (the journal withdrew it in 2026; do not rely on its plaque results). Dr Brad's KETO-CTA post: lean mass hyper-responders (LMHRs) on ketogenic diets show rapid coronary plaque progression despite pristine metabolic health, matching plaque growth rates of type 2 diabetics. Covers high LDL, ApoB, atherosclerosis, keto diet cardiovascular risk.”
 ---
+
+**Update, January 2027:** the journal has since retracted this study at the request of its authors and editors. Please do not rely on the plaque results described below.
 
 A newly published study – **“Plaque Begets Plaque, ApoB Does Not: Longitudinal Data From the KETO-CTA Trial”** – has stirred substantial discussion in the nutrition and cardiology communities \[[https://www.jacc.org/doi/10.1016/j.jacadv.2025.101686](https://www.jacc.org/doi/10.1016/j.jacadv.2025.101686)\]. 
 
