@@ -21,6 +21,7 @@ const db = vi.hoisted(() => ({
   table: [] as Row[],
   requests: [] as { method: string; url: string; inIds: number }[],
   failDeleteNo: 0, // 1-based DELETE request that answers 503; 0 = none
+  afterSelect: null as null | (() => void), // another writer, once, between the select and the delete
 }));
 
 vi.mock('./supabase-client.server', async () => {
@@ -66,6 +67,8 @@ vi.mock('./supabase-client.server', async () => {
     if (method === 'GET') {
       const rows = db.table.filter(hit).slice(0, MAX_ROWS).map((r) =>
         select ? Object.fromEntries(select.map((c) => [c, (r as Record<string, unknown>)[c]])) : r);
+      db.afterSelect?.();
+      db.afterSelect = null;
       return new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     if (method === 'DELETE') {
@@ -107,6 +110,7 @@ beforeEach(() => {
   db.table = [];
   db.requests = [];
   db.failDeleteNo = 0;
+  db.afterSelect = null;
 });
 
 describe('US-17 AC1b — the 90-day sweep reaches every tombstone', () => {
@@ -156,5 +160,40 @@ describe('US-17 AC1b — the 90-day sweep reaches every tombstone', () => {
     db.failDeleteNo = 0;
     expect(await purgeTombstones(NOW + 86_400_000)).toBe(150);
     expect(db.table).toEqual([]);
+  });
+});
+
+describe('US-17 AC1d: the sweep deletes a row only if it is still switched off and past 90 days', () => {
+  const written = new Date(NOW).toISOString();
+  // `row` and a second old tombstone are both selected; then `change` lands on `row`.
+  async function sweepWhile(change: Partial<Row>): Promise<Row> {
+    const row = tomb(1);
+    db.table = [row, tomb(2)];
+    db.afterSelect = () => { db.table[0] = { ...row, ...change }; };
+    await purgeTombstones(NOW);
+    return { ...row, ...change };
+  }
+
+  it('keeps a row switched on again between the select and the delete, and deletes the other', async () => {
+    const kept = await sweepWhile({ schedule: LIVE, updated_at: written });
+    expect(db.table).toEqual([kept]);
+  });
+
+  it('keeps a refilled row by its schedule alone', async () => {
+    const kept = await sweepWhile({ schedule: LIVE });
+    expect(db.table).toEqual([kept]);
+  });
+
+  it('keeps a row switched on and off again as it is, switched off, and its 90 days start again', async () => {
+    const kept = await sweepWhile({ schedule: [], updated_at: written });
+    expect(db.table).toEqual([kept]);
+    expect(await purgeTombstones(NOW + 91 * 86_400_000)).toBe(1);
+    expect(db.table).toEqual([]);
+  });
+
+  it('sends selects and deletes only, so it cannot switch anyone on', async () => {
+    await sweepWhile({});
+    expect(db.table).toEqual([]);
+    expect(db.requests.map((r) => r.method)).toEqual(['GET', 'DELETE']);
   });
 });
