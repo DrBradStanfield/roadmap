@@ -97,7 +97,13 @@ export function useProfileSave(args: {
     return () => profileTimer.cancel();
   }, [inputs, loaded, profileTimer, units]);
 
-  const markSaved = useCallback((record: Partial<HealthInputs>) => { saved.current = { ...record }; }, []);
+  // A save waiting for a form nobody edited would compare it with the new record and write
+  // the old values back. Drop it. An edit keeps its save, so it is saved or refused aloud.
+  const markSaved = useCallback((record: Partial<HealthInputs>) => {
+    const form = inputsRef.current;
+    if (units.pending() === undefined && PROFILE_FIELDS.every(f => form[f] === saved.current[f])) profileTimer.cancel();
+    saved.current = { ...record };
+  }, [inputsRef, profileTimer, units]);
   const savedProfile = useCallback(() => ({ ...saved.current }), []);
   const profileForm = useCallback((): ProfileForm => {
     const form = inputsRef.current;
