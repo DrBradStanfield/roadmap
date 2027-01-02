@@ -1,8 +1,9 @@
 /**
- * US-13 AC27: no upload saves a blood pressure that nobody measured, and a clear one is saved. Whole readings come
+ * US-13 AC27: in this mix no upload saves a blood pressure that nobody measured, and a clear one is saved. Whole readings come
  * first, each with an id that only this test knows. Then they are spread over files, columns and the model's two
  * lists, in either direction, with repeats, misread and unreadable numbers, edits, clears, Replace and a saved day.
- * The check reads the readings and the choices alone. The model keeps its rule here: one reading stays in one list.
+ * The check reads the readings and the choices alone. The mix is kind: one reading stays in one list, no number is
+ * left out, and the bottoms follow the order of the tops. Without that, wrong pairs are possible (the story's limits).
  * Mutations: every blood pressure refused fails `clear`; a top paired with the next bottom of its column fails `wrong`.
  * Synthetic values only.
  */
@@ -110,7 +111,7 @@ const isClear = (columns: Column[], before: string) => before === '/' && columns
   return inPairs && all.every((h) => h.printed !== '??') && all.some((t) => t.top && inRange(t) && all.some((b) => !b.top && b.id === t.id && inRange(b)));
 });
 
-describe('US-13 AC27: every saved blood pressure is one that somebody measured', () => {
+describe('US-13 AC27: whole readings, each in one list and in order: every saved blood pressure was measured', () => {
   it(`holds for ${BATCHES} random uploads`, async () => {
     const wrong: unknown[] = [];
     const clearLost: unknown[] = [];
