@@ -33,9 +33,13 @@ jobs:
       - run: npm run build:shopify-prod
       - run: npm run build:widget
       - run: sudo apt-get install -y -q faketime
-      - name: Every test file, 35 days from now
+      # Three files cannot run under a faked clock: two set file times, one starts a program without the fake.
+      - name: Every other test file, 35 days from now
         env:
           REQUIRE_STOREFRONT: 'true'
         run: |
           faketime -f '+35d' node -p '"The tests see " + new Date().toISOString()'
-          faketime -f '+35d' npm run test:all
+          faketime -f '+35d' npm run test:all -- \
+            --exclude packages/health-core/src/file-adapter-erase-temp-files.test.ts \
+            --exclude tests/worktree-guard.test.ts \
+            --exclude tests/stranded-branch-watch.test.ts
