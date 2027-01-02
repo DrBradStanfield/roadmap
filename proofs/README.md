@@ -53,3 +53,24 @@ identity at most once on commit. Identities pair an integer epoch with an
 opaque stamp. Supply the epoch from `epochOf` and preserve identity equality.
 The model starts at dispatch. It leaves out parsing, store and network I/O,
 the caller's stale-read checks, React timing and actual write acceptance.
+
+## Sync
+
+Run `lean -DwarningAsError=true proofs/Sync.lean`. With `LEAN_BIN` set,
+`sync-model.test.ts` compares the result, ordered writes and final store
+with SyncManager on 5,000 seeded scripts and a table of edge cases.
+
+US-10 AC4, AC4c, AC6a and AC16 cover fresh reads and merges, the five
+attempts, verification and uncertain writes. Revisions are opaque numbers
+with zero for absence. Each turn can replace the file before the read,
+at the revision check, before upload and before verification. The proof
+uses the adapter's actual uploaded body and typed outcomes. It concerns
+the instant of upload and the verification read, with no later durability
+claim. For an unchanged upload, `change` uses `Merge.lean`'s retention
+rule for an admitted row whose root neither copy lists.
+
+The comparison edits a fixed local copy with append-only ids and two
+ordered fields. The proofs parameterize merge and the document checks.
+They take files after migration and compare canonical bodies. Parsing,
+in-place edits during save, observers, warning text and provider I/O are
+outside the model.

@@ -13,6 +13,9 @@ const PROMISES: Record<string, string[]> = {
     'countStep', 'epoch', 'failedRead', 'heardEpoch', 'hidden', 'latest', 'once', 'ownFailed', 'readyStep', 'retry', 'saidOnce', 'saveGate', 'throughRetries',
   ],
   'Merge.lean': ['comm', 'epoch', 'erased', 'gateComm', 'live', 'marked', 'normalized', 'retained', 'self', 'unique'],
+  'Sync.lean': [
+    'attempts', 'bounded', 'change', 'fresh', 'lostAnswer', 'lostUpdate', 'merged', 'readConflict', 'refused', 'retry', 'saved', 'stale', 'unclear', 'verified', 'writeConflict',
+  ],
 };
 
 describe('US-64 AC63: Lean holds the merge, erase and sync rules', () => {
