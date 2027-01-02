@@ -60,6 +60,7 @@ class OriginalViewerTest {
         try {
             box.withOriginal(bytes) { store ->
                 show(store)
+                stage.waitUntil(10_000) { stage.onAllNodesWithText(words.getValue("open")).fetchSemanticsNodes().isNotEmpty() }
                 stage.onNodeWithText(words.getValue("open")).performClick()
                 check(store)
             }
@@ -123,7 +124,7 @@ class OriginalViewerTest {
     @Test fun damagedPdfStaysPrivate() = preview(byteArrayOf(1)) {
         stage.waitUntil(20_000) { stage.onAllNodesWithText(words.getValue("failed")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(shared.isEmpty())
-        assertFalse(copies.walkTopDown().any { it.isFile })
+        stage.waitUntil(10_000) { copies.walkTopDown().none { it.isFile } }
     }
 
     @Test fun aKindThePhoneCannotShowSaysSo() = preview { store ->

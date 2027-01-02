@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 import { matchEventRow, answerRow } from './chat-persist.server';
 import { generateTitle } from './chat.server';
 import { COMMENT_MAX_AGE_DAYS, PLATFORM_YOUTUBE, BOT_PROFILE_ID } from './youtube-bot-config.server';
@@ -252,7 +253,7 @@ export async function persistYouTubeTurn(p: {
       .maybeSingle();
     let conversationId: string | null = existing?.id ?? null;
     if (!conversationId) {
-      const { data: conv, error: convErr } = await supabaseAdmin
+      const { data: conv, error: convErr, status: convStatus } = await supabaseAdmin
         .from('chat_conversations')
         .insert({
           user_id: BOT_PROFILE_ID,
@@ -265,14 +266,14 @@ export async function persistYouTubeTurn(p: {
       if (convErr || !conv) {
         Sentry.captureException(new Error('YouTube: failed to create conversation'), {
           tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-          extra: { dbError: convErr?.message, commentId: thread.topLevelCommentId },
+          extra: { dbError: safeErrorFields(convErr, convStatus), commentId: thread.topLevelCommentId },
         });
         return;
       }
       conversationId = conv.id;
     }
 
-    const { error: userErr } = await supabaseAdmin.from('chat_messages').insert({
+    const { error: userErr, status: userStatus } = await supabaseAdmin.from('chat_messages').insert({
       conversation_id: conversationId,
       user_id: BOT_PROFILE_ID,
       role: 'user',
@@ -281,7 +282,7 @@ export async function persistYouTubeTurn(p: {
     if (userErr) {
       Sentry.captureException(new Error('YouTube: failed to save user message'), {
         tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-        extra: { dbError: userErr.message, conversationId },
+        extra: { dbError: safeErrorFields(userErr, userStatus), conversationId },
       });
     }
 
@@ -289,7 +290,7 @@ export async function persistYouTubeTurn(p: {
     // Assistant rows can include SKIP_NO_REPLY or a failure line. Never post the failure line.
     if (outcome.completion) {
       assistantMessageId = crypto.randomUUID();
-      const { error: asstErr } = await supabaseAdmin.from('chat_messages').insert(answerRow({
+      const { error: asstErr, status: asstStatus } = await supabaseAdmin.from('chat_messages').insert(answerRow({
         id: assistantMessageId,
         conversationId,
         userId: BOT_PROFILE_ID,
@@ -299,13 +300,13 @@ export async function persistYouTubeTurn(p: {
       if (asstErr) {
         Sentry.captureException(new Error('YouTube: failed to save assistant message'), {
           tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-          extra: { dbError: asstErr.message, conversationId },
+          extra: { dbError: safeErrorFields(asstErr, asstStatus), conversationId },
         });
         assistantMessageId = null; // Never link the match event to a failed insert.
       }
     }
 
-    const { error: evtErr } = await supabaseAdmin.from('chat_match_events').insert(matchEventRow({
+    const { error: evtErr, status: evtStatus } = await supabaseAdmin.from('chat_match_events').insert(matchEventRow({
       messageId: assistantMessageId,
       conversationId,
       userId: BOT_PROFILE_ID,
@@ -329,7 +330,7 @@ export async function persistYouTubeTurn(p: {
     if (evtErr) {
       Sentry.captureException(new Error('YouTube: match-event insert failed'), {
         tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },
-        extra: { dbError: evtErr.message, conversationId },
+        extra: { dbError: safeErrorFields(evtErr, evtStatus), conversationId },
       });
     }
   } catch (err) {

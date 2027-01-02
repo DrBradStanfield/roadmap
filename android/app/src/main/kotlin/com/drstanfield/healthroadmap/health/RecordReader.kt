@@ -56,7 +56,7 @@ class RecordReader(private val engine: EngineClient, private val record: OpenRec
                 tiles = details.tiles,
                 guides = details.guides,
                 removals = removals(drawn, history),
-                movable = engine.moveTest(record.text, record.seen) { put("kind", "eligible") } as? MoveTestAnswer.Eligible,
+                movable = engine.moveTest(record.text, record.seen) { put("kind", "eligible") }.valueOrNull() as? MoveTestAnswer.Eligible,
             )
         }
     }
@@ -70,7 +70,7 @@ class RecordReader(private val engine: EngineClient, private val record: OpenRec
             put("metric", row.metric)
             row.series?.let { put("series", it) }
             putJsonObject("dates") { history.rows.forEach { put(it.day, dates.day(it.day)) } }
-        }
+        }.valueOrNull()
         return (offer as? RemoveValueAnswer.Offer)?.values.orEmpty().associate { it.rowId to Removal(row.id, it, offer as RemoveValueAnswer.Offer, record.seen) }
     }
 

@@ -10,9 +10,15 @@ import com.drstanfield.healthroadmap.entry.Entry
 import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.entry.Verdict
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.record.Erase
+import com.drstanfield.healthroadmap.record.EraseOutcome
+import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreStage
+import com.drstanfield.healthroadmap.record.StoreState
+import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.record.rows
+import com.drstanfield.healthroadmap.record.seenIt
 import com.drstanfield.healthroadmap.record.valueOn
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +44,74 @@ class FirstRunModelTest {
     private fun begin(judge: Judge? = null) = run.open(judge).also { run.start() }
 
     private val text get() = run.stage.record.readText()
+
+    private fun finish() {
+        begin()
+        run.answerThrough(WEIGHT)
+        assertEquals(FirstRun.Done, run.model.state)
+    }
+
+    private fun waitsForFirstQuestion() = waitUntil("the first question returns") {
+        (run.model.state as? FirstRun.Asking)?.question?.step == SEX
+    }
+
+    private suspend fun eraseElsewhere() {
+        val seen = run.store.opened().seen
+        assertEquals(Erase.Finished(EraseOutcome.Deleted), run.stage.store().erases())
+        val units = if (seen.units == "si") "conventional" else "si"
+        assertTrue(run.store.save(EngineEdit.Units(units), seen) is SaveResult.Refused)
+    }
+
+    @Test fun anEraseElsewhereRestartsTheFinishedRunUS83AC8() = runBlocking {
+        finish()
+        eraseElsewhere()
+        waitsForFirstQuestion()
+    }
+
+    @Test fun anEraseElsewhereWaitsForAnOpenFailureUS83AC8() = runBlocking {
+        finish()
+        run.stage.disk.isFull = true
+        assertEquals(Erase.Finished(EraseOutcome.NotSaved), run.store.erases())
+        run.stage.disk.isFull = false
+        eraseElsewhere()
+        waitForDismissal()
+    }
+
+    private fun waitForDismissal() {
+        waitUntil("the result is still open") { run.model.state == FirstRun.WaitingForIdle }
+        run.store.seenIt()
+        waitsForFirstQuestion()
+    }
+
+    @Test fun dismissalWaitsForTheRecordToReopenUS54AC7() = runBlocking {
+        finish()
+        assertEquals(Erase.Finished(EraseOutcome.Deleted), run.store.erases())
+        waitUntil("the result is open") { run.model.state == FirstRun.WaitingForIdle }
+        val seen = run.store.opened().seen
+        run.stage.disk.readFails = true
+        run.store.save(EngineEdit.Units(if (seen.units == "si") "conventional" else "si"), seen)
+        assertTrue(run.store.state.value is StoreState.Closed)
+        run.store.seenIt()
+        waitUntil("dismissed") { run.model.state != FirstRun.WaitingForIdle }
+        assertEquals(FirstRun.Deciding, onMain { run.model.state })
+        run.stage.disk.readFails = false
+        run.store.resume()
+        waitsForFirstQuestion()
+    }
+
+    @Test fun anEraseHereWaitsForDismissalUS83AC8() = runBlocking {
+        finish()
+        assertEquals(Erase.Finished(EraseOutcome.Deleted), run.store.erases())
+        waitForDismissal()
+    }
+
+    @Test fun anUnconfirmedReplacementAlsoRestartsTheFinishedRunUS83AC8() = runBlocking {
+        finish()
+        run.stage.disk.throwsAfterRecord = true
+        assertEquals(Erase.Finished(EraseOutcome.NotConfirmed), run.store.erases())
+        run.stage.disk.throwsAfterRecord = false
+        waitForDismissal()
+    }
 
     @Test
     fun aStoppedFirstRunResumesAtTheNextQuestionAndEndsOnce() {

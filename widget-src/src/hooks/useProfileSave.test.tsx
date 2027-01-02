@@ -79,6 +79,38 @@ describe('US-34 AC4: clean releases a held remote change', () => {
   });
 });
 
+describe('US-34 AC16: a record read drops the save waiting for the form it replaces', () => {
+  it('due before React shows the record: nothing is written; an edit made after it still saves', async () => {
+    vi.useFakeTimers();
+    const { view, writeRefused } = setup({ heightCm: 170 });
+    act(() => view.result.current.save.markSaved({ heightCm: 170 }));
+    await act(async () => {
+      view.result.current.setInputs({ heightCm: 175 });
+      view.result.current.save.markSaved({ heightCm: 175 });
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(store.saves).toEqual([]);
+    expect(writeRefused).not.toHaveBeenCalled();
+    act(() => view.result.current.setInputs({ heightCm: 180 }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(store.saves).toEqual([{ current: { heightCm: 180 }, previous: { heightCm: 175 }, erase: 'e1' }]);
+  });
+
+  it.each([['a typed height', { heightCm: 172 }, undefined], ['a unit switch', { heightCm: 170 }, 'conventional']] as const)('%s waiting: its save still runs, so the store takes it or refuses it aloud', async (_edit, form, switched) => {
+    vi.useFakeTimers();
+    store.next = { ok: false };
+    const { view, writeRefused } = setup({ heightCm: 170 }, { pending: () => switched, saved: vi.fn() });
+    act(() => view.result.current.save.markSaved({ heightCm: 170 }));
+    act(() => view.result.current.setInputs(form));
+    await act(async () => {
+      view.result.current.save.markSaved({});
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(store.saves).toHaveLength(1);
+    expect(writeRefused).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('US-34 AC7a: local writes stopped end this tab\'s unit switch', () => {
   // PR 1204 review R2: nothing can be saved, so the switch is over and a change the relay held during it applies.
   it('a switch to US units pending: the flush writes nothing, ends the switch and releases the relay', async () => {

@@ -22,6 +22,7 @@ import com.drstanfield.healthroadmap.engine.CloudPort
 import com.drstanfield.healthroadmap.engine.DoorAnswer
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EnginePorts
+import com.drstanfield.healthroadmap.reminders.ReminderEvent
 import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
@@ -47,9 +48,11 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 private const val HEALTH_DAYS = "apple-health.json"
@@ -69,6 +72,7 @@ internal class CloudConnection(
     private val retryCleanup: suspend (OpenRecord) -> Cleanup,
     private val phone: suspend () -> Unit,
     reader: InboxReader?,
+    private val remind: suspend (ReminderEvent) -> Unit,
 ) : CloudPort, InboxCloud {
     class Status(val provider: String?, val answer: CloudStep.Status, val hint: String?, val earlier: String?)
     private class Returned(val grant: CloudGrant, val done: SignInState.Done)
@@ -173,11 +177,26 @@ internal class CloudConnection(
             }
             put("kind", if (event == "synced" && payload == "read") "syncedRead" else event)
         }
+        val current = this.session == session.toLong()
+        val problem = news["problem"] as? JsonObject
+        val last = status.replayCache.lastOrNull()?.answer
+        val opening = problem?.get("phase") == JsonPrimitive("open") && this.session == null &&
+            (last?.status == "connecting" || (last?.problem as? JsonObject)?.incompatible() != null)
+        when {
+            (current || opening) && problem != null -> problem.incompatible()?.let { remind(it) }
+            current && event == "synced" && payload == "read" -> remind(ReminderEvent.Compatible)
+        }
         send("news") {
             put("session", session)
             put("news", news)
             put("at", System.currentTimeMillis())
         }
+    }
+
+    private fun JsonObject.incompatible(): ReminderEvent.Incompatible? {
+        if (get("kind") != JsonPrimitive(CloudReason.TOO_NEW.value)) return null
+        val count = (get("eraseEpoch") as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
+        return ReminderEvent.Incompatible(count)
     }
 
     suspend fun start(client: EngineClient): Boolean {
@@ -187,14 +206,16 @@ internal class CloudConnection(
         if (link == Link.DidNotLoad) return false
         val saved = link as? Link.Connected
         if (saved != null && (saved.provider !in grants || !files.canUse(saved))) return false
-        send("launched") {
-            put("provider", saved?.provider)
-            put("firstConnect", saved?.firstConnect == true)
-        }
+        launched(saved)
         for (grant in grants.values) scope.launch {
             grant.state.collect { if (it is SignInState.Done) enqueue { returned(grant, it) } }
         }
         return true
+    }
+
+    private suspend fun launched(saved: Link.Connected?) = send("launched") {
+        put("provider", saved?.provider)
+        put("firstConnect", saved?.firstConnect == true)
     }
 
     suspend fun begin(provider: String): (suspend () -> String?)? {
@@ -310,13 +331,8 @@ internal class CloudConnection(
             val close = (engine.cloudClose().valueOrNull() as? DoorAnswer.Text)?.text
             val answer = afterClose(close)
             if (close != "none" || answer.outcome != "done" || !files.leaveRecovery(saved)) return@leave failed
-            providers.clearExcept()
-            send("disconnectStarted")
-            send("disconnectEnded") {
-                put("attempt", connection.attempt)
-                put("close", "closed")
-            }
-            phone()
+            attempt { send("disconnectStarted") }
+            disconnected(answer)
             answer
         }
     }
@@ -340,17 +356,28 @@ internal class CloudConnection(
                 failed
             }
             if (answer.outcome == "done") {
-                send("disconnectEnded") {
-                    put("attempt", closing)
-                    put("close", if (answer.copied) "copied" else "closed")
-                }
-                phone()
+                disconnected(answer)
             } else {
                 send("closeFailed") { put("attempt", closing) }
                 visible()
+                if (files.link() == Link.None) remind(ReminderEvent.Compatible)
             }
             answer
         }
+    }
+
+    private suspend fun disconnected(answer: CloudStep.Outcome) {
+        attempt { providers.clearExcept() }
+        val ended = attempt {
+            send("disconnectEnded") {
+                put("attempt", connection.attempt)
+                put("close", if (answer.copied) "copied" else "closed")
+            }
+        }
+        if (connection.provider != null) attempt { launched(null) }
+        else if (ended == null) attempt { publishStatus() }
+        attempt { phone() }
+        attempt { remind(ReminderEvent.Compatible) }
     }
 
     private suspend fun copyDown(readable: suspend (String) -> Boolean): CloudStep.Outcome {
@@ -361,7 +388,6 @@ internal class CloudConnection(
             answer.outcome == "done"
         }
         if (checked != null && readable(checked.text) && files.disconnect(checked)) {
-            providers.clearExcept()
             return answer
         }
         return CloudStep.Outcome("failed", false)
@@ -422,14 +448,16 @@ internal class CloudConnection(
         if (connection.provider == null) file.replace(text, over, commit) else files.replace(text, over)
 
     suspend fun edited() {
-        if (connection.provider != null) send("edited")
+        if (snapshot?.provider == null || attempt { send("edited") } != null) return
+        // An open session has already queued the edit. An opening one may still return an older record.
+        attempt { if (session == null) keepFailed(problem(null)) else publishStatus() }
     }
 
     private suspend fun send(type: String, returned: Returned? = null, view: CloudRecordView? = null, fields: JsonObjectBuilder.() -> Unit = {}) {
         val before = if (::connection.isInitialized) connection else null
         val ask = buildJsonObject {
             put("ask", "connection")
-            before?.let { put("state", it.state) }
+            if (type != "launched") before?.let { put("state", it.state) }
             put("event", buildJsonObject { put("type", type); fields() })
         }
         val next = engine.cloudStep(ask.toString()) as CloudStep.Connection
@@ -449,7 +477,11 @@ internal class CloudConnection(
             inboxView(view)
             if (next.session == view.session) checkInbox?.invoke()
         }
-        publishStatus()
+        val answer = publishStatus()
+        if (type == "opened" && view != null && next.session == view.session) {
+            val problem = answer.problem as? JsonObject
+            remind(problem?.incompatible() ?: ReminderEvent.Compatible)
+        }
     }
 
     private suspend fun runEffects(next: CloudStep.Connection, returned: Returned?, view: CloudRecordView?) {
@@ -481,7 +513,7 @@ internal class CloudConnection(
         return grant.keep(returned.done.signedIn, firstConnect) == Kept.YES
     }
 
-    private suspend fun publishStatus() {
+    internal suspend fun publishStatus(): CloudStep.Status {
         val query = buildJsonObject {
             put("ask", "status")
             put("state", connection.state)
@@ -489,7 +521,9 @@ internal class CloudConnection(
         }
         val hint = drive?.takeIf { it.provider == connection.provider }?.hint
         val earlier = if (connection.provider == null) (file.read(SyncFile.HISTORY) as? RecordResult.Record)?.text else null
-        status.emit(Status(connection.provider, engine.cloudStep(query.toString()) as CloudStep.Status, hint, earlier?.takeIf { it in grants }))
+        val answer = engine.cloudStep(query.toString()) as CloudStep.Status
+        status.emit(Status(connection.provider, answer, hint, earlier?.takeIf { it in grants }))
+        return answer
     }
 
     private fun open(effect: Effect.Open) {
@@ -512,6 +546,7 @@ internal class CloudConnection(
     private suspend fun failed(error: EngineFailure.Cloud?) {
         if (error?.reason == CloudReason.DIFFERENT_RECORD) {
             file.drop(SyncFile.PROVIDER)
+            if (files.link() == Link.None) remind(ReminderEvent.Compatible)
             keepFailed(problem(error))
             refusals.trySend(error.message)
         } else send("openFailed") {

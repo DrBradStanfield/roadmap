@@ -234,13 +234,13 @@ export async function recordFeedbackSubmission(
   customerId: string | null,
 ): Promise<boolean> {
   if (!supabaseAdmin) return false;
-  const { error } = await supabaseAdmin.from('feedback_submissions').insert({
+  const { error, status } = await supabaseAdmin.from('feedback_submissions').insert({
     email,
     message,
     customer_id: customerId,
   });
   if (error) {
-    console.error('Failed to record feedback submission:', error.message);
+    console.error('Failed to record feedback submission:', safeErrorFields(error, status));
     return false;
   }
   return true;

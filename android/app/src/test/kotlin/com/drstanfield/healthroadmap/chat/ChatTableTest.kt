@@ -57,6 +57,15 @@ class ChatTableTest {
         assertEquals("White cells 6.1 10*3/uL, platelets 250 10*9/L, high, 10*3", shown)
     }
 
+    @Test fun doubleStarsNeedAUnitSlashUS14AC19() {
+        val chat = ChatTable(checkNotNull(javaClass.getResource("/shared-chat.json")).readText())
+        val runs = mutableListOf<InlineRun>()
+        chat.answer("10**9/L and 10**12 /L, **Ward 10**3, `10**9/L`") { run, _ -> runs += run }
+        assertEquals("10**9/L and 10**12 /L, Ward 103, 10**9/L", runs.joinToString("") { it.text })
+        assertEquals("Ward 10", runs.single { it.bold }.text)
+        assertEquals("10**9/L", runs.single { it.code }.text)
+    }
+
     @Test fun places() {
         val places = listOf(ChatPlace.Health, ChatPlace.Conversation, ChatPlace.Menu, ChatPlace.History)
         val rows = listOf(listOf(0, 1, 0, 0), listOf(0, 1, 2, 3), listOf(0, 1, 2, 2), listOf(0, 1, 3, 3))

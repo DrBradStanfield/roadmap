@@ -88,7 +88,7 @@ class SyncPageTest {
                 val sync = SyncControls("dropbox", words, Status("onPhone"), SignInState.None, earlier = earlier.value) {}
                 CompositionLocalProvider(LocalSync provides sync) {
                     RoadmapTheme {
-                        if (deleting.value) DeletePage(EraseControls(com.drstanfield.healthroadmap.record.Erase.Idle, shared) {}) {}
+                        if (deleting.value) DeletePage(EraseControls(Erase.Idle, shared) {}) {}
                         else SettingsList(shared, null, true, {}) {}
                     }
                 }
@@ -390,6 +390,8 @@ class SyncPageTest {
         status.value = Status("problem", problem = buildJsonObject { put("kind", "sign-in") })
         row("google-drive.again").assertIsEnabled()
         row("google-drive.disconnect").assertIsEnabled()
+        signIn.value = SignInState.Exchanging(1)
+        row("google-drive.disconnect").assertIsNotEnabled()
     }
 
     @Test
@@ -398,6 +400,7 @@ class SyncPageTest {
         val status = mutableStateOf(Status("onPhone"))
         val sheet = mutableStateOf<SyncSheet>(SyncSheet.Connect)
         var connects = 0
+        val erase = mutableStateOf<Erase>(Erase.Idle)
         var presses = 0
         val events = mutableListOf<SyncEvent>()
         stage.activityRule.scenario.onActivity { activity ->
@@ -405,7 +408,7 @@ class SyncPageTest {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     RoadmapTheme {
                         val sync = SyncControls("dropbox", words, status.value, SignInState.None) { events += it }
-                        SyncPage(sync, sheet.value, { presses++ }) { assertEquals("dropbox", it); connects++ }
+                        SyncPage(sync, sheet.value, { presses++ }, erase.value) { assertEquals("dropbox", it); connects++ }
                     }
                 }
             }
@@ -426,10 +429,16 @@ class SyncPageTest {
         for (key in listOf("connecting", "saving", "synced", "disconnecting")) {
             status.value = Status(key)
             row(key).assertExists()
+            // US-83 AC6
+            if (key == "disconnecting") row("disconnect").assertIsNotEnabled() else row("disconnect").assertIsEnabled()
             if (key == "synced") row("now").performScrollTo().performClick() else row("now").assertIsNotEnabled()
             stage.assertNothingIsCut()
         }
         assertEquals(1, presses)
+        status.value = Status("saving")
+        erase.value = Erase.Erasing
+        row("disconnect").assertIsNotEnabled()
+        erase.value = Erase.Idle
         for (reason in listOf("sign-in", "too-new", "storage-full", "unreachable", "busy")) {
             status.value = Status("problem", problem = buildJsonObject { put("kind", reason) })
             row(reason).assertExists()
@@ -441,6 +450,8 @@ class SyncPageTest {
         assertEquals(SyncEvent.Leave, events.single())
         val prompt = Disconnect.Question(1, CloudStep.Leave("state", "confirm"))
         sheet.value = SyncSheet.Question(prompt)
+        status.value = Status("saving")
+        row("yes").assertIsEnabled()
         row("question").assertExists()
         row("stays").assertExists()
         row("cancel").performScrollTo().performClick()

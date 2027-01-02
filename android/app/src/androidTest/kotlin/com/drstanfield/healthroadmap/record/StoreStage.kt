@@ -101,7 +101,11 @@ internal class CountingDisk : Disk by PhoneDisk {
 
     override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder).also { folderSyncs++ }
 
-    override fun read(file: File): ByteArray? = if (readFails) throw ErrnoException("read", OsConstants.EIO) else PhoneDisk.read(file)
+    @Volatile var mainRead = false
+    override fun read(file: File): ByteArray? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) mainRead = true
+        return if (readFails) throw ErrnoException("read", OsConstants.EIO) else PhoneDisk.read(file)
+    }
 }
 
 /** Where the store comes to rest. */

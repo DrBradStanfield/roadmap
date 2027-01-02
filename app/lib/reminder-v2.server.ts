@@ -2,6 +2,7 @@ import { writeAnswer } from './write-answer.server';
 import { randomBytes } from 'node:crypto';
 import { APP_BASE_URL } from './email.server';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorWords } from './safe-error-fields.server';
 
 // Only upsertVerifiedOptin may write google-drive. It means a signed Google ID token proved the inbox.
 // Drive without that proof enrols as typed. Never send the Drive access token here.
@@ -64,22 +65,22 @@ export async function enrolByEmail(
   schedule: StoredScheduleItem[],
 ): Promise<Enrolment> {
   const normalized = email.toLowerCase();
-  const { data, error } = await requireAdmin()
+  const { data, error, status } = await requireAdmin()
     .from('reminder_optin_v2')
     .select('id')
     .eq('email', normalized)
     .maybeSingle();
-  if (error) throw new Error(`reminder_optin_v2 lookup failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 lookup failed: ${safeErrorWords(error, status)}`);
 
   if (data) {
     // Anyone knowing the address can refill a non-Google tombstone.
     // Filter in the UPDATE so existing rows get the same reply and database round trips.
-    const { error: updateError } = await requireAdmin()
+    const { error: updateError, status: updateStatus } = await requireAdmin()
       .from('reminder_optin_v2')
       .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
       .eq('email', normalized)
       .neq('provider', 'google-drive');
-    if (updateError) throw new Error(`reminder_optin_v2 refresh failed: ${updateError.message}`);
+    if (updateError) throw new Error(`reminder_optin_v2 refresh failed: ${safeErrorWords(updateError, updateStatus)}`);
     return { isNew: false };
   }
   const token = await writeOptinRow(normalized, provider, schedule);
@@ -97,24 +98,24 @@ export async function upsertVerifiedOptin(
     const inserted = await writeOptinRow(normalized, 'google-drive', schedule);
     if (inserted) return { isNew: true, token: inserted };
     // Never chain .select() on the rotating UPDATE. It changes the provider used in the filter.
-    const { error: rotateError } = await requireAdmin()
+    const { error: rotateError, status: rotateStatus } = await requireAdmin()
       .from('reminder_optin_v2')
       .update({ provider: 'google-drive', token: mintCapabilityToken(), updated_at: new Date().toISOString() })
       .eq('email', normalized)
       .neq('provider', 'google-drive');
-    if (rotateError) throw new Error(`reminder_optin_v2 rotate failed: ${rotateError.message}`);
-    const { error: refreshError } = await requireAdmin()
+    if (rotateError) throw new Error(`reminder_optin_v2 rotate failed: ${safeErrorWords(rotateError, rotateStatus)}`);
+    const { error: refreshError, status: refreshStatus } = await requireAdmin()
       .from('reminder_optin_v2')
       .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
       .eq('email', normalized)
       .eq('provider', 'google-drive');
-    if (refreshError) throw new Error(`reminder_optin_v2 refresh failed: ${refreshError.message}`);
-    const { data, error } = await requireAdmin()
+    if (refreshError) throw new Error(`reminder_optin_v2 refresh failed: ${safeErrorWords(refreshError, refreshStatus)}`);
+    const { data, error, status } = await requireAdmin()
       .from('reminder_optin_v2')
       .select('token, provider')
       .eq('email', normalized)
       .maybeSingle();
-    if (error) throw new Error(`reminder_optin_v2 lookup failed: ${error.message}`);
+    if (error) throw new Error(`reminder_optin_v2 lookup failed: ${safeErrorWords(error, status)}`);
     if (data?.provider === 'google-drive') return { isNew: false, token: data.token as string };
   }
   throw new Error('reminder_optin_v2 verified opt-in did not settle');
@@ -127,7 +128,7 @@ async function writeOptinRow(
   schedule: StoredScheduleItem[],
 ): Promise<string | null> {
   const token = mintCapabilityToken();
-  const { error } = await requireAdmin().from('reminder_optin_v2').insert({
+  const { error, status } = await requireAdmin().from('reminder_optin_v2').insert({
     email: email.toLowerCase(),
     provider,
     token,
@@ -137,7 +138,7 @@ async function writeOptinRow(
   });
   if (error) {
     if (error.code === '23505') return null;
-    throw new Error(`reminder_optin_v2 write failed: ${error.message}`);
+    throw new Error(`reminder_optin_v2 write failed: ${safeErrorWords(error, status)}`);
   }
   return token;
 }
@@ -147,19 +148,19 @@ export async function updateScheduleByToken(
   token: string,
   schedule: StoredScheduleItem[],
 ): Promise<boolean> {
-  const { data, error } = await requireAdmin()
+  const { data, error, status } = await requireAdmin()
     .from('reminder_optin_v2')
     .select('schedule')
     .eq('token', token)
     .maybeSingle();
-  if (error) throw new Error(`reminder_optin_v2 token lookup failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 token lookup failed: ${safeErrorWords(error, status)}`);
   if (!data || (data.schedule as StoredScheduleItem[]).length === 0) return false;
-  const { error: updateError } = await requireAdmin()
+  const { error: updateError, status: updateStatus } = await requireAdmin()
     .from('reminder_optin_v2')
     .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
     .eq('token', token)
     .neq('schedule', '[]'); // Guard against a concurrent unsubscribe.
-  if (updateError) throw new Error(`reminder_optin_v2 update failed: ${updateError.message}`);
+  if (updateError) throw new Error(`reminder_optin_v2 update failed: ${safeErrorWords(updateError, updateStatus)}`);
   return true;
 }
 
@@ -172,19 +173,19 @@ export function inQuietPeriod(optin: Pick<ReminderV2Optin, 'created_at'>, todayS
 
 /** Tombstones (`schedule=[]`) instead of deleting so replayed opt-ins do not resend plan-ready emails. */
 export async function unsubscribeByToken(token: string): Promise<ReminderV2Provider | null> {
-  const { data, error } = await writeAnswer(requireAdmin()
+  const { data, error, status } = await writeAnswer(requireAdmin()
     .from('reminder_optin_v2')
     .select('provider, schedule')
     .eq('token', token)
     .maybeSingle(), 'Reminder unsubscribe lookup failed');
-  if (error) throw new Error(`reminder_optin_v2 unsubscribe lookup failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 unsubscribe lookup failed: ${safeErrorWords(error, status)}`);
   if (!data || (data.schedule as StoredScheduleItem[]).length === 0) return null;
-  const { error: updateError } = await writeAnswer(requireAdmin()
+  const { error: updateError, status: updateStatus } = await writeAnswer(requireAdmin()
     .from('reminder_optin_v2')
     .update({ schedule: [], updated_at: new Date().toISOString() })
     .eq('token', token)
     .neq('schedule', '[]'));
-  if (updateError) throw new Error(`reminder_optin_v2 tombstone failed: ${updateError.message}`);
+  if (updateError) throw new Error(`reminder_optin_v2 tombstone failed: ${safeErrorWords(updateError, updateStatus)}`);
   return data.provider as ReminderV2Provider;
 }
 
@@ -192,23 +193,23 @@ export async function unsubscribeByToken(token: string): Promise<ReminderV2Provi
 // A token alone tombstones to prevent plan-ready email loops.
 export async function cancelByToken(token: string, verifiedEmail: string | null): Promise<void> {
   if (verifiedEmail) {
-    const { error } = await requireAdmin()
+    const { error, status } = await requireAdmin()
       .from('reminder_optin_v2')
       .delete()
       .eq('token', token)
       .eq('email', verifiedEmail.toLowerCase());
-    if (error) throw new Error(`reminder_optin_v2 delete failed: ${error.message}`);
+    if (error) throw new Error(`reminder_optin_v2 delete failed: ${safeErrorWords(error, status)}`);
   }
   await unsubscribeByToken(token);
 }
 
 export async function deleteByEmail(email: string): Promise<boolean> {
-  const { data, error } = await requireAdmin()
+  const { data, error, status } = await requireAdmin()
     .from('reminder_optin_v2')
     .delete()
     .eq('email', email)
     .select('id');
-  if (error) throw new Error(`reminder_optin_v2 delete-by-email failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 delete-by-email failed: ${safeErrorWords(error, status)}`);
   return (data?.length ?? 0) > 0;
 }
 
@@ -220,10 +221,10 @@ export async function getOptinsBatch(
   const query = requireAdmin()
     .from('reminder_optin_v2')
     .select('id, email, provider, schedule, last_sent, token, created_at');
-  const { data, error } = await (afterId === null ? query : query.gt('id', afterId))
+  const { data, error, status } = await (afterId === null ? query : query.gt('id', afterId))
     .order('id', { ascending: true })
     .limit(limit);
-  if (error) throw new Error(`reminder_optin_v2 select failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 select failed: ${safeErrorWords(error, status)}`);
   return (data ?? []) as ReminderV2Optin[];
 }
 
@@ -237,12 +238,12 @@ const TOMBSTONE_DELETE_BATCH = 100;
 export async function purgeTombstones(nowMs: number): Promise<number> {
   const cutoff = new Date(nowMs - TOMBSTONE_TTL_DAYS * 86_400_000).toISOString();
   const admin = requireAdmin();
-  const { data, error } = await admin
+  const { data, error, status } = await admin
     .from('reminder_optin_v2')
     .select('id, schedule')
     .lt('updated_at', cutoff)
     .eq('schedule', '[]');
-  if (error) throw new Error(`reminder_optin_v2 tombstone select failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 tombstone select failed: ${safeErrorWords(error, status)}`);
 
   const ids = (data ?? [])
     .filter((row) => Array.isArray(row.schedule) && row.schedule.length === 0)
@@ -251,13 +252,13 @@ export async function purgeTombstones(nowMs: number): Promise<number> {
 
   // Repeat the select's filters. A row switched on again since then must stay.
   for (let i = 0; i < ids.length; i += TOMBSTONE_DELETE_BATCH) {
-    const { error: delError } = await admin
+    const { error: delError, status: delStatus } = await admin
       .from('reminder_optin_v2')
       .delete()
       .in('id', ids.slice(i, i + TOMBSTONE_DELETE_BATCH))
       .lt('updated_at', cutoff)
       .eq('schedule', '[]');
-    if (delError) throw new Error(`reminder_optin_v2 tombstone delete failed: ${delError.message}`);
+    if (delError) throw new Error(`reminder_optin_v2 tombstone delete failed: ${safeErrorWords(delError, delStatus)}`);
   }
   return ids.length;
 }
@@ -266,9 +267,9 @@ export async function recordSent(
   id: string,
   lastSent: Record<string, string>,
 ): Promise<void> {
-  const { error } = await requireAdmin()
+  const { error, status } = await requireAdmin()
     .from('reminder_optin_v2')
     .update({ last_sent: lastSent, updated_at: new Date().toISOString() })
     .eq('id', id);
-  if (error) throw new Error(`reminder_optin_v2 recordSent failed: ${error.message}`);
+  if (error) throw new Error(`reminder_optin_v2 recordSent failed: ${safeErrorWords(error, status)}`);
 }

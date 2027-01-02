@@ -10,7 +10,7 @@ exports[`youtube-comment-dryrun pins (US-64 AC23) > a full run: stdout, every re
     "log:   Matched: synthetic-zeta-video.md ("Synthetic zeta video")",
     "log: [90mFetching comments (max 8)...[0m",
     "log:   Fetched 9 top-level comments (using first 8)",
-    "log: [90mRunning pipeline (concurrency=1)...[0m",
+    "stdout: "\\u001b[90mRunning pipeline (concurrency=1)...\\u001b[0m\\n"",
     "stdout: "\\r  1/8 comments processed"",
     "stdout: "\\r  2/8 comments processed"",
     "stdout: "\\r  3/8 comments processed"",
@@ -543,6 +543,6 @@ exports[`youtube-comment-dryrun pins (US-64 AC23) > the production key line, a y
 [
   "log: Using ANTHROPIC_API_KEY (production key — billing shared with prod)",
   "log: [90mFetching comments (max 50)...[0m",
-  "log: [90mRunning pipeline (concurrency=3)...[0m",
+  "stdout: "\\u001b[90mRunning pipeline (concurrency=3)...\\u001b[0m\\n"",
 ]
 `;

@@ -21,6 +21,24 @@ describe('renderMarkdown', () => {
     expect(html).toBe('<p>White cells 6.1 10&#42;3/uL, platelets 250 10&#42;9/L, <em>flagged</em>, <code>10&#42;3</code></p>');
   });
 
+  it.each([
+    ['one unit', 'WBC 5.1 10**9/L', 'WBC 5.1 10**9/L'],
+    ['two units in one line', 'WBC 5.1 10**9/L, platelets 250 x10**9/L', 'WBC 5.1 10**9/L, platelets 250 x10**9/L'],
+    ['one star and two stars', '5.1 10*9/L, 5.1*10**9/L', '5.1 10*9/L, 5.1*10**9/L'],
+    ['code', '`10**9/L`, `10**9/L`', '<code>10**9/L</code>, <code>10**9/L</code>'],
+    ['bold round a unit', '**10*9/L** **WBC 10**9/L**', '<strong>10*9/L</strong> <strong>WBC 10**9/L</strong>'],
+    ['bold beside a unit', '**LDL** 10**9/L **high**', '<strong>LDL</strong> 10**9/L <strong>high</strong>'],
+    ['arithmetic', '2**3', '2**3'],
+    ['a bold number', 'take **5** mg, 10 **5** 3', 'take <strong>5</strong> mg, 10 <strong>5</strong> 3'],
+    ['a bold number against digits', '1**2**3, 10**5**3', '1<strong>2</strong>3, 10<strong>5</strong>3'],
+    ['bold that ends in a digit', '**Vitamin B12**250, **Ward 10**3', '<strong>Vitamin B12</strong>250, <strong>Ward 10</strong>3'],
+  ])('US-14 AC19: two stars in a unit, %s', (_name, written, shown) => {
+    const md = `${written}\n| ${written} |`;
+    for (const html of [renderMarkdown(md), renderDocumentMarkdown(md, null)]) {
+      expect(html.replace(/&#42;/g, '*')).toBe(`<p>${shown}</p>\n<div class="md-table-wrap"><table class="md-table">\n<tr><th>${shown}</th></tr>\n</table></div>`);
+    }
+  });
+
   it('renders unordered lists', () => {
     const result = renderMarkdown('- item 1\n- item 2');
     expect(result).toContain('<ul>');

@@ -99,7 +99,7 @@ function CrashScreen({ backend }: { backend: Backend }) {
               onBack={() => dispatch({ type: 'back' })}
               onLogOff={() => void logOffHere(cloud)}
             />
-            {state.kind === 'confirmingLogOff' && state.error && <span className="hr-sync-error">{state.error}</span>}
+            {state.kind === 'confirmingLogOff' && state.error && <span className="hr-sync-error" role="alert">{state.error}</span>}
           </>
         )
         : (
@@ -126,7 +126,7 @@ export function LoadFailureLogOff() {
   return step === 'open' ? (
     <>
       <LogOffConfirm current={cloud} busy={busy} disabled={busy} onBack={() => setStep('left')} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(cloud))} />
-      {flow.kind === 'idle' && flow.error && <span className="hr-sync-error">{flow.error}</span>}
+      {flow.kind === 'idle' && flow.error && <span className="hr-sync-error" role="alert">{flow.error}</span>}
     </>
   ) : <div className="hr-modal-logoff"><button type="button" className="hr-sync-link" autoFocus={step === 'left'} onClick={() => { dispatchFlow({ type: 'clearError' }); setStep('open'); }}>Log off this device</button></div>;
 }

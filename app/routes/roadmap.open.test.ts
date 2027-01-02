@@ -86,4 +86,29 @@ describe('GET /roadmap/open', () => {
     expect(res.headers.get('Location')).toBe(EMAIL_LANDING_URL);
     expect(recordServerEvent).toHaveBeenCalledWith(counter);
   });
+
+  it('counts 30 clicks a minute per address, both buttons together, and always redirects the same (US-22 AC13a)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const click = async (query: string, address = '203.0.113.7') => {
+        const res = await loader({
+          request: new Request(`https://health-tool-app.fly.dev/roadmap/open${query}`, { headers: { 'fly-client-ip': address } }),
+        } as never);
+        return [res.status, res.statusText, [...res.headers], await res.text()];
+      };
+      const answers = [];
+      for (let i = 0; i < 32; i++) answers.push(await click(i % 2 ? '?src=reminder' : ''));
+      expect(recordServerEvent).toHaveBeenCalledTimes(30);
+      expect(answers[0]).toEqual([302, '', [['cache-control', 'no-store'], ['location', EMAIL_LANDING_URL]], '']);
+      for (const answer of answers) expect(answer).toEqual(answers[0]);
+
+      await click('', '203.0.113.8');
+      expect(recordServerEvent).toHaveBeenCalledTimes(31);
+      vi.advanceTimersByTime(60_000);
+      await click('');
+      expect(recordServerEvent).toHaveBeenCalledTimes(32);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
