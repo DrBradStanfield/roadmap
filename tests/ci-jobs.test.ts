@@ -431,3 +431,22 @@ describe('claude-review.yml triggers and lane (US-46 AC18)', () => {
     expect(pr).toBe('claude-review-42');
   });
 });
+
+describe('the two report-only runs (US-64 AC64, US-07 AC41)', () => {
+  const load = (file: string) => yaml.load(readFileSync(join(ROOT, '.github/workflows', file), 'utf8')) as Workflow & { permissions: Record<string, string> };
+
+  it.each([
+    ['clock-ahead.yml', 'ahead', ['pull_request', 'schedule', 'workflow_dispatch'], "faketime -f '+35d' npm run test:all"],
+    ['citations-monthly.yml', 'citations', ['schedule', 'workflow_dispatch'], 'node tools/retraction-check.mjs'],
+  ])('%s reads only, has no job named `test`, and runs its one command', (file, job, on, command) => {
+    const wf = load(file);
+    expect(Object.keys(wf.on).sort()).toEqual(on);
+    expect(Object.keys(wf.jobs)).toEqual([job]);
+    expect(wf.permissions).toEqual({ contents: 'read' });
+    expect((wf.jobs[job] as unknown as { steps: Step[] }).steps.at(-1)!.run).toContain(command);
+  });
+
+  it('a pull request starts the clock-ahead run only when it changes that file', () => {
+    expect(load('clock-ahead.yml').on.pull_request).toEqual({ paths: ['.github/workflows/clock-ahead.yml'] });
+  });
+});

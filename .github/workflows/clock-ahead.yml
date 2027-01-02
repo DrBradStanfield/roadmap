@@ -1,0 +1,41 @@
+name: Clock ahead
+
+# Every test once a night with the clock 35 days ahead (US-64 AC64, Brad 2027-01-02), so a test that will
+# break by itself on a later date fails here first. It reports only, like ci-shuffle.yml: no job named `test`,
+# so no merge, Pages run or Deploy waits on it. The pull request trigger is for a change to this file only.
+on:
+  schedule:
+    - cron: '30 7 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/clock-ahead.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clock-ahead
+  cancel-in-progress: false
+
+jobs:
+  ahead:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shopify-prod
+      - run: npm run build:widget
+      - run: sudo apt-get install -y -q faketime
+      - name: Every test file, 35 days from now
+        env:
+          REQUIRE_STOREFRONT: 'true'
+        run: |
+          faketime -f '+35d' node -p '"The tests see " + new Date().toISOString()'
+          faketime -f '+35d' npm run test:all
