@@ -71,9 +71,10 @@ function withTimeout<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
 /** `failed` is for the shared upload state. `note` gives a file-specific notice. */
 export interface Converted { pages: PageContent[]; truncated: boolean; failed?: 'unreadable' | 'timeout' | 'heic'; note?: FileNotice }
 
-// The file's own brand, not its name. Safari has no ImageDecoder before 27.3 and decodes HEIC itself, so no answer is not a no.
+// The file's own brands, not its name. AVIF shares mif1 and lists no HEIC brand.
+// Safari has no ImageDecoder before 27.3 and decodes HEIC itself, so no answer is not a no.
 async function cannotOpenHeic(file: File): Promise<boolean> {
-  return /^ftyp(hei[cxms]|mif1)/.test(await file.slice(4, 12).text()) && !await ImageDecoder.isTypeSupported('image/heic');
+  return /^ftyp.*hei[cxms]/s.test(await file.slice(4, 64).text()) && !await ImageDecoder.isTypeSupported('image/heic');
 }
 
 // Pass the whole path as `name`. Check size again because a ZIP member's listed size can be missing.

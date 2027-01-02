@@ -13,7 +13,7 @@ const failed = async (file: File) => (await readPages(upload, file.name, file)).
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it.each<[string, File]>([
-  ['an iPhone photo', photo('heic')], ['a burst', photo('heix')], ['another writer\'s HEIF', photo('mif1', 'scan.heif')],
+  ['an iPhone photo', photo('heic')], ['a 10-bit photo', photo('heix')], ['another writer\'s HEIF', photo('mif1\0\0\0\0mif1heic', 'scan.heif')],
   ['an iPhone photo renamed to .jpg', photo('heic', 'scan.jpg')],
 ])('US-12 AC42: %s in a browser that cannot decode HEIC', async (_name, file) => {
   decoder(no);
@@ -25,6 +25,7 @@ it.each<[string, () => void, File]>([
   ['a browser that refuses the question', () => decoder(() => Promise.reject(new TypeError('unsupported'))), photo('heic')],
   ['a browser with no such question (Safari before 27.3)', () => {}, photo('heic')],
   ['a damaged JPEG named .heic', () => decoder(no), new File(['\xFF\xD8\xFF damaged'], 'IMG_0002.HEIC')],
+  ['an AVIF that shares the mif1 brand', () => decoder(no), photo('mif1\0\0\0\0mif1avifmiaf', 'scan.jpg')],
   ['a damaged JPEG', () => decoder(no), new File(['\xFF\xD8\xFF damaged'], 'scan.jpg')],
   ['an empty file', () => decoder(no), new File([], 'IMG_0003.HEIC')],
 ])('US-12 AC42 control: %s keeps the general words', async (_name, browser, file) => {
