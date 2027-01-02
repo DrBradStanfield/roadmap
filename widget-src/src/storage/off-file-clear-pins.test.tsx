@@ -22,7 +22,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemoryCloud as MemoryCloudType } from '@roadmap/health-core/memory-adapter';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
-import { BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, LPA_CHECK_KEPT_KEY, VITALS_DRAFT_KEY } from '../lib/storage';
+import { pageDraftKey } from '../lib/browser-keys';
+import { BT_TIMELINE_DRAFT_KEY, clearOffFileHealthData, DOC_KEY_PREFIX, LPA_CHECK_KEPT_KEY, VITALS_DRAFT_KEY } from '../lib/storage';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -197,6 +198,88 @@ describe('US-11 AC1, AC6: a draft typed before an erase is gone, whichever tab t
 
     expect(draftKeys()).toEqual([null, null]);
     expect((await openPage(cloud)).restoredDraft()).toBeNull();
+  });
+});
+
+describe('US-11 AC17a: a draft a page stored under its own key goes with the others', () => {
+  const GRIDS = [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY];
+  const KEYS = GRIDS.flatMap((grid) => [pageDraftKey(grid, 'one'), pageDraftKey(grid, 'two')]).sort();
+  const held = () => Object.keys(localStorage).filter((key) => GRIDS.some((grid) => key.startsWith(grid))).sort();
+  type Page = Awaited<ReturnType<typeof openPage>>;
+  /** Two pages' entries for each grid, as a page on this record stamps its own. */
+  function storePageDrafts(page: Page) {
+    page.typeDraft('2.7');
+    for (const key of KEYS) localStorage.setItem(key, localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!);
+    localStorage.removeItem(BT_TIMELINE_DRAFT_KEY);
+    expect(held()).toEqual(KEYS);
+  }
+  async function logOffHere() {
+    vi.stubGlobal('location', { reload: vi.fn() });
+    vi.stubGlobal('fetch', vi.fn(() => { throw new Error('no network in this test'); }));
+    const { logOff } = await import('../../standalone/connect');
+    return logOff('self-host');
+  }
+
+  it('control: under the erase the record is at they stay through a load and a re-read, and no grid shows them', async () => {
+    const cloud = await chosenCloud();
+    storePageDrafts(await openPage(cloud));
+    const next = await openPage(cloud);
+    later();
+    await next.store.refreshFromRemote();
+    expect(next.restoredDraft()).toBeNull();
+    expect(held()).toEqual(KEYS);
+  });
+
+  it.each<[string, (cloud: MemoryCloudType, pages: [Page, Page]) => Promise<unknown>]>([
+    ['the erase made in the tab that stored them', (_cloud, [a]) => a.store.deleteAllData()],
+    ['the erase made in another tab', (_cloud, [, b]) => b.store.deleteAllData()],
+    ['the re-read that takes in another device\'s erase', async (cloud, [, b]) => { await eraseElsewhere(cloud); later(); await b.store.refreshFromRemote(); }],
+    ['the load that takes in another device\'s erase', async (cloud) => { await eraseElsewhere(cloud); await openPage(cloud); }],
+    ['the log-off in this tab', logOffHere],
+    ['the next load, after an older page logged off and cleared only the keys it knows', async (cloud) => {
+      localStorage.setItem('health_roadmap_log_off_id', 'a-later-log-off');
+      await openPage(cloud);
+    }],
+  ])('%s removes them all', async (_name, end) => {
+    const cloud = await chosenCloud();
+    const a = await openPage(cloud);
+    const b = await openPage(cloud);
+    storePageDrafts(a);
+    await end(cloud, [a, b]);
+    expect(held()).toEqual([]);
+  });
+
+  it('a log-off in another tab removes them, and the tab that stored them writes none after it', async () => {
+    const cloud = await chosenCloud();
+    const a = await openPage(cloud);
+    await openPage(cloud);
+    storePageDrafts(a);
+    await logOffHere(); // by the page opened last
+    a.typeDraft('3.5');
+    expect(held()).toEqual([]);
+  });
+
+  it.each(KEYS)('a clear that leaves %s stored says so', (key) => {
+    localStorage.setItem(key, '{}');
+    const remove = Storage.prototype.removeItem;
+    const refusal = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, name: string) {
+      if (name !== key) remove.call(this, name);
+    });
+    try { expect(clearOffFileHealthData()).toBe(false); } finally { refusal.mockRestore(); }
+    expect(clearOffFileHealthData()).toBe(true);
+  });
+
+  it.each(KEYS)('a log-off does not finish while %s is stored after its clear', async (key) => {
+    await openPage(await chosenCloud());
+    const remove = Storage.prototype.removeItem;
+    const late = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, name: string) {
+      remove.call(this, name);
+      if (name === BACKEND_KEY) localStorage.setItem(key, '{}'); // the log-off's clear of the drafts has run
+    });
+    try { await expect(logOffHere()).rejects.toThrow(); } finally { late.mockRestore(); }
+    expect(location.reload).not.toHaveBeenCalled();
+    await logOffHere();
+    expect(held()).toEqual([]);
   });
 });
 
@@ -480,6 +563,16 @@ describe('US-11 AC6, AC18: a transfer that carries the record carries this brows
     const page = await openPage(await connect());
     expect(page.restoredDraft()).toBe('typed-as-guest');
     expect(page.lpaAsks(['row-guest'])).toEqual([]);
+  });
+
+  it('US-11 AC17a: so does a draft a page stored under its own key', async () => {
+    await guestWithEntries(true);
+    const key = pageDraftKey(BT_TIMELINE_DRAFT_KEY, 'one');
+    const typed = localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!;
+    localStorage.setItem(key, typed);
+    await openPage(await connect());
+    expect(localStorage.getItem(key)).toBe(localStorage.getItem(BT_TIMELINE_DRAFT_KEY));
+    expect(localStorage.getItem(key)).not.toBe(typed); // its stamp names the cloud record
   });
 
   it('a connect that carried no record carries nothing: they are another record\'s, and go', async () => {
