@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
+import { keptDraft } from '../testing/kept-drafts';
 import { uploadThrough } from '../testing/upload-save-kit';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -75,7 +76,7 @@ describe('US-09 AC2c: a cloud page loaded before a log-off writes no health data
     await cloudPage();
     logOffElsewhere();
     await typeWeight('80');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
   });
 
   it("a typed vitals value leaves the draft the device holds since the log-off", async () => {
@@ -84,7 +85,7 @@ describe('US-09 AC2c: a cloud page loaded before a log-off writes no health data
     const theirs = JSON.stringify({ draft: { values: { weight: '79' } }, backfills: {}, meta: {} });
     localStorage.setItem(VITALS_DRAFT_KEY, theirs);
     await typeWeight('81');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(theirs);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(theirs);
   });
 
   it('an Lp(a) answer is not kept on the device', async () => {
@@ -112,7 +113,7 @@ describe('US-09 AC2c controls', () => {
     beginRoadmapLogOff();
     localStorage.setItem(VITALS_DRAFT_KEY, JSON.stringify({ draft: { values: { weight: '79' } }, backfills: {}, meta: {} }));
     await typeWeight('81');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
   });
 
   it('a page that heard a log-off while loading writes nothing when it opens on the device with the same id', async () => {
@@ -139,7 +140,7 @@ describe('US-09 AC2c controls', () => {
     const theirs = JSON.stringify({ draft: { values: { weight: '79' } }, backfills: {}, meta: {} });
     localStorage.setItem(VITALS_DRAFT_KEY, theirs);
     await typeWeight('81');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(theirs);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(theirs);
   });
 
   it('US-09 AC80 a guest page stops writing when the generation changes', async () => {
@@ -161,7 +162,7 @@ describe('US-09 AC2c controls', () => {
     // A page whose log-off id changed since load is off the chosen record, so it writes no draft and no
     // Lp(a) answer (US-11 AC6); the answer is kept on the page.
     expect(localStorage.getItem(LPA_KEPT_KEY)).toBeNull();
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
     expect(localStorage.getItem(FILE_KEY)).toBeNull();
   });
 
@@ -177,7 +178,7 @@ describe('US-09 AC2c controls', () => {
     await copyRecordToDevice();
     expect(localStorage.getItem(MIRROR_KEY)).not.toBeNull();
     expect(localStorage.getItem(LPA_KEPT_KEY)).not.toBeNull();
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).not.toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).not.toBeNull();
     expect(localStorage.getItem(FILE_KEY)).not.toBeNull();
   });
 });

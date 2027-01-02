@@ -19,6 +19,7 @@ import { VITALS_DRAFT_KEY } from './storage';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { BACKEND_KEY, webRecordHost } from '../storage/web-record-host';
 import { press, typeInto } from '../testing/matrix-gestures';
+import { keptDraft } from '../testing/kept-drafts';
 
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
@@ -106,7 +107,7 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
     press(m.elsewhere);
     await act(async () => {});
     expect(m.onSave.mock.calls.every(([tasks]) => tasks.length === 0)).toBe(true);
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(theirs);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(theirs);
   });
 
   it('a guest page typing after another tab signed in writes no draft and removes none', async () => {
@@ -117,9 +118,9 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
 
     typeInto(m.weight, '81');
     expect(m.weight.value).toBe('81'); // on screen
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(THEIRS);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(THEIRS);
     typeInto(m.weight, '');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(THEIRS);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(THEIRS);
   });
 
   it('control: the page on the chosen record keeps its draft on the device, and its erase clears it', async () => {
@@ -130,10 +131,10 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
     const m = vitals();
 
     typeInto(m.weight, '82');
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '82' });
+    expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '82' });
 
     await act(async () => { expect((await guest.erase()).success).toBe(true); });
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
     expect(m.weight.value).toBe('');
   });
 });

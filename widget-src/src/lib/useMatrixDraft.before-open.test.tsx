@@ -12,6 +12,7 @@ import type { Refused, SaveTask } from './matrix-save';
 import { StartingInfoVitals } from '../components/StartingInfoVitals';
 import { noteDevicePage, VITALS_DRAFT_KEY } from './storage';
 import { typeInto } from '../testing/matrix-gestures';
+import { keptDraft } from '../testing/kept-drafts';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -34,12 +35,12 @@ describe('US-11 AC6 — drafts typed before the record opens', () => {
     const m = vitals();
     typeInto(m.weight, '80');
     expect(m.weight.value).toBe('80');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
 
     noteDevicePage(); // the record opens, on this device
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull(); // nothing changed yet
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull(); // nothing changed yet
     typeInto(m.waist, '90');
 
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80', waist: '90' });
+    expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80', waist: '90' });
   });
 });

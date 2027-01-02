@@ -49,6 +49,7 @@ import { HealthTool } from './HealthTool';
 import { closeSettings, deleteButton, openSettings } from '../testing/settings';
 import { answerErase } from '../testing/erase-dialog';
 import { seedOpenDocuments } from '../testing/seed-record';
+import { keptDraft } from '../testing/kept-drafts';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -669,7 +670,7 @@ describe('US-62 AC13 review fixes, round 3 (PR 421)', () => {
     const bmi = Array.from(view.container.querySelectorAll('.stat-card')).find((c) => c.querySelector('.stat-label')?.textContent === 'BMI');
     expect(document.querySelector('.plan-empty-preview, .stat-status[class*=status-normal]')).toBeNull();
     expect(bmi?.querySelector('.stat-value')?.textContent).toBe('27.7'); // 80 kg at 170 cm
-    expect(JSON.parse(localStorage.getItem('health_roadmap_vitals_draft') ?? '{}')?.draft?.values?.weight).toBeUndefined();
+    expect(JSON.parse(keptDraft('health_roadmap_vitals_draft') ?? '{}')?.draft?.values?.weight).toBeUndefined();
     expect(weightPlaces(view)).toHaveLength(1);
   });
 

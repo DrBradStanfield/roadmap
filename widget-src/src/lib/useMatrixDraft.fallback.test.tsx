@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
+import { keptDraft } from '../testing/kept-drafts';
 
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
@@ -64,14 +65,14 @@ describe('US-11 AC6: a matrix mounted before the record opens', () => {
     const m = await vitals(); // the page is still loading
     fireEvent.change(m.weight, { target: { value: '80' } });
     expect(m.weight.value).toBe('80');
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
 
     await open();
     const waist = Array.from(m.view.container.querySelectorAll<HTMLElement>('.bt-row'))
       .find(r => r.querySelector('.bt-name-label')?.textContent === 'Waist')!
       .querySelector<HTMLElement>('.bt-cell-draft')!.querySelector('input')!;
     fireEvent.change(waist, { target: { value: '90' } });
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80', waist: '90' });
+    expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80', waist: '90' });
   });
 });
 
@@ -81,11 +82,11 @@ describe('US-11 AC6: a fallback page while its cloud stays chosen', () => {
     await fallbackPage();
     const m = await vitals();
     fireEvent.change(m.weight, { target: { value: '80' } });
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80' });
+    expect(JSON.parse(keptDraft(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80' });
 
     await act(async () => { fireEvent.keyDown(m.weight, { key: 'Enter' }); });
     expect(m.onSave).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBeNull();
     m.unmount();
 
     vi.resetModules(); // the next load reaches the cloud
@@ -105,9 +106,9 @@ describe('US-11 AC6: a page off the chosen record', () => {
     expect(m.weight.value).toBe(''); // the shared draft is the chosen record's, not this page's
 
     fireEvent.change(m.weight, { target: { value: '81' } });
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(THEIRS);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(THEIRS);
     fireEvent.change(m.weight, { target: { value: '' } });
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(THEIRS);
+    expect(keptDraft(VITALS_DRAFT_KEY)).toBe(THEIRS);
 
     const { keepLpaAsIs } = await import('./lpa-unit');
     keepLpaAsIs('lpa-row-1');

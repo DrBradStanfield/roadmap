@@ -26,13 +26,6 @@ function entryErase(entry: unknown): string | null {
 }
 const foreign = (entry: unknown, record: string) => stamped(entry) && (!('record' in entry) || entry.record !== record);
 
-// Leave another tab's draft alone if this record wrote it under a later erase.
-export function laterDraft(raw: string | null, erase: string, record: string): boolean {
-  const entry = raw === null ? null : parse(raw);
-  const written = entryErase(entry);
-  return written !== null && !foreign(entry, record) && eraseLater(written, erase);
-}
-
 export function draftShownUnder(raw: string | null, shown: string, record: string): unknown {
   const entry = raw === null ? null : parse(raw);
   return stamped(entry) && (entry.erase !== shown || foreign(entry, record)) ? null : entryValue(entry);

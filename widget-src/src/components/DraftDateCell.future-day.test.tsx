@@ -100,6 +100,7 @@ describe('US-03 AC1a: nothing in the New column is saved under a day that has no
     expect([draftCell(view.container, 'LDL cholesterol').value, date.value, shown(view.container)]).toEqual(['3.2', YEAR_TYPO, 1]);
     fireEvent.keyDown(draftCell(view.container, 'LDL cholesterol'), { key: 'Enter' });
     cleanup();
+    localStorage.clear(); // the first grid's own draft, under its own key
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ draft: { date: YEAR_TYPO, values: { hdl: '1.4' } }, backfills: {}, meta: {} }));
     const kept = bloodGrid();
     expect([kept.date.value, shown(kept.view.container)]).toEqual([YEAR_TYPO, 1]);

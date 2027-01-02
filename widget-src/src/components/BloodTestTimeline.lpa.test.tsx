@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { cleanup, fireEvent, within } from '@testing-library/react';
 import { typeInto } from '../testing/matrix-gestures';
 import { BT_TIMELINE_DRAFT_KEY } from '../lib/storage';
+import { keptDraft } from '../testing/kept-drafts';
 
 describe('US-05 AC2 — the Lp(a) field: three units on one control', () => {
   it('offers nmol/L, mg/dL and mg/L; US units open in mg/dL, without a hint', () => {
@@ -197,7 +198,7 @@ describe('US-05 AC2 — legacy: an Lp(a) draft restored with no unit is never gu
     expect(within(m.lpa()).getByText(UNCLEAR)).toBeTruthy();
     await m.leave();
     expect(m.sent(0)).toEqual([expect.objectContaining({ values: { ldl: 3.2 } })]);
-    expect(JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).value.draft.values).toEqual({ lpa: '156' });
+    expect(JSON.parse(keptDraft(BT_TIMELINE_DRAFT_KEY)!).value.draft.values).toEqual({ lpa: '156' });
 
     typeInto(m.draft(), '15'); // retyped, a key at a time
     typeInto(m.draft(), '156');

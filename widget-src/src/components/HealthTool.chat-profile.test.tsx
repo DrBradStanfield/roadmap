@@ -64,6 +64,7 @@ import { deleteButton } from '../testing/settings';
 import { answerErase } from '../testing/erase-dialog';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
 import { loadUploadWindow } from '../testing/upload-window';
+import { keptDraft } from '../testing/kept-drafts';
 
 /** The guest's record as this browser holds it, after every pending save. */
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -826,7 +827,7 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     await cloudGuestOnStatin(adapter);
     act(() => chat.proposeEdit!([{ kind: 'field', field: 'ldlC', displayValue: 3.2, unitSystem: 'si', date: null }]));
     await wait(600);
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
     const erase = adapter.hold(true);
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
@@ -836,7 +837,7 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     await waitFor(() => expect(alert).toHaveBeenCalled());
     adapter.open();
     await wait(600);
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
     expect(numberPaths(chat.context!(), 3.2)).toEqual([]);
   });
 

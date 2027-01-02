@@ -86,6 +86,7 @@ import { eraseDone } from '../lib/erase-copy';
 import { deleteButton, openSettings } from '../testing/settings';
 import { seedOpenLabValues } from '../testing/seed-record';
 import { loadUploadWindow } from '../testing/upload-window';
+import { keptDraft } from '../testing/kept-drafts';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -1795,7 +1796,7 @@ describe('US-11: an erase made here', () => {
     const view = await returningGuest(); // 82 kg on 1 Sep
     typeWithoutTap(draftInput(vitalsMatrix(view.container), 'Weight'), '84');
     typeWithoutTap(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3');
-    await waitFor(() => expect([localStorage.getItem(VITALS_DRAFT_KEY), localStorage.getItem(BT_TIMELINE_DRAFT_KEY)]).not.toContain(null));
+    await waitFor(() => expect([keptDraft(VITALS_DRAFT_KEY), keptDraft(BT_TIMELINE_DRAFT_KEY)]).not.toContain(null));
     expect([chat.context?.weightKg, chat.context?.ldlC]).toEqual([82, undefined]); // unsaved: the drafts drive nothing (US-03 AC6)
     expect(ldlReading(view.container)).toBeUndefined();
 
@@ -1805,7 +1806,7 @@ describe('US-11: an erase made here', () => {
     await wait(50);
     expect([chat.context?.weightKg, chat.context?.ldlC]).toEqual([undefined, undefined]);
     expect(ldlReading(view.container)).toBeUndefined();
-    expect([localStorage.getItem(VITALS_DRAFT_KEY), localStorage.getItem(BT_TIMELINE_DRAFT_KEY)]).toEqual([null, null]);
+    expect([keptDraft(VITALS_DRAFT_KEY), keptDraft(BT_TIMELINE_DRAFT_KEY)]).toEqual([null, null]);
   });
 
   // US-17 AC1b: the reminder cancel succeeds, the erase goes ahead, and the
@@ -1845,14 +1846,14 @@ describe('US-11: an erase made on another device', () => {
 
     // Another device erases everything. jsdom has one localStorage for both
     // devices: this device's draft is put back where it was.
-    const kept = localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!;
+    const kept = keptDraft(BT_TIMELINE_DRAFT_KEY)!;
     expect(JSON.parse(kept).value.draft.values).toEqual({ ldl: '3.2' });
     await (await RoadmapStore.create(new MemoryAdapter(cloud))).deleteAllData();
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, kept);
     await wait(6000);
     act(() => { window.dispatchEvent(new Event('focus')); }); // this page comes back, and re-reads
     await waitFor(() => expect(view.container.querySelector('.bt-timeline-title')).toBeNull());
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
 
     // The user starts again here, and the page loads again.
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1883,7 +1884,7 @@ describe('US-11: an erase made on another device', () => {
     showPage();
 
     // Another device erases everything and starts again: sex, height, weight.
-    const kept = localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!;
+    const kept = keptDraft(BT_TIMELINE_DRAFT_KEY)!;
     const other = await RoadmapStore.create(new MemoryAdapter(cloud));
     await other.deleteAllData();
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, kept); // one localStorage for both devices
@@ -1895,7 +1896,7 @@ describe('US-11: an erase made on another device', () => {
 
     const ldl = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     await waitFor(() => expect(ldl().value).toBe(''));
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(keptDraft(BT_TIMELINE_DRAFT_KEY)).toBeNull();
     const inCloud = async (metric: string) => {
       await act(async () => { await flushRoadmapStore(); });
       const file = JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
@@ -1909,7 +1910,7 @@ describe('US-11: an erase made on another device', () => {
     await wait(50);
     expect(ldl().value).toBe('');
     // The erase timestamp can also contain "3.2".
-    expect(JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).value.draft.values).toEqual({ hdl: '1.4' });
+    expect(JSON.parse(keptDraft(BT_TIMELINE_DRAFT_KEY)!).value.draft.values).toEqual({ hdl: '1.4' });
     tapOutside(view.container);
     await waitFor(async () => expect(await inCloud('hdl')).toEqual([1.4]));
     expect(await inCloud('ldl')).toEqual([]);
