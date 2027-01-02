@@ -157,9 +157,8 @@ describe('US-09 AC89a: a box in error counts only on our own screens', () => {
   it('every portal to the body carries the mark, or holds no such box', () => {
     const portals = sources.filter(({ code }) => /createPortal\(/.test(code) && /document\.body/.test(code));
     expect(portals.length).toBeGreaterThan(6);
-    expect(portals.filter(({ code }) => !code.includes('data-clarity-mask="true"')).map(({ file }) => file).sort()).toEqual([
+    expect(portals.filter(({ code }) => !code.includes('data-clarity-mask="true"')).map(({ file }) => file)).toEqual([
       'src/components/FloatingChat.tsx', // its ChatSection carries the mark
-      'src/components/FloatingUploadIndicator.tsx', 'standalone/backend-picker.tsx', // no box here is ever put in error
     ]);
   });
 

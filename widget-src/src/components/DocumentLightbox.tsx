@@ -54,6 +54,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
       window.open(url, '_blank', 'noopener');
     } else {
       const link = document.createElement('a');
+      link.setAttribute('data-clarity-mask', 'true');
       link.href = url;
       link.download = doc.fileRef.split('/').pop() || 'document';
       document.body.appendChild(link);
