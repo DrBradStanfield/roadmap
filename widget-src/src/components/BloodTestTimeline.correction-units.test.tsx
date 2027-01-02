@@ -75,6 +75,18 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     return { view, ldl, input, chip, hdlChip, pill, title, click, clickNoFocus, remote, editorOpen, region, onCorrectValue };
   }
 
+  it('US-03 AC7 waits for Enter before announcing an unfinished correction', async () => {
+    const p = ldlPage(3.2, 'conventional');
+    fireEvent.change(p.input, { target: { value: '1' } });
+    expect(p.view.container.querySelector('.lpa-check')).toBeNull();
+    fireEvent.keyDown(p.input, { key: 'Enter' });
+    await wait(0);
+    expect(p.onCorrectValue).not.toHaveBeenCalled();
+    const question = document.getElementById(p.input.getAttribute('aria-describedby')!);
+    expect(question?.textContent).toBeTruthy();
+    expect(p.region().textContent).toContain(question?.textContent);
+  });
+
   it('US-03 AC7 holds a correction for its unit answer on Enter and blur', async () => {
     const p = ldlPage(3.2, 'conventional');
     fireEvent.change(p.input, { target: { value: '3.4' } });

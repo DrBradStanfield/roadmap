@@ -515,7 +515,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
 
   // Brad 2026-10-13: a unit chosen here says what the numbers typed are in
   // (useUnits counts the choice; the matrix re-reads its typed cells).
-  it('US-05 AC2: 3.5 typed into LDL, then its own chip to mg/dL: it reads 3.5 mg/dL and saves so', async () => {
+  it('US-05 AC2: 3.5 typed into LDL, then its own chip to mg/dL: it reads 3.5 mg/dL, asks, and saves so', async () => {
     await siRecord();
     const view = await open();
     await settle(50); // About you's opened rows take the focus a frame later; a leave would commit the draft
@@ -525,6 +525,8 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
     expect((await ldlDraft(view)).value).toBe('3.5');
     press(await ldlDraft(view));
     press(q(view, '.alr-add-btn') as HTMLElement);
+    await settle(900);
+    fireEvent.click(view.getByRole('button', { name: 'Save 3.5 mg/dL', hidden: true })); // US-03 AC7 asks first
     await waitFor(async () => expect(await activeLdl()).toHaveLength(1), { timeout: 3000 });
     expect((await activeLdl())[0]).toBeCloseTo(toCanonicalValue('ldl', 3.5, 'conventional'), 6);
   });
@@ -786,6 +788,8 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
       await waitFor(async () => expect(await pillSays(view)).toBe(US));
       press(await ldlDraft(view));
       press(q(view, '.alr-add-btn') as HTMLElement);
+      await settle(900);
+    fireEvent.click(view.getByRole('button', { name: 'Save 3.5 mg/dL', hidden: true })); // US-03 AC7 asks first
       await waitFor(async () => expect(await activeLdl()).toHaveLength(1), { timeout: 3000 });
       expect((await activeLdl())[0]).toBeCloseTo(toCanonicalValue('ldl', 3.5, 'conventional'), 6);
       const again = await ldlChip(view);

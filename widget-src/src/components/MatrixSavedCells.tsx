@@ -1,6 +1,3 @@
-import { createPortal } from 'react-dom';
-import { checkCellUnit, UnitCheck } from './UnitCheck';
-
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
 import { numberText } from '@roadmap/health-core/typed-number';
@@ -25,6 +22,7 @@ import {
   trendGeometry,
   validateTypedValue,
 } from '../lib/blood-test-cell';
+import { checkCellUnit } from './UnitCheck';
 import { cellProblem, NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import type { MoveHeaders } from './MoveTestPanel';
@@ -49,7 +47,8 @@ export function BatchDateCell({ date, pinned, move }: { date: string; pinned: bo
 }
 
 interface ValueCellProps {
-  unitChecks?: RefObject<HTMLDivElement>;
+  cellId?: string;
+  unitChecks?: RefObject<HTMLDivElement | null>;
   historyRow?: boolean;
   // Absent for a lab value, which is edited in its stored unit.
   metric?: MetricType;
@@ -97,9 +96,10 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  unitChecks, historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
+  cellId, unitChecks, historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
 }: ValueCellProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = cellId ?? generatedId;
   const context = describedBy(labelledBy, name && id);
   const [state, setState] = useState<ValueCellState>(CLOSED);
   const machine = useRef(state);
@@ -213,7 +213,7 @@ export function ValueCell({
     const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readLab(typed))!;
     const newValue = core ? cellToSI(core.metric, parsed, core.display) : parsed;
     if (sameAsSaved(parsed, initialDisplay, newValue, value)) return 'unchanged';
-    if (unitChecks && core && typed !== confirmedText) {
+    if ((unitChecks !== undefined || historyRow) && core && typed !== confirmedText) {
       const check = checkCellUnit(core.metric, parsed, core.display);
       if (check) return { check };
     }
@@ -223,8 +223,15 @@ export function ValueCell({
 
   if (open) {
     const submit = () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter') });
+    const result = !!core && state.kind !== 'saving' && verdict('enter');
+    const unitNotice = typeof result === 'object' && 'check' in result ? {
+      target: unitChecks, name, check: result.check, say,
+      save: () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter', state.typed) }),
+      edit: () => inputRef.current?.focus(),
+    } : undefined;
     const input = (
       <NumericInputCell
+        unitNotice={unitNotice}
         metric={core?.metric}
         display={core?.display}
         isOwnUnit={isOwnUnit}
@@ -248,12 +255,6 @@ export function ValueCell({
         onBlur={historyRow ? undefined : e => ownUnitControl(e.relatedTarget) ? leaveForUnit() : send({ type: 'blurred' })}
       />
     );
-    const result = unitChecks && state.kind !== 'saving' && verdict('enter');
-    if (unitChecks?.current && typeof result === 'object' && 'check' in result) {
-      const save = () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter', state.typed) });
-      const notice = <UnitCheck name={name ?? ''} check={result.check} save={save} edit={() => inputRef.current?.focus()}/>;
-      return <>{input}{createPortal(notice, unitChecks.current)}</>;
-    }
     if (!historyRow) return input;
     const cancel = () => send({ type: 'escape' });
     return (
@@ -264,7 +265,7 @@ export function ValueCell({
         <div className="md-correction-actions" onPointerDown={e => {
           if (e.target instanceof HTMLButtonElement) e.target.focus();
         }}>
-          <button type="button" disabled={state.kind === 'saving'} className="md-add-save" onClick={submit}>Save</button>
+          <button type="button" disabled={state.kind === 'saving'} className="md-add-save" onClick={e => { if (unitNotice) e.currentTarget.focus(); submit(); }}>Save</button>
           <button type="button" disabled={state.kind === 'saving'} className="md-history-correct" onClick={cancel}>Cancel</button>
         </div>
       </div>

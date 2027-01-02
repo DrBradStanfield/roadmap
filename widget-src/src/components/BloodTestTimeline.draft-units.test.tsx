@@ -97,6 +97,46 @@ function page(rows: ApiMeasurement[] = [], start?: UnitSystem, mountedIn: UnitSy
 const draftValue = (saved: Record<string, number>, metric = 'ldl') =>
   Object.entries(saved).find(([k]) => k.startsWith(`${metric}@`) && k !== `${metric}@2026-08-15`)![1];
 
+it.each([['ldl', '1', '135'], ['triglycerides', '15', '150']])('US-03 AC7 waits for the rest of %s', async (metric, prefix, full) => {
+  const p = page([], undefined, 'conventional');
+  const input = p.cell(METRIC_LABELS[metric]);
+  typeInto(input, prefix);
+  await wait(799);
+  expect(p.view.container.querySelector('.lpa-check')).toBeNull();
+  typeInto(input, full);
+  await wait(800);
+  expect(p.view.container.querySelector('.lpa-check')).toBeNull();
+  typeInto(input, prefix);
+  await wait(800);
+  expect(p.view.container.querySelector('.lpa-check')).toBeTruthy();
+});
+
+it('US-03 AC7 describes and announces the held cell on blur', async () => {
+  const p = page([], undefined, 'conventional');
+  typeInto(p.ldl(), '1');
+  await p.leave();
+  expect(p.onSaveBatch).not.toHaveBeenCalled();
+  const question = p.view.container.querySelector('.lpa-check p')!;
+  expect(p.ldl().getAttribute('aria-invalid')).toBe('true');
+  expect(document.getElementById(p.ldl().getAttribute('aria-describedby')!)).toBe(question);
+  expect(question.hasAttribute('role')).toBe(false);
+  expect(p.view.container.querySelector('.bt-cell-messages')?.textContent).toContain(question.textContent);
+});
+
+it.each(['draft', 'backfill'])('US-03 AC7 Save returns focus to the %s', async kind => {
+  const p = page(history([['hdl', 1.2, '2026-08-15']]), undefined, 'conventional');
+  const input = p.cell('LDL cholesterol', `.bt-cell-${kind} input`);
+  typeInto(input, '1');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await wait(0);
+  expect(p.onSaveBatch).not.toHaveBeenCalled();
+  const button = p.view.getByRole('button', { name: /^Save .*mg/ });
+  act(() => button.focus());
+  fireEvent.click(button);
+  await wait(0);
+  expect(document.activeElement === input).toBe(true);
+});
+
 it.each(Object.keys(UNIT_SWAP_FLOORS))('US-03 AC7 checks the mg/dL box for %s', async metric => {
   const p = page([], undefined, 'conventional');
   typeInto(p.cell(METRIC_LABELS[metric]), '0.1');
@@ -105,12 +145,32 @@ it.each(Object.keys(UNIT_SWAP_FLOORS))('US-03 AC7 checks the mg/dL box for %s', 
   expect(p.view.getByRole('button', { name: 'Save 0.1 mg/dL' })).toBeTruthy();
 });
 
+it('US-03 AC7 keeps focus when the saved row replaces the backfill', async () => {
+  const day = '2026-08-15';
+  const rows = history([['hdl', 1.2, day]]);
+  const draw = (bloodTestHistory: ApiMeasurement[]) => (
+    <BloodTestTimeline bloodTestHistory={bloodTestHistory} unitSystem="conventional" unitOverrides={{}}
+      onToggleFieldUnit={() => ({ from: 'conventional', to: 'si' })} onCorrectValue={async () => 'ok'}
+      onSaveBatch={async () => new Map()} isSaving={false} hasApiResponse prefillRef={{ current: null }}/>
+  );
+  const view = render(draw(rows));
+  const row = () => view.getByText('LDL cholesterol').closest('.bt-row')!;
+  typeInto(row().querySelector<HTMLInputElement>('.bt-cell-backfill input')!, '3.4');
+  const button = view.getByRole('button', { name: /^Save .*mg/ });
+  act(() => button.focus());
+  fireEvent.click(button);
+  await wait(0);
+  view.rerender(draw(history([['hdl', 1.2, day], ['ldl', mgdl(3.4), day]])));
+  await wait(0);
+  expect(document.activeElement === row().querySelector('.bt-cell-clickable')).toBe(true);
+});
+
 it('US-03 AC7 asks about a possible unit swap before saving as typed', async () => {
   const p = page([], undefined, 'conventional');
   typeInto(p.ldl(), '3.4');
   await p.leave();
   expect(p.onSaveBatch).not.toHaveBeenCalled();
-  expect(p.view.getByText('3.4 mg/dL is 0.09 mmol/L, below any usual result; was the printed unit mmol/L?')).toBeTruthy();
+  expect(within(p.view.container.querySelector<HTMLElement>('.lpa-check')!).getByText('3.4 mg/dL is 0.09 mmol/L, below any usual result; was the printed unit mmol/L?')).toBeTruthy();
   fireEvent.click(p.view.getByRole('button', { name: 'Save 3.4 mg/dL' }));
   await wait(0);
   expect(draftValue(p.saved())).toBeCloseTo(mgdl(3.4), 6);

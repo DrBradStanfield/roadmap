@@ -21,7 +21,7 @@ import { BackfillCell, SAME_SLOT, cellName } from './MatrixInputCells';
 export { SAME_SLOT } from './MatrixInputCells';
 import { CommitTickButton } from './CommitTickButton';
 import { DraftDateCell } from './DraftDateCell';
-import { checkCellUnit, UnitCheck } from './UnitCheck';
+import { checkCellUnit, type UnitNotice } from './UnitCheck';
 import { LpaChecks } from './LpaChecks';
 import { LpaUnitControl } from './LpaUnitControl';
 import type { MoveHeaders } from './MoveTestPanel';
@@ -220,6 +220,18 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
 
   const checks = useRef<HTMLDivElement>(null);
   const gridId = useId();
+  const notices = new Map<string, UnitNotice>();
+  for (const cell of cells) {
+    if (!cell.check) continue;
+    const key = `${cell.column ?? 'draft'}.${cell.metric}`;
+    const edit = () => document.getElementById(gridId + key)?.focus();
+    notices.set(key, {
+      target: checks, check: cell.check, say, edit,
+      name: cellName(METRIC_LABELS[cell.metric] ?? cell.metric, cell.date, cell.column === null),
+      disabled: isSaving || hasApiResponse === false,
+      save: () => { edit(); void save([cell]); },
+    });
+  }
   const rootRef = useRef<HTMLDivElement>(null);
   // Hiding the page must never commit a matrix draft.
   useSaveOnLeave(rootRef, handleSave);
@@ -286,6 +298,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     return (
                       <BackfillCell draft
                         key={cellId} id={gridId + cellId}
+                        unitNotice={notices.get(cellId)}
                         metric={row.metric}
                         name={cellName(row.label, c.date, true)}
                         display={display}
@@ -307,6 +320,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     return (
                       <BackfillCell
                         key={cellId} id={gridId + cellId}
+                        unitNotice={notices.get(cellId)}
                         metric={row.metric}
                         name={cellName(row.label, c.date)}
                         display={display}
@@ -326,6 +340,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                   const cellId = `${c.date}.${row.metric}`;
                   return (
                     <ValueCell
+                      cellId={gridId + cellId}
                       unitChecks={checks}
                       key={cellId}
                       metric={row.metric}
@@ -364,12 +379,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
         </div>
       </div>
       <div ref={checks}/>
-      {cells.map(c => c.check && (
-        <UnitCheck key={slotOf(c.date, c.metric)} check={c.check}
-          name={cellName(METRIC_LABELS[c.metric] ?? c.metric, c.date, c.column === null)}
-          edit={() => document.getElementById(`${gridId}${c.column ?? 'draft'}.${c.metric}`)?.focus()}
-          disabled={isSaving || hasApiResponse === false} save={() => void save([c])}/>
-      ))}
       {cellMessages}
       {asksLpa && onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
     </div>

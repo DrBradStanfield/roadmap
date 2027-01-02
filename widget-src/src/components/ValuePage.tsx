@@ -33,6 +33,7 @@ import { useBpPair } from '../lib/useBpPair';
 import { buildColumns, pressureCell } from '../lib/vitals-columns';
 import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
+import { checkCellUnit, UnitCheck } from './UnitCheck';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
@@ -234,7 +235,7 @@ const dayRows = (history: ApiMeasurement[], metrics: readonly MetricType[], day:
 function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, onDone, dirtyRef, onToggleFieldUnit, onWeightAnswered }: {
   metric: MetricType | null; history: ApiMeasurement[]; unit: ReturnType<RowContext['unitOf']>;
   draft: ValueEntryDraft; send: (event: DraftEvent) => void;
-  onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => void;
+  onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => () => void;
   // focusInForm includes focus dropped by a form control.
   onDone: (day: string, focusInForm: boolean) => void;
   dirtyRef: MutableRefObject<boolean>;
@@ -260,7 +261,13 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // Read updated rows after the re-render from a 'changed' refusal, not during the submit.
   const [refusals, countRefusal] = useReducer((n: number) => n + 1, 0);
   useEffect(() => { if (refusals) sendDraft({ type: 'refused', form: draft.form, rows: rowsOn(date), erase: getShownErase() }); }, [refusals]);
-  const rangeWait = useRangeWait();
+  const saved = !metric && held[0] && held[1] ? held.map((r, i) => typedText(metrics[i], r!.value)) : ['', ''];
+  const [text, dia] = [typedSys ?? saved[0], typedDia ?? saved[1]];
+  const validation = metric ? validateTypedValue(metric, text, unit) : null;
+  const check = metric && validation?.number !== undefined && !validation.error && !typedInOther(entry, unit)
+    ? checkCellUnit(metric, validation.number, unit) : null;
+  const questionId = useId();
+  const rangeWait = useRangeWait(check?.question);
   const errorId = useId();
   const typed = (box: 'text' | 'dia', value: string) => {
     if (metric) {
@@ -276,8 +283,6 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
     sendDraft({ type: 'unitChanged', unit });
     send({ type: 'unitChanged' });
   }, [unit]);
-  const saved = !metric && held[0] && held[1] ? held.map((r, i) => typedText(metrics[i], r!.value)) : ['', ''];
-  const [text, dia] = [typedSys ?? saved[0], typedDia ?? saved[1]];
   // Flag unsaved typing so leaving can ask first.
   dirtyRef.current = metric ? text !== '' : (text !== '' || dia !== '') && (text !== saved[0] || dia !== saved[1]);
   useEffect(() => () => { dirtyRef.current = false; }, []);
@@ -293,16 +298,17 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   const parse = (): Record<string, number> | string => {
     if (!date || date > today) return 'Choose a day up to today.';
     if (metric) {
-      const fault = text === '' ? 'Enter a value' : validateTypedValue(metric, text, unit).error;
+      const fault = text === '' ? 'Enter a value' : validation?.error;
       return fault ?? { [metric]: cellToSI(metric, readTypedValue(metric, text, unit)!, unit) };
     }
     return bpPairForSave(text, dia);
   };
 
-  const add = () => withClaim(claim, async () => {
+  const add = (confirmedText?: string) => withClaim(claim, async () => {
     settle();
     const values = parse();
     if (typeof values === 'string') { send({ type: 'faulted', message: values }); return; }
+    if (check && confirmedText !== text) return;
     send({ type: 'sent' });
     let unchanged: boolean;
     let refused: Refused;
@@ -337,7 +343,9 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
 
   // Read-only keeps focus and the keyboard. Clearing on success must never wipe later typing.
   const saving = form.kind === 'saving';
-  const valueError = metric && !rangeWait.waits('value', text) ? validateTypedValue(metric, text, unit).error : null;
+  const waits = rangeWait.waits('value', text);
+  const valueError = waits ? null : validation?.error;
+  const notice = !saving && !waits && check;
   const offer = metric && valueError && onToggleFieldUnit ? otherUnitOffer(metric, text, unit) : null;
   const changeUnit = () => {
     if (!metric || !offer || !onToggleFieldUnit) return;
@@ -351,7 +359,11 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   const { sysError, diaError } = pair;
   const alert = form.kind === 'ready' ? form.message : null;
   const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
-  const box = (error: string | null | undefined) => ({ 'aria-invalid': !!error, 'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : undefined, onBlur: settle });
+  const box = (error: string | null | undefined) => ({
+    'aria-invalid': !!error || !!notice,
+    'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : notice ? questionId : undefined,
+    onBlur: settle,
+  });
   return (
     <form ref={formRef} className="md-add" noValidate onSubmit={e => { e.preventDefault(); void add(); }}>
       <label className="md-add-field">
@@ -387,6 +399,8 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
       {/* Keyed by role so promoting an inline error to role="alert" re-announces it. */}
       {lines.map((m, i) => <p key={`${m === alert}${m}`} id={`${errorId}${i}`} className="error-message" role={m === alert ? 'alert' : undefined}>{m}</p>)}
+      {metric && notice && <UnitCheck check={notice} name={METRIC_LABELS[metric] ?? metric} questionId={questionId} say={say}
+        save={() => void add(text)} edit={() => firstRef.current?.focus()}/>}
       {offer && <div className="md-unit-offer">
         <span>{offer.question}</span>
         <button type="button" className="md-history-correct" data-unit-control onClick={changeUnit}>{offer.action}</button>
