@@ -1,3 +1,4 @@
+import { distinctLabRows } from './distinct-lab-rows';
 import * as z from './zod';
 import { type MetricType } from './units';
 import { reportedToCanonical } from './units-reported';
@@ -206,7 +207,8 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
   // A printed name must never displace a row that kept its own core metric that day.
   const reportDayOf = (d?: string) => (!d || d === reportDay ? '' : d);
   const blank: typeof parsed.values = [];
-  const planned = parsed.values.flatMap(v => {
+  const readings = <T extends object>(rows: T[]) => mode === 'full' ? distinctLabRows(rows) : rows;
+  const planned = readings(parsed.values).flatMap(v => {
     const printedName = printedOf(v);
     const coreKey = VALID_METRICS.includes(v.metric as MetricType);
     if (!printedName && coreKey) return [{ v, printedName, name: v.metric, to: v.metric, lab: false }];
@@ -235,7 +237,7 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
       coreIn.push({ ...v, metric: to, printedName });
     }
   }
-  for (const v of parsed.additionalValues) {
+  for (const v of readings(parsed.additionalValues)) {
     const printedName = printedOf(v);
     labIn.push(printedName ? { ...v, name: filingName(v.name, printedName), printedName } : { ...v, printedName });
   }

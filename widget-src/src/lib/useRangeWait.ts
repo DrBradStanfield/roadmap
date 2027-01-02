@@ -1,12 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useReducer } from 'react';
+import { ADVANCE_PAUSE_MS } from '@roadmap/health-core/bp-advance';
 
-// Settle on blur or Enter even if more typing could bring the value into range.
-// Pass the displayed text to waits so a changed value after a unit switch is judged at once.
-export function useRangeWait() {
-  const [held, setHeld] = useState<{ key: string; text: string } | null>(null);
+const settled = { kind: 'settled' } as const;
+type Typing = { kind: 'typing'; key: string; text: string };
+type Wait = typeof settled | Typing;
+type Event = Wait | { kind: 'expired'; held: Typing };
+
+export function transition(state: Wait, event: Event): Wait {
+  if (event.kind === 'expired') return state === event.held ? settled : state;
+  return event;
+}
+
+// A unit question can also settle on a pause. Other fields wait for blur or Enter.
+export function useRangeWait(question?: string) {
+  const [held, send] = useReducer(transition, settled);
+  useEffect(() => {
+    if (!question || held.kind !== 'typing') return;
+    const timer = window.setTimeout(() => send({ kind: 'expired', held }), ADVANCE_PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [held, question]);
   return {
-    typed: (key: string, text: string, couldFit: boolean) => setHeld(couldFit ? { key, text } : null),
-    settle: () => setHeld(null),
-    waits: (key: string, text?: string) => held?.key === key && (text === undefined || text === held.text),
+    typed: (key: string, text: string, couldFit: boolean) => send(couldFit ? { kind: 'typing', key, text } : settled),
+    settle: () => send(settled),
+    waits: (key: string, text?: string) => held.kind === 'typing' && held.key === key && (text === undefined || text === held.text),
   };
 }
