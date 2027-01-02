@@ -26,6 +26,15 @@ const SHARED = {
   pdfJpegQuality: 0.8,
 } as const;
 
+// Half a page wide and a fifth high can hold a table. Count each raster separately.
+export const PDF_TABLE_SHARE = 0.10;
+export type PdfPageMode = 'text' | 'image' | 'both';
+
+export function pdfPageMode(textLength: number, pictureShare: number): PdfPageMode {
+  if (textLength <= SHARED.textPageThreshold) return 'image';
+  return pictureShare >= PDF_TABLE_SHARE ? 'both' : 'text';
+}
+
 // Bound the scan before allocating a canvas or thumbnail.
 export function pdfRenderScaleFor({ width, height }: { width: number; height: number }): number {
   return Math.min(SHARED.pdfRenderScale, SHARED.pdfMaxRenderSide / Math.max(width, height));

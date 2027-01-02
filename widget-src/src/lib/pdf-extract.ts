@@ -1,6 +1,8 @@
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';
 import workerCode from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
+import { largestImageShare } from './pdf-image-share';
+import type { PdfPageMode } from '@roadmap/health-core/upload-rules';
 import type { PdfFragment } from '@roadmap/health-core/pdf-layout';
 
 // Inline the pdf.js worker as a blob URL for any CDN origin, with the Promise.withResolvers polyfill first.
@@ -14,6 +16,7 @@ export interface PdfReadRules {
   maxPageChars: number;
   /** Use text only when runs joined by spaces exceed this character count. */
   textThreshold: number;
+  pageMode: (textLength: number, pictureShare: number) => PdfPageMode;
   renderScale: (page: { width: number; height: number }) => number;
   pdfJpegQuality: number;
   cutText: (text: string, max: number) => string;
@@ -55,7 +58,8 @@ export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: A
   }
 }
 
-async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, textThreshold, renderScale, pdfJpegQuality, cutText, layoutPage }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, rules: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+  const { maxPages, maxPageChars, textThreshold, pageMode, renderScale, pdfJpegQuality, cutText, layoutPage } = rules;
   const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
   let cut = false;
@@ -65,14 +69,17 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
 
     const runs = (await page.getTextContent()).items as TextRun[];
     const joined = runs.map(run => run.str || '').join(' ').trim();
-    if (joined.length > textThreshold) {
+    const share = joined.length > textThreshold ? await largestImageShare(page) : 0;
+    const mode = pageMode(joined.length, share);
+    if (mode !== 'image') {
       const fragments = fragmentsOf(runs);
       const text = (fragments && layoutPage(fragments)) || joined;
       const label = `[Page ${i}/${pdf.numPages}]\n`;
       const kept = cutText(text, maxPageChars - label.length);
       cut ||= kept.length < text.length;
       pages.push({ type: 'text', content: label + kept });
-    } else {
+    }
+    if (mode !== 'text') {
       const viewport = page.getViewport({ scale: renderScale(page.getViewport({ scale: 1 })) });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
