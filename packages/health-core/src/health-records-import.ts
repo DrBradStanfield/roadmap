@@ -310,7 +310,7 @@ export function importHealthRecords(
     changed = true;
   }
 
-  // Keep new rows in the delivery's order, as the import page lists them.
+  // Keep new results in the delivery's order, as the import page lists them.
   const added = rows.splice(file.labValues.length).map((row, i) => ({ row, place: places[i] ?? 0 })).sort((a, b) => a.place - b.place);
   return { file: changed ? stampUpdatedAt({ ...file, labValues: [...rows, ...added.map(({ row }) => row)] }, now) : file, counts };
 }
@@ -346,7 +346,7 @@ function parsedInOrder(records: ClinicalRecordInput[], holds: (identity: string)
   return [...unread, ...results.flatMap(({ versions, place }) => versions.map((v) => ({ ...v, place })))];
 }
 
-// Versions that `versionOrder` cannot order keep the delivery's order.
+// Versions without one common order keep the delivery's order.
 function oldestFirst(versions: Read[]): Read[] {
   const undated = versions.filter((v) => Number.isNaN(stampOf(v)));
   if (undated.length && (undated.length < versions.length || undated.some(({ obs }) => !/^\d+$/.test(obs.meta?.versionId ?? '')))) return versions;

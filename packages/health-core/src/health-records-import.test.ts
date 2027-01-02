@@ -1541,6 +1541,31 @@ describe('US-72 AC9a: one delivery is a set', () => {
     expect(run(empty(), batch).file.labValues.map((m) => m.metricName)).toEqual(['ferritin', 'ldl', 'tsh']);
   });
 
+  it('a result counts with its newest version, and a withdrawn result holds no day', () => {
+    const amended = event({ id: 'a', version: 4, value: 4.1, status: 'amended' });
+    for (const batch of orders([a, amended, c])) expect(active(run(empty(), batch).file)).toEqual([4.1]);
+    const freed = run(held, [withdrawn], LATER).file;
+    const again = event({ id: 'a', version: 3, value: 4.4 });
+    for (const batch of orders([again, event({ id: 'b', version: 5, value: 3.1 })])) expect(active(run(freed, batch, LATER).file)).toEqual([3.1]);
+  });
+
+  it('a version marker keeps its place among the new rows', () => {
+    const marker = event({ id: 'a', version: 2, value: 4.6 });
+    const batch = [rec(lab('2276-4', 85, 'ng/mL')), rec(lab('3016-3', 2, 'mIU/L', { meta: { lastUpdated: '2026-10-30T10:00:00Z' } })), marker];
+    expect(run(held, batch, LATER).file.labValues.slice(1).map((m) => m.metricName)).toEqual(['ferritin', 'tsh', 'ldl']);
+  });
+
+  it('Limit: versions without one common order keep the delivery\'s order', () => {
+    const ldl = (status: string, meta: object) => rec(obs(R4_LDL, { id: 'a', status, meta }));
+    for (const [first, gone] of [
+      [ldl('final', { versionId: '9', lastUpdated: '2026-10-22T10:00:00Z' }), ldl('entered-in-error', { versionId: '10' })],
+      [ldl('final', { versionId: 'x' }), ldl('entered-in-error', { versionId: 'y' })],
+    ]) {
+      expect(active(run(empty(), [first, gone]).file)).toEqual([]);
+      expect(active(run(empty(), [gone, first]).file)).toEqual([4.6]);
+    }
+  });
+
   it('every order of a random delivery gives one record and one set of counts', async () => {
     const events = (max: number) => fc.uniqueArray(fc.record({
       id: fc.constantFrom('a', 'b', 'c'), version: fc.integer({ min: 1, max: 5 }), value: fc.constantFrom(4.6, 3.1, 2.5),
