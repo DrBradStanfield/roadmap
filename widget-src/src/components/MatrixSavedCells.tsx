@@ -66,6 +66,7 @@ interface ValueCellProps {
   onDeactivate?: () => void;
   onCorrect?: CorrectFn;
   say?: (message: string) => () => void;
+  ask?: (question: string) => () => void;
   // Spoken before the value, and as the editor's name. `name` is an attribute, so never a value or a lab
   // test's name: `labelledBy` points at that text on the page, and `unitId` at the row's unit.
   name?: string;
@@ -96,7 +97,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  cellId, unitChecks, historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
+  cellId, unitChecks, historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, ask = say, name, labelledBy, unitId,
 }: ValueCellProps) {
   const generatedId = useId();
   const id = cellId ?? generatedId;
@@ -225,7 +226,7 @@ export function ValueCell({
     const submit = () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter') });
     const result = !!core && state.kind !== 'saving' && verdict('enter');
     const unitNotice = typeof result === 'object' && 'check' in result ? {
-      target: unitChecks, name, check: result.check, say,
+      target: unitChecks, name, check: result.check, say: ask,
       save: () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter', state.typed) }),
       edit: () => inputRef.current?.focus(),
     } : undefined;

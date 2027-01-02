@@ -77,6 +77,7 @@ export function ValuePage({ subject, testDates, history, medicationHistory, labV
     titleRef.current?.focus({ preventScroll: true });
   }, []);
   const [say, messages] = useLiveRegion('md-page-messages', '');
+  const [ask, questions] = useLiveRegion('bt-cell-messages');
 
   const series = useMemo(() => groupLabValues(labValues).flatMap(g => g.series), [labValues]);
   const lab = subject.kind === 'lab' ? series.find(s => s.seriesKey === subject.seriesKey) : undefined;
@@ -183,7 +184,7 @@ export function ValuePage({ subject, testDates, history, medicationHistory, labV
         ? labForm && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
                                    preset={labForm} dirtyRef={dirtyRef}/>
         : <AddValue onToggleFieldUnit={onToggleFieldUnit} key={draft.form} metric={metric} history={history} unit={unit} draft={draft} send={sendDraft}
-                    onSave={onSave} say={say} onDone={corrected} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
+                    onSave={onSave} say={say} ask={ask} onDone={corrected} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
 
       <h4 className="md-page-subtitle">History</h4>
       {subject.kind === 'bp' && <span id={`${titleId}correct`} hidden>Correct the reading of</span>}
@@ -206,11 +207,11 @@ export function ValuePage({ subject, testDates, history, medicationHistory, labV
                           aria-labelledby={`${titleId}correct ${titleId}day${i}`}>Correct</button>
                 </span>
               ) : metric ? (
-                <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}
+                <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say} ask={ask}
                            onActivate={() => setEditors(n => n + 1)} onDeactivate={() => setEditors(n => n - 1)} labelledBy={`${titleId} ${titleId}day${i}`}/>
               ) : (
                 <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)} isOwnUnit={written => isOwnUnit(lab?.seriesKey ?? '', labPoints.get(r.id)?.unit ?? '', written)}
-                           labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
+                           labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say} ask={ask}/>
               )}
               {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.dia ? [r.id, r.dia.id] : [r.id]} label={label} day={r.day}
                 value={[shownText(r), shownUnit(r)].filter(Boolean).join(' ')}/>}
@@ -222,6 +223,7 @@ export function ValuePage({ subject, testDates, history, medicationHistory, labV
       <ReadingLink link={aboutPage(key)}/>
       <ReadingLink link={guideLink('value', key)}/>
       {messages}
+      {questions}
     </section>
   );
 }
@@ -232,10 +234,10 @@ const dayRows = (history: ApiMeasurement[], metrics: readonly MetricType[], day:
   return metrics.map(m => index.get(slotOf(day, m)) ?? null);
 };
 
-function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, onDone, dirtyRef, onToggleFieldUnit, onWeightAnswered }: {
+function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, ask, onDone, dirtyRef, onToggleFieldUnit, onWeightAnswered }: {
   metric: MetricType | null; history: ApiMeasurement[]; unit: ReturnType<RowContext['unitOf']>;
   draft: ValueEntryDraft; send: (event: DraftEvent) => void;
-  onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => () => void;
+  onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => () => void; ask: (question: string) => () => void;
   // focusInForm includes focus dropped by a form control.
   onDone: (day: string, focusInForm: boolean) => void;
   dirtyRef: MutableRefObject<boolean>;
@@ -399,7 +401,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
       {/* Keyed by role so promoting an inline error to role="alert" re-announces it. */}
       {lines.map((m, i) => <p key={`${m === alert}${m}`} id={`${errorId}${i}`} className="error-message" role={m === alert ? 'alert' : undefined}>{m}</p>)}
-      {metric && notice && <UnitCheck check={notice} name={METRIC_LABELS[metric] ?? metric} questionId={questionId} say={say}
+      {metric && notice && <UnitCheck check={notice} name={METRIC_LABELS[metric] ?? metric} questionId={questionId} say={ask}
         save={() => void add(text)} edit={() => firstRef.current?.focus()}/>}
       {offer && <div className="md-unit-offer">
         <span>{offer.question}</span>

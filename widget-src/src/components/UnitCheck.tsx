@@ -27,7 +27,7 @@ export function UnitCheck({ check, name, disabled, save, edit, say, target, ques
   const [, drawn] = useReducer((count: number) => count + 1, 0);
   useEffect(drawn, [drawn]);
   const notice = (
-    <div className="screening-notice lpa-check" role="group" aria-labelledby={name ? id : questionId}>
+    <div className="screening-notice lpa-check" data-clarity-mask="true" role="group" aria-labelledby={name ? id : questionId}>
       {name && <strong id={id}>{name}</strong>}
       <p id={questionId}>{check.question}</p>
       <div className="alr-add-actions">
