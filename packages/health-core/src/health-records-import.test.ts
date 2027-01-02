@@ -1627,7 +1627,7 @@ describe('US-72 AC9a: one delivery is a set', () => {
       if (!typed.ok) throw new Error('setup');
       const g = (version: number, over: object) => event({ id: 'g', version, value: 2.5, drawn: at('07:00'), ...over });
       const unreadable = rec(obs(R4_LDL, { id: 'g', effectiveDateTime: at('07:00'), meta: { lastUpdated: '2026-10-24T10:00:00Z' }, valueQuantity: { value: 2.5, unit: 'bananas' } }));
-      for (const last of [g(3, { status: 'cancelled' }), unreadable]) {
+      for (const last of [g(3, { status: 'cancelled' }), g(3, { drawn: '2026-10-22T07:00:00Z' }), unreadable]) {
         expect(lands([evening, g(1, {}), g(2, { status: 'entered-in-error' }), last], typed.file)).toEqual([3.1]);
       }
     });
@@ -1649,6 +1649,18 @@ describe('US-72 AC9a: one delivery is a set', () => {
       const back = { ...gone, labValues: gone.labValues.map((m, i) => (i === 0 ? { ...m, status: 'active' as const } : m)) };
       expect(active(back)).toEqual([4.6]);
       expect(lands([withdrawn, evening], back)).toEqual([3.1]);
+    });
+
+    it('a version that cannot land, or that the record knows, does not make its result the newest', () => {
+      const other = event({ id: 'e', version: 5, value: 3.1 });
+      const first = event({ id: 'x', version: 1, value: 2.5 });
+      expect(lands([first, event({ id: 'x', version: 9, value: 2.5, status: 'cancelled' }), other])).toEqual([3.1]);
+      const last = event({ id: 'x', version: 9, value: 2.5 });
+      const known = run(empty(), [last]).file;
+      const removed = { ...known, labValues: known.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      const bare = event({ id: 'x', version: 10, value: 2.2, stamped: false });
+      expect(lands([bare, other], removed)).toEqual([3.1]);
+      expect(lands([last, bare, other], removed)).toEqual([3.1]);
     });
 
     it('a result with no lastUpdated ranks last, and three results do not go round in a circle', () => {

@@ -346,11 +346,13 @@ const stampOf = ({ obs }: Read) => Date.parse(obs.meta?.lastUpdated ?? '');
 // The day a result takes is its first version's, and its draw time the newest one given for that day.
 // It is gone when a withdrawal is the last of its versions that changes anything: a cancelled one after it does not.
 // Infinity means no draw time: only a date, only `issued`, or exactly midnight as written, which can stand for a date alone.
-function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day: string | undefined; drawn: number; gone: boolean } {
+function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day: string | undefined; drawn: number; stamp: number; gone: boolean } {
   let day: string | undefined;
   let drawn = Infinity;
+  let stamp = 0;
   let gone = false;
-  for (const { obs } of versions) {
+  for (const version of versions) {
+    const { obs } = version;
     if (obs.status === 'entered-in-error') gone = true;
     const reading = LANDS.has(obs.status) ? readingOf(obs, now, prior?.recordedAt) : null;
     if (!reading || reading === 'undated') continue;
@@ -358,11 +360,12 @@ function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day
     if (slot !== (prior ? slotOfRow(prior) : day ?? slot)) continue;
     day = slot;
     gone = false;
+    stamp = Math.max(stamp, stampOf(version) || 0);
     const effective = obs.effectiveDateTime ?? obs.effectivePeriod?.start;
     const at = effective && !/^[\d-]{10}($|T00:00:00(?!\.\d*[1-9]))/.test(effective) ? drawnAt(effective, now) : null;
     if (at) drawn = Date.parse(at);
   }
-  return { day, drawn, gone };
+  return { day, drawn, stamp, gone };
 }
 
 // A delivery is a set. Read each result's versions together, results that hold a day first, so a day given up is free for the others.
@@ -383,7 +386,7 @@ function parsedInOrder(
   }
   const results = [...groups].map(([identity, found], place) => {
     const versions = oldestFirst(found);
-    return { identity, versions, place, held: Number(holds(identity)), stamp: Math.max(...versions.map((v) => stampOf(v) || 0)), ...wants(identity, versions) };
+    return { identity, versions, place, held: Number(holds(identity)), ...wants(identity, versions) };
   });
   const byUpdate = new Set(results.flatMap(({ gone, day, drawn }) => (drawn === Infinity && !gone ? [day] : [])));
   const drawOf = ({ gone, day, drawn }: (typeof results)[number]) => (gone ? Infinity : byUpdate.has(day) ? 0 : drawn);
