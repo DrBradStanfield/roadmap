@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// US-02 AC28 in the waist-to-height block: the question waits until the typed box is left, as an error does (US-74 AC2).
+// US-02 AC28 in the waist-to-height block: the question waits until the typed box is left, or its height has saved (US-74 AC4).
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { CHECK_HEIGHT_WEIGHT } from '@roadmap/health-core/height-weight-check';

@@ -137,7 +137,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-unit="${to}"]`)?.focus();
   };
 
-  // As an error does, the question waits until a typed box is left.
+  // The question waits until a typed box is left, or its height has saved.
   const settled = (['height', 'weight'] as const).every((field) => left.has(field) || !read.entered.has(field));
   const href = safeHref(nextUrl);
   const errorId = (field: Field) => `${id}-${field}-error`;
