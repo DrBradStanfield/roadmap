@@ -1,10 +1,12 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { jumpToId, type FormKit } from './form-kit';
 import { AFTER, heldBefore, leftover } from '../lib/after-jump';
 import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { FITS, INCHES_OVER, partNumber } from '../widgets/boxes';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
+import { ADVANCE_PAUSE_MS } from '@roadmap/health-core/bp-advance';
+import { heightWeightCheck } from '@roadmap/health-core/height-weight-check';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { ENTER_A_NUMBER } from '@roadmap/health-core/cell-input';
@@ -208,6 +210,38 @@ export function HeightBoxes(props: HeightBoxesProps) {
       {props.offer}
     </div>
   );
+}
+
+// US-02 AC28. The line moves what is below it, so it comes and goes only between presses. It shows 800 ms after a
+// number last changed, or on Enter, never on leaving a box. Numbers that are there at the start ask at once.
+// The words go in after the empty line is drawn, so a screen reader says them once.
+export function HeightWeightCheck({ heightCm, weightKg }: { heightCm?: number; weightKg?: number }) {
+  const [said, setSaid] = useState('');
+  const opening = useRef(true);
+  // No press is down after this time. A finger's click follows its pointerup. Not :active: Chromium sets none for a finger.
+  const freeAt = useRef(0);
+  useEffect(() => {
+    const onPress = (e: Event) => { freeAt.current = e.type === 'pointerdown' ? Infinity : Date.now() + 100; };
+    const events = ['pointerdown', 'pointerup', 'pointercancel', 'contextmenu', 'dragend']; // a menu or a dragged link can swallow the pointerup
+    for (const type of events) document.addEventListener(type, onPress, true);
+    return () => { for (const type of events) document.removeEventListener(type, onPress, true); };
+  }, []);
+  useEffect(() => {
+    const question = heightWeightCheck(heightCm, weightKg) ?? '';
+    let timer: number | undefined;
+    const say = () => {
+      window.clearTimeout(timer);
+      if (Date.now() < freeAt.current) timer = window.setTimeout(say, 50);
+      else setSaid(question);
+    };
+    const onEnter = (e: KeyboardEvent) => { if (e.key === 'Enter') say(); };
+    if (question && !opening.current) timer = window.setTimeout(say, ADVANCE_PAUSE_MS);
+    else say();
+    opening.current = false;
+    document.addEventListener('keydown', onEnter);
+    return () => { window.clearTimeout(timer); document.removeEventListener('keydown', onEnter); };
+  }, [heightCm, weightKg]);
+  return <p className="height-weight-check" aria-live="polite">{said}</p>;
 }
 
 interface HeightFieldProps {

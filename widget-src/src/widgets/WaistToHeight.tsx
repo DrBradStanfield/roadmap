@@ -10,7 +10,7 @@ import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { useOnPageHide } from '../lib/page-hide';
 import { AFTER, jumpTo, leftover } from '../lib/after-jump';
 import { refuseTypedPast } from '../lib/blood-test-cell';
-import { HeightBoxes } from '../components/HeightField';
+import { HeightBoxes, HeightWeightCheck } from '../components/HeightField';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { recordDays, recordMeasured, resultsFor, safeHref, startingUnits } from './body-measures';
 import { FIELDS, INPUT_OF, boxesFor, partNumber, readBox, readBoxes, switchBoxes, typed, type Boxes, type Field, type Part } from './boxes';
@@ -198,6 +198,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
         {box('waist', false)}
         {box('weight', true)}
       </div>
+      <HeightWeightCheck heightCm={read.values.heightCm} weightKg={read.values.weightKg} />
       <ResultsView results={results} />
       {results && href && <a className="hr-widget-next" href={href} onClick={follow}>{nextLabel?.trim() || NEXT_STEP_DEFAULT}</a>}
     </form>
