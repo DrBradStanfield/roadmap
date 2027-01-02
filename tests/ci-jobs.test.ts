@@ -114,6 +114,7 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     // A job or step allowed to fail reports success to `needs`, so `test` would go green over a red shard.
     expect(job('checks')).not.toMatch(/continue-on-error/);
     expect(job('unit')).not.toMatch(/continue-on-error/);
+    expect(job('proof')).not.toMatch(/continue-on-error/);
   });
 
   it("`test`'s own step exits non-zero unless both results are success, whatever its text says", () => {
