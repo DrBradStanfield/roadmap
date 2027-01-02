@@ -80,8 +80,8 @@ function loadDraft<K extends string>(storageKey: string): MatrixDraft<K> | null 
   }
 }
 
-function storeDraft<K extends string>(storageKey: string, value: MatrixDraft<K>): boolean {
-  if (holdsText(value)) return safeSetItem(storageKey, JSON.stringify({ erase: getShownErase(), record: chosenRecord(), value }));
+function storeDraft<K extends string>(storageKey: string, record: string, value: MatrixDraft<K>): boolean {
+  if (holdsText(value)) return safeSetItem(storageKey, JSON.stringify({ erase: getShownErase(), record, value }));
   safeRemoveItem(storageKey);
   return true;
 }
@@ -132,9 +132,9 @@ function openDrafts<K extends string>(grid: string, idOf: IdOf<K>): { state: Mat
 }
 
 // Text typed since this page read the key has another mark and stays.
-function release<K extends string>({ key, id, mark }: Kept, idOf: IdOf<K>): void {
+function release<K extends string>({ key, id, mark }: Kept, record: string, idOf: IdOf<K>): void {
   const draft = loadDraft<K>(key);
-  if (draft) storeDraft(key, draftOf(draft.draft.date, cellsIn(draft, idOf).filter(c => c.id !== id || markOf(c) !== mark)));
+  if (draft) storeDraft(key, record, draftOf(draft.draft.date, cellsIn(draft, idOf).filter(c => c.id !== id || markOf(c) !== mark)));
 }
 
 function withCell<K extends string>(
@@ -193,12 +193,13 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
   useEffect(() => {
     // Clear every page's draft if this page began log-off. Otherwise, off the chosen record, leave storage alone.
     if (ownLogOffHasBegun()) { draftKeys(storageKey).forEach(safeRemoveItem); return; }
+    const record = chosenRecord(); // read before the check: after a log-off it would name the next person's record
     if (!pageOnChosenRecord() || erase !== getShownErase()) return;
-    const stored = storeDraft(ownKey, draftOf(state.draft.date, cellsIn(state, idOf).filter(c => !c.meta[KEPT])));
+    const stored = storeDraft(ownKey, record, draftOf(state.draft.date, cellsIn(state, idOf).filter(c => !c.meta[KEPT])));
     kept.current = kept.current.filter((k) => {
       const meta = state.meta[k.id];
       if (meta && (meta[KEPT] || !stored)) return true;
-      release(k, idOf);
+      release(k, record, idOf);
       return false;
     });
   }, [storageKey, state]);

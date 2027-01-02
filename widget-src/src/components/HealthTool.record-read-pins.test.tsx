@@ -25,7 +25,7 @@ import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { addMeasurement, flushRoadmapStore, initRoadmapStore, loadLatestMeasurements, saveChangedMeasurements, saveMedication, saveScreening, getShownErase } from '../lib/roadmap-data';
-import { BT_TIMELINE_DRAFT_KEY, MIRROR_CHANGED_EVENT, VITALS_DRAFT_KEY, loadFromLocalStorage, loadGuestInputs } from '../lib/storage';
+import { BT_TIMELINE_DRAFT_KEY, draftKeys, MIRROR_CHANGED_EVENT, VITALS_DRAFT_KEY, loadFromLocalStorage, loadGuestInputs } from '../lib/storage';
 import { parseProposedEdit } from '@roadmap/health-core/chat-edits';
 import type { ChatEditTarget } from '../hooks/useChatState';
 import { openAboutYou, showTables, trackLiveRefresh, stopLiveRefresh, recordOnDisk, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
@@ -503,7 +503,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
     const view = await open(); // this tab restores it
     await settle(50); // About you's opened rows take the focus a frame later; a leave would commit the draft
     expect((await ldlDraft(view)).value).toBe('3.5');
-    localStorage.removeItem(BT_TIMELINE_DRAFT_KEY); // another tab emptied its copy, which shares the key
+    for (const key of draftKeys(BT_TIMELINE_DRAFT_KEY)) localStorage.removeItem(key); // another tab emptied the kept copy
     await toConventional();
     await settle(50);
     expect((await ldlDraft(view)).value).toBe(cellText('ldl', 3.5, 'conventional')); // US units at once, the quantity kept
