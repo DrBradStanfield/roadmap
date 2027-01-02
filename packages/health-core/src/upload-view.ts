@@ -1,5 +1,5 @@
 import { DOCUMENT_TYPES, type DocumentType } from './validation';
-import { documentKind, IMPORT_REVIEW_TEXT, isCoreRef, isOfferedRef, KIND_WORDS, NOT_SAVED_TEXT, notSavedGroups, valueAt, type ClassifiedValue, type NotSavedReason, type UnsureReason } from './import-review';
+import { documentKind, IMPORT_REVIEW_TEXT, isOfferedRef, KIND_WORDS, NOT_SAVED_TEXT, notSavedGroups, valueAt, type ClassifiedValue, type NotSavedReason, type UnsureReason } from './import-review';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { effectiveComparator, isReadableRow } from './readable-rows';
 import { type MetricType } from './units';
@@ -230,7 +230,7 @@ const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(re
 const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && reviewAt(review.labFiles, v.file).replacing.includes(v.ref);
 
 // A copy shares the winning row's conflict and refusal under Replace.
-const refusedRow = (review: UploadReview) => (v: ClassifiedValue) => isCoreRef(v.ref) && v.sent && !v.writes
+const refusedRow = (review: UploadReview) => (v: ClassifiedValue) => v.sent && !v.writes
   && (v.group === 'unsure' ? v.reasons.includes('outOfRange') && (!v.reasons.includes('conflict') || !!v.copy || replacingOf(review, v)) : v.group === 'notSaved' && v.reason !== 'sameDay');
 
 function refusedLines(refused: NonNullable<SaveOutcome['refused']>): string[] {
