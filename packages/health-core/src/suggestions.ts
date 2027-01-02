@@ -72,7 +72,9 @@ export function generateSuggestions(
 
   const cards = withEvidence(applyUnknownAgeMedicineGate(suggestions, results));
   // Unlike the food card, the stage 1 reason keeps the phrase for unknown or outdated eGFR.
-  const lowEgfr = !inputs.labEgfrOutdated && results.eGFR !== undefined && results.eGFR < EGFR_THRESHOLDS.mildlyDecreased;
+  // A creatinine too high to be real leaves no creatinine here, and never brings the phrase back.
+  const readable = inputs.creatinine !== undefined || !!limitOf(inputs, 'creatinine');
+  const lowEgfr = !(inputs.labEgfrOutdated && readable) && results.eGFR !== undefined && results.eGFR < EGFR_THRESHOLDS.mildlyDecreased;
   if (inputs.highPotassium || lowEgfr) {
     const stage1 = cards.find(card => card.id === 'bp-stage1');
     if (stage1?.reason) stage1.reason = stage1.reason.replace(STAGE1_POTASSIUM, '');
