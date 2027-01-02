@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@sentry/react": "^10.76.2",
-    "chart.js": "^4.6.3",
+    "chart.js": "^4.6.4",
     "chartjs-adapter-date-fns": "^3.0.0",
     "chartjs-plugin-annotation": "^3.1.0",
     "date-fns": "^4.1.0",
