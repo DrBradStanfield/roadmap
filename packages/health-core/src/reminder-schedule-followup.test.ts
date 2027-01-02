@@ -2,8 +2,7 @@
 // emailed reminder follows the plan's follow-up card, not the routine interval.
 // Organize (status unset or not_organized): due at the last screening's month,
 // which has passed, so the next daily email carries it. Scheduled: a check-in
-// 3 months after the last screening, even once that has passed. Completed:
-// unchanged (the post-follow-up interval). Never later than the routine date.
+// 3 months after the last screening, even once that has passed.
 // Neither date depends on today, so the phone's repeat days never move.
 import { describe, it, expect } from 'vitest';
 import { computeNextDueDates, computeReminderSchedule, followupKinds } from './reminder-schedule';
@@ -75,7 +74,7 @@ describe('US-17 AC15: follow-up reminders follow the follow-up card', () => {
     else expect(due).toBe(routine);
   });
 
-  it.each(CASES)('%s: is never later than the routine date, in any follow-up state', (category, sex, age, s, routine) => {
+  it.each(CASES)('%s: an open follow-up is never later than the routine date', (category, sex, age, s, routine) => {
     for (const status of [undefined, 'not_organized', 'scheduled']) {
       const due = dueOf(sex, age, withFollowup(category, s, status), category)!;
       expect(due <= routine).toBe(true);

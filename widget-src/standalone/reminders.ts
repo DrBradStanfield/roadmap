@@ -399,7 +399,7 @@ export async function cancelRemindersForErase(): Promise<(seen?: EraseSeen) => P
   try {
     // A Drive row the erase has observed so far gets the proof, whatever the token order, fetched
     // before the swap so the commit leaves at once (reviews R2, R3).
-    const drive = rowsOf(getEraseObserved() ?? getReminderOptIn()).some((row) => row.status === 'active' && row.provider === 'google-drive');
+    const drive = rowsOf(getEraseObserved() ?? getReminderOptIn()).some((row) => row.status !== 'cancelled' && row.provider === 'google-drive');
     teardown = eraseCancelTransition(teardown, { type: 'proved', proof: drive ? await cancelProofFor('google-drive') : null });
   } catch {
     teardown = eraseCancelTransition(teardown, { type: 'failed' }); // what failed may quote the token or proof: nothing of it is kept

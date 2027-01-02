@@ -2618,11 +2618,11 @@ puts each in a topic's cards or on a row (a medicine question by key, a screenin
 id), an urgent one in both. `HealthPage` reads it once per draw (`RecordStore.draws`: an edit,
 and also a redraw at foreground, midnight or a storefront switch, which moves no `revision`;
 review round 2), with the two series below, and turns it into `[DrawnTopic]`, every topic's parts in order, which `MyDataView`
-only maps to views (US-73 AC32). `HealthLayout.drawn` makes the same value from the engine's layout, which nothing draws yet. `HealthPage.drawn` reads the
+only maps to views (US-73 AC32). `HealthLayout.drawn` makes the same value from the engine's layout, and that is drawn when it holds exactly what `HealthPage.held` lists from the record and the plan; else the app's own order is (US-73 AC33). `screenJson` is asked for the layout only when the engine also answers `phoneWordsJson`, and with `hasSettings`, so the words still send people to Settings. `HealthPage.drawn` reads the
 suggestions back out of that value, so a test on it is a test on what the view is given (each suggestion exactly once; an urgent one in its card and on its row). An unknown
 topic goes under Other, and with no layout every card does, so nothing is dropped. An urgent
 card leads its section and the red banner scrolls to it. The waist-to-height row reads
-`historyJson`'s `whtr` series with metric `whtr-summary` for the newest two rows and the trend (US-25 AC61). Older engines ignore the metric and return all rows. The eGFR row is the plan's current eGFR (its tile, on the day and
+`historyJson`'s `whtr` series with metric `whtr-summary` for the newest two rows and the trend (US-25 AC61). Older engines ignore the metric and return all rows. An answer with a layout carries the ratio itself (`myData.whtr`), and then the series is not asked for. The eGFR row is the plan's current eGFR (its tile, on the day and
 from the source the `egfr` series' `plan` names, a lab limit included), the series giving only
 the previous value and the trend. Both series read the plan for the day drawn, so
 `RecordStore.chart` keeps them per draw as well as per `revision` (review round 3); until the

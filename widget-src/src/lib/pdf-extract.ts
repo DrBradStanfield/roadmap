@@ -59,8 +59,27 @@ export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: A
   }
 }
 
+/** The page as a base64 JPEG. */
+async function pagePicture(page: pdfjsLib.PDFPageProxy, { renderScale, pdfJpegQuality }: PdfReadRules): Promise<string> {
+  const viewport = page.getViewport({ scale: renderScale(page.getViewport({ scale: 1 })) });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Failed to get canvas 2D context');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const base64 = canvas.toDataURL('image/jpeg', pdfJpegQuality).split(',')[1];
+    if (!base64) throw new Error('Failed to encode image');
+    return base64;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, rules: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
-  const { maxPages, maxPageChars, textThreshold, pageMode, renderScale, pdfJpegQuality, cutText, layoutPage } = rules;
+  const { maxPages, maxPageChars, textThreshold, pageMode, cutText, layoutPage } = rules;
   const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
   let cut = false;
@@ -81,19 +100,14 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, rules: PdfReadRules): Pro
       pages.push({ type: 'text', content: label + kept });
     }
     if (mode !== 'text') {
-      const viewport = page.getViewport({ scale: renderScale(page.getViewport({ scale: 1 })) });
-      const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Failed to get canvas 2D context');
-      await page.render({ canvasContext: ctx, viewport }).promise;
-      const base64 = canvas.toDataURL('image/jpeg', pdfJpegQuality).split(',')[1];
-      canvas.width = 0;
-      canvas.height = 0;
-      if (!base64) throw new Error('Failed to encode image');
-      if (mode === 'both') pages.push({ type: 'text', content: rules.pictureNote });
-      pages.push({ type: 'image', content: base64, mimeType: 'image/jpeg' });
+      const base64 = await pagePicture(page, rules).catch((err: unknown) => {
+        if (mode === 'image') throw err;
+        return null; // the page's text is already kept
+      });
+      if (base64) {
+        if (mode === 'both') pages.push({ type: 'text', content: rules.pictureNote });
+        pages.push({ type: 'image', content: base64, mimeType: 'image/jpeg' });
+      }
     }
 
     page.cleanup();

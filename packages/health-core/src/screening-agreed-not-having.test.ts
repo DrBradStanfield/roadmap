@@ -92,6 +92,8 @@ const CARDS: Record<string, [title: string, declined: string]> = {
   annual: ['Diagnostic imaging or biopsy', 'diagnostic imaging or a biopsy after your abnormal mammogram'],
   biennial: ['Diagnostic imaging or biopsy', 'diagnostic imaging or a biopsy after your abnormal mammogram'],
   hpv_every_5yr: ['Colposcopy', 'a colposcopy after your positive HPV result'], pap_every_3yr: ['Colposcopy', 'a colposcopy after your abnormal Pap test'],
+  hpv_self_every_3yr: ['Follow-up cervical test', 'a follow-up cervical test after your positive self-collected HPV test'],
+  cotest_every_5yr: ['Colposcopy', 'a colposcopy after your abnormal co-test result'],
   'cervical other': ['Colposcopy', 'a colposcopy after your abnormal result'],
   annual_ldct: ['Follow-up imaging', 'follow-up imaging after your abnormal LDCT result'],
   dexa_scan: ['Treatment review', 'a treatment review after your recorded result of osteoporosis'],
@@ -127,7 +129,7 @@ describe('US-07 AC1l: the card, the same at any age, and no follow-up reminder',
   // Brad 2026-12-24, passed on by his agent: "routine reminders continue, such as a yearly FIT."
   it.each([
     ['fit_annual', '2027-10-01'], ['colonoscopy_10yr', '2036-10-01'], ['colorectal other', '2027-10-01'], ['annual', '2027-10-01'], ['biennial', '2028-10-01'],
-    ['hpv_every_5yr', '2031-10-01'], ['pap_every_3yr', '2029-10-01'], ['cervical other', '2027-10-01'], ['annual_ldct', '2027-10-01'], ['dexa_scan', '2028-10-01'],
+    ['hpv_every_5yr', '2031-10-01'], ['hpv_self_every_3yr', '2029-10-01'], ['cotest_every_5yr', '2031-10-01'], ['pap_every_3yr', '2029-10-01'], ['cervical other', '2027-10-01'], ['annual_ldct', '2027-10-01'], ['dexa_scan', '2028-10-01'],
   ])('%s: the routine reminder continues within the routine ages, on the web and the iPhone', (name, due) => {
     const id = IDS.find((i) => ruleOf(i).choice.options.some((o) => o.value === name) || name.startsWith(i))!;
     // 62, or 66 for bone density: inside Dr Brad's ages and the named authority's.
