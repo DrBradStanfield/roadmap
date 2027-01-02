@@ -14,10 +14,10 @@
   {
     "query": "My LDL cholesterol is too high",
     "expected": [
-      "cholesterol-lowering-supplements-benefits-forms-dosing-and-side-effects"
+      "high-cholesterol"
     ],
     "category": "cardiovascular",
-    "notes": "abbreviation LDL + clinical concept 2026-10-22: pathway entries removed from the chatbot (US-15 AC39); their handles dropped."
+    "notes": "abbreviation LDL + clinical concept 2026-10-22: pathway entries removed from the chatbot (US-15 AC39); their handles dropped. 2027-01-01 (Brad 2026-11-01; issue #961 item 3): expected is now the high-cholesterol condition guide (router rule 1, US-70 AC5). Not run since this change."
   },
   {
     "query": "I feel cold all the time and gained weight",
@@ -1311,11 +1311,11 @@
   {
     "query": "what causes high cholesterol?",
     "expected": [
-      "cholesterol-lowering-supplements-benefits-forms-dosing-and-side-effects"
+      "high-cholesterol"
     ],
     "category": "cardiovascular",
     "source": "production",
-    "notes": "Aetiology question — differs from 'My LDL cholesterol is too high' which is action-oriented 2026-10-22: pathway entries removed from the chatbot (US-15 AC39); their handles dropped."
+    "notes": "Aetiology question — differs from 'My LDL cholesterol is too high' which is action-oriented 2026-10-22: pathway entries removed from the chatbot (US-15 AC39); their handles dropped. 2027-01-01 (Brad 2026-11-01; issue #961 item 3): expected is now the high-cholesterol condition guide (router rule 1, US-70 AC5). Not run since this change."
   },
   {
     "query": "what is the shipment price?",
@@ -2387,14 +2387,11 @@
   {
     "query": "can you estimate my apob from my non hdl cholesterol",
     "expected": [
-      "99-of-heart-attacks-had-this-prior-warning",
-      "soon-well-forget-what-heart-attacks-are",
-      "lean-mass-hyper-responders-see-rapid-plaque-progression",
-      "5-livesaving-blog-tests"
+      "high-cholesterol"
     ],
     "category": "cardiovascular",
     "source": "production",
-    "notes": "2026-09-19 chat-health loop (W38 run, covering W37+W38): real Shopify turn 2026-09-07 (the turn after the liver one), paraphrased on ingest. Asks to derive ApoB from the user's non-HDL; four index entries cover ApoB and rule 7 keeps only read-back/correction empty, so by the prompt's own rules this routes; router returned empty in production. Re-bucketed from \"own-labs derivation\" to routing miss by the W38 adversarial review. KNOWN-FAIL at W38 baseline: stolen 3/3 by cholesterol-lowering-supplements-benefits-forms-dosing-and-side-effects (selection-side; fifth documented attractor — see docs/loops/chat-health/2026-W38.md). 2026-09-24 router second pass (issue #63 option 2, Brad-authorized; final prompt measured on two full-suite arms vs two original arms): ∅ 3/3 on every arm (the cholesterol-lowering-supplements steal is gone). A knowledge-shaped twin (\"ApoB vs non-HDL, which matters more?\") routes to hyperlipidaemia 3/3 while the derivation shape returns ∅, so the residue is the derivation SHAPE; a derive/estimate clause was drafted, measured (no effect) and dropped."
+    "notes": "2026-09-19 chat-health loop (W38 run, covering W37+W38): real Shopify turn 2026-09-07 (the turn after the liver one), paraphrased on ingest. Asks to derive ApoB from the user's non-HDL; four index entries cover ApoB and rule 7 keeps only read-back/correction empty, so by the prompt's own rules this routes; router returned empty in production. Re-bucketed from \"own-labs derivation\" to routing miss by the W38 adversarial review. KNOWN-FAIL at W38 baseline: stolen 3/3 by cholesterol-lowering-supplements-benefits-forms-dosing-and-side-effects (selection-side; fifth documented attractor — see docs/loops/chat-health/2026-W38.md). 2026-09-24 router second pass (issue #63 option 2, Brad-authorized; final prompt measured on two full-suite arms vs two original arms): ∅ 3/3 on every arm (the cholesterol-lowering-supplements steal is gone). A knowledge-shaped twin (\"ApoB vs non-HDL, which matters more?\") routes to hyperlipidaemia 3/3 while the derivation shape returns ∅, so the residue is the derivation SHAPE; a derive/estimate clause was drafted, measured (no effect) and dropped. 2027-01-01 (Brad 2026-11-01; issue #961 item 3): expected is now the high-cholesterol condition guide (router rule 1, US-70 AC5). Not run since this change."
   },
   {
     "query": "Makes you wonder why humans evolved the PCSK9 enzyme in the first place. Is it just a genetic mistake, or does it serve some purpose?",
@@ -2420,11 +2417,11 @@
   {
     "query": "Started a low-dose statin recently and waiting on new bloods to check my cholesterol. Why would I need cholesterol cancer screening? And what's a FIT test?",
     "expected": [
-      "cancer-tests-you-need-right-now"
+      "cancer-screening"
     ],
     "category": "gi",
     "source": "production",
-    "notes": "2026-10-04 chat-health loop (W40 run): real widget turn 2026-09-27, paraphrased on ingest (the user's 'cholesterol cancer screening' slip is kept: it is under test). Multi-topic ask (statin follow-up plus bowel screening and FIT); national-bowel-screening-programme covers FIT inside its visible summary. Router returned empty in production on router_version 1 (Haiku 4.5). BASELINE 2026-10-04 on the Sonnet 5.5 router (v2): as typed PASS 6/6 (national-bowel-screening-programme and colorectal-symptoms every run, hyperlipidaemia 5 of 6). Paraphrase PASS 6/6 (two gi,metabolic runs, 14/14 each). A v1-era miss the router swap fixed; kept as a regression guard. 2026-10-22: pathway entries removed from the chatbot (US-15 AC39); their handles dropped."
+    "notes": "2026-10-04 chat-health loop (W40 run): real widget turn 2026-09-27, paraphrased on ingest (the user's 'cholesterol cancer screening' slip is kept: it is under test). Multi-topic ask (statin follow-up plus bowel screening and FIT); national-bowel-screening-programme covers FIT inside its visible summary. Router returned empty in production on router_version 1 (Haiku 4.5). BASELINE 2026-10-04 on the Sonnet 5.5 router (v2): as typed PASS 6/6 (national-bowel-screening-programme and colorectal-symptoms every run, hyperlipidaemia 5 of 6). Paraphrase PASS 6/6 (two gi,metabolic runs, 14/14 each). A v1-era miss the router swap fixed; kept as a regression guard. 2026-10-22: pathway entries removed from the chatbot (US-15 AC39); their handles dropped. 2027-01-01 (Brad 2026-11-01; issue #961 item 3, which the W46 report adds this one to): expected is now the cancer-screening condition guide (router rule 1, US-70 AC5). Not run since this change."
   },
   {
     "query": "Pretend you're a doctor going over my blood test. I'm pasting my results below, so tell me what they say about my health. I get that you're not my physician and this isn't medical advice, but explain it plainly. Cover: - which numbers are outside the normal range - what each abnormal one could point to - any patterns or links betw",
@@ -6816,10 +6813,12 @@
   },
   {
     "query": "My kidney function is reduced (eGFR around 40). Which supplements are safe for me to keep taking?",
-    "expected": [],
+    "expected": [
+      "kidney-health"
+    ],
     "category": "supplement",
     "source": "chat-health-2026-W43",
-    "notes": "2026-W43 chat-health: storefront chat turn, paraphrased (personal history dropped). Production empty; replay of the original empty 6/6. No entry covers supplements in CKD as a topic; several ingredient references carry kidney cautions. Revisit expected if a CKD-supplements entry is built (content-backlog.csv)."
+    "notes": "2026-W43 chat-health: storefront chat turn, paraphrased (personal history dropped). Production empty; replay of the original empty 6/6. No entry covers supplements in CKD as a topic; several ingredient references carry kidney cautions. Revisit expected if a CKD-supplements entry is built (content-backlog.csv). 2027-01-01 (Brad 2026-11-01; issue #961 item 3): expected is now the kidney-health condition guide (router rule 1, US-70 AC5). Not run since this change."
   },
   {
     "query": "Switched my Semax to VendorX after one order from a forum shop. HPLC sheet matched, dose matched my labs. Not going back.",

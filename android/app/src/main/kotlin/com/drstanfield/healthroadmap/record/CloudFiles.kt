@@ -234,13 +234,14 @@ class CloudFiles(private val file: RecordFile) : PhoneFiles {
         val account = saved.account ?: return@holding false
         file.clearPreviews()
         if (!file.unlink(checked, saved.provider, account)) return@holding false
-        clearLeftovers()
+        runCatching { clearLeftovers() }
+        true
     }
 
     internal fun leaveRecovery(saved: Link.Connected): Boolean = file.holding {
         val account = saved.account ?: return@holding false
         if (!saved.firstConnect || !file.unlinkRecovery(saved.provider, account)) return@holding false
-        clearLeftovers()
+        runCatching { clearLeftovers() }
         true
     }
 
