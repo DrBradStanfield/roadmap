@@ -243,7 +243,8 @@ function getArticle(handle: string, wanted: string | undefined): ToolAnswer {
     if (i === -1) {
       return { text: `${NOTICE}\n\nThat entry has no section whose heading holds those words. Its sections: ${headings.join(' | ')}`, isError: true, reason: 'not-found' };
     }
-    [text, section] = [sections[i].trim(), headings[i]];
+    const update = body.split(/^## /m, 1)[0].match(/^\*\*Update, .*$/m)?.[0];
+    [text, section] = [(update ? `${update}\n\n` : '') + sections[i].trim(), headings[i]];
   }
   const truncated = text.length > MAX_ARTICLE_CHARS;
   const cut = !truncated ? text : section === null ? cutEntry(text)

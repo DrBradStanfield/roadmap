@@ -1,3 +1,7 @@
+import { chatRecords } from '@roadmap/health-core/chat-records.test-helpers';
+import { chatContextOf } from '@roadmap/health-core/chat-payload';
+import { derivePlanInputs } from '@roadmap/health-core/plan';
+import { rawDose } from '@roadmap/health-core/mappings';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // US-15 AC7 / AC3 on the local-first widget: the flag is always sent, the
@@ -36,6 +40,19 @@ describe('chat-api on the local-first widget (US-15 AC7)', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
   const sentBody = () => JSON.parse((fetchMock.mock.calls[0] as any)[1].body);
+
+  it.each(['current', 'outdated'] as const)('US-15 AC110 sends the record with a %s lab result', async (key) => {
+    const file = chatRecords()[key];
+    const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
+    const context = chatContextOf(inputs, unitSystem, [], [], file.measurements);
+    expect(context.highPotassium).toBe(true);
+    await sendMessage('next', null, context);
+    const sent = sentBody().guestInputs;
+    expect(sent.labEgfr).toBeDefined();
+    expect(sent.labEgfr).toBe(inputs.labEgfr);
+    expect(sent).not.toHaveProperty('highPotassium');
+    expect(sent.labEgfrOutdated).toBe(key === 'outdated' ? true : undefined);
+  });
 
   it('always sends localFirst and the conversation history from its own file', async () => {
     const history = [

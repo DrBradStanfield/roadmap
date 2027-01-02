@@ -41,7 +41,7 @@ const idsIn = (files: UploadFile[], stages: readonly FileStage[]) => files.filte
 const forget = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'forget', run, ids }] : []);
 const abort = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'abort', run, ids }] : []);
 const readerOf = ({ reader }: { reader?: UploadReader | undefined }) => (reader ? { reader } : {});
-const pickOf = ({ inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
+const pickOf = ({ shownFits, inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(shownFits?.length && { shownFits }), ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
 const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDetail): UploadFile =>
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
 const dailyLimited = (f: UploadFile) => f.status.s === 'failed' && f.status.reason === 'dailyLimit';
@@ -251,12 +251,23 @@ export function transition(s: UploadState, e: UploadEvent): UploadStep {
       return pump({ ...s, files }, []);
     }
     case 'stop': return s.phase === 'open' ? stop(s) : same(s);
+    case 'fitsShown': {
+      if (s.phase !== 'open' && s.phase !== 'saveFailed') return same(s);
+      const ids = new Set(s.shownFits);
+      for (const id of e.ids) ids.add(id);
+      return ids.size === (s.shownFits?.length ?? 0) ? same(s) : same({ ...s, shownFits: [...ids] });
+    }
     case 'chose': {
       const file = s.phase === 'open' || s.phase === 'saveFailed' ? s.files.find((f) => f.id === e.id) : undefined;
       if ((s.phase !== 'open' && s.phase !== 'saveFailed') || file?.status.s !== 'read') return same(s);
       const choices = choose(file.status.choices, e.change, e.now, file.status.extraction);
       if (!choices) return same(s);
-      return same({ ...pickOf(s), phase: 'open', files: s.files.map((f) => (f === file ? { ...file, status: { ...file.status, choices } } : f)) });
+      const pick = pickOf(s);
+      const before = file.status.choices.document, after = choices.document;
+      if (pick.shownFits && (before.date !== after.date || before.result !== after.result || before.screening !== after.screening)) {
+        pick.shownFits = pick.shownFits.filter(id => id !== e.id);
+      }
+      return same({ ...pick, phase: 'open', files: s.files.map((f) => (f === file ? { ...file, status: { ...file.status, choices } } : f)) });
     }
     case 'replacesLost': {
       if (s.phase !== 'open' && s.phase !== 'saveFailed') return same(s);

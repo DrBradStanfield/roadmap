@@ -89,3 +89,18 @@ const SI_ASK_UNIT_BELOW: Partial<Record<MetricType, number>> = { hba1c: 20, crea
 // Ask about the unit before accepting the result.
 export const askUnit = (metric: MetricType, r: { valueSI: number; system: UnitSystem }) =>
   r.valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) || (r.system === 'si' && r.valueSI < (SI_ASK_UNIT_BELOW[metric] ?? -Infinity));
+
+// Typed cells ask only about a possible SI number under the mg/dL label.
+// A file can also have a conventional number under an SI label.
+export function unitSwapQuestion(metric: MetricType, value: number, unit: string, source: 'typed' | 'file' = 'typed'): string | null {
+  if (source === 'typed' && unit !== 'mg/dL') return null;
+  const reported = reportedToCanonical(metric, value, unit);
+  if (!reported || !askUnit(metric, reported)) return null;
+  const { valueSI, system } = reported;
+  const { label } = UNIT_DEFS[metric];
+  const other = system === 'si' ? label.conventional : label.si;
+  const reads = valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity)
+    ? `is ${valueSI.toFixed(2)} ${label.si}, below any usual result`
+    : `is below any usual result in ${unit}`;
+  return `${value} ${unit} ${reads}; was the printed unit ${other}?`;
+}
