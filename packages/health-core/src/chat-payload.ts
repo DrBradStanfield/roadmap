@@ -20,7 +20,7 @@ export function chatContextForServer<T extends object>(context: T): Omit<T, 'hig
 }
 
 export function chatContextOf(
-  inputs: Partial<HealthInputs> & CreatinineDay,
+  inputs: Partial<HealthInputs> & CreatinineDay & { labFacts?: never },
   unitSystem: UnitSystem,
   medications: ApiMedication[],
   screenings: ApiScreening[],

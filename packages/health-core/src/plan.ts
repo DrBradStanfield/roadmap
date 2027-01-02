@@ -4,7 +4,7 @@ import { FIELD_UNITS, METRIC_LABELS, METRIC_TO_FIELD, type ApiMeasurement } from
 import { cmpStr, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
 import { planMedications, savedDoseMg } from './chat-edit-dose';
-import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanInputs, type PlanLab } from './plan-inputs';
+import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanLab, type PlanParts } from './plan-inputs';
 import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
 import { computeReminderSchedule, type ReminderScheduleItem } from './reminder-schedule';
@@ -45,7 +45,9 @@ export class PlanError extends Error {
 
 export { oneLine, printable } from './one-line';
 
-export interface Plan extends PlanInputs {
+export interface Plan extends PlanParts {
+  // The plan is written out whole, so the compiler refuses the lab results here.
+  labFacts?: never;
   generatedAt: string;
   /** The user’s local calendar day at generatedAt. */
   today: string;
@@ -66,7 +68,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
 
 /** The basis stays out of the Plan JSON the bridge reads. */
 export function planAndBasis(file: RoadmapFile, now: Date, unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
-  const derived = { ...derivePlanInputs(file, savedDoseMg, now), medications: planMedications(file.medications, savedDoseMg) };
+  const { labFacts: _kept, ...derived } = { ...derivePlanInputs(file, savedDoseMg, now), medications: planMedications(file.medications, savedDoseMg) };
   // Prostate cards read the newest usable saved PSA. Keep the record’s answers in `screenings`.
   const plan = planFromInputs({
     inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
