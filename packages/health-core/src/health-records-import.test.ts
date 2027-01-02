@@ -1678,6 +1678,19 @@ describe('US-72 AC9a: one delivery is a set', () => {
       expect(lands([morning, gone, evening], typed.file)).toEqual([3.1]);
     });
 
+    it('a draw at exactly midnight counts as a date without a time', () => {
+      for (const midnight of ['2026-10-21T00:00:00Z', '2026-10-21T00:00:00.000-05:00']) {
+        const bare = (version: number) => event({ id: 'z', version, value: 2.5, drawn: midnight });
+        expect(lands([evening, bare(3)])).toEqual([2.5]);
+        expect(lands([morning, bare(3)])).toEqual([4.6]);
+        expect(lands([morning, evening, bare(3)])).toEqual([4.6]);
+        expect(lands([dateOnly, bare(4)])).toEqual([2.5]);
+      }
+      for (const justAfter of ['2026-10-21T00:00:00.5Z', '2026-10-21T00:00:01Z', '2026-10-21T04:00:00Z']) {
+        expect(lands([evening, event({ id: 'z', version: 3, value: 2.5, drawn: justAfter })])).toEqual([3.1]);
+      }
+    });
+
     it('a day that its holder amends and then gives up in one delivery goes to the later draw', () => {
       const holder = run(empty(), [morning]).file;
       const [amended, gone] = (['amended', 'entered-in-error'] as const).map((status, i) => event({ id: 'm', version: 6 + i, value: 4.1, status, drawn: at('07:00') }));

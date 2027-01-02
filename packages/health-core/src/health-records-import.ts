@@ -338,7 +338,7 @@ type Read = { identity: string; obs: Observation };
 const stampOf = ({ obs }: Read) => Date.parse(obs.meta?.lastUpdated ?? '');
 
 // The day a result takes is its first version's, and its draw time the newest one given for that day.
-// Infinity means no draw time: only a date, or only `issued`.
+// Infinity means no draw time: only a date, only `issued`, or exactly midnight as written, which can stand for a date alone.
 function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day: string | undefined; drawn: number } {
   let day: string | undefined;
   let drawn = Infinity;
@@ -349,7 +349,7 @@ function wantedDay(versions: Read[], prior: Row | undefined, now: string): { day
     if (slot !== (prior ? slotOfRow(prior) : day ?? slot)) continue;
     day = slot;
     const effective = obs.effectiveDateTime ?? obs.effectivePeriod?.start;
-    const at = effective && !ISO_DATE.test(effective) ? drawnAt(effective, now) : null;
+    const at = effective && !/^[\d-]{10}($|T00:00:00(?!\.\d*[1-9]))/.test(effective) ? drawnAt(effective, now) : null;
     if (at) drawn = Date.parse(at);
   }
   return { day, drawn };
