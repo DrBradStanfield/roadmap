@@ -30,6 +30,7 @@ import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { addLabValue, addMeasurement, flushRoadmapStore, getEraseIdentity, getShownErase, saveSupplement, sendGuestReport } from '../lib/roadmap-data';
 import { localDay } from '@roadmap/health-core/merge';
 import { RECORD_CHANGED } from './AddLabTest';
+import { MOVE_CHANGED } from './MoveTestPanel';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { WRITE_REFUSED } from '../lib/erase-copy';
 import { openAboutYou, seedGuest, showTables, useHealthToolLifecycle, trackLiveRefresh, stopLiveRefresh, drain } from '../testing/health-tool-harness';
@@ -94,10 +95,10 @@ async function anotherDeviceErases(restart: false | 'answers' | 'weight' = false
  * `fire` runs on the old tree before React commits the new one. `onOld` is a
  * check that holds only while the old tree is on screen.
  */
-async function inTheGap(fire: () => void | Promise<void>, onOld: () => boolean) {
+async function inTheGap(fire: () => void | Promise<void>, onOld: () => boolean, restart: false | 'weight' = false) {
   const before = getEraseIdentity();
   await act(async () => {
-    await anotherDeviceErases();
+    await anotherDeviceErases(restart);
     await drain();
     expect(getEraseIdentity()).not.toBe(before); // the store adopted the erase
     expect(onOld()).toBe(true); // React has not committed the new tree
@@ -363,15 +364,10 @@ describe('US-16 AC2d: a write asked before an erase is shown does not land in th
     await act(async () => { await drain(); });
     await typeFerritin(view);
     await anotherDeviceErasesAndPageShowsIt('weight');
-    // The form survives the erase: the new record has the four answers, so the whole form still shows.
-    const save = view.container.querySelector<HTMLButtonElement>('.alr-add-save');
-    expect(save).not.toBeNull();
-    await act(async () => { fireEvent.click(save!); await drain(); });
+    // The form closes with its typed value (US-21 AC30). Nothing was asked, so nothing is refused or said.
+    expect(view.container.querySelector('.alr-add-form')).toBeNull();
+    expect(view.queryByText(RECORD_CHANGED)).toBeNull();
     expect(rowsNaming('ferritin')(await onDisk())).toEqual([]);
-    // The form closes, its old value gone, and says why; it does not ask for a retry that cannot succeed.
-    expect(view.container.querySelector('.alr-add-save')).toBeNull();
-    expect(view.queryByText('Could not save — please try again.')).toBeNull();
-    expect(view.getByText(RECORD_CHANGED)).toBeTruthy();
     // Opened again, it saves into the record now shown.
     await typeFerritin(view);
     await act(async () => { fireEvent.click(view.container.querySelector('.alr-add-save')!); await drain(); });
@@ -389,11 +385,24 @@ describe('US-16 AC2d: a write asked before an erase is shown does not land in th
     await act(async () => { fireEvent.click(view.container.querySelector('.alr-add-save')!); await drain(); });
     expect(view.container.querySelector('.alr-add-save')?.textContent).toMatch(/^Replace/);
     await anotherDeviceErasesAndPageShowsIt('weight');
-    await act(async () => { fireEvent.click(view.container.querySelector('.alr-add-save')!); await drain(); });
-    expect(view.container.querySelector('.alr-add-save')).toBeNull();
-    expect(view.getByText(RECORD_CHANGED)).toBeTruthy();
+    expect(view.container.querySelector('.alr-add-form')).toBeNull();
     expect(rowsNaming('ferritin')(await onDisk())).toEqual([]);
   });
+
+  it.each([['Add a blood test\'s Save', RECORD_CHANGED], ['a blood test moved to its day', MOVE_CHANGED]])(
+    '%s, pressed before the new record shows: refused, closed, and said', async (name, words) => {
+      const w = writers[name];
+      await w.seed();
+      const view = render(<HealthTool />);
+      await act(async () => { await drain(); });
+      await w.open(view);
+      await inTheGap(() => w.fire(view), () => w.onOld(view), 'weight');
+      await act(async () => { await drain(); });
+      expect(getShownErase()).toBe(getEraseIdentity());
+      expect(w.onOld(view)).toBe(false);
+      expect(view.getByText(words)).toBeTruthy();
+      expect(w.written(await onDisk())).toEqual([]);
+    });
 
   // US-62 AC25b: a refused save re-reads and spends a waiting landing. One armed on the old
   // screen spends nothing of the new record's: it is still said, once (AC2a).

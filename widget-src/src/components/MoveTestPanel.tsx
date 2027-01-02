@@ -11,7 +11,7 @@ import type { CellUnit } from '../lib/blood-test-cell';
 import { focusDropped } from '../lib/dropped-focus';
 import { lpaRowsToCheck, useLpaKept, useLpaUnit } from '../lib/lpa-unit';
 import type { MoveOutcome } from '../storage/roadmap-store';
-import { getShownErase } from '../lib/roadmap-data';
+import { getEraseIdentity, getShownErase } from '../lib/roadmap-data';
 import { SAVE_ERRORS, useLiveRegion } from './MatrixSavedCells';
 
 export { MOVE_CHANGED };
@@ -51,12 +51,16 @@ function focusTestDay({ from, to, table }: { from: string; to: string; table: El
   if (target && focusDropped(target)) target.focus({ preventScroll: true });
 }
 
-export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, labValues }: {
+export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, labValues, erase }: {
   api?: MoveTestApi; unitSystem: UnitSystem; unitOverrides?: Record<string, UnitSystem>;
   /** Pass the current record so the panel refreshes its plan. */
   bloodTestHistory: unknown; labValues: unknown;
+  /** The erase on screen. Another one closes the panel. */
+  erase?: string;
 }): { headers?: MoveHeaders; panel: ReactNode } {
   const [move, send] = useReducer(transition, MOVE_UNASKED);
+  // 'close' waits for a write under way. A changed record does not.
+  useEffect(() => send({ type: 'landed', opened: 0, outcome: { status: 'changed' } }), [erase]);
   const shown = move.phase === 'open' || move.phase === 'saving' ? move : null;
   const [pickedFrom, pickedTo] = shown ? [shown.from, shown.to] : [];
   const picked = useMemo(() => (pickedFrom === undefined || pickedTo === undefined ? null : { from: pickedFrom, to: pickedTo }), [pickedFrom, pickedTo]);
@@ -150,9 +154,10 @@ function MoveTestPanel({ move, send, api, unitSystem, unitOverrides, bloodTestHi
     send({ type: 'press' });
     const keep = moveAnswers(plan, answers);
     // Use the erase identity shown at the press.
-    const outcome = await api.move(from, plan.to, plan.rows.map(r => r.id), keep, getShownErase()).catch(() => ({ status: 'error' as const }));
+    const erase = getShownErase();
+    const outcome = await api.move(from, plan.to, plan.rows.map(r => r.id), keep, erase).catch(() => ({ status: 'error' as const }));
     if (outcome.status === 'ok') say(view.success);
-    else if (outcome.status === 'changed') say(MOVE_CHANGED);
+    else if (outcome.status === 'changed' || erase !== getEraseIdentity()) say(MOVE_CHANGED);
     send({ type: 'landed', opened: move.opened, outcome });
   };
 
