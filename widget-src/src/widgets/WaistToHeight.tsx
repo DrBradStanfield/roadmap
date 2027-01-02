@@ -1,6 +1,5 @@
 // Never save a half-typed number. A later change the same day corrects today's row.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { heightWeightCheck } from '@roadmap/health-core/height-weight-check';
 import { localDay } from '@roadmap/health-core/merge';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayLabel } from '@roadmap/health-core/units-display';
@@ -137,8 +136,6 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-unit="${to}"]`)?.focus();
   };
 
-  // The question waits until a typed box is left, or its height has saved.
-  const settled = (['height', 'weight'] as const).every((field) => left.has(field) || !read.entered.has(field));
   const href = safeHref(nextUrl);
   const errorId = (field: Field) => `${id}-${field}-error`;
   const errorOf = (field: Field) => (left.has(field) ? read.errors[INPUT_OF[field]] : undefined);
@@ -201,7 +198,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
         {box('waist', false)}
         {box('weight', true)}
       </div>
-      <HeightWeightCheck question={settled ? heightWeightCheck(read.values.heightCm, read.values.weightKg) : null} />
+      <HeightWeightCheck heightCm={read.values.heightCm} weightKg={read.values.weightKg} />
       <ResultsView results={results} />
       {results && href && <a className="hr-widget-next" href={href} onClick={follow}>{nextLabel?.trim() || NEXT_STEP_DEFAULT}</a>}
     </form>

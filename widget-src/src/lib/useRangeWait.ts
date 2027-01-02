@@ -11,11 +11,11 @@ export function transition(state: Wait, event: Event): Wait {
   return event;
 }
 
-// A question can also settle on a pause, only for the boxes it is about. Other fields wait for blur or Enter.
-export function useRangeWait(question?: string | null, about?: readonly string[]) {
+// A unit question can also settle on a pause. Other fields wait for blur or Enter.
+export function useRangeWait(question?: string) {
   const [held, send] = useReducer(transition, settled);
   useEffect(() => {
-    if (!question || held.kind !== 'typing' || (about && !about.includes(held.key))) return;
+    if (!question || held.kind !== 'typing') return;
     const timer = window.setTimeout(() => send({ kind: 'expired', held }), ADVANCE_PAUSE_MS);
     return () => window.clearTimeout(timer);
   }, [held, question]);

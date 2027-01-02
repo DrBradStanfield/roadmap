@@ -20,7 +20,6 @@ import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiScreening, METRIC_TO_FIE
 import { type LpaUnit, type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
-import { heightWeightCheck } from '@roadmap/health-core/height-weight-check';
 import { formatValue } from '@roadmap/health-core/lab-limits';
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
 import { ENTER_A_NUMBER, hasNumericSyntax, readNumericCell } from '@roadmap/health-core/cell-input';
@@ -51,8 +50,6 @@ import { LongitudinalField, WEIGHT_FIELD } from './LongitudinalField';
 import { MyDataTable } from './MyDataTable';
 import { useAboutCardMove } from '../hooks/useAboutCardMove';
 
-
-const HEIGHT_AND_WEIGHT = ['heightCm', 'weightKg'] as const;
 
 export interface InputPanelProps {
   children: (form: FormSlots) => ReactNode;
@@ -229,11 +226,11 @@ export function InputPanel({
   // The saved weight counts while its box still shows it, or where there is no box.
   const weightKg = inputs.weightKg
     ?? (weightInProfile && rawInputs.weightKg !== undefined ? undefined : previousMeasurements.find(m => m.metricType === 'weight')?.value);
-  const misfit = unreadable.heightCm ? null : heightWeightCheck(inputs.heightCm, weightKg);
+  const sizeCheck = <HeightWeightCheck heightCm={unitSystem === 'si' && unreadable.heightCm ? undefined : inputs.heightCm} weightKg={weightKg}/>;
   // US-02 AC9: the field being typed in keeps its range error back while more
   // digits could still fix it ("19" on the way to 190); leaving the field or
   // pressing Enter shows it. Display only: what saves is unchanged.
-  const rangeWait = useRangeWait(misfit, HEIGHT_AND_WEIGHT);
+  const rangeWait = useRangeWait();
   // Held only while the field still shows the text typed: a unit switch or a
   // chat fill shows another number, judged at once (N7). The feet and inches
   // pair reformats as it is typed, so it is held by key alone.
@@ -241,7 +238,6 @@ export function InputPanel({
     ? undefined
     : rawInputs[field] ?? String(inputs[field as keyof HealthInputs] ?? '');
   const errors = Object.fromEntries(Object.entries(allErrors).filter(([field]) => !rangeWait.waits(field, shownText(field))));
-  const sizeCheck = <HeightWeightCheck question={HEIGHT_AND_WEIGHT.some(field => rangeWait.waits(field, shownText(field))) ? null : misfit}/>;
   const typeIn = (field: string, raw: string) => rangeWait.typed(field, raw, mayStillFit(raw, range(field).min, range(field).max));
   const form: FormKit = { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate: hasApiResponse, rangeWait };
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// US-02 AC28 in the waist-to-height block: the question waits until the typed box is left, or its height has saved (US-74 AC4).
+// US-02 AC28 in the waist-to-height block: the question waits for a pause of 800 ms or Enter, never for the box to be left.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { CHECK_HEIGHT_WEIGHT } from '@roadmap/health-core/height-weight-check';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { RoadmapStore } from '../storage/roadmap-store';
@@ -16,26 +16,38 @@ beforeEach(async () => {
   localStorage.clear();
   localStorage.setItem('health_roadmap_unit_system', 'si');
   await data.initRoadmapStore(new LocalStorageAdapter());
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
-afterEach(async () => { cleanup(); await data.flushRoadmapStore(); vi.restoreAllMocks(); });
+afterEach(async () => { cleanup(); vi.useRealTimers(); await data.flushRoadmapStore(); vi.restoreAllMocks(); });
 
 const box = (label: RegExp) => screen.getByLabelText(label, { selector: 'input' });
 const type = (label: RegExp, value: string) => fireEvent.change(box(label), { target: { value } });
+const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const says = () => document.querySelector('.height-weight-check')!.textContent;
 
-it('asks once both are typed and left, keeps the results, and goes as soon as a number is changed', () => {
+it('asks 800 ms after the last digit, not on leaving the box or at the height save, and goes as soon as a number is changed to fit', async () => {
   render(<WaistToHeightWidget />);
+  type(/^Weight/, '80');
   type(/^Height/, '69');
   fireEvent.blur(box(/^Height/));
-  type(/^Weight/, '80');
+  await pause(799);
   expect(says()).toBe('');
-  fireEvent.blur(box(/^Weight/));
+  await pause(1);
   expect(says()).toBe(CHECK_HEIGHT_WEIGHT);
   expect(document.querySelector('.hr-widget-results')!.textContent).not.toBe('');
   type(/^Height/, '175');
   expect(says()).toBe('');
-  fireEvent.blur(box(/^Height/));
+  await pause(2000);
   expect(says()).toBe('');
+});
+
+it('asks on Enter at once', () => {
+  render(<WaistToHeightWidget />);
+  type(/^Height/, '69');
+  type(/^Weight/, '80');
+  expect(says()).toBe('');
+  fireEvent.keyDown(box(/^Weight/), { key: 'Enter' });
+  expect(says()).toBe(CHECK_HEIGHT_WEIGHT);
 });
 
 it('in US units, and with a weight saved on another day', async () => {
@@ -43,9 +55,8 @@ it('in US units, and with a weight saved on another day', async () => {
   render(<WaistToHeightWidget />);
   fireEvent.click(screen.getByRole('radio', { name: 'US' }));
   type(/^Feet/, '3');
-  fireEvent.blur(box(/^Feet/));
+  await pause(800);
   expect(says()).toBe(CHECK_HEIGHT_WEIGHT);
   type(/^Feet/, '5');
-  fireEvent.blur(box(/^Feet/));
   expect(says()).toBe('');
 });

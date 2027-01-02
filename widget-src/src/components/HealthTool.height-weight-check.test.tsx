@@ -48,6 +48,8 @@ describe('US-02 AC28, the first screens', () => {
     expect(says(view)).toBe('');
     type(view, 'heightCm', '69');
     type(view, 'weightKg', '80');
+    expect(says(view)).toBe('');
+    await wait(800);
     expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
     expect(line(view).previousElementSibling!.contains(box(view, 'heightCm')) && line(view).previousElementSibling!.contains(box(view, 'weightKg'))).toBe(true);
     for (const id of ['heightCm', 'weightKg']) expect([id, box(view, id).getAttribute('aria-invalid')]).toEqual([id, null]);
@@ -70,16 +72,50 @@ describe('US-02 AC28, the first screens', () => {
   });
 
   it.each([
-    ['a pause of 800 ms', async () => { await wait(700); }, async () => { await wait(100); }],
-    ['leaving the box', async () => {}, async (view: RenderResult) => { fireEvent.blur(box(view, 'weightKg')); }],
+    ['a pause of 800 ms, also when the box is left', async (view: RenderResult) => { fireEvent.blur(box(view, 'weightKg')); await wait(700); }, async () => { await wait(100); }],
     ['Enter', async () => {}, async (view: RenderResult) => { fireEvent.keyDown(box(view, 'weightKg'), { key: 'Enter' }); }],
-  ])('a 20 that could become 200 asks after %s', async (_, before, then) => {
+  ])('a 20 that could become 200 asks after %s, and not before', async (_, before, then) => {
     const view = await firstScreens();
     type(view, 'heightCm', '178');
     type(view, 'weightKg', '20');
-    await before();
+    await before(view);
     expect(says(view)).toBe('');
     await then(view);
+    expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
+  });
+
+  it.each(['pointerUp', 'pointerCancel', 'contextMenu'] as const)('comes and goes only between presses, so nothing moves under the finger (%s)', async release => {
+    const view = await firstScreens();
+    type(view, 'heightCm', '178');
+    type(view, 'weightKg', '25');
+    fireEvent.pointerDown(document.body);
+    await wait(2000);
+    expect(says(view)).toBe('');
+    fireEvent[release](document.body);
+    await wait(60);
+    expect(says(view)).toBe(''); // a finger's click is still to come
+    await wait(200);
+    expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
+    fireEvent.pointerDown(document.body);
+    type(view, 'weightKg', '75');
+    await wait(1000);
+    expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
+    fireEvent[release](document.body);
+    await wait(200);
+    expect(says(view)).toBe('');
+  });
+
+  it('a letter in the cm box, then US units: the height typed there is asked about', async () => {
+    const view = await firstScreens();
+    type(view, 'heightCm', '69a');
+    type(view, 'weightKg', '80');
+    await wait(800);
+    expect(says(view)).toBe('');
+    fireEvent.click(view.container.querySelector('[data-unit-control="all"]')!);
+    await wait(0);
+    type(view, 'heightFeet', '2');
+    type(view, 'heightInches', '3');
+    await wait(800);
     expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
   });
 
@@ -151,6 +187,10 @@ describe('US-02 AC28, a weight from another day', () => {
     const view = await returning(178, 80);
     expect(says(view)).toBe('');
     type(view, 'heightCm', '69');
+    fireEvent.blur(box(view, 'heightCm'));
+    await wait(700); // its save at 500 ms does not show it
+    expect(says(view)).toBe('');
+    await wait(100);
     expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
     type(view, 'heightCm', '180');
     expect(says(view)).toBe('');
