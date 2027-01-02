@@ -1587,7 +1587,7 @@ describe('US-72 AC9a: one delivery is a set', () => {
 
   describe('AC9b: two results for one free day', () => {
     const at = (time: string) => `2026-10-21T${time}:00Z`;
-    const lands = (events: object[], file = empty()) => {
+    const lands = (events: ClinicalRecordInput[], file = empty()) => {
       const values = orders(events).map((batch) => active(run(file, batch, LATER).file).sort((m, n) => n - m));
       for (const value of values) expect(value).toEqual(values[0]);
       return values[0];
@@ -1658,6 +1658,17 @@ describe('US-72 AC9a: one delivery is a set', () => {
       const holder = run(empty(), [morning]).file;
       expect(lands([evening], holder)).toEqual([4.6]);
       expect(lands([event({ id: 'm', version: 6, value: 4.1, status: 'amended', drawn: at('07:00') }), evening], holder)).toEqual([4.1]);
+    });
+
+    it('a typed value equal to the latest draw gives way to an earlier draw, since the day is not free (AC9)', () => {
+      const typed = appendMeasurement(empty(), { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+      if (!typed.ok) throw new Error('setup');
+      expect(lands([morning, evening], typed.file)).toEqual([4.6]);
+    });
+
+    it('a date-only result that the lab withdrew and sent again counts for the key', () => {
+      const [gone, again] = (['entered-in-error', 'final'] as const).map((status, i) => event({ id: 'd', version: 3 + i, value: 2.5, status }));
+      expect(lands([morning, evening, gone, again])).toEqual([4.6]);
     });
 
     it('a day that its holder amends and then gives up in one delivery goes to the later draw', () => {
