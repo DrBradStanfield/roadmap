@@ -66,8 +66,6 @@ These particles carry cholesterol, and they can move in and out of our blood ves
 
 From the PESA study, even when a person’s blood pressure, weight, insulin sensitivity, and inflammation are perfect, plaque still develops if LDL cholesterol is above 50–60 mg/dL — and gets more severe as levels rise \[9\].
 
-A recent study on "lean-mass hyper responders" — people who are very fit but have sky-high LDL — showed extremely rapid plaque progression \[10\].
-
 So LDL cholesterol is crucial. But inflammation plays an equally important role. Chronically high inflammation can make LDL cholesterol and other components more likely to stick to artery walls. That, in turn, drives more inflammation — creating a vicious cycle that accelerates plaque formation.
 
 The evidence suggests getting inflammation under control is a powerful strategy to reduce our risks for heart attacks and strokes. While colchicine might be a good option for some people, there are also several proven ways to lower inflammation naturally.
@@ -127,8 +125,7 @@ Both are major contributors to inflammation and cardiovascular risk.
 9\. [https://www.sciencedirect.com/science/article/pii/S0735109721051159  
 ](https://www.sciencedirect.com/science/article/pii/S0735109721051159)
 
-10\. [https://www.jacc.org/doi/10.1016/j.jacadv.2025.101686  
-](https://www.jacc.org/doi/10.1016/j.jacadv.2025.101686)
+10\. Removed. The journal retracted this study.
 
 11\. [https://pmc.ncbi.nlm.nih.gov/articles/PMC8967417/  
 ](https://pmc.ncbi.nlm.nih.gov/articles/PMC8967417/)
