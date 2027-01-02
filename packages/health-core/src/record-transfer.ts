@@ -7,7 +7,7 @@ import { contextOf, type RecordHost } from './record-host';
 import { saveRecordInto } from './record-session';
 import { visibleContentOf } from './record-session-content';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
-import { createEmptyFile, type RoadmapFile } from './roadmap-file';
+import { createEmptyFile, type RoadmapFile, type RowArray } from './roadmap-file';
 import { SyncManager, type DocumentSpec } from './sync-manager';
 
 type CloudHost = Extract<RecordHost, { tier: 'cloud' }>;
@@ -39,6 +39,22 @@ function sameRecord(device: RoadmapFile, account: RoadmapFile): boolean {
   return rootsOf(account).some((id) => known.has(id));
 }
 
+const PERSONAL_ROWS = [
+  'measurements', 'labValues', 'documents', 'screeningHistory', 'medications',
+  'medicationHistory', 'medicationDecisions', 'supplements', 'supplementHistory',
+] as const satisfies readonly RowArray[];
+const PERSONAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function sharesEntry(device: RoadmapFile, account: RoadmapFile): boolean {
+  // Moves and conversions retain the original. Stripping suffixes here would admit a fold alone.
+  const entries = (file: RoadmapFile) => [
+    ...PERSONAL_ROWS.flatMap((key) => file[key].map((row) => row.id)),
+    ...(file.erasedRows?.ids ?? []),
+  ].filter((id) => typeof id === 'string' && PERSONAL_ID.test(id));
+  const known = new Set(entries(device));
+  return entries(account).some((id) => known.has(id));
+}
+
 function neverErased(file: RoadmapFile): boolean {
   return !file.meta.eraseEpoch && !file.meta.erasedAt && !file.erasedRows?.ids.length;
 }
@@ -47,12 +63,16 @@ export const JOIN_RULES = ['merge', 'same-record', 'never-erased'] as const;
 export type JoinRule = typeof JOIN_RULES[number];
 
 // Check the pair again on every retry, against the read that the write is based on.
-function guardedDocument(rule: Exclude<JoinRule, 'merge'>): DocumentSpec<RoadmapFile> {
+function guardedDocument(rule: Exclude<JoinRule, 'merge'>, provider: CloudHost['store']['id']): DocumentSpec<RoadmapFile> {
   return {
     ...ROADMAP_DOC,
     merge(device, account, ctx) {
       if (!isBlank(device) && !isBlank(account)) {
-        const allowed = rule === 'same-record' ? sameRecord(device, account) : neverErased(device) && neverErased(account);
+        const epoch = Math.max(device.meta.eraseEpoch ?? 0, account.meta.eraseEpoch ?? 0);
+        const allowed = rule === 'same-record'
+          ? sameRecord(device, account)
+          : (neverErased(device) && neverErased(account))
+            || (provider === 'dropbox' && epoch > 0 && sharesEntry(device, account));
         if (!allowed) throw new DifferentRecordError();
       }
       return ROADMAP_DOC.merge(device, account, ctx);
@@ -79,7 +99,7 @@ export async function liftDeviceCopy(host: CloudHost, rule: JoinRule = 'merge'):
   try {
     const ctx = contextOf(host);
     const { verified } = rule !== 'merge'
-      ? await new SyncManager(host.store, ctx.deviceId, guardedDocument(rule), { now: () => ctx.now }).save(ROADMAP_DOC.migrate(body, ctx))
+      ? await new SyncManager(host.store, ctx.deviceId, guardedDocument(rule, host.store.id), { now: () => ctx.now }).save(ROADMAP_DOC.migrate(body, ctx))
       : await saveRecordInto(host.store, body, ctx);
     if (verified) host.mirror.verified?.(verified.meta.eraseEpoch ?? 0);
   } catch (error) {
