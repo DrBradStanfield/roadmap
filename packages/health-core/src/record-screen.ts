@@ -2,7 +2,7 @@ import { healthLayout, type HealthLayout } from './health-layout';
 import { rawDose } from './mappings';
 import { recordPlanWithKidney, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
-import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
+import { derivePlanInputs, type PlanInputs } from './plan-inputs';
 import { savedDoseMg } from './chat-edit-dose';
 import { planSections, TOPICS, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
@@ -84,7 +84,6 @@ export function prepareRecordScreen<Documents>(
   } catch (error) {
     failure = error;
   }
-  let lab: ReturnType<typeof labEgfrOf> | undefined;
   const rows = myData(file, nowIso, choices, saved);
   const fixed = {
     documents: documentShelf(file), screeningHistory: screeningHistories(file),
@@ -93,11 +92,7 @@ export function prepareRecordScreen<Documents>(
   };
   return {
     [state]: { file, nowIso, now, choices, saved, failure, inputMs, rows, fixed },
-    project: (projector: typeof projectRecordDraft, draft: RecordDraft) => {
-      if (!saved) return undefined;
-      if (lab === undefined) lab = labEgfrOf(file.labValues);
-      return projector(file, saved, lab, now, draft);
-    },
+    project: (projector: typeof projectRecordDraft, draft: RecordDraft) => (saved ? projector(file, saved, now, draft) : undefined),
   };
 }
 

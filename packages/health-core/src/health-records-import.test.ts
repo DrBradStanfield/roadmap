@@ -1679,7 +1679,7 @@ describe('US-72 AC9a: one delivery is a set', () => {
     });
 
     it('a draw at exactly midnight counts as a date without a time', () => {
-      for (const midnight of ['2026-10-21T00:00:00Z', '2026-10-21T00:00:00.000-05:00']) {
+      for (const midnight of ['2026-10-21T00:00:00Z', '2026-10-21T00:00:00.000-05:00', '2026-10-21T00:00:00+13:00']) {
         const bare = (version: number) => event({ id: 'z', version, value: 2.5, drawn: midnight });
         expect(lands([evening, bare(3)])).toEqual([2.5]);
         expect(lands([morning, bare(3)])).toEqual([4.6]);
