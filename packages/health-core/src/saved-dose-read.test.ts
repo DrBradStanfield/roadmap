@@ -182,7 +182,7 @@ describe('US-67 AC9: through each reader', () => {
   };
 
   it('the number of a microgram dose with a known wording is never the dose in mg, in either chat, for any drug with a dose table', () => {
-    for (const [key, drugs] of Object.entries({ statin: STATIN_DRUGS, glp1: GLP1_DRUGS, sglt2i: SGLT2I_DRUGS })) for (const drug of Object.keys(drugs))
+    for (const [key, drugs] of Object.entries({ statin: STATIN_DRUGS, glp1: GLP1_DRUGS, sglt2i: SGLT2I_DRUGS })) for (const [drug, { doses }] of Object.entries(drugs)) if (doses.length)
       for (const unit of ['mcg', 'mcg daily', 'mcg weekly', `mcg${' '.repeat(45)}daily`, `mcg${' '.repeat(45)}weekly`]) for (const value of [0.5, 1, 20, 250, 900])
         for (const medications of chatsOf(fileWith(med(key, drug, value, unit)))) expect([null, value / 1000], `${drug} ${value} ${unit}`).toContain(medications[key].dose);
   });

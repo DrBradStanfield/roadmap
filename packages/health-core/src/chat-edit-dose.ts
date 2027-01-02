@@ -1,4 +1,4 @@
-import { GLP1_DRUGS, SGLT2I_DRUGS, STATIN_DRUGS } from './medication-options';
+import { GLP1_DRUGS, SGLT2I_DRUGS, STATIN_DRUGS, statinRead } from './medication-options';
 import { doseUnitOf } from './units-reported';
 import { isTakingDrug } from './history-change';
 import { medicationsToInputs, type DoseReader, type SavedMedicationRow } from './mappings';
@@ -197,7 +197,8 @@ export function withSavedDoses<T extends object>(medications: T, rows: readonly 
 
 /** The medicines as the plan reads them. A listed medicine kept per day but not saved as every-day counts as taken, with its dose not known. */
 export function planMedications(rows: readonly SavedMedicationRow[], readDose: DoseReader): MedicationInputs {
-  const notDailyDose = (row: SavedMedicationRow) => listedDoses(row.medicationKey, row.drugName).length > 0
+  const listedStatin = (row: SavedMedicationRow) => row.medicationKey === 'statin' && Object.prototype.hasOwnProperty.call(STATIN_DRUGS, statinRead(row.drugName)); // not every one has doses
+  const notDailyDose = (row: SavedMedicationRow) => (listedStatin(row) || listedDoses(row.medicationKey, row.drugName).length > 0)
     && keptPerDay(row.medicationKey, row.drugName) && savedUnitWords(row) !== null;
   const medicines = medicationsToInputs(rows, row => doseFrequency(row.doseUnit) === 'multiple' || notDailyDose(row) ? null : readDose(row));
   const result = withSavedDoses(medicines, rows);

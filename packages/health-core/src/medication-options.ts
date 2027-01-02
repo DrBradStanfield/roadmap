@@ -6,7 +6,16 @@ export const STATIN_DRUGS: Record<string, { doses: number[]; unit: string }> = {
   pravastatin: { doses: [20, 40], unit: 'mg' },
   rosuvastatin: { doses: [5, 10, 20, 40], unit: 'mg' },
   simvastatin: { doses: [10, 20, 40], unit: 'mg' }, // 80mg excluded (myopathy risk)
+  // Taken, but the plan holds no doses or potency for these two, and the form does not offer them.
+  fluvastatin: { doses: [], unit: 'mg' },
+  lovastatin: { doses: [], unit: 'mg' },
 };
+
+/** The chat saves a statin the form does not offer with the capitals the person typed. */
+export function statinRead(drugName: string): string {
+  const drug = drugName.toLowerCase();
+  return STATIN_DRUGS[drug]?.doses?.length === 0 ? drug : drugName;
+}
 
 export const STATIN_NAMES = [
   { value: 'none', label: "Haven't tried yet" },
