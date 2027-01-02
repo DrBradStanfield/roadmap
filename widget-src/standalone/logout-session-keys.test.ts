@@ -64,7 +64,7 @@ it('US-09 AC82–85 starts fresh with new ids and both generations', async () =>
   expect((await vi.importActual<typeof api>('../src/lib/server-api')).getVisitorId()).not.toBe(visitor);
 });
 
-it.each(['health_roadmap_log_off_signal', 'health_roadmap_gdrive_tokens', 'health_roadmap_file_v2:chat-history.json', 'health_roadmap_vitals_draft', 'hr_reminders_notice'])(
+it.each(['health_roadmap_log_off_signal', 'health_roadmap_gdrive_tokens', 'health_roadmap_file_v2:chat-history.json', 'health_roadmap_vitals_draft', 'health_roadmap_vitals_draft:one', 'hr_reminders_notice'])(
   'US-09 AC86 offers retry when the browser keeps %s', async (key) => {
     const store = key === 'hr_reminders_notice' ? sessionStorage : localStorage;
     store.setItem(key, 'test-value');

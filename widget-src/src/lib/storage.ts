@@ -1,4 +1,4 @@
-import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, UNIT_OVERRIDES_KEY, BACKEND_KEY, CLEARED_ERASE_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
+import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, UNIT_OVERRIDES_KEY, BACKEND_KEY, CLEARED_ERASE_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY, DRAFT_KEYS, pageDraftKey } from './browser-keys';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { type ApiMeasurement, type ApiMedication, type ApiScreening, mergeLongitudinalInputs, PREFILL_FIELDS } from '@roadmap/health-core/mappings';
 import { type ChatContextPayload, type ShownUnits, chatContextOf, markChecked } from '@roadmap/health-core/chat-context';
@@ -223,12 +223,20 @@ export { LPA_CHECK_KEPT_KEY } from './browser-keys';
 // Followed by the provider. Holds the UTC day of the last cloud id count; log-off removes it.
 export { IDENTITY_DAY_KEY } from './browser-keys';
 
+/** The keys that hold a grid's drafts: its own and each page's. */
+export function draftKeys(grid: string): string[] {
+  try { return Object.keys(localStorage).filter(key => key === grid || key.startsWith(pageDraftKey(grid))); } catch { return []; }
+}
+
 // A failed read or listing fails the clear.
 function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean {
   const run = (key: string, kind: EntryKind) => { try { return visit(key, kind); } catch { return false; } };
   let clean = [run(BT_TIMELINE_DRAFT_KEY, 'draft'), run(VITALS_DRAFT_KEY, 'draft'), run(LPA_CHECK_KEPT_KEY, 'answers')].every(Boolean);
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith(DOC_KEY_PREFIX) && !run(key, 'document')) clean = false;
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(DOC_KEY_PREFIX) && !run(key, 'document')) clean = false;
+      if (DRAFT_KEYS.some(grid => key.startsWith(pageDraftKey(grid))) && !run(key, 'draft')) clean = false;
+    }
   } catch { return false; }
   return clean;
 }

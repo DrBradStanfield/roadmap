@@ -10,7 +10,7 @@ import { useChatState } from '../src/hooks/useChatState';
 import { useListSaves } from '../src/hooks/useListSaves';
 import { useProfileSave } from '../src/hooks/useProfileSave';
 import { useUploadFlow } from '../src/hooks/useUploadFlow';
-import { BACKEND_KEY, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY } from '../src/lib/browser-keys';
+import { BACKEND_KEY, BT_TIMELINE_DRAFT_KEY, pageDraftKey, VITALS_DRAFT_KEY } from '../src/lib/browser-keys';
 import { HOST_ROOT, OWN_SCREEN } from '../src/lib/host-page';
 import { noteCloudPage } from '../src/lib/storage';
 import { hasUnfinished } from '../src/lib/unfinished';
@@ -54,6 +54,8 @@ describe('US-09 AC89a: each place that holds input before the record does', () =
     ['a correction', () => { render(<ValueCell value={4} rowId="r1" pinned={false} onCorrect={async () => 'ok'} />); fireEvent.click(screen.getByRole('button')); type(screen.getByRole('textbox'), '5'); }],
     ['a table draft', () => { localStorage.setItem(BACKEND_KEY, 'dropbox'); noteCloudPage('dropbox'); const { result } = renderHook(() => useMatrixDraft(VITALS_DRAFT_KEY, { onScreen: () => true, rowsUnder: () => ({}) })); act(() => result.current.type([null, 'ldl'], '3')); }],
     ['a table draft another tab stored', () => localStorage.setItem(BT_TIMELINE_DRAFT_KEY, '{}')],
+    ['a blood-test draft a page stored under its own key', () => localStorage.setItem(pageDraftKey(BT_TIMELINE_DRAFT_KEY, 'one'), '{}')],
+    ['a vitals draft a page stored under its own key', () => localStorage.setItem(pageDraftKey(VITALS_DRAFT_KEY, 'one'), '{}')],
     ['a value page', () => { const { result } = renderHook(() => useValuePage(null as never, { current: null }, noop)); result.current.pageDirty.current = true; }],
     ['a list change on its timer', () => { const { result } = renderHook(() => useListSaves({ screenings: [], patchMedication: noop, patchScreening: noop, patchSupplement: noop, stopSupplement: noop }, noop)); act(() => result.current.handleSupplementChange('zinc', 'Zinc', 5, 'mg')); }],
     ['an upload', () => { server.mode = 'silent'; const { result } = renderHook(() => useUploadFlow({ unitSystem: 'si', onComplete: noop, onClose: noop })); act(() => result.current.pick([new File(['x'], 'a.png')] as never)); }],

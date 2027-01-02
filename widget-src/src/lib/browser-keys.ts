@@ -19,6 +19,10 @@ export const BACKEND_KEY = 'health_roadmap_backend';
 export const DOC_KEY_PREFIX = 'health_roadmap_doc_v2:';
 export const BT_TIMELINE_DRAFT_KEY = 'health_roadmap_bt_timeline_draft';
 export const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
+export const DRAFT_KEYS = [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY] as const;
+// One page's own draft of a grid: `page` is random for each mounted grid, and the entry reads as the grid's own key
+// does. With no page, the prefix of them all. This release clears them and writes none (US-11 AC17a).
+export const pageDraftKey = (grid: string, page = ''): string => `${grid}:${page}`;
 export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept';
 export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
 export const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
@@ -59,7 +63,7 @@ export const browserKeys = {
       CLEARED_ERASE_KEY, PENDING_MIRROR_KEY, LIFTED_REVISION_KEY, AUTH_KEY, GUEST_SESSION_KEY, OWED_KEY,
       BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY,
     ],
-    clearPrefixes: [NAMED_FILE_PREFIX, IDENTITY_DAY_KEY, DOC_KEY_PREFIX],
+    clearPrefixes: [NAMED_FILE_PREFIX, IDENTITY_DAY_KEY, DOC_KEY_PREFIX, ...DRAFT_KEYS.map(grid => pageDraftKey(grid))],
     clearLast: LOG_OFF_SIGNAL_KEY,
     keep: {
       [LOG_OFF_ID_KEY]: 'Identifies the current sign-in generation',
