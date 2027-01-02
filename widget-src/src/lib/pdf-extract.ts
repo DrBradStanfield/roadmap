@@ -16,6 +16,7 @@ export interface PdfReadRules {
   maxPageChars: number;
   /** Use text only when runs joined by spaces exceed this character count. */
   textThreshold: number;
+  pictureNote: string;
   pageMode: (textLength: number, pictureShare: number) => PdfPageMode;
   renderScale: (page: { width: number; height: number }) => number;
   pdfJpegQuality: number;
@@ -69,7 +70,7 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, rules: PdfReadRules): Pro
 
     const runs = (await page.getTextContent()).items as TextRun[];
     const joined = runs.map(run => run.str || '').join(' ').trim();
-    const share = joined.length > textThreshold ? await largestImageShare(page) : 0;
+    const share = joined.length > textThreshold ? await largestImageShare(page).catch(() => 0) : 0;
     const mode = pageMode(joined.length, share);
     if (mode !== 'image') {
       const fragments = fragmentsOf(runs);
@@ -91,6 +92,7 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, rules: PdfReadRules): Pro
       canvas.width = 0;
       canvas.height = 0;
       if (!base64) throw new Error('Failed to encode image');
+      if (mode === 'both') pages.push({ type: 'text', content: rules.pictureNote });
       pages.push({ type: 'image', content: base64, mimeType: 'image/jpeg' });
     }
 

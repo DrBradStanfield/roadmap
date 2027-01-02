@@ -22,7 +22,7 @@ vi.mock('pdfjs-dist', async importOriginal => ({
       get numPages() { return doc.count; },
       getPage: async () => ({
         view: [0, 0, 612, 792],
-        getOperatorList: async () => ({
+        getOperatorList: async () => doc.size < 0 ? Promise.reject(new Error('measurement failed')) : ({
           fnArray: [OPS.transform, OPS.paintImageXObject],
           argsArray: [[doc.size, 0, 0, doc.size, 0, 0], ['img', 2000, 2000]],
         }),
@@ -72,7 +72,7 @@ describe('US-52 AC24: the website reads its PDF text threshold from health-core'
 });
 
 it.each([
-  [600, ['text', 'image']],
+  [600, ['text', 'text', 'image']],
   [60, ['text']],
 ] as const)('US-12: a typed header above a raster drawn %i points wide', async (size, types) => {
   doc.size = size;
@@ -91,7 +91,23 @@ it('US-12: each mixed page takes one source page and one picture, flagged trunca
   doc.count = limit + 1;
   const result = await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES);
   expect(result.truncated).toBe(true);
-  expect(result.pages.map(page => page.type)).toEqual(Array(limit).fill(['text', 'image']).flat());
-  expect(result.pages[2 * limit - 2].content).toContain(`[Page ${limit}/${doc.count}]`);
-  expect(labImportRequestSchema.safeParse(result).success).toBe(true);
+  expect(result.pages.map(page => page.type)).toEqual(Array(limit).fill(['text', 'text', 'image']).flat());
+  expect(result.pages[3 * limit - 3].content).toContain(`[Page ${limit}/${doc.count}]`);
+  const blocks = pagesToContentBlocks(labImportRequestSchema.parse(result).pages);
+  expect(blocks).toHaveLength(3 * limit);
+  for (let i = 0; i < blocks.length; i += 3) {
+    expect(blocks[i + 1]).toEqual({
+      type: 'text', text: 'The picture shows the same page as the text above. Return each result once.',
+    });
+    expect(blocks[i + 2].type).toBe('image');
+  }
+});
+
+it('US-12 AC35: a failed picture measurement keeps the labelled text', async () => {
+  doc.size = -1;
+  const str = 'x'.repeat(84);
+  doc.runs = [{ str }];
+  expect(await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES)).toEqual({
+    pages: [{ type: 'text', content: '[Page 1/1]\n' + str }], truncated: false,
+  });
 });

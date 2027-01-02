@@ -28,6 +28,7 @@ const SHARED = {
 
 // Half a page wide and a fifth high can hold a table. Count each raster separately.
 export const PDF_TABLE_SHARE = 0.10;
+export const PDF_PICTURE_NOTE = 'The picture shows the same page as the text above. Return each result once.';
 export type PdfPageMode = 'text' | 'image' | 'both';
 
 export function pdfPageMode(textLength: number, pictureShare: number): PdfPageMode {
