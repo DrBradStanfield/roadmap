@@ -182,7 +182,7 @@ it('US-07 AC13 issue 1792 omits only the salt substitute sentence in the diabete
 });
 
 it.each([['>=', HBA1C_THRESHOLDS.diabetes, false], ['<', HBA1C_THRESHOLDS.diabetes + 5, false], ['<', HBA1C_THRESHOLDS.prediabetes, true]] as const)(
-  'US-07 AC13 a printed HbA1c limit %s %s: the salt substitute sentence shows only when it is surely below the diabetes range', (comparator, value, shown) => {
+  'US-07 AC13 a printed HbA1c limit %s %s: the salt substitute sentence shows only when the plan grades it below the diabetes range', (comparator, value, shown) => {
     const file = fileWith();
     file.measurements.push(createMeasurement({ id: 'a1c', metricType: 'hba1c', value, comparator, status: 'active', ...at('2026-08-01') }));
     expect(computePlan(file, NOW).results.suggestions.find(c => c.id === 'low-salt')!.description!.includes('salt substitute')).toBe(shown);
