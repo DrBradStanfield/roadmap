@@ -39,9 +39,9 @@ export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
       statement: 'The American Cancer Society recommends annual mammograms starting at age 45 (optional from 40). From 55, it recommends a mammogram every year or every 2 years, for as long as a woman is in good health and expected to live 10 more years or longer.' },
   },
   {
-    id: 'cervical', sex: 'female', ages: [25, 65], methods: ['hpv_every_5yr', 'pap_every_3yr'],
+    id: 'cervical', sex: 'female', ages: [25, 65], methods: ['hpv_every_5yr', 'hpv_self_every_3yr', 'cotest_every_5yr', 'pap_every_3yr'],
     authority: { name: 'American Cancer Society', tag: 'ACS', references: [ACS],
-      statement: 'The American Cancer Society recommends an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65.' },
+      statement: 'The American Cancer Society recommends an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, from 25 to 65. If none of these is possible, it accepts a Pap smear every 3 years.' },
   },
   {
     id: 'lung', ages: [50, 80], methods: ['annual_ldct'], smokers: true,
@@ -148,7 +148,7 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
   const last = rule.dateKey ? answer(s, rule.dateKey) : '';
   const routine = getScreeningNextDueDate(last, months);
   const done = answer(s, `${row.id}_followup_date`);
-  const asks = routine && followupMonthCard(row.id, result, status, done);
+  const asks = routine && followupMonthCard(row.id, result, status, done, method);
   if (asks) return [{ ...asks, ...named }];
   const after = raised && routine ? followupCardDue(row.id, method, result, status, done, s) : null;
   const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s)

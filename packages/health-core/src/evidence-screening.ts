@@ -22,10 +22,11 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'screening-cervical': {
-    reason: 'Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society\'s 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result\'s follow-up past 65.',
+    reason: 'Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society also accepts an HPV and Pap co-test every 5 years, and a self-collected HPV test every 3 years ordered by your doctor; a positive self-collected test needs a sample collected by your doctor. A Pap test alone every 3 years is for when none of these is possible. The American Cancer Society\'s 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result\'s follow-up past 65.',
     guidelines: ['ACS'],
     references: [
       ...REFS_SCREENING_ACS,
+      { label: 'American Cancer Society – Cervical Cancer Screening Guideline', url: 'https://www.cancer.org/cancer/types/cervical-cancer/detection-diagnosis-staging/cervical-cancer-screening-guidelines.html' },
       { label: 'Fontham 2020 – Cervical cancer screening for individuals at average risk: 2020 guideline update from the American Cancer Society (CA Cancer J Clin)', url: 'https://doi.org/10.3322/caac.21628' },
     ],
   },

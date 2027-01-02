@@ -65,6 +65,8 @@ const CASES: Array<[Id, string, string, 'female' | 'male', number, string, boole
   ['breast', 'breast_frequency', 'annual', 'female', 1970, BREAST, true],
   ['breast', 'breast_frequency', 'biennial', 'female', 1970, BREAST, true],
   ['cervical', 'cervical_method', 'hpv_every_5yr', 'female', 1985, CERVICAL, true],
+  ['cervical', 'cervical_method', 'hpv_self_every_3yr', 'female', 1985, CERVICAL.split('colposcopy').join('follow-up cervical test'), true],
+  ['cervical', 'cervical_method', 'cotest_every_5yr', 'female', 1985, CERVICAL, true],
   ['cervical', 'cervical_method', 'pap_every_3yr', 'female', 1985, CERVICAL, true],
   ['cervical', 'cervical_method', 'other', 'female', 1985, CERVICAL, false],
   ['lung', 'lung_screening', 'annual_ldct', 'male', 1964, LUNG, true],
@@ -114,10 +116,10 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
     const dated = web(asked, 12, [[`${id}_followup_date`, '2026-08']]);
     expect(cards(dated).every((c) => c.startsWith('[info]') && c.endsWith('up to date'))).toBe(true);
     // 12 months after the follow-up (24 for a two-yearly mammogram), or, but not for lung, the routine date when that comes first.
-    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-08-01' }[method]]);
+    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', hpv_self_every_3yr: '2027-08-01', cotest_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-08-01' }[method]]);
     const normal = web(asked, 12, [[`${id}_last_date`, '2026-11'], [`${id}_result`, 'normal']]);
     expect(cards(normal).join()).not.toMatch(/Add your/);
-    expect(email(id, normal)).toEqual([{ annual: '2027-11-01', biennial: '2028-11-01', hpv_every_5yr: '2031-11-01', pap_every_3yr: '2029-11-01', other: '2027-11-01', annual_ldct: '2027-11-01' }[method]]);
+    expect(email(id, normal)).toEqual([{ annual: '2027-11-01', biennial: '2028-11-01', hpv_every_5yr: '2031-11-01', hpv_self_every_3yr: '2029-11-01', cotest_every_5yr: '2031-11-01', pap_every_3yr: '2029-11-01', other: '2027-11-01', annual_ldct: '2027-11-01' }[method]]);
     // "Not having it" is offered once the answer is no longer "Completed" (US-07 AC1l).
     const declined = web(web(asked, 12, [[`${id}_followup_status`, 'not_organized']]), 13, [[`${id}_followup_status`, 'agreed_not_having']]);
     expect([full(id, declined, '2026-12-20')[0].includes('decided with your doctor'), mine(id, declined, '2026-12-20')]).toEqual([true, []]);

@@ -47,7 +47,7 @@ const DAY = '2026-10-20', answers = (type: ScreeningId, method: string, date: st
 const LETTERS: Array<[ScreeningId, string | undefined, string | null, string[]]> = [
   ['colorectal', 'colonoscopy', 'colonoscopy_10yr', ['colonoscopy_10yr']], ['breast', 'mammogram', 'annual', ['annual', 'biennial']], ['lung', 'ct', null, ['annual_ldct']], ['dexa', 'dexa', 'dexa_scan', ['dexa_scan']],
   ...(['other', undefined] as const).flatMap((none): Array<[ScreeningId, string | undefined, null, string[]]> => [
-    ['colorectal', none, null, ['fit_annual', 'other']], ['cervical', none, null, ['hpv_every_5yr', 'pap_every_3yr', 'other']], ['breast', none, null, []], ['lung', none, null, []], ['dexa', none, null, []]]),
+    ['colorectal', none, null, ['fit_annual', 'other']], ['cervical', none, null, ['hpv_every_5yr', 'hpv_self_every_3yr', 'cotest_every_5yr', 'pap_every_3yr', 'other']], ['breast', none, null, []], ['lung', none, null, []], ['dexa', none, null, []]]),
 ];
 const NAMED = LETTERS.filter((l) => l[2] !== null) as Array<[ScreeningId, string, string, string[]]>;
 for (const scan of ['colonoscopy', 'mri', 'ct', 'dexa', 'mammogram', 'ultrasound', 'xray', 'echocardiogram', 'Colonoscopy'])

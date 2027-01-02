@@ -129,7 +129,7 @@ export interface ScreeningInputs {
   breastFollowupStatus?: ScreeningFollowupStatus;
   breastFollowupDate?: string;
 
-  cervicalMethod?: 'hpv_every_5yr' | 'pap_every_3yr' | 'other' | 'not_yet_started';
+  cervicalMethod?: 'hpv_every_5yr' | 'hpv_self_every_3yr' | 'cotest_every_5yr' | 'pap_every_3yr' | 'other' | 'not_yet_started';
   cervicalLastDate?: string;
   cervicalResult?: ScreeningResult;
   cervicalFollowupStatus?: ScreeningFollowupStatus;
