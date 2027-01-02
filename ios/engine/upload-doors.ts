@@ -8,7 +8,7 @@ import { PHONE_FAIL_TEXT } from '../../packages/health-core/src/upload-text';
 import { labStreamAnswer } from '../../packages/health-core/src/upload-answer';
 import { choosesReplace, dropLostReplaces, uploadReview, type UploadReview } from '../../packages/health-core/src/upload-review';
 import { uploadView } from '../../packages/health-core/src/upload-view';
-import { uploadListPage } from '../../packages/health-core/src/upload-list-page';
+import { readyFits, uploadListPage, type ListPage } from '../../packages/health-core/src/upload-list-page';
 import type { ScreeningPerson } from '../../packages/health-core/src/upload-screening';
 import { birthInBounds } from '../../packages/health-core/src/calc-basic';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
@@ -90,6 +90,7 @@ const PHONE_STATE = UPLOAD_STATE.check(z.refine((s) => s.reader === undefined &&
   || s.files.every((f) => f.status.s !== 'read' || (f.status.choices.columnDays === undefined && f.status.choices.typed === undefined
     && f.status.choices.editUnits === undefined)))));
 const answersFit = (x: UploadState | Wire): boolean => ('reviewedFits' in x && x.reviewedFits !== undefined)
+  || ('shownFits' in x && x.shownFits !== undefined)
   || ('outcome' in x && x.outcome.labScreenings !== undefined)
   || ('change' in x && 'document' in x.change && fitChoice(x.change.document))
   || ('files' in x && x.files.some((f) => 'status' in f && f.status.s === 'read' && fitChoice(f.status.choices.document)));
@@ -158,9 +159,24 @@ function answer(work: () => unknown): string {
 }
 
 
+// Views return no state. Keep only ready ids for the active review until its next step.
+const pendingFits = new Map<string, string[]>();
+function withShownFits(state: UploadState, page?: ListPage): UploadState {
+  if (state.phase !== 'open' && state.phase !== 'saveFailed') return state;
+  const ready = page ? readyFits(page) : [];
+  if (!ready.length && !pendingFits.size) return state;
+  const key = JSON.stringify([state.run, state.started, state.inbox, state.files.map(f => f.id)]);
+  const ids = pendingFits.get(key) ?? [];
+  const shown = transition(state, { type: 'fitsShown', ids: ids.concat(ready) }).state;
+  pendingFits.clear();
+  if (page && 'shownFits' in shown && shown.shownFits?.length) pendingFits.set(key, shown.shownFits);
+  return shown;
+}
+
 export const uploadStart = (platformName: string) => answer(() => {
   const read = platform.safeParse(platformName);
   if (!read.success) throw new Refused('invalid-platform');
+  pendingFits.clear();
   return initialUpload(read.data);
 });
 
@@ -172,7 +188,8 @@ export const uploadStep = (stateJson: string, eventJson: string, recordJson: str
   const now = new Date().toISOString();
   const record = () => readUploadRecord(recordJson, now, deviceId);
   const { state: current } = withoutLostReplaces(state, recordJson, record, now);
-  return transition(current, engineEvent(current, wire, record));
+  const event = engineEvent(current, wire, record);
+  return transition(fits ? withShownFits(current) : current, event);
 });
 
 // Drop and untick a Replace if another writer moved, corrected or deleted its target.
@@ -193,7 +210,9 @@ const reviewed = <T,>(make: (state: UploadState, record: RoadmapFile, nowIso: st
 // The page keeps engineError for a later call that gives no answer.
 export const uploadViewOf = reviewed((state, record, now, review, cloud, person) => {
   const page = person && uploadListPage(state, record, now, review, cloud, person);
-  return { ...uploadView(state, record, now, review, cloud, undefined, person, phonePlatform()), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
+  const view = uploadView(state, record, now, review, cloud, undefined, person, phonePlatform());
+  if (page) withShownFits(state, page);
+  return { ...view, ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
 });
 export const uploadPlanOf = reviewed((...args) => {
   const plan = uploadSavePlan(...args);

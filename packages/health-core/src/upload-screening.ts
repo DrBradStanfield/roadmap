@@ -11,7 +11,7 @@ import { localDay } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule } from './reminder-schedule';
-import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, SCREENING_RULES, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, ruleOf, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
 import { followupCardDue, getScreeningNextDueDate } from './followup-due';
@@ -225,6 +225,13 @@ export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox
   if (!ticked || date === null || result === null) return null;
   const { options } = SCREENING_RULES.find((r) => r.dateKey === key)!.result!;
   return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(hint ? { hint } : {}) };
+}
+
+export function answersBlockFit(rows: StoolTest[], fix: DocumentFix, record: RoadmapFile, now: string): boolean {
+  const read = readStoolTest(rows);
+  if (read.kind !== 'clear') return false;
+  const day = validDay(fix.date === undefined ? read.day : fix.date, { now });
+  return !!day && !takesLetter(record, ruleOf('colorectal'), FIT, day, now);
 }
 
 export function fitReview(rows: StoolTest[], fix: DocumentFix, person: ScreeningPerson, record: RoadmapFile, now: string) {

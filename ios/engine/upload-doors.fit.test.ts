@@ -7,6 +7,7 @@ import { uploadReview } from '../../packages/health-core/src/upload-review';
 import { uploadSave } from '../../packages/health-core/src/upload-save';
 import type { UploadState } from '../../packages/health-core/src/upload-flow';
 import { NOW } from './cloud.test-helpers';
+import { InboxDropbox, inboxPhone, lab, stateOf } from './inbox.test-helpers';
 import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './upload-doors.test-helpers';
 
 const DAY = '2026-10-02';
@@ -135,5 +136,87 @@ describe('US-13 AC31: the row the new app draws and saves', () => {
     const out = await save(tapped(opened(stool())), COLONOSCOPY);
     expect(colorectal(out.record)).toEqual(['colonoscopy_10yr', '2020-03', 'normal']);
     expect(out.outcome.refused).toEqual([{ line: 'Your screening answers changed during review, so the FIT was not saved.' }]);
+  });
+});
+
+describe('US-12 AC6a: a FIT lost on a phone redraw', () => {
+  const line = 'Your screening answers changed during review, so the FIT was not saved.';
+  const batch = () => opened(stool(), { values: [LDL] });
+  const ready = (s: UploadState) => {
+    const page = view(s);
+    expect(page).not.toHaveProperty('shownFits');
+    expect(page.fits).toMatchObject([{ ready: true }]);
+  };
+  const redraw = (s: UploadState) => {
+    expect(view(s, COLONOSCOPY).fits).toBeUndefined();
+    return tapped(s, COLONOSCOPY);
+  };
+  const done = (s: UploadState, outcome: object) => {
+    if (s.phase !== 'saving') throw new Error('Expected Save');
+    const last = step(s, { type: 'saved', run: s.run, attempt: s.attempt, outcome });
+    if (typeof last === 'string') throw new Error(last);
+    return view(last).done?.notSaved;
+  };
+
+  it.each(['first view', 'ticked again', 'retry', 'unticked', 'saved'])('%s', async path => {
+    let s = batch();
+    if (path === 'retry') s = step(tapped(s, COLONOSCOPY), { type: 'saveFailed', run: 1, attempt: 1, message: 'Retry' }) as UploadState;
+    ready(s);
+    if (path === 'unticked' || path === 'ticked again') s = chose(s, { screening: false });
+    if (path === 'ticked again') {
+      s = chose(s, { screening: true });
+      ready(s);
+    }
+    const saving = path === 'saved' ? tapped(s) : redraw(s);
+    const out = await save(saving, path === 'saved' ? record() : COLONOSCOPY);
+    expect(out.ok).toBe(true);
+    expect(out.outcome.labScreenings ?? 0).toBe(path === 'saved' ? 1 : 0);
+    expect(done(saving, out.outcome)).toEqual(path === 'unticked' || path === 'saved' ? [] : [line]);
+  });
+
+  it('a different review and an older app inherit no ready rows', () => {
+    const s = batch();
+    ready(s);
+    expect(redraw({ ...s, run: 2 })).not.toHaveProperty('shownFits');
+    ready(s);
+    const old = step(s, { type: 'saveStarted', reviewed: [] }, null);
+    expect(old).toMatchObject({ phase: 'saving' });
+    expect(old).not.toHaveProperty('shownFits');
+    expect(step(old as UploadState, { type: 'saveFailed', run: 1, attempt: 1, message: 'Retry' }, null)).toMatchObject({ phase: 'saveFailed' });
+  });
+
+  it.each(['save', 'erase'])('Inbox review through %s', async action => {
+    const cloud = new InboxDropbox();
+    cloud.put(COLONOSCOPY);
+    const p = await inboxPhone(cloud);
+    const data = { ...lab(DAY), stoolTests: [stool()] };
+    p.port.end = () => ({ line: JSON.stringify({ status: 200, body: { success: true, data } }), pages: { count: 1, truncated: false } });
+    await p.waiting();
+    const s = stateOf(await p.ask('show'));
+    const engine = p.engine as typeof p.engine & {
+      uploadViewJson: typeof uploadViewJson; uploadStepJson: typeof uploadStepJson; uploadSaveJson: typeof uploadSaveJson;
+    };
+    const draw = (state: UploadState, r: RoadmapFile) => {
+      const text = engine.uploadViewJson(JSON.stringify(state), JSON.stringify(r), NOW, true, 'phone', true, true);
+      return JSON.parse(text) as ReturnType<typeof view>;
+    };
+    const send = (state: UploadState, event: object) => {
+      const text = engine.uploadStepJson(JSON.stringify(state), JSON.stringify(event), JSON.stringify(COLONOSCOPY), 'phone', true, true);
+      return (JSON.parse(text) as { state: UploadState }).state;
+    };
+    expect(draw(s, record()).fits).toMatchObject([{ ready: true }]);
+    const page = draw(s, COLONOSCOPY);
+    expect(page.fits).toBeUndefined();
+    const saving = send(s, { type: 'saveStarted', reviewed: page.reviewed });
+    if (action === 'erase') {
+      await p.engine.cloudErase(null, NOW, () => '');
+      expect(p.port.list).toBeNull();
+      expect(p.port.originals.size).toBe(0);
+      expect(send(saving, { type: 'discard' })).toEqual({ phase: 'choosing', run: s.run, platform: 'phone' });
+      return;
+    }
+    const out = JSON.parse(await engine.uploadSaveJson(JSON.stringify(saving), '', p.erase, NOW, 'phone', '{}', () => null, true, true)) as { outcome: object };
+    const last = send(saving, { type: 'saved', run: s.run, attempt: 1, outcome: out.outcome });
+    expect(draw(last, COLONOSCOPY).done?.notSaved).toEqual([line]);
   });
 });
