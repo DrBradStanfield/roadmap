@@ -1,0 +1,22 @@
+name: Citations monthly
+
+# Once a month, asks Crossref whether a study we cite was retracted or doubted (US-07 AC41, Brad 2027-01-02).
+# It reports only: a red run is a finding, or a check that could not finish. It changes nothing and nothing waits on it.
+on:
+  schedule:
+    - cron: '20 9 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  citations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+      - run: node tools/retraction-check.mjs
