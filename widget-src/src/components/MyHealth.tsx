@@ -401,6 +401,8 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
 
 function HealthRecordsSection({ documents, onDeleted }: { documents: DocumentView[]; onDeleted?: (docId: string) => void }) {
   const [selected, setSelected] = useState<{ doc: DocumentView; opener: HTMLElement } | null>(null);
+  // Cleared, not hidden: a later list that holds the document again must not reopen it (US-14 AC21).
+  if (selected && !documents.some(d => d.id === selected.doc.id)) setSelected(null);
   const groups = [
     { title: 'Scan Results', rows: documents.filter(d => d.documentType === 'scan_result') },
     { title: 'Documents', rows: documents.filter(d => d.documentType !== 'scan_result') },
