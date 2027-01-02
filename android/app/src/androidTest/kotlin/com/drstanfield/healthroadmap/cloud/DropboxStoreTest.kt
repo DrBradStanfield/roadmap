@@ -154,7 +154,7 @@ class DropboxStoreTest {
     private inner class Phone(
         val reader: FakeLiveReader? = null, cache: File? = null,
         private val drive: OneDriveRecord? = null, val inbox: InboxReader? = null, val screens: Boolean = false,
-        val enabled: Boolean = inbox != null,
+        val enabled: Boolean = inbox != null, extra: String = "",
     ) {
         private val alias = "DropboxStoreTest-${phones.size}"
         val stage = SignInStage(alias)
@@ -187,7 +187,7 @@ class DropboxStoreTest {
 
         init {
             phones += this
-            launch()
+            launch(extra)
         }
 
         fun launch(extra: String = "") {
@@ -2230,6 +2230,119 @@ class DropboxStoreTest {
             assertEquals(1L, checkNotNull(here.live).revision)
             assertTrue(checkNotNull(here.reader).allowed.isEmpty())
         }
+    }
+
+    private fun missingStep(event: String) = """
+        ;(() => {
+          const step = HealthEngine.cloudStepJson;
+          HealthEngine.cloudStepJson = request => {
+            const ask = JSON.parse(request);
+            if (ask.ask === 'connection' && ask.event.type === '$event') return undefined;
+            return step(request);
+          };
+        })();
+    """
+
+    @Test fun missingEditedKeepsThePhoneAnswerUS83AC5() = runBlocking {
+        val phone = Phone(extra = missingStep("edited")).apply { connect() }
+        remote.before = { HttpReply.Unreached(-1009) }
+        assertEquals(phone.switch(), units(phone.text))
+        phone.disk.failAfterRename = true
+        val seen = phone.store.opened().seen
+        val next = if (seen.units == "si") "conventional" else "si"
+        assertEquals(SaveResult.NotConfirmed, phone.store.save(EngineEdit.Units(next), seen))
+        assertEquals(next, units(phone.text))
+    }
+
+    @Test fun createAfterFailedOpenWithMissingEditedUS83AC5() = runBlocking {
+        val phone = Phone(extra = missingStep("edited"))
+        phone.status("onPhone")
+        remote.before = { HttpReply.Unreached(-1009) }
+        phone.signIn()
+        phone.problem("unreachable")
+        assertEquals(SaveResult.Saved, phone.store.create())
+        assertTrue(phone.box.files.pending("get") > 0)
+        remote.before = { null }
+        phone.store.syncNow()
+        phone.status("synced")
+        assertEquals(units(phone.text), units(checkNotNull(remote.record)))
+    }
+
+    @Test fun missingEditedDuringReopenUS83AC6() = runBlocking {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val asked = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            remote.before = { asked.complete(Unit); release.await(); null }
+            phone.launch(missingStep("edited"))
+            val next = try {
+                asked.await()
+                phone.switch().also { phone.problem("unreachable") }
+            } finally {
+                release.complete(Unit)
+            }
+            phone.store.syncNow()
+            phone.status("synced")
+            assertEquals(next, units(phone.text))
+            assertEquals(next, units(checkNotNull(remote.record)))
+        }
+    }
+
+    @Test fun keepUnitsWithMissingEditedUS83AC6() = runBlocking {
+        val phone = Phone(extra = missingStep("edited")).apply { connect() }
+        remote.before = { HttpReply.Unreached(-1009) }
+        val next = if (phone.store.opened().seen.units == "si") "conventional" else "si"
+        phone.store.keepUnits(next)
+        assertEquals(next, units(phone.text))
+        assertTrue(phone.store.latestSync?.answer?.status in listOf("saving", "problem"))
+    }
+
+    private fun retryMissingStep(retry: suspend Phone.() -> Unit) = runBlocking<Unit> {
+        val phone = Phone(extra = missingStep("edited")).apply { connect() }
+        remote.before = { HttpReply.Unreached(-1009) }
+        val seen = phone.store.opened().seen
+        val next = if (seen.units == "si") "conventional" else "si"
+        phone.store.save(EngineEdit.Units(next), seen)
+        assertTrue(phone.box.files.pending("get") > 0)
+        assertTrue(phone.store.latestSync?.answer?.status in listOf("saving", "problem"))
+        phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.problem("unreachable")
+        remote.before = { null }
+        phone.retry()
+        phone.status("synced")
+        assertEquals(next, units(checkNotNull(remote.record)))
+        assertEquals(0, phone.box.files.pending("get"))
+    }
+
+    @Test fun laterEditAfterMissingStepUS83AC6() = retryMissingStep { save(EngineEdit.LpaUnit("mg/L")) }
+    @Test fun foregroundAfterMissingStepUS83AC6() = retryMissingStep { store.resume() }
+    @Test fun syncNowAfterMissingStepUS83AC6() = retryMissingStep { store.syncNow() }
+
+    @Test fun missingDisconnectEndAfterUnlinkUS83AC6() = runBlocking {
+        val phone = Phone(extra = missingStep("disconnectEnded")).apply { connect() }
+        assertEquals(Disconnect.Done, phone.disconnect())
+        assertEquals(Link.None, phone.box.files.link())
+        phone.status("onPhone")
+        assertNull(phone.store.opened().session)
+        assertEquals(phone.switch(), units(phone.text))
+    }
+
+    @Test fun unreadableLinkedAnswerUS83AC5() = runBlocking {
+        val phone = Phone(extra = """
+            ;(() => {
+              const edit = HealthEngine.cloudEdit;
+              HealthEngine.cloudEdit = (...args) => {
+                edit(...args);
+                return '{';
+              };
+            })();
+        """).apply { connect() }
+        remote.before = { HttpReply.Unreached(-1009) }
+        val seen = phone.store.opened().seen
+        val next = if (seen.units == "si") "conventional" else "si"
+        assertEquals(SaveResult.NotConfirmed, phone.store.save(EngineEdit.Units(next), seen))
+        assertEquals(next, units(phone.text))
+        assertTrue(phone.store.latestSync?.answer?.status in listOf("saving", "problem"))
     }
 
     @Test fun doubtfulCloudEditUS83AC20() = runBlocking {

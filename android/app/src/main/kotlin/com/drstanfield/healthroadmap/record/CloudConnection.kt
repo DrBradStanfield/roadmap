@@ -206,14 +206,16 @@ internal class CloudConnection(
         if (link == Link.DidNotLoad) return false
         val saved = link as? Link.Connected
         if (saved != null && (saved.provider !in grants || !files.canUse(saved))) return false
-        send("launched") {
-            put("provider", saved?.provider)
-            put("firstConnect", saved?.firstConnect == true)
-        }
+        launched(saved)
         for (grant in grants.values) scope.launch {
             grant.state.collect { if (it is SignInState.Done) enqueue { returned(grant, it) } }
         }
         return true
+    }
+
+    private suspend fun launched(saved: Link.Connected?) = send("launched") {
+        put("provider", saved?.provider)
+        put("firstConnect", saved?.firstConnect == true)
     }
 
     suspend fun begin(provider: String): (suspend () -> String?)? {
@@ -329,14 +331,8 @@ internal class CloudConnection(
             val close = (engine.cloudClose().valueOrNull() as? DoorAnswer.Text)?.text
             val answer = afterClose(close)
             if (close != "none" || answer.outcome != "done" || !files.leaveRecovery(saved)) return@leave failed
-            providers.clearExcept()
-            send("disconnectStarted")
-            send("disconnectEnded") {
-                put("attempt", connection.attempt)
-                put("close", "closed")
-            }
-            phone()
-            remind(ReminderEvent.Compatible)
+            attempt { send("disconnectStarted") }
+            disconnected(answer)
             answer
         }
     }
@@ -360,18 +356,28 @@ internal class CloudConnection(
                 failed
             }
             if (answer.outcome == "done") {
-                send("disconnectEnded") {
-                    put("attempt", closing)
-                    put("close", if (answer.copied) "copied" else "closed")
-                }
-                phone()
+                disconnected(answer)
             } else {
                 send("closeFailed") { put("attempt", closing) }
                 visible()
+                if (files.link() == Link.None) remind(ReminderEvent.Compatible)
             }
-            if (answer.outcome == "done" || files.link() == Link.None) remind(ReminderEvent.Compatible)
             answer
         }
+    }
+
+    private suspend fun disconnected(answer: CloudStep.Outcome) {
+        attempt { providers.clearExcept() }
+        val ended = attempt {
+            send("disconnectEnded") {
+                put("attempt", connection.attempt)
+                put("close", if (answer.copied) "copied" else "closed")
+            }
+        }
+        if (connection.provider != null) attempt { launched(null) }
+        else if (ended == null) attempt { publishStatus() }
+        attempt { phone() }
+        attempt { remind(ReminderEvent.Compatible) }
     }
 
     private suspend fun copyDown(readable: suspend (String) -> Boolean): CloudStep.Outcome {
@@ -382,7 +388,6 @@ internal class CloudConnection(
             answer.outcome == "done"
         }
         if (checked != null && readable(checked.text) && files.disconnect(checked)) {
-            providers.clearExcept()
             return answer
         }
         return CloudStep.Outcome("failed", false)
@@ -443,14 +448,16 @@ internal class CloudConnection(
         if (connection.provider == null) file.replace(text, over, commit) else files.replace(text, over)
 
     suspend fun edited() {
-        if (connection.provider != null) send("edited")
+        if (snapshot?.provider == null || attempt { send("edited") } != null) return
+        // An open session has already queued the edit. An opening one may still return an older record.
+        attempt { if (session == null) keepFailed(problem(null)) else publishStatus() }
     }
 
     private suspend fun send(type: String, returned: Returned? = null, view: CloudRecordView? = null, fields: JsonObjectBuilder.() -> Unit = {}) {
         val before = if (::connection.isInitialized) connection else null
         val ask = buildJsonObject {
             put("ask", "connection")
-            before?.let { put("state", it.state) }
+            if (type != "launched") before?.let { put("state", it.state) }
             put("event", buildJsonObject { put("type", type); fields() })
         }
         val next = engine.cloudStep(ask.toString()) as CloudStep.Connection
@@ -506,7 +513,7 @@ internal class CloudConnection(
         return grant.keep(returned.done.signedIn, firstConnect) == Kept.YES
     }
 
-    private suspend fun publishStatus(): CloudStep.Status {
+    internal suspend fun publishStatus(): CloudStep.Status {
         val query = buildJsonObject {
             put("ask", "status")
             put("state", connection.state)
