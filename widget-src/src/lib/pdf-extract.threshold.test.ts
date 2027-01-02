@@ -13,7 +13,7 @@ import { labImportRequestSchema } from '@roadmap/health-core/validation';
 import { pagesToContentBlocks } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 
-const doc = vi.hoisted(() => ({ size: 0, count: 1, runs: [] as Array<{ str: string }> }));
+const doc = vi.hoisted(() => ({ drawFails: false, size: 0, count: 1, runs: [] as Array<{ str: string }> }));
 vi.mock('pdfjs-dist', async importOriginal => ({
   ...await importOriginal<typeof import('pdfjs-dist')>(),
   GlobalWorkerOptions: {},
@@ -28,7 +28,7 @@ vi.mock('pdfjs-dist', async importOriginal => ({
         }),
         getTextContent: async () => ({ items: doc.runs }),
         getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale }),
-        render: () => ({ promise: Promise.resolve() }),
+        render: () => ({ promise: doc.drawFails ? Promise.reject(new Error('out of memory')) : Promise.resolve() }),
         cleanup: () => {},
       }),
     }),
@@ -39,6 +39,7 @@ const { extractFromPdf } = await import('./pdf-extract');
 const { PDF_READ_RULES } = await import('./pdf-read-rules');
 
 beforeEach(() => {
+  doc.drawFails = false;
   doc.size = 0;
   doc.count = 1;
 });
@@ -110,4 +111,16 @@ it('US-12 AC35: a failed picture measurement keeps the labelled text', async () 
   expect(await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES)).toEqual({
     pages: [{ type: 'text', content: '[Page 1/1]\n' + str }], truncated: false,
   });
+});
+
+it('US-12 AC35: when the picture cannot be drawn, a page with text keeps its text and a scan still fails', async () => {
+  doc.drawFails = true;
+  doc.size = 600;
+  const str = 'x'.repeat(84);
+  doc.runs = [{ str }];
+  expect(await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES)).toEqual({
+    pages: [{ type: 'text', content: '[Page 1/1]\n' + str }], truncated: false,
+  });
+  doc.runs = [{ str: 'x' }];
+  await expect(extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES)).rejects.toThrow('out of memory');
 });
