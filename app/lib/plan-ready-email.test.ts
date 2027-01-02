@@ -126,9 +126,11 @@ describe('plan-ready email (enrolled variant) carries the calendar and nothing e
     expect(html).toContain('dates=20340301%2F20340302'); // all-day: end date exclusive
   });
 
-  it('carries the prominent one-click unsubscribe in the body (US-23 AC5)', () => {
+  it('carries the prominent unsubscribe link in the body (US-23 AC5)', () => {
     expect(html).toContain(unsubscribeUrl);
-    expect(html.toLowerCase()).toContain('one click');
+    expect(html).toContain('>Stop them here</a>. No sign-in, no questions.');
+    expect(visible(html)).toContain('and every one has an unsubscribe link.');
+    expect(visible(html)).not.toMatch(/one[- ]click/i); // the link opens a page that asks first
   });
 
   it('still shows no VALUE — a label and a date are the entire footprint', () => {
@@ -176,7 +178,7 @@ describe('reminder email carries the full calendar (US-23 AC3) and typed promine
 
   it('carries the prominent in-body unsubscribe for EVERY recipient (US-17 AC8: no lane proves the inbox owner asked)', () => {
     const html = buildReminderV2EmailHtml(due, unsubscribeUrl, { fullSchedule: full });
-    expect(html).toContain('Stop them with one click');
+    expect(html).toContain('>Stop them here</a>. No sign-in, no questions.');
     // The footer unsubscribe stays too (RFC 8058 posture unchanged).
     expect(html).toContain(unsubscribeUrl);
   });
@@ -193,7 +195,7 @@ describe('reminder email carries the full calendar (US-23 AC3) and typed promine
   it('without options omits the calendar section only', () => {
     const html = buildReminderV2EmailHtml(due, unsubscribeUrl);
     expect(html).not.toContain('Your full check-up calendar');
-    expect(html).toContain('Stop them with one click');
+    expect(html).toContain('>Stop them here</a>. No sign-in, no questions.');
     expect(html).toContain('Lipid panel blood test');
   });
 });
