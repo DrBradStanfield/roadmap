@@ -500,8 +500,10 @@ class RecordStore internal constructor(
                 uploaded(answer, current.seen)
             }
             // The engine commits to the phone before flushing. Sync reports what Dropbox still owes.
-            if (saved == SaveResult.Saved && record.session != null) {
-                attempt { cloud?.flushUpload() }
+            if (record.session != null) when (saved) {
+                SaveResult.Saved -> attempt { cloud?.flushUpload() }
+                SaveResult.NotConfirmed -> attempt { cloud?.publishStatus() }
+                else -> Unit
             }
             saved
         }
@@ -556,17 +558,23 @@ class RecordStore internal constructor(
     private suspend fun made(record: OpenRecord, edit: EngineEdit, seen: Seen, epoch: Long, feedback: SaveFeedback = SaveFeedback.Save): Made {
         val made = if (record.session == null) engine.edit(record.text, edit, seen, Instant.now(), epoch) else engine.cloudEdit(edit, seen)
         return when (made) {
-            is EngineResult.Answer -> Made(made.value.record, feedback = feedback)
+            is EngineResult.Answer -> made.value.record?.let { Made(it, feedback = feedback) } ?: unreadable(record)
             is EngineResult.Failure -> Made(null, (made.failure as? EngineFailure.Refused)?.let { SaveResult.Refused(it.message, it.existingId) })
-            else -> Made(null)
+            else -> unreadable(record)
         }
+    }
+
+    private suspend fun unreadable(record: OpenRecord): Made {
+        if (record.session == null) return Made(null)
+        attempt { cloud?.publishStatus() }
+        return Made(null, SaveResult.NotConfirmed)
     }
 
     suspend fun preview(record: OpenRecord, from: String, to: String) = engine.moveTest(record.text, record.seen) {
         put("kind", "preview")
         put("from", from)
         put("to", to)
-    }
+    }.valueOrNull()
 
     suspend fun moveTest(seen: Seen, plan: MoveTestAnswer.Preview, answers: Map<String, String>): MoveResult {
         var refusal: MoveResult = MoveResult.Changed
@@ -582,14 +590,15 @@ class RecordStore internal constructor(
                 put("erase", seen.erase)
                 put("epoch", epoch)
             }
-            when (answer) {
-                is MoveTestAnswer.Saved -> Made(answer.record)
-                is MoveTestAnswer.Changed -> Made(null, SaveResult.Refused(answer.message, null))
+            if (answer is EngineResult.Failure) return@save Made(null)
+            when (val moved = answer.valueOrNull()) {
+                is MoveTestAnswer.Saved -> Made(moved.record)
+                is MoveTestAnswer.Changed -> Made(null, SaveResult.Refused(moved.message, null))
                 is MoveTestAnswer.Invalid -> {
-                    refusal = MoveResult.Invalid(answer.reason, answer.message)
-                    Made(null, SaveResult.Refused(answer.message, null))
+                    refusal = MoveResult.Invalid(moved.reason, moved.message)
+                    Made(null, SaveResult.Refused(moved.message, null))
                 }
-                else -> Made(null)
+                else -> unreadable(record)
             }
         }
         return when (result) {
@@ -609,7 +618,9 @@ class RecordStore internal constructor(
             put("erase", removal.seen.erase)
             put("epoch", epoch)
         }
-        Made((answer as? RemoveValueAnswer.Saved)?.record, (answer as? RemoveValueAnswer.Changed)?.let { SaveResult.Refused(it.message, null) })
+        if (answer is EngineResult.Failure) return@save Made(null)
+        val removed = answer.valueOrNull() ?: return@save unreadable(record)
+        Made((removed as? RemoveValueAnswer.Saved)?.record, (removed as? RemoveValueAnswer.Changed)?.let { SaveResult.Refused(it.message, null) })
     }
 
     internal suspend fun chatEdit(at: Long, asked: Seen, edit: EngineEdit,
@@ -666,24 +677,23 @@ class RecordStore internal constructor(
         val next = made.record ?: return made.refused ?: SaveResult.NotSaved()
         val doubtful = before != null && files.doubtfulWrites() != before
         if (next == record.text) return if (doubtful) SaveResult.NotConfirmed else held(record)
-        val drawn = draw(next, if (switching) emptyMap() else record.choices)
-        val result = when {
-            record.session != null -> {
-                send(drawn)
-                if (doubtful) SaveResult.NotConfirmed else SaveResult.Saved
-            }
-            drawn !is Landed -> return SaveResult.NotSaved()
-            else -> written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
+        val choices = if (switching) emptyMap() else record.choices
+        val result = if (record.session != null) {
+            send(attempt { draw(next, choices) } ?: DID_NOT_LOAD)
+            if (doubtful) SaveResult.NotConfirmed else SaveResult.Saved
+        } else {
+            val drawn = draw(next, choices) as? Landed ?: return SaveResult.NotSaved()
+            written(cloud?.replace(next, record.text, made.commit) ?: file.replace(next, record.text, made.commit), drawn.record, record)
         }
         if (result !is SaveResult.NotSaved) {
-            val personal = made.personal && !switching && !file.firstRunUnderWay()
-            if (personal && result == SaveResult.Saved) {
-                changed(true)
-                responses.emit(AtomicReference(made.feedback))
-            }
-            if (personal && tours && guide.value is Tour.Active) advance(TourEvent.Saved)
-            if (switching) file.keepUnitChoices("{}")
             cloud?.edited()
+            val personal = made.personal && !switching && attempt { file.firstRunUnderWay() } == false
+            if (personal && result == SaveResult.Saved) {
+                attempt { changed(true) }
+                attempt { responses.emit(AtomicReference(made.feedback)) }
+            }
+            if (personal && tours && guide.value is Tour.Active) attempt { advance(TourEvent.Saved) }
+            if (switching) attempt { file.keepUnitChoices("{}") }
         }
         return result
     }
@@ -760,8 +770,8 @@ class RecordStore internal constructor(
         if (record.seen.units == units) return
         val next = engine.cloudEdit(EngineEdit.Units(units), record.seen).valueOrNull()?.record ?: return
         send(SaveBegan)
-        send(draw(next, emptyMap()))
         cloud?.edited()
+        send(attempt { draw(next, emptyMap()) } ?: DID_NOT_LOAD)
     }
 
     internal suspend fun clearPreferences(): Boolean {
@@ -954,15 +964,6 @@ class RecordStore internal constructor(
         }
     }
 
-    /** Null when `work` threw. */
-    private suspend fun <T> attempt(work: suspend () -> T): T? = try {
-        work()
-    } catch (stopped: CancellationException) {
-        throw stopped
-    } catch (_: Exception) {
-        null
-    }
-
     /** A throw may come before the write or after it, so the file then says which record is open. */
     private suspend fun inTurn(onThrow: SaveResult = SaveResult.NotSaved(), work: suspend () -> SaveResult): SaveResult = turn {
         attempt(work) ?: onThrow.also { showWhatIsOnDisk() }
@@ -1056,10 +1057,10 @@ class RecordStore internal constructor(
     private fun send(event: StoreEvent) {
         val next = transition(shown.value, event)
         if (::running.isInitialized && (next is Closed || next == StoreState.NoRecord)) running.defer()
-        if (event is Landed && next is StoreState.Ready && open != null && open?.text != next.record.text) changed(false)
+        if (event is Landed && next is StoreState.Ready && open != null && open?.text != next.record.text) runCatching { changed(false) }
         val session = open?.session
         shown.value = next
-        if (session != open?.session) inbox?.reset()
+        if (session != open?.session) runCatching { inbox?.reset() }
     }
 
     internal fun awaitingFrame(health: Health) =
@@ -1081,4 +1082,13 @@ val RecordStore.open: OpenRecord? get() = (state.value as? StoreState.Open)?.rec
 
 internal fun interface Market {
     fun country(): String?
+}
+
+/** Null when `work` threw. */
+internal suspend fun <T> attempt(work: suspend () -> T): T? = try {
+    work()
+} catch (stopped: CancellationException) {
+    throw stopped
+} catch (_: Exception) {
+    null
 }

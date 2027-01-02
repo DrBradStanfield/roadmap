@@ -56,18 +56,17 @@ internal suspend fun EngineClient.disconnect(provider: String, key: Long, questi
     val heldBack = cloudStep(check.toString()) as CloudStep.Outcome
     val answer = if (heldBack.outcome == null) close(held) else heldBack
     val result = answer.outcome ?: return Disconnect.Failed
+    if (result == "done") return if (answer.copied) Disconnect.Done else Disconnect.NothingCopied
     val ended = leave(closing, "ended") {
         put("from", provider)
         put("purpose", purpose)
         put("outcome", buildJsonObject {
             put("kind", result)
-            if (result == "done") put("copied", answer.copied)
         })
     }
     return when {
         ended.step == "notErased" -> Disconnect.Question(key, ended)
         result == "eraseUnsent" -> Disconnect.Unsent
-        result == "done" -> if (answer.copied) Disconnect.Done else Disconnect.NothingCopied
         else -> Disconnect.Failed
     }
 }
