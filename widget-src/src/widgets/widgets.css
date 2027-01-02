@@ -94,7 +94,8 @@
 
 /* Results: the markup is the same whatever the grade; colour is drawn on canvases */
 /* The live region stays on the page while empty (WaistToHeight.tsx): take back the form's gap. */
-.hr-widget-results:empty { margin-top: -14px; }
+.hr-widget-results:empty, .hr-widget-form .height-weight-check:empty { margin-top: -14px; }
+.hr-widget-form .height-weight-check { margin: 0; font-size: 14px; line-height: 1.4; }
 .hr-widget-results { display: block; }
 .hr-widget-res { border-radius: 14px; background: var(--hrw-tint); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .hr-widget-ratio { display: flex; flex-direction: column; gap: 10px; }

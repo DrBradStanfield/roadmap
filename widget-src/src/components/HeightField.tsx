@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { jumpToId, type FormKit } from './form-kit';
 import { AFTER, heldBefore, leftover } from '../lib/after-jump';
 import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
@@ -208,6 +208,13 @@ export function HeightBoxes(props: HeightBoxesProps) {
       {props.offer}
     </div>
   );
+}
+
+// The words go in after the empty line is drawn, so a screen reader says them once.
+export function HeightWeightCheck({ question }: { question: string | null }) {
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(question ?? ''), [question]);
+  return <p className="height-weight-check" aria-live="polite">{said}</p>;
 }
 
 interface HeightFieldProps {

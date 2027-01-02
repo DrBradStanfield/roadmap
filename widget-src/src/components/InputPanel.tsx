@@ -20,6 +20,7 @@ import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiScreening, METRIC_TO_FIE
 import { type LpaUnit, type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
+import { heightWeightCheck } from '@roadmap/health-core/height-weight-check';
 import { formatValue } from '@roadmap/health-core/lab-limits';
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
 import { ENTER_A_NUMBER, hasNumericSyntax, readNumericCell } from '@roadmap/health-core/cell-input';
@@ -44,12 +45,14 @@ import type { FormKit } from './form-kit';
 import { ScreeningQuestions } from './ScreeningQuestions';
 import { BoneDensity } from './BoneDensity';
 import { AboutRows, AlcoholField, BirthFields, SexField } from './AboutYou';
-import { HeightField, useHeightPair } from './HeightField';
+import { HeightField, HeightWeightCheck, useHeightPair } from './HeightField';
 import { LpaChecks } from './LpaChecks';
 import { LongitudinalField, WEIGHT_FIELD } from './LongitudinalField';
 import { MyDataTable } from './MyDataTable';
 import { useAboutCardMove } from '../hooks/useAboutCardMove';
 
+
+const HEIGHT_AND_WEIGHT = ['heightCm', 'weightKg'] as const;
 
 export interface InputPanelProps {
   children: (form: FormSlots) => ReactNode;
@@ -226,7 +229,11 @@ export function InputPanel({
   // US-02 AC9: the field being typed in keeps its range error back while more
   // digits could still fix it ("19" on the way to 190); leaving the field or
   // pressing Enter shows it. Display only: what saves is unchanged.
-  const rangeWait = useRangeWait();
+  // The saved weight counts while its box still shows it, or where there is no box.
+  const weightKg = inputs.weightKg
+    ?? (weightInProfile && rawInputs.weightKg !== undefined ? undefined : previousMeasurements.find(m => m.metricType === 'weight')?.value);
+  const misfit = unreadable.heightCm ? null : heightWeightCheck(inputs.heightCm, weightKg);
+  const rangeWait = useRangeWait(misfit, HEIGHT_AND_WEIGHT);
   // Held only while the field still shows the text typed: a unit switch or a
   // chat fill shows another number, judged at once (N7). The feet and inches
   // pair reformats as it is typed, so it is held by key alone.
@@ -234,6 +241,7 @@ export function InputPanel({
     ? undefined
     : rawInputs[field] ?? String(inputs[field as keyof HealthInputs] ?? '');
   const errors = Object.fromEntries(Object.entries(allErrors).filter(([field]) => !rangeWait.waits(field, shownText(field))));
+  const sizeCheck = <HeightWeightCheck question={HEIGHT_AND_WEIGHT.some(field => rangeWait.waits(field, shownText(field))) ? null : misfit}/>;
   const typeIn = (field: string, raw: string) => rangeWait.typed(field, raw, mayStillFit(raw, range(field).min, range(field).max));
   const form: FormKit = { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate: hasApiResponse, rangeWait };
 
@@ -325,7 +333,7 @@ export function InputPanel({
               in is never remounted under the cursor. */}
           {aboutYouLow ? (
             <AboutRows form={form} allErrors={allErrors} unitSystem={unitSystem} planAge={planBasis?.age}
-              editors={{ height: heightField, sex: sexField, birth: birthFields, alcohol: <AlcoholField form={form}/> }}/>
+              editors={{ height: <>{heightField}{sizeCheck}</>, sex: sexField, birth: birthFields, alcohol: <AlcoholField form={form}/> }}/>
           ) : (
             <>
               <div className="sex-height-row">
@@ -335,6 +343,7 @@ export function InputPanel({
                   advanceToMyHealth={advanceToMyHealth} hasApiResponse={hasApiResponse} scheduleLongitudinalSave={scheduleLongitudinalSave} flushLongitudinalSave={flushLongitudinalSave}/>}
                 {sexInRow && sexField}
               </div>
+              {sizeCheck}
               {weightInProfile && rawInputs.weightKg === '' && <WeightStillCounts {...savedOf('weightKg')} onOpen={openPage}/>}
               {!sexInRow && valueShown && <div className="stage-reveal profile-step">{sexField}</div>}
               {birthShown && <div className="stage-reveal profile-step">{birthFields}</div>}

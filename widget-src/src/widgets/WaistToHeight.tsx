@@ -1,5 +1,6 @@
 // Never save a half-typed number. A later change the same day corrects today's row.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { heightWeightCheck } from '@roadmap/health-core/height-weight-check';
 import { localDay } from '@roadmap/health-core/merge';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayLabel } from '@roadmap/health-core/units-display';
@@ -10,7 +11,7 @@ import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { useOnPageHide } from '../lib/page-hide';
 import { AFTER, jumpTo, leftover } from '../lib/after-jump';
 import { refuseTypedPast } from '../lib/blood-test-cell';
-import { HeightBoxes } from '../components/HeightField';
+import { HeightBoxes, HeightWeightCheck } from '../components/HeightField';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { recordDays, recordMeasured, resultsFor, safeHref, startingUnits } from './body-measures';
 import { FIELDS, INPUT_OF, boxesFor, partNumber, readBox, readBoxes, switchBoxes, typed, type Boxes, type Field, type Part } from './boxes';
@@ -136,6 +137,8 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-unit="${to}"]`)?.focus();
   };
 
+  // As an error does, the question waits until a typed box is left.
+  const settled = (['height', 'weight'] as const).every((field) => left.has(field) || !read.entered.has(field));
   const href = safeHref(nextUrl);
   const errorId = (field: Field) => `${id}-${field}-error`;
   const errorOf = (field: Field) => (left.has(field) ? read.errors[INPUT_OF[field]] : undefined);
@@ -198,6 +201,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
         {box('waist', false)}
         {box('weight', true)}
       </div>
+      <HeightWeightCheck question={settled ? heightWeightCheck(read.values.heightCm, read.values.weightKg) : null} />
       <ResultsView results={results} />
       {results && href && <a className="hr-widget-next" href={href} onClick={follow}>{nextLabel?.trim() || NEXT_STEP_DEFAULT}</a>}
     </form>

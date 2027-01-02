@@ -288,6 +288,16 @@
 .sex-height-row > .health-field {
   margin-bottom: 0;
 }
+/* US-02 AC28: the line stays on the page while empty, and then takes no room. */
+.height-weight-check {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+.height-weight-check:not(:empty) {
+  margin-top: 8px;
+}
 /* US-62 AC38: a saved weight cleared from its box, across the whole row. */
 .weight-still-counts {
   /* Clear of the box above, so the link's tap area (13px over its line) never covers it. */
