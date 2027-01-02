@@ -380,25 +380,25 @@ it('US-13 AC30: the numeric lab value still saves with or without the FIT tick',
   }
 });
 
-describe('US-13 AC30: only a bowel letter that is really saved silences the line for a refused FIT', () => {
+describe('US-12/US-14: a bowel letter never hides a FIT refused after screening answers change', () => {
   const SAID = ['Your screening answers changed during review, so the FIT was not saved.'];
   const fit = read('fit', { ...labX, values: [], additionalValues: [], stoolTests: [{ name: 'FIT', result: 'Negative', day: '2025-09-01', previous: false, unit: '', flag: '', range: '', symptoms: '' }] });
   const scope = (id: string, document: DocumentFix = { result: 'normal' }) => read(id, letterX, { status: { s: 'read', choices: { ...NO_CHOICES, document },
     extraction: { ...letterX, document: { ...letterX.document!, metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } } } } });
   // Another tab names a colonoscopy as the method before Save, so the FIT is refused and a colonoscopy letter still counts.
   // `meanwhile` is a later colonoscopy saved while the originals upload, so the letter is refused too.
-  it.each<[string, UploadFile[], string[], string | undefined, { meanwhile?: string; fail?: boolean }?]>([
-    ['ticked and saved', [scope('a')], [], '2025-06-12'],
-    ['ticked and saved, its original not stored', [scope('a')], [], '2025-06-12', { fail: true }],
-    ['not ticked', [scope('a', { screening: false, result: 'normal' })], SAID, undefined],
-    ['no answer', [scope('a', {})], SAID, undefined],
-    ['awaiting results', [scope('a', { result: 'awaiting' })], SAID, undefined],
-    ['ticked, then refused', [scope('a')], SAID, '2025-10', { meanwhile: '2025-10' }],
-    ['two letters, the second saved', [scope('a', { screening: false }), scope('b')], [], '2025-06-12'],
-    ['two letters, the first saved', [scope('a'), scope('b', {})], [], '2025-06-12'],
-    ['two letters, none saved', [scope('a', { screening: false }), scope('b', {})], SAID, undefined],
-    ['no letter', [], SAID, undefined],
-  ])('%s', async (_name, letters, notSaved, date, { meanwhile, fail } = {}) => {
+  it.each<[string, UploadFile[], string | undefined, { meanwhile?: string; fail?: boolean }?]>([
+    ['ticked and saved', [scope('a')], '2025-06-12'],
+    ['ticked and saved, its original not stored', [scope('a')], '2025-06-12', { fail: true }],
+    ['not ticked', [scope('a', { screening: false, result: 'normal' })], undefined],
+    ['no answer', [scope('a', {})], undefined],
+    ['awaiting results', [scope('a', { result: 'awaiting' })], undefined],
+    ['ticked, then refused', [scope('a')], '2025-10', { meanwhile: '2025-10' }],
+    ['two letters, the second saved', [scope('a', { screening: false }), scope('b')], '2025-06-12'],
+    ['two letters, the first saved', [scope('a'), scope('b', {})], '2025-06-12'],
+    ['two letters, none saved', [scope('a', { screening: false }), scope('b', {})], undefined],
+    ['no letter', [], undefined],
+  ])('%s', async (_name, letters, date, { meanwhile, fail } = {}) => {
     const { adapter, store } = await opened();
     const files = [fit, ...letters], open: UploadState = { phase: 'open', platform: 'web', run: 1, files, started: NOW, firstRead: NOW };
     const screens = (s: UploadState) => uploadScreens(ENGINE, s, store.file, NOW, true, () => 'si', PERSON);
@@ -412,6 +412,6 @@ describe('US-13 AC30: only a bowel letter that is really saved silences the line
     if (!answer.ok) throw new Error(answer.message);
     expect(answer.outcome.labScreenings).toBeUndefined();
     expect(store.file.screenings.colorectalLastDate).toBe(date);
-    expect(screens({ ...s, phase: 'done', outcome: answer.outcome }).view.done).toMatchObject({ unstored: fail ? expect.any(String) : null, notSaved });
+    expect(screens({ ...s, phase: 'done', outcome: answer.outcome }).view.done).toMatchObject({ unstored: fail ? expect.any(String) : null, notSaved: SAID });
   });
 });

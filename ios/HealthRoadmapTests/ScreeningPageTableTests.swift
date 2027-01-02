@@ -5,7 +5,7 @@ import XCTest
 /// Where each question of a screening stands, as health-core's screening-page.ts sends it to Android.
 final class ScreeningPageTableTests: XCTestCase {
     // Check the Swift against each changed row before updating this pin.
-    static let tableSHA256 = "0c4779a95253592eff11c028c2b081b7c90432f1ae1f70944ca9f6ef575b2fb4"
+    static let tableSHA256 = "0a68035284898936d97dc5875b25d3050818ba2f49d22c945c461246a4b80ddd"
 
     private struct Row: Decodable {
         let name: String

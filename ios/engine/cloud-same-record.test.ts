@@ -25,6 +25,31 @@ describe('a reconnected cloud must hold the same record (US-25 AC87)', () => {
     expect(days(dropbox.record)).toEqual([ACCOUNT, PHONE]);
   });
 
+  it.each(['dropbox', 'google-drive'] as const)('US-83 AC6: first connection to %s with a shared erased row', async (provider) => {
+    const server = provider === 'dropbox' ? new FakeDropbox() : new FakeDrive();
+    const own = await recordWith([PHONE], 'phone');
+    const account = await recordWith([ACCOUNT], 'web');
+    account.meta.eraseEpoch = 1;
+    account.erasedRows = { fromEpoch: 1, ids: [own.measurements[0]!.id] };
+    server.put(account);
+    const { engine, state } = await phone(server, JSON.stringify(own));
+    const before = [state.phoneText, server.file!.text];
+    const open: typeof import('./cloud').cloudOpen = engine.cloudOpen;
+    const answer = JSON.parse(await open(provider, '', true, false, false, 'never-erased'));
+    if (provider === 'google-drive') {
+      expect(answer).toMatchObject({ reason: 'different-record', message: SENTENCE });
+      expect([state.phoneText, server.file!.text]).toEqual(before);
+      expect(state.pending).toBe(false);
+      return;
+    }
+    expect(answer).toHaveProperty('record');
+    for (const file of [parsed(answer.record), parsed(state.phoneText), parsed(server.file!.text)]) {
+      expect(days(file)).toEqual([ACCOUNT]);
+      expect(file.meta.eraseEpoch).toBe(1);
+      expect(file.erasedRows).toEqual(account.erasedRows);
+    }
+  });
+
   it.each(['dropbox', 'google-drive'])('refuses a different record on %s: no session, both records as they were', async (provider) => {
     const server = provider === 'dropbox' ? new FakeDropbox() : new FakeDrive();
     server.put(await recordWith([ACCOUNT], 'web'));

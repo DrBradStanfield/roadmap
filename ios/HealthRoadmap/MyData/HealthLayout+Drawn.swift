@@ -47,26 +47,42 @@ private struct LayoutParts {
     }
 
     func parts(_ groups: [HealthLayoutGroup]) throws -> [DrawnTopic.Part] {
-        let supplements = groups.flatMap(\.lines).filter(Self.isSupplement)
-        var placed = false
-        return try groups.flatMap { group -> [DrawnTopic.Part] in
-            guard !group.lines.contains(where: Self.isSupplement) else {
-                defer { placed = true }
-                return placed ? [] : [.supplements(try ordered(supplements))]
-            }
-            return try part(group.lines)
+        let drawn = groups.map(\.lines), isList = drawn.map { $0.contains { (rank($0) ?? 0) >= Self.supplements } }
+        guard let first = isList.firstIndex(of: true), let last = isList.lastIndex(of: true) else { return try drawn.flatMap(part) }
+        // The supplement list is drawn as one part, from its first group to its last.
+        return try drawn[..<first].flatMap(part) + [.supplements(try ordered(drawn[first...last].flatMap(\.self)))] + drawn[(last + 1)...].flatMap(part)
+    }
+
+    private static let supplements = 7
+
+    /// Where a line's kind is drawn among its group's.
+    private func rank(_ line: HealthLayoutLine) -> Int? {
+        switch line {
+        case .slot: 0
+        case .row, .derived: 1
+        case .action("addSupplement", _): Self.supplements + 3
+        case .action: 2
+        case .suggestion: 3
+        case .question: 4
+        case .medicine: 5
+        case .screening: 6
+        case .supplement(let id, "list", _, _, _, _, _):
+            Self.supplements + (data.supplements.list?.value?.group?.rows.contains { $0.key == id } == true ? 1 : 0)
+        case .supplement: Self.supplements + 2
+        case .stopped: Self.supplements + 4
+        case .unknown: nil
         }
     }
 
-    private static func isSupplement(_ line: HealthLayoutLine) -> Bool {
-        switch line {
-        case .supplement, .stopped, .action(id: "addSupplement", _): true
-        default: false
-        }
+    /// A group in any other order would not be drawn as the engine sent it.
+    private func checkOrder(_ lines: [HealthLayoutLine]) throws {
+        let ranks = lines.compactMap(rank)
+        guard zip(ranks, ranks.dropFirst()).allSatisfy(<=) else { throw HealthLayout.Unmatched(id: "order") }
     }
 
     /// One group of the layout, which is one card or one run of them.
     private func part(_ lines: [HealthLayoutLine]) throws -> [DrawnTopic.Part] {
+        try checkOrder(lines)
         var (values, adds) = ([DrawnTopic.Value](), false)
         var (run, inside) = ([PlanCard](), [String: QuestionCard]())
         var (guides, taken, groups, others) = ([QuestionCard](), [MyData.MedicineRow](), [String](), [DrawnTopic.Part]())
@@ -109,8 +125,7 @@ private struct LayoutParts {
     private func derived(_ id: String, opens page: MyData.Row) throws -> DrawnTopic.Value {
         switch id {
         case "whtr":
-            guard let ratio = data.whtr?.value, let latest = ratio.latest else { break }
-            return .init(ratio: ratio.label, latest: latest.value, day: latest.day, previous: ratio.previous, trend: ratio.trend ?? [], waist: page)
+            if let drawn = data.whtr?.value.flatMap({ DrawnTopic.Value(ratio: $0, waist: page) }) { return drawn }
         case "egfr": if let egfr = data.egfr?.value { return .init(egfr: egfr, opens: page) }
         case "nonHdl": if let tile = tiles[id] { return .init(nonHdl: tile, opens: page) }
         default: break
@@ -139,6 +154,7 @@ private struct LayoutParts {
     }
 
     private func ordered(_ lines: [HealthLayoutLine]) throws -> DrawnTopic.Supplements {
+        try checkOrder(lines)
         var drawn = DrawnTopic.Supplements(data.supplements)
         let active = Self.keyed(data.supplements.active) { $0.key }, stopped = Self.keyed(data.supplements.stopped) { $0.key }
         let own = Self.keyed(drawn.list?.rows ?? []) { $0.key }, grouped = Self.keyed(drawn.list?.group?.rows ?? []) { $0.key }

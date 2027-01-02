@@ -6,6 +6,8 @@ export const SCREENING_FOLLOWUP_INFO: Record<string, { followupName: string; abn
   breast_annual: { followupName: 'diagnostic imaging/biopsy', abnormalMeans: 'abnormal mammogram' },
   breast_biennial: { followupName: 'diagnostic imaging/biopsy', abnormalMeans: 'abnormal mammogram' },
   cervical_hpv_every_5yr: { followupName: 'colposcopy', abnormalMeans: 'HPV positive result' },
+  cervical_hpv_self_every_3yr: { followupName: 'follow-up cervical test', abnormalMeans: 'positive self-collected HPV test' },
+  cervical_cotest_every_5yr: { followupName: 'colposcopy', abnormalMeans: 'abnormal co-test result', opening: 'Your screening showed an abnormal co-test result.' },
   cervical_pap_every_3yr: { followupName: 'colposcopy', abnormalMeans: 'abnormal Pap test' },
   cervical_other: { followupName: 'colposcopy', abnormalMeans: 'abnormal result' },
   lung_annual_ldct: { followupName: 'follow-up imaging', abnormalMeans: 'abnormal LDCT result' },

@@ -196,6 +196,7 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
         sample,
         rootDir.resolve("scripts"),
         file("src/androidTest/assets/pins.js"),
+        rootDir.resolve("../packages/health-core/src/chat-records.test-helpers.ts"),
         rootDir.resolve("../ios/engine/fixtures.mjs"),
         rootDir.resolve("../ios/engine/screen-golden.test-helpers.ts"),
     )

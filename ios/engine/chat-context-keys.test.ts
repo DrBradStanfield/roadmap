@@ -41,12 +41,12 @@ describe('chat context allow-list (Codex R3)', () => {
   });
 });
 
-it('a high potassium reaches the chat as labEgfrOutdated (US-07 AC39)', () => {
+it('the server chat gets no plan-only mark (US-15 AC110)', () => {
   const at = '2026-10-21T12:30:00.000Z';
   const file = createEmptyFile({ deviceId: 'ios-test', now: at });
   const sent = (value: number) => JSON.parse(chatContextJson(JSON.stringify({ ...file, labValues: [createLabValue({
     id: 'k', metricName: 'Potassium', value, unit: 'mmol/L', recordedAt: at, createdAt: at })] }), at, 'ios-test'));
-  expect(sent(5.5)).toMatchObject({ labEgfrOutdated: true });
+  expect(sent(5.5)).not.toHaveProperty('labEgfrOutdated');
   expect(sent(5.5)).not.toHaveProperty(NEVER_SENT);
   expect(sent(5.4)).not.toHaveProperty('labEgfrOutdated');
 });

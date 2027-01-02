@@ -17,6 +17,8 @@ const screeningLine = (box: ScreeningBox, type: string, lead: string, tail: stri
 /** `letterRows` only for a phone app that draws them (ScreeningPerson `letters`). */
 export interface ListPage { fits?: FitLine[]; letterRows?: FitLine[]; save: string; close: string; letters: Array<{ fileId: string; text: string; preview: string; pickerLine: string; screening?: ScreeningLine; line?: string }> }
 
+export const readyFits = (page: ListPage) => page.fits?.filter(row => row.ready).map(row => row.fileId) ?? [];
+
 export const letterPreview = (text: string): string => (text.length > 300 ? `${text.slice(0, 300)}...` : text);
 
 // Use the same review and cloud connection as the save plan. Without the person, no screening box appears.

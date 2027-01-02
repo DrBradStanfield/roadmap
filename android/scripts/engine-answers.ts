@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
 // The golden records' module finds the sample from __dirname, which an ES module does not have.
 Object.assign(globalThis, { __dirname: join(repo, 'ios/engine') });
+const { chatRecords } = await import('../../packages/health-core/src/chat-records.test-helpers');
 const { cases, records } = await import('./engine-cases');
 
 const out = process.argv[2];
@@ -26,6 +27,7 @@ const PLACES = [
 rmSync(out, { recursive: true, force: true });
 for (const folder of ['records', 'answers']) mkdirSync(join(out, folder), { recursive: true });
 for (const [name, record] of Object.entries(records)) writeFileSync(join(out, 'records', `${name}.json`), JSON.stringify(record));
+writeFileSync(join(out, 'chat-records.json'), JSON.stringify(chatRecords()));
 writeFileSync(join(out, 'cases.json'), JSON.stringify(cases));
 writeFileSync(join(out, 'places.json'), JSON.stringify(PLACES));
 copyFileSync(engine, join(out, 'answered-engine.js'));

@@ -40,9 +40,10 @@ function read(id: Id, age: number, answers: Answers, { sex = 'female', now = NOW
   const titles = cards.map((c) => c.title);
   // The connector's plan and the full chat context carry the same cards; the connector's due list is the email schedule.
   const payload = planPayload(plan);
-  expect(payload.suggestions.filter(mine).map((c) => c.title)).toEqual(titles);
+  const words = (c: { title: string; description?: string }) => [c.title, c.description];
+  expect(payload.suggestions.filter(mine).map(words)).toEqual(cards.map(words));
   const chat = buildChatContextJson(chatContextOf({ sex, heightCm: 180, birthYear: 2026 - age, birthMonth: month }, 'si', [], fileScreeningRows(file.screenings) as ApiScreening[], []), undefined, { now });
-  expect(JSON.parse(chat!).currentSuggestions.filter(mine).map((c: { title: string }) => c.title)).toEqual(titles);
+  expect(JSON.parse(chat!).currentSuggestions.filter(mine).map(words)).toEqual(cards.map(words));
   const due = computeReminderSchedule(file, now).filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt);
   expect([...payload.due.overdue, ...payload.due.upcoming].filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt)).toEqual(due);
   const fields = recordScreeningForms(file, now).screenings.flatMap((s) => s.groups).flatMap((g) => g.fields).map((f) => ('key' in f ? f.key : ''));
@@ -54,6 +55,37 @@ function read(id: Id, age: number, answers: Answers, { sex = 'female', now = NOW
     record: [...(computeRecordPlan(file, now)?.suggestions.filter(mine) ?? []), ...recordReminderSchedule(file, now).filter((i) => i.category === `screening_${id}`)],
   };
 }
+
+describe('US-07 AC1, US-17 AC15: cervical screening after follow-up', () => {
+  const pap = { ...chain('cervical', '2023-01', 'abnormal', 'completed', '2025-06'), cervicalMethod: 'pap_every_3yr' };
+
+  it.each([
+    ['pap_every_3yr', '2023-01'], ['hpv_self_every_3yr', '2023-01'],
+    ['hpv_every_5yr', '2021-01'], ['cotest_every_5yr', '2021-01'], ['other', '2025-01'],
+  ])('%s counts from the follow-up even when the routine date comes first', (cervicalMethod, cervicalLastDate) => {
+    const out = read('cervical', 45, { ...pap, cervicalMethod, cervicalLastDate });
+    expect(out.cards.join()).toContain('Jun 2026');
+    expect(out.due).toEqual(['2026-06-01']);
+    expect(out.record).toMatchObject([{ description: expect.stringContaining('Jun 2026') }, { dueAt: '2026-06-01' }]);
+  });
+
+  it('a newer normal Pap test starts its own three years', () => {
+    const out = read('cervical', 45, { ...pap, cervicalLastDate: '2025-11', cervicalResult: 'normal' });
+    expect(out.cards.join()).toContain('Nov 2028');
+    expect(out.due).toEqual(['2028-11-01']);
+    expect(out.record).toMatchObject([{ description: expect.stringContaining('Nov 2028') }, { dueAt: '2028-11-01' }]);
+  });
+
+  it('a follow-up before the abnormal test leaves the follow-up open', () => {
+    expect(read('cervical', 45, { ...pap, cervicalFollowupDate: '2022-12' })).toMatchObject({
+      titles: ['Organize colposcopy'], due: ['2023-01-01'], record: [],
+    });
+  });
+
+  it('without a last test date the follow-up alone gives no due date', () => {
+    expect(read('cervical', 45, { ...pap, cervicalLastDate: undefined })).toMatchObject({ due: [], record: [] });
+  });
+});
 
 // [screening, a routine age, the ages outside it, answers that take it outside, each state's card title and reminder day]
 const TABLE: Array<[Id, number, number[], Answers, Array<[status: string | undefined, last: string, date: string | undefined, title: string, due: string[]]>]> = [
@@ -95,7 +127,7 @@ describe('US-07 AC1f, AC1g: an abnormal result keeps its whole follow-up at any 
   it('a completed follow-up dates the reminder as its card, not by the routine interval', () => {
     const other = { ...chain('cervical', '2026-04', 'abnormal', 'completed', '2026-07'), cervicalMethod: 'other' };
     expect(read('cervical', 66, other).due).toEqual(['2027-07-01']);
-    expect(read('cervical', 65, other).due).toEqual(['2027-04-01']); // inside the routine ages: unchanged
+    expect(read('cervical', 65, other).due).toEqual(['2027-07-01']);
   });
 
   it.each([['colorectal', 76, 34], ['cervical', 66, 24], ['lung', 81, 49]] as const)('%s: the routine rules stand without an abnormal, dated, started test', (id, past, below) => {

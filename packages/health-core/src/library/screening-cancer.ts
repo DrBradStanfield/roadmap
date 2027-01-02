@@ -91,7 +91,7 @@ export const CERVICAL_PAGE: LibraryPage = {
       p('The American Cancer Society recommends:'),
       bullets(
         'Under 25: no screening, because cervical cancer is rare at these ages.',
-        '25 to 65: an HPV test every 5 years (preferred), or a Pap smear every 3 years, or an HPV and Pap co-test every 5 years.',
+        '25 to 65: an HPV test collected by your doctor every 5 years (preferred), or a self-collected HPV test every 3 years (ordered by your doctor), or an HPV and Pap co-test every 5 years, or a Pap smear every 3 years, if none of the other options is possible.',
         'Over 65: women with regular normal results in the past 10 years stop testing. Women with a history of serious precancer keep testing for at least 25 years after it was found, even past 65.',
       ),
       p('The US Preventive Services Task Force starts at 21 with Pap smears every 3 years, and from 30 allows an HPV test every 5 years. Most people can stop after a hysterectomy that removed the cervix, if it was not for precancer or cancer.'),

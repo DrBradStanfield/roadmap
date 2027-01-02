@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { doiMatches } from './doi-matches.mjs';
 import { type DoiRecord, RECORDS, readRecords, saveRecords } from './doi-record.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -112,19 +113,6 @@ const EXCUSED: Record<string, [doi: string, words: string][]> = {
 
 interface Reference { place: string; doi: string; words: string; oneLink?: boolean }
 
-const DOI = /10\.\d{4,9}\/[^\s"'<>[\]`|\\]+/g;
-
-/** A publisher's link can add a page name, a version or an article number after the DOI. */
-function cleanDoi(found: string): string {
-  let doi = decodeURIComponent(found.replace(/[?#&].*$/, '').replace(/%(?![\da-f]{2})/gi, '%25')).toLowerCase();
-  for (let depth = 0, i = 0; i < doi.length; i++) {
-    if (doi[i] === '(') depth++;
-    if (doi[i] === ')' && --depth < 0) doi = doi.slice(0, i);
-  }
-  return doi.replace(/(\/(full|pdf|epdf|abstract|fulltext|html|meta))+$|\.(full|pdf|abstract)$|(?<=^10\.1101\/.*)v\d+$|(?<=^10\.1093\/.*)\/\d{6,}$/, '')
-    .replace(/[.,;:*_]+$/, '');
-}
-
 const tidy = (text: string) => text.replace(/^.*label: ?/, '')
   .replace(/https?:\/\/\S*|<[^>]*>|<a href="/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -139,15 +127,14 @@ const ONE_LINK = /^[^[\]]*\]\(\s*<?[^\s)]*$|^["'][^<>]*>(?:(?!<\/a>).)*$/i;
 
 /** A DOI's words run from the DOI before it, or from the start of the line. In HTML they can be the link's own text, or what follows it. */
 function referencesIn(rawLine: string, place: string, lineBefore = ''): Reference[] {
-  const line = rawLine.replace(/\\([()_])/g, '$1').replace(/(10\.\d{4,9})%2F/gi, '$1/');
+  const { line, matches } = doiMatches(rawLine);
   const found: Reference[] = [];
-  const matches = [...line.matchAll(DOI)];
   let from = 0;
   let last = '';
   for (const [i, match] of matches.entries()) {
-    const doi = cleanDoi(match[0]);
+    const { doi } = match;
     const before = line.slice(from, match.index);
-    from = match.index + match[0].length;
+    from = match.index + match.length;
     if (doi === last) continue;
     if (last && ONE_LINK.test(before)) {
       found.push({ place, doi, words: last, oneLink: true });
