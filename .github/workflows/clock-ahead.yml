@@ -1,14 +1,12 @@
 name: Clock ahead
 
-# Every test once a night with the clock 35 days ahead (US-64 AC64, Brad 2027-01-02), so a test that will
+# The tests once a night with the clock 35 days ahead (US-64 AC64, Brad 2027-01-02), so a test that will
 # break by itself on a later date fails here first. It reports only, like ci-shuffle.yml: no job named `test`,
-# so no merge, Pages run or Deploy waits on it. The pull request trigger is for a change to this file only.
+# so no merge, Pages run or Deploy waits on it.
 on:
   schedule:
     - cron: '30 7 * * *'
   workflow_dispatch:
-  pull_request:
-    paths: ['.github/workflows/clock-ahead.yml']
 
 permissions:
   contents: read
@@ -38,7 +36,10 @@ jobs:
         env:
           REQUIRE_STOREFRONT: 'true'
         run: |
-          faketime -f '+35d' node -p '"The tests see " + new Date().toISOString()'
+          real=$(date +%s)
+          ahead=$(faketime -f '+35d' node -p 'Math.floor(Date.now() / 1000)')
+          echo "The tests see $(date -u -d "@${ahead}")"
+          [ $((ahead - real)) -ge $((34 * 86400)) ]
           faketime -f '+35d' npm run test:all -- \
             --exclude packages/health-core/src/file-adapter-erase-temp-files.test.ts \
             --exclude tests/worktree-guard.test.ts \

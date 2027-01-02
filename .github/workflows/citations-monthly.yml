@@ -1,7 +1,7 @@
 name: Citations monthly
 
 # Once a month, asks Crossref whether a study we cite was retracted or doubted (US-07 AC41, Brad 2027-01-02).
-# It reports only: a red run is a finding to look at. It changes nothing and nothing waits on it.
+# It reports only: a red run is a finding, or a check that could not finish. It changes nothing and nothing waits on it.
 on:
   schedule:
     - cron: '20 9 3 * *'
