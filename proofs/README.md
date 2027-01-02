@@ -1,13 +1,15 @@
-# Measurement merge
+# Merge, erase and sync
 
 From the repository root run `LEAN_BIN=<path to Lean 4.37.1> node tools/prove.mjs`.
-It checks every proof here, then compares each model with the shipping code.
-Only Lean's bundled library is used. A bare `lean proofs/Merge.lean` passes an
-unfinished proof with a warning, so it is not the check.
+Both the proof check and the TypeScript comparisons need `LEAN_BIN`.
+The runner appends each file in `statements/` to a temporary copy of its proof.
+Lean checks the full statements and reports the axioms each theorem uses.
+A definition used in a statement can still be weakened. Its text is not pinned.
+The command fails if no comparison passes or any comparison is skipped.
 
-## What equality covers
+## Merge
 
-Compare measurement maps by id, erased roots, coverage, erase instant,
+Compare measurement and lab rows by id, the erase list, coverage, erase instant,
 epoch and Lamport clock. Array order, other record fields, wall-clock
 metadata and the distinction between a missing list and an empty list
 claiming no coverage are outside this projection.
@@ -36,14 +38,13 @@ claiming no coverage are outside this projection.
 
 ## Random histories
 
-The shared random histories exercise manual edits, corrections and erases.
+The 20,000 random histories exercise manual edits, corrections and erases.
 They also put one ordinary or crisis-range imported blood pressure pair
 opposite typed values on the same day. Neither imported half is corrected.
 They check the projection against TypeScript, not a formal translation.
 
 ## Erase steps
 
-Run `lean -DwarningAsError=true proofs/Erase.lean`. With `LEAN_BIN` set,
 `erase-model.test.ts` compares every state, hidden flag, first-load save
 gate and ordered effect in 20,000 seeded histories.
 
@@ -56,8 +57,7 @@ the caller's stale-read checks, React timing and actual write acceptance.
 
 ## Sync
 
-Run `lean -DwarningAsError=true proofs/Sync.lean`. With `LEAN_BIN` set,
-`sync-model.test.ts` compares the result, ordered writes and final store
+`sync-model.test.ts` compares the save result, ordered writes and final store
 with SyncManager on 5,000 seeded scripts and a table of edge cases.
 
 US-10 AC4, AC4c, AC6a and AC16 cover fresh reads and merges, the five
