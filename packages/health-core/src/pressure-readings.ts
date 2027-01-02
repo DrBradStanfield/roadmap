@@ -30,6 +30,9 @@ export function pressureMates(rows: readonly PrintedHalf[]): Mate[] {
     // Signs that the model split a reading over its two lists.
     const turned = new Set(pairs.filter((list) => list.length).map((list) => isTop(list[0]!))).size > 1;
     if (turned || (spareTops.some((n) => n > 0) && spareTops.some((n) => n < 0))) continue;
+    // Two tops or two bottoms first: the model's order cannot be trusted in this column, so the other list's pair is not
+    // known either. A number by itself in its list shows no order, and stops nothing.
+    if (lists.some((list, i) => list.length > 1 && !pairs[i]!.length)) continue;
     for (const list of pairs) list.forEach((k, place) => { mates[k] = list[place % 2 === 0 ? place + 1 : place - 1]!; });
   }
   return mates;

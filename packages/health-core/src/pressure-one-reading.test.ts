@@ -83,6 +83,17 @@ describe('US-12 AC11: the model\'s two lists', () => {
     ['a pair, and units missing around it', { extra: 'S150_ D95 S120 D80_' }, '/'],
   ])('%s', (_name, report, day) => expectDay([report], day));
 
+  describe('a list with no readable start', () => {
+    const unreadable = { values: 'D51 D80 S101 S120 D51 S120', extra: 'D80 S101' };
+    it('refuses the pair in the other list', () => expectDay([unreadable], '/'));
+    it('leaves the day to a known pair of another report', () => expectDay([unreadable, { values: 'S130 D85' }], '130/85'));
+    it('a number left over after a readable start does not', async () => {
+      await expectDay([{ values: 'S150 D95 S140', extra: 'S120 D80' }], '150/95');
+      await expectDay([{ values: 'S150 D95 S140', extra: 'S120 D80', choices: cleared('v0', 'v1') }], '120/80');
+    });
+    it('nor does a number by itself in its list', () => expectDay([{ values: 'S140', extra: 'S120_ D80_' }], '120/80'));
+  });
+
   it('two lists crossed in the same order give a wrong pair: a limit', () => expectDay([{ values: 'S150 D80', extra: 'S120 D95' }], '150/80'));
 
   it('an additional number keeps its ref: its tick and edit still hold', async () => {

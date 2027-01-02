@@ -9,6 +9,7 @@ describe('pressureMates', () => {
     ['Sv Dv Sv Dv', [1, 0, 3, 2]], ['Sv Dv Dv', [1, 0, 'unknown']], ['Sv Dv Dv Sv', [1, 0, 'unknown', 'unknown']],
     ['Sv Sv Dv Dv', ['unknown', 'unknown', 'unknown', 'unknown']], ['Sv Dv Sa', [1, 0, 'unknown']],
     ['Sv Dv Da Sa', ['unknown', 'unknown', 'unknown', 'unknown']], ['Dv Sa Da Sa', ['unknown', 'unknown', 'unknown', 'unknown']],
+    ['Dv Dv Sv Sv Da Sa', ['unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown']], ['Sv Dv Sv Sa Da', [1, 0, 'unknown', 4, 3]], ['Sv Sa Da', ['unknown', 2, 1]],
     ['Sv Dv S?', ['unknown', 'unknown', 'unknown']], ['Sv1 Dv2', ['alone', 'alone']], ['Sv Lv Dv', [2, 'unknown', 0]],
   ])('%s', (text, expected) => expect(mates(text)).toEqual(expected));
 });
