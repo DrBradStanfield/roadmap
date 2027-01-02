@@ -69,12 +69,18 @@ function withTimeout<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
 }
 
 /** `failed` is for the shared upload state. `note` gives a file-specific notice. */
-export interface Converted { pages: PageContent[]; truncated: boolean; failed?: 'unreadable' | 'timeout'; note?: FileNotice }
+export interface Converted { pages: PageContent[]; truncated: boolean; failed?: 'unreadable' | 'timeout' | 'heic'; note?: FileNotice }
+
+// The file's own brands, not its name. AVIF shares mif1 and lists no HEIC brand.
+// Safari has no ImageDecoder before 27.3 and decodes HEIC itself, so no answer is not a no.
+async function cannotOpenHeic(file: File): Promise<boolean> {
+  return /^ftyp.*hei[cxms]/s.test(await file.slice(4, 64).text()) && !await ImageDecoder.isTypeSupported('image/heic');
+}
 
 // Pass the whole path as `name`. Check size again because a ZIP member's listed size can be missing.
 // Never silently drop a file that will not open or has no pages.
 export async function readPages(upload: HealthUploadAPI, name: string, file: File): Promise<Converted> {
-  const none = (note?: FileNotice, failed: 'unreadable' | 'timeout' = 'unreadable'): Converted => ({ pages: [], truncated: false, failed, ...(note ? { note } : null) });
+  const none = (note?: FileNotice, failed: Converted['failed'] = 'unreadable'): Converted => ({ pages: [], truncated: false, failed, ...(note ? { note } : null) });
   try {
     if (fileVerdict({ name, bytes: file.size, kind: 'file', platform: 'web' }) === 'tooLarge') return none({ name, reason: 'tooLarge' });
     if (upload.isPdf(file)) {
@@ -92,6 +98,7 @@ export async function readPages(upload: HealthUploadAPI, name: string, file: Fil
     }
   } catch (err) {
     if (err instanceof Error && err.message === 'timeout') return none(undefined, 'timeout');
+    if (await withTimeout(() => cannotOpenHeic(file)).catch(() => false)) return none(undefined, 'heic');
   }
   return none();
 }
