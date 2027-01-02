@@ -63,13 +63,41 @@ function kotlinType(type: WireType): string {
 
 /** A field as a constructor property. Optional: nullable with a null default, so a field an older
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
-function property(field: WireField): string {
+const URL_FIELDS = new Set(['Suggestion.link', 'USProduct.url', 'PlanReference.url']);
+
+function property(field: WireField, owner: string): string {
   const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
   if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
-  return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+  const url = URL_FIELDS.has(`${owner}.${field.name}`) ? '@Serializable(with = EngineUrlSerializer::class) ' : '';
+  return `${url}val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
-const params = (fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(f)}${at < fields.length - 1 ? ',' : ''}`);
+const params = (fields: WireField[], indent: string, owner: string) => fields.map((f, at) => `${indent}${property(f, owner)}${at < fields.length - 1 ? ',' : ''}`);
+
+const URL_SERIALIZER = [
+  'object EngineUrlSerializer : KSerializer<String> {',
+  '    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("EngineUrl", PrimitiveKind.STRING)',
+  '',
+  '    override fun deserialize(decoder: Decoder): String {',
+  '        val raw = if (decoder is JsonDecoder) {',
+  '            val element = decoder.decodeJsonElement()',
+  '            if (element !is JsonPrimitive || !element.isString) throw SerializationException("Expected a URL string")',
+  '            element.content',
+  '        } else decoder.decodeString()',
+  '        if (raw.isEmpty()) throw SerializationException("Expected a non-empty URL")',
+  '        try {',
+  '            URI(raw)',
+  '        } catch (e: URISyntaxException) {',
+  '            throw SerializationException("Expected a URL", e)',
+  '        }',
+  '        return raw',
+  '    }',
+  '',
+  '    override fun serialize(encoder: Encoder, value: String) {',
+  '        encoder.encodeString(value)',
+  '    }',
+  '}',
+];
 
 /** EngineContract.kt: the bridge's facts and its wire types. */
 function engineContractKotlin(group: Group): string {
@@ -80,11 +108,16 @@ function engineContractKotlin(group: Group): string {
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
+    ...(group === 'screen' ? ['import java.net.URI', 'import java.net.URISyntaxException', 'import kotlinx.serialization.KSerializer',
+      'import kotlinx.serialization.SerializationException'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
+    ...(group === 'screen' ? ['import kotlinx.serialization.descriptors.PrimitiveKind', 'import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor',
+      'import kotlinx.serialization.descriptors.SerialDescriptor', 'import kotlinx.serialization.encoding.Decoder', 'import kotlinx.serialization.encoding.Encoder',
+      'import kotlinx.serialization.json.JsonDecoder', 'import kotlinx.serialization.json.JsonPrimitive'] : []),
     ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
     ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
     '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
@@ -103,6 +136,7 @@ function engineContractKotlin(group: Group): string {
     '    /** The values the engine publishes (its version, the record schema it writes). */',
     '    val VALUES: kotlin.collections.List<String> = listOf(', ...list(schema.values), '    )',
     '}');
+  if (group === 'screen') lines.push(...URL_SERIALIZER);
   for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open, shape.names) : kotlinUnion(name, shape)));
   }
@@ -144,7 +178,7 @@ function engineContractKotlin(group: Group): string {
 
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  return ['@Serializable', `data class ${name}(`, ...params(fields, '    ', name), ')'];
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
@@ -171,7 +205,7 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
     lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
-    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '), `    ) : ${name}`]
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        ', `${name}.${pascal(c.tag)}`), `    ) : ${name}`]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
   if (!union.open) return [...lines, '}'];

@@ -7,11 +7,22 @@
 package com.drstanfield.healthroadmap.bridge
 
 import kotlinx.serialization.DeserializationStrategy
+import java.net.URI
+import java.net.URISyntaxException
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
@@ -20,6 +31,28 @@ import kotlinx.serialization.json.jsonPrimitive
 
 // Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
 
+object EngineUrlSerializer : KSerializer<String> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("EngineUrl", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): String {
+        val raw = if (decoder is JsonDecoder) {
+            val element = decoder.decodeJsonElement()
+            if (element !is JsonPrimitive || !element.isString) throw SerializationException("Expected a URL string")
+            element.content
+        } else decoder.decodeString()
+        if (raw.isEmpty()) throw SerializationException("Expected a non-empty URL")
+        try {
+            URI(raw)
+        } catch (e: URISyntaxException) {
+            throw SerializationException("Expected a URL", e)
+        }
+        return raw
+    }
+
+    override fun serialize(encoder: Encoder, value: String) {
+        encoder.encodeString(value)
+    }
+}
 
 @Serializable
 data class AlcoholAnswers(
@@ -282,7 +315,7 @@ data class PlanCard(
 @Serializable
 data class PlanReference(
     val label: String,
-    val url: String
+    @Serializable(with = EngineUrlSerializer::class) val url: String
 )
 
 @Serializable
@@ -404,7 +437,7 @@ data class Suggestion(
     val priority: String,
     val title: String,
     val description: String,
-    val link: String? = null,
+    @Serializable(with = EngineUrlSerializer::class) val link: String? = null,
     val reason: String? = null,
     val guidelines: kotlin.collections.List<String>? = null,
     val references: kotlin.collections.List<PlanReference>? = null,
@@ -543,7 +576,7 @@ data class TopicSection(
 data class USProduct(
     val name: String,
     val line: String,
-    val url: String
+    @Serializable(with = EngineUrlSerializer::class) val url: String
 )
 
 @Serializable
