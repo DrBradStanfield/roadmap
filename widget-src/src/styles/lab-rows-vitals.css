@@ -301,8 +301,12 @@
 .doc-view-original-btn {
   background: #fff; color: var(--color-brand-text); border: 1px solid var(--color-brand); border-radius: 8px;
   font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+  /* A button before the read, a link after it (US-14 AC20). These draw both alike. */
+  display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none;
+  box-sizing: border-box; line-height: 16px; font-family: var(--font-family-base);
 }
+/* Chrome's own focus ring stands 1px further out on a link. A store theme's ring still wins. */
+:where(.doc-view-original-btn) { outline-offset: 0; }
 .doc-view-original-btn:hover { background: #f0faf8; }
 .doc-view-original-btn:disabled { opacity: 0.5; cursor: default; }
 .doc-view-original-error { color: #b91c1c; font-size: 13px; }

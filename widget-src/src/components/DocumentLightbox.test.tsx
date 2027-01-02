@@ -5,10 +5,12 @@
  * SVG or HTML would run script beside the cloud tokens in localStorage.
  * Anything else is re-typed as application/octet-stream and downloaded.
  */
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DocumentLightbox } from './DocumentLightbox';
 import { deleteDocument, readDocumentFile } from '../lib/roadmap-data';
+import { cascaded, focusOn, parseRules, withImports } from '../testing/css-cascade';
 import type { DocumentView } from '@roadmap/health-core/document-save';
 
 vi.mock('../lib/roadmap-data', () => ({ readDocumentFile: vi.fn(), deleteDocument: vi.fn(), getShownErase: () => 'erase-shown' }));
@@ -277,5 +279,29 @@ describe('US-14 AC20: once the original is read, "View original file" is a link 
     expect(screen.queryByRole('link')).toBeNull();
     (later.mock.calls.find(([, ms]) => ms === 60_000)![0] as () => void)();
     expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:x');
+  });
+
+  // Chromium's own rules for the two tags come first. `:where` lets any rule of ours beat them, as in a browser.
+  it('the link is drawn as the button was, at every width, hovered and focused', async () => {
+    const browser = `
+      :where(button) { display: inline-block; box-sizing: border-box; font-family: Arial; line-height: normal; text-align: center; text-decoration: none; color: black; cursor: default; outline-offset: 0px; }
+      :where(a) { display: inline; box-sizing: content-box; font-family: inherit; line-height: inherit; text-align: start; text-decoration: underline; color: blue; cursor: pointer; outline-offset: 1px; }`;
+    const rules = parseRules(browser + withImports(resolve(__dirname, '../styles.css')) + withImports(resolve(__dirname, 'DocumentLightbox.css')));
+    const PROPERTIES = ['display', 'box-sizing', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-align', 'text-decoration', 'color', 'cursor',
+      'background', 'border', 'border-radius', 'padding', 'margin', 'min-height', 'flex', 'outline-offset', 'align-items', 'justify-content'];
+    const drawn = (el: HTMLElement) => {
+      const sheet = el.closest('.doc-lightbox')!;
+      return [[390, true], [1440, false]].flatMap(([width, phone]) => {
+        sheet.classList.toggle('upload-modal--mobile', phone as boolean);
+        return [[], focusOn(el), [[el, [':hover']]] as Array<[Element, string[]]>].map((states) =>
+          PROPERTIES.map((property) => `${width} ${property}: ${cascaded(el, property, { width: width as number, states }, rules)}`));
+      });
+    };
+    vi.mocked(readDocumentFile).mockResolvedValue(new Blob(['%PDF-1.4']));
+    render(<DocumentLightbox doc={doc(REF)} onClose={() => {}} />);
+    const before = drawn(button());
+    expect(before[0]).toContain('390 min-height: 44px');
+    fireEvent.click(button());
+    expect(drawn(await screen.findByRole('link', { name: 'View original file' }))).toEqual(before);
   });
 });
