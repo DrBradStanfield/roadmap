@@ -48,6 +48,7 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
             className={`chat-thread-delete${asks ? ' chat-thread-delete--confirm' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
+              if (asks && e.detail > 1) return; // The rest of a double-click is not an answer.
               // Safari does not focus a clicked button, and only a focused one can be left.
               e.currentTarget.focus({ preventScroll: true });
               setAsking(asks ? null : conv.id);
@@ -55,7 +56,10 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
             }}
             onMouseDown={(e) => { if (asks) e.preventDefault(); }}
             onBlur={() => setAsking(null)}
-            onKeyDown={(e) => { if (asks && e.key === 'Escape') { e.stopPropagation(); setAsking(null); } }}
+            onKeyDown={(e) => {
+              if (asks && e.key === 'Escape') { e.stopPropagation(); setAsking(null); }
+              if (asks && e.key === 'Enter' && e.repeat) e.preventDefault(); // Nor is Enter held down.
+            }}
             title="Delete conversation"
             aria-labelledby={`${id}${asks ? 'confirm' : 'delete'} ${id}${i}`}
           >{asks ? 'Confirm Delete' : '✕'}</button>

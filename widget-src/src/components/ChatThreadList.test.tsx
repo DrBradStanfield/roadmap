@@ -116,6 +116,23 @@ describe('US-15 AC46e: Delete asks once, as a document\'s does', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
+  it('a double-click only asks, and a click of its own then deletes', () => {
+    const { view, onDelete } = list();
+    const del = view.getByRole('button', { name: 'Delete conversation Old thread' });
+    for (const detail of [1, 2, 3]) fireEvent.click(del, { detail }); // a browser counts quick clicks in one place
+    expect(del.textContent).toBe('Confirm Delete');
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(del, { detail: 1 });
+    expect(onDelete).toHaveBeenCalledOnce();
+  });
+
+  it('Enter held down only asks; a new Enter, and a held Tab, are left to the browser', () => {
+    const { del } = asked();
+    expect(fireEvent.keyDown(del, { key: 'Enter', repeat: true })).toBe(false); // no click follows
+    expect(fireEvent.keyDown(del, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(del, { key: 'Tab', repeat: true })).toBe(true);
+  });
+
   it('a mouse press on "Confirm Delete" does not move the focus, so Safari keeps the question', () => {
     const { del } = asked();
     expect(fireEvent.mouseDown(del)).toBe(false);
