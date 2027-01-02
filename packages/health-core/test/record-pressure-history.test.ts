@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { myData } from '../src/record-rows';
 import { metricHistory } from '../../../ios/engine/my-data-forms';
-import type { RoadmapFile } from '../src/roadmap-file';
+import { createMeasurement, type RoadmapFile } from '../src/roadmap-file';
 import { expectLinearGrowth } from '../src/linear-growth.test-helpers';
 import { NOW, LATER, edited, nz, plus, seen, webPair, halfAlone, history } from '../../../ios/engine/blood-pressure.test-helpers';
 
@@ -171,6 +171,27 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
     const file = halfAlone(nz(), 'systolic_bp', 120);
     expect(myData(file).vitals[2].latest).toBeNull();
     expect(metricHistory(file, 'blood_pressure', NOW).rows[0]).toMatchObject({ value: '120/–', systolic: '120', diastolic: null });
+  });
+
+  // Each day is [day, systolic, diastolic, the halves printed as a limit, hour saved].
+  type Day = [string, number, number, ('systolic_bp' | 'diastolic_bp')[]?, string?];
+  const first: Day = ['2026-10-02', 118, 76], last: Day = ['2026-10-20', 120, 80];
+  it.each<[string, Day[], number[], string]>([
+    ['neither half', [first, ['2026-10-10', 125, 78], last], [118, 125, 120], '120/80'],
+    ['the systolic', [first, ['2026-10-10', 125, 78, ['systolic_bp']], last], [118, 120], '120/80'],
+    ['the diastolic', [first, ['2026-10-10', 125, 78, ['diastolic_bp']], last], [118, 120], '120/80'],
+    ['both halves', [first, ['2026-10-10', 125, 78, ['systolic_bp', 'diastolic_bp']], last], [118, 120], '120/80'],
+    ['the diastolic, on every day', [['2026-10-02', 118, 76, ['diastolic_bp']], ['2026-10-20', 120, 80, ['diastolic_bp']]], [], '120/< 80'],
+    ['the diastolic, in the day\'s later save', [first, ['2026-10-10', 130, 84], ['2026-10-10', 125, 78, ['diastolic_bp'], '18'], last], [118, 120], '120/80'],
+    ['the diastolic, in the day\'s earlier save', [first, ['2026-10-10', 125, 78, ['diastolic_bp']], ['2026-10-10', 130, 84, [], '18'], last], [118, 130, 120], '120/80'],
+  ])('the row\'s trend leaves out a day with a half printed as a limit: %s (US-62 AC45)', (_, days, trend, latest) => {
+    const file = nz();
+    file.measurements = days.flatMap(([day, systolic, diastolic, limits = [], hour = '08'], n) =>
+      ([['systolic_bp', systolic], ['diastolic_bp', diastolic]] as const).map(([metricType, value]) => ({
+        ...createMeasurement({ id: `${metricType}-${n}`, metricType, value, recordedAt: day, createdAt: `${day}T${hour}:00:00Z` }),
+        ...(limits.includes(metricType) && { comparator: '<' as const }),
+      })));
+    expect(myData(file, LATER).vitals[2]).toMatchObject({ trend, latest: { value: latest } });
   });
 });
 
