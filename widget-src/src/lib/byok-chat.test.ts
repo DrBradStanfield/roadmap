@@ -44,6 +44,7 @@ vi.mock('./byok-anthropic', () => ({
 }));
 
 import { buildChatContextJson, MINOR_CHAT_RULE } from '@roadmap/health-core/chat-context';
+import { EGFR_THRESHOLDS } from '@roadmap/health-core/units';
 import { numberPaths } from '@roadmap/health-core/number-leak.test-helpers';
 import { listConversations, sendMessage } from './byok-chat';
 import * as Sentry from '@sentry/react';
@@ -88,6 +89,18 @@ describe('BYOK chat context — per-field sanitizing', () => {
       setItem: (k: string, v: string) => void store.set(k, v),
       removeItem: (k: string) => void store.delete(k),
     });
+  });
+
+  it('US-15 AC110 keeps the potassium rule in the Pages plan', async () => {
+    const record = { ...SNAPSHOT, labEgfr: EGFR_THRESHOLDS.normal };
+    const cards = async (mark: object) => {
+      const context = await contextSent({ ...record, ...mark });
+      expect(context).toHaveProperty('currentSuggestions');
+      return JSON.stringify(context);
+    };
+    const advice = /high-potassium|potassium-enriched salt|Increase potassium-rich/;
+    expect(await cards({})).toMatch(advice);
+    expect(await cards({ highPotassium: true })).not.toMatch(advice);
   });
 
   it('drops one out-of-range field and keeps the rest of the context', async () => {

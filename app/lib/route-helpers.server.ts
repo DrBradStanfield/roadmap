@@ -103,9 +103,9 @@ export async function getCustomerOrders(
       }
     `, { variables: { id: `gid://shopify/Customer/${customerId}` } });
     // The library throws on GraphQL errors, so its body type has no `errors`.
-    const result: Awaited<ReturnType<typeof response.json>> & { errors?: unknown } = await response.json();
+    const result: Awaited<ReturnType<typeof response.json>> & { errors?: { extensions?: unknown } | { extensions?: unknown }[] } = await response.json();
     const edges = result?.data?.customer?.orders?.edges;
-    if (result?.errors) console.error('Order GraphQL errors:', JSON.stringify(result.errors));
+    if (result?.errors) console.error('Order GraphQL errors:', [result.errors].flat().map((e) => safeErrorFields(e?.extensions)));
     if (!edges?.length) return '';
 
     const lines: string[] = [];

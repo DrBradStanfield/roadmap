@@ -3,7 +3,6 @@
  * space and marked truncated, so one dense page never fails a whole batch.
  * US-12 AC35: the text sent keeps the page's rows and columns; a page the layout cannot keep in
  * today's order within each line goes as the old joined text.
- * pdf.js is faked: only getTextContent matters for a text page.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
@@ -15,7 +14,12 @@ vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
   getDocument: () => ({ promise: Promise.resolve({
     get numPages() { return doc.pages.length; },
-    getPage: async (i: number) => ({ getTextContent: async () => ({ items: doc.pages[i - 1] }), cleanup: () => {} }),
+    getPage: async (i: number) => ({
+      view: [0, 0, 1, 1],
+      getOperatorList: async () => ({ fnArray: [], argsArray: [] }),
+      getTextContent: async () => ({ items: doc.pages[i - 1] }),
+      cleanup: () => {},
+    }),
   }), destroy: async () => {} }),
 }));
 /** A run as pdf.js places it: 10 points high, at (x, y), y up. */

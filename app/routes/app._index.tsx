@@ -3,6 +3,7 @@ import { data, useLoaderData } from "react-router";
 
 import { authenticateOwnerAdmin } from "../lib/admin-shop.server";
 import { getDashboardStats } from "../lib/supabase.server";
+import { safeErrorFields } from "../lib/safe-error-fields.server";
 
 function formatRelativeDate(dateStr: string): string {
   const now = Date.now();
@@ -47,7 +48,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const stats = await getDashboardStats();
     return data({ stats, error: null });
   } catch (e) {
-    console.error("Dashboard stats error:", e);
+    console.error("Dashboard stats error:", safeErrorFields(e));
     return data({
       stats: null,
       error: "Failed to load dashboard stats. Check Supabase configuration.",

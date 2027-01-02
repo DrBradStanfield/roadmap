@@ -136,8 +136,9 @@ async function chatAction(request: Request, app: boolean) {
     let history: Turn[] = retention !== 'transcript' ? readClientHistory(body.history) : [];
     let storedHistory: DedupHistoryItem[] = [];
     if (conversationId && retention === 'transcript') {
-      storedHistory = await readStoredHistory(auth, conversationId);
-      history = storedHistory;
+      const stored = await readStoredHistory(auth, conversationId);
+      if (!stored) return Response.json({ success: false, error: 'Failed to process message' }, { status: 500 });
+      history = storedHistory = stored;
     }
 
     // Skip dedup replay on subscription turns: confirm cards are never stored, so a replay would lack its card.

@@ -35,6 +35,7 @@ export function watchLogOff(widgets?: WidgetLogOff): void {
         if (widgets) return;
         const notice = document.createElement('p');
         notice.setAttribute('role', 'alert');
+        notice.setAttribute('data-clarity-mask', 'true');
         notice.textContent = next.phase === 'cloudStopped' ? HIDDEN_CLOUD_STOPPED : HIDDEN_DEVICE_STOPPED;
         document.documentElement.append(notice);
       }

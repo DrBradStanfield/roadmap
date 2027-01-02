@@ -197,6 +197,9 @@ describe('every leave from blurPending judges the text as a leave', () => {
   ];
   for (const [state, make] of leaves) {
     const type = make('unusable').type;
+    it(`US-03 AC7 ${type} leaves a unit question open`, () => {
+      expect(transition(state, make({ check: { question: 'Unit?', stated: 'mg/dL' } }))).toEqual(to(STATES.editing));
+    });
     it(`${state.kind}(${'wait' in state ? state.wait : ''}) x ${type}: text it cannot save closes the editor, never a half-open form`, () => {
       expect(transition(state, make('unusable'))).toEqual(to(CLOSED));
       const kept = transition(state, make({ refused: 'why' }));
@@ -253,4 +256,8 @@ describe('isOpen and messageOf', () => {
     expect(messageOf(STATES.saving)).toBeUndefined();
     expect(messageOf(STATES.savingClosed)).toBeUndefined();
   });
+});
+
+it.each(['editing', 'delay', 'press', 'release'] as const)('US-03 AC7 a unit question from %s keeps the edit without saving', key => {
+  expect(transition(STATES[key], { type: 'submitted', how: 'enter', verdict: { check: { question: 'Unit?', stated: 'mg/dL' } } })).toEqual(to(STATES.editing));
 });
