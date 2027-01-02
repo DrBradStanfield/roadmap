@@ -70,9 +70,7 @@ But what if you’re otherwise healthy? You’ll hear online that if you’re at
 
 A major study called the PESA study helps answer this question. It shows that blockages in our arteries can develop if LDL-C is above about 50-60 mg/dL, even if all other risk factors are optimal. \[9\]\[10\]
 
-And this point is timely, since a new study has been making the rounds on social media. People are interpreting it as showing that super high levels of LDL cholesterol can be safe for certain individuals who are on ultra-low-carb diets and are so-called “lean mass hyper-responders.” \[11\] These people were extremely healthy except for sky-high LDL-C levels. As expected, they experienced rapid plaque progression in their blood vessels.
-
-I cover that research in more detail in a separate piece, but personally, I want to lower my risk of dying from heart disease as much as possible—especially when there are safe and highly effective strategies we can use.
+Personally, I want to lower my risk of dying from heart disease as much as possible—especially when there are safe and highly effective strategies we can use.
 
 ## **Medications for Lowering LDL-C**
 
@@ -122,7 +120,7 @@ I also take Ezetimibe (10 mg a day). \[20\] People are surprised because I’m y
 
 10\. [https://www.sciencedirect.com/science/article/pii/S0735109721051159?via%3Dihub](https://www.sciencedirect.com/science/article/pii/S0735109721051159?via%3Dihub)
 
-11\. [https://www.jacc.org/doi/10.1016/j.jacadv.2025.101686](https://www.jacc.org/doi/10.1016/j.jacadv.2025.101686)
+11\. Removed. The journal retracted this study.
 
 12\. [https://academic.oup.com/eurheartj/article/43/Supplement\_2/ehac544.2850/6746257](https://academic.oup.com/eurheartj/article/43/Supplement_2/ehac544.2850/6746257)
 

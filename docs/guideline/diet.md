@@ -444,8 +444,7 @@ Inflammatory bowel disease (Crohn's disease and ulcerative colitis) involves chr
 **Algorithm link:** The `lipid-diet` section's IBS/IBD-safe food list provides the safe starting point. Supplements (MicroVitamin) may help address micronutrient deficiencies common in IBD — particularly B12, vitamin D, zinc, and folate.
 
 **References:**
-- Levine 2020, Crohn's Disease Exclusion Diet (CDED), Lancet Gastroenterol Hepatol (DOI: 10.1016/S2468-1253(19)30349-1)
-- Sasson 2021, Diet in treatment of IBD, Clin Gastroenterol Hepatol (DOI: 10.1016/j.cgh.2020.10.018)
+- Sasson 2021, Diet in treatment of IBD, Clin Gastroenterol Hepatol (DOI: 10.1016/j.cgh.2019.11.054)
 
 ---
 
