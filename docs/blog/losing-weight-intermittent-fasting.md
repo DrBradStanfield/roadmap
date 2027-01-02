@@ -133,7 +133,7 @@ At the end of the day, there is no singular medication, diet, or exercise plan t
 ## Sources
 
 1.  Overweight & Obesity Statistics – National Institute of Diabetes and Digestive and Kidney Diseases: [https://www.niddk.nih.gov/health-information/health-statistics/overweight-obesity](https://www.niddk.nih.gov/health-information/health-statistics/overweight-obesity)
-2.  A randomized controlled trial of the 5:2 diet: [https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0258853](https://journals.plos.org/plosone/article)
+2.  A randomized controlled trial of the 5:2 diet: [https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0258853](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0258853)
 3.  Association of Eating and Sleeping Intervals With Weight Change Over Time: The Dail24 Cohort: [https://www.ahajournals.org/doi/10.1161/JAHA.122.026484](https://www.ahajournals.org/doi/10.1161/JAHA.122.026484)
 4.  The Health Impact of Nighttime Eating: Old and New Perspectives: [https://pmc.ncbi.nlm.nih.gov/articles/PMC4425165/](https://pmc.ncbi.nlm.nih.gov/articles/PMC4425165/)
 5.  Does the Proximity of Meals to Bedtime Influence the Sleep of Young Adults? A Cross-Sectional Survey of University Students: [https://pubmed.ncbi.nlm.nih.gov/32295235/](https://pubmed.ncbi.nlm.nih.gov/32295235/)

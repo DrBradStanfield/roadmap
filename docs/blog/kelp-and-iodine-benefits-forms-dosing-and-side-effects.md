@@ -115,7 +115,7 @@ Iodine sufficiency during pregnancy is critically important for proper fetal dev
 
 ### Cognitive Function in Children
 
-Chronic moderate to severe iodine deficiency in children reduces IQ by approximately 12-13.5 points [1]. A 2004 Cochrane Review concluded that iodine supplementation in children living in areas of deficiency appears to positively affect both physical and mental development and decrease mortality, although results were not always significant [1][34]. In 1,221 schoolchildren in southern Europe, IQ was significantly higher in those with urinary iodine above 100 mcg/L [72].
+Chronic moderate to severe iodine deficiency in children reduces IQ by approximately 12-13.5 points [1]. A 2004 Cochrane Review (since withdrawn as out of date) concluded that iodine supplementation in children living in areas of deficiency appears to positively affect both physical and mental development and decrease mortality, although results were not always significant [1][34]. In 1,221 schoolchildren in southern Europe, IQ was significantly higher in those with urinary iodine above 100 mcg/L [72].
 
 **Randomized trial in mildly deficient children:** In a 2009 RCT, 184 children aged 10-13 years in New Zealand with a median urinary iodine concentration of 63 mcg/L received either iodine supplements (150 mcg/day) or placebo for 28 weeks [35]. Iodine supplementation improved urinary iodine status (median 145 mcg/L post-treatment) and significantly improved measures of perceptual reasoning and overall cognitive score compared to placebo. These findings suggest that correcting mild deficiency could improve certain components of cognition [1].
 

@@ -19,11 +19,7 @@ const WAITING = 'Source waiting for the owner.';
 /** Reason: the DOI and words copied from its reference. It excuses that DOI beside those words and nowhere else. */
 const EXCUSED: Record<string, [doi: string, words: string][]> = {
   [WAITING]: [
-    ['10.1016/s2468-1253(19)30349-1', 'Levine 2020, Crohn\'s Disease Exclusion Diet'],
-    ['10.1016/j.cgh.2020.10.018', 'Sasson 2021, Diet in treatment of IBD'],
     ['10.1038/s41440-024-01998-9', '2024 Nature Reviews, isometric exercise'],
-    ['10.1007/s40279-017-0734-y', '5. Periodization of Resistance Training'],
-    ['10.1002/mnfr.202100613', 'Influence of curcumin formulation on the bioaccessibility'],
   ],
   'The words name the trial, the group or the senior author. The registry names the first author, or nobody.': [
     ['10.1056/nejmoa1511939', 'SPRINT 2015 – Intensive BP lowering'],
