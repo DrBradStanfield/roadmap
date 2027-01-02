@@ -1622,6 +1622,40 @@ describe('US-72 AC9a: one delivery is a set', () => {
       expect(lands([morning, evening, withdrawn], held)).toEqual([3.1]);
     });
 
+    it('a result withdrawn and then sent in a form that cannot land is still withdrawn', () => {
+      const typed = appendMeasurement(empty(), { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+      if (!typed.ok) throw new Error('setup');
+      const g = (version: number, over: object) => event({ id: 'g', version, value: 2.5, drawn: at('07:00'), ...over });
+      const unreadable = rec(obs(R4_LDL, { id: 'g', effectiveDateTime: at('07:00'), meta: { lastUpdated: '2026-10-24T10:00:00Z' }, valueQuantity: { value: 2.5, unit: 'bananas' } }));
+      for (const last of [g(3, { status: 'cancelled' }), unreadable]) {
+        expect(lands([evening, g(1, {}), g(2, { status: 'entered-in-error' }), last], typed.file)).toEqual([3.1]);
+      }
+    });
+
+    it('a version the record already knows does not change the key', () => {
+      const known = run(empty(), [dateOnly]).file;
+      const removed = { ...known, labValues: known.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      expect(lands([morning, evening], removed)).toEqual([3.1]);
+      expect(lands([morning, evening, dateOnly], removed)).toEqual([3.1]);
+      expect(lands([morning, evening, event({ id: 'd', version: 2, value: 2.7 })], removed)).toEqual([3.1]);
+      const noOrder = rec(obs(R4_LDL, { id: 'x', effectiveDateTime: '2026-10-21', meta: { versionId: 'x' }, valueQuantity: { value: 2.5, unit: 'mmol/L' } }));
+      const once = run(empty(), [noOrder]).file;
+      const gone = { ...once, labValues: once.labValues.map((m) => ({ ...m, status: 'entered-in-error' as const })) };
+      expect(lands([morning, evening, noOrder], gone)).toEqual([3.1]);
+    });
+
+    it('a known withdrawal of a copy that a merge brought back frees the day first', () => {
+      const gone = run(held, [withdrawn], LATER).file;
+      const back = { ...gone, labValues: gone.labValues.map((m, i) => (i === 0 ? { ...m, status: 'active' as const } : m)) };
+      expect(active(back)).toEqual([4.6]);
+      expect(lands([withdrawn, evening], back)).toEqual([3.1]);
+    });
+
+    it('a result with no lastUpdated ranks last, and three results do not go round in a circle', () => {
+      const bare = event({ id: 'b', version: 1, value: 2.9, stamped: false });
+      expect(lands([event({ id: 'a', version: 3, value: 2.5 }), bare, event({ id: 'c', version: 5, value: 3.1 })])).toEqual([3.1]);
+    });
+
     it('draw times compare as instants, whatever their offsets', () => {
       const ahead = event({ id: 'm', version: 5, value: 4.6, drawn: '2026-10-21T12:00:00+13:00' });
       const behind = event({ id: 'e', version: 1, value: 3.1, drawn: '2026-10-21T08:00:00-05:00' });
