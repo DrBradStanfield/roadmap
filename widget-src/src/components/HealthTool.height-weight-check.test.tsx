@@ -84,7 +84,7 @@ describe('US-02 AC28, the first screens', () => {
     expect(says(view)).toBe(CHECK_HEIGHT_WEIGHT);
   });
 
-  it.each(['pointerUp', 'pointerCancel', 'contextMenu'] as const)('comes and goes only between presses, so nothing moves under the finger (%s)', async release => {
+  it.each(['pointerUp', 'pointerCancel', 'contextMenu', 'dragEnd'] as const)('comes and goes only between presses, so nothing moves under the finger (%s)', async release => {
     const view = await firstScreens();
     type(view, 'heightCm', '178');
     type(view, 'weightKg', '25');

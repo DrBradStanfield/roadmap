@@ -222,7 +222,7 @@ export function HeightWeightCheck({ heightCm, weightKg }: { heightCm?: number; w
   const freeAt = useRef(0);
   useEffect(() => {
     const onPress = (e: Event) => { freeAt.current = e.type === 'pointerdown' ? Infinity : Date.now() + 100; };
-    const events = ['pointerdown', 'pointerup', 'pointercancel', 'contextmenu']; // a menu can swallow the pointerup
+    const events = ['pointerdown', 'pointerup', 'pointercancel', 'contextmenu', 'dragend']; // a menu or a dragged link can swallow the pointerup
     for (const type of events) document.addEventListener(type, onPress, true);
     return () => { for (const type of events) document.removeEventListener(type, onPress, true); };
   }, []);
