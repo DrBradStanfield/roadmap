@@ -1,9 +1,9 @@
 # Measurement merge
 
-From the repository root with Lean 4.37.1 on PATH, run `lean proofs/Merge.lean`.
-Only Lean's bundled library is used. The same file runs as a JSON-lines
-filter with `lean --run proofs/Merge.lean`. The Vitest comparison runs only
-when `LEAN_BIN` points to the binary.
+From the repository root run `LEAN_BIN=<path to Lean 4.37.1> node tools/prove.mjs`.
+It checks every proof here, then compares each model with the shipping code.
+Only Lean's bundled library is used. A bare `lean proofs/Merge.lean` passes an
+unfinished proof with a warning, so it is not the check.
 
 ## What equality covers
 
