@@ -13,7 +13,12 @@ import { HIGH_POTASSIUM, unitSystemOf, type UnitSystem } from './units';
 import { PRESSURE_ORDER, sanitizeInputs, type validateHealthInputs } from './validation';
 
 
-export interface PlanInputs {
+// Only `withLabFacts` makes these. A spread copy loses the private member, so a draft that skips it does not compile.
+declare class Projected { private readonly projected: true }
+export type ProjectedInputs = Partial<HealthInputs> & CreatinineDay & Projected;
+
+// What a plan may show.
+export interface PlanParts {
   inputs: Partial<HealthInputs> & CreatinineDay;
   unitSystem: UnitSystem;
   medications: MedicationInputs;
@@ -22,31 +27,83 @@ export interface PlanInputs {
   currentRows: ApiMeasurement[];
 }
 
+export interface PlanInputs extends PlanParts {
+  inputs: ProjectedInputs;
+  // Never in a plan, a chat request or the browser copy.
+  labFacts: LabFacts;
+}
+
 export function derivePlanInputs(file: RoadmapFile, readDose: DoseReader, now = new Date()): PlanInputs {
   const active = currentValueRows(file) as ApiMeasurement[];
   const currentRows = planCurrentRows(active);
   const creatinine = currentRows.find((r) => r.metricType === 'creatinine');
+  const labFacts = labFactsOf(file.labValues);
   return {
-    inputs: withLabEgfr(
-      { ...measurementsToInputs(currentRows, fileProfileToApi(file.profile)), ...highPotassiumOf(file.labValues) },
-      creatinine ? dayOf(creatinine.recordedAt) : null, labEgfrOf(file.labValues), localDay(now),
-    ),
+    inputs: withLabFacts(measurementsToInputs(currentRows, fileProfileToApi(file.profile)), creatinine ? dayOf(creatinine.recordedAt) : null, labFacts, now),
     unitSystem: unitSystemOf(file.profile),
     medications: medicationsToInputs(file.medications, readDose),
     screenings: screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now),
     currentRows,
+    labFacts,
   };
 }
 
 type LabRowLike = Pick<FileLabValue, 'id' | 'metricName' | 'value' | 'unit' | 'recordedAt'> & { createdAt?: string; status?: string; comparator?: Comparator };
+
+// The newest row that can be used. An older usable row hides a newer refused one, so `refused` means no row can be used.
+export type LabFact = { day: string } & ({ value: number } | { limit: Comparator; bound: number } | { refused: true });
+export interface LabFacts { potassium: LabFact | null; egfr: LabFact | null }
+
+interface LabFactRule {
+  named: (row: LabRowLike) => boolean;
+  usable: (row: LabRowLike) => boolean;
+  join: (inputs: Partial<HealthInputs>, fact: LabFact | null, creatinineDay: string | null, today: string) => Partial<HealthInputs>;
+}
+
+const LAB_FACTS: Record<keyof LabFacts, LabFactRule> = {
+  potassium: {
+    named: (row) => isBloodPotassium(row.metricName),
+    usable: hasPotassiumUnit,
+    join: (inputs, fact) => ({ ...inputs, ...highPotassiumFrom(fact) }),
+  },
+  egfr: {
+    named: (row) => labSlotKey(row.metricName) === 'egfr',
+    usable: isLabEgfrRow,
+    join: (inputs, fact, creatinineDay, today) => withLabEgfr(inputs, creatinineDay, labEgfrFromFact(fact), today),
+  },
+};
+const labFactNames = () => Object.keys(LAB_FACTS) as Array<keyof LabFacts>;
+
+function newestFact({ named, usable }: LabFactRule, labValues: readonly LabRowLike[]): LabFact | null {
+  const rows = labValues.filter(named).map((row) => ({ ...row, metricType: '' }));
+  const row = latestActivePerMetric(rows.filter(usable))[0] ?? latestActivePerMetric(rows)[0];
+  if (!row) return null;
+  const day = dayOf(row.recordedAt);
+  if (!usable(row)) return { day, refused: true };
+  return row.comparator ? { day, limit: row.comparator, bound: row.value } : { day, value: row.value };
+}
+
+export function labFactsOf(labValues: readonly LabRowLike[]): LabFacts {
+  return Object.fromEntries(labFactNames().map((name) => [name, newestFact(LAB_FACTS[name], labValues)])) as Record<keyof LabFacts, LabFact | null>;
+}
+
+/** The one step that joins saved or typed inputs to the lab facts. `creatinineDay` is null for a typed creatinine. */
+export function withLabFacts(inputs: Partial<HealthInputs>, creatinineDay: string | null, facts: LabFacts, now: Date): ProjectedInputs {
+  const today = localDay(now);
+  return labFactNames().reduce((joined, name) => LAB_FACTS[name].join(joined, facts[name], creatinineDay, today), inputs) as ProjectedInputs;
+}
 
 // For a limit, `labEgfr` holds a representative only when the limit decides. Never show it.
 export type LabEgfr = Pick<HealthInputs, 'labEgfr'> & Required<Pick<HealthInputs, 'labEgfrDate'>> & { labEgfrLimit?: InputLimit };
 
 // Never pass over a limit that does not decide for an older eGFR.
 export function labEgfrOf(labValues: readonly LabRowLike[]): LabEgfr | null {
-  const lab = latestActivePerMetric(labValues.filter(isLabEgfrRow).map((l) => ({ ...l, metricType: 'egfr' })))[0];
-  return lab ? labEgfrFrom(lab.value, dayOf(lab.recordedAt), lab.comparator) : null;
+  return labEgfrFromFact(newestFact(LAB_FACTS.egfr, labValues));
+}
+
+function labEgfrFromFact(fact: LabFact | null): LabEgfr | null {
+  if (!fact || 'refused' in fact) return null;
+  return 'limit' in fact ? labEgfrFrom(fact.bound, fact.day, fact.limit) : labEgfrFrom(fact.value, fact.day);
 }
 
 // Creatinine eGFR only, never cystatin C or combined.
@@ -61,14 +118,20 @@ function isBloodPotassium(name: string): boolean {
   return words.every((w) => POTASSIUM_WORDS.has(w)) && words.some((w) => w === 'potassium' || w === 'k');
 }
 
-// A lower bound of 5 can include the high line. An upper bound never closes advice.
-export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
+function hasPotassiumUnit(row: LabRowLike): boolean {
   const entry = resolveLabCatalogEntry('potassium')!;
-  const rows = labValues.filter((l) => isBloodPotassium(l.metricName) && displayLabUnit(l.unit, entry) === entry.unit);
-  const newest = latestActivePerMetric(rows.map((l) => ({ ...l, metricType: 'potassium' })))[0];
-  if (!newest || newest.comparator?.startsWith('<')) return {};
-  const threshold = newest.comparator?.startsWith('>') ? 5 : HIGH_POTASSIUM;
-  return newest.value >= threshold ? { highPotassium: true } : {};
+  return displayLabUnit(row.unit, entry) === entry.unit;
+}
+
+export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
+  return highPotassiumFrom(newestFact(LAB_FACTS.potassium, labValues));
+}
+
+// A lower bound of 5 can include the high line. An upper bound never closes advice.
+function highPotassiumFrom(fact: LabFact | null): Pick<HealthInputs, 'highPotassium'> {
+  if (!fact || 'refused' in fact) return {};
+  const high = 'limit' in fact ? fact.limit.startsWith('>') && fact.bound >= 5 : fact.value >= HIGH_POTASSIUM;
+  return high ? { highPotassium: true } : {};
 }
 
 export function labEgfrFrom(value: number, labEgfrDate: string, comparator?: Comparator): LabEgfr {
