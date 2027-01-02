@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import com.drstanfield.healthroadmap.health.ChartRange
 import com.drstanfield.healthroadmap.health.ChartView
 import com.drstanfield.healthroadmap.health.ChartWindow
 import com.drstanfield.healthroadmap.health.MeasureRead
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.counts
@@ -50,16 +53,16 @@ import kotlin.math.roundToInt
 @Composable
 fun ChartCard(read: MeasureRead, view: ChartView, tints: RowTints, words: QuestionWords, send: (ChartEvent) -> Unit) {
     val history = read.history
-    val w = words.chartWords
+    val w = phoneWords()
     val marker = tints.markerTint.colour() ?: MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
         val one = history.singleReadingLine.takeIf { read.chart != null }
         if (read.chart == null || one != null) {
             Headline(history, w)
-            Quiet(one ?: history.unitsNote ?: w.empty)
+            Quiet(one ?: history.unitsNote ?: w.phoneWord("history.empty"))
         } else {
             val shown = remember(read.chart, view) { ChartWindow(read.chart, view) }
-            Ranges(shown.range, w) { send(ChartEvent.Picked(it)) }
+            Ranges(shown.range, words.chartWords) { send(ChartEvent.Picked(it)) }
             Ranged(shown, read, tints, marker, w, send)
             if (read.row.isPressure) Legend(listOf(words.entryWords.systolic, words.entryWords.diastolic).zip(linesOf(tints, read)))
         }
@@ -74,9 +77,19 @@ private fun linesOf(tints: RowTints, read: MeasureRead): List<Color> {
 }
 
 @Composable
+internal fun <T> rangePick(current: T, pick: (T) -> Unit): (T) -> Unit {
+    val touch = LocalHapticFeedback.current
+    return { next ->
+        if (current != next) touch.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        pick(next)
+    }
+}
+
+@Composable
 private fun Ranges(shown: ChartRange, words: QuestionWords.Chart, pick: (ChartRange) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    val select = rangePick(shown, pick)
     ChartRange.entries.forEachIndexed { index, range ->
-        SegmentedButton(range == shown, { pick(range) }, SegmentedButtonDefaults.itemShape(index, ChartRange.entries.size), Modifier.heightIn(min = 48.dp), icon = {}) {
+        SegmentedButton(range == shown, { select(range) }, SegmentedButtonDefaults.itemShape(index, ChartRange.entries.size), Modifier.heightIn(min = 48.dp), icon = {}) {
             Text(range.letters, Modifier.semantics { contentDescription = words.ranges.getValue(range.letters) }, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -84,7 +97,7 @@ private fun Ranges(shown: ChartRange, words: QuestionWords.Chart, pick: (ChartRa
 
 /** What a finger holds stands over its day, in the headline's place. */
 @Composable
-private fun Ranged(shown: ChartWindow, read: MeasureRead, tints: RowTints, marker: Color, words: QuestionWords.Chart, send: (ChartEvent) -> Unit) = BoxWithConstraints {
+private fun Ranged(shown: ChartWindow, read: MeasureRead, tints: RowTints, marker: Color, words: ResolvedWords, send: (ChartEvent) -> Unit) = BoxWithConstraints {
     val axis = valueAxis(shown.chart)
     val width = constraints.maxWidth - axis.room
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,15 +120,15 @@ private fun Modifier.over(at: Int) = layout { measurable, room ->
 
 /** The latest value. One the plan does not use is quiet. */
 @Composable
-private fun Headline(history: MetricHistory, words: QuestionWords.Chart, modifier: Modifier = Modifier) {
+private fun Headline(history: MetricHistory, words: ResolvedWords, modifier: Modifier = Modifier) {
     val latest = history.latest
     val counts = latest != null && history.counts(latest)
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(words.latest, style = MaterialTheme.typography.titleSmall, color = quiet)
+        Text(words.phoneWord("history.latest"), style = MaterialTheme.typography.titleSmall, color = quiet)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                latest?.value ?: words.none,
+                latest?.value ?: words.phoneWord("history.none"),
                 Modifier.alignByBaseline(),
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = if (counts) FontWeight.SemiBold else FontWeight.Normal),
                 color = if (counts) MaterialTheme.colorScheme.onSurface else quiet,
@@ -148,11 +161,11 @@ private fun Legend(lines: List<Pair<String, Color>>) = FlowRow(Modifier.clearAnd
 }
 
 @Composable
-private fun Changes(changes: List<HistoryMarker>, tint: Color, words: QuestionWords.Chart) {
+private fun Changes(changes: List<HistoryMarker>, tint: Color, words: ResolvedWords) {
     if (changes.isEmpty()) return
     val dates = LocalDates.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(words.changes, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(words.phoneWord("history.changes"), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
         for (change in changes) {
             Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Box(Modifier.size(2.dp, 12.dp).background(tint))

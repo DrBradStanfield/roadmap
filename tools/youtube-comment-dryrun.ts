@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
+import { printBeforePaying } from './anthropic-messages';
 import { escapeHtml } from './escape-html.mjs';
 import { filterThread, loadVideoBody, runPipeline } from '../app/lib/youtube-bot-pipeline.server';
 import { YOUTUBE_MODEL } from '../packages/health-core/src/models';
@@ -256,7 +257,7 @@ async function main() {
   const comments = allComments.slice(0, limit);
   console.log(`  Fetched ${allComments.length} top-level comments (using first ${comments.length})`);
 
-  console.log(`${GREY}Running pipeline (concurrency=${concurrency})...${RESET}`);
+  await printBeforePaying(`${GREY}Running pipeline (concurrency=${concurrency})...${RESET}\n`);
   const results = await runAll(comments, video);
 
   const outDir = path.join(REPO_ROOT, 'tools/output');

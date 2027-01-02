@@ -47,7 +47,7 @@ enum HealthTopic: String, CaseIterable, Identifiable {
 
 /// My health as drawn (US-73), built once per record change from the engine's screen and its
 /// worked-out series: each topic's cards, the suggestions on rows, the tour's
-/// anchor and every row with its value column. MyDataView only maps it to views, so what this
+/// anchor and every row. MyDataView only maps it to views, so what this
 /// holds is what the tab draws. Swift places nothing: a topic the app does not know goes under
 /// Other, and with no layout every card goes there, so no suggestion is left out (US-73 AC3).
 struct HealthPage {
@@ -73,19 +73,16 @@ struct HealthPage {
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
     private(set) var whtr: DerivedRow?
     private(set) var waist: MyData.Row?
-    private(set) var waistLine: String?
     private(set) var weight: MyData.Row?
     private(set) var hba1c: MyData.Row?
     /// The line under weight: its BMI, as a plain number ("BMI 26.3").
     private(set) var weightTarget: String?
-    private(set) var weightColumn = ValueRow.Column([])
     // Blood pressure: today's card, creatinine, the lab's eGFR.
     private(set) var pressure: MyData.Row?
     private(set) var creatinine: MyData.Row?
     /// The lab's printed eGFR, plain, drawn under creatinine here and in Blood tests as main draws its eGFR row
     /// (US-73 AC7); nil without creatinine, when it stays among the lab tests.
     private(set) var egfr: (data: EgfrRow, page: MyData.Row)?
-    private(set) var pressureColumn = ValueRow.Column([])
     // Cholesterol.
     /// A cholesterol row: a lipid, or non-HDL (the plan's tile), which opens the row the engine names.
     enum Lipid: Identifiable {
@@ -101,11 +98,11 @@ struct HealthPage {
     }
     /// In the engine's order (`myData.planRows`, health-core cholesterolRows).
     private(set) var lipids: [Lipid] = []
-    private(set) var lipidColumn = ValueRow.Column([])
     private(set) var bloodTests: [MyData.Row] = []
     /// The lab tests, less the lab eGFR when it sits under creatinine.
     private(set) var labs: [MyData.Row] = []
-    private(set) var bloodColumn = ValueRow.Column([])
+    /// Every topic as My health draws it, in order.
+    private(set) var order: [DrawnTopic] = []
     /// Cancer screening shows: a note, a question or a card.
     private(set) var showsScreening = false
 
@@ -144,19 +141,14 @@ struct HealthPage {
         }
         guard let data else { return }
         labels = Dictionary((data.topicLabels?.value ?? []).map { ($0.topic, $0) }, uniquingKeysWith: { first, _ in first })
-        let reading = { (row: MyData.Row) -> Reading in (row.latest?.value, row.previous, row.unit, nil) }
         // The rows the engine builds from the plan (`myData.planRows`, health-core planRows); none when it sends none.
         let given = data.planRows?.value
 
         whtr = DerivedRow(whtrHistory)
         waist = data.vitals.first { $0.metric == "waist" }
-        if let latest = waist?.latest, let unit = waist?.unit, latest.day == whtr?.latest.day { waistLine = "\(latest.value) \(unit)" }
         weight = data.vitals.first { $0.metric == "weight" }
         hba1c = data.bloodTests.first { $0.metric == "hba1c" }
         weightTarget = given?.weightTarget
-        // The first row's reading: the ratio, or with none (no waist yet, or no height) the waist itself.
-        let first: [Reading] = whtr.map { [($0.latest.value, $0.previous, "", nil)] } ?? waist.map { [reading($0)] } ?? []
-        weightColumn = ValueRow.Column(first + [weight, hba1c].compactMap { $0 }.map(reading))
 
         pressure = data.vitals.first { $0.metric == MyData.bloodPressure }
         creatinine = data.bloodTests.first { $0.metric == "creatinine" }
@@ -164,26 +156,17 @@ struct HealthPage {
         if creatinine != nil, let shown = data.egfr?.value, let page = data.row(given?.egfrOpens) {
             egfr = (shown, page)
         }
-        let egfrReading: [Reading] = egfr.map { [($0.data.value, $0.data.previous, $0.data.unit, nil)] } ?? []
-        pressureColumn = ValueRow.Column((creatinine.map { [reading($0)] } ?? []) + egfrReading)
 
         lipids = (given?.cholesterol ?? []).compactMap { (id: String) -> Lipid? in
             if id == "nonHdl", let tile = tiles[id], let opens = data.row(given?.nonHdlOpens) { return .nonHdl(tile: tile, opens: opens) }
             return data.bloodTests.first { $0.id == id }.map(Lipid.row)
         }
-        lipidColumn = ValueRow.Column(lipids.map { (lipid: Lipid) -> Reading in
-            switch lipid {
-            case .row(let row): return reading(row)
-            case .nonHdl(let tile, _): return (tile.value, nil, tile.unit, nil)
-            }
-        })
-
         // A recorded PSA is a plain row where the engine says so (`planRows.listsPsa`, US-77 AC48); none without it.
         bloodTests = data.bloodTests + (given?.listsPsa?.value == true ? [data.psa] : [])
         labs = (data.labTests ?? []).filter { !(egfr != nil && $0.id == given?.egfrHides) }
-        bloodColumn = ValueRow.Column((bloodTests + labs).map(reading) + egfrReading)
 
         showsScreening = data.screeningNote != nil || !data.screenings.isEmpty || !self[.screening].isEmpty
+        order = today(data)
     }
 
     /// A topic's heading: the engine's words beside the topic's symbol.
@@ -200,9 +183,10 @@ struct HealthPage {
     /// A jump shortcut's word, the engine's; none without it.
     func shortcut(_ topic: HealthTopic) -> String { labels[topic.rawValue]?.shortcut ?? "" }
 
+    /// The suggestions in what the view draws (`order`): as cards, and on rows.
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
-        (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
-         screenings.values.flatMap { $0 })
+        let parts = order.flatMap(\.parts)
+        return (parts.flatMap(\.cards), parts.flatMap(\.onRows))
     }
 }
 

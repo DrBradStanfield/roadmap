@@ -70,6 +70,10 @@ final class Inbox {
     }
 
     func run(_ command: Command) async {
+        try? await engine.gate.run { await send(command) }
+    }
+
+    private func send(_ command: Command) async {
         await settle()
         // An Agree the engine could not save asks again.
         if command == .enable { (Self.owesOff, asked) = (false, false) }
@@ -99,12 +103,15 @@ final class Inbox {
     func finish(_ ended: Review, _ how: Ending) {
         guard review === ended else { return }
         review = nil
+        let (gate, ticket) = (engine.gate, engine.gate.admit())
         Task {
-            let state = await ended.session.runner.stateText ?? ""
-            ended.tearDown()
-            ending = EngineNatives.json(["kind": "reviewed", "state": state, "answer": how.rawValue])
-            await settle()
-            await settle()
+            await gate.carry(ticket) {
+                let state = await ended.session.runner.stateText ?? ""
+                ended.tearDown()
+                ending = EngineNatives.json(["kind": "reviewed", "state": state, "answer": how.rawValue])
+                await settle()
+                await settle()
+            }
         }
     }
 

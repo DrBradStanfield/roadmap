@@ -1,6 +1,9 @@
 package com.drstanfield.healthroadmap.supplements
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -19,7 +22,9 @@ import com.drstanfield.healthroadmap.onboarding.waitUntil
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.ui.Figures
 import com.drstanfield.healthroadmap.ui.HealthList
+import com.drstanfield.healthroadmap.ui.LocalFigures
 import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
@@ -38,15 +43,23 @@ class SupplementListTest : SupplementPages() {
     @Test
     fun aTickSavesTheUsualDoseAndAnUntickKeepsTheHistory() {
         show(taking())
+        // US-83 AC64
+        toList(tick("Creatine"))
+        fun hint() = stage.onNode(tick("Creatine")).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label
+        assertEquals("Adds it to your supplements", hint())
         tapTick("Creatine")
         assertEquals(listOf(Taken("creatine", "Creatine", 5.0, "g")), stored)
         stage.onNode(tick("Creatine")).assertIsOn()
+        assertEquals("Stops it in your supplements", hint())
         waitFor("5 g")
         tapTick("Creatine")
         assertEquals(listOf(Taken("creatine", "Creatine", 5.0, "g", "stopped")), stored)
         stage.onNode(tick("Creatine")).assertIsOff()
         assertEquals(listOf("started", "stopped"), history("creatine"))
         assertEquals(2, files.disk.recordsWritten)
+        // US-83 AC29
+        draw()
+        assertEquals(List(2) { HapticFeedbackType.SegmentTick }, touches)
     }
 
     @Test
@@ -181,7 +194,13 @@ class SupplementListTest : SupplementPages() {
         val listed = runBlocking { checkNotNull(EngineClient(StoreStage.engine, "test").screen(files.record.readText(), Instant.now(), market = "US").valueOrNull()?.let(::healthOf)) }
         val asks = listed.lines.firstNotNullOf { line -> (line.content as? Content.Supplement)?.takeIf { it.confirm != null } }
         stage.activityRule.scenario.onActivity { activity ->
-            activity.setContent { RoadmapTheme(false) { HealthList(listed, tints, ValueControls(Values.Idle(), held.record.words) {}, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null) } }
+            activity.setContent {
+                RoadmapTheme(false) {
+                    CompositionLocalProvider(LocalSaveableStateRegistry provides null, LocalFigures provides Figures(held.record.words.figureWords, held.record::figure)) {
+                        HealthList(listed, tints, ValueControls(Values.Idle(), held.record.words) {}, SupplementControls(held.supplements.state, held.record.words, held.supplements), MedicineControls(Medicines.Idle, held.record.words, null), {}, null)
+                    }
+                }
+            }
         }
         toList(tick(asks.row.title))
         stage.onNode(tick(asks.row.title)).performClick()

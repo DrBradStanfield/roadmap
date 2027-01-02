@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.chat
 
 import com.drstanfield.healthroadmap.bridge.ChatMessage
+import com.drstanfield.healthroadmap.bridge.UploadFlags
 import java.io.BufferedReader
 import java.io.File
 import java.security.KeyPair
@@ -12,6 +13,9 @@ import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.buffer
 import okio.Buffer
 import org.junit.Assert.*
 import org.junit.Rule
@@ -314,6 +318,176 @@ class ChatLineTest {
         assertEquals(listOf(ChatReply.Text("part")), shown)
         reply = 200 to (reply.second + "\n" + """{"type":"done","success":true,"content":"last"}""")
         assertEquals(ChatReply.Done("last", false, null), ask())
+    }
+
+    @Test fun uploadConsentAndCounterAreIndependentOfChatConsent() = runBlocking {
+        val client = line()
+        assertFalse(client.labsAgreed())
+        client.agreeLabs()
+        assertFalse(files().agreed())
+        val pages = object : UploadFile {
+            override val name = ""
+            override val type = "application/json"
+            private val data = """[{"text":"🌍"}]""".toByteArray()
+            override val length = data.size.toLong()
+            override fun bytes() = data.inputStream()
+        }
+        val body = LabBody(folder.newFile())
+        val digest = body.prepare(pages, "si", UploadFlags(true, false, true))
+        val bytes = Buffer().also { body.writeTo(it) }.readByteArray()
+        assertTrue(body.isOneShot())
+        assertEquals(bytes.size.toLong(), body.contentLength())
+        assertEquals(hash(bytes), digest)
+        val sent = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
+        assertEquals(setOf("pages", "unitSystem", "ownDates", "refusedRows"), sent.keys)
+        client.openLab(digest) { headers ->
+            assertEquals("1", headers["X-Android-Counter"])
+            val proof = Base64.getDecoder().decode(headers.getValue("X-Android-Signature"))
+            assertTrue(Signature.getInstance("SHA256withECDSA").run {
+                initVerify(pair.public)
+                update("android\nPOST\n/api/android/v1/lab-read\n1\n$digest".toByteArray())
+                verify(proof)
+            })
+        }
+        files().agree()
+        client.withdrawLabs()
+        assertFalse(files().labsAgreed())
+        assertTrue(runCatching { client.openLab(digest) { } }.isFailure)
+        ask()
+        assertEquals(listOf("2"), counters)
+    }
+
+    /** US-83 AC20 */
+    @Test fun refusedLabRetiresOnlyForTheNextTap() = runBlocking {
+        val client = line()
+        client.agreeLabs()
+        val pages = object : UploadFile {
+            override val name = ""
+            override val type = "application/json"
+            override val length = 2L
+            override fun bytes() = "[]".byteInputStream()
+        }
+        var posts = 0
+        val body = """{"reason":"unknown"}"""
+        val http = EducationPost.client.newBuilder().addInterceptor { chain ->
+            posts++
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(401).message("").body(body.toResponseBody()).build()
+        }.build()
+        val answer = LabRead(client, folder.root, http).send(pages, "si", UploadFlags(true, false, true))
+        assertEquals(JsonPrimitive(body), answer["body"])
+        assertEquals(1, posts)
+        assertNull(stored)
+        assertEquals(1, generations)
+        client.openLab(hash(byteArrayOf())) { assertEquals("1", it["X-Android-Counter"]) }
+        assertEquals(2, generations)
+    }
+
+    /** US-83 AC41 */
+    @Test fun inboxSignsItsMarkWithoutGivingManualConsent() = runBlocking {
+        val client = line()
+        val http = EducationPost.client.newBuilder().addInterceptor { chain ->
+            val request = chain.request()
+            val data = Buffer().also { request.body!!.writeTo(it) }.readByteArray()
+            val body = Json.parseToJsonElement(data.decodeToString()).jsonObject
+            assertEquals(JsonPrimitive(true), body["inbox"])
+            val signature = Base64.getDecoder().decode(request.header("X-Android-Signature")!!)
+            assertTrue(Signature.getInstance("SHA256withECDSA").run {
+                initVerify(pair.public)
+                update("android\nPOST\n/api/android/v1/lab-read\n1\n${hash(data)}".toByteArray())
+                verify(signature)
+            })
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200).message("").body("answer".toResponseBody()).build()
+        }.build()
+        val read = LabRead(client, folder.root, http, InboxRequest(10000) { true })
+        assertEquals(JsonPrimitive("answer"), read.send(emptyPages, "si", UploadFlags(true, false, true))["line"])
+        assertFalse(client.labsAgreed())
+    }
+
+    private val emptyPages = object : UploadFile {
+        override val name = ""
+        override val type = "application/json"
+        override val length = 2L
+        override fun bytes() = "[]".byteInputStream()
+    }
+
+    /** US-83 AC41 */
+    @Test fun inboxChecksAgainAfterWaitingForChat() = runBlocking(Dispatchers.Unconfined) {
+        files().agree()
+        onChat = { awaitCancellation() }
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { ask() }
+        var allowed = true
+        var posts = 0
+        val http = object : okhttp3.Call.Factory {
+            override fun newCall(request: okhttp3.Request): okhttp3.Call {
+                posts++
+                error("sent")
+            }
+        }
+        val read = LabRead(line(), folder.root, http, InboxRequest(10000) { allowed })
+        val next = async(start = CoroutineStart.UNDISPATCHED) { read.send(emptyPages, "si", UploadFlags(true, false, true)) }
+        assertFalse(next.isCompleted)
+        allowed = false
+        first.cancelAndJoin()
+        assertEquals(labFailure("unreachable"), next.await())
+        assertEquals(0, posts)
+        assertEquals(1L, files().counter(checkNotNull(stored).id))
+    }
+
+    /** US-83 AC41 */
+    @Test fun permissionCanEndAfterSigningBeforeDispatch() = runBlocking {
+        var allowed = true
+        var posts = 0
+        val client = EducationPost.client.newBuilder().addInterceptor {
+            posts++
+            error("sent")
+        }.build()
+        val http = object : okhttp3.Call.Factory {
+            override fun newCall(request: okhttp3.Request): okhttp3.Call {
+                allowed = false
+                return client.newCall(request)
+            }
+        }
+        val read = LabRead(line(), folder.root, http, InboxRequest(10000) { allowed })
+        assertEquals(labFailure("unreachable"), read.send(emptyPages, "si", UploadFlags(true, false, true)))
+        assertFalse(allowed)
+        assertEquals(0, posts)
+    }
+
+    /** US-83 AC41 */
+    @Test fun engineLimitCancelsOpeningAndReading() = runBlocking {
+        val client = line()
+        client.openLab(hash(byteArrayOf()), { true }) { }
+        for (opening in listOf(true, false)) {
+            var interrupted = false
+            val http = EducationPost.client.newBuilder().addInterceptor { chain ->
+                fun stall(): Nothing {
+                    val until = System.nanoTime() + 3_000_000_000L
+                    while (!chain.call().isCanceled() && System.nanoTime() < until) Thread.sleep(5)
+                    interrupted = chain.call().isCanceled()
+                    throw java.io.IOException()
+                }
+                if (opening) stall()
+                val source = object : okio.ForwardingSource(Buffer()) {
+                    override fun read(sink: Buffer, byteCount: Long): Long = stall()
+                }
+                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(200).message("").body(source.buffer().asResponseBody()).build()
+            }.build()
+            val read = LabRead(client, folder.root, http, InboxRequest(300) { true })
+            val result = withContext(Dispatchers.IO) { read.send(emptyPages, "si", UploadFlags(true, false, true)) }
+            assertTrue(interrupted)
+            assertEquals(labFailure("timeout"), result)
+        }
+    }
+
+    @Test fun readIgnoresKeepAlivesAndPreservesUnicode() {
+        val opening = "{\"accepted\":true}\r\n \t\n"
+        assertNull(lastLabLine(Buffer().writeUtf8(opening)))
+        val result = "{\"body\":\"a\u2028b\"}"
+        assertEquals(result, lastLabLine(Buffer().writeUtf8(opening + result + "\r\n\n")))
+        assertEquals(result, lastLabLine(Buffer().writeUtf8(opening + result)))
     }
 
     @Test fun onlyOneShotEducationPosts() {

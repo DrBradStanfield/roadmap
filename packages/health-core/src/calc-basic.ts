@@ -19,10 +19,10 @@ export function calculateAge(birthYear: number, birthMonth: number, now = new Da
   return ageInMonth(birthYear, birthMonth, now.getFullYear(), now.getMonth() + 1);
 }
 
-function ageInMonth(birthYear: number, birthMonth: number, currentYear: number, currentMonth: number): number {
-  let age = currentYear - birthYear;
+function ageInMonth(birthYear: number, birthMonth: number, currentYear: number | undefined, currentMonth: number | undefined): number {
+  let age = Number(currentYear) - birthYear;
 
-  if (currentMonth < birthMonth) {
+  if (currentMonth !== undefined && currentMonth < birthMonth) {
     age--;
   }
 
@@ -52,11 +52,11 @@ export function isKnownMinorOnDay(birthYear: number | undefined, birthMonth: num
   return isKnownMinor(birthYear, birthMonth, new Date(`${day}T12:00:00Z`));
 }
 
-export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }, now?: Date) =>
+export const birthInBounds = (birth: { birthYear?: number | undefined; birthMonth?: number | undefined }, now?: Date) =>
   ({ birthYear: validateInputValue('birthYear', birth.birthYear, now), birthMonth: validateInputValue('birthMonth', birth.birthMonth) });
 
 // Every surface asks this gate, so none calls someone a minor while the plan says unknown age.
-export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number }, now = new Date()): boolean {
+export function knownMinorOf(birth: { birthYear?: number | undefined; birthMonth?: number | undefined }, now = new Date()): boolean {
   const { birthYear, birthMonth } = birthInBounds(birth, now);
   return isKnownMinor(birthYear, birthMonth, now);
 }

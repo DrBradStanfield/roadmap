@@ -6,6 +6,7 @@
  * claimChatTurn run; only the Supabase clients underneath are fakes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 
 const GUEST = '87654321-4321-4321-8321-cba987654321';
 const FOREIGN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -34,17 +35,17 @@ function builder(client: 'admin' | 'user', table: string) {
   const filters: Array<[string, unknown]> = [];
   let op = 'select';
   let one = false;
-  const q: any = {};
-  for (const m of ['order', 'limit', 'range', 'select']) q[m] = () => q;
-  for (const m of ['single', 'maybeSingle']) q[m] = () => { one = true; return q; };
-  for (const m of ['insert', 'upsert', 'update', 'delete']) q[m] = () => { op = m; return q; };
+  const q: FakeQuery = {};
+  for (const m of ['order', 'limit', 'range', 'select'] as const) q[m] = () => q;
+  for (const m of ['single', 'maybeSingle'] as const) q[m] = () => { one = true; return q; };
+  for (const m of ['insert', 'upsert', 'update', 'delete'] as const) q[m] = () => { op = m; return q; };
   q.eq = (k: string, v: unknown) => { filters.push([k, v]); return q; };
-  q.then = (resolve: any, reject: any) => Promise.resolve().then(() => {
+  q.then = (resolve, reject) => Promise.resolve().then(() => {
     h.queries.push({ client, table, op, filters: [...filters] });
     if (table === 'guest_chat_sessions' && op === 'insert') return { data: { session_token: 'tok-new' }, error: null };
     if (table === 'guest_chat_sessions' && h.sessionReadError) return { data: null, error: h.sessionReadError };
     if (client === 'user' && table === 'chat_conversations') {
-      const match = (row: { id: string; user_id: string }) => row.user_id === h.principal && filters.every(([k, v]) => (row as any)[k] === v);
+      const match = (row: Record<string, string>) => row.user_id === h.principal && filters.every(([k, v]) => row[k] === v);
       if (op === 'delete') { h.parents = h.parents.filter((row) => !match(row)); return { data: null, error: null }; }
       const rows = h.parents.filter(match);
       return { data: one ? rows[0] ?? null : rows, error: null };
@@ -369,7 +370,7 @@ describe('US-15 AC7f: a history read with its session token in the body', () => 
   });
 
   it.each([
-    ['no JSON', () => '{', 400], ['no object', () => '[]', 400], ['a malformed chat id', () => '{"conversationId":"x"}', 400],
+    ['no JSON', (): string => '{', 400], ['no object', (): string => '[]', 400], ['a malformed chat id', (): string => '{"conversationId":"x"}', 400],
     ['over 2 MB', () => ' '.repeat(2 * 1024 * 1024 + 1), 413],
     ['cut off', () => new ReadableStream({ start: (c) => c.error(new Error('cut')) }), 413],
   ] as const)('with chat off, a body that is %s is refused for the body', async (_case, body, status) => {

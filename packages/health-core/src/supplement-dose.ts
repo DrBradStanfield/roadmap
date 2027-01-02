@@ -20,6 +20,6 @@ export function isTypedSupplementDoseAllowed(text: string): boolean {
   const typed = asciiDigits(text).trim();
   if (typed === '') return true;
   const dose = parseLocalisedNumber(typed);
-  const decimals = /[.,](\d*)$/.exec(typed)?.[1].length ?? 0;
+  const decimals = /[.,](\d*)$/.exec(typed)?.[1]?.length ?? 0;
   return dose !== undefined && isSupplementDoseAllowed(dose) && decimals <= SUPPLEMENT_DOSE_DECIMALS;
 }

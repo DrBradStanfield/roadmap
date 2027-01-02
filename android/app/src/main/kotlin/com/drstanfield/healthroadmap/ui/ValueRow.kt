@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
-import com.drstanfield.healthroadmap.health.QuestionWords
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import com.drstanfield.healthroadmap.health.Reading
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.ValueWords
@@ -44,11 +44,11 @@ private fun Reading.spoken(dates: Dates): String = listOfNotNull(
 
 /** A row with no value offers to add one on its page. */
 @Composable
-fun ValueRow(reading: Reading, tint: Color, open: () -> Unit) {
+fun ValueRow(reading: Reading, tint: Color, open: (() -> Unit)? = null) {
     val spoken = reading.spoken(LocalDates.current)
     val row = Modifier
         .fillMaxWidth()
-        .clickable(onClick = open)
+        .then(if (open == null) Modifier else Modifier.clickable(onClick = open))
         .semantics(mergeDescendants = true) { contentDescription = spoken }
         .heightIn(min = 60.dp)
         .padding(horizontal = 16.dp, vertical = 11.dp)
@@ -68,12 +68,12 @@ fun ValueRow(reading: Reading, tint: Color, open: () -> Unit) {
 
 /** The iPhone's large card, for a blood pressure with a value. */
 @Composable
-fun LargeValue(reading: Reading, value: String, tint: Color, words: QuestionWords.Chart, open: () -> Unit) {
+fun LargeValue(reading: Reading, value: String, tint: Color, words: ResolvedWords, open: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodyMedium
     val dates = LocalDates.current
     val day = reading.day?.let { words.whenOf(it, LocalDate.now()) ?: dates.day(it) }
-    val spoken = listOfNotNull(reading.label, day, value, reading.previous?.let { words.previous.replace("{value}", it) }, reading.unit).joinToString(", ")
+    val spoken = listOfNotNull(reading.label, day, value, reading.previous?.let { words.phoneWord("history.previous").replace("{value}", it) }, reading.unit).joinToString(", ")
     val large = largeText()
     Column(
         Modifier.fillMaxWidth().clickable(onClick = open).semantics(mergeDescendants = true) { contentDescription = spoken }.padding(16.dp),
@@ -110,7 +110,7 @@ private fun Amount(reading: Reading, side: Alignment.Horizontal, modifier: Modif
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodySmall
     Column(modifier, horizontalAlignment = side) {
-        if (reading.value == null) Text(ValueWords.ADD, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        if (reading.value == null) Text(phoneWord("common.add"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         reading.value?.let { value ->
             Text(
                 buildAnnotatedString {

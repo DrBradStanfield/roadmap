@@ -1,4 +1,7 @@
 // US-07 AC39 (Dr Brad's rule, 2026-12-31): no potassium advice when the newest saved potassium is 5.5 mmol/L or more.
+import { getPlan } from './mcp-read-tools';
+import { addCreatinine } from './record-plan.fixtures';
+import { HBA1C_THRESHOLDS } from './units';
 import { describe, expect, it } from 'vitest';
 import { rawDose, type ApiMedication } from './mappings';
 import { buildChatContextJson, chatContextOf } from './chat-context';
@@ -61,8 +64,10 @@ describe('US-07 AC39: the newest saved potassium', () => {
   });
 });
 
-describe('US-07 AC39: the website form and the chat read the same rule', () => {
-  const file = fileWith(potassium(5.6));
+describe.each([
+  ['exact', potassium(5.6)], ['limit', potassium(5, undefined, { comparator: '>=' })],
+] as const)('US-07 AC39: the website form and the chat read the same rule (%s)', (_kind, row) => {
+  const file = fileWith(row);
   const rows = file.measurements.map((m) => ({ ...m, unit: '' }));
   const context = () => {
     const { inputs, unitSystem } = derivePlanInputs(file, rawDose, NOW);
@@ -79,7 +84,11 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
     expect(foods(buildChatContextJson({ ...context(), labEgfrOutdated: undefined, highPotassium: undefined }))).toBe(true);
     expect(foods(buildChatContextJson(context()))).toBe(false);
     expect(foods(buildChatContextJson(chatContextForServer(context())))).toBe(false);
-    expect(chatContextForServer(context())).not.toHaveProperty('highPotassium');
+    const sent = chatContextForServer(context());
+    expect(sent).not.toHaveProperty('highPotassium');
+    const ordinary = derivePlanInputs(fileWith(), rawDose, NOW);
+    const baseline = chatContextOf(ordinary.inputs, ordinary.unitSystem, [], [], rows);
+    expect(sent).toEqual({ ...baseline, labEgfrOutdated: true });
   });
 
   it('a creatinine or a weight stated in the chat does not bring the advice back', () => {
@@ -99,3 +108,82 @@ describe('US-07 AC39: the website form and the chat read the same rule', () => {
     expect(foods(asked({}))).toBe(false);
   });
 });
+
+describe('US-07 AC39: printed potassium limits', () => {
+  it.each(['>', '>='] as const)('uses the lower bound for %s', comparator => {
+    const file = fileWith(potassium(5, undefined, { comparator }));
+    expect(advice(file)).toEqual(all(false));
+    const exact = fileWith(potassium(5.5));
+    expect(computePlan(file, NOW).results.suggestions).toEqual(computePlan(exact, NOW).results.suggestions);
+    expect(advice(fileWith(potassium(4.9, undefined, { comparator })))).toEqual(all(true));
+  });
+});
+
+function stageOne(file: RoadmapFile) {
+  file.measurements[0]!.value = 135;
+  file.measurements[1]!.value = 85;
+  return computePlan(file, NOW).results.suggestions.find(c => c.id === 'bp-stage1')!;
+}
+
+it('US-07 keeps the stage 1 card and removes only the food phrase', () => {
+  const unknown = fileWith();
+  unknown.labValues = [];
+  const card = stageOne(unknown);
+  const phrase = ', increase potassium-rich foods';
+  expect(card.reason).toContain(phrase);
+  const shorter = { ...card, reason: card.reason!.replace(phrase, '') };
+  expect(stageOne(fileWith(potassium(5.5)))).toEqual(shorter);
+  const printed = fileWith(potassium(5, undefined, { comparator: '>' }));
+  expect(stageOne(printed)).toEqual(shorter);
+  const connector = getPlan(printed, NOW.toISOString());
+  expect(connector.status).toBe('ok');
+  expect(connector.text).not.toContain(phrase);
+  expect(connector.text).not.toContain('"high-potassium"');
+  const file = fileWith();
+  file.labValues[0]!.value = 44;
+  expect(stageOne(file)).toEqual(shorter);
+  expect(stageOne(addCreatinine(file, 300, '>'))).toEqual(card);
+  file.labValues[0]!.value = 45;
+  expect(stageOne(file).reason).toEqual(card.reason);
+});
+
+it.each([
+  ['<', 60, false], ['<', 45, false], ['<', 40, false], ['>', 60, true], ['>', 90, true],
+] as const)('US-80 AC26 drink with eGFR %s %s', (comparator, value, shown) => {
+  const file = fileWith();
+  Object.assign(file.labValues[0]!, { comparator, value });
+  expect(advice(file).drink).toBe(shown);
+});
+
+it('US-07 AC13 issue 1792 omits only the salt substitute sentence in the diabetes range', () => {
+  const cards = (value: number) => {
+    const file = fileWith();
+    file.measurements.push(createMeasurement({ id: 'a1c', metricType: 'hba1c', value, status: 'active', ...at('2026-08-01') }));
+    const plan = computePlan(file, NOW).results.suggestions;
+    const { inputs, unitSystem } = derivePlanInputs(file, rawDose, NOW);
+    const payload = chatContextForServer(chatContextOf(inputs, unitSystem, [], [], file.measurements));
+    const description = plan.find(c => c.id === 'low-salt')!.description;
+    const chat = JSON.parse(buildChatContextJson(payload)!);
+    const connector = JSON.parse(getPlan(file, NOW.toISOString()).text);
+    for (const suggestions of [chat.currentSuggestions, connector.suggestions]) {
+      expect(suggestions).toContainEqual(expect.objectContaining({ id: 'low-salt', description }));
+    }
+    return plan;
+  };
+  const line = HBA1C_THRESHOLDS.diabetes;
+  const salt = cards(line - 1).find(c => c.id === 'low-salt')!;
+  const before = salt.description!.split(' A potassium-enriched salt substitute');
+  expect(before).toHaveLength(2);
+  for (const value of [line, line + 1]) {
+    const plan = cards(value);
+    expect(plan.find(c => c.id === 'low-salt')).toEqual({ ...salt, description: before[0] });
+    expect(plan.some(c => c.id === 'high-potassium')).toBe(true);
+  }
+});
+
+it.each([['>=', HBA1C_THRESHOLDS.diabetes, false], ['<', HBA1C_THRESHOLDS.diabetes + 5, false], ['<', HBA1C_THRESHOLDS.prediabetes, true]] as const)(
+  'US-07 AC13 a printed HbA1c limit %s %s: the salt substitute sentence shows only when the plan grades it below the diabetes range', (comparator, value, shown) => {
+    const file = fileWith();
+    file.measurements.push(createMeasurement({ id: 'a1c', metricType: 'hba1c', value, comparator, status: 'active', ...at('2026-08-01') }));
+    expect(computePlan(file, NOW).results.suggestions.find(c => c.id === 'low-salt')!.description!.includes('salt substitute')).toBe(shown);
+  });

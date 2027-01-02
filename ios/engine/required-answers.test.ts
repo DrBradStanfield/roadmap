@@ -27,17 +27,18 @@ const measurements = Array.from({ length: 730 }, (_, i) => ({
   id: 'weight-' + i, recordedAt: new Date(Date.UTC(2026, 9, 20 - i)).toISOString().slice(0, 10),
   metricType: 'weight', value: 70 + i % 5, createdAt: now, source: 'manual', status: 'active', correctsId: null, externalId: null,
 }));
-const long = { ...sample, measurements, profile: { ...sample.profile, birthYear: 1960 },
-  screenings: { ...sample.screenings, colorectalMethod: 'fit_annual', colorectalLastDate: '2023-03', colorectalResult: 'normal' } };
-const stored = readRecord(JSON.stringify(long), now, deviceId);
 const at = (day: string) => day + 'T08:00:00.000Z';
+const supplement = (key: string, name: string, status: string, startedAt: string, day: string) => ({ id: key + '-' + day, supplementKey: key,
+  supplementName: name, doseValue: 1000, doseUnit: 'IU', status, startedAt, changeType: status === 'active' ? 'started' : 'stopped', updatedAt: at(day), lamport: 1 });
+const long = { ...sample, measurements, profile: { ...sample.profile, birthYear: 1960 },
+  screenings: { ...sample.screenings, colorectalMethod: 'fit_annual', colorectalLastDate: '2023-03', colorectalResult: 'normal' },
+  supplements: [...sample.supplements, supplement('custom_taurine', 'Taurine', 'stopped', '2025-01-01', '2026-02-01')] };
+const stored = readRecord(JSON.stringify(long), now, deviceId);
 const kept = { source: 'manual', status: 'active', correctsId: null };
 const lab = (id: string, metricName: string, value: number, unit: string, day: string, extra = {}) =>
   ({ id, metricName, value, unit, referenceLow: null, referenceHigh: null, recordedAt: day, createdAt: at(day), ...kept, core: true, ...extra });
 const vital = (metricType: string, value: number | string, day: string, extra = {}) =>
   ({ id: metricType + '-' + day, metricType, value, recordedAt: day, createdAt: at(day), ...kept, externalId: null, ...extra });
-const supplement = (key: string, name: string, status: string, startedAt: string, day: string) => ({ id: key + '-' + day, supplementKey: key,
-  supplementName: name, doseValue: 1000, doseUnit: 'IU', status, startedAt, changeType: status === 'active' ? 'started' : 'stopped', updatedAt: at(day), lamport: 1 });
 const full = {
   ...sample,
   profile: { ...sample.profile, sex: 'male', birthYear: 1960, alcohol: 'drinks' },

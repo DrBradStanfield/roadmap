@@ -21,6 +21,9 @@ import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-d
 import { INBOX_ANSWER } from './contract-inbox';
 import { MEDICINE_SHEET_SAVE } from './contract-medicine-sheet';
 import { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
+import { CLOUD_STEP } from './contract-cloud-step';
+import { PHONE_WORDS_ANSWER } from './contract-phone-words';
+import { PLACE_NAMES } from './place';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -72,6 +75,13 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['systolic', text], ['diastolic', text]],
     returns: "US-02 AC6, AC12: one bare word, never JSON (health-core bpSysAdvance): \"advance\" (move the focus to the diastolic at once), \"defer\" (move it after the pause, if the systolic still has it) or \"stay\", for the systolic and diastolic as typed; \"stay\" whenever the diastolic holds text. An engine before it has no such door: the app reads that as no move (optionalCall answers nil), as before, never a crash.",
+  },
+  phoneHoldsJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['phoneJson', text], ['shownJson', text], ['nowIso', text], ['deviceId', text]],
+    returns: "US-25 AC92: true (health-core copyHolds) when merging the record shown (shownJson) into the phone's file (phoneJson) would change nothing, else false. The app asks it before it closes this engine for a newer one, and stays on this engine for any other answer. A text that does not read is refused, as readRecord refuses it. An engine before it has no such door: the app reads that as false (optionalCall answers nil), never a crash.",
   },
   documentOriginal: {
     kind: 'promise',
@@ -283,5 +293,17 @@ export const OPTIONAL_DOORS = {
     args: [['request', text]],
     result: INBOX_ANSWER,
     returns: "US-82 AC13: one Inbox step, by health-core InboxController, answered when it ends. request is JSON {kind}: auto (the check on opening and returning; nothing while the Inbox is off or a review is open), open (also switch back on), enable (Agree), show or acknowledge (a line's command), off, or reviewed {state, answer: closed | declined}, how a review ended, state its last upload state; a saved one counts as saved whatever the answer. Answers {view, busy, review}. view is null when no Dropbox record is open, else what to draw, every word included: settings {label, checked (boolean)}, message, ask (show the permission dialog), consent, picker (text or null), line {text, label, command}. review, once, is a review to show: state for the upload doors, decline the word on its second button. A step other than reviewed, enable or off is dropped while another runs. A request it cannot read fails (engine-error). An engine before it has no such door.",
+  },
+  cloudStepJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['ask', text]], result: CLOUD_STEP,
+    returns: "US-83 AC6: one step of health-core cloud-connection or cloud-leave, for an app that keeps no copy of the rules. The ask is CLOUD_STEP_ASK (contract-cloud-step.ts): connection and leave take the last answer's state (none for the first) and an event, status and press read a state, heldBack and afterClose decide a Disconnect. The app keeps the state as text, runs the effects in order and never reads the state.",
+  },
+  phoneWordsJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [], result: PHONE_WORDS_ANSWER,
+    returns: "US-25: ordinary phone labels without a record. Keep packaged wording for a missing door, group or label, blank text or changed placeholders.",
+  },
+  placeName: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [['name', z.enum(PLACE_NAMES)]],
+    returns: "US-83 AC6: ''. Called once after loading: what the engine's own sentences call the device, 'iPhone' (what they say without this call) or 'phone'.",
   },
 } satisfies Record<string, Door>;

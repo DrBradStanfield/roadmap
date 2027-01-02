@@ -229,6 +229,8 @@ class SupplementSheetTest : SupplementPages() {
     @Test
     fun anEraseClosesWhateverIsOpen() {
         for (which in listOf("page", "question", "search")) {
+            // The tour after an erase pulls the list back.
+            files.folder.listFiles()?.forEach { it.deleteRecursively() }
             show(taking(creatine))
             if (which == "search") openSearch() else openEntry("5 g")
             val page = (held.supplements.state as Supplements.Open).page

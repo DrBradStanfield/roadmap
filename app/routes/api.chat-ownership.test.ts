@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 import * as Sentry from '@sentry/react-router';
 import { MAX_HISTORY_MESSAGES, MAX_HISTORY_TURN_CHARS } from '../../packages/health-core/src/chat-history';
 
@@ -62,9 +63,10 @@ let messages: Array<Record<string, unknown>>;
 let reads: string[];
 let writes: string[];
 let dbError: boolean;
+let historyError: boolean;
 let queries: Array<{ table: string; operation: string; filters: Array<[string, unknown]> }>;
 beforeEach(() => {
-  principal = owner; dbError = false; reads = []; writes = []; messages = []; queries = [];
+  principal = owner; dbError = false; historyError = false; reads = []; writes = []; messages = []; queries = [];
   parents = [{ id: owner, user_id: owner }, { id: guest, user_id: guest }, { id: foreign, user_id: foreign }];
   mocks.classify.mockClear(); mocks.complete.mockClear();
   mocks.audit.mockClear();
@@ -73,14 +75,14 @@ beforeEach(() => {
   mocks.from.mockImplementation((table: string) => {
     const filters: Array<[string, unknown]> = [];
     let operation = 'select'; let payload: Record<string, unknown>; let oneRow = false;
-    const q: any = {};
-    for (const method of ['select', 'order', 'limit', 'range']) q[method] = () => q;
-    for (const method of ['single', 'maybeSingle']) q[method] = () => { oneRow = true; return q; };
+    const q: FakeQuery = {};
+    for (const method of ['select', 'order', 'limit', 'range'] as const) q[method] = () => q;
+    for (const method of ['single', 'maybeSingle'] as const) q[method] = () => { oneRow = true; return q; };
     q.eq = (key: string, value: unknown) => { filters.push([key, value]); return q; };
     q.insert = (row: Record<string, unknown>) => { operation = 'insert'; payload = row; return q; };
     q.update = () => { operation = 'update'; return q; };
     q.delete = () => { operation = 'delete'; return q; };
-    q.then = (resolve: any, reject: any) => Promise.resolve().then(() => {
+    q.then = (resolve, reject) => Promise.resolve().then(() => {
       queries.push({ table, operation, filters: [...filters] });
       if (operation !== 'select') {
         writes.push(table);
@@ -99,7 +101,7 @@ beforeEach(() => {
         return { data: null, error: null };
       }
       reads.push(table);
-      if (dbError && table === 'chat_conversations') return { data: null, error: { code: '08006' } };
+      if ((dbError && table === 'chat_conversations') || (historyError && table === 'chat_messages')) return { data: null, error: { code: '08006' } };
       const rows = (table === 'chat_conversations' ? parents : messages).filter(row => row.user_id === principal && filters.every(([k,v]) => row[k] === v));
       return { data: oneRow ? rows[0] ?? null : rows, error: null };
     }).then(resolve, reject);
@@ -139,6 +141,24 @@ describe('stored parent ownership', () => {
     dbError = true; const res = await post(owner);
     expect(res.status).toBe(500); expect(reads).toEqual(['chat_conversations']);
     expect(mocks.classify).not.toHaveBeenCalled(); expect(writes).toEqual([]);
+  });
+  it.each([[owner, false], [owner, true], [guest, false], [guest, true]])('US-15 AC85b: a follow-up whose saved turns cannot be read gets an error, with no model call and no row: %s, stream %s', async (userId, stream) => {
+    principal = userId; historyError = true;
+    const res = await post(userId, { stream });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ success: false, error: 'Failed to process message' });
+    expect(reads).toEqual(['chat_conversations', 'chat_messages']); expect(writes).toEqual([]);
+    expect(mocks.classify).not.toHaveBeenCalled(); expect(mocks.complete).not.toHaveBeenCalled();
+    expect(vi.mocked(console.error).mock.calls).toEqual([['Chat: Failed to load conversation history']]);
+    historyError = false;
+    expect((await post(userId, { stream })).status).toBe(200);
+  });
+  it('US-15 AC85b: a new chat and a tool page turn read no saved turns, so both are answered', async () => {
+    historyError = true;
+    for (const res of [await post(), await post(missing, { localFirst: true })]) {
+      expect(res.status).toBe(200); expect((await res.json()).content).toBe('Synthetic answer');
+    }
+    expect(mocks.complete).toHaveBeenCalledTimes(2); expect(reads).toEqual([]);
   });
   it.each([owner, guest])('continues a parent owned by the authenticated principal: %s', async id => {
     principal = id; const res = await post(id);

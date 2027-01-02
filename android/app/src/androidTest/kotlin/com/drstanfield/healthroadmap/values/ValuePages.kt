@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.values
 
+import androidx.compose.ui.test.assertIsDisplayed
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +36,7 @@ import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.ui.EraseControls
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
+import com.drstanfield.healthroadmap.ui.MEASURE_LIST
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
@@ -85,11 +87,21 @@ abstract class ValuePages(name: String) {
         stage.waitForIdle()
     }
 
+    /** From a test's page to every value of it, unless they are up. */
+    protected fun showAll() {
+        if (stage.onAllNodes(hasTestTag(HISTORY_LIST)).fetchSemanticsNodes().isNotEmpty()) return
+        stage.onNodeWithTag(MEASURE_LIST).performScrollToNode(hasText("Show All Data"))
+        tap("Show All Data")
+        waitFor(hasTestTag(HISTORY_LIST))
+        stage.waitForIdle()
+    }
+
     protected fun goBack() = stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
     protected fun tap(words: String) = stage.onNode(hasText(words) and hasClickAction()).performClick()
 
     protected fun tapValue(words: String, opens: SemanticsMatcher = box) {
+        showAll()
         stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText(words))
         tap(words)
         waitFor(opens)
@@ -116,9 +128,13 @@ abstract class ValuePages(name: String) {
     }
 
     protected fun askToRemove(value: String) {
+        showAll()
         val row = hasText(value) and hasClickAction()
         stage.onNodeWithTag(HISTORY_LIST).performScrollToNode(row)
         stage.onNode(row).performTouchInput { swipeLeft() }
+        stage.onNode(hasText("Remove this value?")).assertDoesNotExist()
+        stage.onNode(hasText("Correct") and hasClickAction()).assertIsDisplayed()
+        stage.onNode(hasText("Remove") and hasClickAction()).assertIsDisplayed().performClick()
         waitFor(hasText("Remove this value?"))
     }
 }

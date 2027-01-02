@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ScreeningSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let store: RecordStore
     let screeningId: String
     let tests: ScreeningTests
@@ -54,7 +55,7 @@ struct ScreeningSheet: View {
             let history = data.screeningHistory?.value?[screening.id]
             let (latest, past, followup, others) = screening.sheet(history)
             if let current = latest {
-                Section(ScreeningText.latest) {
+                Section(phoneWords.screening.latest) {
                     if let line = screening.latestLine(history) {
                         Text(line)
                     } else {
@@ -64,20 +65,20 @@ struct ScreeningSheet: View {
                     }
                     questions(followup, of: screening, data: data)
                     Button { route = .edit(current) } label: {
-                        Label(ScreeningText.edit, systemImage: "pencil").frame(minHeight: 34, alignment: .leading)
+                        Label(phoneWords.common.edit, systemImage: "pencil").frame(minHeight: 34, alignment: .leading)
                     }
                 }
             }
             if screening.recordsTests {
                 Section {
-                    Button(ScreeningText.recordNew) { route = .new }
+                    Button(phoneWords.screening.addTest) { route = .new }
                         .buttonStyle(.accent)
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }
             if !past.isEmpty {
-                Section(ScreeningText.pastTests) {
+                Section(phoneWords.screening.past) {
                     ForEach(past, id: \.self) { test in
                         Button { route = .edit(test.test) } label: {
                             Text(screening.line(test, dateFirst: true)).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)

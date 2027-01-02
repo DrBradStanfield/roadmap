@@ -35,7 +35,7 @@ enum class EngineDoor(
     CLOUD_ERASE("cloudErase", DoorKind.PROMISE, false, true, false, listOf("historyText", "nowIso", "keepChat"), listOf(), "CloudEraseAnswer"),
     CLOUD_FLUSH("cloudFlush", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudFlushAnswer"),
     CLOUD_HIDDEN("cloudHidden", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
-    CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf("sameRecordOnly"), "CloudRecordView"),
+    CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf("sameRecordOnly", "joinRule"), "CloudRecordView"),
     CLOUD_REFRESH("cloudRefresh", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudRefreshAnswer"),
     CLOUD_VISIBLE("cloudVisible", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
     DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), "DocumentSaveAnswer"),
@@ -62,6 +62,7 @@ enum class EngineDoor(
     LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "kotlin.collections.List<LabSearchMatch>"),
     BLOOD_TEST_SEARCH_JSON("bloodTestSearchJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "BloodTestSearch"),
     BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), "BpAdvance"),
+    PHONE_HOLDS_JSON("phoneHoldsJson", DoorKind.SYNC, true, true, false, listOf("phoneJson", "shownJson", "nowIso", "deviceId"), listOf(), "Boolean"),
     DOCUMENT_ORIGINAL("documentOriginal", DoorKind.PROMISE, true, true, true, listOf("id"), listOf(), null),
     UPLOAD_VERDICTS_JSON("uploadVerdictsJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "UploadVerdicts"),
     CLOUD_ONLINE("cloudOnline", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
@@ -90,5 +91,8 @@ enum class EngineDoor(
     MEDICINE_SHEET_SAVE_JSON("medicineSheetSaveJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "MedicineSheetSave"),
     INBOX_START("inboxStart", DoorKind.SYNC, true, true, false, listOf("port"), listOf(), null),
     INBOX_RUN_JSON("inboxRunJson", DoorKind.PROMISE, true, true, false, listOf("request"), listOf(), "InboxAnswer"),
+    CLOUD_STEP_JSON("cloudStepJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "CloudStep"),
+    PHONE_WORDS_JSON("phoneWordsJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "PhoneWords"),
+    PLACE_NAME("placeName", DoorKind.SYNC, true, true, false, listOf("name"), listOf(), null),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }

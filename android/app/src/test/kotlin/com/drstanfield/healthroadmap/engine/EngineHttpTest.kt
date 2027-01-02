@@ -15,12 +15,8 @@ class EngineHttpTest {
         method: String = "POST",
         provider: String = "dropbox",
         body: String? = null,
-        cursors: Set<String> = emptySet(),
         headers: Map<String, String> = emptyMap(),
-    ) = EngineHttp.check(method, url, mapOf("Authorization" to "Bearer native-token:$provider") + headers, body?.encodeToByteArray(), cursors)
-
-    private fun inbox(call: String, body: String?, cursors: Set<String> = emptySet()): String? =
-        check("https://api.dropboxapi.com/2/files/$call", body = body, cursors = cursors)?.body?.decodeToString()
+    ) = EngineHttp.check(method, url, mapOf("Authorization" to "Bearer native-token:$provider") + headers, body?.encodeToByteArray())
 
     @Serializable
     private class Table(val routes: List<Row>)
@@ -29,9 +25,11 @@ class EngineHttpTest {
     private data class Row(val provider: String, val method: String, val host: String, val path: List<String>, val query: Set<String>)
 
     @Test
-    fun theListIsTheSharedRouteTable() {
+    fun theListIsTheSharedRouteTableWithoutTheInbox() {
         val table = checkNotNull(javaClass.classLoader?.getResource("engine-routes-cases.json")).readText()
-        val shared = json.decodeFromString<Table>(table).routes
+        val (inbox, shared) = json.decodeFromString<Table>(table).routes.partition { it.host == "api.dropboxapi.com" }
+        assertEquals(3, inbox.size)
+        assertEquals(inbox.toSet(), EngineHttp.inboxRoutes.map { Row(it.provider, it.method, it.host, it.path, it.query) }.toSet())
         val ours = EngineHttp.routes.map { Row(it.provider, it.method, it.host, it.path, it.query) }
         assertEquals(shared.size, ours.size)
         assertEquals(shared.toSet(), ours.toSet())
@@ -65,18 +63,8 @@ class EngineHttpTest {
     }
 
     @Test
-    fun dropboxIsHeldToTheInbox() {
-        assertEquals("""{"path":"/Inbox"}""", inbox("create_folder_v2", """{ "path" : "/Inbox" }"""))
-        assertEquals("""{"path":"/Inbox","recursive":true}""", inbox("list_folder", """{"recursive":true,"path":"\/Inbox"}"""))
-        assertEquals("""{"cursor":"page-2"}""", inbox("list_folder/continue", """{ "cursor": "page-2" }""", setOf("page-2")))
-        listOf(
-            "list_folder" to null, "list_folder" to "", "list_folder" to "[]", "list_folder" to "{}",
-            "list_folder" to """{"path":"","recursive":true}""", "list_folder" to """{"path":"/Inbox/..","recursive":true}""",
-            "list_folder" to """{"path":"/inbox","recursive":true}""", "list_folder" to """{"path":["/Inbox"],"recursive":true}""",
-            "list_folder" to """{"path":"/Inbox","recursive":1}""", "list_folder" to """{"path":"/Inbox"}""",
-            "list_folder" to """{"path":"/Inbox","recursive":true,"include_deleted":true}""",
-            "create_folder_v2" to """{"path":"/Other"}""", "create_folder_v2" to """{"path":"/Inbox","autorename":true}""",
-            "list_folder/continue" to """{"cursor":"made-up"}""", "list_folder/continue" to """{"cursor":1}""", "list_folder/continue" to "{}",
-        ).forEach { (call, body) -> assertNull("$call $body", inbox(call, body, setOf("page-2"))) }
+    fun theDropboxInboxIsRefused() {
+        val asks = mapOf("create_folder_v2" to """{"path":"/Inbox"}""", "list_folder" to """{"path":"/Inbox","recursive":true}""", "list_folder/continue" to """{"cursor":"page-2"}""")
+        for ((call, body) in asks) assertNull(call, check("https://api.dropboxapi.com/2/files/$call", body = body))
     }
 }

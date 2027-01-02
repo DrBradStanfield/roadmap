@@ -79,13 +79,17 @@ class StoppedEraseTest {
     private fun stopAtEveryStep(old: ByteArray) {
         val readable = old.size > 900
         val record = File(place.folder, "health-roadmap.json")
+        val chat = File(place.folder, "chat-history.json")
+        val initial = """{"conversations":[{"id":"thread","title":"question","messages":[]}]}"""
         val landed = mutableListOf<Boolean>()
         val cleared = mutableListOf<Boolean>()
         do {
             place.reset()
             assertTrue(place.folder.mkdir())
             record.writeBytes(old)
+            place.seedInbox()
             val schedule = seed(old)
+            chat.writeText(initial)
             File(place.folder, "unit-choices.json").writeText("""{"weight":"conventional"}""")
             assertTrue("no death", context.startStopped(landed.size, StoppedSave.ERASE).await(60, TimeUnit.SECONDS))
 
@@ -104,6 +108,8 @@ class StoppedEraseTest {
             if (cleared.last()) assertEquals(at, ReminderMode.Off, reminders.view.value.mode)
             assertEquals(at, if (readable && !cleared.last()) 1 else 0, notices.posts)
             if (landed.last()) {
+                place.assertInboxGone()
+                assertTrue(at, !chat.readText().contains("question") && chat.readText().contains("\"deleted\":true"))
                 assertTrue(at, OnFile(bytes.decodeToString()).isEmpty)
                 val first = onMain { FirstRunModel(store) }.also { it.rests() }.state as FirstRun.Asking
                 assertEquals(at, listOf(null, null, "", ""), first.question.draft.run { listOf(sex, birth.year, height.box.run { text + feet + inches }, weight.box.text) })
@@ -113,6 +119,7 @@ class StoppedEraseTest {
             } else {
                 assertTrue(at, opened is StoreState.Closed)
             }
+            if (!landed.last()) assertEquals(at, initial, chat.readText())
             assertArrayEquals("$at: opening it changes nothing", bytes, record.readBytes())
         } while (!place.finished.exists())
 

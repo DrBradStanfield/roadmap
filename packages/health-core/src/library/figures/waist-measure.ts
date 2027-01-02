@@ -17,7 +17,7 @@ const armInner: Point[] = [[0.575, -0.08], [0.568, 0.25], [0.582, 0.55], [0.602,
 const armOuter: Point[] = [[0.85, -0.08], [0.835, 0.25], [0.82, 0.55], [0.83, 0.85], [0.84, 1.08]];
 
 export const phases = { tape: { from: 0.42, to: 0.7 }, hips: { from: 0.08, to: 0.22 } } satisfies Phases;
-const breath = [0.74, 0.83, 0.95];
+const breath: [number, number, number] = [0.74, 0.83, 0.95];
 const breathing = (rest: Point, held: Point): Location => smooth<Point>([breath[0], rest], [breath[1], held], [breath[2], rest]);
 const fades = (from: number, to: number, value = 1): Fraction => smooth([from, 0], [to, value], [0.74, value], [0.86, 0]);
 

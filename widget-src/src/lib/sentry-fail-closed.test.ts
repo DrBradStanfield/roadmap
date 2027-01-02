@@ -41,7 +41,7 @@ vi.mock('@roadmap/health-core/sentry-scrub', async (original) => {
 
 const SENTINEL = 'MSG_SENTINEL_4e1b';
 const FIXED = (name: string) => `Sentry scrub failed (${name}); event dropped`;
-type Item = [{ type: string }, Record<string, any>];
+type Item = [{ type: string }, Sentry.Event];
 const items = () => (envelopes as Array<[unknown, Item[]]>).flatMap(([, list]) => list);
 /** A TypeError whose `name` getter throws, or whose name is a Symbol. */
 function oddError(kind: 'getter' | 'symbol') {

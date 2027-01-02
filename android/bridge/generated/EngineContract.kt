@@ -19,7 +19,7 @@ object EngineBridge {
     /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */
     const val BRIDGE = "7f19eeb6cad4bb11"
     /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */
-    const val CONTRACT_HASH = "9a0f53f3ed6d16cc"
+    const val CONTRACT_HASH = "1ec02a916e27cd7f"
     /** Every door the engine must have (the contract's doors). */
     val DOORS: kotlin.collections.List<String> = listOf(
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -274,7 +274,8 @@ sealed interface EngineFailure {
     data class Cloud(
         @EncodeDefault val ok: Boolean = false,
         val reason: CloudReason,
-        val message: String
+        val message: String,
+        val switchMessage: String? = null
     ) : EngineFailure
 
     @Serializable

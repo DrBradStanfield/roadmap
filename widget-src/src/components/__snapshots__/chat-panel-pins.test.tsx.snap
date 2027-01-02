@@ -176,6 +176,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a connected key (Pages) 
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a follow-up…"
               rows="1"
@@ -392,6 +393,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a conversation that fail
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               disabled=""
               placeholder="Ask a question"
@@ -639,6 +641,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a subscription change ca
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a follow-up…"
               rows="1"
@@ -865,6 +868,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a thread with an answer 
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a follow-up…"
               rows="1"
@@ -1061,6 +1065,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > an error 1`] = `
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a follow-up…"
               rows="1"
@@ -1261,6 +1266,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > another tab is replying 
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               disabled=""
               placeholder="Ask a follow-up…"
@@ -1449,6 +1455,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > empty 1`] = `
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a question"
               rows="1"
@@ -1661,6 +1668,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > history open 1`] = `
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a follow-up…"
               rows="1"
@@ -1847,6 +1855,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > loading a conversation 1
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               disabled=""
               placeholder="Ask a question"
@@ -2035,6 +2044,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > muted (before the onboar
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a question"
               rows="1"
@@ -2227,6 +2237,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > offline 1`] = `
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a question"
               rows="1"
@@ -2438,6 +2449,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > streaming the answer 1`]
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               disabled=""
               placeholder="Ask a follow-up…"
@@ -2836,6 +2848,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the rate limit 1`] = `
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               placeholder="Ask a follow-up…"
               rows="1"
@@ -3054,6 +3067,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > thinking (this tab asked
             class="chat-input-shell"
           >
             <textarea
+              aria-label="Ask a question"
               class="chat-input"
               disabled=""
               placeholder="Ask a follow-up…"
@@ -3169,6 +3183,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a connected key (Pages
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a follow-up…"
           rows="1"
@@ -3288,6 +3303,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a conversation that fa
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           disabled=""
           placeholder="Ask a question"
@@ -3438,6 +3454,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a subscription change 
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a follow-up…"
           rows="1"
@@ -3567,6 +3584,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a thread with an answe
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a follow-up…"
           rows="1"
@@ -3666,6 +3684,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > an error 1`] = `
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a follow-up…"
           rows="1"
@@ -3769,6 +3788,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > another tab is replyin
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           disabled=""
           placeholder="Ask a follow-up…"
@@ -3860,6 +3880,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > empty 1`] = `
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a question"
           rows="1"
@@ -4052,6 +4073,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > loading a conversation
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           disabled=""
           placeholder="Ask a question"
@@ -4143,6 +4165,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > muted 1`] = `
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a question"
           rows="1"
@@ -4238,6 +4261,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > offline 1`] = `
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a question"
           rows="1"
@@ -4352,6 +4376,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > streaming the answer 1
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           disabled=""
           placeholder="Ask a follow-up…"
@@ -4556,6 +4581,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > the rate limit 1`] = `
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           placeholder="Ask a follow-up…"
           rows="1"
@@ -4677,6 +4703,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > thinking (this tab ask
         class="chat-input-shell"
       >
         <textarea
+          aria-label="Ask a question"
           class="chat-input"
           disabled=""
           placeholder="Ask a follow-up…"

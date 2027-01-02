@@ -35,6 +35,14 @@ export const IMPORT_REVIEW_TEXT = {
 export const UPLOAD_LABS_LABEL = 'Upload labs';
 
 export const UPLOAD_TEXT = {
+  folder: 'Choose a folder',
+  another: 'Another page',
+  empty: 'There was nothing in this file the app can read.',
+  zipTooLarge: 'The files inside this ZIP are too large to read. Choose fewer or smaller files.',
+  locked: 'This PDF is locked. Choose an unlocked copy.',
+  tooManyPages: 'This PDF has too many pages. Only the first part was read.',
+  pageLimit: 'This report has reached the page limit. Start another report for the remaining pages.',
+  unsupportedReview: 'This app can’t show every row in this review, so you can’t save it.',
   summaryFiles: (n: number, parts: readonly string[]) => `${plural(n, 'file')}${parts.length ? `: ${parts.join(', ')}` : ''}`,
   partKnown: (k: number) => IMPORT_REVIEW_TEXT.alreadySaved(k),
   partLabReports: (r: number) => plural(r, 'lab report'),
@@ -165,16 +173,21 @@ export function measurementRefusalText({ metricType, reason, message }: Pick<Mea
   if (reason === 'unknown-metric') return `${label}: not a test the record knows, so it was not saved.`;
   if (message === PRESSURE_NEEDS_BOTH) return PRESSURE_NEEDS_BOTH;
   if (reason === 'invalid-value') return `${label}: the value was not a number the record can store, so it was not saved.`;
-  if (message === PRESSURE_ORDER) return `Blood pressure not saved: ${PRESSURE_ORDER[0].toLowerCase()}${PRESSURE_ORDER.slice(1)} Check the report, then enter it again.`;
+  if (message === PRESSURE_ORDER) return `Blood pressure not saved: ${PRESSURE_ORDER.charAt(0).toLowerCase()}${PRESSURE_ORDER.slice(1)} Check the report, then enter it again.`;
   return null;
 }
 export const EMPTY_ZIP_TEXT = 'No files we can read inside this ZIP.';
+
+export type PhonePlatform = 'ios' | 'android';
+const ANDROID_FAIL_TEXT = {
+  attestFailed: 'This phone could not prove the app is genuine, so nothing was sent. Please try again.',
+};
 
 export const PHONE_FAIL_TEXT = {
   // A 422 means the reader declined the file or stopped short.
   declined: 'The AI could not read this file.',
   noAnswer: 'The server could not answer just now. Please try again later.',
-  cannotAttest: 'Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.',
+  cannotAttest: 'Chat and lab upload need a device that can prove the app is genuine. This device cannot.',
   attestFailed: 'This iPhone could not prove the app is genuine, so nothing was sent. Please try again.',
   badAnswer: "The server's answer could not be read.",
   network: {
@@ -214,10 +227,11 @@ const PHONE_LINE: Partial<Record<FailReason, string>> = {
 // The person's own key read the file, so no server of ours failed.
 const OWN_KEY_LINE: Partial<Record<FailReason, string>> = { server: KEY_TEXT.unread, network: KEY_TEXT.unread };
 
-export function failLine(status: { reason: FailReason; detail?: FailDetail }, platform: UploadPlatform, reader?: UploadReader): string {
+export function failLine(status: { reason: FailReason; detail?: FailDetail }, platform: UploadPlatform, reader?: UploadReader, phone: PhonePlatform = 'ios'): string {
   const { detail, reason } = status;
   if (detail && 'message' in detail) return detail.message;
   if (detail && 'network' in detail) return PHONE_FAIL_TEXT.network[detail.network];
+  if (platform === 'phone' && phone === 'android' && reason === 'attestFailed') return ANDROID_FAIL_TEXT.attestFailed;
   if (detail) return `${PHONE_FAIL_TEXT.attestFailed} (App Attest ${detail.stage} ${detail.code})`;
   return (platform === 'phone' ? PHONE_LINE[reason] : reader === 'ownKey' ? OWN_KEY_LINE[reason] : undefined) ?? FAIL_TEXT[reason];
 }

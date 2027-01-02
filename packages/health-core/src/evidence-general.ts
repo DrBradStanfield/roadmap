@@ -20,11 +20,11 @@ export const REFS_BP_LIFESTYLE: SuggestionReference[] = [
   { label: 'Charchar 2023 – ISH lifestyle management of hypertension', url: 'https://doi.org/10.1097/HJH.0000000000003563' },
 ];
 
-const EXERCISE_GUIDELINES: SuggestionReference[] = [
+const EXERCISE_GUIDELINES: [SuggestionReference, ...SuggestionReference[]] = [
   { label: 'Bull 2020 – WHO guidelines on physical activity and sedentary behaviour (Br J Sports Med)', url: 'https://doi.org/10.1136/bjsports-2020-102955' },
   { label: 'Piercy 2018 – Physical Activity Guidelines for Americans (JAMA)', url: 'https://doi.org/10.1001/jama.2018.14854' },
 ];
-const REFS_EXERCISE: SuggestionReference[] = [
+const REFS_EXERCISE: [SuggestionReference, ...SuggestionReference[]] = [
   ...EXERCISE_GUIDELINES,
   { label: 'Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)', url: 'https://doi.org/10.1016/S0140-6736(17)31634-3' },
   { label: 'Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)', url: 'https://doi.org/10.1001/jama.2009.681' },
@@ -59,7 +59,7 @@ const MELATONIN_GUIDE_LINKS: SuggestionReference[] = [
   { label: 'Low et al., J Psychiatr Res 2020', url: 'https://doi.org/10.1016/j.jpsychires.2019.10.022' },
 ];
 
-const COSMOS_GUIDE_LINKS: SuggestionReference[] = [
+const COSMOS_GUIDE_LINKS: [SuggestionReference, SuggestionReference] = [
   { label: 'COSMOS, NCT02422745', url: 'https://clinicaltrials.gov/study/NCT02422745' },
   { label: 'Vyas et al., Am J Clin Nutr 2024', url: 'https://doi.org/10.1016/j.ajcnut.2023.12.011' },
 ];
@@ -97,7 +97,7 @@ export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsVariantCardId, 
   'supplement-omega3': [REF_OMEGA3_AF],
 };
 
-export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = {
+export const SCOPE_AND_LIFESTYLE_EVIDENCE = {
   // No guideline or reference: states the plan's adult scope, not a finding.
   'adults-only': {
     reason: 'The thresholds, targets and medicines in this plan come from research and guidelines written for adults. Children and teenagers are still growing, and their doctors judge weight, blood pressure and blood tests against ranges for their age, so adult targets could mislead.',
@@ -118,6 +118,7 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
     references: [...REFS_PROTEIN, REF_KDIGO_2024_CKD],
   },
 
+  // The full plan omits the substitute sentence for high potassium or diabetes-range HbA1c (US-07 AC13).
   'low-salt': {
     reason: 'Excess sodium raises blood pressure by increasing fluid retention. The ACC/AHA guidelines recommend an ideal sodium intake of less than 1,500mg per day for most adults. Meta-analyses confirm that reducing sodium intake produces meaningful blood pressure reductions, with greater benefit in those who already have elevated blood pressure.\n\nA potassium-enriched salt substitute (75% sodium chloride, 25% potassium chloride) lowered stroke, major cardiovascular events and death in the SSaSS trial, in people in rural China with a past stroke or older adults with high blood pressure. The 2025 AHA/ACC guideline says these substitutes can be useful, except in kidney disease or with medicines that reduce potassium excretion. NICE advises against them for people with diabetes and pregnant women too. So the plan says not to use one if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees, and shows the suggestion only with a current eGFR of 45 or more. NICE also advises against them for older people.',
     guidelines: [...GUIDELINES_BP, 'ACC/AHA 2017'],
@@ -183,7 +184,7 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
       { label: 'Cappuccio 2010 – Sleep duration & all-cause mortality: meta-analysis (Sleep)', url: 'https://doi.org/10.1093/sleep/33.5.585' },
     ],
   },
-};
+} satisfies Record<string, SuggestionEvidence>;
 
 export const WAIST_EVIDENCE: Record<string, SuggestionEvidence> = {
   'measure-waist': {
@@ -195,15 +196,15 @@ export const WAIST_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 };
 
-export const BP_MEASURE_EVIDENCE: Record<string, SuggestionEvidence> = {
+export const BP_MEASURE_EVIDENCE = {
   'measure-bp': {
     reason: 'High blood pressure usually causes no symptoms, so a reading is the only way to know. Home readings with an automated upper-arm cuff, taken seated after a few minutes of rest, are a practical way to track it; every 2–4 weeks is enough to see a trend.\n\nThis plan aims for <120/80 mmHg, as some doctors do, based on the SPRINT and ESPRIT trials, or <130/80 mmHg if you\'re frail.',
     guidelines: ['ACC/AHA 2017', 'SPRINT 2015', 'ESPRIT 2024'],
     references: [REF_BP_2017, ...REFS_BP_TRIALS],
   },
-};
+} satisfies Record<string, SuggestionEvidence>;
 
-export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = {
+export const SUPPLEMENT_AND_SKIN_EVIDENCE = {
   'supplement-micronutrient-base': {
     reason: SUPPLEMENT_GUIDE.COSMOS + ' The effect on global cognition was equivalent to about 2 years less cognitive ageing.\n\nThe US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
     guidelines: [],
@@ -369,4 +370,4 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
       { label: 'Nishikori 2023 – Resistance training rejuvenates skin (Sci Rep)', url: 'https://doi.org/10.1038/s41598-023-37207-9' },
     ],
   },
-};
+} satisfies Record<string, SuggestionEvidence>;

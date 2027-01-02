@@ -106,7 +106,8 @@ it('links the proven predecessor in either batch order and preserves sticky with
 it('withholds ties, a lone timestamp and opaque ids even after sync, until a proven successor', () => {
   const stamp = (lastUpdated: string, name = 'Lipitor') => sample(name, { meta: { lastUpdated } });
   const a = stamp(start), b = stamp('2025-12-31T12:00:00Z', 'Other');
-  for (const pair of [[a, b], [a, version('1')], [version('x'), version('y')]]) {
+  const numbered = version('2', { meta: { versionId: '2', lastUpdated: start } });
+  for (const pair of [[a, b], [a, version('1')], [numbered, version('1')], [version('x'), version('y')]]) {
     const file = { ...empty(), medicationRecords: pair.flatMap((s) => read(s).medicationRecords) };
     expect(medicationList(file, now).past.flat().map((l) => l.note)).toEqual(['Order unclear', 'Order unclear']);
     expect(medicationOffers(file, ctx)).toEqual([]);

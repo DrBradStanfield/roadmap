@@ -69,8 +69,8 @@ for (const name of Object.keys(records)) {
   for (const metric of ['weight', 'blood_pressure', 'hba1c', 'ldl', 'psa']) add(`${name}.${metric}`, 'historyJson', record, metric, NOW, DEVICE, UNITS);
   for (const metric of ['whtr', 'whtr-summary']) add(`${name}.${metric}`, 'historyJson', record, metric, NOW, DEVICE, '{}', 'whtr');
   add(name, 'mergeJson', record, { record: 'urgent-corrected' }, NOW, DEVICE);
-  add(name, 'uploadViewJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true);
-  add(name, 'uploadSavePlanJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true);
+  add(name, 'uploadViewJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true, true);
+  add(name, 'uploadSavePlanJson', { answerOf: 'uploadStartJson/phone' }, record, NOW, false, DEVICE, true, true);
 }
 
 add('all', 'libraryIndexJson');
@@ -91,9 +91,11 @@ for (const typed of ['creat', 'ldl', 'ApoB', 'vitamin d', 'ü', '']) add(typed |
 const tests = [{ id: 'ldl', key: 'ldl', core: true, label: 'LDL cholesterol', unit: 'mmol/L' }, { id: 'psa', key: 'psa', core: true, label: 'PSA', unit: 'ng/mL' }, { id: 'lab:ångström marker', key: 'ångström marker', core: false, label: 'Ångström marker', unit: 'µg/L' }];
 for (const search of ['', 'vitamin d', 'ÅNGSTRÖM', 'Zorblium']) add(search || 'blank', 'bloodTestSearchJson', text({ search, held: tests, offersPsa: !search }));
 for (const systolic of ['1', '12', '120', '30']) add(systolic, 'bpSysAdvance', systolic, '');
+for (const [id, phone] of [['same', 'sample'], ['other', 'worded']] as const) add(id, 'phoneHoldsJson', { record: phone }, { record: 'sample' }, NOW, DEVICE);
 add('pick', 'uploadVerdictsJson', text({ files: [{ name: 'a.pdf', bytes: 10 }, { name: 'b.exe', bytes: 10 }, { name: 'c.png', bytes: 99_999_999 }], zipMembers: ['a/b.pdf', '__MACOSX/x'] }));
+add('idle', 'uploadSaveJson', { answerOf: 'uploadStartJson/phone' }, '', '', NOW, DEVICE, '{}', null, true, true);
 add('phone', 'uploadUsageJson', { answerOf: 'uploadStartJson/phone' });
-add('picked', 'uploadStepJson', { answerOf: 'uploadStartJson/phone' }, text({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 10, kind: 'file' }], needsConsent: true, now: NOW }), '', DEVICE, true);
+add('picked', 'uploadStepJson', { answerOf: 'uploadStartJson/phone' }, text({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 10, kind: 'file' }], needsConsent: true, now: NOW }), '', DEVICE, true, true);
 add('new', 'onboardingPlanJson', text({ profile: { sex: false, birth: true, height: false }, hasWeight: true, weightDay: '2026-10-20', today: '2026-10-21', healthAsked: true, onlyMissing: false, fromHealth: [] }));
 // US-83 AC5
 const day = '2026-10-20';
@@ -133,6 +135,7 @@ for (const [locale, zone] of [['en-US', 'America/New_York'], ['en-US', 'Pacific/
 }
 add('version', 'labResultsRulesJson');
 add('version', 'medicationRecordsRulesJson');
+add('words', 'phoneWordsJson');
 
 /** Around local midnight, at a clock change, and late evening on days either side of one, in each zone the tests run in. */
 const EDGES = {
@@ -175,11 +178,11 @@ const LEFT_OUT: Partial<Record<Case['door'], string>> = {
   chatDeleteJson: 'a settle door like the three called', chatMessagesJson: 'a settle door like the three called',
   cloudClose: 'needs an open cloud', cloudErase: 'needs an open cloud', cloudEraseHeld: 'needs an open cloud', cloudFlush: 'needs an open cloud',
   cloudHidden: 'needs an open cloud', cloudOnline: 'needs an open cloud', cloudRefresh: 'needs an open cloud', cloudVisible: 'needs an open cloud',
-  cloudOpen: 'EngineCloudTest', documentOriginal: 'EngineCloudTest', appleHealthDaysJson: 'needs an open cloud',
+  cloudOpen: 'EngineCloudTest', documentOriginal: 'EngineCloudTest', appleHealthDaysJson: 'DropboxStoreTest',
+  cloudStepJson: 'CloudStepTest', placeName: 'the host calls it as it opens',
   inboxStart: 'needs an open cloud', inboxRunJson: 'needs an open cloud',
   removeValueJson: 'an edit', moveTestJson: 'an edit', medicineSheetSaveJson: 'an edit',
   medicationImportJson: 'an edit', medicationReviewSaveJson: 'an edit',
-  uploadSaveJson: 'takes a host callback, which arrives with the upload',
 };
 const called = new Set(cases.map(({ door }) => door));
 const unplaced = (Object.keys(DOORS) as Case['door'][]).filter((door) => called.has(door) === door in LEFT_OUT);

@@ -17,6 +17,7 @@ struct MedicationsSection: View {
 }
 
 struct MedicineRowView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let row: MyData.MedicineRow
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -25,7 +26,7 @@ struct MedicineRowView: View {
             LabelValue.layout(typeSize).callAsFunction {
                 Text(row.label)
                 Spacer(minLength: 0)
-                Text(row.summary ?? "Add")
+                Text(row.summary ?? phoneWords.common.add)
                     .foregroundStyle(row.summary == nil ? Color.accentColor : .secondary)
                     .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             }
@@ -39,6 +40,7 @@ struct MedicineRowView: View {
 }
 
 struct MedicineSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let row: MyData.MedicineRow
     let engine: HealthEngine
     let save: (FormEdit) async -> RecordStore.ApplyResult
@@ -97,7 +99,7 @@ struct MedicineSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Status", selection: $status) {
+                    Picker(phoneWords.medicine.status, selection: $status) {
                         ForEach(MyData.MedicineStatus.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
@@ -108,13 +110,13 @@ struct MedicineSheet: View {
                 }
                 if layout.medicine {
                     Section {
-                        Picker("Medicine", selection: $drug) {
+                        Picker(phoneWords.medicine.medicine, selection: $drug) {
                             ForEach(row.choices) { Text($0.label).tag(Optional($0.value)) }
                         }
                         .pickerStyle(.inline)
                         .labelsHidden()
                     } header: {
-                        Text("Medicine")
+                        Text(phoneWords.medicine.medicine)
                     } footer: {
                         words(at: .medicine)
                     }
@@ -127,7 +129,7 @@ struct MedicineSheet: View {
                         DoseChips(doses: choice.doses, typedDose: row.typedDose, dose: $dose)
                         if dose == .typed {
                             HStack {
-                                TextField("Dose", text: $typed)
+                                TextField(phoneWords.medicine.dose, text: $typed)
                                     .keyboardType(.decimalPad)
                                     .focused($typing)
                                     .monospacedDigit()
@@ -136,7 +138,7 @@ struct MedicineSheet: View {
                             }
                         }
                     } header: {
-                        Text("Dose")
+                        Text(phoneWords.medicine.dose)
                     } footer: {
                         words(at: .dose)
                     }
@@ -146,8 +148,8 @@ struct MedicineSheet: View {
             .navigationTitle(row.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(state.busy || answer == nil && !unchanged) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.save, action: submit).disabled(state.busy || answer == nil && !unchanged) }
             }
             .onAppear(perform: start)
             .onChange(of: status) { SheetSave.send(&state, .wordsStale) }
@@ -287,6 +289,7 @@ extension HealthEngine {
 }
 
 private struct DoseChips: View {
+    @Environment(\.phoneWords) private var phoneWords
     let doses: [Double]
     let typedDose: Bool
     @Binding var dose: MedicineSheet.Dose?
@@ -294,8 +297,8 @@ private struct DoseChips: View {
     var body: some View {
         FlowChips(spacing: 8) {
             ForEach(doses, id: \.self) { mg in chip("\(SupplementSheet.doseText(mg)) mg", .listed(mg)) }
-            if typedDose { chip("Other", .typed) }
-            chip("Not sure", .notSure)
+            if typedDose { chip(phoneWords.medicine.other, .typed) }
+            chip(phoneWords.common.notSure, .notSure)
         }
         .padding(.vertical, 4)
     }

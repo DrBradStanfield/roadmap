@@ -49,7 +49,10 @@ const RELEASE_ENV = [
 ];
 const saved = Object.fromEntries(RELEASE_ENV.map((k) => [k, process.env[k]]));
 
-type Envelope = [Record<string, any>, Array<[{ type: string }, Record<string, any>]>];
+type Header = { event_id: string; sent_at: string; sdk: Sentry.SdkInfo; trace: { release?: string } };
+type SentEvent = Sentry.Event & { contexts: { trace: object }; sdk: { integrations: string[] } };
+// A session is not an event. Its attrs are the one field read here.
+type Envelope = [Header, Array<[{ type: string }, Sentry.Event & { attrs?: object }]>];
 const envelopes: Envelope[] = [];
 
 async function initWith(env: Record<string, string>) {
@@ -65,7 +68,7 @@ async function initWith(env: Record<string, string>) {
     dsn: 'https://public@example.invalid/1',
     enabled: true,
     transport: () => ({
-      send: async (envelope: unknown) => { envelopes.push(envelope as unknown as Envelope); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope as Envelope); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });
@@ -89,7 +92,7 @@ async function slowImport() {
   const [header, items] = eventEnvelope;
   expect(items.map(([h]) => h.type)).toEqual(['event']);
   return {
-    header, event: items[0][1], raw: JSON.stringify(sent),
+    header, event: items[0][1] as SentEvent, raw: JSON.stringify(sent),
     // Item types of every envelope sent, the event's included.
     types: sent.map(([, its]) => its.map(([h]) => h.type).join('+')),
     sessions: sent.flatMap(([, its]) => its.filter(([h]) => h.type === 'session').map(([, p]) => p)),

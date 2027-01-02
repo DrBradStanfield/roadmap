@@ -78,8 +78,10 @@ abstract class SupplementPages : DeletePages() {
 
     /** Opens a taken supplement's page from its line on My health. */
     protected fun openEntry(words: String) {
-        toList(hasText(words, substring = true) and hasClickAction())
-        stage.onNode(hasText(words, substring = true) and hasClickAction()).performClick()
+        // The list's "Which one?" box holds the brand too.
+        val line = hasText(words, substring = true) and hasClickAction() and !hasSetTextAction()
+        toList(line)
+        stage.onNode(line).performClick()
         rests()
         waitFor("Dose")
     }

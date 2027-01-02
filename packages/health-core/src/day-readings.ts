@@ -20,7 +20,7 @@ export interface DayReading {
   value: number; // SI for a core metric, systolic for blood pressure.
   dia?: { id: string; value: number; comparator?: Comparator };
   // For a limit, `value` is its bound.
-  comparator?: Comparator;
+  comparator?: Comparator | undefined;
 }
 
 export const slotOf = (day: string, metric: string) => `${day}|${metric}`;

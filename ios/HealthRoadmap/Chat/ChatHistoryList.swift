@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The saved conversations, newest first; swipe to delete (a tombstone, as on the web).
 struct ChatHistoryList: View {
+    @Environment(\.phoneWords) private var phoneWords
     let history: ChatHistoryStore
     let open: (String) -> Void
     let activeId: String
@@ -23,7 +24,7 @@ struct ChatHistoryList: View {
     var body: some View {
         NavigationStack {
             List {
-                if let notice = history.list.notice {
+                if let notice = history.list.notice(phoneWords) {
                     Text(notice).foregroundStyle(.secondary)
                 }
                 ForEach(history.conversations) { conversation in
@@ -33,8 +34,8 @@ struct ChatHistoryList: View {
                     for id in offsets.map({ history.conversations[$0].id }) { delete(id) }
                 }
             }
-            .navigationTitle("History")
-            .toolbar { Button("Done") { dismiss() } }
+            .navigationTitle(phoneWords.chat.history)
+            .toolbar { Button(phoneWords.common.done) { dismiss() } }
             .onChange(of: history.undeleted.intersection(history.conversations.map(\.id))) { before, now in
                 if !now.isSubset(of: before) { announce(ChatHistoryRow.maybeKept) }
             }
@@ -43,6 +44,7 @@ struct ChatHistoryList: View {
 }
 
 struct ChatHistoryRow: View {
+    @Environment(\.phoneWords) private var phoneWords
     let conversation: ChatConversation
     let undeleted: Bool
 
@@ -50,7 +52,7 @@ struct ChatHistoryRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(conversation.title.isEmpty ? "Chat" : conversation.title)
+            Text(conversation.title.isEmpty ? phoneWords.chat.chat : conversation.title)
             if undeleted { Text(Self.maybeKept).font(.footnote).foregroundStyle(.red) }
         }
     }

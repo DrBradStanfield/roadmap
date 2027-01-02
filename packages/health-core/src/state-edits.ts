@@ -29,6 +29,7 @@ function upsert<T extends { id: string; updatedAt: string; lamport?: number }>(
   const index = rows.findIndex(matches);
   if (index === -1) return [...rows, { ...(make() as T), updatedAt: now, lamport: 0 }];
   const row = rows[index];
+  if (!row) throw new Error('Expected the matched row');
   const next = { ...row, ...update(row), updatedAt: laterStamp(now, row.updatedAt), lamport: (row.lamport ?? 0) + 1 };
   return rows.map((r, i) => (i === index ? next : r));
 }
@@ -65,7 +66,7 @@ export interface SupplementSave {
   doseUnit: string | null;
   status: FileSupplement['status'];
   // A new row without one starts now. An edit keeps its own.
-  startedAt?: string;
+  startedAt?: string | undefined;
 }
 
 // Stopping is a save with `status: 'stopped'` so the merge carries it. Never remove the row.

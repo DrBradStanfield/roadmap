@@ -46,6 +46,8 @@ internal class StoreStage(name: String) {
 
 /** The phone's disk, which counts what lands on the record and can be told to fail. */
 internal class CountingDisk : Disk by PhoneDisk {
+    var failAfterRename = false
+    var failAfterInboxRename = false
     var recordsWritten = 0
     /** No room for a record. The small files beside it still fit. */
     var isFull = false
@@ -53,6 +55,12 @@ internal class CountingDisk : Disk by PhoneDisk {
     var folderSyncs = 0
     var choicesFail = false
     var markFails = false
+    var historyFails = false
+    var chatFails = false
+    var tokensFail = false
+
+    /** Neither kept nor removed. */
+    var attemptFails = false
 
     /** RecordFile answers for its own failures, so this makes one escape it, once a record is in place. */
     var throwsAfterRecord = false
@@ -62,13 +70,22 @@ internal class CountingDisk : Disk by PhoneDisk {
     var readFails = false
 
     override fun rename(from: File, to: File) {
+        if (historyFails && to.name == "sync-history") throw IOException()
+        if (chatFails && to.name == "chat-history.json") throw IOException()
         PhoneDisk.rename(from, to)
-        if (to.name == "health-roadmap.json") recordsWritten++
+        if (failAfterInboxRename && to.name == "inbox.json") folderSyncFails = true
+        if (to.name == "health-roadmap.json") {
+            recordsWritten++
+            if (failAfterRename) folderSyncFails = true
+        }
     }
 
     override fun create(file: File): FileDescriptor = if (isFull && file.name == ".health-roadmap.json.tmp") throw ErrnoException("open", OsConstants.ENOSPC)
         else if (markFails && file.name == ".first-run.tmp") throw ErrnoException("open", OsConstants.EIO)
+        else if (tokensFail && file.name == ".sync-tokens.tmp" || attemptFails && file.name == ".sync-attempt.tmp") throw ErrnoException("open", OsConstants.EIO)
         else if (choicesFail && file.name == ".unit-choices.json.tmp") throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.create(file)
+
+    override fun remove(file: File) = if (attemptFails && file.name == "sync-attempt") throw ErrnoException("remove", OsConstants.EIO) else PhoneDisk.remove(file)
 
     override fun lock(file: File): Closeable {
         otherWriter()
@@ -84,7 +101,11 @@ internal class CountingDisk : Disk by PhoneDisk {
 
     override fun openFolder(folder: File): FileDescriptor = if (folderSyncFails) throw ErrnoException("open", OsConstants.EIO) else PhoneDisk.openFolder(folder).also { folderSyncs++ }
 
-    override fun read(file: File): ByteArray? = if (readFails) throw ErrnoException("read", OsConstants.EIO) else PhoneDisk.read(file)
+    @Volatile var mainRead = false
+    override fun read(file: File): ByteArray? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) mainRead = true
+        return if (readFails) throw ErrnoException("read", OsConstants.EIO) else PhoneDisk.read(file)
+    }
 }
 
 /** Where the store comes to rest. */

@@ -13,7 +13,6 @@ import { placeReadings, readingRank, sameReading, type Quantity } from './review
 import { METRIC_LABELS } from './mappings';
 import { DOCUMENT_TYPES, type DocumentType } from './validation';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
-import type { MetricType } from './units';
 
 export { IMPORT_REVIEW_TEXT, KIND_WORDS } from './upload-text';
 
@@ -124,7 +123,7 @@ function slotOf(row: BulkRow): { slot: string; quantity: Quantity } {
   const limit = row.comparator ? { comparator: row.comparator } : null;
   const slot = slotFor(row, target);
   if (row.kind === 'measurement') return { slot, quantity: { valueSI: row.value, ...limit } };
-  const asCore = !target.asLab ? coreStored(target.named as MetricType, row.value, row.unit)?.value : undefined;
+  const asCore = !target.asLab && target.named ? coreStored(target.named, row.value, row.unit)?.value : undefined;
   return { slot, quantity: asCore !== undefined ? { valueSI: asCore, ...limit } : { lab: { name: row.metricName, value: row.value, unit: row.unit, ...limit } } };
 }
 
@@ -164,6 +163,7 @@ function groupsOf(rows: Array<{ row: BulkRow; reasons: UnsureReason[] }>, record
     const range = run.measurementRefusals.find((r) => r.index === k);
     if (range) return { ...all(['outOfRange']), refusal: { measurement: range } };
     const refused = run.refused[lab++];
+    if (!refused) throw new Error('Refused lab needs a reason');
     return { group: 'notSaved', reason: labReason(refused), writes: false, refusal: { lab: refused } };
   });
 }
@@ -193,46 +193,73 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
 
   // A row refused on its own must leave the slot free for a valid reading.
   const alone = sent.map((s) => refusedAlone(s.row, now));
-  const placed = sent.map((_, i) => i).filter((i) => !alone[i]);
+  const indexed = sent.map((item, i) => ({ item, i }));
+  const placed = indexed.filter(({ i }) => !alone[i]);
   const held = heldReadings(record);
   const heldEmpty = heldReadings(empty);
   const kept = sent.map((x) => !x.row.correctsId && held(rowSlot(x.row)) !== undefined);
-  const placements = placeReadings(placed.map((i) => ({ ...slotOf(sent[i].row), rank: sent[i].rank, edited: sent[i].row.source === 'lab_import_edited', sent: true })), held);
-  const places = new Map(placed.map((i, k) => [i, { place: placements[k].place, winner: placements[k].winner === undefined ? undefined : placed[placements[k].winner!] }]));
+  const placements = placeReadings(placed.map(({ item: { row, rank } }) => ({
+    ...slotOf(row), rank, edited: row.source === 'lab_import_edited', sent: true,
+  })), held);
+  const places = new Map(placed.map(({ i }, k) => {
+    const placement = placements[k];
+    if (!placement) throw new Error('Placed reading needs a slot');
+    const { place, winner } = placement;
+    return [i, { place, winner: winner === undefined ? undefined : placed[winner]?.i }];
+  }));
   const loses = (i: number) => places.get(i)?.place === 'duplicate' || places.get(i)?.place === 'hidden';
-  const batch = sent.map((_, i) => i).filter((i) => !loses(i)).sort((i, j) => sent[i].rank - sent[j].rank || i - j);
+  const batch = indexed.filter(({ i }) => !loses(i)).sort((a, b) => a.item.rank - b.item.rank || a.i - b.i);
 
-  const groups = new Map<number, Group>(groupsOf(batch.map((i) => sent[i]), record, held, now).map((g, k) => [batch[k], g]));
+  const groups = new Map<number, Group>();
+  const classify = (entries: typeof batch) => {
+    const results = groupsOf(entries.map(({ item }) => item), record, held, now);
+    entries.forEach(({ i }, k) => {
+      const result = results[k];
+      if (!result) throw new Error('Each import row needs a group');
+      groups.set(i, result);
+    });
+  };
+  const groupOf = (i: number) => {
+    const group = groups.get(i);
+    if (!group) throw new Error('Import batch needs a group per row');
+    return group;
+  };
+  classify(batch);
   // Ignore kept readings. If the report sends matching BP halves and all fail alone,
   // omit even a correction or completion. Recheck other reports without it.
-  const leftOut = new Set(batch.filter((i) => {
-    if (!groups.get(i)!.writes) return false;
-    const others = sent.map((_, j) => j).filter((j) => sent[j].file === sent[i].file && isOtherHalf(sent[i].row, sent[j].row) && !kept[j]);
-    return others.length > 0 && others.every((j) => alone[j]);
+  const leftOut = new Set(batch.filter(({ i, item }) => {
+    if (!groupOf(i).writes) return false;
+    const others = indexed.filter(({ item: other, i: j }) => other.file === item.file && isOtherHalf(item.row, other.row) && !kept[j]);
+    return others.length > 0 && others.every(({ i }) => alone[i]);
   }));
   if (leftOut.size) {
-    const rest = batch.filter((i) => !leftOut.has(i));
-    groupsOf(rest.map((i) => sent[i]), record, held, now).forEach((g, k) => groups.set(rest[k], g));
-    for (const i of leftOut) {
-      const g = groups.get(i)!;
-      const measurement = { index: -1, metricType: bulkRowTarget(sent[i].row).metric, reason: 'invalid-value' as const, message: PRESSURE_NEEDS_BOTH };
+    classify(batch.filter(entry => !leftOut.has(entry)));
+    for (const { i, item } of leftOut) {
+      const g = groupOf(i);
+      const measurement: BulkAppendResult['measurementRefusals'][number] = {
+        index: -1, metricType: bulkRowTarget(item.row).metric, reason: 'invalid-value', message: PRESSURE_NEEDS_BOTH,
+      };
       groups.set(i, { group: 'unsure', reasons: [...new Set([...(g.group === 'unsure' ? g.reasons : []), 'outOfRange' as const])], writes: false, refusal: { measurement } });
     }
   }
   const label = (s: Info, sentHere: boolean) => ({ file: s.file, ref: s.ref, label: s.label, sent: sentHere });
-  const values: ClassifiedValue[] = batch.map((i) => ({ ...label(sent[i], true), ...groups.get(i)! }) as ClassifiedValue);
+  const values: ClassifiedValue[] = batch.map(({ i, item }) => ({ ...label(item, true), ...groupOf(i) }));
   sent.forEach((s, i) => {
     if (!loses(i)) return;
-    const { place, winner } = places.get(i)!;
-    const won = groups.get(winner!)!;
+    const placement = places.get(i);
+    if (placement?.winner === undefined) throw new Error('Displaced reading needs a winner');
+    const { place, winner } = placement;
+    const won = groupOf(winner);
     const inherited: Group = place === 'hidden' ? { group: 'notSaved', reason: 'sameDay', writes: false }
       : won.writes || won.group === 'saved' ? { group: 'saved', writes: false, duplicate: true } : { ...won, writes: false, copy: true };
     values.push({ ...label(s, true), ...inherited } as ClassifiedValue);
   });
 
   const preview = (u: Info & { day: string | null }): BulkRow | null => {
-    const edited = files[u.file].options?.[u.ref]?.edited;
-    return importRow(files[u.file].result, u.ref, u.day ?? PROBE_DAY, edited ? { edited } : {});
+    const file = files[u.file];
+    if (!file) throw new Error('Preview needs a source file');
+    const edited = file.options?.[u.ref]?.edited;
+    return importRow(file.result, u.ref, u.day ?? PROBE_DAY, edited ? { edited } : {});
   };
   // Preview a blood pressure half with its own report’s other half for that day.
   const otherHalf = (u: Info, row: BulkRow): BulkRow | undefined => {
@@ -244,6 +271,7 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     const half = otherHalf(u, row);
     const probe = [{ row, reasons: [...u.reasons] }, ...(half ? [{ row: half, reasons: [] }] : [])];
     const [g] = u.day ? groupsOf(probe, record, held, now) : groupsOf(probe, empty, heldEmpty, now);
+    if (!g) throw new Error('Preview needs a group');
     const shown: Group = u.day || g.group === 'notSaved' || (g.group === 'unsure' && g.reasons.includes('outOfRange')) ? { ...g, writes: false } : { group: 'waiting', writes: false };
     values.push({ ...label(u, false), ...shown } as ClassifiedValue);
   }
@@ -258,7 +286,7 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     const unnamed = Math.max(0, (result.droppedValueCount ?? 0) - unread.length);
     for (let i = 0; i < unnamed; i++) values.push(notSaved(`u${unread.length + i}`, '', 'unreadable'));
   });
-  return { values, rows: batch.filter((i) => groups.get(i)!.writes).map((i) => sent[i].row) };
+  return { values, rows: batch.filter(({ i }) => groupOf(i).writes).map(({ item }) => item.row) };
 }
 
 export const documentKind = (t: string): DocumentType => ((DOCUMENT_TYPES as readonly string[]).includes(t) ? t as DocumentType : 'other');

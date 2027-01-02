@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,25 +55,28 @@ fun SearchPage(title: String, placeholder: String, text: String, turn: Turn, can
 /** The iPhone's Add blood test, over the whole screen. */
 @Composable
 fun TestSearchPage(search: TestSearch, controls: ValueControls) {
-    val words = controls.words.bloodTestWords
     val close = { controls.send(ValuesEvent.Closed) }
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
-        val cancel = @Composable { TextButton(close) { Text(controls.words.entryWords.cancel, style = MaterialTheme.typography.bodyLarge) } }
-        SearchPage(words.addTitle, words.search, search.text, search.turn, cancel, { controls.send(ValuesEvent.SearchTyped(it)) }) {
+        val cancel = @Composable { TextButton(close) { Text(phoneWord("common.cancel"), style = MaterialTheme.typography.bodyLarge) } }
+        SearchPage(phoneWord("bloodTest.addTitle"), phoneWord("bloodTest.search"), search.text, search.turn, cancel, { controls.send(ValuesEvent.SearchTyped(it)) }) {
             items(search.found.tests) { test ->
                 Beside(test.name, test.units.firstOrNull(), Modifier.clickable(role = Role.Button) { controls.pick(test) }, opens = R.drawable.chevron_right)
             }
             search.found.add?.let { name ->
-                item { AddRow(words.addName.replace("{name}", name), search.turn.canSave) { controls.pick(BloodTestFound(null, name, emptyList())) } }
+                item { AddRow(phoneWord("bloodTest.addName").replace("{name}", name), search.turn.canSave) { controls.pick(BloodTestFound(null, name, emptyList())) } }
             }
         }
     }
 }
 
-/** Words as they are typed. The box itself says the placeholder to TalkBack, empty or filled. */
+/** Words as they are typed. The box itself says its label to TalkBack, empty or filled. */
 @Composable
-fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default, type: (String) -> Unit) {
+fun WordsBox(
+    text: String, placeholder: String, modifier: Modifier, keyboard: KeyboardOptions = KeyboardOptions.Default,
+    maxLines: Int = 1, label: String = placeholder, enabled: Boolean = true, actions: KeyboardActions = KeyboardActions.Default,
+    type: (String) -> Unit,
+) {
     var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     OutlinedTextField(
         if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length)),
@@ -80,11 +84,14 @@ fun WordsBox(text: String, placeholder: String, modifier: Modifier, keyboard: Ke
             typed = it
             if (it.text != text) type(it.text)
         },
-        modifier.semantics { contentDescription = placeholder },
+        modifier.semantics { contentDescription = label },
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = { Text(placeholder, Modifier.clearAndSetSemantics {}) },
-        singleLine = true,
+        singleLine = maxLines == 1,
+        maxLines = maxLines,
         keyboardOptions = keyboard,
+        keyboardActions = actions,
+        enabled = enabled,
         shape = RoundedCornerShape(14.dp),
     )
 }

@@ -7,7 +7,7 @@ final class CloudOtherRecordTests: XCTestCase, CloudFixtures {
     private var folder: URL!
     private var tokens: TokenStore!
     private var dropbox: CloudSyncTests.FakeDropbox!
-    private let sentence = "This account already has a different record. Nothing was changed. To use that record, delete this app and install it again."
+    private let sentence = "This account already has a different record. Nothing was changed. To use that record, export this one first if you want to keep it, then delete this app and install it again."
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "Cloud Other Record \(UUID().uuidString)")

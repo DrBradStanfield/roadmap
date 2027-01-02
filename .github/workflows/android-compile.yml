@@ -4,7 +4,12 @@ on:
   pull_request:
     paths:
       - 'android/**'
-      - 'packages/health-core/src/__fixtures__/shared-constants.json'
+      - 'packages/health-core/src/__fixtures__/**'
+      - 'packages/health-core/src/adapter.ts'
+      - 'packages/health-core/src/drive-rest-files.ts'
+      - 'ios/engine/fixtures.mjs'
+      - 'ios/engine/screen-golden.test-helpers.ts'
+      - 'ios/engine/signing-keys.json'
       - '.github/workflows/android-compile.yml'
   workflow_dispatch:
 
@@ -30,4 +35,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node ios/scripts/build-engine.mjs
-      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./android/gradlew -p android assembleDebug compileDebugAndroidTestKotlin compileDebugUnitTestKotlin
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./android/gradlew -p android assembleDebug compileDebugAndroidTestKotlin testDebugUnitTest

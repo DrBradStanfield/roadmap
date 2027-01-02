@@ -13,7 +13,7 @@ import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { doseTransition, type DoseDraft, type DoseDraftEvent } from '../lib/supplement-dose-draft';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
-import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supplement-list';
+import { shownSupplements, tickSave, type SupplementMenu } from '@roadmap/health-core/supplement-list';
 import { trackProductEvent } from '../lib/server-api';
 import { eventProduct } from '@roadmap/health-core/us-products';
 import { SuggestedSupplements, SupplementTick, type SuggestedRowActions } from './SuggestedSupplements';
@@ -206,11 +206,12 @@ useEffect(() => {
 
   const actions: SuggestedRowActions = {
     tick: row => {
-      const before = view?.stopped.find(s => s.key === row.key);
-      const preset = row.dose ? SUPPLEMENT_OPTIONS.find(o => o.key === row.key) : undefined;
-      sendDose(row.key, { type: 'cleared' });
-      if (before) onSupplementChange(row.key, before.name, before.dose, before.unit);
-      else onSupplementChange(row.key, row.name, preset?.defaultDose ?? null, preset?.defaultUnit ?? null);
+      // From the rows as shown now. The saved screen can be behind an untick.
+      const stopped = supplements.map(s => ({ key: s.supplementKey, name: s.supplementName, dose: s.doseValue, unit: s.doseUnit }));
+      const choices = SUPPLEMENT_OPTIONS.map(o => ({ key: o.key, name: o.name, dose: o.defaultDose ?? null, unit: o.defaultUnit ?? null }));
+      const { key, name, dose, unit } = tickSave(row, { stopped, choices });
+      sendDose(key, { type: 'cleared' });
+      onSupplementChange(key, name, dose, unit);
       // Never send a tick event for the drink. Its visibility depends on the health record.
       if (!row.product || eventProduct(row.product.product)) trackProductEvent('supplement_ticked');
     },
@@ -264,6 +265,7 @@ useEffect(() => {
           <input
             ref={supplementSearchRef}
             type="text"
+            aria-label={layout.add}
             placeholder={layout.add + '...'}
             value={supplementSearch}
             onFocus={() => send({ type: 'focused' })}

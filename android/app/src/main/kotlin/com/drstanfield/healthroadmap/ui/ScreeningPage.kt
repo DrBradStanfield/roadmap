@@ -51,10 +51,9 @@ class ScreeningControls(val state: Screenings, val words: QuestionWords, val sen
     val test: Screenings.Testing? get() = (state as? Screenings.Removing)?.run { Screenings.Testing(test, entry) } ?: state as? Screenings.Testing
 }
 
-/** The iPhone's screening sheet, as a page. `sheet` says where each question stands. */
+/** What the screening's sheet opens with. `sheet` says where each question stands. */
 @Composable
 fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, tints: RowTints, controls: ScreeningControls, open: (Page) -> Unit) {
-    val words = controls.words.screeningWords
     val dates = LocalDates.current
     val line = page.content.line
     val group = page.content.group
@@ -72,18 +71,18 @@ fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, ti
         page.content.suggestions.forEach { SuggestionCard(it) }
         sheet.latest?.let { latest ->
             Card {
-                CardLabel(words.latest)
+                CardLabel(phoneWord("screening.latest"))
                 latest.line?.let { Text(it, Modifier.padding(16.dp, 13.dp), style = MaterialTheme.typography.bodyLarge) }
                 for (field in sheet.shown.mapNotNull { key -> group.fields.find { it.key == key } }) field.answer(dates)?.let { Beside(field.label, it) }
                 asked(sheet.followup)
-                TextButton({ test(latest) }, Modifier.padding(horizontal = 4.dp), ready, contentPadding = PaddingValues(12.dp)) { Text(words.edit, style = MaterialTheme.typography.bodyLarge) }
+                TextButton({ test(latest) }, Modifier.padding(horizontal = 4.dp), ready, contentPadding = PaddingValues(12.dp)) { Text(phoneWord("common.edit"), style = MaterialTheme.typography.bodyLarge) }
             }
         }
-        if (sheet.adds) MainButton(words.addTest, ready) { test(null) }
+        if (sheet.adds) MainButton(phoneWord("screening.addTest"), ready) { test(null) }
         if (sheet.past.isNotEmpty()) {
             Card {
-                CardLabel(words.past)
-                for (past in sheet.past) OpensPage(past.line.orEmpty(), ready = ready) { test(past) }
+                CardLabel(phoneWord("screening.past"))
+                for (past in sheet.past) OpensPage(past.line.orEmpty(), ready = ready, hint = pageWords().editTestHint) { test(past) }
             }
         }
         if (group.notes.isNotEmpty() || sheet.asked.isNotEmpty()) {
@@ -93,7 +92,7 @@ fun ScreeningPage(page: Page.Screening, sheet: ScreeningPage, health: Health, ti
             }
         }
         sheet.guide?.let { guide ->
-            Card { OpensPage(guide.words) { open(Page.Guide(guide, health.screen.plan.screeningViews.orEmpty().find { it.screening == line.id })) } }
+            Card { OpensPage(guide.words, hint = pageWords().guideHint) { open(Page.Guide(guide, health.screen.plan.screeningViews.orEmpty().find { it.screening == line.id })) } }
         }
     }
 }
@@ -118,7 +117,7 @@ private fun QuestionRow(field: FormField, page: Page.Screening, sheet: Screening
     val sends = { event: (Seen) -> ScreeningsEvent -> page.seen?.let { controls.send(event(it)) } }
     val opens = @Composable { offered: List<String>, hint: String? ->
         val tap = Modifier.clickable(ready, role = Role.Button) { sends { ScreeningsEvent.FieldOpened(OpenField(page.content.line.id, field, offered, sheet.seen, it)) } }
-        Beside(field.label, answer ?: controls.words.screeningWords.add, tap, under = hint, opens = R.drawable.chevron_down)
+        Beside(field.label, answer ?: phoneWord("common.add"), tap, under = hint, opens = R.drawable.chevron_down)
     }
     when (field) {
         // An open menu goes with the test it asks about. An answer that is recorded but no longer offered shows, and cannot be picked.

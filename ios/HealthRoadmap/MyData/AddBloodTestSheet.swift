@@ -11,6 +11,7 @@ struct SearchAnswer<Query: Equatable, Rows> {
 }
 
 struct AddBloodTestSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     enum Pick {
         case row(MyData.Row)
         /// Put the stored unit first for a catalogue test. An empty list means a typed unit.
@@ -42,7 +43,7 @@ struct AddBloodTestSheet: View {
                 if items.isEmpty, !answer.query.isEmpty {
                     if answer.rows != nil {
                         Button { if answer.fits(typed) { choose(.named(typed, units: [])) } } label: {
-                            Label("Add \u{201C}\(answer.query)\u{201D} as a new test", systemImage: "plus.circle.fill")
+                            Label(phoneWords.bloodTest.addName.filled(["name": answer.query]), systemImage: "plus.circle.fill")
                         }
                     } else {
                         Text("\u{201C}\(answer.query)\u{201D} is not on the list. A test the app does not know cannot be added on iPhone yet.")
@@ -50,11 +51,11 @@ struct AddBloodTestSheet: View {
                     }
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Type a blood test name")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: phoneWords.bloodTest.search)
             .task(id: typed) { await find() }
-            .navigationTitle("Add blood test")
+            .navigationTitle(phoneWords.bloodTest.addTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() } } }
         }
     }
 

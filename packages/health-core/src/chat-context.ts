@@ -135,7 +135,7 @@ function recordOf(payload: unknown, now = new Date()) {
 
 type RecordParts = ReturnType<typeof recordOf>;
 
-type DerivedValues = Pick<HealthResults, 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol'> & { eGFR?: number | string };
+type DerivedValues = { [K in 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol']?: HealthResults[K] | undefined } & { eGFR?: number | string | undefined };
 
 // The plan judges the exact value. Where the row's rounding would put it on the other side of a line, give the saved
 // value itself, never a shorter one: a save that gets it back must know it as the value it holds (restatesHeld).
@@ -159,7 +159,7 @@ function judgedText(key: string, metric: MetricType, row: { value: number; compa
 }
 
 function contextJson(r: RecordParts, age: number | undefined, derivedValues: DerivedValues | undefined, plan: {
-  missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string }>;
+  missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string | undefined }>;
 } = {}): string {
   const { inputs, unitSystem, knownMinor, excludedFields, measurementHistory, hasHistory } = r;
   // The payload is SI. Print each number in the unit of the person's own results row, and name it.
@@ -174,6 +174,7 @@ function contextJson(r: RecordParts, age: number | undefined, derivedValues: Der
   const latestValues: Record<string, string> = {};
   const setLatest = (field: string, row: { value: number; comparator?: Comparator }) => {
     const metric = FIELD_TO_METRIC[field];
+    if (metric === undefined) throw new Error('Latest field needs a metric');
     const key = field === 'weightKg' || field === 'waistCm' ? metric : field; // no key names a unit
     latestValues[key] ??= shown(key, metric, row);
   };
@@ -354,10 +355,12 @@ function historyOf(raw: unknown): { history: MeasurementHistoryMap; creatinineDr
   for (const [metric, series] of Object.entries(raw as Record<string, unknown>)) {
     if (!own(METRIC_TO_FIELD, metric) || !Array.isArray(series)) continue;
     const field = METRIC_TO_FIELD[metric];
+    const schema = field && shape[field];
+    if (!schema) throw new Error('History metric needs a field schema');
     const clean: DatedMeasurement[] = [];
     for (const entry of series) {
       const { date, value, comparator, raisedBefore } = fields(entry);
-      const valid = typeof date === 'string' && ISO_DATE.test(date) && typeof value === 'number' && shape[field].safeParse(value).success;
+      const valid = typeof date === 'string' && ISO_DATE.test(date) && typeof value === 'number' && schema.safeParse(value).success;
       // Draft points never enter saved history or count toward its caps. Only exact draft creatinine lends its day.
       if (isDraftPoint(entry)) {
         if (valid && metric === 'creatinine' && comparator === undefined) creatinineDraft = { date, value };

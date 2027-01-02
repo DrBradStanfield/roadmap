@@ -83,6 +83,17 @@ describe('the failure on the file: its words travel with it, and only with its o
     expect(failedOf(after, 'y')).toEqual({ s: 'failed', reason: 'dailyLimit', attempt: 1 });
   });
 
+  it('US-83 gives Android one failure sentence with or without proof details', () => {
+    const now = '2026-11-20T00:00:00Z';
+    const record = createEmptyFile({ deviceId: 't', now });
+    for (const detail of [undefined, { stage: 'assert', code: '3' }]) {
+      const { state } = transition(open('phone'), { type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', ...(detail ? { detail } : {}) });
+      const view = uploadView(state, record, now, uploadReview(state, record, now), false, undefined, undefined, 'android');
+      expect(view.files.rows[0]?.status).toBe(PHONE_FAIL_TEXT.attestFailed.split('iPhone').join('phone'));
+      expect(JSON.stringify(view)).not.toMatch(/App Attest|iPhone/);
+    }
+  });
+
   it('Try again drops the words with the failure, from the state and the view', () => {
     const failed = transition(open('phone'), { type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', detail: { stage: 'assert', code: '3' } }).state;
     const again = transition(failed, { type: 'retry', id: 'x' }).state;
@@ -97,7 +108,7 @@ describe('the failure on the file: its words travel with it, and only with its o
   });
 
   it('the schema bounds the App Attest step and code, and the words', () => {
-    const event = (detail: unknown) => ({ type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', detail });
+    const event = (detail: unknown) => ({ type: 'sendFailed', run: 1, id: 'x', failure: 'attest_failed', ...(detail ? { detail } : {}) });
     expect(UPLOAD_EVENT.safeParse(event({ stage: 'assert', code: '3' })).success).toBe(true);
     expect(UPLOAD_EVENT.safeParse(event({ stage: 'assert', code: 'com.apple.devicecheck.error 3' })).success).toBe(false);
     expect(UPLOAD_EVENT.safeParse(event({ stage: 'a'.repeat(25), code: '3' })).success).toBe(false);
@@ -137,7 +148,7 @@ describe('failLine: each failed file\'s words', () => {
     expect(failLine({ reason: 'network' }, 'web')).toBe(FAIL_TEXT.network);
   });
   it('the iPhone\'s lines where they differ; the web\'s unchanged', () => {
-    expect(failLine({ reason: 'cannotAttest' }, 'phone')).toBe('Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.');
+    expect(failLine({ reason: 'cannotAttest' }, 'phone')).toBe('Chat and lab upload need a device that can prove the app is genuine. This device cannot.');
     expect(failLine({ reason: 'declined' }, 'phone')).toBe('The AI could not read this file.');
     expect(failLine({ reason: 'tooLong' }, 'phone')).toBe(PHONE_FAIL_TEXT.declined);
     expect(failLine({ reason: 'appRefused' }, 'phone')).toBe('The server could not answer just now. Please try again later.');

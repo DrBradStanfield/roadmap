@@ -178,7 +178,9 @@ export const fileResultsInput = z.object({
 }).strict();
 
 export type FileResultsRequest = z.infer<typeof fileResultsInput>;
-export type FileResultsSource = FileResultsRequest & Required<Pick<FileResultsRequest, 'sourceFileName' | 'classification'>>;
+export type FileResultsSource = FileResultsRequest & {
+  [K in 'sourceFileName' | 'classification']: Exclude<FileResultsRequest[K], undefined>;
+};
 
 // Save only an `ok` result with a `file`.
 // A refusal is an MCP error result and carries no structured data.

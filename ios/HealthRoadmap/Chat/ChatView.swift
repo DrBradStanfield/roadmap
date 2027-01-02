@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Use the eraser's ChatHistoryStore for saved conversations.
 struct ChatView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let engine: HealthEngine
     let store: RecordStore
     let history: ChatHistoryStore
@@ -20,6 +21,7 @@ struct ChatView: View {
     @FocusState private var asking: Bool
     @State private var edits: ChatEdits
     @Environment(\.analytics) private var analytics
+    @Environment(OpenWork.self) private var openWork: OpenWork?
 
     init(engine: HealthEngine, store: RecordStore, history: ChatHistoryStore) {
         self.engine = engine
@@ -37,7 +39,7 @@ struct ChatView: View {
                     AIConsentView(consent: .chat) { consented = true }
                 }
             }
-            .navigationTitle("Chat")
+            .navigationTitle(phoneWords.chat.chat)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if consented { toolbar } }
             .sheet(isPresented: $showingHistory, closeAsksOffer: false) {
@@ -54,7 +56,10 @@ struct ChatView: View {
         }
         // An erase here or by sync drops an unanswered banner and Undo.
         .onChange(of: store.mark) { edits.follow(store.mark) }
-        .onAppear { edits.send = { [analytics] in analytics?.event($0) } }
+        .onAppear {
+            edits.send = { [analytics] in analytics?.event($0) }
+            openWork?.chatDone = { draft.isEmpty && !chat.busy && transcript.allInHistory && edits.nothingShown }
+        }
     }
 
 
@@ -99,8 +104,8 @@ struct ChatView: View {
                     // A conversation that could not be read must never look empty.
                     Text("Couldn't open this conversation.").foregroundStyle(.red).font(.footnote)
                     HStack {
-                        Button("Try again", systemImage: "arrow.clockwise") { open(id) }
-                        Button("New chat", systemImage: "square.and.pencil") { startNew() }
+                        Button(phoneWords.common.retry, systemImage: "arrow.clockwise") { open(id) }
+                        Button(phoneWords.chat.newChat, systemImage: "square.and.pencil") { startNew() }
                     }
                     .font(.footnote)
                     .buttonStyle(.bordered)
@@ -114,14 +119,14 @@ struct ChatView: View {
                 }
                 ForEach(transcript.shown) { ChatBubble(line: $0) }
                 ChatEditBanners(edits: edits)
-                if let pending = transcript.pending { ChatPendingLine(words: pending.words) }
+                if let pending = transcript.pending { ChatPendingLine(words: pending.line(phoneWords)) }
                 if let error = transcript.error {
                     Text(error).foregroundStyle(.red).font(.footnote)
                     #if DEBUG
                         .accessibilityIdentifier("chat.error")
                     #endif
                     if let question = transcript.retryQuestion {
-                        Button("Try again", systemImage: "arrow.clockwise") { ask(question) }
+                        Button(phoneWords.common.retry, systemImage: "arrow.clockwise") { ask(question) }
                             .font(.footnote)
                             .buttonStyle(.bordered)
                     }
@@ -138,7 +143,7 @@ struct ChatView: View {
                     Button(action: stop) {
                         Image(systemName: "stop.circle.fill").font(.title).frame(minWidth: 44, minHeight: 44)
                     }
-                    .accessibilityLabel("Stop")
+                    .accessibilityLabel(phoneWords.chat.stop)
                 } else {
                     Button {
                         let question = draft
@@ -149,7 +154,7 @@ struct ChatView: View {
                         Image(systemName: "arrow.up.circle.fill").font(.title).frame(minWidth: 44, minHeight: 44)
                     }
                     .disabled(!canAsk || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Send")
+                    .accessibilityLabel(phoneWords.chat.send)
                 }
             }
             if draftCut {
@@ -172,12 +177,12 @@ struct ChatView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button("History") { Task { await history.refresh() }; showingHistory = true }
+            Button(phoneWords.chat.history) { Task { await history.refresh() }; showingHistory = true }
                 .disabled(chat.busy) // a turn in flight keeps its own conversation
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button("New chat", systemImage: "square.and.pencil") { startNew() }
+                Button(phoneWords.chat.newChat, systemImage: "square.and.pencil") { startNew() }
                 Button("Stop sharing", systemImage: "hand.raised", role: .destructive) {
                     AIConsent.chat.withdraw()
                     consented = false
@@ -287,12 +292,13 @@ struct ChatView: View {
 }
 
 struct QuestionField: View {
+    @Environment(\.phoneWords) private var phoneWords
     @Binding var draft: String
     var asking: FocusState<Bool>.Binding
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        TextField("Ask a question", text: $draft, axis: .vertical)
+        TextField(phoneWords.chat.ask, text: $draft, axis: .vertical)
             .analyticsMasked()
             .lineLimit(textSize.isAccessibilitySize ? 2...2 : 1...5)
             .padding(.horizontal, 14)

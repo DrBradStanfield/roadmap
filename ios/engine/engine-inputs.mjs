@@ -10,6 +10,7 @@ const HEALTH_CORE = 'packages/health-core/src/';
 
 /** What the iPhone's other doors add, by why. */
 export const IPHONE_INPUTS = {
+  words: ['entry-words.ts', 'phone-words.ts'],
   /** The full guides use the screening notes and sources already in the record plan. */
   library: [
     'library/care.ts', 'library/catalogue.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
@@ -36,12 +37,12 @@ export const IPHONE_INPUTS = {
   appleHealth: ['apple-health-erase.ts', 'apple-health-file.ts'],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
   cloud: [
-    'adapter.ts', 'cloud-leave.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
+    'adapter.ts', 'cloud-connection.ts', 'cloud-leave.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
     'dropbox-request.ts', 'dropbox-rest.ts', 'erase-held.ts', 'erase-identity.ts', 'erase-outcome.ts', 'erase.ts', 'live-refresh.ts',
     'migrate.ts', 'record-host.ts', 'record-session-content.ts', 'record-session-erase.ts',
     'record-session-mirror.ts', 'record-session.ts', 'record-transfer.ts', 'refresh-pause.ts',
     'roadmap-doc.ts', 'save-state.ts', 'sync-manager.ts', 'transfer-deadline.ts',
-    'write-refusal.ts',
+    'sync-words.ts', 'write-refusal.ts',
   ],
   /** The Dropbox Inbox (US-82), read by ios/engine/inbox.ts. */
   inbox: [
@@ -49,7 +50,7 @@ export const IPHONE_INPUTS = {
   ],
   /** Uploads with full document extraction, and the document shelf; product-events.ts and its vocabularies type the upload's usage counts. */
   uploads: [
-    'conflict-text.ts', 'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',
+    'conflict-text.ts', 'distinct-lab-rows.ts', 'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',
     'file-kinds.ts', 'import-review.ts', 'lab-extraction-contract.ts', 'lab-extraction-files.ts',
     'lab-extraction-parse.ts', 'lab-extraction.ts', 'mcp-oauth-events.ts', 'mcp-vocab.ts',
     'models.ts', 'product-events.ts', 'review-slots.ts', 'upload-answer.ts',

@@ -26,9 +26,10 @@
     },
     "cloudOpen": {
       "optionalArgs": [
-        "sameRecordOnly"
+        "sameRecordOnly",
+        "joinRule"
       ],
-      "optionalReturns": "sameRecordOnly (US-25 AC87), read only with firstConnect: true makes a lift that fails stop the open, and refuses with reason different-record, its message for the person, when the phone and the account hold records that share no row; an app before it sends none and the records merge, and an engine before it ignores it. eraseEpoch (lead H200, US-25 AC16j): the record's own meta.eraseEpoch (0 when unset), beside record, erase and session in the view. The same view is the 'changed' news's payload and cloudErase's view, so both carry it too. The app holds a new session's first record undrawn when its eraseEpoch differs from the one the record shown was drawn at, even when it cannot draw it, so the pre-erase copy is never shown over another device's erase. An engine before it sends none, and the app holds only on its other evidence, as before; an app before it ignores the key."
+      "optionalReturns": "joinRule (US-83 AC6) overrides sameRecordOnly on first connect. merge joins freely. same-record requires a shared row and never-erased requires neither record to have been erased, unless either is blank. Older engines ignore joinRule. sameRecordOnly (US-25 AC87), read only with firstConnect: true makes a lift that fails stop the open, and refuses with reason different-record, its message for the person, when the phone and the account hold records that share no row; an app before it sends none and the records merge, and an engine before it ignores it. eraseEpoch (lead H200, US-25 AC16j): the record's own meta.eraseEpoch (0 when unset), beside record, erase and session in the view. The same view is the 'changed' news's payload and cloudErase's view, so both carry it too. The app holds a new session's first record undrawn when its eraseEpoch differs from the one the record shown was drawn at, even when it cannot draw it, so the pre-erase copy is never shown over another device's erase. An engine before it sends none, and the app holds only on its other evidence, as before; an app before it ignores the key."
     },
     "chatRecordExchangeJson": {
       "optionalReturns": "saved (US-15 AC108): a boolean beside value in the settled answer, true when the file in value holds the reply (health-core ChatSession.recordExchange said it saved), false when the session took no reply (for example one to a deleted conversation), and value is then the file unchanged. The app shows the reply's not-saved line on false and writes nothing. An engine before it sends none, and the app reads its absence as saved, as before; an app before it ignores the key and writes value back as before."
@@ -79,6 +80,15 @@
         "diastolic"
       ],
       "returns": "US-02 AC6, AC12: one bare word, never JSON (health-core bpSysAdvance): \"advance\" (move the focus to the diastolic at once), \"defer\" (move it after the pause, if the systolic still has it) or \"stay\", for the systolic and diastolic as typed; \"stay\" whenever the diastolic holds text. An engine before it has no such door: the app reads that as no move (optionalCall answers nil), as before, never a crash."
+    },
+    "phoneHoldsJson": {
+      "args": [
+        "phoneJson",
+        "shownJson",
+        "nowIso",
+        "deviceId"
+      ],
+      "returns": "US-25 AC92: true (health-core copyHolds) when merging the record shown (shownJson) into the phone's file (phoneJson) would change nothing, else false. The app asks it before it closes this engine for a newer one, and stays on this engine for any other answer. A text that does not read is refused, as readRecord refuses it. An engine before it has no such door: the app reads that as false (optionalCall answers nil), never a crash."
     },
     "documentOriginal": {
       "args": [
@@ -294,6 +304,22 @@
       ],
       "returns": "US-82 AC13: one Inbox step, by health-core InboxController, answered when it ends. request is JSON {kind}: auto (the check on opening and returning; nothing while the Inbox is off or a review is open), open (also switch back on), enable (Agree), show or acknowledge (a line's command), off, or reviewed {state, answer: closed | declined}, how a review ended, state its last upload state; a saved one counts as saved whatever the answer. Answers {view, busy, review}. view is null when no Dropbox record is open, else what to draw, every word included: settings {label, checked (boolean)}, message, ask (show the permission dialog), consent, picker (text or null), line {text, label, command}. review, once, is a review to show: state for the upload doors, decline the word on its second button. A step other than reviewed, enable or off is dropped while another runs. A request it cannot read fails (engine-error). An engine before it has no such door."
     },
+    "cloudStepJson": {
+      "args": [
+        "ask"
+      ],
+      "returns": "US-83 AC6: one step of health-core cloud-connection or cloud-leave, for an app that keeps no copy of the rules. The ask is CLOUD_STEP_ASK (contract-cloud-step.ts): connection and leave take the last answer's state (none for the first) and an event, status and press read a state, heldBack and afterClose decide a Disconnect. The app keeps the state as text, runs the effects in order and never reads the state."
+    },
+    "phoneWordsJson": {
+      "args": [],
+      "returns": "US-25: ordinary phone labels without a record. Keep packaged wording for a missing door, group or label, blank text or changed placeholders."
+    },
+    "placeName": {
+      "args": [
+        "name"
+      ],
+      "returns": "US-83 AC6: ''. Called once after loading: what the engine's own sentences call the device, 'iPhone' (what they say without this call) or 'phone'."
+    },
     "phoneEdit": {
       "args": [
         "recordJson",
@@ -333,6 +359,12 @@
         "name": "existingId",
         "type": "string",
         "optional": true
+      },
+      {
+        "case": "cloud",
+        "name": "switchMessage",
+        "type": "string",
+        "optional": true
       }
     ],
     "HealthRecordCounts": [
@@ -355,5 +387,8 @@
         "optional": true
       }
     ]
+  },
+  "optionalValues": {
+    "updateCheckMinutes": "number, minutes between checks for a newer engine (US-25 AC93); the app holds it between 5 and 360, and uses 5 without it"
   }
 }

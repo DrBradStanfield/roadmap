@@ -45,18 +45,25 @@ export function lookupUnit(metric: MetricType, statedUnit: string): UnitAlias | 
   if (normaliseUnit(def.label.conventional) === wanted) return CONVENTIONAL;
   const aliases = UNIT_ALIASES[metric];
   // Own keys only: "__proto__" or "constructor" must not read as a unit.
-  return aliases && Object.prototype.hasOwnProperty.call(aliases, wanted) ? aliases[wanted] : null;
+  if (!aliases || !Object.prototype.hasOwnProperty.call(aliases, wanted)) return null;
+  const alias = aliases[wanted];
+  if (!alias) throw new Error('Unit alias needs a definition');
+  return alias;
 }
 
 // How people write these units by hand. Imports keep to the tables above.
-const BY_HAND: Record<string, string> = {
+const BY_HAND = {
   kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', '#': 'lbs',
   cms: 'cm', centimeter: 'cm', centimetre: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
 };
 
+function handUnit(unit: string): unit is keyof typeof BY_HAND {
+  return Object.prototype.hasOwnProperty.call(BY_HAND, unit);
+}
+
 export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
   const written = normaliseUnit(b).replace(/\.$/, '');
-  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, Object.prototype.hasOwnProperty.call(BY_HAND, written) ? BY_HAND[written] : written)];
+  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, handUnit(written) ? BY_HAND[written] : written)];
   return !!own && own.system === other?.system && (own.scale ?? 1) === (other.scale ?? 1);
 }
 
@@ -82,3 +89,18 @@ const SI_ASK_UNIT_BELOW: Partial<Record<MetricType, number>> = { hba1c: 20, crea
 // Ask about the unit before accepting the result.
 export const askUnit = (metric: MetricType, r: { valueSI: number; system: UnitSystem }) =>
   r.valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) || (r.system === 'si' && r.valueSI < (SI_ASK_UNIT_BELOW[metric] ?? -Infinity));
+
+// Typed cells ask only about a possible SI number under the mg/dL label.
+// A file can also have a conventional number under an SI label.
+export function unitSwapQuestion(metric: MetricType, value: number, unit: string, source: 'typed' | 'file' = 'typed'): string | null {
+  if (source === 'typed' && unit !== 'mg/dL') return null;
+  const reported = reportedToCanonical(metric, value, unit);
+  if (!reported || !askUnit(metric, reported)) return null;
+  const { valueSI, system } = reported;
+  const { label } = UNIT_DEFS[metric];
+  const other = system === 'si' ? label.conventional : label.si;
+  const reads = valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity)
+    ? `is ${valueSI.toFixed(2)} ${label.si}, below any usual result`
+    : `is below any usual result in ${unit}`;
+  return `${value} ${unit} ${reads}; was the printed unit ${other}?`;
+}

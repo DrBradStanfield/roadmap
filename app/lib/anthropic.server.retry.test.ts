@@ -200,7 +200,7 @@ describe('US-15 AC34: the extraction request on Haiku 5.5', () => {
   afterEach(() => { global.fetch = REAL_FETCH; });
 
   it('the re-send after a malformed answer is the same body: no assistant turn, thinking disabled, no temperature', async () => {
-    const bodies: Array<Record<string, any>> = [];
+    const bodies: Array<{ model: string; thinking?: unknown; messages: Array<{ role: string }> }> = [];
     global.fetch = vi.fn(async (_url: string, init: RequestInit) => {
       bodies.push(JSON.parse(init.body as string));
       return anthropicMessage(bodies.length === 1 ? 'not json at all' : validUnifiedJson);

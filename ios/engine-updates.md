@@ -37,8 +37,12 @@ esbuild and the parity check and never holds a key; the signer runs no repo code
      without asking.
 4. `git add ios/engine-release && git commit -m "Engine release <version>" && git pull --ff-only && git push`
 
-Phones see a release the next time the app comes on screen (at most one check in 6
-hours) and run it from the launch after that. Build options: `--min-version <v>` raises
+Phones see a release within about ten minutes while the app is in front: a check every five minutes, and up to five minutes of
+the server's cache (`max-age=300`). A pull down on My health checks at once. After a pull they run it at the first
+moment no work is running. Otherwise they wait until My health sits at its top, with no card open and no touch for 20 seconds, or
+for the next launch (US-25 AC92, AC93). `updateCheckMinutes` in `ios/engine/value-doors.ts`
+changes the five minutes with a release; the app holds it between 5 and 360. App builds before them check every 6 hours and
+wait for a launch. Build options: `--min-version <v>` raises
 the floor, so no phone runs anything older (use it to kill a bad release);
 `--min-app-build <n>` keeps a release from app builds too old for it. The floor and the
 highest version each phone accepted also live in its Keychain, so a damaged state

@@ -21,7 +21,7 @@ import { SCREENING_KEYS } from './upsert-schemas';
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
 
 /** `letters`: a phone app that draws a letter's box. The web always draws it. */
-export interface ScreeningPerson { age?: number; sex?: 'male' | 'female'; letters?: boolean }
+export interface ScreeningPerson { age?: number | undefined; sex?: 'male' | 'female' | undefined; letters?: boolean }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
 export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string; disabled?: boolean }
@@ -85,26 +85,27 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
   return day !== null && (held === null || day > held);
 };
 
-const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings, file.screeningHistory).find((r) => r.screeningKey === key)?.value ?? '';
+const answerIn = (file: RoadmapFile, key: string | undefined): string => fileScreeningRows(file.screenings, file.screeningHistory).find((r) => r.screeningKey === key)?.value ?? '';
 
 // Use the card's due month even when reminders differ. Check hidden completions too, except those
 // before the test. Without a month use the method alone. Colorectal follows the report's interval.
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => readScreening(file.screenings, key));
-  if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
+  const completed = done === undefined ? undefined : screeningDate(done);
+  if (r.followupInterval || status !== 'completed' || !date || (completed ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
   const at = new Date(now);
   const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, at).find((i) => i.category === r.reminder?.category);
   const s = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), at);
-  const after = followupCardDue(r.id, method, result, status, screeningDate(done), s)
+  const after = followupCardDue(r.id, method, result, status, completed, s)
     ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
   // The follow-up's own report is not the next screening, even when that is already due.
-  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7) && date.slice(0, 7) > (screeningDate(done) ?? '').slice(0, 7);
+  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7) && date.slice(0, 7) > (completed ?? '').slice(0, 7);
 }
 
 // While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing.
 function onlyAbnormal(file: RoadmapFile, r: ScreeningRule): boolean {
   const [result, status, done] = chainKeys(r).map((key) => readScreening(file.screenings, key));
-  return !!r.newAbnormalRestarts && !r.followupInterval && opensFollowup(r, result) && status === 'completed' && !screeningDate(done);
+  return !!r.newAbnormalRestarts && !r.followupInterval && opensFollowup(r, result) && status === 'completed' && (done === undefined || !screeningDate(done));
 }
 
 // An undated abnormal test needs only a date so the follow-up card can appear. After an opt-out, a later
@@ -179,7 +180,7 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
 }
 
 // The screening form's own questions for this person. One that asks the method then asks the date and the result.
-const formAsks = (file: RoadmapFile, key: string, { age, sex }: ScreeningPerson, now: string): boolean =>
+const formAsks = (file: RoadmapFile, key: string | undefined, { age, sex }: ScreeningPerson, now: string): boolean =>
   screeningForm(age, sex, screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), new Date(now))).some((s) => s.groups.some((g) => g.fields.some((f) => 'key' in f && f.key === key)));
 
 export const screeningTickedByDefault = (person: ScreeningPerson): boolean => person.age !== undefined;
@@ -209,7 +210,7 @@ export function screeningBox(
       return { type, key: rule.dateKey!, date: fixed, scan: metadata?.scanType, ticked: false, disabled: true, result: null, hint: SCREENING_BOX_TEXT.laterDocument };
     }
     if (date === null || !opensFollowup(rule, answerIn(record, rule.result.key)) || !movesForward(record, rule.dateKey!, date, now)) return null;
-    const [, status, done] = chainKeys(rule), month = (key: string) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
+    const [, status, done] = chainKeys(rule), month = (key: string | undefined) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
     // "Normal" typed in the form ends the follow-up, so name that step only for the next due test, after a follow-up of the stored finding.
     const normalStep = inForm && month(rule.dateKey!) <= month(done) && takesLetter(record, { ...rule, newAbnormalRestarts: true }, metadata?.scanType, date, now);
     return { line: SCREENING_BOX_TEXT.notTaken(formAsks(record, status, person, now), normalStep) };

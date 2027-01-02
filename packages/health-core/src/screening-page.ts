@@ -16,26 +16,26 @@ export const SCREENING_GUIDES = {
 };
 
 /** `id` is absent on a test that no history row holds. */
-export interface SheetTest { id?: string; method: string; date: string; result?: string; line?: string }
+export interface SheetTest { id?: string | undefined; method: string; date: string; result?: string | undefined; line?: string }
 
 /**
  * A screening's page: its questions by where they stand. Only a correction changes the latest test, so its own answers (`shown`)
  * are read, never asked. `line` stands for them once the form asks no month. The iPhone's ScreeningRecord.swift decides the same.
  */
 export interface ScreeningPage {
-  latest?: SheetTest;
+  latest?: SheetTest | undefined;
   shown: string[];
   followup: string[];
   asked: string[];
   past: SheetTest[];
-  methodQuestion?: string;
+  methodQuestion?: string | undefined;
   /** The form asks for this test, so one can be added. */
   adds: boolean;
   /** Also there for a test the form no longer asks about, with no methods, so that test can be corrected or removed. */
-  tests?: NonNullable<ReturnType<typeof testChoices>>;
+  tests?: NonNullable<ReturnType<typeof testChoices>> | undefined;
   /** The test on screen, sent back with each answer. */
-  seen?: { method: string; date: string; result: string };
-  guide?: NonNullable<ReturnType<typeof aboutPage>>;
+  seen?: { method: string; date: string; result: string } | undefined;
+  guide?: NonNullable<ReturnType<typeof aboutPage>> | undefined;
 }
 
 const keyOf = (field: FormField): string => (field.kind === 'measurement' ? field.metric : field.key);

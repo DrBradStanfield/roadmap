@@ -4,6 +4,8 @@ struct SuggestedSupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
     let list: SupplementList
+    let others: [SupplementsView.Row]
+    let stopped: [SupplementsView.Row]
     let add: String
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     let show: (MyDataView.Up) -> Void
@@ -12,18 +14,17 @@ struct SuggestedSupplementsSection: View {
     @State private var renameRefused: String?
 
     var body: some View {
-        let others = supplements.active.filter { list.others.contains($0.key) }
         Section {
             listRows
-            BandCard(others, below: 1 + supplements.stopped.count) { row in
+            BandCard(others, below: 1 + stopped.count) { row in
                 HStack(spacing: 0) {
                     SupplementTick(title: row.name, ticked: true, busy: state.busy) { save { _ in Self.stop(row) } }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
                         .buttonStyle(.plain)
                 }
             }
-            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
-            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { row in
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + stopped.count))
+            StoppedSupplements(rows: stopped, above: others.count + 1, busy: state.busy) { row in
                 save { _ in .supplement(key: row.key, name: row.name, dose: row.dose, unit: row.unit, stopped: false) }
             }
             lines
@@ -92,11 +93,16 @@ struct SuggestedSupplementsSection: View {
         return search.options.first { $0.kind == "custom" }?.name
     }
 
-    /// A stopped row comes back as it was. An untick must keep it in history.
+    /// A stopped entry comes back as it was. An untick must keep it in history. A tick on a row the record
+    /// now holds ticked saves nothing.
     nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit? {
         guard ticked else { return active(row, supplements).map(stop) }
-        if let before = supplements.stopped.first(where: { $0.key == row.key }) {
-            return .supplement(key: row.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
+        let list = supplements.list?.value
+        let now = (list?.rows ?? []).first { $0.key == row.key } ?? list?.group?.rows.first { $0.key == row.key }
+        if now?.ticked == true { return nil }
+        let row = now ?? row
+        if let before = supplements.stopped.first(where: { $0.key == row.stoppedKey ?? row.key }) {
+            return .supplement(key: before.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
         }
         let preset = row.dose ? supplements.choices.first { $0.key == row.key } : nil
         return .supplement(key: row.key, name: row.name, dose: preset?.dose, unit: preset?.unit, stopped: false)

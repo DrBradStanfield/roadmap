@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FakeQuery } from '../lib/supabase-query.test-helpers';
 import type { ClaimsState } from '../lib/single-use-claims.test-helpers';
 
 // US-15 AC63: one answer per identical message while a turn runs. The bubble
@@ -8,7 +9,7 @@ import type { ClaimsState } from '../lib/single-use-claims.test-helpers';
 
 const claims = vi.hoisted(() => ({ state: null as null | ClaimsState }));
 const mocks = vi.hoisted(() => ({
-  from: vi.fn(),
+  from: vi.fn<(table: string) => FakeQuery>(),
   auth: vi.fn(),
   getChatCompletion: vi.fn(),
 }));
@@ -77,17 +78,17 @@ beforeEach(() => {
   mocks.getChatCompletion.mockReset().mockResolvedValue(completion);
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId, customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
-    const query: any = {};
+    const query: FakeQuery = {};
     let inserted: Record<string, unknown> | null = null;
-    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'retry']) query[method] = () => query;
-    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
+    for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete', 'retry'] as const) query[method] = () => query;
+    let newestFirst = false; query.order = (key: string, o?: { ascending?: boolean }) => { newestFirst ||= key === 'created_at' && o?.ascending === false; return query; };
     query.insert = (row: Record<string, unknown>) => {
       inserted = row;
       inserts.push({ table, row });
       if (table === 'chat_messages' && !(failUserInsert && row.role === 'user')) messages.push({ is_fallback: false, failure_mode: null, ...row, created_at: new Date().toISOString() });
       return query;
     };
-    query.then = (resolve: any, reject: any) => {
+    query.then = (resolve, reject) => {
       const error = failUserInsert && inserted?.role === 'user' ? { code: 'XX000', message: 'synthetic' } : null;
       const data = table === 'chat_conversations' ? { id: conv } : table === 'chat_messages' ? (newestFirst ? [...messages].reverse() : messages) : [];
       return Promise.resolve({ data, error }).then(resolve, reject);

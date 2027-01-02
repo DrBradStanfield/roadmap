@@ -1,6 +1,6 @@
 // Keep bridge-contract.json's layout. Its bytes are the bridge id.
 import * as z from '../../packages/health-core/src/zod';
-import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
+import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, OPTIONAL_VALUES, VALUES, type Arg, type Door } from './contract';
 import { readerAnswers } from './contract-reader-answers';
 
 const answers: Partial<Record<string, z.ZodMiniType>> = readerAnswers;
@@ -51,7 +51,7 @@ export const hashedTypes = (named: Map<string, Named>) => [...named].map(([name,
 function optionalFields(): Record<string, Array<WireField & { case?: string }>> {
   const fieldsOf = (shape: Named) => (shape.type === 'object' ? shape.fields
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((field) => ({ case: c.tag, ...field }))) : []);
-  return Object.fromEntries([...answerTypes()].map(([name, shape]) => [name, fieldsOf(shape).filter((field) => field.optional)])
+  return Object.fromEntries([...answerTypes()].map(([name, shape]) => [name, fieldsOf(shape).filter((field) => field.optional)] satisfies [string, WireField[]])
     .filter(([, fields]) => fields.length));
 }
 
@@ -88,7 +88,7 @@ export function bridgeOptionalJson(): string {
     }]);
   const optionalDoors = doors.filter(([, door]) => door.optionalDoor)
     .map(([name, door]) => [name, { args: names(door.args), ...(door.optionalArgs && { optionalArgs: names(door.optionalArgs) }), returns: door.returns }]);
-  const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields() };
+  const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields(), optionalValues: OPTIONAL_VALUES };
   return JSON.stringify(file, null, 2) + '\n';
 }
 
@@ -163,8 +163,9 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
           type: 'union', discriminator: def.discriminator as string,
           cases: (def.options as z.ZodMiniType[]).map((option) => {
             const [tagField, ...rest] = fields(option, named);
-            if (tagField?.name !== def.discriminator) throw new Error(`${meta.id}: each case starts with its ${String(def.discriminator)}`);
-            return { tag: String((defOf((option as z.ZodMiniObject).shape[tagField.name]).values as unknown[])[0]), fields: rest };
+            if (!tagField || tagField.name !== def.discriminator) throw new Error(`${meta.id}: each case starts with its ${String(def.discriminator)}`);
+            if (tagField.const === undefined) throw new Error('Expected a literal case tag');
+            return { tag: String(tagField.const), fields: rest };
           }),
           ...(meta.open && { open: true as const }),
         });

@@ -1,7 +1,7 @@
 /** Nothing in this file may log a URL. */
 import * as Sentry from '@sentry/react-router';
 import { createQuotaCounter, createRateLimiter, DAY_MS } from './rate-limiter';
-import type { IpKey, PlainKey } from './ip-key.server';
+import { clientKey, type IpKey, type PlainKey } from './ip-key.server';
 import { getClientIp } from './local-first-route.server';
 import { claimSingleUse, releaseSingleUse, type ClaimOutcome } from './single-use-claims.server';
 import { MCP_SCOPES, resetMcpWarnings } from './mcp-config.server';
@@ -179,6 +179,7 @@ export function resetMcpMemory(): void {
   resetMcpWarnings();
   allowAuthorize.reset();
   allowRateLimitEvent.reset();
+  allowSignInEvent.reset();
   allowToken.reset();
   allowToolCall.reset();
   allowKnowledgeCall.reset();
@@ -193,6 +194,10 @@ export const allowRateLimitEvent = createRateLimiter<IpKey>(1, 60_000, 10 * 60_0
 const allowToken = createRateLimiter<PlainKey>(300, 60_000, 10 * 60_000, { name: 'mcp token' });
 /** Key on full IP (not /64) with a generous limit: vendor egress ranges share /64s across many users. */
 export const allowTokenFrom = (request: Request): boolean => allowToken(getClientIp(request, 'fly'));
+
+// A sign-in writes two rows after the consent screen. This leaves room for both rows of a full window of screens.
+const allowSignInEvent = createRateLimiter<IpKey>(2 * AUTHORIZE_PER_WINDOW, 60_000, 10 * 60_000, { name: 'mcp sign-in events' });
+export const allowSignInEventFrom = (request: Request): boolean => allowSignInEvent(clientKey(request, 'fly'));
 export const allowToolCall = createRateLimiter<PlainKey>(120, 60_000, 10 * 60_000, { name: 'mcp tool calls per connection' });
 // Tighter limit on public text to slow bulk copying.
 export const allowKnowledgeCall = createRateLimiter<PlainKey>(30, 60_000, 10 * 60_000, { name: 'mcp knowledge calls per connection' });

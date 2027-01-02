@@ -1873,7 +1873,7 @@ describe('US-35 — the folder route, extract then commit (AC1, AC2, AC7, AC8, A
     for (const [zipName, files] of Object.entries(zips)) {
       const zip = new JSZip();
       for (const [path, bytes] of Object.entries(files)) zip.file(path, bytes);
-      cloud.docs.set(zipName, new Blob([await zip.generateAsync({ type: 'uint8array' })]));
+      cloud.docs.set(zipName, new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     }
     extractor = async (pages) => answer(members.find((m) => Buffer.from(m).toString('base64') === pages[0].content)!);
   }
@@ -1974,7 +1974,7 @@ describe('US-07 AC6 — the hosted get_plan is built for adults', () => {
 
     const plan = await callTool(access, 'get_plan', {});
     expect(plan.isError).toBe(false);
-    const data = OUTPUTS.get_plan.parse(plan.structured) as { suggestions: Array<{ id: string }> };
+    const data = OUTPUTS.get_plan.parse(plan.structured);
     expect(data.suggestions.map((s) => s.id)).toEqual(['adults-only']);
     expect(JSON.parse(plan.text).suggestions).toEqual(data.suggestions);
   });
@@ -2562,6 +2562,75 @@ describe('the OAuth funnel counts refusals, not only successes (US-32 AC34)', ()
     const res = await get(`/mcp/callback?code=dropbox-code&state=${encodeURIComponent(nonce)}`, { cookie });
     expect(res.status).toBe(302);
     expect(funnel().at(-1)).toEqual(['mcp_connect_failed', { client: 'claude', provider: 'dropbox', reason: 'exchange-failed' }]);
+  });
+
+  describe('within a limit per address that never changes the answer (US-32 AC34a)', () => {
+    const LIMIT = 40;
+    const from = (address: string, cookie = '') => ({ 'fly-client-ip': address, ...(cookie ? { cookie } : {}) });
+    const press = (state: string, headers: Record<string, string>) => post('/mcp/authorize', {
+      headers: { ...headers, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ state }),
+    });
+    const whole = async (res: Response) => [res.status, res.statusText, [...res.headers], await res.text()];
+
+    // One clock and one set of random bytes, so two equal answers are equal to the last byte.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.spyOn(crypto, 'randomBytes').mockImplementation(((size: number) => Buffer.alloc(size, 7)) as never);
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000000');
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    type Held = { sealed: string; nonce: string; cookie: string };
+    const exits: Array<[string, number, (held: Held, address: string) => Promise<Response>, (() => void)?]> = [
+      ['state-expired', 400, (_, a) => press('not-a-seal', from(a))],
+      ['provider-unavailable', 400, ({ sealed }, a) => press(sealed, from(a)), () => { delete process.env.DROPBOX_APP_KEY; }],
+      ['mcp_consent_posted', 302, ({ sealed }, a) => press(sealed, from(a))],
+      ['no-cookie', 400, (_, a) => get('/mcp/callback?code=c&state=s', from(a))],
+      ['nonce-mismatch', 400, ({ cookie }, a) => get('/mcp/callback?code=c&state=other', from(a, cookie))],
+      ['provider-denied', 302, ({ nonce, cookie }, a) => get(`/mcp/callback?error=access_denied&state=${nonce}`, from(a, cookie))],
+      ['exchange-failed', 302, ({ nonce, cookie }, a) => get(`/mcp/callback?code=c&state=${nonce}`, from(a, cookie)),
+        () => { vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 }))); }],
+      ['mcp_connect', 302, ({ nonce, cookie }, a) => get(`/mcp/callback?code=c&state=${nonce}`, from(a, cookie)),
+        () => { vi.stubGlobal('fetch', vi.fn(async () => Response.json({ refresh_token: 'same', access_token: 'same' }))); }],
+    ];
+    it.each(exits)('%s', async (word, status, send, arrange) => {
+      const sealed = await consentScreen(CLAUDE_CIMD);
+      const held = { sealed, ...(await pressConnect(sealed)) };
+      arrange?.();
+      vi.mocked(recordServerEvent).mockClear();
+      const counted = () => funnel().filter(([name, meta]) => name === word || meta.reason === word).length;
+
+      const answers = [];
+      for (let i = 0; i < LIMIT + 2; i++) answers.push(await whole(await send(held, '203.0.113.7')));
+      expect(counted()).toBe(LIMIT);
+      expect(answers[0][0]).toBe(status);
+      for (const answer of answers) expect(answer).toEqual(answers[0]);
+
+      await send(held, '203.0.113.8');
+      expect(counted()).toBe(LIMIT + 1);
+      vi.advanceTimersByTime(60_000);
+      await send(held, '203.0.113.7');
+      expect(counted()).toBe(LIMIT + 2);
+      expect(funnel()).toHaveLength(LIMIT + 2);
+    });
+
+    it('counts every step of as many sign-ins as the consent screen admits in a minute', async () => {
+      const home = '203.0.113.7';
+      for (let i = 0; i < AUTHORIZE_PER_WINDOW; i++) {
+        const screen = await get(`/mcp/authorize?${authorizeQuery()}`, from(home));
+        const sent = await press(unescapeHtml(/name="state" value="([^"]+)"/.exec(await screen.text())![1]), from(home));
+        const nonce = new URL(sent.headers.get('location')!).searchParams.get('state')!;
+        const query = i % 2 ? 'code=c' : 'error=access_denied';
+        await get(`/mcp/callback?${query}&state=${nonce}`, from(home, sent.headers.get('set-cookie')!.split(';')[0]));
+      }
+      const times = (name: string) => funnel().filter(([row]) => row === name).length;
+      expect(['mcp_authorize_shown', 'mcp_consent_posted', 'mcp_connect_failed', 'mcp_connect'].map(times))
+        .toEqual([AUTHORIZE_PER_WINDOW, AUTHORIZE_PER_WINDOW, AUTHORIZE_PER_WINDOW / 2, AUTHORIZE_PER_WINDOW / 2]);
+    });
   });
 
   /**

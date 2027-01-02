@@ -13,8 +13,8 @@ import { filesCounted, inFlight, RETRYABLE, saveEnabled, uploadFileName, type Fi
 import { readStoolTest } from './stool-test';
 import type { ScreeningPerson } from './upload-screening';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
-import { readFiles, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
-import { failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
+import { readFiles, reviewAt, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
+import { type PhonePlatform, failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { withComparator } from './lab-limits';
 import { candidates } from './upload-candidates';
@@ -93,13 +93,14 @@ export const FILE_REASON_DRAWN: Record<UploadPlatform, Record<'review' | 'done',
 // Never claim a partial read for a file that was never read.
 function softReasons(f: UploadFile, screened = false): string[] {
   if (f.status.s !== 'read') return [];
-  return [f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
+  const partial = f.pages?.pageCut ? UPLOAD_TEXT.tooManyPages : FILE_NOTICE_TEXT.truncated;
+  return [f.pages?.truncated ? partial : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
 }
 
-export function fileReason(f: UploadFile, s: UploadState, screened = false): string | null {
+export function fileReason(f: UploadFile, s: UploadState, screened = false, phone: PhonePlatform = 'ios'): string | null {
   const status = f.status;
   switch (status.s) {
-    case 'refused': case 'failed': case 'stopped': return statusWords(status, s);
+    case 'refused': case 'failed': case 'stopped': return statusWords(status, s, phone);
     case 'read': return softReasons(f, screened).join(' ') || null;
     case 'known': case 'unlisted': case 'listing': case 'waiting': case 'hashing': case 'hashed': case 'converting': case 'ready': case 'sending': return null;
     default: {
@@ -109,12 +110,12 @@ export function fileReason(f: UploadFile, s: UploadState, screened = false): str
   }
 }
 
-function statusWords(status: FileStatus, s: UploadState): string {
+function statusWords(status: FileStatus, s: UploadState, phone: PhonePlatform): string {
   switch (status.s) {
     case 'known': return UPLOAD_TEXT.statusKnown;
     case 'refused': return UPLOAD_TEXT.statusRefused(status.verdict, status.more);
     case 'read': return UPLOAD_TEXT.statusRead;
-    case 'failed': return failLine(status, s.platform, s.reader);
+    case 'failed': return failLine(status, s.platform, s.reader, phone);
     case 'stopped': return UPLOAD_TEXT.stoppedLine;
     default: return READING.includes(status.s) ? UPLOAD_TEXT.statusReading : UPLOAD_TEXT.statusWaiting;
   }
@@ -192,7 +193,7 @@ export function heldSide(row: FileMeasurement | FileLabValue | undefined, record
 const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof readFiles>[number]>, rows: Map<string, FileMeasurement | FileLabValue>, record: RoadmapFile, now: string,
   promised: Set<string> | null, unitOf: ((metric: MetricType) => CellUnit) | undefined) =>
   (v: ClassifiedValue): ValueRow => {
-    const lab = review.labFiles[v.file];
+    const lab = reviewAt(review.labFiles, v.file);
     const read = reads.get(lab.fileId);
     const edit = read?.status.choices.edits[v.ref];
     const facts = printedFacts(read?.status.extraction, v.ref, lab.days[v.ref], lab.day, now, edit);
@@ -215,18 +216,18 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
   };
 
 const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(review)(v)) => ({
-  fileId: review.labFiles[v.file].fileId, ref: v.ref, label: v.label,
+  fileId: reviewAt(review.labFiles, v.file).fileId, ref: v.ref, label: v.label,
   reasons: v.group === 'unsure' ? v.reasons : [],
   // Never tell the user a refused row will replace a saved value.
   conflict: !v.copy && v.group === 'unsure' && v.reasons.includes('conflict') && !refused
     ? (replacingOf(review, v) ? UPLOAD_TEXT.replaces : IMPORT_REVIEW_TEXT.conflictKept) : null,
-  ticked: review.labFiles[v.file].ticked.includes(v.ref),
+  ticked: reviewAt(review.labFiles, v.file).ticked.includes(v.ref),
   replaces: review.held.get(`${v.file}:${v.ref}`) ?? null,
   replacing: replacingOf(review, v),
   error: refused && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
 });
 
-const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && review.labFiles[v.file].replacing.includes(v.ref);
+const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && reviewAt(review.labFiles, v.file).replacing.includes(v.ref);
 
 // A copy shares the winning row's conflict and refusal under Replace.
 const refusedRow = (review: UploadReview) => (v: ClassifiedValue) => isCoreRef(v.ref) && v.sent && !v.writes
@@ -295,7 +296,7 @@ export const saveBlocked = (review: UploadReview, s: UploadState): string | null
 
 // Use the same review for display and saving so the counts match.
 // Only store and count originals with a cloud connection.
-export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit, person?: ScreeningPerson): UploadView {
+export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit, person?: ScreeningPerson, phone: PhonePlatform = 'ios'): UploadView {
   const plan = uploadSavePlan(s, record, now, review, cloudConnected, person);
   const files = 'files' in s ? s.files : [];
   const values = review.classification.values;
@@ -319,7 +320,7 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
     ...(unsure.length ? [{ kind: 'unsure' as const, title: IMPORT_REVIEW_TEXT.checkTitle(unsure.length), footer: IMPORT_REVIEW_TEXT.checkFooter, rows: unsure.map(row) }] : []),
     ...(failed.length ? [{
       kind: 'failed' as const, title: UPLOAD_TEXT.failedTitle(failed.length),
-      rows: failed.map((f) => ({ fileId: f.id, name: uploadFileName(f), line: failLine(f.status, s.platform, s.reader) })),
+      rows: failed.map((f) => ({ fileId: f.id, name: uploadFileName(f), line: failLine(f.status, s.platform, s.reader, phone) })),
       retry: s.phase === 'open' && failed.some((f) => RETRYABLE[f.status.reason]) ? UPLOAD_TEXT.retryAll : null,
     }] : []),
     ...(groups.total ? [{
@@ -352,8 +353,8 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       setDate: UPLOAD_TEXT.setDate, removeDate: UPLOAD_TEXT.removeDate,
     } : null,
     files: { row: UPLOAD_TEXT.filesRow(filesCounted(files)), rows: files.map((f) => {
-      const reason = fileReason(f, s, screened(f));
-      const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s);
+      const reason = fileReason(f, s, screened(f), phone);
+      const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s, phone);
       return { fileId: f.id, name: uploadFileName(f), status, notFullyRead: reason !== null };
     }) },
     notices: beside ? files.flatMap((f) => softReasons(f, screened(f)).map((line) => ({ fileId: f.id, name: uploadFileName(f), line }))) : [],

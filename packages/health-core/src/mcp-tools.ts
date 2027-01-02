@@ -76,6 +76,7 @@ export function addMeasurement(
     return withPairHint(result.message, refused);
   }
   const [row, paired] = 'rows' in result ? result.rows : [result.row];
+  if (!row) throw new Error('Successful measurement needs a row');
   return {
     status: 'ok',
     file: result.file,
@@ -272,13 +273,14 @@ function parseArgs<N extends ToolName>(name: N, args: unknown): { ok: true; data
   const parsed = INPUTS[name].safeParse(args ?? {}, { error: zod3Message });
   if (parsed.success) return { ok: true, data: parsed.data as z.infer<(typeof INPUTS)[N]> };
   const issue = parsed.error.issues[0];
+  if (!issue) throw new Error('Invalid tool arguments need an issue');
   return { ok: false, path: String(issue.path[0] ?? ''), text: `${name}: ${[issue.path.join('.'), issue.message].filter(Boolean).join(' — ')}${EXACT_ONLY.has(name) && sentLimit(args, parsed.error.issues) ? `.${LIMIT_WAY_ON}` : ''}` };
 }
 
 export function callTool(
   name: ToolName,
   args: unknown,
-  context: EditContext & { file: RoadmapFile | undefined; dryRun?: boolean; canFile?: boolean },
+  context: EditContext & { file: RoadmapFile | undefined; dryRun?: boolean | undefined; canFile?: boolean },
 ): ToolOutcome {
   const parsed = parseArgs(name, args);
   if (!parsed.ok) return { status: 'invalid-args', text: parsed.text };

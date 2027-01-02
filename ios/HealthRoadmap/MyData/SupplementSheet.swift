@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SupplementSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let row: SupplementsView.Row
     let units: [String]
     let engine: HealthEngine
@@ -22,7 +23,7 @@ struct SupplementSheet: View {
             Form {
                 Section {
                     HStack {
-                        TextField("Dose", text: $dose)
+                        TextField(phoneWords.supplement.dose, text: $dose)
                             .analyticsMasked()
                             .keyboardType(.decimalPad)
                             .focused($editingDose)
@@ -30,8 +31,8 @@ struct SupplementSheet: View {
                             .onChange(of: dose) { SheetSave.send(&state, .wordsStale) }
                             .font(.title2.weight(.semibold))
                             .monospacedDigit()
-                        Picker("Unit", selection: $unit) {
-                            Text("Unit").tag("")
+                        Picker(phoneWords.entry.unit, selection: $unit) {
+                            Text(phoneWords.entry.unit).tag("")
                             ForEach(unitChoices, id: \.self) { Text($0).tag($0) }
                         }
                         .labelsHidden()
@@ -49,8 +50,8 @@ struct SupplementSheet: View {
             .navigationTitle(row.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveDose).disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.save, action: saveDose).disabled(state.busy) }
             }
             .confirmationDialog("Stop taking \(row.name)?", isPresented: $confirmingStop, titleVisibility: .visible) {
                 Button("Stop taking") {
@@ -130,6 +131,7 @@ extension HealthEngine {
 }
 
 struct AddSupplementSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let choices: [SupplementsView.Choice]
     // Names already taken. Do not offer Add for these.
     let taken: [String]
@@ -173,7 +175,7 @@ struct AddSupplementSheet: View {
                                 Text(choice.name)
                                 if choice.featured {
                                     Spacer()
-                                    Image(systemName: "star.fill").foregroundStyle(.yellow).accessibilityLabel("Featured")
+                                    Image(systemName: "star.fill").foregroundStyle(.yellow).accessibilityLabel(phoneWords.supplement.featured)
                                 }
                             }
                         }
@@ -181,17 +183,17 @@ struct AddSupplementSheet: View {
                         .disabled(state.busy)
                     case .custom(let name):
                         Button { if answer?.fits(ask) == true { submit(.customSupplement(name: name)) } } label: {
-                            Label("Add \u{201C}\(name)\u{201D}", systemImage: "plus.circle.fill")
+                            Label(phoneWords.supplement.addName.filled(["name": name]), systemImage: "plus.circle.fill")
                         }
                         .disabled(state.busy)
                     }
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or type a name")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: phoneWords.supplement.search)
             .task(id: ask) { await find(ask) }
-            .navigationTitle("Add a supplement")
+            .navigationTitle(phoneWords.supplement.addTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) } }
         }
         .announces(state.message)
         .interactiveDismissDisabled(state.busy)

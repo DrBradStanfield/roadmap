@@ -23,10 +23,12 @@ sealed interface FirstRun {
     /** The engine could not plan the questions. The next launch asks again. */
     data object Failed : FirstRun
 
+    data object WaitingForIdle : FirstRun
     data object Done : FirstRun
 }
 
 sealed interface FirstRunEvent {
+    data object Connected : FirstRunEvent
     data object FoundNoRecord : FirstRunEvent
     data object NothingToAsk : FirstRunEvent
     data class Planned(val plan: OnboardingPlanAnswer, val record: OpenRecord, val draft: Draft) : FirstRunEvent
@@ -42,8 +44,9 @@ sealed interface FirstRunEvent {
 
     /** The record the questions were over is erased, and what was typed goes with it. */
     data object Erased : FirstRunEvent
+    data object ErasedHere : FirstRunEvent
 
-    /** The person has seen that everything is deleted. */
+    /** The erase result has been dismissed. */
     data object StartedOver : FirstRunEvent
 }
 
@@ -58,6 +61,7 @@ sealed interface FirstRunEffect {
 
 fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEffect?> = when (state) {
     FirstRun.Deciding, FirstRun.Starting -> when (event) {
+        FirstRunEvent.Connected -> FirstRun.Done to null
         FirstRunEvent.FoundNoRecord -> FirstRun.Welcome() to null
         FirstRunEvent.NothingToAsk -> FirstRun.Done to null
         FirstRunEvent.NotPlanned -> FirstRun.Failed to null
@@ -65,9 +69,18 @@ fun transition(state: FirstRun, event: FirstRunEvent): Pair<FirstRun, FirstRunEf
         is FirstRunEvent.Planned -> ask(event.plan, Question(event.plan.first, event.record, event.draft))
         else -> state to null
     }
-    is FirstRun.Welcome -> if (event == FirstRunEvent.StartTapped) FirstRun.Starting to FirstRunEffect.Create else state to null
+    is FirstRun.Welcome -> when (event) {
+        FirstRunEvent.StartTapped -> FirstRun.Starting to FirstRunEffect.Create
+        FirstRunEvent.Connected -> FirstRun.Deciding to FirstRunEffect.Resume
+        else -> state to null
+    }
     is FirstRun.Asking -> state.on(event)
-    FirstRun.Failed, FirstRun.Done -> if (event == FirstRunEvent.StartedOver) FirstRun.Deciding to FirstRunEffect.Resume else state to null
+    FirstRun.Failed, FirstRun.Done, FirstRun.WaitingForIdle -> when {
+        state == FirstRun.Done && event == FirstRunEvent.ErasedHere -> FirstRun.WaitingForIdle to null
+        event == FirstRunEvent.StartedOver -> FirstRun.Deciding to FirstRunEffect.Resume
+        state == FirstRun.Done && event == FirstRunEvent.Erased -> FirstRun.Deciding to FirstRunEffect.Resume
+        else -> state to null
+    }
 }
 
 private fun FirstRun.Asking.on(event: FirstRunEvent): Pair<FirstRun, FirstRunEffect?> = when (event) {
@@ -78,7 +91,7 @@ private fun FirstRun.Asking.on(event: FirstRunEvent): Pair<FirstRun, FirstRunEff
     }
     is FirstRunEvent.BackTapped -> previous.takeIf { event.from == question.step && question.turn.open }
         ?.let { ask(plan, question.moved(it)) } ?: (this to null)
-    FirstRunEvent.Erased -> FirstRun.Deciding to FirstRunEffect.Resume
+    FirstRunEvent.Erased, FirstRunEvent.ErasedHere -> FirstRun.Deciding to FirstRunEffect.Resume
     FirstRunEvent.Finished -> if (question.busy) FirstRun.Done to null else this to null
     else -> this to null
 }

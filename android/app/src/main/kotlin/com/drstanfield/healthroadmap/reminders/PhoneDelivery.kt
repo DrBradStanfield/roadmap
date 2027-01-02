@@ -17,7 +17,7 @@ import androidx.core.content.UnusedAppRestrictionsConstants
 import com.drstanfield.healthroadmap.MainActivity
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.health.QuestionWords
-import com.drstanfield.healthroadmap.recordStore
+import com.drstanfield.healthroadmap.backgroundStore
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +68,7 @@ internal class PhoneDelivery(private val app: Application) : Delivery {
     override fun post() {
         if (permission() != Permission.Allowed) return
         val tap = Intent(app, MainActivity::class.java).setAction(OPEN_HEALTH)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val notice = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.calendar)
             .setContentTitle(words.sender)
@@ -95,7 +96,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = checkNotNull(goAsync())
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                recordStore(context.applicationContext as Application, false).remind(restore = true)
+                backgroundStore(context.applicationContext as Application).remind(restore = true)
             } finally {
                 pending.finish()
             }

@@ -87,7 +87,10 @@ export type ValidatedHealthInputs = z.infer<typeof healthInputSchema>;
 // Never catch that error as a validation failure. It would expose untrusted keys to the model.
 function isInputFieldValid(key: string, value: unknown, schema = healthInputSchema): boolean {
   const shape = schema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
-  return !Object.prototype.hasOwnProperty.call(shape, key) || shape[key].safeParse(value).success;
+  if (!Object.prototype.hasOwnProperty.call(shape, key)) return true;
+  const field = shape[key];
+  if (!field) throw new Error('Input field needs a schema');
+  return field.safeParse(value).success;
 }
 
 // Unknown fields pass without validation.
@@ -115,11 +118,7 @@ export function fieldBounds(field: string): { min: number; max: number } | undef
 // Preserve unknown fields such as unitSystem.
 // One invalid value must never cost the whole record.
 export function sanitizeInputs(inputs: Partial<HealthInputs>, schema = healthInputSchema): Partial<HealthInputs> {
-  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(inputs)) {
-    if (isInputFieldValid(key, value, schema)) result[key] = value;
-  }
-  return result as Partial<HealthInputs>;
+  return Object.fromEntries(Object.entries(inputs).filter(([key, value]) => key !== '__proto__' && isInputFieldValid(key, value, schema)));
 }
 
 // Returns only schema field names (never unknown keys or values) so the list is safe to send to the model.

@@ -99,16 +99,24 @@ extension HealthEngine {
     }
 
     /// `cloudOpen`: answers a Promise.
-    func doorCloudOpen(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil) async throws -> String {
+    func doorCloudOpen(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil, joinRule: String? = nil) async throws -> String {
         var arguments: [Any] = [provider, deviceId, firstConnect, mergePhone]
         if let sameRecordOnly { arguments.append(sameRecordOnly) }
+        if let joinRule {
+            while arguments.count < 5 { arguments.append(undefinedArgument) }
+            arguments.append(joinRule)
+        }
         return try await callAsync("cloudOpen", arguments)
     }
 
     /// `cloudOpen`, its settled value read by `read` on the engine's queue.
-    func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil, read: @escaping (JSValue) throws -> T) async throws -> T {
+    func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, sameRecordOnly: Bool? = nil, joinRule: String? = nil, read: @escaping (JSValue) throws -> T) async throws -> T {
         var arguments: [Any] = [provider, deviceId, firstConnect, mergePhone]
         if let sameRecordOnly { arguments.append(sameRecordOnly) }
+        if let joinRule {
+            while arguments.count < 5 { arguments.append(undefinedArgument) }
+            arguments.append(joinRule)
+        }
         return try await callAsync("cloudOpen", arguments, read: read)
     }
 

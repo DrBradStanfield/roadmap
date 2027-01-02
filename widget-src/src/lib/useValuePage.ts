@@ -83,7 +83,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   };
   const openReading = (id: LibraryPageId, el: HTMLElement) => enter({ type: 'reading', id, from: origin(el), reveal: revealCell });
   const openPage = (subject: PageSubject, from?: Element) =>
-    enter({ type: 'open', subject, from: origin(from ?? document.activeElement), reveal: revealCell });
+    enter({ type: 'open', subject, from: !from && open?.kind === 'page' ? open.from : origin(from ?? null), reveal: revealCell });
   /** From one page to another: asks first if the page holds typed input. */
   const switchPage = (subject: ValueSubject) => { if (mayLeave()) openPage(subject); };
   /** Restore the previous level after it becomes visible. */

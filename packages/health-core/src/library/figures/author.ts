@@ -25,9 +25,11 @@ export const lines = (points: Location[]): Segment[] => points.map(to => ({ kind
 export const polygon = (start: Location, ...rest: Location[]) => path(start, lines(rest));
 
 /** Catmull-Rom cubics repeating endpoints, matching the Swift drawings. */
-export function curve(points: Point[]): Segment[] {
+export function curve(points: Point[]): Array<{ kind: 'cubic'; first: Point; second: Point; to: Point }> {
   return points.slice(1).map((to, i) => {
-    const before = points[i - 1] ?? points[i], from = points[i], after = points[i + 2] ?? to;
+    const from = points[i];
+    if (!from) throw new Error('Curve segment needs a start');
+    const before = points[i - 1] ?? from, after = points[i + 2] ?? to;
     return {
       kind: 'cubic', to,
       first: finePoint([from[0] + (to[0] - before[0]) / 6, from[1] + (to[1] - before[1]) / 6]),
@@ -38,6 +40,7 @@ export function curve(points: Point[]): Segment[] {
 /** Give both edges top to bottom. */
 export function band(a: Point[], b: Point[]) {
   const back = [...b].reverse();
+  if (!a[0] || !back[0]) throw new Error('Band needs both edges');
   return path(a[0], [...curve(a), ...lines([back[0]]), ...curve(back)]);
 }
 

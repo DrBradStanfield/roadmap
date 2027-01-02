@@ -8,8 +8,11 @@ const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 export const checks = {
   widget: [tsc, '--noEmit', '-p', 'widget-src/tsconfig.json'],
   'health-core': [tsc, '--noEmit', '-p', 'packages/health-core/tsconfig.json'],
+  'health-core-tests': [tsc, '--noEmit', '-p', 'packages/health-core/tsconfig.tests.json'],
   server: [tsc, '--noEmit', '-p', 'tsconfig.server.json'],
+  'server-tests': [tsc, '--noEmit', '-p', 'tsconfig.server-tests.json'],
   engine: [tsc, '--noEmit', '-p', 'tsconfig.engine.json'],
+  'engine-tests': [tsc, '--noEmit', '-p', 'tsconfig.engine-tests.json'],
   tools: [tsc, '--noEmit', '-p', 'tsconfig.tools.json'],
 };
 

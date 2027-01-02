@@ -3,18 +3,20 @@ import UIKit
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.phoneWords) private var phoneWords
     enum Tab: Hashable { case health, chat }
 
     let engine: HealthEngine
     let store: RecordStore
     let sync: CloudSync
     let chat: ChatHistoryStore
+    let analytics: Analytics
+    let open: OpenWork
+    /// Counts the relaunches given up: what the freeze refused is asked for again.
+    let putBacks: Int
     @State private var tab = Tab.health
     @State private var reviewPrompt = ReviewPrompt()
-    /// True once a plan card has appeared this session, even after it leaves the screen.
-    @State private var planShowing = false
     @State private var planCards = PlanCardsOnScreen()
-    @State private var analytics = Analytics()
     @State private var libraryPresence = LibraryPresence()
     @State private var cloudPrompt = CloudPrompt()
     @State private var tour = TourGuide()
@@ -40,12 +42,12 @@ struct RootView: View {
         TabView(selection: $tab) {
             NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planCard: { event in
                 planCards.send(event)
-                if case .cardAppeared = event, !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
+                if case .cardAppeared = event { analytics.planShown() }
             }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             ChatView(engine: engine, store: store, history: chat)
-                .tabItem { Label("Chat", systemImage: "bubble.left.and.text.bubble.right") }
+                .tabItem { Label(phoneWords.chat.chat, systemImage: "bubble.left.and.text.bubble.right") }
                 .tag(Tab.chat)
         }
         .environment(libraryPresence)
@@ -58,17 +60,29 @@ struct RootView: View {
             analytics.start(in: $0, on: screenName)
             tour.presenting = { [weak window = $0] in TourGuide.presenting(over: window) }
         })
+        .background(TouchReader(open: open))
         .onChange(of: screenName, initial: true) { analytics.screen(screenName) }
         .environment(store)
         .environment(tour)
         .environment(\.analytics, analytics)
+        .environment(open)
         .environment(\.figureEngine, engine)
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
+            open.seen()
             tour.analytics = analytics
             tour.ended = { send(.asked) }
             health?.analytics = analytics
             inbox?.analytics = analytics
+            open.quiet = {
+                if case .idle = offer, cover == .none, tab == .health { quiet && !tour.state.isRunning && !Self.typing(in: window) } else { false }
+            }
+        }
+        // VoiceOver reads and scrolls without a touch the window sees.
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.elementFocusedNotification)) { _ in open.touched() }
+        .onDisappear {
+            open.hide()
+            tour.forget()
         }
         .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed); recordChanged() }) {
             CloudPromptView { send(.backUpTapped) }
@@ -115,11 +129,9 @@ struct RootView: View {
         .onChange(of: store.readable?.json) { reviewPrompt.recordChanged() }
         .task(id: store.readable?.json) { await reminders.refresh() }
         .onChange(of: scenePhase) {
-            guard scenePhase == .active else { return }
-            recordChanged()
-            Task { await reminders.refresh() }
-            store.redraw()
+            if scenePhase == .active { catchUp() }
         }
+        .onChange(of: putBacks) { catchUp() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             if scenePhase == .active { store.redraw() }
         }
@@ -232,6 +244,16 @@ struct RootView: View {
         // Onboarding answers, including the last one, do not count as the person’s own saves.
         cloudPrompt.ignoreSaves(upTo: store.ownSaves)
         if tour.start() { analytics.event(.tourStarted) }
+    }
+
+    private func catchUp() {
+        recordChanged()
+        Task { await reminders.refresh() }
+        store.redraw()
+    }
+
+    private static func typing(in view: UIView?) -> Bool {
+        view.map { $0.isFirstResponder && $0 is UIKeyInput || $0.subviews.contains(where: typing) } ?? false
     }
 
     private var quiet: Bool { window?.rootViewController?.presentedViewController == nil }

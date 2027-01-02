@@ -200,13 +200,109 @@ describe('US-16 AC2a: the table keeps the machine\'s documented rules', () => {
 // US-16 AC7: the web hides the record on this query, through its own Delete too.
 describe('unreachable', () => {
   const base = { read: 'shown', reads: 3 } as const;
-  const state = (phase: 'idle' | 'erasing', reach: 'failed' | 'reading' | null, read: 'shown' | 'failed' = base.read) =>
-    ({ phase, read, heard: reach && { identity: 'e2', reach: reach === 'failed' ? { kind: 'failed' } : { kind: 'reading', read: 3 } } }) as unknown as EraseState;
+  const state = (phase: 'idle' | 'erasing', reach: Reach['kind'] | null, read: 'shown' | 'failed' = base.read) =>
+    ({ phase, read, heard: reach && { identity: 'e2', reach: reach === 'failed' ? { kind: 'failed' } : { kind: reach, read: 3 } } }) as unknown as EraseState;
   it.each([
     ['idle, the heard erase could not be read', state('idle', 'failed'), true],
+    ['retry in progress', state('idle', 'retrying'), true],
     ['Delete pressed on that screen: still hidden', state('erasing', 'failed'), true],
     ['Delete on a loaded record, overtaken by another erase still being read', state('erasing', 'reading'), false],
     ['no erase heard', state('idle', null), false],
     ['the first read failed (L2)', state('idle', 'failed', 'failed'), false],
   ])('%s', (_name, s, hidden) => expect(unreachable(s)).toBe(hidden));
+});
+
+// US-16 AC7, AC2g: X is on screen, Z is heard, one read of Z failed and read 2 is under way.
+// The answers come from the stories, not from the reference. An event that no story decides has no
+// row, and a row leaves out what no story decides. That is also why this state is not in STATES.
+describe('US-16 AC7: each event while a retry runs', () => {
+  const Z2 = id(2, '2026-11-01T10:00:12.000Z');
+  const T = id(3, '2026-11-01T10:00:20.000Z');
+  const retrying = (read: number): Reach => ({ kind: 'retrying', read });
+  const heard = (identity: EraseIdentity, reach: Reach) => ({ heard: { identity, reach } });
+  const from = { ...heard(Z, retrying(2)), reads: 2 };
+  const retry = idle(from);
+  const deleting = erasing(from);
+  const firstFailed = idle({ ...from, read: 'failed' });
+
+  const START: EraseEvent = { type: 'own-start' };
+  const STOP: EraseEvent = { type: 'own-failed', message: 'm' };
+  const end = (identity: EraseIdentity): EraseEvent => ({ type: 'own-end', identity, message: 'm' });
+  const arrived = (identity: EraseIdentity): EraseEvent => ({ type: 'arrived', identity });
+  const read = (identity: EraseIdentity): EraseEvent => ({ type: 'read', identity });
+  const refused = (askedUnder: EraseIdentity): EraseEvent => ({ type: 'refused', askedUnder });
+  const committed = (identity: EraseIdentity): EraseEvent => ({ type: 'committed', identity });
+  const failed = (read: number): EraseEvent => ({ type: 'read-failed', id: read });
+
+  const READ = { type: 'read', id: 3 };
+  const CLEAR = { type: 'clear-drafts' };
+  const FORGET = { type: 'forget' };
+  const ALERT = { type: 'alert-refused' };
+  const COUNT = { type: 'count-remote-change' };
+  const SAY = { type: 'say-outcome', message: 'm' };
+  const byType = (a: { type: string }, b: { type: string }) => a.type.localeCompare(b.type);
+
+  it.each<[string, Encoded, EraseEvent, boolean, { type: string }[], object]>([
+    // [case, state, event, record hidden after it, effects in any order, next state where a story says it]
+    ['Delete starts', retry, START, true, [], { ...deleting }],
+    ['the same erase arrives again', retry, arrived(Z), true, [READ], heard(Z, retrying(3))],
+    ['another erase at that epoch arrives', retry, arrived(Z2), true, [READ], heard(Z2, retrying(3))],
+    ['a later erase arrives', retry, arrived(T), true, [READ], heard(T, retrying(3))],
+    ['an erase at a lower epoch arrives', retry, arrived(Y), true, [READ], {}],
+    ['the erase on screen arrives', retry, arrived(X), true, [READ], {}],
+    ['an erase before the one on screen arrives', retry, arrived(W), true, [READ], {}],
+    ['a read lands at the heard erase', retry, read(Z), false, [CLEAR], { heard: null, shown: Z, pending: Z }],
+    ['a read lands at another erase of that epoch', retry, read(Z2), false, [CLEAR], { heard: null, shown: Z2, pending: Z2 }],
+    ['a read lands at an erase below the heard one', retry, read(Y), false, [CLEAR], { heard: null, shown: Y, pending: Y }],
+    ['a read lands at the erase on screen', retry, read(X), false, [], { heard: null, shown: X, pending: null }],
+    ['a read lands at an earlier erase', retry, read(W), false, [], { heard: null, shown: X, pending: null }],
+    ['a save is refused, nothing said yet', retry, refused(X), true, [ALERT, READ], heard(Z, retrying(3))],
+    ['an older save is refused, nothing said yet', retry, refused(W), true, [ALERT, READ], heard(Z, retrying(3))],
+    ['a save is refused again', idle({ ...from, said: [X] }), refused(X), true, [READ], heard(Z, retrying(3))],
+    ['the screen commits the erase it shows', retry, committed(X), true, [], { ...retry }],
+    ['the screen commits the erase not read yet', retry, committed(Z), true, [], { ...retry }],
+    ['the retry fails', retry, failed(2), true, [], heard(Z, FAILED)],
+    ['the first read fails late', retry, failed(1), true, [], { ...retry }],
+    ['an earlier retry fails late', idle({ ...heard(Z, retrying(5)), reads: 5 }), failed(4), true, [], heard(Z, retrying(5))],
+    ['X came from another device and commits now', idle({ ...from, shownBy: 'remote', pending: X }), committed(X), true, [COUNT], { pending: null, ...heard(Z, retrying(2)) }],
+    ['X came from another device and is overtaken', idle({ ...from, shownBy: 'remote', pending: X }), read(Z), false, [CLEAR], { heard: null, shown: Z, pending: Z }],
+
+    ['Delete runs: a second Delete', deleting, START, true, [], { ...deleting }],
+    ['Delete runs: it ends below the heard erase', deleting, end(Y), false, [FORGET, CLEAR, READ, SAY], { phase: 'idle', shown: Y, pending: null, ...heard(Z, reading(3)) }],
+    ['Delete runs: it ends at the heard erase', deleting, end(Z), false, [FORGET, CLEAR, READ, SAY], { phase: 'idle', shown: Z, pending: Z }],
+    ['Delete runs: it stops short', deleting, STOP, true, [READ, SAY], { phase: 'idle', shown: X, ...heard(Z, retrying(3)) }],
+    ['Delete runs: the same erase arrives again', deleting, arrived(Z), true, [], { phase: 'erasing', heard: { identity: Z } }],
+    ['Delete runs: a later erase arrives', deleting, arrived(T), true, [], { phase: 'erasing', heard: { identity: T } }],
+    ['Delete runs: a save is refused', deleting, refused(X), true, [], { ...deleting, refused: X }],
+    ['Delete runs: a second save is refused', erasing({ ...from, refused: X }), refused(W), true, [], { ...deleting, refused: X }],
+    ['Delete runs: it stops short after a refused save', erasing({ ...from, refused: X }), STOP, true, [READ, SAY], { phase: 'idle', ...heard(Z, retrying(3)) }],
+    ['Delete runs: the screen commits the erase it shows', deleting, committed(X), true, [], { ...deleting }],
+    ['Delete runs: the retry fails', deleting, failed(2), true, [], { phase: 'erasing', ...heard(Z, FAILED) }],
+    ['Delete runs: the first read fails late', deleting, failed(1), true, [], { ...deleting }],
+
+    ['the first read of the page failed: the erase arrives again', firstFailed, arrived(Z), false, [READ], { read: 'failed' }],
+    ['the first read of the page failed: a read lands', firstFailed, read(Z), false, [CLEAR], { read: 'failed', heard: null, shown: Z, pending: Z }],
+    ['the first read of the page failed: a save is refused', firstFailed, refused(X), false, [ALERT, READ], { read: 'failed' }],
+    ['the first read of the page failed: the retry fails', firstFailed, failed(2), false, [], { read: 'failed', ...heard(Z, FAILED) }],
+    ['the first read of the page runs: a later erase waits', idle({ ...from, read: 'pending' }), arrived(T), false, [], { read: 'pending', heard: { identity: T } }],
+    ['the first read of the page fails: the waiting erase is read', idle({ ...from, read: 'pending' }), { type: 'loaded', shown: false }, false, [READ], { read: 'failed', heard: { identity: Z } }],
+  ])('%s', (_name, state, event, hidden, effects, next) => {
+    const step = transition(decode(state), event);
+    expect(unreachable(step.state)).toBe(hidden);
+    expect([...step.effects].sort(byType)).toEqual([...effects].sort(byType));
+    expect(encode(step.state)).toMatchObject(next);
+  });
+
+  const hiddenAfter = (events: EraseEvent[]) => {
+    let state = decode(retry);
+    return events.map((event) => unreachable(state = transition(state, event).state));
+  };
+
+  it('Delete ends and the read it asks for fails: the record is hidden again', () => {
+    expect(hiddenAfter([START, end(Y), failed(3)])).toEqual([true, false, true]);
+  });
+
+  it('Delete stops short: the record is hidden until the read it asks for lands', () => {
+    expect(hiddenAfter([START, STOP, read(Z)])).toEqual([true, true, false]);
+  });
 });

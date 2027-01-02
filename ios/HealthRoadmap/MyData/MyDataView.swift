@@ -36,18 +36,20 @@ struct MyDataView: View {
     @State private var saves = 0
     /// Visible list above the tab bar.
     @State private var listFrame: CGRect?
-    @State private var products = OpenProducts()
-    @State private var medicines = MedicationPage()
+    @State var products = OpenProducts()
+    @State var medicines = MedicationPage()
     /// Pickers wait for the save so a quick change back is never lost.
     @State var picking = false
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @Environment(Inbox.self) var inbox: Inbox?
     @Environment(TourGuide.self) var tour: TourGuide?
+    @Environment(OpenWork.self) var open: OpenWork?
     /// The Inbox line on screen, which can lag the engine's.
     @State private var inboxLine: InboxLine?
     @State var liveDetail: LiveMetric?
     @State var libraryPage: LibraryLink?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.phoneWords) var phoneWords
     @Environment(\.analytics) var analytics
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) var typeSize
@@ -73,6 +75,12 @@ struct MyDataView: View {
             .navigationDestination(item: $liveDetail) { metric in
                 if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil) }
             }
+            // A page pushed over the list, or another tab, takes it off the screen. A sheet does not.
+            .onAppear {
+                open?.onList = true
+                open?.productOpen = { [products] in !products.open.isEmpty }
+            }
+            .onDisappear { open?.onList = false }
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
             .sheet(isPresented: showing(.sheet(.sync)), onDismiss: { gone(asksOffer: false) }) { SyncView(sync: sync) }
@@ -178,43 +186,17 @@ struct MyDataView: View {
             top(page, proxy: proxy)
             if let inbox, let inboxLine { InboxNotice(line: inboxLine, busy: inbox.busy) { command in Task { await inbox.run(command) } } }
             planNotice
-            topicSection(.weight, page, rows: { weightRows(page) }, after: {
-                MedicationsSection(rows: data.medicineRows("weight")) { send(.show(.medicine($0))) }
-            })
-            liveTopic(.sleep, page)
-            liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
-            topicSection(.bloodPressure, page, rows: { pressureRows(page) })
-            topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
-                MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
-                ProviderMedicineSection(page: medicines)
-            })
-            if page.showsScreening {
-                topicSection(.screening, page, rows: {
-                    ScreeningsSection(data: data, grouped: page.screenings, pendingScreening: $pendingScreening) { send(.show(.screening($0))) }
-                })
-            }
-            if !page[.skin].isEmpty { topicSection(.skin, page) }
-            topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
-            let parts = SupplementParts(data.supplements.layout?.value)
-            let list = data.supplements.list?.value
-            supplementsTopic(page, parts: parts, listed: list != nil) {
-                if let list {
-                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
-                                                products: products)
-                } else {
-                    SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
-                                       saved: saved, show: { send(.show($0)) })
-                }
-            }
-            if !page[.other].isEmpty { topicSection(.other, page) }
+            ForEach(page.order) { drawn($0, page, data) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
             BandNote {
                 Text(PlanText.disclaimer)
-                if let fda = list?.fdaLine { Text(fda).accessibilityIdentifier("disclaimer.fda") }
+                if let fda = data.supplements.list?.value?.fdaLine { Text(fda).accessibilityIdentifier("disclaimer.fda") }
             }
             .padding(.top, 8)
         }
         .listStyle(.plain)
+        // iOS cancels this task when the list goes, so the work must not be the task's own.
+        .refreshable { await Task { await open?.refresh() }.value }
         .listSectionSpacing(0)
         .environment(\.defaultMinListRowHeight, 0)
         .scrollContentBackground(.hidden)
@@ -273,11 +255,6 @@ struct MyDataView: View {
             .disabled(store.unitSwitches > 0)
     }
 
-    static func valueRow(_ row: MyData.Row, tint: Color, card: Bool = false, column: ValueRow.Column? = nil) -> ValueRow {
-        ValueRow(label: row.label, value: row.latest?.value, unit: row.unit, day: row.latest?.day,
-                 target: row.target, previous: row.previous, trend: row.trend ?? [], tint: tint, card: card, column: column)
-    }
-
     private func open(_ row: MyData.Row) {
         detail = row
     }
@@ -321,15 +298,19 @@ struct MyDataView: View {
         Binding(get: { shown }, set: { picked in
             guard picked != shown else { return }
             picking = true
+            // Taken with the tap, so no change of engine starts before the save asks for its own.
+            let ticket = engine.gate.admit()
             Task {
-                if case .refused(let message, _) = saved(await store.apply(edit(picked))) { send(.refused(message)) }
+                await engine.gate.carry(ticket) {
+                    if case .refused(let message, _) = saved(await store.apply(edit(picked))) { send(.refused(message)) }
+                }
                 picking = false
             }
         })
     }
 
     @discardableResult
-    private func saved(_ result: RecordStore.ApplyResult) -> RecordStore.ApplyResult {
+    func saved(_ result: RecordStore.ApplyResult) -> RecordStore.ApplyResult {
         if result == .saved() { saves += 1 }
         return result
     }

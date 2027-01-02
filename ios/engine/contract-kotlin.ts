@@ -22,6 +22,8 @@ export function kotlinFiles(): Record<string, string> {
     [`${FOLDER}/EngineSupplements.kt`]: engineContractKotlin('supplements'),
     [`${FOLDER}/EngineInbox.kt`]: engineContractKotlin('inbox'),
     [`${FOLDER}/EngineUpload.kt`]: engineContractKotlin('upload'),
+    [`${FOLDER}/EnginePhoneWords.kt`]: engineContractKotlin('phoneWords'),
+    [`${FOLDER}/EngineCloudStep.kt`]: engineContractKotlin('cloudStep'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };
 }
@@ -37,7 +39,11 @@ const KEYWORDS = new Set(['as', 'break', 'class', 'continue', 'do', 'else', 'fal
 
 /** A Kotlin string literal: JSON's escapes, and `$` escaped so it never starts a template. */
 const quote = (text: string) => JSON.stringify(text).replace(/\$/g, '\\$');
-const pascal = (name: string) => name[0].toUpperCase() + name.slice(1);
+function pascal(name: string) {
+  const first = name[0];
+  if (!first) throw new Error('Expected a Kotlin name');
+  return first.toUpperCase() + name.slice(1);
+}
 /** `sign-in` and `applyEditJson` as SIGN_IN and APPLY_EDIT_JSON. */
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
@@ -115,7 +121,7 @@ function engineContractKotlin(group: Group): string {
         continue;
       }
       const shape = schema.types[type];
-      if (shape.type !== 'object' || shape.fields.some(f => !f.optional)) throw new Error(`${name}: expected optional event fields`);
+      if (shape?.type !== 'object' || shape.fields.some(f => !f.optional)) throw new Error(`${name}: expected optional event fields`);
       // Read as Swift's JSONDecoder does: a quoted number is not an int, and an int is any integral
       // number that fits (3.0 and 1e2 read, 3.5 does not).
       const field = (f: WireField) => {

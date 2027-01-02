@@ -1,4 +1,6 @@
+import { letterBlocks } from './documents';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { placeName, uploadViewJson as phoneView } from './entry';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { uploadSavePlanJson, uploadStartJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './upload-doors.test-helpers';
 import { createEmptyFile, type FileDocument, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -188,7 +190,10 @@ describe('upload doors agree with health-core (shared upload PR 12, US-52 AC8c)'
         const view = uploadView(shown, RECORD, NOW, review, cloud);
         const plan = uploadSavePlan(shown, RECORD, NOW, review, cloud);
         expect(JSON.parse(uploadViewJson(JSON.stringify(s), RECORD_TEXT, NOW, cloud, DEV)), where).toEqual(JSON.parse(JSON.stringify({ ...view, engineError: REFUSAL_WORDS['engine-error'] })));
-        expect(JSON.parse(uploadSavePlanJson(JSON.stringify(s), RECORD_TEXT, NOW, cloud, DEV)), where).toEqual(JSON.parse(JSON.stringify(plan)));
+        const documents = plan.documents.map(({ fields, ...row }) => ({
+          ...row, fields: { ...fields, blocks: letterBlocks(fields.contentMd, fields.title) },
+        }));
+        expect(JSON.parse(uploadSavePlanJson(JSON.stringify(s), RECORD_TEXT, NOW, cloud, DEV)), where).toEqual(JSON.parse(JSON.stringify({ ...plan, documents })));
         expect(JSON.parse(uploadUsageJson(JSON.stringify(s))), where).toEqual(uploadUsageCounts(s));
         if (whole.type === 'hashed' && whole.known) seen.known++;
         if (whole.type === 'answered' && whole.legacy) seen.legacy++;
@@ -328,6 +333,23 @@ describe('a send that failed, through the step door: each answer\'s reason and w
     files: [{ id: 'f', name: 'f.pdf', bytes: 1, hash: 'h', pages: { count: 1, truncated: false }, status: { s: 'sending', attempt: 1 } }],
   });
   const json = 'application/json';
+  it('US-83 selects the proof failure words for the calling phone', () => {
+    const { state } = transition(JSON.parse(sending), {
+      type: 'sendFailed', id: 'f', run: 1, failure: 'attest_failed', detail: { stage: 'assert', code: '3' },
+    });
+    const view = () => phoneView(JSON.stringify(state), RECORD_TEXT, NOW, false, DEV);
+    const ios = view();
+    expect(ios).toContain('App Attest');
+    placeName('phone');
+    try {
+      expect(view()).toContain('This phone');
+      expect(view()).not.toMatch(/App Attest|iPhone/);
+    } finally {
+      placeName('iPhone');
+    }
+    expect(view()).toBe(ios);
+  });
+
   const cases: Array<[number | null, string | null, string | null, unknown]> = [
     [401, '{"success":false,"error":"This request was not signed by the app.","reason":"bad_signature"}', json, { s: 'failed', reason: 'appRefused', attempt: 1, detail: { message: 'This request was not signed by the app.' } }],
     [413, '{"success":false,"error":"Request too large","reason":"too_large"}', json, { s: 'failed', reason: 'tooLarge', attempt: 1, detail: { message: 'Request too large' } }],

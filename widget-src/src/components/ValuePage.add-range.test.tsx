@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { toCanonicalValue } from '@roadmap/health-core/units';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from '../lib/matrix-save';
 import { useHealthToolLifecycle } from '../testing/health-tool-harness';
@@ -27,6 +28,33 @@ function page(subject: { kind: 'core'; metric: 'waist' } | { kind: 'bp' }, histo
   const describedBy = (input: HTMLElement) => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? null;
   return { view, onSave, shown, describedBy };
 }
+
+it.each(['Add', 'Correct'])('US-03 AC7 holds %s for Edit or an explicit save', async action => {
+  const onSave = vi.fn(async () => new Map());
+  const onCorrect = vi.fn(async () => 'ok' as const);
+  const day = '2026-08-15T00:00:00.000Z';
+  const history = [{ id: 'row', metricType: 'ldl', value: 3.2, recordedAt: day, createdAt: day, status: 'active' as const }];
+  const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} labValues={[]} history={history}
+    ctx={{ unitOf: () => 'conventional' }} onSave={onSave} onCorrect={onCorrect} onClose={() => {}} dirtyRef={{ current: false }}/>);
+  const correcting = action === 'Correct';
+  if (correcting) fireEvent.click(screen.getByText('Correct'));
+  const input = view.container.querySelector<HTMLInputElement>(correcting ? '.md-correction input' : '.md-add input[type=text]')!;
+  fireEvent.change(input, { target: { value: '1' } });
+  expect(view.container.querySelector('.lpa-check')).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByText(correcting ? 'Save' : 'Add')); });
+  expect(onSave).not.toHaveBeenCalled();
+  expect(onCorrect).not.toHaveBeenCalled();
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toBeTruthy();
+  fireEvent.click(screen.getByText('Edit'));
+  expect(document.activeElement === input).toBe(true);
+  fireEvent.change(input, { target: { value: '3.4' } });
+  await act(async () => { fireEvent.click(screen.getByText('Save 3.4 mg/dL')); });
+  const expected = toCanonicalValue('ldl', 3.4, 'conventional');
+  expect(correcting ? onCorrect : onSave).toHaveBeenCalledTimes(1);
+  if (correcting) expect(onCorrect).toHaveBeenCalledWith('row', expected, expect.any(String));
+  else expect(onSave).toHaveBeenCalledWith([expect.objectContaining({ values: { ldl: expected } })], expect.any(String));
+});
 
 describe('US-02 AC18: the Add box refuses an out-of-range number as it is typed', () => {
   it('a waist of 999 shows "Max 200 cm" before Add; Add stays refused and says it once', async () => {

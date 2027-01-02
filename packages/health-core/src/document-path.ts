@@ -56,7 +56,10 @@ export function sanitizeTitle(title: string): string {
 
 export function extensionOf(sourceFileName: string | null | undefined): string {
   const match = /\.([A-Za-z0-9]{1,8})$/.exec(sourceFileName ?? '');
-  return match ? `.${match[1].toLowerCase()}` : '';
+  if (!match) return '';
+  const [, extension] = match;
+  if (!extension) throw new Error('Missing extension capture');
+  return `.${extension.toLowerCase()}`;
 }
 
 /** Drive maps the folder to a real subfolder. Dropbox, GitHub and WebDAV use the ref verbatim. */

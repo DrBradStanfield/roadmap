@@ -124,7 +124,7 @@ function cloudHistory(): Promise<ChatHistoryStore | 'unavailable' | null> {
   return getChatHistory().then((s) => s ?? 'unavailable');
 }
 
-export async function listConversations(): Promise<ChatListResult | null> {
+export async function listConversations(signal?: AbortSignal): Promise<ChatListResult | null> {
   let kind: 'store' | 'fetch' = 'store';
   try {
     const store = await cloudHistory();
@@ -132,7 +132,7 @@ export async function listConversations(): Promise<ChatListResult | null> {
     if (store) return { conversations: store.listConversations(), isGuest: false };
     kind = 'fetch';
     const gen = logOffId();
-    const response = await fetchHistory();
+    const response = await fetchHistory(undefined, signal);
     if (!response.ok) {
       Sentry.captureMessage('Chat listConversations failed', {
         level: 'warning',

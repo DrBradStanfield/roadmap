@@ -1,13 +1,16 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import * as lint from './knowledge-lint';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { appendFixQueue, contentHash, entryFrom, nextState, validateAllowList, type LintState, type Topic } from './knowledge-lint';
 import {
   buildJobs, buildPrompt, estimate, parseFindings, runJobs, pendingJobs, settleState, evidenceLines, projectedUsd, modelCovered, suppressModel, main,
   DETECT_MODEL, type Job,
 } from './knowledge-lint-compare';
+import { REPO_ROOT, readLate, refuseWrites, tsxSpawn } from './test-helpers';
 
 const mk = (handle: string, type: 'guideline' | 'reference', body: string, keywords: string[]) =>
   entryFrom({ handle, type, title: handle, summary: '', keywords }, `---\ntitle: "${handle}"\n---\n${body}`);
@@ -140,7 +143,7 @@ describe('runJobs and the fix queue', () => {
     json: async () => ({ content: [{ type: 'text', text }], usage: { input_tokens: 1000, output_tokens: 100 } }),
   }) as unknown as Response;
   it('stops at --max-calls and sends the pinned model with no sampling params', async () => {
-    const bodies: any[] = [];
+    const bodies: Array<{ model: string; temperature?: number }> = [];
     const fetchImpl = async (_u: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return answer('{"findings": []}'); };
     const r = await runJobs(jobs, { apiKey: 'k', fetchImpl, maxCalls: 1, maxUsd: 5, date: 'd' });
     expect(bodies).toHaveLength(1);
@@ -148,6 +151,13 @@ describe('runJobs and the fix queue', () => {
     expect(bodies[0].temperature).toBeUndefined();
     expect(r).toMatchObject({ calls: 1, deferred: 1 });
     expect(r.usd).toBeCloseTo((1000 * 2 + 100 * 10) / 1e6, 6);
+  });
+  it('US-43 AC5b: cancels the body of an error answer, so a body that never ends does not hold the tool open', async () => {
+    const cancel = vi.fn();
+    const fetchImpl = async () => new Response(new ReadableStream({ cancel }), { status: 500 });
+    const r = await runJobs(jobs, { apiKey: 'k', fetchImpl, maxCalls: 1, maxUsd: 5, date: 'd' });
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(r).toMatchObject({ calls: 1, errors: 1, outcomes: [{ id: jobs[0].id, status: 'retry' }] });
   });
   it('writes knowledge-side findings to the queue once, refreshing last_seen on a repeat', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kqueue-'));
@@ -418,5 +428,66 @@ describe('main', () => {
       expect(await main(['--run', '--max-calls', '5', '--max-usd', bad], process.cwd(), s => out.push(s))).toBe(1);
       expect(out.join('\n')).toMatch(/--max-usd/);
     }
+  });
+});
+
+describe('US-64 AC61 a long answer through a pipe', () => {
+  let root: string, show: string[];
+  // The tool reads the repo that holds its file, so a copy of it reads the made-up entry.
+  beforeAll(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'kcompare-')));
+    const tool = 'tools/knowledge-lint-compare.ts';
+    for (const d of ['tools', 'docs/blog', 'docs/loops/chat-health']) mkdirSync(join(root, d), { recursive: true });
+    cpSync(join(REPO_ROOT, tool), join(root, tool));
+    for (const f of ['tools/knowledge-lint.ts', 'tools/anthropic-messages.ts', 'packages', 'package.json']) symlinkSync(join(REPO_ROOT, f), join(root, f));
+    writeFileSync(join(root, lint.PATHS.index), JSON.stringify([{ handle: 'made-up', type: 'reference', title: 'Made up', summary: '', keywords: ['made up'] }]));
+    writeFileSync(join(root, 'docs/blog/made-up.md'), '---\ntitle: "Made up"\n---\nA made-up line.');
+    writeFileSync(join(root, lint.PATHS.topics), JSON.stringify({ topics: [{ topic: 'made up', headings: ['Made up'], handles: ['made-up'] }] }));
+    writeFileSync(join(root, lint.PATHS.algorithm), `### Made up\n${Array.from({ length: 12_000 }, (_, i) => `Made-up row ${i}.`).join('\n')}\n`);
+    show = [join(root, tool), '--all', '--show', '0'];
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('reaches a late reader whole, with exit code 0', () => {
+    const r = readLate(show, root);
+    expect(r.stdout.match(/Made-up row \d+\./g)).toHaveLength(12_000);
+    expect(r.stdout.endsWith('Report the contradictions between A and B as JSON.\n')).toBe(true);
+    expect([r.status, r.stderr]).toEqual([0, '']);
+  });
+  it('leaves no stack when the reader stops early, and keeps exit code 0', () => {
+    const r = readLate(show, root, 'head -n 1');
+    expect([r.status, r.stderr]).toEqual([0, '']);
+  });
+  it('ends with 1 when the answer cannot be written', () => {
+    const r = refuseWrites(show, root);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('EBADF');
+  });
+
+  // The stand-in replaces fetch before the tool loads, so no call leaves the process. The tool's own wait ends when `closed` exists, not by the clock.
+  const paidRun = (reader: string) => {
+    const at = (f: string) => join(root, f);
+    for (const f of ['calls', 'closed', lint.PATHS.queue]) rmSync(at(f), { force: true });
+    writeFileSync(at(lint.PATHS.state), JSON.stringify({ version: 1, lastRun: null, cursor: 0, algorithm: {}, entries: {} }));
+    writeFileSync(at('stand-in.mjs'), `import { appendFileSync, existsSync } from 'node:fs';
+      const wait = setTimeout;
+      globalThis.setTimeout = (f, ms) => { const look = () => existsSync('closed') ? f() : wait(look, 5); return ms < 100 ? wait(f, ms) : look(); };
+      globalThis.fetch = async () => { appendFileSync('calls', 'x'); return Response.json({ content: [{ type: 'text', text: '{"findings": []}' }] }); };`);
+    const [bin, argv] = tsxSpawn([show[0], '--run', '--max-calls', '1']);
+    const r = spawnSync('bash', ['-c', `"$@" | { ${reader}; }; exit \${PIPESTATUS[0]}`, 'bash', bin, ...argv], {
+      cwd: root, encoding: 'utf8',
+      env: { ...process.env, ANTHROPIC_API_KEY: '', ANTHROPIC_TEST_API_KEY: 'test-token-good', NODE_OPTIONS: `--import ${pathToFileURL(at('stand-in.mjs'))}` },
+    });
+    const { pairs = {} } = JSON.parse(readFileSync(at(lint.PATHS.state), 'utf8')) as LintState;
+    return { ...r, calls: existsSync(at('calls')) ? readFileSync(at('calls'), 'utf8').length : 0, marked: Object.values(pairs).map(p => p.status), queue: existsSync(at(lint.PATHS.queue)) };
+  };
+  it('US-43 AC5a: --run sends nothing, marks nothing and ends with 1 when the reader has closed', () => {
+    const r = paidRun('read -r line; sleep 0.2; exec 0<&-; : > closed');
+    expect(r).toMatchObject({ calls: 0, marked: [], queue: false, status: 1, stderr: 'Nobody reads stdout, so no comparison was sent.\n' });
+  });
+  it('US-43 AC5a: --run sends its comparison and marks it done while somebody reads', () => {
+    const r = paidRun(': > closed; cat');
+    expect(r).toMatchObject({ calls: 1, marked: ['done'], status: 0, stderr: '' });
+    expect(r.stdout).toMatch(/^Using ANTHROPIC_TEST_API_KEY [^]*^State advanced/m);
   });
 });

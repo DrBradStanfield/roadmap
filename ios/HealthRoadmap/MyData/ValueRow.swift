@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ValueRow: View {
+    @Environment(\.phoneWords) private var phoneWords
     let label: String
     let value: String?
     let unit: String
@@ -40,7 +41,7 @@ struct ValueRow: View {
     }
 
     private func cardBody(_ value: String) -> some View {
-        CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent) }) {
+        CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent, words: phoneWords) }) {
             cardValue(value)
         } picture: { size in
             Sparkline(points: trend, tint: tint, size: size)
@@ -161,7 +162,7 @@ struct ValueRow: View {
             }
             .fixedSize(horizontal: stacked, vertical: false)
         } else {
-            Text("Add").foregroundStyle(Color.accentColor).accessibilityLabel("No value yet, add one")
+            Text(phoneWords.common.add).foregroundStyle(Color.accentColor).accessibilityLabel("No value yet, add one")
         }
     }
 }
@@ -210,11 +211,11 @@ extension ValueRow {
     }
 
     func spokenLabel(_ value: String, previous: String?) -> String {
-        Self.spoken(value, previous: previous)
+        Self.spoken(value, previous: previous, words: phoneWords)
     }
 
-    nonisolated static func spoken(_ value: String, previous: String? = nil) -> String {
-        [value, previous.map { "previous \($0)" }].compactMap { $0 }.joined(separator: ", ")
+    nonisolated static func spoken(_ value: String, previous: String? = nil, words: ResolvedWords) -> String {
+        [value, previous.map { words.history.previous.filled(["value": $0]) }].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Write the whole test only on Save. Cancel leaves the record as it was.
 struct RecordScreeningTestView: View {
+    private static let nextButton = "next"
+    @Environment(\.phoneWords) private var phoneWords
     let store: RecordStore
     let screeningId: String
     let tests: ScreeningTests
@@ -19,7 +21,7 @@ struct RecordScreeningTestView: View {
     var body: some View {
         ScrollViewReader { proxy in
             form.onChange(of: entry?.step) { _, step in
-                if step == .month { withAnimation { proxy.scrollTo(ScreeningText.next, anchor: .bottom) } }
+                if step == .month { withAnimation { proxy.scrollTo(Self.nextButton, anchor: .bottom) } }
             }
         }
         // Pinned here, not on the screening sheet, which stays open between saves.
@@ -41,11 +43,11 @@ struct RecordScreeningTestView: View {
                 }
             }
         }
-        .navigationTitle(editing == nil ? ScreeningText.recordNew : ScreeningText.editTitle)
+        .navigationTitle(editing == nil ? phoneWords.screening.addTest : phoneWords.screening.editTest)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }.disabled(entry?.canSave != true)
+                Button(phoneWords.common.save) { save() }.disabled(entry?.canSave != true)
             }
         }
         .announces(entry?.message)
@@ -67,20 +69,20 @@ struct RecordScreeningTestView: View {
             }
         }
         if entry.shown != .method {
-            Section(ScreeningText.when) {
+            Section(phoneWords.screening.when) {
                 if entry.shown == .month {
-                    Picker(ScreeningText.when, selection: Binding(get: { entry.draft.month }, set: { send(.month($0)) })) {
+                    Picker(phoneWords.screening.when, selection: Binding(get: { entry.draft.month }, set: { send(.month($0)) })) {
                         ForEach(months, id: \.self) { Text(DayText.month($0)).tag($0) }
                     }
                     .pickerStyle(.wheel)
                     .labelsHidden()
                     .disabled(entry.busy)
-                    Button(ScreeningText.next) { send(.monthDone) }
+                    Button(phoneWords.screening.next) { send(.monthDone) }
                         .disabled(entry.busy)
                         .buttonStyle(.accent)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
-                        .id(ScreeningText.next)
+                        .id(Self.nextButton)
                 } else {
                     Button { send(.monthAgain) } label: {
                         Text(DayText.month(entry.draft.month)).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
@@ -221,14 +223,4 @@ struct TestEntry: Equatable {
         }
         return next
     }
-}
-
-enum ScreeningText {
-    static let recordNew = "Add a test"
-    static let edit = "Edit"
-    static let editTitle = "Edit test"
-    static let pastTests = "Past tests"
-    static let latest = "Latest test"
-    static let next = "Next"
-    static let when = "When was the test?"
 }

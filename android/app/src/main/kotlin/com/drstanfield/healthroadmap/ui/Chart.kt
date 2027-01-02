@@ -1,5 +1,7 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -62,6 +64,13 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<Color>, marker: Color, history: MetricHistory, send: (ChartEvent) -> Unit) {
+    val row = shown.read.second
+    val said = "${LocalDates.current.day(row.day)}, ${row.value} ${row.unit ?: history.unit}".trim()
+    Chart(shown, axis, width, tints, marker, history.label, said, send)
+}
+
+@Composable
+internal fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<Color>, marker: Color, label: String, said: String, send: (ChartEvent) -> Unit) {
     val now by rememberUpdatedState(shown)
     val tell by rememberUpdatedState(send)
     val large = largeText()
@@ -72,7 +81,9 @@ fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<Color>, m
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val dates = LocalDates.current
     val touch = LocalHapticFeedback.current
-    LaunchedEffect(shown.held) { if (shown.held != null) touch.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    LaunchedEffect(touch) {
+        snapshotFlow { now.held }.drop(1).collect { if (it != null) touch.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    }
     val moving = rememberScrollableState { drag ->
         val before = now
         val day = width / before.length.toFloat()
@@ -80,15 +91,14 @@ fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<Color>, m
         tell(ChartEvent.Moved(back - before.view.back))
         ((back - before.view.back) * day).toFloat()
     }
-    val said = "${dates.day(shown.read.second.day)}, ${shown.read.second.value} ${shown.read.second.unit ?: history.unit}".trim()
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(if (large) 440.dp else 220.dp)
             .clearAndSetSemantics {
-                contentDescription = history.label
+                contentDescription = label
                 stateDescription = said
-                val last = shown.chart.rows.lastIndex
+                val last = shown.chart.places.lastIndex
                 progressBarRangeInfo = ProgressBarRangeInfo(shown.reading.toFloat(), 0f..last.toFloat(), (last - 1).coerceAtLeast(0))
                 setProgress { to -> tell(ChartEvent.Read(stepped(now.reading, to))); true }
             }
@@ -107,11 +117,16 @@ fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<Color>, m
             drawText(words, topLeft = Offset(size.width - words.size.width, y(value) - words.size.height / 2f))
         }
         val end = shown.start + shown.length
-        for (day in shown.range.ticks(shown.start, end, sparse = large)) {
+        val live = shown.chart.live
+        val ticks = if (live == null) shown.range.ticks(shown.start, end, sparse = large) else {
+            val step = ceil(shown.length / (if (large) 2 else 4)).toLong()
+            (ceil(shown.start).toLong()..floor(end).toLong()).filter { it.mod(step) == 0L }
+        }
+        for (day in ticks) {
             val at = ((day - shown.start) / shown.length * right).toFloat()
             drawLine(grid, Offset(at, axis.line / 2f), Offset(at, foot), 1.dp.toPx(), pathEffect = dashes(3.dp.toPx(), 3.dp.toPx()))
             if (!chartLabels(day.toDouble(), shown.start, shown.length)) continue
-            val words = measurer.measure(if (shown.range <= ChartRange.MONTH) dates.dayAndMonth(day) else dates.monthOnly(day), ink)
+            val words = measurer.measure(live?.tick?.invoke(day) ?: if (shown.range <= ChartRange.MONTH) dates.dayAndMonth(day) else dates.monthOnly(day), ink)
             drawText(words, topLeft = Offset((at - words.size.width / 2f).coerceIn(0f, (right - words.size.width).coerceAtLeast(0f)), size.height - words.size.height))
         }
         clipRect(0f, 0f, right, size.height) {
@@ -120,10 +135,15 @@ fun Chart(shown: ChartWindow, axis: ValueAxis, width: Int, tints: List<Color>, m
             }
             shown.held?.let { drawLine(quiet.copy(alpha = 0.5f), Offset(x(it), 0f), Offset(x(it), foot), 1.dp.toPx()) }
             shown.chart.lines.forEachIndexed { index, points ->
-                joined(shown.chart.joined[index].around(shown.start, end), x, y, tints[index], dashed = index > 0)
+                if (live == null) joined(shown.chart.joined[index].around(shown.start, end), x, y, tints[index], dashed = index > 0)
                 points.around(shown.start, end).forEach { point ->
                     val radius = if (point.day == shown.marked) 5.4.dp.toPx() else 3.1.dp.toPx()
-                    drawCircle(tints[index], radius, Offset(x(point.day), y(point.value)))
+                    val spot = Offset(x(point.day), y(point.value))
+                    if (live?.bars == true) {
+                        val bar = (right * 0.7 / shown.length).toFloat()
+                        drawLine(tints[index], spot, Offset(spot.x, foot), bar)
+                    }
+                    if (live?.bars != true || point.day == shown.marked || point.value == 0.0) drawCircle(tints[index], radius, spot)
                     if (point.limit) drawCircle(ground, radius - 2.dp.toPx(), Offset(x(point.day), y(point.value)))
                 }
             }

@@ -375,6 +375,21 @@ it('US-13 AC30: a FIT that gave way to a colonoscopy letter in the same save is 
   expect(outcome).toMatchObject({ screenings: 1 });
   expect(outcome.refused).toBeUndefined();
 });
+it('US-13 AC30, AC33: a ready letter refused at the commit silences the line on the iPhone, not on the website', async () => {
+  const s = { ...saving([fit(), ...files([{ type: 'colorectal', scan: 'colonoscopy' }])]), reviewedLetters: ['f0'] } as UploadState;
+  const later = answers('colorectal', 'colonoscopy_10yr', '2026-10-25');
+  for (const [platform, lines] of [['web', 1], ['phone', undefined]] as const) {
+    const { file, outcome } = await commit({ ...s, platform } as UploadState, RECORD, later, { ...PERSON, letters: true } as typeof PERSON);
+    expect(file.screenings, platform).toBe(later.screenings);
+    expect(outcome.refused?.length, platform).toBe(lines);
+  }
+});
+it('US-13 AC30: a FIT that is saved, or was not ready on the review, brings no line', async () => {
+  for (const platform of ['web', 'phone']) for (const [reviewedFits, labScreenings] of [[['a'], 1], [[], undefined]]) {
+    const { outcome } = await commit({ ...saving([fit()]), platform, reviewedFits } as UploadState);
+    expect([outcome.labScreenings, outcome.refused], platform).toEqual([labScreenings, undefined]);
+  }
+});
 
 it('US-13 AC30: an unstamped blank newer than the unread test does not promote Normal', async () => {
   const blank = { ...RECORD, screenings: { updatedAt: NOW } };

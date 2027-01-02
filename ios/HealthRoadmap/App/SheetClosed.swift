@@ -12,9 +12,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func doneToolbar(_ dismiss: DismissAction) -> some View {
-        navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+    func doneToolbar(_ dismiss: DismissAction, word: String? = nil) -> some View {
+        modifier(DoneToolbar(word: word, dismiss: dismiss))
     }
 
     /// At partial height, iOS's default glass shows the page behind the sheet.
@@ -30,6 +29,17 @@ extension View {
     func sheet<Item: Identifiable, Content: View>(item: Binding<Item?>, closeAsksOffer asksOffer: Bool,
                                                   @ViewBuilder content: @escaping (Item) -> Content) -> some View {
         SheetCloseReader(asksOffer: asksOffer) { closed in sheet(item: item, onDismiss: closed, content: content) }
+    }
+}
+
+private struct DoneToolbar: ViewModifier {
+    @Environment(\.phoneWords) private var phoneWords
+    let word: String?
+    let dismiss: DismissAction
+
+    func body(content: Content) -> some View {
+        content.navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(word ?? phoneWords.common.done) { dismiss() } } }
     }
 }
 

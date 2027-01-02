@@ -8,7 +8,7 @@ export type PlanBasis = Pick<HealthResults, 'age' | 'bmi' | 'idealBodyWeight' | 
   // ApoB, then non-HDL, then LDL-c.
   lipidMarker: LipidMarker | null;
   // Age by UTC month for screening cards and questions.
-  screeningAge?: number;
+  screeningAge?: number | undefined;
 };
 
 // Use the same inputs and now that produced results.

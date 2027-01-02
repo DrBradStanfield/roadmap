@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -58,7 +59,7 @@ class AlcoholQuestionTest : DeletePages() {
     private fun openAboutYou() {
         waitFor("My health")
         stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("My health"))
-        stage.onNodeWithContentDescription("About you").performClick()
+        stage.onNodeWithContentDescription("Settings").performClick()
         waitFor("Alcohol")
     }
 
@@ -83,12 +84,15 @@ class AlcoholQuestionTest : DeletePages() {
             choose(words)
             assertEquals("the same answer is not saved again", written, files.disk.recordsWritten)
         }
+        assertEquals(List(3) { HapticFeedbackType.Confirm }, touches)
     }
 
     @Test
     fun dismissSavesAnAnswerAndIStillDrinkSavesNothing() {
         show()
         openCard()
+        // US-83 AC65
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), touches)
         ask()
         waitFor("Your answer is kept in your record. You can change it in About you.")
         stage.assertNothingIsCut()

@@ -21,6 +21,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -75,10 +76,21 @@ class FigureLoop(val figure: Figure, private val state: MutableState<FigurePlayb
     }
 }
 
+private val playbackSaver = Saver<FigurePlayback, String>(
+    save = {
+        when (it) {
+            is FigurePlayback.Paused -> "paused"
+            is FigurePlayback.Showing -> it.step.toString()
+            else -> null
+        }
+    },
+    restore = { if (it == "paused") FigurePlayback.Paused(1) else FigurePlayback.Showing(it.toInt(), 1) },
+)
+
 /** A step shown and a pause stay when the row scrolls away. */
 @Composable
 fun loopOf(figure: Figure?): FigureLoop? {
-    val state = rememberSaveable { mutableStateOf<FigurePlayback>(FigurePlayback.Ready) }
+    val state = rememberSaveable(stateSaver = playbackSaver) { mutableStateOf<FigurePlayback>(FigurePlayback.Ready) }
     return figure?.let { remember(it) { FigureLoop(it, state) } }
 }
 
@@ -137,7 +149,7 @@ fun FigureStage(loop: FigureLoop, modifier: Modifier = Modifier) {
 @Composable
 private fun Modifier.pressed(loop: FigureLoop, still: Boolean): Modifier {
     val now = loop.now
-    val paused = LocalFigures.current.words.paused
+    val paused = phoneWord("guides.paused")
     val moving = now is FigurePlayback.Playing || now is FigurePlayback.Resting
     val press = if (still || now is FigurePlayback.Ready || now is FigurePlayback.Away) this else
         clickable(interactionSource = null, indication = null, onClickLabel = loop.figure.pauseLabel.takeIf { moving }, role = Role.Button) { loop.send(PlaybackEvent.Pressed) }

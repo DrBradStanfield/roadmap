@@ -88,7 +88,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
     const lost = (row: FileMeasurement) => !isActive(row) && !named.has(row.id);
     let state: Partial<Record<string, FileMeasurement>> = {};
     let stateAt = -1;
-    const snapshots: Array<{ id: string; sys?: FileMeasurement; dia?: FileMeasurement; rows: FileMeasurement[] }> = [];
+    const snapshots: Array<{ id: string; sys?: FileMeasurement | undefined; dia?: FileMeasurement | undefined; rows: FileMeasurement[] }> = [];
     for (const write of writes(onDay)) {
       const afterWrite = { ...state, ...Object.fromEntries(write.map((row) => [row.metricType, row])) };
       const before = snapshots.at(-1);
@@ -100,9 +100,8 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
       if (write.some(isActive)) stateAt = snapshots.length - 1;
     }
     const held = HALVES.flatMap((metric) => kept.get(slotKey('measurement', metric, day)) ?? []);
-    const shownRow = (index: number): HistoryRow => {
+    const newestFirst = snapshots.map((snapshot, index): HistoryRow => {
       const now = held.length > 0 && index === stateAt;
-      const snapshot = snapshots[index];
       const sys = now ? held.find(row => row.metricType === 'systolic_bp') : snapshot.sys;
       const dia = now ? held.find(row => row.metricType === 'diastolic_bp') : snapshot.dia;
       return {
@@ -110,8 +109,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
         id: `${day}:${snapshot.id}`, day, correction: snapshot.rows.some((row) => !!row.correctsId),
         ...(now ? { pairIds: held.map((row) => row.id) } : null),
       };
-    };
-    const newestFirst = snapshots.map((_, index) => shownRow(index)).reverse();
+    }).reverse();
     pairs.push(...newestFirst.filter((row) => row.status === 'active'), ...newestFirst.filter((row) => row.status !== 'active'));
   }
   return {
@@ -140,7 +138,7 @@ function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
   const places = new Map(onDay.map((row) => [row.id, placedAt(row)]));
   // The rows of one save share a clock, so group them by their own stamps first and order whole saves after.
   const ordered = [...onDay].sort((a, b) => instant(a) - instant(b) || places.get(a.id)! - places.get(b.id)! || cmpStr(createdAt(a), createdAt(b)) || cmpStr(a.id, b.id));
-  const found: FileMeasurement[][] = [];
+  const found: [FileMeasurement, ...FileMeasurement[]][] = [];
   for (const row of ordered) {
     const open = found.at(-1);
     const gap = open ? instant(row) - instant(open[0]) : NaN;

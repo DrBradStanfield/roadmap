@@ -9,10 +9,17 @@ vi.mock('@sentry/react-router', async (original) => ({
   ...await original<typeof import('@sentry/react-router')>(), init: vi.fn(),
 }));
 
-let options: Record<string, any>;
+// Methods, so a test can give a hook an event that the SDK's own type refuses.
+interface Hooks {
+  beforeSend(event: object, hint: object): unknown;
+  beforeSendTransaction(event: object, hint: object): unknown;
+  beforeBreadcrumb(crumb: object): unknown;
+}
+let options: Hooks;
 beforeAll(async () => {
   await import('../../instrument.server.mjs');
-  options = vi.mocked(Sentry.init).mock.calls[0][0]!;
+  const { beforeSend, beforeSendTransaction, beforeBreadcrumb } = vi.mocked(Sentry.init).mock.calls[0][0]!;
+  options = { beforeSend: beforeSend!, beforeSendTransaction: beforeSendTransaction!, beforeBreadcrumb: beforeBreadcrumb! };
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -32,7 +39,7 @@ describe('US-09 AC7j: instrument.server.mjs runs the generated scrub', () => {
   });
 
   // A breadcrumb list that is not an array makes the real scrub throw a TypeError.
-  it.each(['beforeSend', 'beforeSendTransaction'])('%s: a forced throw in the real scrub returns null', (hook) => {
+  it.each(['beforeSend', 'beforeSendTransaction'] as const)('%s: a forced throw in the real scrub returns null', (hook) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(options[hook]({ breadcrumbs: 5, extra: { note: 'kept out' } }, {})).toBeNull();
     expect(log.mock.calls).toEqual([[FIXED]]);

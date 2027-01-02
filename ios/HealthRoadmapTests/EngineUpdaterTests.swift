@@ -68,15 +68,87 @@ final class EngineUpdaterTests: XCTestCase {
         XCTAssertEqual(seen.last?.headers["user-agent"], "HealthRoadmap")
     }
 
-    func testAtMostOneCheckInSixHours() async throws {
+    func testACheckIsDueFiveMinutesAfterTheLastUnlessAsked_US25_AC93() async throws {
         await updater().checkIfDue()
         seen = []
-        let soon = await updater(at: now.addingTimeInterval(5 * 3600)).checkIfDue()
+        let soon = await updater(at: now.addingTimeInterval(299)).checkIfDue()
         XCTAssertEqual(soon, .notDue)
         XCTAssertTrue(seen.isEmpty)
-        let later = await updater(at: now.addingTimeInterval(7 * 3600)).checkIfDue()
+        let setBack = await updater(at: now.addingTimeInterval(-1)).checkIfDue()
+        XCTAssertEqual(setBack, .upToDate, "a clock set back never stops the checks")
+        seen = []
+        let asked = await updater().checkIfDue(asked: true)
+        XCTAssertEqual(asked, .upToDate)
+        XCTAssertEqual(seen.count, 2)
+        seen = []
+        let later = await updater(at: now.addingTimeInterval(300)).checkIfDue()
         XCTAssertEqual(later, .upToDate, "the same release is not fetched again")
         XCTAssertEqual(seen.count, 2, "manifest and signature only")
+    }
+
+    func testTheEngineSetsTheTimeBetweenChecksWithinBounds_US25_AC93() async throws {
+        XCTAssertEqual([nil, 7, 4.9, 0, -1, 361, .infinity, .nan].map { EngineRelease.checkInterval(minutes: $0) / 60 }, [5, 7, 5, 5, 5, 360, 360, 5])
+
+        func minutes(_ value: String) async throws -> Double? {
+            let source = fixture.bundled.source + "\nHealthEngine = Object.assign({}, HealthEngine, { updateCheckMinutes: \(value) });\n"
+            return await try HealthEngine(source: source, sourceURL: nil, session: StubHTTP.session(), quarantined: true).updateCheckMinutes()
+        }
+        let given = try await [minutes("7"), minutes("undefined"), minutes("'7'")]
+        XCTAssertEqual(given, [7, nil, nil])
+
+        await updater().checkIfDue()
+        let early = await updater(at: now.addingTimeInterval(419)).checkIfDue(every: 420)
+        let due = await updater(at: now.addingTimeInterval(420)).checkIfDue(every: 420)
+        XCTAssertEqual([early, due], [.notDue, .upToDate])
+    }
+
+    func testTheTimeUntilACheckIsDue_US25_AC93() throws {
+        XCTAssertEqual(updater().untilDue(every: 300), .seconds(300), "no check on record")
+        var state = EngineFolder.State()
+        state.lastCheck = now
+        try folder.write(state)
+        let waits = [-3600, 0, 200, 299, 9000].map { updater(at: now.addingTimeInterval($0)).untilDue(every: 300) }
+        XCTAssertEqual(waits, [.seconds(300), .seconds(300), .seconds(100), .seconds(60), .seconds(60)])
+    }
+
+    func testAnUnchangedManifestIsNotSentAgain_US25_AC93() async throws {
+        let (release, log) = (release!, log)
+        StubHTTP.handler = { request in
+            log.requests.append(request)
+            let tag = "\"\(ManifestCheck.sha256(release.manifest))\""
+            switch request.url.pathExtension {
+            case "json" where request.headers["if-none-match"] == tag: return .init(status: 304)
+            case "json": return .init(headers: ["ETag": tag], body: release.manifest)
+            case "sig": return .init(body: release.signature)
+            default: return .init(body: release.bundle)
+            }
+        }
+        let updater = updater()
+        let first = await updater.checkIfDue()
+        seen = []
+        let again = await updater.checkIfDue(asked: true)
+        XCTAssertEqual([first, again], [.staged(release.version), .upToDate])
+        XCTAssertEqual(seen.count, 1, "one request, no body")
+
+        let newer = fixture.staged(daysAfterBundled: 2, broken: true)
+        serve(newer)
+        let read = await updater.checkIfDue(asked: true)
+        XCTAssertEqual(read, .upToDate)
+        XCTAssertEqual(seen.count, 3, "a manifest that changed is read and checked")
+    }
+
+    func testAManifestThatWasRefusedIsReadAgain_US25_AC93() async throws {
+        let (release, log) = (release!, log)
+        StubHTTP.handler = { request in
+            log.requests.append(request)
+            return request.url.pathExtension == "json" ? .init(headers: ["ETag": "\"one\""], body: release.manifest) : .init(body: Data("old".utf8))
+        }
+        let updater = updater()
+        await updater.checkIfDue()
+        serve(release)
+        let again = await updater.checkIfDue(asked: true)
+        XCTAssertEqual(again, .staged(release.version))
+        XCTAssertTrue(seen.allSatisfy { $0.headers["if-none-match"] == nil })
     }
 
     func testABadSignatureFetchesNoBundle() async throws {
@@ -119,6 +191,24 @@ final class EngineUpdaterTests: XCTestCase {
         let outcome = await updater().checkIfDue()
         XCTAssertEqual(outcome, .failed)
         XCTAssertEqual(folder.stagedVersions(), [])
+        serve(release)
+        let soon = await updater(at: now.addingTimeInterval(299)).checkIfDue()
+        XCTAssertEqual(soon, .notDue, "a check with no answer counts (US-25 AC93)")
+        XCTAssertTrue(seen.isEmpty)
+        let again = await updater(at: now.addingTimeInterval(300)).checkIfDue()
+        XCTAssertEqual(again, .staged(release.version))
+    }
+
+    func testACheckCutShortDoesNotCount_US25_AC93() async throws {
+        let (gate, log) = (StubHTTP.Gate(), log)
+        StubHTTP.handler = { log.requests.append($0); return .init(gate: gate) }
+        let check = Task { await updater().checkIfDue() }
+        for _ in 0..<5000 where seen.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+        check.cancel()
+        let cut = await check.value
+        XCTAssertEqual(cut, .failed)
+        XCTAssertNil(try folder.readState(bundled: 0).lastCheck)
+        gate.open()
     }
 
     func testATrialConfirmedDuringADownloadIsKept() async throws {

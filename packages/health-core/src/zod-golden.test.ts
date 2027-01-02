@@ -2,11 +2,13 @@
 // mini build (the shared engine's bundle size): every schema the browser bundles and the iPhone
 // engine carry, and every function that parses with a schema of its own, gives the same accepts,
 // refusals (message text included) and outputs as the golden written from the classic build.
-// Rewrite the golden only for a deliberate change: ZOD_GOLDEN_WRITE=1 npx vitest run <this file>.
+// Save changed answers only for a deliberate change: ZOD_GOLDEN_WRITE=1 npx vitest run <this file>.
+// US-48 AC9a: it also fails when a schema gains a field that no saved input tries, and prints the command that adds one.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as z from './zod';
 import { callResult, checkGolden, schemaTarget, type Target } from './zod-golden.test-helpers';
 import {
   healthInputSchema, labImportPageSchema, labImportRequestSchema,
@@ -86,8 +88,9 @@ const targets: Record<string, Target> = {
     return { success: r.success, data: r.data, issues: r.errors?.issues, fields: r.errors && getValidationErrors(r.errors) };
   }) },
   // Each input's bounds as read from its schema's checks (the form's limits and the plan's grading read them).
-  fieldBounds: call([[Object.keys(healthInputSchema.shape)]], (fields: unknown) =>
-    (Array.isArray(fields) ? fields.map((f) => [f, fieldBounds(String(f)) ?? null]) : null)),
+  // A new input's name must be asked for, so each name counts as a field.
+  fieldBounds: { schema: z.array(z.array(z.union(Object.keys(healthInputSchema.shape).map((k) => z.literal(k))))), ...call([[Object.keys(healthInputSchema.shape)]], (fields: unknown) =>
+    (Array.isArray(fields) ? fields.map((f) => [f, fieldBounds(String(f)) ?? null]) : null)) },
   inputRangeFault: { schema: healthInputSchema, ...call([inputs], (o: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, inputRangeFault(k, v)]))) },
   measurementValueFault: call([Object.fromEntries(METRIC_TYPES.map((m) => [m, 50]))], (o: Record<string, number>) =>
@@ -125,12 +128,57 @@ const targets: Record<string, Target> = {
 
 describe('the golden write switch', () => {
   afterEach(() => { vi.unstubAllEnvs(); });
-  it('refuses to rewrite the golden under CI, and writes nothing', async () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'zod-golden-')), 'golden.json');
-    vi.stubEnv('ZOD_GOLDEN_WRITE', '1');
+  const scratch = () => join(mkdtempSync(join(tmpdir(), 'zod-golden-')), 'golden.json');
+  it.each(['1', 'add'])('refuses ZOD_GOLDEN_WRITE=%s under CI, and writes nothing', async (mode) => {
+    const file = scratch();
+    vi.stubEnv('ZOD_GOLDEN_WRITE', mode);
     vi.stubEnv('CI', 'true');
     await expect(checkGolden(file, { platform: schemaTarget(platform) })).rejects.toThrow('never under CI');
     expect(existsSync(file)).toBe(false);
+  });
+
+  const item = z.strictObject({ id: z.string() });
+  const old = z.union([z.strictObject({ kind: z.literal('a'), items: z.array(item) }), z.strictObject({ kind: z.literal('b') })]);
+  const grown = z.union([
+    z.strictObject({ kind: z.literal('a'), items: z.array(z.extend(item, { note: z.optional(z.number().check(z.lte(9))) })) }),
+    z.strictObject({ kind: z.literal('b'), how: z.optional(z.enum(['x', 'y'])) }),
+  ]);
+  const check = (file: string, schema: z.ZodMiniType, mode = '', untried = {}) => {
+    vi.stubEnv('CI', '');
+    vi.stubEnv('ZOD_GOLDEN_WRITE', mode);
+    return checkGolden(file, { S: { ...schemaTarget(schema), untried } });
+  };
+  it('names each field that no saved input tries, and add tries it beside the saved cases', async () => {
+    const file = scratch();
+    await check(file, old, 'add');
+    const was = JSON.parse(readFileSync(file, 'utf8')).S;
+    await expect(check(file, grown)).rejects.toThrow(/S: \[kind=a\]\.items\[\]\.note\n +S: \[kind=b\]\.how\n[^]*ZOD_GOLDEN_WRITE=add npx vitest run packages\/health-core\/src\/zod-golden\.test\.ts/);
+    await check(file, grown, 'add');
+    const after = readFileSync(file, 'utf8'), now = JSON.parse(after).S, more = now.edges.length - was.edges.length;
+    expect({ ...now, edges: now.edges.slice(more), edgeResults: now.edgeResults.slice(more) }).toEqual(was);
+    expect(now.edgeResults.slice(0, more).map((r: string) => r.split(' ').slice(0, 2).join(' '))).toEqual([
+      '[kind=b].how:right ok', '[kind=b].how:wrong refused',
+      '[kind=a].items[].note:right ok', '[kind=a].items[].note:less_than9 ok', '[kind=a].items[].note:less_than9+1 refused', '[kind=a].items[].note:less_than9+1e-9 refused',
+    ]);
+    await check(file, grown, 'add');
+    expect(readFileSync(file, 'utf8')).toBe(after);
+    await expect(check(file, old, 'add')).rejects.toThrow('Saved inputs get another answer now');
+    expect(readFileSync(file, 'utf8')).toBe(after);
+  });
+  it('add saves nothing for a field it has no right value for, and says what to do', async () => {
+    const file = scratch();
+    await check(file, old, 'add');
+    const before = readFileSync(file, 'utf8');
+    const hard = z.union([old.def.options[0], z.extend(old.def.options[1], { code: z.optional(z.string().check(z.refine(() => false))) })]);
+    await expect(check(file, hard, 'add')).rejects.toThrow(/S: \[kind=b\]\.code\n[^]*None could be built[^]*STRINGS or NUMBERS/);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+  it('takes a listed exception, and refuses one that is no longer needed', async () => {
+    const file = scratch();
+    await check(file, old, 'add');
+    const untried = { '[kind=a].items[].note': 'why', '[kind=b].how': 'why' };
+    await check(file, grown, '', untried);
+    await expect(check(file, old, '', untried)).rejects.toThrow(/take these out of `untried`/);
   });
 });
 

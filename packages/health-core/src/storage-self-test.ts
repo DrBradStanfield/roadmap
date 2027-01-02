@@ -2,7 +2,7 @@ import { createCoreRow } from './blood-tests';
 import {
   createEmptyFile,
   createMeasurement,
-  type FileLabValue,
+  type BloodMetric, type FileLabValue,
   type FileMeasurement,
   type FileMedication,
   type RoadmapFile,
@@ -27,7 +27,7 @@ function measurement(id: string, metricType: string, value: number, day: string)
   return createMeasurement({ id, metricType, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
 }
 
-function bloodTest(id: string, metric: string, value: number, day: string): FileLabValue {
+function bloodTest(id: string, metric: BloodMetric, value: number, day: string): FileLabValue {
   return createCoreRow({ id, metric, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
 }
 
@@ -133,7 +133,7 @@ export async function runStorageSelfTest(): Promise<SelfTestResult[]> {
 
     const actives = merged.file.labValues.filter((m) => m.status === 'active' && m.metricName === 'ldl');
     const total = merged.file.labValues.filter((m) => m.metricName === 'ldl').length;
-    const pass = actives.length === 1 && actives[0].id === 'y_ldl' && total === 2;
+    const pass = actives.length === 1 && actives.some(row => row.id === 'y_ldl') && total === 2;
     check('Same-day double entry resolves to one active', pass, `active=${actives[0]?.id}, totalRowsKept=${total}`);
   } catch (e) {
     check('Same-day double entry resolves to one active', false, `threw: ${(e as Error).message}`);

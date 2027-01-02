@@ -32,17 +32,7 @@ internal class ChatLine(
             try {
                 check(files.agreed())
                 val body = table.body(question, context(record, now()))
-                sending.withLock {
-                    check(files.agreed())
-                    val (proof, count) = reserve()
-                    val headers = try {
-                        proof.headers(count, body)
-                    } catch (_: java.security.InvalidKeyException) {
-                        files.retire(key)
-                        throw Refusal(GateReason.NewKeyNextTap.name)
-                    }
-                    check(files.agreed())
-                    ensureActive()
+                signed(Route.Chat.path, body.digest(), files::agreed) { headers ->
                     post.post(Route.Chat, body, headers) { status, type, reader ->
                         if (status != 200) refuse(reader)
                         answer(reader, type, show)
@@ -57,18 +47,42 @@ internal class ChatLine(
             }
         }
 
-    private suspend fun reserve(): Pair<Proof, Long> {
+    val tryAgainLater get() = GateReason.TryAgainLater.words(table)
+    val uploadConsent get() = table.uploadConsent
+    fun labsAgreed() = files.labsAgreed()
+    fun agreeLabs() = files.agreeLabs()
+    fun withdrawLabs() = files.withdrawLabs()
+
+    suspend fun <T> openLab(digest: String, allowed: () -> Boolean = files::labsAgreed, open: suspend (Map<String, String>) -> T) =
+        signed(LAB_PATH, digest, allowed, open)
+
+    private suspend fun <T> signed(path: String, digest: String, allowed: () -> Boolean,
+                                   send: suspend (Map<String, String>) -> T): T = sending.withLock {
+        check(allowed())
+        val (proof, count) = reserve(allowed)
+        val headers = try {
+            proof.headers(count, path, digest)
+        } catch (_: java.security.InvalidKeyException) {
+            files.retire(key)
+            throw Refusal(GateReason.NewKeyNextTap.name)
+        }
+        check(allowed())
+        currentCoroutineContext().ensureActive()
+        send(headers)
+    }
+
+    private suspend fun reserve(allowed: () -> Boolean): Pair<Proof, Long> {
         val existing = key.readForSend()
         val last = existing?.let { files.counter(it.id) }
-        val proof = if (existing != null && last != null) existing else register()
+        val proof = if (existing != null && last != null) existing else register(allowed)
         val next = (last ?: 0L) + 1
         files.commit(proof.id, next)
         return proof to next
     }
 
-    private suspend fun register(): Proof {
+    private suspend fun register(allowed: () -> Boolean): Proof {
         files.retire(key)
-        val token = exchange(Route.Challenge, buildJsonObject {}).getValue("challenge").jsonPrimitive.content
+        val token = exchange(allowed, Route.Challenge, buildJsonObject {}).getValue("challenge").jsonPrimitive.content
         val challenge = Base64.getUrlDecoder().decode(token)
         check(challenge.size == 56 && Base64.getUrlEncoder().withoutPadding().encodeToString(challenge) == token)
         try {
@@ -77,7 +91,7 @@ internal class ChatLine(
             } catch (_: Exception) {
                 throw Refusal(GateReason.CannotProvePhone.name)
             }
-            val reply = exchange(Route.Register, buildJsonObject {
+            val reply = exchange(allowed, Route.Register, buildJsonObject {
                 put("challenge", token)
                 putJsonArray("x5c") { proof.chain.forEach { add(it.base64()) } }
             })
@@ -89,8 +103,8 @@ internal class ChatLine(
         }
     }
 
-    private suspend fun exchange(route: Route, body: JsonObject): JsonObject {
-        check(files.agreed())
+    private suspend fun exchange(allowed: () -> Boolean, route: Route, body: JsonObject): JsonObject {
+        check(allowed())
         currentCoroutineContext().ensureActive()
         return post.post(route, body.toString().toByteArray(), emptyMap()) { status, _, reader ->
             if (status != 200) refuse(reader)
@@ -99,10 +113,14 @@ internal class ChatLine(
     }
 
     private fun refuse(reader: BufferedReader): Nothing {
-        val reason = runCatching { Json.parseToJsonElement(reader.readText()).jsonObject["reason"]?.jsonPrimitive?.content }
+        throw Refusal(gate(runCatching { reader.readText() }.getOrDefault("")).name)
+    }
+
+    internal fun gate(body: String): GateReason {
+        val reason = runCatching { Json.parseToJsonElement(body).jsonObject["reason"]?.jsonPrimitive?.content }
         val gate = GateReason.from(reason.getOrNull())
         if (gate == GateReason.NewKeyNextTap) files.retire(key)
-        throw Refusal(gate.name)
+        return gate
     }
 
     private fun answer(reader: BufferedReader, type: String?, show: (ChatReply) -> Unit): ChatReply {

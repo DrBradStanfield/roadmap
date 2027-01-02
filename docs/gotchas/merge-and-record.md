@@ -1,5 +1,21 @@
 # Merge and record
 
+## Google can ask for consent on the retry
+
+After access is revoked, Drive can reject a cached token and Google can ask for consent when replacing it. Keep the attempt with the consent request so accepting it cannot restart the one retry. See `DriveSignInTest.consentOnTheOneRetryKeepsTheAttempt` (US-83 AC21).
+
+## Android renews Drive access after an erase
+
+The Drive account hint belongs to the link. Keep it through record cleanup so Google can renew access for a waiting erase after a restart. Drive’s permission ID still decides which account can receive it. See `DropboxStoreTest.driveDeliversAnOwedEraseAfterRestart` (US-83 AC21).
+
+## Android can lose the edit notice after a save
+
+`cloudEdit` marks the change pending and queues the session save. The separate `edited` step updates Sync and tells an opening connection to read again. If that step fails, ask the engine for status with the pending mark and guard against an older opening answer. See `DropboxStoreTest` (US-83 AC6).
+
+## Android retries a refused write
+
+`record-session.ts` sets the pending marker once and can try the phone write twice. Each try reads the record again. If the marker failed, `CloudFiles` must refuse both writes until a `set` succeeds. See `CloudFilesTest.aChangeThatCannotBeMarkedIsNotWritten` (US-83 AC6).
+
 ## Erase left file in cloud folder
 
 - **2026-11-23 a file the erase did not remove from the person's cloud folder is a stated limit, not a defect (US-11 AC1a, AC5).** Symptom: an uploaded original stayed in the cloud folder after an erase, and a fix was being planned. Root cause: none in code. An erase has never removed originals from a cloud folder; AC1a says such a copy stays "like any original already there", and AC5 names those copies in the erase's confirm. Fix: none. Rule: read the story's ACs before planning a fix for a "leftover"; change the story first if the limit should go. Evidence: docs/user-stories.md US-11 AC1a and AC5.

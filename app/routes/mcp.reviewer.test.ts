@@ -470,6 +470,26 @@ describe('US-32 AC38 — the right login connects with no third-party sign-in, a
     expect(events('mcp_connect_failed')).toEqual([]);
   });
 
+  it('shares the 40 rows a minute with the other sign-in exits, and answers the same over the limit (US-32 AC34a)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.spyOn(crypto, 'randomBytes').mockImplementation(((size: number) => Buffer.alloc(size, 7)) as never);
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000000');
+    const from = { 'fly-client-ip': '203.0.113.7' };
+    const state = reviewerState(await consentHtml());
+    const right = async () => {
+      const res = await signIn(state, USERNAME, PASSWORD, from);
+      return [res.status, [...res.headers], await res.text()];
+    };
+    const first = await right();
+    expect(first[0]).toBe(302);
+    await signIn(state, USERNAME, 'wrong', from); // has its own limit, so it takes none of the 40
+    for (let i = 0; i < 38; i++) await get('/mcp/callback?code=c&state=s', from);
+    expect(await right()).toEqual(first); // row 40
+    expect(await right()).toEqual(first); // over the limit
+    expect(events('mcp_connect_failed').map((row) => row.reason)).toEqual(['reviewer-credentials', ...Array(38).fill('no-cookie')]);
+    expect(events('mcp_connect')).toHaveLength(2);
+  });
+
   it('still counts the consent press on the provider branch', async () => {
     const res = await pressProvider(allStates(await consentHtml()).at(-1)!);
     expect(res.status).toBe(302);
@@ -782,7 +802,7 @@ describe('US-32 AC38 — reviewer=1 is refused where it does not belong', () => 
     process.env.GOOGLE_DRIVE_CLIENT_ID = 'g-id';
     process.env.GOOGLE_DRIVE_SECRET = 'g-secret';
     const html = await consentHtml();
-    const google = allStates(html).find((state) => unpackSealed<{ provider: string }>('state', state)?.provider === 'google')!;
+    const google = allStates(html).find((state) => unpackSealed<{ provider: string; clientId: string }>('state', state)?.provider === 'google')!;
     const res = await signIn(google, USERNAME, PASSWORD);
     expect(res.status).toBe(400);
     expect(res.headers.get('location')).toBeNull();

@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { postMessages } from './anthropic-messages';
+import { postMessages, printBeforePaying } from './anthropic-messages';
 import { parseProposedEdits, type ProposedEdit } from '../packages/health-core/src/chat-edits';
 import { chatEditToolsFor } from '../packages/health-core/src/chat-tools';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams } from '../packages/health-core/src/models';
@@ -231,7 +231,7 @@ console.log(`\n${BOLD}=== Chat Tool-Use (Form-Edit) Harness ===${RESET}\n`);
 console.log(`Model:       ${MODEL}`);
 console.log(`Cases:       ${CASES.length}`);
 console.log(`Runs each:   ${runs} (majority pass)`);
-console.log(`Concurrency: ${concurrency}\n`);
+await printBeforePaying(`Concurrency: ${concurrency}\n\n`);
 
 const t0 = Date.now();
 const results = await runAll();

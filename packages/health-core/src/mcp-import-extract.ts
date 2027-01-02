@@ -186,7 +186,7 @@ function firstRows(result: UnifiedExtractionResult, n: number): UnifiedExtractio
 export function prepareImport(
   file: RoadmapFile,
   bundle: ImportBundle,
-  ctx: EditContext & { maxCorrectionAgeDays?: number; payloadId: string },
+  ctx: EditContext & { maxCorrectionAgeDays?: number | undefined; payloadId: string },
 ): PreparedImport {
   const latestDay = ctx.latestDay ?? localDay(ctx.now);
   const system = unitSystemOf(file.profile);
@@ -236,11 +236,11 @@ export function prepareImport(
       };
       const printed = (value: { printedName?: string }) => (value.printedName ? { printedName: oneLine(value.printedName).slice(0, MAX_NAME_LENGTH) } : null);
       // On the folder route, a row's own day marks a previous-results column.
-      const previousColumn = (value: { recordedAt?: string }) => bundle.route !== 'assistant' && !!value.recordedAt;
+      const previousColumn = (value: { recordedAt?: string | undefined }) => bundle.route !== 'assistant' && !!value.recordedAt;
       // Judge blood pressure halves together per report, never in isolation.
       const offerCore = (
         metric: MetricType, own: string, reported: { value: number; unit?: string }, label: string,
-        value: { confidence: ImportCandidate['confidence']; question?: string; printedName?: string; comparator?: Comparator },
+        value: { confidence: ImportCandidate['confidence']; question?: string | undefined; printedName?: string; comparator?: Comparator },
       ) => {
         const check = bundle.checked ? null : appendMeasurement(file, { metricType: metric, ...reported, recordedAt: own, now: ctx.now, latestDay });
         if (check && !check.ok && check.reason !== 'slot-occupied' && !isPairRefusal(check.message)) {

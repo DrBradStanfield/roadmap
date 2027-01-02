@@ -7,6 +7,7 @@
 
 // Validate fixtures before any paid API call.
 import { summaryLine } from '../packages/health-core/src/models';
+import { printBeforePaying } from './anthropic-messages';
 import { apiErrorCount, routeQuery, runAll } from './test-chatbot-matching-calls';
 import {
   ANSWER_MODEL, BLOG_INDEX, FULL_HANDLES, ROUTER_MODEL, VALID_HANDLES, answerCheckMode, answerStats, callStats, concurrency,
@@ -26,7 +27,7 @@ console.log(`Queries:     ${filtered.length}${fixedHandle.length ? ` + ${fixedHa
 console.log(`Runs each:   ${runs}`);
 console.log(`Concurrency: ${concurrency}`);
 if (answerCheckMode) console.log(`Answer model: ${ANSWER_MODEL}`);
-console.log(`Threshold:   ≤${(varianceThreshold * 100).toFixed(0)}% variance\n`);
+await printBeforePaying(`Threshold:   ≤${(varianceThreshold * 100).toFixed(0)}% variance\n\n`);
 const hiddenIn = (key: 'expected' | 'must_not_route') =>
   [...new Set(filtered.flatMap(q => q[key] ?? []).filter(h => FULL_HANDLES.has(h) && !VALID_HANDLES.has(h)))].join(', ') || 'none';
 if (hiddenIn('expected') !== 'none' || hiddenIn('must_not_route') !== 'none') {

@@ -53,7 +53,7 @@ final class RecordDesignPassTests: XCTestCase {
         XCTAssertNotNil(egfr.previous, "and the one before it")
         XCTAssertEqual(egfr.source, "calculated")
         XCTAssertEqual(MetricDetailView.egfrShown(on: creatinine, in: data), egfr)
-        let row = MyDataView.egfrValueRow(egfr)
+        let row = DrawnTopic.Value(egfr: egfr, opens: creatinine).row(nil)
         XCTAssertEqual(row.value, egfr.value)
         XCTAssertEqual(row.unit, egfr.unit)
         XCTAssertEqual(row.day, egfr.day)

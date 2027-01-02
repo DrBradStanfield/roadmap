@@ -8,7 +8,7 @@ import { declineLabel, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, saveLabel } from './upload-view';
 
 export interface ScreeningLine { lead: string; type: string; tail: string; checked: boolean; disabled: boolean; result: ResultQuestion | null }
-export interface FitLine { fileId: string; title: string; printed?: string; line?: string; screening?: ScreeningLine; day?: string | null; dayLabel?: string; pickerLine?: string; ready: boolean }
+export interface FitLine { fileId: string; title: string; printed?: string | undefined; line?: string | undefined; screening?: ScreeningLine; day?: string | null; dayLabel?: string; pickerLine?: string; ready: boolean }
 const screeningLine = (box: ScreeningBox, type: string, lead: string, tail: string): ScreeningLine => ({
   lead, type, tail, checked: !!box.date && box.ticked, disabled: !box.date || !!box.disabled, result: resultQuestion(box),
 });

@@ -241,7 +241,8 @@ data class UploadLetter(
 
 @Serializable
 data class UploadLetterFields(
-    val contentMd: String
+    val contentMd: String,
+    val blocks: kotlin.collections.List<ShelfBlock>? = null
 )
 
 @Serializable
@@ -373,7 +374,8 @@ data class UploadViewFileLine(
 data class UploadViewFileRow(
     val fileId: String,
     val name: String,
-    val status: String
+    val status: String,
+    val notFullyRead: Boolean? = null
 )
 
 @Serializable

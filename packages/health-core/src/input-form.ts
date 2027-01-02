@@ -4,7 +4,7 @@ import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
   AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
-  intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
+  intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
 import type { MetricType } from './units';
@@ -18,7 +18,7 @@ export type FormField =
   // New choices use YYYY-MM and never precede `min`.
   | { kind: 'month'; key: string; label: string; value: string; when: 'past' | 'future'; min?: string }
   | { kind: 'number'; key: string; label: string; hint?: string; value: string; min: number; max: number }
-  | { kind: 'measurement'; metric: MetricType; label: string; hint?: string };
+  | { kind: 'measurement'; metric: MetricType; label: string; hint?: string | undefined };
 
 export interface FormGroup { id: string; title: string; notes: string[]; fields: FormField[] }
 
@@ -109,6 +109,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   const followup = (r: ScreeningRule, method: string): FormField[] => {
     const [, statusKey, dateKey] = chainKeys(r);
     if (!opensFollowup(r, shown(r))) return [];
+    if (!statusKey || !dateKey) throw new Error('Follow-up needs status and date fields');
     const name = followupName(r.id, method);
     const status = str(statusKey);
     // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
@@ -188,14 +189,15 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   const byResult = SCREENING_RULES.find((r) => r.result?.key === key);
   if (byChoice?.result && byChoice.dateKey) {
     const closes = byChoice.id === 'dexa' ? value !== onlyMethod(byChoice) : value === byChoice.notStarted || value === '';
-    clear(...(closes ? [byChoice.dateKey, ...chainKeys(byChoice)] : intervalClosedBy(key, value, readScreening(scr, key))));
+    if (closes) clear(byChoice.dateKey, ...chainKeys(byChoice));
   } else if (key === 'lung_smoking_history') {
     if (value === 'never_smoked' || value === '') clear('lung_pack_years', LUNG.choice.key, LUNG.dateKey!, ...chainKeys(LUNG));
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
     const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key)!, dateKey = `${r.id}_followup_date`;
-    clear(...(!followupStarted(value) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    if (!followupStarted(value)) clear(dateKey);
+    if (r.followupInterval && (value !== 'completed' || readScreening(scr, key) !== 'completed')) clear(r.followupInterval.key);
     // A new follow-up never takes over an earlier one's month, which `screeningsToInputs` hides. The page needs this write; in the file the status has blanked it.
     if (asksEachResult(r) && followupStarted(value) && !followupStarted(readScreening(scr, key))) writes.push([dateKey, '']);
   }
@@ -254,8 +256,9 @@ export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop
 export function supplementNameCut(name: string): string {
   const points = Array.from(name);
   let end = Math.min(points.length, 100);
-  if (end < points.length && COMBINING_MARK.test(points[end])) {
-    while (end > 0 && COMBINING_MARK.test(points[end - 1])) end--;
+  const combining = (point: string | undefined) => point !== undefined && COMBINING_MARK.test(point);
+  if (combining(points[end])) {
+    while (end > 0 && combining(points[end - 1])) end--;
     end = Math.max(0, end - 1);
   }
   return points.slice(0, end).join('');
@@ -280,9 +283,14 @@ export function customSupplementMatch<T extends RecordedSupplement>(name: string
   const active = named.filter(s => s.status === 'active');
   const pool = active.length ? active : named;
   const exact = pool.filter(s => s.supplementName.trim() === typed);
+  return newestSupplement(exact.length ? exact : pool);
+}
+
+/** The first of the rows changed last. */
+export function newestSupplement<T extends { updatedAt?: string }>(rows: readonly T[]): T | undefined {
   // By instant: a stamp may carry an offset, so its text order is not its time order.
   const at = (s: T) => { const t = stampInstant(s.updatedAt); return Number.isNaN(t) ? -Infinity : t; };
-  return (exact.length ? exact : pool).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
+  return rows.reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
 }
 
 // Adding an active supplement keeps its dose.

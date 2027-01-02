@@ -19,10 +19,12 @@ const MARKER = 'MARKER_7b3e';
 const FIXED_MESSAGE = 'Sentry scrub pipeline error';
 const FIXED_EXCEPTION = { values: [{ type: 'SentryPipelineError', value: 'dropped' }] };
 const ALLOWED = ['event_id', 'timestamp', 'platform', 'level', 'release', 'environment', 'sdk', 'message', 'exception'];
-type Item = [{ type: string }, Record<string, any>];
+type Item = [{ type: string }, Sentry.Event];
+// An event has a message or an exception.
+type SentEvent = Sentry.Event & { sdk: Sentry.SdkInfo } & ({ message: string } | { message?: undefined; exception: { values: Sentry.Exception[] } });
 type Envelope = [Record<string, unknown>, Item[]];
 const items = () => (envelopes as Envelope[]).flatMap(([, list]) => list);
-const events = () => items().filter(([h]) => h.type === 'event').map(([, p]) => p);
+const events = () => items().filter(([h]) => h.type === 'event').map(([, p]) => p as SentEvent);
 const plan = { lock: false, freeze: false, throwingGetter: false };
 /** At the marking hook, per SDK self-report: the hint's flag, and whether the event held the planted content. */
 const seen: Array<{ own: unknown; marker: boolean }> = [];
@@ -202,7 +204,7 @@ describe('US-09 AC7i: the SDK\'s own report is rebuilt at the transport (server)
 describe('US-09 AC7i: the transport wrapper drops what it cannot rebuild', () => {
   async function sendThrough(envelope: unknown) {
     const { selfReportTransport } = await import('../../instrument-self-report.mjs');
-    const inner = { send: vi.fn(async () => ({ statusCode: 200 })), flush: async () => true };
+    const inner = { send: vi.fn(async (_envelope: unknown) => ({ statusCode: 200 })), flush: async () => true };
     const result = await selfReportTransport(() => inner)({}).send(envelope as never);
     return { result, inner };
   }

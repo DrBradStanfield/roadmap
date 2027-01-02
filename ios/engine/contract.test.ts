@@ -1,3 +1,4 @@
+import { requiredDoors, contractSchema } from './contract-swift';
 import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { answered } from './bundle.test-helpers';
 
 const file = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 
-const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map(name => readCode(join(__dirname, name))).join('\n');
+const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts', 'medication-doors.ts', 'cloud-step.ts'].map(name => readCode(join(__dirname, name))).join('\n');
 
 describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
   it('generates bridge-contract.json byte for byte, so the bridge id is unchanged', () => {
@@ -114,4 +115,18 @@ describe('US-25 AC18c: the Edit the app sends (I-2 step 2)', () => {
     expect(answered('applyEditJson', record, '{"kind":"add","metric":"weight"}', '2026-10-21T08:00:00.000Z', 'phone')).toEqual(refused);
     expect(answered('cloudEdit', '{"kind":"add","metric":"weight"}', 'e', 'si', '2026-10-21T08:00:00.000Z')).toEqual(refused);
   });
+});
+
+it('US-25 AC94 needs no record and keeps the boot contract of a bundle without phone words', () => {
+  const old = JSON.parse(file('bridge-contract.json'));
+  expect(entry.schemaVersion).toBe(5);
+  expect(entry.phoneWordsJson).toHaveLength(0);
+  expect(DOORS.phoneWordsJson.args).toEqual([]);
+  expect(DOORS.phoneWordsJson.optionalDoor).toBe(true);
+  expect(requiredDoors(contractSchema())).toEqual(Object.keys(old.doors).sort());
+  expect(old.doors).not.toHaveProperty('phoneWordsJson');
+  const answer = entry.phoneWordsJson();
+  expect(answer + '\n').toBe(file('../../packages/health-core/src/__fixtures__/phone-words.json'));
+  expect(DOORS.phoneWordsJson.result.parse(JSON.parse(answer))).toEqual(JSON.parse(answer));
+  expect(DOORS.phoneWordsJson.result.parse({ entry: {} })).toEqual({ entry: {} });
 });

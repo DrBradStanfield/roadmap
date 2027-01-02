@@ -27,6 +27,8 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
     'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements') + doorsSwift(SHEET_DOORS),
     'HealthRoadmap/Engine/Generated/EngineUpload.swift': answerFile('upload') + doorsSwift(UPLOAD_DOORS),
+    'HealthRoadmap/Engine/Generated/EnginePhoneWords.swift': answerFile('phoneWords') + doorsSwift(WORD_DOORS),
+    'HealthRoadmap/Engine/Generated/EngineCloudStep.swift': answerFile('cloudStep') + doorsSwift(CLOUD_STEP_DOORS),
     'HealthRoadmap/Engine/Generated/EngineInbox.swift': answerFile('inbox') + doorsSwift(INBOX_DOORS),
   };
 }
@@ -141,7 +143,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements' | 'inbox' | 'upload';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements' | 'inbox' | 'upload' | 'cloudStep' | 'phoneWords';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -159,9 +161,12 @@ export function typeGroup(schema: Schema) {
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave', 'BloodTestSearch'], schema.types);
   const inbox = reached(['InboxAnswer'], schema.types);
   const upload = reached(['UploadViewFit'], schema.types);
+  const words = reached(['PhoneWords'], schema.types);
+  const cloudStep = reached(['CloudStep'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : inbox.has(name) ? 'inbox' : upload.has(name) ? 'upload' : 'optional';
+    if (words.has(name)) return 'phoneWords';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : inbox.has(name) ? 'inbox' : upload.has(name) ? 'upload' : cloudStep.has(name) ? 'cloudStep' : 'optional';
     if (screen.has(name)) return documents.has(name) ? 'documents' : figures.has(name) ? 'libraryReading' : 'screen';
     return 'answers';
   };
@@ -197,6 +202,7 @@ function reached(from: (string | WireType)[], types: Record<string, Named>): Set
     else if (type.type === 'ref' && !seen.has(type.ref!)) {
       seen.add(type.ref!);
       const shape = types[type.ref!];
+      if (!shape) throw new Error('Expected a named contract type');
       (shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : []).forEach(visit);
     }
   };
@@ -341,12 +347,25 @@ const LIBRARY_DOORS: readonly string[] = ['libraryReadingJson', 'libraryFigureJs
 const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
 // The upload's doors that take `fits`, beside the FIT row's types.
 const UPLOAD_DOORS: readonly string[] = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
+const WORD_DOORS = ['phoneWordsJson'];
+const CLOUD_STEP_DOORS = ['cloudStepJson', 'placeName'];
 const TYPED_DOORS = ['typedEntryJson', 'onboardingAnswerJson'];
-const SHEET_DOORS = ['bloodTestSearchJson'];
-const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS];
+const SHEET_DOORS = ['bloodTestSearchJson', 'phoneHoldsJson'];
+const APART = [...TYPED_DOORS, ...SHEET_DOORS, ...LIBRARY_DOORS, ...INBOX_DOORS, ...UPLOAD_DOORS, ...CLOUD_STEP_DOORS, ...WORD_DOORS];
+
+function capitalized(name: string) {
+  const first = name[0];
+  if (!first) throw new Error('Expected a Swift name');
+  return first.toUpperCase() + name.slice(1);
+}
 
 function doorsSwift(names: readonly string[], schema = contractSchema()): string {
-  return ['', 'extension HealthEngine {', ...names.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';
+  const methods = names.flatMap(name => {
+    const door = schema.doors[name];
+    if (!door) throw new Error(`Missing contract door ${name}`);
+    return swiftDoor(name, door);
+  });
+  return ['', 'extension HealthEngine {', ...methods, '}'].join('\n') + '\n';
 }
 
 /** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door (the library's
@@ -363,7 +382,7 @@ export function engineDoorsSwift(schema = contractSchema()): string {
     ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
   for (const [name, door] of Object.entries(schema.doors)) if (!APART.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
-    const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;
+    const method = `read${capitalized(name)}Event`;
     const type = swiftType(payload);
     lines.push('', `    static func ${method}(_ text: String) -> ${type}${payload.word ? '' : '?'} {`,
       payload.word ? `        ${type}(rawValue: text)` : `        try? JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }');
@@ -375,7 +394,7 @@ export function engineDoorsSwift(schema = contractSchema()): string {
 export type DoorSchema = Schema['doors'][string];
 
 function swiftDoor(name: string, door: DoorSchema): string[] {
-  const method = `door${name[0].toUpperCase()}${name.slice(1)}`;
+  const method = `door${capitalized(name)}`;
   // A contract argument is always sent; an optional trailing one only when given.
   const params = [...door.args.map((a) => `${a.name}: ${swiftType(a)}${a.nullable ? '?' : ''}`), ...(door.optionalArgs ?? []).map((a) => `${a.name}: ${swiftType(a)}? = nil`)];
   const value = (a: WireField) => (a.type === 'bytes' ? (a.nullable ? `${a.name}.map { arrayBuffer($0) as Any } ?? NSNull()` : `arrayBuffer(${a.name})`)
@@ -412,7 +431,7 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   ] : type && (separateReader || door.optionalDoor || door.kind === 'promise') ? [
     '', door.optionalDoor ? `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`
       : `    /// Read the JSON reply from \`${name}\`.`,
-    `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
+    `    static func read${capitalized(name)}(_ text: String) throws -> ${type} {`,
     `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'] : [];
   if (door.kind === 'settle') {
     if (!door.settled) throw new Error(`${name}: missing settled answer`);

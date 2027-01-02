@@ -1,4 +1,5 @@
 // Never log upload state. It holds file names, hashes and read values.
+import { phonePlatform } from './place';
 import { initialUpload, transition, uploadFileName, type UploadEvent, type UploadState } from '../../packages/health-core/src/upload-flow';
 import { ATTEST_PART, maybeText, NETWORK_FAILURE, PHONE_CHANGE, platform, UPLOAD_EVENTS, UPLOAD_STATE, webDocumentFix } from '../../packages/health-core/src/upload-schema';
 import { knownAs, knownIndex, readIsLegacy, type KnownIndex } from '../../packages/health-core/src/upload-known';
@@ -13,6 +14,7 @@ import { birthInBounds } from '../../packages/health-core/src/calc-basic';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
 import { isSex } from '../../packages/health-core/src/profile-codes';
 import type { DocumentFix } from '../../packages/health-core/src/upload-choices';
+import { letterBlocks } from './documents';
 import { uploadSavePlan } from '../../packages/health-core/src/upload-plan';
 import { uploadUsageCounts } from '../../packages/health-core/src/upload-usage';
 import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -59,7 +61,7 @@ function localFailure(local: z.infer<typeof LOCAL>): { failure: UploadFailure; d
     default: return { failure: 'network', detail: { network: local.kind } };
   }
 }
-export const readFailure = ({ status, body, contentType, local }: { status: number | null; body: string | null; contentType: string | null; local?: z.infer<typeof LOCAL> }) =>
+export const readFailure = ({ status, body, contentType, local }: { status: number | null; body: string | null; contentType: string | null; local?: z.infer<typeof LOCAL> | undefined }) =>
   (local ? localFailure(local) : appGateFailure(status, body, contentType));
 
 const E = UPLOAD_EVENTS;
@@ -191,8 +193,13 @@ const reviewed = <T,>(make: (state: UploadState, record: RoadmapFile, nowIso: st
 // The page keeps engineError for a later call that gives no answer.
 export const uploadViewOf = reviewed((state, record, now, review, cloud, person) => {
   const page = person && uploadListPage(state, record, now, review, cloud, person);
-  return { ...uploadView(state, record, now, review, cloud, undefined, person), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
+  return { ...uploadView(state, record, now, review, cloud, undefined, person, phonePlatform()), ...(page?.fits && { fits: page.fits }), ...(page?.letterRows && { letters: page.letterRows }), engineError: REFUSAL_WORDS['engine-error'] };
 });
-export const uploadPlanOf = reviewed(uploadSavePlan);
+export const uploadPlanOf = reviewed((...args) => {
+  const plan = uploadSavePlan(...args);
+  return { ...plan, documents: plan.documents.map(({ fields, ...row }) => ({
+    ...row, fields: { ...fields, blocks: letterBlocks(fields.contentMd, fields.title) },
+  })) };
+});
 
 export const uploadUsage = (stateJson: string) => answer(() => uploadUsageCounts(readState(stateJson, true, true)));

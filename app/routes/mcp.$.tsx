@@ -16,7 +16,7 @@ import {
   type McpClientLabel,
 } from '../lib/mcp-clients.server';
 import { isMcpEnabled, issuer } from '../lib/mcp-config.server';
-import { allowAuthorize, allowRateLimitEvent, allowTokenFrom, claimCode, CODE_LIFETIME_SECONDS, grantLive, issueTokens, STATE_LIFETIME_SECONDS, type CodePayload, type Grant, type RefreshPayload, type StatePayload } from '../lib/mcp-grants.server';
+import { allowAuthorize, allowRateLimitEvent, allowSignInEventFrom, allowTokenFrom, claimCode, CODE_LIFETIME_SECONDS, grantLive, issueTokens, STATE_LIFETIME_SECONDS, type CodePayload, type Grant, type RefreshPayload, type StatePayload } from '../lib/mcp-grants.server';
 import {
   availableProviders,
   isProvider,
@@ -156,12 +156,12 @@ async function providerCallback(request: Request, url: URL): Promise<Response> {
   const held = readCookie(request, STATE_COOKIE);
   const state = held ? unpackSealed<StatePayload>('state', held) : null;
   if (!state) {
-    connectFailed('no-cookie', undefined, sealMiss(held));
+    if (allowSignInEventFrom(request)) connectFailed('no-cookie', undefined, sealMiss(held));
     return htmlError('That sign-in did not start here, or it took too long. Please start again from your assistant.');
   }
   const clear = { 'Set-Cookie': CLEAR_STATE_COOKIE };
   if (!state.nonce || !sameNonce(url.searchParams.get('state') ?? '', state.nonce)) {
-    connectFailed('nonce-mismatch', state);
+    if (allowSignInEventFrom(request)) connectFailed('nonce-mismatch', state);
     return htmlError('That sign-in could not be matched to this browser. Please start again from your assistant.', clear);
   }
 
@@ -170,20 +170,20 @@ async function providerCallback(request: Request, url: URL): Promise<Response> {
   const back = clientReturn(state);
 
   if (denied || !code) {
-    connectFailed('provider-denied', state);
+    if (allowSignInEventFrom(request)) connectFailed('provider-denied', state);
     back.searchParams.set('error', 'access_denied');
     return redirectTo(back.toString(), clear);
   }
 
   const refreshToken = await providerExchange(state.provider, code);
   if (!refreshToken) {
-    connectFailed('exchange-failed', state);
+    if (allowSignInEventFrom(request)) connectFailed('exchange-failed', state);
     back.searchParams.set('error', 'server_error');
     back.searchParams.set('error_description', `${providerLabel(state.provider)} would not complete the connection`);
     return redirectTo(back.toString(), clear);
   }
 
-  return redirectTo(mintClientCode(state, { rt: refreshToken }), clear);
+  return redirectTo(mintClientCode(request, state, { rt: refreshToken }), clear);
 }
 
 function clientReturn(state: StatePayload): URL {
@@ -193,7 +193,7 @@ function clientReturn(state: StatePayload): URL {
   return back;
 }
 
-function mintClientCode(state: StatePayload, grant: Grant): string {
+function mintClientCode(request: Request, state: StatePayload, grant: Grant): string {
   const payload: CodePayload = {
     clientId: state.clientId,
     provider: state.provider,
@@ -206,7 +206,7 @@ function mintClientCode(state: StatePayload, grant: Grant): string {
   const back = clientReturn(state);
   back.searchParams.set('code', packSealed('code', state.clientId, payload));
   // Counts codes minted. Redemption can still fail at /token.
-  void recordServerEvent('mcp_connect', {
+  if (allowSignInEventFrom(request)) void recordServerEvent('mcp_connect', {
     client: mcpClientLabel(state.clientId),
     provider: providerTag(state.provider),
     ...(grant.rv === undefined ? {} : { via: 'reviewer' as const }),
@@ -232,16 +232,16 @@ async function consentGiven(request: Request): Promise<Response> {
   const form = new URLSearchParams(body);
   const state = unpackSealed<StatePayload>('state', form.get('state') ?? '');
   if (!state) {
-    connectFailed('state-expired');
+    if (allowSignInEventFrom(request)) connectFailed('state-expired');
     return htmlError('That sign-in took too long. Please start again from your assistant.');
   }
   const who = mcpClientLabel(state.clientId);
   if (!isProvider(state.provider) || !availableProviders().includes(state.provider)) {
-    connectFailed('provider-unavailable', state);
+    if (allowSignInEventFrom(request)) connectFailed('provider-unavailable', state);
     return htmlError('That storage provider is not available here. Please start again from your assistant.');
   }
   if (form.get('reviewer') === '1') return reviewerSignIn(request, form, state);
-  void recordServerEvent('mcp_consent_posted', { client: who, provider: providerTag(state.provider) });
+  if (allowSignInEventFrom(request)) void recordServerEvent('mcp_consent_posted', { client: who, provider: providerTag(state.provider) });
 
   const nonce = crypto.randomBytes(32).toString('base64url');
   const sealed = packSealed('state', state.clientId, { ...state, nonce });
@@ -276,7 +276,7 @@ function reviewerSignIn(request: Request, form: URLSearchParams, state: StatePay
     reviewerFailures.take(ip, 1);
     return retry('reviewer-credentials', 'That username or password is not right.', 200);
   }
-  return redirectTo(mintClientCode(state, { rt: '', rv: generation }));
+  return redirectTo(mintClientCode(request, state, { rt: '', rv: generation }));
 }
 
 /** Return `invalid_grant` for any dead grant: Claude only recovers from standard

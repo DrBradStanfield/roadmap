@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.afterDraw
 import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.MyDataRow
@@ -37,6 +38,7 @@ import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.medicines.Medicines
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.OpenRecord
+import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.screenings.Screenings
 import com.drstanfield.healthroadmap.supplements.Supplements
 import com.drstanfield.healthroadmap.ui.EraseControls
@@ -85,13 +87,13 @@ internal val tints get() = RowTints.read(appText("shared-constants.json"))
 /** The app's screens over a state the test chooses, in the app's own window. Answers the state as it is after any taps. */
 internal fun Stage.show(state: HealthState, dark: Boolean = false, fontScale: Float = 1f, figure: suspend (LibraryFigureKey) -> Figure? = { null }): () -> HealthState = activityRule.scenario.draw(state, dark, fontScale, figure).also { waitForIdle() }
 
-internal fun ActivityScenario<MainActivity>.draw(state: HealthState, dark: Boolean = false, fontScale: Float = 1f, figure: suspend (LibraryFigureKey) -> Figure? = { null }): () -> HealthState {
+internal fun ActivityScenario<MainActivity>.draw(state: HealthState, dark: Boolean = false, fontScale: Float = 1f, figure: suspend (LibraryFigureKey) -> Figure? = { null }, store: RecordStore? = null): () -> HealthState {
     val values = ValueControls(Values.Idle(), QuestionWords.read(appText("shared-constants.json"))) {}
     var shown by mutableStateOf(state)
     onActivity { activity ->
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), MedicineControls(Medicines.Idle, values.words, null), figure, { shown = shown.on(HealthEvent.Opened(it)) }) { shown = shown.on(HealthEvent.Back) } }
+                RoadmapTheme(dark) { RoadmapApp(shown, tints, values, EraseControls(Erase.Idle, values.words) {}, ScreeningControls(Screenings.Idle(), values.words) {}, SupplementControls(Supplements.Idle(), values.words, null), MedicineControls(Medicines.Idle, values.words, null), figure, { shown = shown.on(HealthEvent.Opened(it)) }, drawn = store?.afterDraw(activity.window.decorView) ?: { _ -> }) { shown = shown.on(HealthEvent.Back) } }
             }
         }
     }
@@ -162,9 +164,11 @@ internal fun bytesOf(bundle: Bundle): String {
     }
 }
 
-/** What Compose hands Android to keep, for every window. */
+/** What Compose hands Android to keep, for every window, but for the random key a launcher (share sheet, permission) finds its answer by. */
 @Suppress("DEPRECATION")
 fun composeKeeps(bundle: Bundle): List<String> = bundle.keySet().flatMap { key ->
     val inside = bundle.get(key) as? Bundle ?: return@flatMap emptyList()
-    if (key.startsWith("SaveableStateRegistry")) inside.keySet().map { "$key $it ${inside.get(it)}" } else composeKeeps(inside)
+    if (key.startsWith("SaveableStateRegistry")) inside.keySet().filterNot { launcherKey.matches("${inside.get(it)}") }.map { "$key $it ${inside.get(it)}" } else composeKeeps(inside)
 }
+
+private val launcherKey = Regex("\\[[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}]")

@@ -26,6 +26,7 @@ const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json')
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
   optionalDoors: Record<string, { args: string[]; optionalArgs?: string[]; returns: string }>;
   optionalFields: Record<string, ({ name: string } & Record<string, unknown>)[]>;
+  optionalValues: Record<string, string>;
 };
 const optionalArgs = (name: string) => (optional.optionalDoors[name] ?? optional.doors[name])?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[name]).args.length + optionalArgs(name).length;
@@ -33,9 +34,9 @@ const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'cloud.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts', 'medication-doors.ts', 'cloud-step.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts or typed-doors.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, cloud.ts, library.ts, inbox.ts, value-doors.ts, typed-doors.ts, medication-doors.ts or cloud-step.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -127,8 +128,15 @@ describe('bridge contract (US-25 AC18)', () => {
     appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
     inboxStart: { args: ['port'], call: [() => '{"text":null}'], words: [''], envelope: true }, // US-82 AC13; the port and the answers with a cloud open: inbox.test.ts
     inboxRunJson: { args: ['request'], call: ['{"kind":"auto"}'], shape: { busy: 'boolean' }, envelope: true },
+    cloudStepJson: { // US-83 AC6: every answer, against both case tables, in cloud-step.test.ts
+      args: ['ask'], call: [JSON.stringify({ ask: 'connection', event: { type: 'signInReturned', key: 0, provider: 'dropbox', otherAccount: false } })], envelope: true,
+      shape: { answer: 'string', state: 'string', provider: 'string', attempt: 'number', firstConnect: 'boolean', signInKey: 'number', effects: [{ type: 'string' }] },
+    },
+    phoneWordsJson: { args: [], call: [], shape: { common: { save: 'string' }, tour: { spoken: 'string' } }, envelope: true },
+    placeName: { args: ['name'], call: ['iPhone'], words: [''], envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
+    phoneHoldsJson: { args: ['phoneJson', 'shownJson', 'nowIso', 'deviceId'], call: [provider, provider, now, 'phone'], shape: 'boolean', envelope: true }, // US-25 AC92
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
     medicationRecordsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true },
     medicationImportJson: {
@@ -340,7 +348,7 @@ describe('bridge contract (US-25 AC18)', () => {
       '{"name":"erase","type":"string","optional":true}',
       '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
     ],
-    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
+    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}', '{"case":"cloud","name":"switchMessage","type":"string","optional":true}'],
     HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}', '{"name":"held","type":"bool","optional":true}',
       '{"name":"lines","type":"array","items":{"type":"string"},"optional":true}'],
   };
@@ -359,7 +367,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // US-61 / D14: an optional trailing argument or return field keeps the bridge id, so
   // over-the-air engines keep reaching the builds that serve it.
   it('optional additions name only contract doors, add only arguments and returns, and never repeat a contract arg', () => {
-    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors', 'optionalFields']);
+    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors', 'optionalFields', 'optionalValues']);
     for (const [name, door] of Object.entries(optional.doors)) {
       expect(contract.doors[name], name).toBeDefined();
       expect(Object.keys(door).every((k) => k === 'optionalArgs' || k === 'optionalReturns'), name).toBe(true);
@@ -440,7 +448,8 @@ describe('bridge contract (US-25 AC18)', () => {
 
   it('every value the engine exports is in the contract', () => {
     const values = Object.entries(entry).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
-    expect(values.sort()).toEqual(Object.keys(contract.values).sort());
+    expect(values.sort()).toEqual([...Object.keys(contract.values), ...Object.keys(optional.optionalValues)].sort());
+    expect(entry.updateCheckMinutes).toBe(5);
   });
 
   it('the natives the engine calls are the contract natives', () => {

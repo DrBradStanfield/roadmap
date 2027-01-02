@@ -9,15 +9,18 @@ import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.RecordMedicineRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.SupplementEntry
 import com.drstanfield.healthroadmap.bridge.SupplementListRow
+import com.drstanfield.healthroadmap.bridge.SupplementListWords
 import com.drstanfield.healthroadmap.bridge.SupplementSaved
 import com.drstanfield.healthroadmap.bridge.TopicLabel
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import java.math.BigDecimal
 
 /** My health as drawn, top to bottom. */
-class Health(val screen: ScreenAnswer, val lines: List<Line>) {
+class Health(val screen: ScreenAnswer, val lines: List<Line>, val words: ResolvedWords? = null) {
     /** Which erase the record is from. Another one is another record: nothing drawn over the first belongs to it. */
     val erase: String get() = screen.erase.orEmpty()
 
@@ -111,7 +114,7 @@ sealed interface Content {
     }
 
     /** `taken` is the person's own entry, once ticked. `tick` is what a tick saves. With `confirm` the card opens first, and its button says this. */
-    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?, val tick: SupplementSaved?, val confirm: String?) : Content {
+    data class Supplement(val row: SupplementListRow, val day: String?, val taken: SupplementEntry?, val addDose: String?, val tick: SupplementSaved?, val confirm: String?, val words: SupplementListWords? = null) : Content {
         override val key get() = "supplement.${row.key}"
     }
 
@@ -127,8 +130,24 @@ sealed interface Content {
         override val key get() = "action.${line.id}"
     }
 
+    /** Heads the scan results, or the other documents. */
+    data class Shelf(val scans: Boolean) : Content {
+        override val key get() = "documents.${if (scans) "scans" else "others"}"
+    }
+
+    /** `place` is its own in its list: an old record may hold two rows with one id. */
+    data class Document(val document: ShelfDocument, val scan: Boolean, val place: Int) : Content {
+        override val key get() = "document.$scan.$place.${document.id}"
+    }
+
     data class Note(val place: String, val text: String) : Content {
         override val key get() = "note.$place"
+    }
+
+    data object Sleep : Content { override val key = "liveMetrics" }
+
+    data object Fitness : Content {
+        override val key = "liveMetrics"
     }
 
     data object Foot : Content {

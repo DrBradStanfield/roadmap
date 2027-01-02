@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.max
@@ -42,8 +43,8 @@ fun chartRoom(values: List<Double>): TrendRange? {
 }
 
 /** health-core's `dayWhen`, held to `chart-days-cases.json`. Null for any day but today and yesterday. */
-fun QuestionWords.Chart.whenOf(day: String, now: LocalDate): String? = when (day) {
-    "$now" -> today
-    "${now.minusDays(1)}" -> yesterday
+fun ResolvedWords.whenOf(day: String, now: LocalDate): String? = when (day) {
+    "$now" -> phoneWord("common.today")
+    "${now.minusDays(1)}" -> phoneWord("common.yesterday")
     else -> null
 }

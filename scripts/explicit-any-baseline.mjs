@@ -33,13 +33,13 @@ export function anyCounts() {
     .filter(([, n]) => n > 0));
 }
 
-export const grown = (files, now) => Object.entries(files)
+export const grown = (files, now, label = 'explicit any', advice = 'Give it a real type or unknown.') => Object.entries(files)
   .filter(([f, recorded]) => (now[f] ?? 0) > recorded)
-  .map(([f, recorded]) => `${f}: recorded ${recorded} explicit any, now ${now[f]}. Give it a real type or unknown.`);
+  .map(([f, recorded]) => `${f}: recorded ${recorded} ${label}, now ${now[f]}. ${advice}`);
 
-export const fresh = (files, now) => Object.entries(now)
+export const fresh = (files, now, label = 'explicit any', advice = 'Give it a real type or unknown.') => Object.entries(now)
   .filter(([f]) => !(f in files))
-  .map(([f, n]) => `${f}: ${n} explicit any and not in the baseline. Give it a real type or unknown.`);
+  .map(([f, n]) => `${f}: ${n} ${label} and not in the baseline. ${advice}`);
 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

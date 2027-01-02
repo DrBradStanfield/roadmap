@@ -6,11 +6,13 @@ import com.dokar.quickjs.binding.define
 import com.drstanfield.healthroadmap.bridge.DoorKind
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import com.drstanfield.healthroadmap.bridge.EngineDoor
+import com.drstanfield.healthroadmap.engineupdates.checkInterval
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.job
@@ -31,23 +33,46 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     }
     private val natives = EngineNatives(ports, scope) { id, args -> entry.withLock { enter("callBack", listOf(id) + args) } }
     private val entry = Mutex()
+    internal var inbox: InboxPort? = null
+        private set
+
+    internal var updateInterval = checkInterval(null)
+        private set
 
     lateinit var version: String
         private set
 
     // Touched on the engine's thread only.
     private val arguments = mutableMapOf<Long, List<Any?>>()
-    private val waiting = mutableMapOf<Long, CompletableDeferred<DoorResult>>()
+    private val readers = mutableMapOf<Long, (String) -> ByteArray?>()
+    private val waiting = mutableMapOf<Long, (DoorResult) -> Unit>()
     private var unanswered: Long? = null
     private var lastId = 0L
+    internal val entryOrder get() = lastId
 
     /** Cancelling the caller stops the wait, never the door: an edit under way always finishes. */
-    suspend fun call(door: EngineDoor, args: List<Any?>): DoorResult {
-        val result = CompletableDeferred<DoorResult>()
-        val closed = scope.coroutineContext.job.invokeOnCompletion { result.complete(EngineResult.Broken("the engine is closed")) }
-        scope.launch {
-            entry.withLock { if (door.kind == DoorKind.SETTLE) settle(door, args, result) else start(door, args, result) }
+    suspend fun call(door: EngineDoor, args: List<Any?>, original: ((String) -> ByteArray?)? = null): DoorResult =
+        submit<DoorResult>(EngineResult.Broken("the engine is closed")) { result ->
+            if (door.kind == DoorKind.SETTLE) settle(door, args, result)
+            else start(door, args, original) { result.complete(it) }
         }
+
+    internal suspend fun inboxRun(request: String, stop: Boolean = false, current: () -> Boolean = { true }): InboxDelivery? {
+        val port = inbox ?: return null
+        return submit<InboxDelivery?>(null) { result ->
+            if (!current()) {
+                result.complete(null)
+                return@submit
+            }
+            start(EngineDoor.INBOX_RUN_JSON, listOf(request)) { result.complete(port.deliver(it)) }
+            if (stop) port.hidden()
+        }
+    }
+
+    private suspend fun <T> submit(failure: T, work: suspend (CompletableDeferred<T>) -> Unit): T {
+        val result = CompletableDeferred<T>()
+        val closed = scope.coroutineContext.job.invokeOnCompletion { result.complete(failure) }
+        scope.launch { entry.withLock { work(result) } }
         return try {
             result.await()
         } finally {
@@ -55,25 +80,29 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         }
     }
 
-    private suspend fun start(door: EngineDoor, args: List<Any?>, result: CompletableDeferred<DoorResult>) {
+    private suspend fun start(
+        door: EngineDoor, args: List<Any?>, original: ((String) -> ByteArray?)? = null, complete: (DoorResult) -> Unit,
+    ) {
         val id = lastId + 1
-        waiting[id] = result
+        if (door == EngineDoor.UPLOAD_SAVE_JSON && original != null) readers[id] = original
+        waiting[id] = complete
         unanswered = id
         val thrown = enter("call", listOf(door.wireName) + args)
+        if (door == EngineDoor.CLOUD_HIDDEN) inbox?.hidden()
         if (thrown != null && unanswered == id) finish(id, EngineResult.Broken(thrown))
     }
 
     /** A settle door's work ends within its own entry, and settledJson hands the answer over once. */
     private suspend fun settle(door: EngineDoor, args: List<Any?>, result: CompletableDeferred<DoorResult>) {
         val started = CompletableDeferred<DoorResult>()
-        start(door, args, started)
+        start(door, args) { started.complete(it) }
         val outcome = started.await()
         if (outcome !is EngineResult.Answer) {
             result.complete(outcome)
             return
         }
         val held = CompletableDeferred<DoorResult>()
-        start(EngineDoor.SETTLED_JSON, emptyList(), held)
+        start(EngineDoor.SETTLED_JSON, emptyList()) { held.complete(it) }
         result.complete(settled(held.await()))
     }
 
@@ -81,7 +110,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         unanswered = null
         when (kind) {
             "promised" -> Unit
-            "text" -> finish(id, EngineResult.Answer(DoorAnswer.Text(payload as String)))
+            // A promise can finish in a later callback, after a refresh that its answer already includes.
+            "text" -> finish(id, EngineResult.Answer(DoorAnswer.Text(payload as String, entryOrder)))
             "bytes" -> finish(id, EngineResult.Answer(DoorAnswer.Bytes(payload as ByteArray)))
             "failure" -> finish(id, failure(payload as String))
             "missing" -> finish(id, EngineResult.Missing(payload as String))
@@ -90,7 +120,8 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
     }
 
     private fun finish(id: Long, result: DoorResult) {
-        waiting.remove(id)?.complete(result)
+        readers.remove(id)
+        waiting.remove(id)?.invoke(result)
     }
 
     /** What was thrown past engine-host.js. The library rethrows a native's exception as its own class. */
@@ -113,12 +144,44 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         quickJs.define("__kotlin") {
             function("natives") { EngineBridge.NATIVES }
             function("native") { args -> natives.call(args[0] as String, args.drop(1)) }
+            function("original") { args -> readers[(args[0] as Number).toLong()]?.invoke(args[1] as String) }
             function("take") { args -> arguments[(args[0] as Number).toLong()] }
             function("answer") { args -> answer((args[0] as Number).toLong(), args[1] as String, args[2]) }
         }
         quickJs.evaluate<Any?>(prelude, "engine-host.js")
         quickJs.evaluate<Any?>(engine, "health-engine.js")
         version = quickJs.evaluate("String(HealthEngine.engineVersion)")
+        val minutes = quickJs.evaluate<String>("typeof HealthEngine.updateCheckMinutes === 'number' ? String(HealthEngine.updateCheckMinutes) : ''")
+        updateInterval = checkInterval(minutes.toDoubleOrNull())
+    }
+
+    internal suspend fun verifyContract(expected: Long, schema: Int) = withContext(dispatcher) {
+        check(version == expected.toString())
+        check(quickJs.evaluate<Boolean>("HealthEngine.schemaVersion === $schema"))
+        for (door in EngineBridge.DOORS) check(quickJs.evaluate<Boolean>("typeof HealthEngine.$door === 'function'"))
+    }
+
+    internal val active get() = scope.coroutineContext.job.isActive
+
+    internal fun freeze(): Boolean {
+        if (!entry.tryLock()) return false
+        if (waiting.isEmpty()) return true
+        entry.unlock()
+        return false
+    }
+
+    internal suspend fun retire() {
+        withContext(NonCancellable + dispatcher) {
+            inbox?.retire()
+            close()
+            entry.unlock()
+        }
+        scope.coroutineContext.job.join()
+    }
+
+    // A synchronous door can hand back its answer before QuickJS has left the call.
+    internal suspend fun discard() = withContext(NonCancellable + dispatcher) {
+        entry.withLock { close() }
     }
 
     override fun close() {
@@ -143,8 +206,11 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
             val host = EngineHost(executor, ports)
             try {
                 host.load(prelude, engine)
+                host.call(EngineDoor.PLACE_NAME, listOf("phone"))
+                val port = host.natives.inbox
+                if (port != null && host.call(EngineDoor.INBOX_START, emptyList()).valueOrNull() != null) host.inbox = port
             } catch (failed: Throwable) {
-                host.close()
+                host.discard()
                 throw failed
             }
             return host

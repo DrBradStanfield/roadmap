@@ -18,6 +18,7 @@ final class Analytics {
     enum Phase: Equatable { case waiting(early: [Event]), started }
     enum Step { case fired(Event), started }
     private var phase: Phase = .waiting(early: [])
+    private var planSent = false
     nonisolated static let earlyLimit = 20
 
     nonisolated static func transition(_ phase: Phase, _ step: Step) -> Phase {
@@ -49,6 +50,13 @@ final class Analytics {
         if case .started = phase { sdk.screen(screen.rawValue) }
     }
 
+    /// Once per app open, across a change of engine.
+    func planShown() {
+        guard !planSent else { return }
+        planSent = true
+        event(.recordPlanShown)
+    }
+
     func event(_ event: Event) {
         if case .started = phase { sdk.event(event.rawValue) } else { phase = Self.transition(phase, .fired(event)) }
     }
@@ -72,6 +80,9 @@ final class Analytics {
         case medicineListImported = "Medicine list imported", medicinesReviewed = "Medicines reviewed and saved"
         case jumpPillTapped = "Jump pill tapped", bloodTestAdded = "Blood test added"
         case valueRemoved = "Value removed"
+        case myHealthPulled = "My health refreshed by hand"
+        // A newer engine took over with the app open. Never which.
+        case engineChanged = "New engine without restart"
         // Once per pick. Save all means two or more files.
         case labSaveAll = "Lab save all", labSaveOne = "Lab save one"
         case labReviewShowAll = "Lab review show all", labReviewNotSavedOpened = "Lab review not saved opened", labReviewUntick = "Lab review untick"

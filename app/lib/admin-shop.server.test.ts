@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const adminAuth = vi.fn(async () => ({ session: { shop: 'drstanfield.myshopify.com' } }));
+const adminAuth = vi.fn(async (_request: Request) => ({ session: { shop: 'drstanfield.myshopify.com' } }));
 vi.mock('../shopify.server', () => ({ authenticate: { admin: (r: Request) => adminAuth(r) } }));
 
 const { authenticateOwnerAdmin } = await import('./admin-shop.server');

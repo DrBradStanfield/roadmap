@@ -24,7 +24,7 @@ struct SyncView: View {
                     }
                 }
                 .navigationTitle("Sync")
-                .doneToolbar(dismiss)
+                .doneToolbar(dismiss, word: "Done")
                 .messageAlert("Sync", $message)
                 .onChange(of: sync.provider) { _, connected in send(.providerChanged(connected)) }
                 .onChange(of: ask.question) { _, row in

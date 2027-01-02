@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FormFieldRow: View {
+    @Environment(\.phoneWords) private var phoneWords
     let field: FormField
     let months: ScreeningMonths
     /// An empty string clears the answer.
@@ -20,7 +21,7 @@ struct FormFieldRow: View {
             case .month(_, let label, let value, _, _):
                 Button { send(.ask(.month)) } label: {
                     labelled(label, hint: nil) {
-                        Text(value.isEmpty ? "Add" : DayText.month(value))
+                        Text(value.isEmpty ? phoneWords.common.add : DayText.month(value))
                             .foregroundStyle(value.isEmpty ? Color.accentColor : .primary)
                     }
                 }
@@ -28,7 +29,7 @@ struct FormFieldRow: View {
             case .number(_, let label, let hint, let value):
                 Button { send(.ask(.number)) } label: {
                     labelled(label, hint: hint) {
-                        Text(value.isEmpty ? "Add" : value)
+                        Text(value.isEmpty ? phoneWords.common.add : value)
                             .monospacedDigit()
                             .foregroundStyle(value.isEmpty ? Color.accentColor : .primary)
                     }
@@ -45,7 +46,7 @@ struct FormFieldRow: View {
                                 Text(DayText.short(latest.day)).font(.caption).foregroundStyle(.secondary)
                             }
                         } else {
-                            Text("Add").foregroundStyle(Color.accentColor)
+                            Text(phoneWords.common.add).foregroundStyle(Color.accentColor)
                         }
                     }
                 }
@@ -130,6 +131,7 @@ struct FormFieldRow: View {
 /// Keep a stored day or out-of-range month exactly as stored.
 /// Save without a new pick writes nothing.
 struct MonthPickerSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let title: String
     /// YYYY-MM, oldest first.
     let months: [String]
@@ -166,8 +168,8 @@ struct MonthPickerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { if let month = Self.write(picked: picked, stored: current) { submit(month) } else { dismiss() } }.disabled(picked.isEmpty || state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button(phoneWords.common.save) { if let month = Self.write(picked: picked, stored: current) { submit(month) } else { dismiss() } }.disabled(picked.isEmpty || state.busy) }
             }
             .onAppear { picked = choices.selected }
         }

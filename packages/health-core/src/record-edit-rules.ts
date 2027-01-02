@@ -13,7 +13,7 @@ export interface EditContext {
   now: string;
   /** Latest accepted day (`YYYY-MM-DD`). Defaults to local today.
    * Headless writers pass `latestDayOnEarth(now)` to allow users ahead of local time. */
-  latestDay?: string;
+  latestDay?: string | undefined;
 }
 
 export type EditRejectionReason =
@@ -67,7 +67,9 @@ export function measurementValueFault(metricType: string, value: number): EditRe
   if (!Number.isFinite(value)) return reject('invalid-value', 'A value must be a finite number');
   const shape = healthInputSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; error?: { issues: Array<{ message: string }> } } }>;
   const field = METRIC_TO_FIELD[metricType];
-  const parsed = shape[field].safeParse(value);
+  const schema = field && shape[field];
+  if (!schema) throw new Error('Measurement needs a field schema');
+  const parsed = schema.safeParse(value);
   if (parsed.success) return null;
   return reject('out-of-range', parsed.error?.issues[0]?.message ?? 'Value out of range');
 }
@@ -90,7 +92,7 @@ export function slotOfRow(row: FileMeasurement | FileLabValue, day = dayOf(row.r
   return `${slotBase(row)}@${day}`;
 }
 
-export type LabQuantity = { name: string; value: number; unit: string; comparator?: Comparator };
+export type LabQuantity = { name: string; value: number; unit: string; comparator?: Comparator | undefined };
 
 /** Convert each side by its own name. BUN keeps its factor into the urea slot. */
 export function sameLabQuantity(held: LabQuantity, offered: LabQuantity): boolean {

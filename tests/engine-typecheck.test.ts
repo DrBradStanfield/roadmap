@@ -12,6 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { isProductionPath } from '../scripts/file-size-baseline.mjs';
 import { checks } from '../scripts/typecheck-all.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,16 +32,25 @@ describe('CI type-checks the iPhone engine', () => {
     expect(['tsc', ...checks.engine.slice(1)].join(' ')).toBe(pkg.scripts['typecheck:engine']);
   });
 
-  it('tsconfig.engine.json covers every ios/engine .ts file', () => {
-    const file = join(ROOT, 'tsconfig.engine.json');
-    const read = ts.readConfigFile(file, ts.sys.readFile);
-    expect(read.error).toBeUndefined();
-    const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, ROOT, undefined, file);
-    expect(parsed.errors).toEqual([]);
-    const covered = new Set(parsed.fileNames.map((f) => resolve(f)));
-    const engine = readdirSync(join(ROOT, 'ios/engine')).filter((f) => f.endsWith('.ts'));
-    expect(engine).toContain('entry.ts');
-    for (const f of engine) expect(covered.has(join(ROOT, 'ios/engine', f)), f).toBe(true);
+  it.each(['ios/engine', 'packages/health-core/src'])('checks every %s file and requires indexed checks in shipping code (US-64 AC58)', folder => {
+    function project(config: string) {
+      const file = join(ROOT, config);
+      const read = ts.readConfigFile(file, ts.sys.readFile);
+      expect(read.error).toBeUndefined();
+      const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, dirname(file), undefined, file);
+      expect(parsed.errors).toEqual([]);
+      return { files: new Set(parsed.fileNames.map(f => resolve(f))), options: parsed.options };
+    }
+    const shipping = project(folder === 'ios/engine' ? 'tsconfig.engine.json' : 'packages/health-core/tsconfig.json');
+    const tests = project(folder === 'ios/engine' ? 'tsconfig.engine-tests.json' : 'packages/health-core/tsconfig.tests.json');
+    expect(shipping.options.noUncheckedIndexedAccess).toBe(true);
+    const files = readdirSync(join(ROOT, folder), { recursive: true }).filter(f => f.endsWith('.ts'));
+    expect(files).toContain(folder === 'ios/engine' ? 'entry.ts' : 'merge.ts');
+    for (const f of files) {
+      const path = join(folder, f);
+      const required = isProductionPath(path) && path !== 'ios/engine/golden.ts' ? shipping : tests;
+      expect(required.files.has(join(ROOT, path)), path).toBe(true);
+    }
   });
 });
 
@@ -53,6 +63,17 @@ describe('US-64 AC56: CI type-checks the tools, the scripts and the build settin
     const wanted = execFileSync('git', ['ls-files', 'tools/*.ts', 'scripts/*.ts', '*.config.ts', '*vite.config.*.ts', 'widget-src/vite.shared.ts'], { cwd: ROOT, encoding: 'utf8' })
       .split('\n').filter((f) => f && !f.endsWith('.test.ts') && !f.startsWith('demo-video/'));
     for (const f of ['tools/edit-record.ts', 'scripts/rebuild-blog-index.ts', 'vite.config.ts', 'vitest.config.ts', 'widget-src/vite.config.widgets.ts']) expect(wanted).toContain(f);
+    expect(wanted.filter((f) => !covered.has(join(ROOT, f)))).toEqual([]);
+  });
+
+  // Where x.test.ts and x.test.tsx stand side by side, a wildcard takes only the first: name the other under "files".
+  it('tsconfig.server-tests.json covers every .ts and .tsx file in app/, tests included', () => {
+    const file = join(ROOT, 'tsconfig.server-tests.json');
+    const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(file, ts.sys.readFile).config, ts.sys, ROOT, undefined, file);
+    expect(parsed.errors).toEqual([]);
+    const covered = new Set(parsed.fileNames.map((f) => resolve(f)));
+    const wanted = execFileSync('git', ['ls-files', 'app/*.ts', 'app/*.tsx'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+    expect(wanted).toContain('app/routes/app.ab-testing.test.tsx');
     expect(wanted.filter((f) => !covered.has(join(ROOT, f)))).toEqual([]);
   });
 });

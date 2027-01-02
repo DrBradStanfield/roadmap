@@ -27,6 +27,8 @@ final class ChatEdits {
     /// The record the problem line was shown on.
     @ObservationIgnored private var problemMark: RecordStore.Mark?
     private(set) var busy = false
+    /// No review, Undo or problem line that a new screen would lose.
+    var nothingShown: Bool { saved == nil && review == nil && problem == nil && !busy }
     /// Clarity events use fixed words only.
     @ObservationIgnored var send: @MainActor (Analytics.Event) -> Void = { _ in }
 
@@ -147,6 +149,7 @@ final class ChatEdits {
 
 /// Mask these lines with the rest of the window. They can hold health values.
 struct ChatEditBanners: View {
+    @Environment(\.phoneWords) private var phoneWords
     let edits: ChatEdits
 
     var body: some View {
@@ -177,7 +180,7 @@ struct ChatEditBanners: View {
                         .accessibilityHint("Puts your medications back as they were")
                 }
                 Spacer()
-                Button("Close", systemImage: "xmark") { edits.close() }
+                Button(phoneWords.common.close, systemImage: "xmark") { edits.close() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .disabled(edits.busy)
@@ -196,14 +199,14 @@ struct ChatEditBanners: View {
                 Text(refusal).font(.footnote).foregroundStyle(.red)
             }
             if review.refusal == nil {
-                Button("Save") { Task { await edits.save() } }
+                Button(phoneWords.common.save) { Task { await edits.save() } }
                     .buttonStyle(.accent)
                     .disabled(edits.busy)
                 Button("Not now") { edits.notNow() }
                     .frame(maxWidth: .infinity)
                     .disabled(edits.busy)
             } else {
-                Button("Close") { edits.notNow() }
+                Button(phoneWords.common.close) { edits.notNow() }
                     .frame(maxWidth: .infinity)
             }
         }

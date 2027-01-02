@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FeetInchesSheet: View {
+    @Environment(\.phoneWords) private var phoneWords
     let current: MyData.FeetInches?
     /// The engine's heightText for display. VoiceOver uses feet and inches.
     var currentText: String? = nil
@@ -33,9 +34,9 @@ struct FeetInchesSheet: View {
             .navigationTitle("Height")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
+                ToolbarItem(placement: .cancellationAction) { Button(phoneWords.common.cancel) { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: submit).disabled(state.busy)
+                    Button(phoneWords.common.save, action: submit).disabled(state.busy)
                 }
             }
             .onAppear {

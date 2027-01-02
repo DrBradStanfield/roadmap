@@ -5,7 +5,9 @@ import { reviewSnapshot, saveMedicationReview, type Draft } from '../../packages
 import * as z from '../../packages/health-core/src/zod';
 import { commit, ERASED, NOT_OPEN, open } from './cloud';
 import { oneDocumentSaveAtATime } from './cloud-documents';
+import { checkArgs } from './contract';
 import { Refusal } from './my-data';
+import { ThisPhone } from './place';
 import { readUploadRecord, Refused, REFUSAL_WORDS } from './upload-doors';
 
 const OFFER = z.looseObject({
@@ -32,7 +34,7 @@ function guarded(work: () => string): string {
   }
 }
 
-export function medicationView(record: string, now: string, device: string, review?: { recordId: string; incomplete: boolean }) {
+function medicationView(record: string, now: string, device: string, review?: { recordId: string; incomplete: boolean }) {
   return guarded(() => {
     const file = readUploadRecord(record, now, device);
     return JSON.stringify(review ? reviewSnapshot(file, { ...review, now }) : medicationList(file, now));
@@ -41,7 +43,7 @@ export function medicationView(record: string, now: string, device: string, revi
 
 type Edit = { records: string } | { draft: string; incomplete: boolean };
 
-export function medicationEdit(edit: Edit, record: string, recordId: string, erase: string, now: string, device: string) {
+function medicationEdit(edit: Edit, record: string, recordId: string, erase: string, now: string, device: string) {
   const asked = erase ? open : null;
   return oneDocumentSaveAtATime(async () => guarded(() => {
     if (erase ? !asked || asked !== open || String(asked.id) !== recordId : recordId !== 'phone') {
@@ -51,7 +53,7 @@ export function medicationEdit(edit: Edit, record: string, recordId: string, era
     const current = asked ? asked.session.file : readUploadRecord(record, now, device);
     const save = (file: typeof current, outcome: object) => {
       if (asked && file !== current && commit(asked, file, erase, now)) {
-        throw new Refusal('phone-write', 'This iPhone could not save the record.');
+        throw new Refusal('phone-write', `${ThisPhone()} could not save the record.`);
       }
       const saved = asked ? JSON.stringify(asked.session.file) : file === current ? record : JSON.stringify(file);
       return JSON.stringify({ ok: true, record: saved, erase: asked?.session.eraseIdentity, outcome });
@@ -71,4 +73,29 @@ export function medicationEdit(edit: Edit, record: string, recordId: string, era
     const confirmed = draft.choices.filter(({ kind }) => kind === 'taking' || kind === 'stop' || kind === 'keep').length;
     return save(result.file, { confirmed });
   }));
+}
+
+export function medicationRecordsRulesJson(): string {
+  checkArgs('medicationRecordsRulesJson', arguments);
+  return JSON.stringify({ version: 1 });
+}
+
+export function medicationListJson(recordJson: string, nowIso: string, deviceId: string): string {
+  checkArgs('medicationListJson', arguments);
+  return medicationView(recordJson, nowIso, deviceId);
+}
+
+export function medicationReviewJson(recordJson: string, recordId: string, incomplete: boolean, nowIso: string, deviceId: string): string {
+  checkArgs('medicationReviewJson', arguments);
+  return medicationView(recordJson, nowIso, deviceId, { recordId, incomplete });
+}
+
+export async function medicationImportJson(recordsJson: string, recordJson: string, recordId: string, erase: string, nowIso: string, deviceId: string): Promise<string> {
+  checkArgs('medicationImportJson', arguments);
+  return medicationEdit({ records: recordsJson }, recordJson, recordId, erase, nowIso, deviceId);
+}
+
+export async function medicationReviewSaveJson(draftJson: string, incomplete: boolean, recordJson: string, recordId: string, erase: string, nowIso: string, deviceId: string): Promise<string> {
+  checkArgs('medicationReviewSaveJson', arguments);
+  return medicationEdit({ draft: draftJson, incomplete }, recordJson, recordId, erase, nowIso, deviceId);
 }

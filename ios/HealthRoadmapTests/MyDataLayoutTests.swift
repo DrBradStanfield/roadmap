@@ -49,7 +49,7 @@ final class MyDataLayoutTests: XCTestCase {
         let empty = try record(engine)
         let data = try engine.blocking { [now] in try $0.myData(recordJSON: empty, now: now, deviceId: "test") }
         let waist = try XCTUnwrap(data.vitals.first { $0.metric == "waist" })
-        XCTAssertNil(MyDataView.valueRow(waist, tint: .blue).value, "ValueRow shows Add for a missing reading")
+        XCTAssertNil(DrawnTopic.Value(waist, tint: "waist").row(nil).value, "ValueRow shows Add for a missing reading")
     }
 
     func testABloodPressureSavesBothHalvesOrNeither() throws {
@@ -203,7 +203,7 @@ final class MyDataLayoutTests: XCTestCase {
         return try XCTUnwrap((JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])?["myData"] as? [String: Any])
     }
 
-    func testARowIsPlain_US77() throws {
+    @MainActor func testARowIsPlain_US77() throws {
         let engine = try HealthEngine()
         let now = self.now
         let apply = { (edit: RecordEdit, record: String) throws -> String in
@@ -224,8 +224,8 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertNil(ldl.target, "no line (US-77 AC7)")
         XCTAssertNil(decoded.bloodTests.first { $0.metric == "hba1c" }?.target)
         XCTAssertEqual(ldl.latest?.value, "6.4")
-        XCTAssertEqual(MyDataView.valueRow(ldl, tint: .blue).spokenLabel("6.4", previous: "2.9"), "6.4, previous 2.9")
-        XCTAssertEqual(ValueRow.spoken("81", previous: "74"), "81, previous 74")
+        XCTAssertEqual(DrawnTopic.Value(ldl, tint: "ldl").row(nil).spokenLabel("6.4", previous: "2.9"), "6.4, previous 2.9")
+        XCTAssertEqual(ValueRow.spoken("81", previous: "74", words: .packaged), "81, previous 74")
     }
 
 

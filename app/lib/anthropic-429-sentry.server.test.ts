@@ -25,12 +25,14 @@ const RETRY_AFTER = 'RETRYAFTER_SENTINEL_1c6b';
 const SENTINELS = [USER_AGENT, LENGTH, TAG, USER_ID, CRUMB, EXTRA, CONTEXT, PAGE_TEXT, RETRY_AFTER];
 const ALLOWED = ['contexts', 'environment', 'event_id', 'extra', 'fingerprint', 'level', 'message', 'platform', 'sdk', 'timestamp'];
 
-type Item = [{ type: string }, Record<string, any>];
+type Item = [{ type: string }, Sentry.Event];
+// The SDK gives every event a trace context.
+type SentEvent = Sentry.Event & { contexts: { trace: object } };
 const envelopes: Array<[unknown, Item[]]> = [];
 const events = async () => {
   await Sentry.flush(2000);
   return envelopes.flatMap(([header, items]) => items.filter(([h]) => h.type === 'event')
-    .map(([, p]) => ({ ...p, headerTrace: (header as { trace?: { trace_id?: string } }).trace?.trace_id })));
+    .map(([, p]) => ({ ...(p as SentEvent), headerTrace: (header as { trace?: { trace_id?: string } }).trace?.trace_id })));
 };
 
 const validUnifiedJson = JSON.stringify({ classification: 'lab_report', reportDate: null, values: [], additionalValues: [], document: null });
@@ -45,7 +47,7 @@ beforeAll(async () => {
     enabled: true,
     tracesSampleRate: 1,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope as unknown as [unknown, Item[]]); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope as [unknown, Item[]]); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });

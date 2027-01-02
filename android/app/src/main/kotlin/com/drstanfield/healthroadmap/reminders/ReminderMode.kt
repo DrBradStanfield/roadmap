@@ -5,6 +5,7 @@ import com.drstanfield.healthroadmap.reminders.ReminderMode.*
 
 internal sealed interface ReminderMode {
     val consent: Long? get() = null
+    data object Refused : ReminderMode
     data object Off : ReminderMode
     data class Asking(val attempt: Long, val epoch: Long? = null) : ReminderMode
     data class On(override val consent: Long) : ReminderMode
@@ -16,6 +17,7 @@ internal sealed interface ReminderEvent {
     data object Compatible : ReminderEvent
     data class TappedOn(val attempt: Long, val epoch: Long? = null) : ReminderEvent
     data object TappedOff : ReminderEvent
+    data class Denied(val attempt: Long) : ReminderEvent
     data class Asked(val attempt: Long, val granted: Boolean, val epoch: Long?, val askedAt: Long?, val lastRead: Long?) : ReminderEvent
     data class Read(val epoch: Long?) : ReminderEvent
     data object Erased : ReminderEvent
@@ -40,6 +42,7 @@ internal fun transition(mode: ReminderMode, event: ReminderEvent): ReminderMode 
         }
         TappedOff -> if (mode is Paused) Paused(null) else Off
         is TappedOn -> if (mode == Off) Asking(event.attempt, event.epoch) else mode
+        is Denied -> if (mode is Asking && mode.attempt == event.attempt) Refused else mode
         is Asked -> {
             val before = event.askedAt ?: event.lastRead
             when {

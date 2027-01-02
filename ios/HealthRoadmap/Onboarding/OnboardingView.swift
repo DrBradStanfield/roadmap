@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingView: View {
+    @Environment(\.phoneWords) private var phoneWords
     let store: RecordStore
     let health: AppleHealthSync
     let onlyMissing: Bool
@@ -56,7 +57,7 @@ struct OnboardingView: View {
             .toolbar {
                 if let page = mode.page, let back = previous(page) {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Back", systemImage: "chevron.left") { send(.moved(back)) }
+                        Button(phoneWords.questions.back, systemImage: "chevron.left") { send(.moved(back)) }
                             .disabled(busy)
                             .accessibilityIdentifier("onboarding.back")
                     }
@@ -96,13 +97,13 @@ struct OnboardingView: View {
                  detail: "Your age decides which checks you're due for, like bowel and breast cancer screening and bone density (DEXA) scans. We never ask for the day.",
                  progress: step, fromHealth: fromHealth.contains(.birth), message: message ?? answers.birthFault(stored: profile)) {
                 HStack(spacing: 0) {
-                    Picker("Month", selection: $answers.birthMonth) {
-                        if answers.birthMonth == nil { Text("Month").foregroundStyle(.secondary).tag(Int?.none) }
+                    Picker(phoneWords.questions.month, selection: $answers.birthMonth) {
+                        if answers.birthMonth == nil { Text(phoneWords.questions.month).foregroundStyle(.secondary).tag(Int?.none) }
                         ForEach(DayText.birthMonths(year: answers.birthYear ?? 0, now: .now), id: \.self) { Text(DayText.monthName($0)).tag(Optional($0)) }
                     }
-                    Picker("Year", selection: $answers.birthYear) {
+                    Picker(phoneWords.questions.year, selection: $answers.birthYear) {
                         ForEach(Self.birthYears, id: \.self) { year in
-                            if answers.birthYear == nil, year == Self.middleYear { Text("Year").foregroundStyle(.secondary).tag(Int?.none) }
+                            if answers.birthYear == nil, year == Self.middleYear { Text(phoneWords.questions.year).foregroundStyle(.secondary).tag(Int?.none) }
                             Text(String(year)).tag(Optional(year))
                         }
                     }
@@ -151,7 +152,7 @@ struct OnboardingView: View {
                         LabelValue.layout(typeSize).callAsFunction {
                             Text(line.text).font(.title3).accessibilityLabel(line.spoken)
                             Spacer(minLength: 0)
-                            Button("Edit") { send(.moved(.init(step: line.step, fromSummary: true))) }
+                            Button(phoneWords.common.edit) { send(.moved(.init(step: line.step, fromSummary: true))) }
                                 .accessibilityLabel("Edit \(line.step.name)")
                                 .accessibilityIdentifier("onboarding.edit.\(line.step)")
                         }
@@ -172,7 +173,7 @@ struct OnboardingView: View {
         let names = Self.unitNames[step]!
         return layout {
             HStack(spacing: 8) { fields() }
-            Picker("Units", selection: Binding(get: { answer(step).us }, set: { chooseUnits(us: $0, on: step) })) {
+            Picker(phoneWords.common.units, selection: Binding(get: { answer(step).us }, set: { chooseUnits(us: $0, on: step) })) {
                 Text(names.metric).tag(false)
                 Text(names.us).tag(true)
             }

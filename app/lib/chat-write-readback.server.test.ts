@@ -50,7 +50,12 @@ beforeEach(async () => {
     }
     written = true;
     if (plan.lands) tables[table] = req.method === 'DELETE' ? tables[table].filter((r) => !found.includes(r)) : [...tables[table], { id: crypto.randomUUID(), ...body }];
-    return answer(plan.write, res, () => { res.writeHead(req.method === 'DELETE' ? 204 : 201).end(); });
+    const columns = url.searchParams.get('select')?.split(',');
+    return answer(plan.write, res, () => {
+      if (!columns) { res.writeHead(req.method === 'DELETE' ? 204 : 201).end(); return; }
+      const made = tables[table].slice(-1).map((r) => Object.fromEntries(columns.map((c) => [c, r[c]])));
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify(req.headers.accept?.includes('pgrst.object') ? made[0] : made));
+    });
   });
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   for (const [name, value] of Object.entries({
@@ -148,4 +153,22 @@ describe('US-15 AC70a: a chat question whose save gets no answer', () => {
     expect(asked).toHaveLength(2);
     expect(console.error).toHaveBeenCalledExactlyOnceWith('Chat: Failed to save user message');
   });
+});
+
+it('US-15 AC70: a new chat and its first question are saved under the id the database gives the chat', async () => {
+  plan.write = 'normal';
+  const { openTurnRows } = await import('./chat-web-turn-rows.server');
+  const opened = await openTurnRows(await person(true), 'transcript', null, 'Synthetic question');
+  const { id } = tables.chat_conversations[2];
+  expect(opened).toEqual({ conversationId: id });
+  expect(tables.chat_messages).toMatchObject([{ conversation_id: id, content: 'Synthetic question' }]);
+});
+
+it.each<[Answer, number | null]>([['normal', 1], ['refused', null], ['empty 404', null], ['no count', null]])('US-15 AC85b: a read of the saved turns that ends "%s" gives %s turns', async (readBack, turns) => {
+  plan = { write: 'normal', lands: true, readBack };
+  const { openTurnRows } = await import('./chat-web-turn-rows.server');
+  const { readStoredHistory } = await import('./chat-web-conversations.server');
+  const me = await person(true);
+  await openTurnRows(me, 'transcript', CHAT, 'Synthetic question');
+  expect((await readStoredHistory(me, CHAT))?.length ?? null).toBe(turns);
 });

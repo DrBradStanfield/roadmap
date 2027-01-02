@@ -6,17 +6,20 @@ import com.drstanfield.healthroadmap.bridge.HealthLayoutLine
 import com.drstanfield.healthroadmap.bridge.MyData
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.bridge.ShelfDocument
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.bridge.TopicLabel
 
 /** The engine's layout with each line's words found. Null when there is no layout, or it names something the answer does not hold. */
-fun healthOf(screen: ScreenAnswer): Health? = try {
-    screen.layout?.let { Health(screen, HealthLines(screen, it).all()) }
+fun healthOf(screen: ScreenAnswer): Health? = healthOf(screen, false)
+
+internal fun healthOf(screen: ScreenAnswer, live: Boolean): Health? = try {
+    screen.layout?.let { Health(screen, HealthLines(screen, it, live).all()) }
 } catch (_: NoSuchElementException) {
     null
 }
 
-private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout) {
+private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout, private val live: Boolean) {
     private val data = screen.myData
     private val plan = screen.plan
     private val labels = data.topicLabels.orEmpty().associateBy { it.topic }
@@ -36,10 +39,13 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         bare(Content.Shortcuts(layout.shortcuts.map(labels::getValue))),
         data.unreadableNote?.let { Line(Content.Note("unreadable", it), null, Part.WHOLE) },
         layout.notice?.let { Line(Content.Notice(it), null, Part.WHOLE) },
-    ) + layout.topics.flatMap { topic(labels.getValue(it.id), it.groups) } + listOfNotNull(
+    ) + layout.topics.flatMap { topic(labels.getValue(it.id), it.groups) } + shelf(true, data.documents?.scans) + shelf(false, data.documents?.others) + listOfNotNull(
         bare(Content.Note("disclaimer", layout.disclaimer)),
         layout.fdaLine?.let { bare(Content.Note("fda", it)) },
     )
+
+    private fun shelf(scans: Boolean, documents: List<ShelfDocument>?): List<Line> = if (documents.isNullOrEmpty()) emptyList() else
+        listOf(bare(Content.Shelf(scans))) + documents.mapIndexed { place, it -> Line(Content.Document(it, scans, place), null, Part.of(place, documents.size)) }
 
     private fun bare(content: Content, topic: TopicLabel? = null) = Line(content, topic, Part.BARE)
 
@@ -50,7 +56,7 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
     }
 
     private fun card(label: TopicLabel, index: Int, group: HealthLayoutGroup): List<Line> {
-        val drawn = group.lines.mapNotNull { line -> content(line)?.let { line to it } }
+        val drawn = group.lines.mapNotNull { line -> content(line, label.topic)?.let { line to it } }
         if (drawn.isEmpty()) return emptyList()
         return drawn.mapIndexed { place, (line, content) ->
             val first = place == 0
@@ -65,8 +71,8 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
             else -> null
         }
 
-    /** Null for what this app has nothing to draw for: a kind a later engine added, and the slots for live and hospital data. */
-    private fun content(line: HealthLayoutLine): Content? = when (line) {
+    /** Null for what this app has nothing to draw for: a kind a later engine added, and unavailable slots. */
+    private fun content(line: HealthLayoutLine, topic: String): Content? = when (line) {
         is HealthLayoutLine.Row -> rows.getValue(line.id).let { Content.Value(line.id, Reading.of(it, line.target), it) }
         is HealthLayoutLine.Derived -> Content.Value(line.id, derived(line), rows.getValue(line.opens), rows.getValue(if (line.id == "egfr") "creatinine" else line.opens))
         is HealthLayoutLine.Suggestion -> Content.Card(suggestions.getValue(line.id), line.question?.let(questions::getValue))
@@ -80,13 +86,22 @@ private class HealthLines(screen: ScreenAnswer, private val layout: HealthLayout
         is HealthLayoutLine.Medicine -> Content.Medicine(medicines.getValue(line.id), line.add)
         is HealthLayoutLine.Supplement -> if (line.source == LIST) {
             val row = listed.getValue(line.id)
-            Content.Supplement(row, line.day, row.savedKey?.let(active::getValue), line.addDose, line.tick, if (line.asks == true) data.supplements.list?.words?.confirm ?: missing(line.id) else null)
+            Content.Supplement(row, line.day, row.savedKey?.let(active::getValue), line.addDose, line.tick, if (line.asks == true) data.supplements.list?.words?.confirm ?: missing(line.id) else null, data.supplements.list?.words)
         } else {
             Content.OtherSupplement(active.getValue(line.id), line.day, line.addDose)
         }
         is HealthLayoutLine.Stopped -> Content.Stopped(stopped.getValue(line.id), line)
         is HealthLayoutLine.Action -> Content.Action(line)
-        is HealthLayoutLine.Slot -> data.screeningNote?.takeIf { line.id == SCREENING_NOTE }?.let { Content.Note(line.id, it) }
+        is HealthLayoutLine.Slot -> when (line.id) {
+            SCREENING_NOTE -> data.screeningNote?.let { Content.Note(line.id, it) }
+            "liveMetrics" -> when {
+                !live -> null
+                topic == "fitness" -> Content.Fitness
+                topic == "sleep" -> Content.Sleep
+                else -> null
+            }
+            else -> null
+        }
         is HealthLayoutLine.Unknown -> null
     }
 

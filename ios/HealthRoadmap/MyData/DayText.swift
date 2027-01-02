@@ -31,16 +31,16 @@ enum DayText {
         date(day)?.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).month(.abbreviated).year()) ?? day
     }
 
-    static func when(_ date: Date, time: Bool = false, now: Date, calendar: Calendar) -> String {
+    static func when(_ date: Date, time: Bool = false, now: Date, calendar: Calendar, words: ResolvedWords) -> String {
         if calendar.isDate(date, inSameDayAs: now) {
-            return time ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)) : "Today"
+            return time ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)) : words.common.today
         }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return words.common.yesterday }
         return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
     }
 
-    static func when(day: String, now: Date, calendar: Calendar) -> String {
-        noon(day, timeZone: calendar.timeZone).map { when($0, now: now, calendar: calendar) } ?? day
+    static func when(day: String, now: Date, calendar: Calendar, words: ResolvedWords) -> String {
+        noon(day, timeZone: calendar.timeZone).map { when($0, now: now, calendar: calendar, words: words) } ?? day
     }
 
     /// Charts place record days at midnight UTC.
