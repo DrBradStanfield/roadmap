@@ -16,7 +16,7 @@ export const proofs = () => readdirSync(join(root, 'proofs')).filter((file) => f
 /** @param {string} file the test that compares this proof's model with the shipping code */
 export const modelTestOf = (file) => `packages/health-core/src/${file.replace('.lean', '').toLowerCase()}-model.test.ts`;
 
-const forbidden = /\b(?:axiom|sorry|run_cmd|run_meta|macro(?:_rules)?|elab(?:_rules)?|syntax|notation|infix[lr]?|prefix|postfix|implemented_by|extern|csimp|unsafe|initialize|skipKernelTC|warningAsError|native_decide)\b|#eval\b/;
+const forbidden = /\b(?:axiom|sorry|run_cmd|run_meta|macro(?:_rules)?|elab(?:_rules)?|syntax|notation|infix[lr]?|prefix|postfix|implemented_by|extern|csimp|unsafe|initialize|skipKernelTC|warningAsError|native_decide)\b|#eval\b|\battribute\b|@\[instance|\binstance\b(?![^\n]*: Decidable \()/;
 
 /** @param {string} text */
 function uncomment(text, keepStrings = false) {

@@ -5,6 +5,9 @@ Both the proof check and the TypeScript comparisons need `LEAN_BIN`.
 The runner appends each file in `statements/` to a temporary copy of its proof.
 Lean checks the full statements and reports the axioms each theorem uses.
 A definition used in a statement can still be weakened. Its text is not pinned.
+`answer` only translates for the comparison. A rule belongs in the model.
+The refused words stop accidents and the known tricks. They do not stop an author
+set on faking a proof, so read a proof's diff as you would read code.
 The command fails if no comparison passes or any comparison is skipped.
 
 ## Merge
