@@ -69,7 +69,7 @@ export function addTransition(state: AddMode, event: AddEvent): AddMode {
 
 type SavePsa = (tasks: SaveTask[], erase: string) => Promise<Refused>;
 
-export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], onCorrect, preset, dirtyRef }: {
+export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], onCorrect, preset, dirtyRef, erase }: {
   // Supply only when the plan offers PSA.
   savePsa?: SavePsa;
   onAdded: () => void;
@@ -80,11 +80,14 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
   preset?: { metricName: string; unit: string };
   // A value page asks before leaving a typed, unsaved value.
   dirtyRef?: MutableRefObject<boolean>;
+  /** The erase on screen. Another one closes the form. */
+  erase?: string;
 }) {
   // A count in % belongs to the share’s test.
   const presetName = preset && labNameForUnit(preset.metricName, preset.unit);
   const presetKey = presetName && (LAB_CATALOG.some(e => e.key === presetName) ? presetName : 'custom');
   const [mode, send] = useReducer(addTransition, { kind: 'closed', notice: null });
+  useEffect(() => send({ type: 'cancel' }), [erase]);
   const [testKey, setTestKey] = useState(presetKey ?? ''); // catalogue key | 'custom' | ''
   const [customName, setCustomName] = useState(presetKey === 'custom' ? preset!.metricName : '');
   const [customUnit, setCustomUnit] = useState(presetKey === 'custom' ? preset!.unit : '');

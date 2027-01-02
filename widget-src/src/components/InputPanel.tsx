@@ -351,7 +351,7 @@ export function InputPanel({
   );
 
   // One move for both blood-test matrices: their headers pick it, the panel sits between them (US-04 AC5).
-  const move = useMoveTest({ api: moveTest, unitSystem, unitOverrides, bloodTestHistory, labValues });
+  const move = useMoveTest({ api: moveTest, unitSystem, unitOverrides, bloodTestHistory, labValues, erase: shownErase });
 
   /** Send one screening answer and the clears it implies, in order (health-core's rules). */
   const writeScreening = (scr: ScreeningInputs, key: string, value: string) => {
@@ -372,7 +372,7 @@ export function InputPanel({
     </div>
   );
 
-  const addTest = onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues}
+  const addTest = onLabValueAdded && <AddLabTest erase={shownErase} onAdded={onLabValueAdded} labValues={labValues}
     coreValues={bloodTestHistory} onCorrect={onCorrectValue} savePsa={offersPsa ? onSaveBloodTestBatch : undefined}/>;
   // Asked in one place at a time: the open Lp(a) page, the open table, or under the Cholesterol rows.
   // No element until there is a result to ask about, so the Cholesterol card keeps its memo. Then it stays, to say the last answer.

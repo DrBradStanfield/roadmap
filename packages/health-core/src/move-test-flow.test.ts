@@ -47,6 +47,11 @@ describe('US-04 AC8: the move, one state', () => {
     }
   });
 
+  it('a landing on a closed panel gives back the same state, since a new one would take the focus again', () => {
+    const closed: MoveTestState = { phase: 'closed', opened: 2 };
+    for (const status of ['ok', 'changed', 'error'] as const) expect(transition(closed, { type: 'landed', opened: 0, outcome: { status } })).toBe(closed);
+  });
+
   it('starts unasked, and never changes the state it is given', () => {
     expect(MOVE_UNASKED).toEqual({ phase: 'unasked' });
     for (const c of cases) {
