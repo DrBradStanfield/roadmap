@@ -132,6 +132,7 @@ describe('US-07 AC41 monthly citation report', () => {
     [{ 'updated-by': [update('partial_retraction')] }, 'retraction 2026-01-02'],
     [{ 'updated-by': [update('retration')] }, 'notice "retration" 2026-01-02'],
     [{ title: ['WITHDRAWN: A study'] }, 'title says withdrawn'],
+    [{ title: ['[Retracted] A study'] }, 'title says retracted'],
     [{ title: ['RETRACTED ARTICLE: A study'], 'updated-by': [update('corrigendum')] }, 'title says retracted'],
   ])('reports %j', async (item, text) => {
     const result = await run({ 'docs/products.md': study }, () => ok({ DOI: study, ...item }));

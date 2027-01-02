@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -97,7 +97,7 @@ function notices(item) {
     }
   }
   const doi = item.DOI.toLowerCase();
-  const title = /^\W*(retracted|withdrawn|removed)( article)?\s*[:.]/i.exec(item.title?.[0] ?? '')?.[1].toLowerCase();
+  const title = /^\W*(retracted|withdrawn|removed)( article)?\s*([:.\])]|$)/i.exec(item.title?.[0] ?? '')?.[1].toLowerCase();
   if (title && !found.some(notice => notice.doi === doi)) found.push({ doi, kind: title, text: `title says ${title}` });
   return found;
 }
@@ -191,7 +191,7 @@ export async function check(studies, delay = 500, told = TOLD) {
   return { code: fresh.length ? 1 : 0, lines, error: '' };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const result = await check(citations());
     for (const line of result.lines) console.log(line);
