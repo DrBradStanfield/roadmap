@@ -4,10 +4,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { NOT_SAVED_TEXT } from './import-review';
+import { parseUnifiedResult, toUnifiedResult } from './lab-extraction';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { DAY, extracted, holding, NOW, opened, orders, pressureOn, saved, type Report } from './pressure-one-reading.test-helpers';
 import { uploadList } from './upload-list';
 import { uploadReview } from './upload-review';
+import { uploadView } from './upload-view';
+import { allRows } from './upload-view.property.base.test-helpers';
 
 const LATER = '2026-11-10';
 const cleared = (...refs: string[]) => ({ ticks: Object.fromEntries(refs.map((ref) => [ref, false])) });
@@ -59,6 +62,10 @@ describe('US-13 AC27: a day of the record', () => {
     const second = { values: 'S130 D85', choices: { replace: { v0: 'held-systolic_bp' } } };
     expect(pressureOn(await saved(opened([first, second]), holding('120/80')))).toBe('120/90');
   });
+  it('two different tops alone do not complete a saved bottom', () => expectDay([{ values: 'S150' }, { values: 'S140' }], '/80', '/80'));
+  it('a top and a bottom of two readings, each under Replace, are not one reading', () => expectDay([
+    { values: 'S103 D52', choices: { ...cleared('v1'), replace: { v0: 'held-systolic_bp' } } }, { values: 'D51', choices: { replace: { v0: 'held-diastolic_bp' } } },
+  ], '104/53', '104/53'));
   it('a half whose other half was cleared does not complete a saved half', () => expectDay([{ values: 'S150 D95', choices: cleared('v0') }], '120/', '120/'));
 });
 
@@ -140,5 +147,14 @@ describe('US-12 AC11: an answer stored before this rule', () => {
     const lost = () => stored({ values: 'S120 D80 S130 D76' });
     expect(pressureOn(await saved(opened([{}], 'phone', lost)))).toBe('120/80');
     expect(pressureOn(await saved(opened([{ choices: cleared('v0', 'v1') }], 'phone', lost)))).toBe('130/76');
+  });
+});
+
+describe('US-13 AC26: another test in the additional list is drawn as before', () => {
+  it('a second ApoB out of range shows no line of its own in the view the iPhone draws', () => {
+    const answer = { classification: 'lab_report', reportDate: DAY, document: null, values: [{ metric: 'apob', value: 1, unit: 'g/L', confidence: 'high' }], additionalValues: [{ name: 'Apolipoprotein B', value: 5, unit: 'g/L' }] };
+    const s = opened([{}], 'phone', () => toUnifiedResult(parseUnifiedResult(answer), 'full'));
+    const row = allRows(uploadView(s, holding('/'), NOW, uploadReview(s, holding('/'), NOW), false)).find((r) => r.ref === 'a0');
+    expect(row).toMatchObject({ reasons: ['outOfRange'], error: null });
   });
 });

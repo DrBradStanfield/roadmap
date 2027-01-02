@@ -200,7 +200,7 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     const heldId = review.held.get(`${v.file}:${v.ref}`);
     const dayLine = facts.day ? longDate(facts.day) ?? facts.day : null;
     const at = read ? valueAt(read.status.extraction, v.ref) : undefined;
-    const row = rowOf(review, v);
+    const row = rowOf(review, v, at?.kind === 'core' && refusedRow(review, v));
     const shown = unitOf && at ? shownValue(at, edit, at.kind === 'core' ? unitOf(at.value.metric as MetricType) : 'si', read?.status.choices.editUnits?.[v.ref]) : undefined;
     // Keep conflicting readings distinguishable when rounding would make them look equal.
     const finer = finerSides(shown && at ? (read?.status.choices.typed?.[v.ref] ? null : shownSide(shown, at, edit)) : printedSide(at, edit, record), heldSide(heldId ? rows.get(heldId) : undefined, record, unitOf));
@@ -215,7 +215,7 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     };
   };
 
-const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(review)(v)) => ({
+const rowOf = (review: UploadReview, v: ClassifiedValue, refused: boolean) => ({
   fileId: reviewAt(review.labFiles, v.file).fileId, ref: v.ref, label: v.label,
   reasons: v.group === 'unsure' ? v.reasons : [],
   // Never tell the user a refused row will replace a saved value.
@@ -230,7 +230,7 @@ const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(re
 const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && reviewAt(review.labFiles, v.file).replacing.includes(v.ref);
 
 // A copy shares the winning row's conflict and refusal under Replace.
-const refusedRow = (review: UploadReview) => (v: ClassifiedValue) => v.sent && !v.writes
+const refusedRow = (review: UploadReview, v: ClassifiedValue) => v.sent && !v.writes
   && (v.group === 'unsure' ? v.reasons.includes('outOfRange') && (!v.reasons.includes('conflict') || !!v.copy || replacingOf(review, v)) : v.group === 'notSaved' && v.reason !== 'sameDay');
 
 function refusedLines(refused: NonNullable<SaveOutcome['refused']>): string[] {

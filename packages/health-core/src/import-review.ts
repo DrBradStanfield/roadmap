@@ -44,7 +44,12 @@ export const offeredValues = (result: Offers): OfferedValue[] => [
   ...(result.additionalValues ?? []).map(additionalAt),
 ];
 
-export const valueAt = (result: Offers, ref: string): OfferedValue | undefined => offeredValues(result).find((at) => at.ref === ref);
+export function valueAt(result: Offers, ref: string): OfferedValue | undefined {
+  const i = Number(ref.slice(1));
+  const core = ref[0] === 'v' && Number.isInteger(i) ? result.values?.[i] : undefined;
+  const lab = ref[0] === 'a' && Number.isInteger(i) ? result.additionalValues?.[i] : undefined;
+  return core ? { ref, kind: 'core', value: core } : lab && additionalAt(lab, i);
+}
 
 /** For each blood pressure ref, the ref of its other half, `alone` or `unknown` (pressure-readings.ts). */
 export function printedMates(result: Offers & Pick<ImportFile['result'], 'unreadValues'>): Map<string, string> {
