@@ -85,6 +85,8 @@ describe('US-07 AC39a: the facts are never written out', () => {
 
   it('not in a chat: an own key keeps the mark, the server does not get it, and neither gets the potassium or its day', () => {
     const { inputs, unitSystem } = derivePlanInputs(file, rawDose, NOW);
+    expectTypeOf<PlanInputs>().not.toMatchTypeOf<Parameters<typeof chatContextOf>[0]>();
+    expectTypeOf<PlanInputs['inputs'] & Pick<PlanInputs, 'labFacts'>>().not.toMatchTypeOf<Parameters<typeof chatContextOf>[0]>();
     const context = chatContextOf(inputs, unitSystem, [], [], file.measurements as ApiMeasurement[]);
     expect(context).toMatchObject({ highPotassium: true, labEgfr: 40 });
     const sent = chatContextForServer(context);

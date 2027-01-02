@@ -13,7 +13,7 @@ import { HIGH_POTASSIUM, unitSystemOf, type UnitSystem } from './units';
 import { PRESSURE_ORDER, sanitizeInputs, type validateHealthInputs } from './validation';
 
 
-// Only `withLabFacts` makes these. A spread copy loses the private member, so a draft that skips it does not compile.
+// Only `withLabFacts` makes these. A spread copy loses the private member and does not compile. A cast or `Object.assign` still passes.
 declare class Projected { private readonly projected: true }
 export type ProjectedInputs = Partial<HealthInputs> & CreatinineDay & Projected;
 
