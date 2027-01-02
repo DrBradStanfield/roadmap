@@ -11,6 +11,7 @@ import { removeValues } from './record-remove';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as fc from 'fast-check';
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { HEALTH_RECORDS_LOINC, importHealthRecords, isVersionMarker, type ClinicalRecordInput } from './health-records-import';
@@ -1482,4 +1483,81 @@ it('US-04 AC12, US-72 AC8: the same re-issue stays out of an empty slot but can 
     const result = run(typed.file, [version], LATER).file;
     expect(result.labValues.filter(r => r.status === 'active')).toEqual([expect.objectContaining({ value, correctsId: typed.row.id })]);
   }
+});
+
+describe('US-72 AC9a: one delivery is a set', () => {
+  type Event = { id: string; version: number; value: number; status?: string; stamped?: boolean };
+  const event = ({ id, version, value, status = 'final', stamped = true }: Event) => rec(obs(R4_LDL, {
+    id, status, meta: stamped ? { lastUpdated: `2026-10-${21 + version}T10:00:00Z` } : { versionId: String(version) }, valueQuantity: { value, unit: 'mmol/L' },
+  }));
+  const orders = <T,>(items: T[]): T[][] => (items.length < 2 ? [items]
+    : items.flatMap((item, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest])));
+  const active = (file: RoadmapFile) => file.labValues.filter((m) => m.status === 'active').map((m) => m.value);
+  // Row ids are random, so name a row by its version.
+  const content = (file: RoadmapFile) => file.labValues.map(({ id: _id, correctsId, ...row }) => (
+    JSON.stringify({ ...row, corrects: file.labValues.find((m) => m.id === correctsId)?.externalId }))).sort();
+  const a = event({ id: 'a', version: 1, value: 4.6 });
+  const withdrawn = event({ id: 'a', version: 2, value: 4.6, status: 'entered-in-error' });
+  const b = event({ id: 'b', version: 1, value: 3.1 });
+  const c = event({ id: 'c', version: 3, value: 2.5 });
+  const held = run(empty(), [a]).file;
+
+  it('AC7: a result fills the day that a withdrawal in the same delivery frees, in either order, and is counted once', () => {
+    for (const batch of [[withdrawn, b], [b, withdrawn]]) {
+      const { file, counts } = run(held, batch, LATER);
+      expect(active(file)).toEqual([3.1]);
+      expect(counts).toEqual({ added: 1, corrected: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0 });
+    }
+  });
+
+  it('of two results for one free day the newest lands, in every order', () => {
+    for (const batch of orders([withdrawn, b, c])) {
+      const { file, counts } = run(held, batch, LATER);
+      expect(active(file)).toEqual([2.5]);
+      expect(counts).toEqual({ added: 1, corrected: 0, withdrawn: 1, alreadyInRecord: 1, notRead: 0 });
+    }
+    const tied = event({ id: 'd', version: 1, value: 2.9 });
+    for (const batch of orders([b, tied])) expect(active(run(empty(), batch).file)).toEqual([3.1]);
+  });
+
+  it('a result the lab sends and withdraws in one delivery takes no day from another, in every order', () => {
+    const gone = event({ id: 'b', version: 4, value: 3.1, status: 'entered-in-error' });
+    for (const batch of orders([a, b, gone])) expect(active(run(empty(), batch).file)).toEqual([4.6]);
+  });
+
+  it('AC5: versions with no lastUpdated are read by their whole-number versionId, and a withdrawal after a result with its stamp', () => {
+    const first = event({ id: 'a', version: 9, value: 4.6, stamped: false });
+    const gone = event({ id: 'a', version: 10, value: 4.6, status: 'entered-in-error', stamped: false });
+    const sameStamp = event({ id: 'a', version: 1, value: 4.6, status: 'entered-in-error' });
+    for (const batch of [...orders([first, gone]), ...orders([a, sameStamp])]) {
+      const { file, counts } = run(empty(), batch);
+      expect(active(file)).toEqual([]);
+      expect(counts).toMatchObject({ added: 1, withdrawn: 1, notRead: 0 });
+    }
+  });
+
+  it('new rows stay in the delivery\'s order when their days do not meet', () => {
+    const batch = [rec(lab('2276-4', 85, 'ng/mL')), c, rec(lab('3016-3', 2, 'mIU/L', { meta: { lastUpdated: '2026-10-30T10:00:00Z' } }))];
+    expect(run(empty(), batch).file.labValues.map((m) => m.metricName)).toEqual(['ferritin', 'ldl', 'tsh']);
+  });
+
+  it('every order of a random delivery gives one record and one set of counts', async () => {
+    const events = (max: number) => fc.uniqueArray(fc.record({
+      id: fc.constantFrom('a', 'b', 'c'), version: fc.integer({ min: 1, max: 5 }), value: fc.constantFrom(4.6, 3.1, 2.5),
+      status: fc.constantFrom('final', 'amended', 'entered-in-error'),
+    }), { maxLength: max, selector: ({ id, version }) => `${id}${version}` });
+    await fc.assert(fc.property(events(3), events(4), fc.constantFrom(undefined, 3.1, 4.2), (before, delivery, edit) => {
+      let file = run(empty(), before.map(event)).file;
+      const shown = file.labValues.find((m) => m.status === 'active');
+      if (shown && edit) {
+        const edited = correctValue(file, { id: shown.id, newValue: edit, now: LATER });
+        if (edited.ok) ({ file } = edited);
+      }
+      const results = orders(delivery.map(event)).map((batch) => run(file, batch, LATER));
+      for (const result of results) {
+        expect(result.counts).toEqual(results[0].counts);
+        expect(content(result.file)).toEqual(content(results[0].file));
+      }
+    }), { numRuns: 300 });
+  });
 });

@@ -10,6 +10,7 @@ import { coreStored, createCoreRow, isActive, isBloodTestKey, labRowSlot } from 
 import { measurementValueFault, newId, sameValue, slotOfRow, stampUpdatedAt } from './record-edits';
 import { toStoredLab } from './record-edits-bulk';
 import { createLabValue, type BloodMetric, type FileLabValue, type RoadmapFile } from './roadmap-file';
+import { cmpStr } from './record-time';
 import { recordResults, type Observation, type quantity } from './health-records-fhir';
 
 export interface ClinicalRecordInput { sourceId: string; resourceType: string; fhirVersion: string; json: string }
@@ -220,7 +221,9 @@ export function importHealthRecords(
     if (undated) counts.undated = (counts.undated ?? 0) + 1;
   };
 
-  for (const { identity, obs } of parsedInOrder(records)) {
+  const holds = (identity: string) => byIdentity.get(identity)?.some((at) => isActive(rowAt(at))) ?? false;
+  const places: number[] = [];
+  for (const { identity, obs, place } of parsedInOrder(records, holds)) {
     if (!obs) { notRead(); continue; }
     const version = versionOf(obs);
     const externalId = `${identity}#${version}`;
@@ -251,6 +254,7 @@ export function importHealthRecords(
         : comparatorOf(prior);
       rows.push({ ...base, ...content, id: newId(), status: 'entered-in-error', createdAt: now, source: 'health_records', correctsId: null, externalId: `${externalId}|${MARKER}` });
       remember(rows.length - 1);
+      places.push(place);
       changed = true;
     };
 
@@ -299,13 +303,16 @@ export function importHealthRecords(
     const row = { id: newId(), value, referenceLow, referenceHigh, recordedAt, createdAt: now, source: 'health_records' as const, correctsId, ...comparatorOf(reading) };
     rows.push(core ? { ...createCoreRow({ ...row, metric }), externalId } : createLabValue({ ...row, metricName: metric, unit, externalId }));
     remember(rows.length - 1);
+    places.push(place);
     taken.set(slot, rows.length - 1);
     if (correctsId) counts.corrected++;
     else counts.added++;
     changed = true;
   }
 
-  return { file: changed ? stampUpdatedAt({ ...file, labValues: rows }, now) : file, counts };
+  // Keep new rows in the delivery's order, as the import page lists them.
+  const added = rows.splice(file.labValues.length).map((row, i) => ({ row, place: places[i] ?? 0 })).sort((a, b) => a.place - b.place);
+  return { file: changed ? stampUpdatedAt({ ...file, labValues: [...rows, ...added.map(({ row }) => row)] }, now) : file, counts };
 }
 
 function correctsRow(rows: readonly Row[], row: Row, ids: ReadonlySet<string>): boolean {
@@ -319,25 +326,30 @@ function correctsRow(rows: readonly Row[], row: Row, ids: ReadonlySet<string>): 
   return false;
 }
 
-function parsedInOrder(records: ClinicalRecordInput[]): Array<{ identity: string; obs: Observation } | { identity: null; obs: null }> {
-  const parsed = records.flatMap(recordResults);
-  type Item = { slot: number; record: typeof parsed[number]; stamp: number };
-  const groups = new Map<string, Item[]>();
-  parsed.forEach((record, slot) => {
-    if (!record.identity) return;
-    const item = { slot, record, stamp: Date.parse(record.obs.meta?.lastUpdated ?? '') };
-    const positions = groups.get(record.identity);
-    if (positions) positions.push(item);
-    else groups.set(record.identity, [item]);
-  });
-  for (const positions of groups.values()) {
-    if (positions.length < 2 || positions.some(item => Number.isNaN(item.stamp))) continue;
-    const sorted = [...positions].sort((a, b) => a.stamp - b.stamp);
-    positions.forEach(({ slot }, k) => {
-      const item = sorted[k];
-      if (!item) throw new Error('Each version needs a sorted position');
-      parsed[slot] = item.record;
-    });
+type Read = { identity: string; obs: Observation };
+const stampOf = ({ obs }: Read) => Date.parse(obs.meta?.lastUpdated ?? '');
+
+// A delivery is a set. Read each result's versions together, results that hold a day first, so a day given up is free for the others.
+// `place` is the result's position in the delivery.
+function parsedInOrder(records: ClinicalRecordInput[], holds: (identity: string) => boolean): Array<(Read | { identity: null; obs: null }) & { place: number }> {
+  const unread: Array<{ identity: null; obs: null; place: number }> = [];
+  const groups = new Map<string, Read[]>();
+  for (const result of records.flatMap(recordResults)) {
+    if (!result.obs) { unread.push({ ...result, place: 0 }); continue; }
+    const versions = groups.get(result.identity);
+    if (versions) versions.push(result);
+    else groups.set(result.identity, [result]);
   }
-  return parsed;
+  const results = [...groups].map(([identity, versions], place) => (
+    { identity, versions: oldestFirst(versions), place, held: Number(holds(identity)), stamp: Math.max(...versions.map((v) => stampOf(v) || 0)) }));
+  results.sort((a, b) => b.held - a.held || b.stamp - a.stamp || cmpStr(a.identity, b.identity));
+  return [...unread, ...results.flatMap(({ versions, place }) => versions.map((v) => ({ ...v, place })))];
+}
+
+// Versions that `versionOrder` cannot order keep the delivery's order.
+function oldestFirst(versions: Read[]): Read[] {
+  const undated = versions.filter((v) => Number.isNaN(stampOf(v)));
+  if (undated.length && (undated.length < versions.length || undated.some(({ obs }) => !/^\d+$/.test(obs.meta?.versionId ?? '')))) return versions;
+  const withdraws = ({ obs }: Read) => Number(obs.status === 'entered-in-error');
+  return versions.sort((a, b) => versionOrder(versionOf(a.obs), `#${versionOf(b.obs)}`) || withdraws(a) - withdraws(b));
 }
