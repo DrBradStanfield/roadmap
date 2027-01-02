@@ -47,6 +47,8 @@ They check the projection against TypeScript, not a formal translation.
 
 `erase-model.test.ts` compares every state, hidden flag, first-load save
 gate and ordered effect in 20,000 seeded histories.
+The model is `erase-machine.ts`, what the screen shows and when an erase counts.
+It is not `buildErasedFile`, which empties the file and writes its erase list.
 
 The proofs cover epoch order and ties, hiding through retries and Delete,
 the first load, refusal recovery, failed Delete and counting each remote
@@ -68,6 +70,9 @@ uses the adapter's actual uploaded body and typed outcomes. It concerns
 the instant of upload and the verification read, with no later durability
 claim. For an unchanged upload, `change` uses `Merge.lean`'s retention
 rule for an admitted row whose root neither copy lists.
+
+A conflict answer for a moved revision is an assumption about the adapter.
+Merge's retention rule is taken as a premise, with no link to `Merge.lean`.
 
 The comparison edits a fixed local copy with append-only ids and two
 ordered fields. The proofs parameterize merge and the document checks.
