@@ -73,7 +73,10 @@ const EDIT_PREVIEW_SEEDS = 19;
 /** How many seeds the read-letter ruling names (`heldLetter`): the spread, on both platforms. */
 const HELD_LETTER_SEEDS = 35;
 /** How many seeds, outside the classes above, the pair rule names (`halfAlone`): the spread, on both platforms. */
-const HALF_ALONE_SEEDS = 52;
+const HALF_ALONE_SEEDS = 54;
+/** One pair in the report's own column cannot be saved, one in its previous column can, on one day. A blood
+ *  pressure is one reading (US-13 AC27), so the second saves whole. */
+const ONE_READING_SEEDS = ['92'];
 
 /** Kept here, not shared: a shared generator that changed would change every seed and the golden with it. */
 function mulberry32(seed: number): () => number {
@@ -379,7 +382,7 @@ describe('US-13 AC24: PR 0 is inert with none of its choices set', () => {
     });
     const held = Object.keys(now).filter((seed) => heldLetter(genCase(Number(seed))) !== null);
     const halves = Object.keys(now).filter((seed) => halfAlone(genCase(Number(seed))) && !ac11.includes(seed) && !previewed.includes(seed) && !held.includes(seed));
-    expect(changed).toEqual(Object.keys(now).filter((seed) => ac11.includes(seed) || previewed.includes(seed) || held.includes(seed) || halves.includes(seed)));
+    expect(changed).toEqual(Object.keys(now).filter((seed) => ac11.includes(seed) || previewed.includes(seed) || held.includes(seed) || halves.includes(seed) || ONE_READING_SEEDS.includes(seed)));
     expect(halves).toHaveLength(HALF_ALONE_SEEDS);
     expect(new Set(halves.map((seed) => genCase(Number(seed)).state.platform))).toEqual(new Set(['web', 'phone']));
     expect(ac11).toHaveLength(AC11_SEEDS);
