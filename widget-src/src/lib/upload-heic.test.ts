@@ -41,6 +41,17 @@ it('US-12 AC42 control: a HEIC the browser draws is read, and the browser is not
   expect(ask).not.toHaveBeenCalled();
 });
 
+it('US-12 AC42 control: a browser that never answers gives the place back, with the general words', async () => {
+  vi.useFakeTimers();
+  try {
+    decoder(() => new Promise(() => {}));
+    const read = failed(photo('heic'));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await Promise.race([read, Promise.resolve('still held')])).toBe('unreadable');
+  } finally { vi.useRealTimers(); }
+});
+
 it('US-12 AC42 control: a photo that runs out of time keeps the general words', async () => {
   decoder(no);
   resizeImage.mockRejectedValueOnce(new Error('timeout'));

@@ -98,7 +98,7 @@ export async function readPages(upload: HealthUploadAPI, name: string, file: Fil
     }
   } catch (err) {
     if (err instanceof Error && err.message === 'timeout') return none(undefined, 'timeout');
-    if (await cannotOpenHeic(file).catch(() => false)) return none(undefined, 'heic');
+    if (await withTimeout(() => cannotOpenHeic(file)).catch(() => false)) return none(undefined, 'heic');
   }
   return none();
 }

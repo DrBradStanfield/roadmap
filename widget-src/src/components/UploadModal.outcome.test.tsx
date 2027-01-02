@@ -100,7 +100,7 @@ describe('US-12 AC9: every file not fully read is named with a reason', () => {
   });
 
   it('US-12 AC42: names a HEIC photo this browser cannot open, once, with what to do, on review and done', async () => {
-    const WORDS = "This browser can't open HEIC photos. Use Safari, or save the photo as a JPEG and add it again.";
+    const WORDS = "This browser can't open HEIC photos. Save the photo as a JPEG and add it again, or use Safari on a Mac or iPhone.";
     vi.stubGlobal('ImageDecoder', { isTypeSupported: async () => false });
     Object.assign(uploadStub.api!, { isImage: () => true, resizeImage: async () => { throw new Error('Failed to load image'); } });
     render_(); pick(pdf('good.pdf'), new File(['\0\0\0\x18ftypheic'], 'IMG_0001.HEIC'));
@@ -120,7 +120,7 @@ describe('US-12 AC9: every file not fully read is named with a reason', () => {
     render_(); pick(new File(['\0\0\0\x18ftypheic'], 'IMG_0001.HEIC'));
     await screen.findByText(/No readable files found/);
     expect([...document.querySelectorAll('.upload-file-notices li')].map((li) => li.textContent)).toEqual([
-      "IMG_0001.HEIC This browser can't open HEIC photos. Use Safari, or save the photo as a JPEG and add it again.",
+      "IMG_0001.HEIC This browser can't open HEIC photos. Save the photo as a JPEG and add it again, or use Safari on a Mac or iPhone.",
     ]);
     expect(outcomes()[0]).toEqual(expect.objectContaining({ picked: 1, openFailed: 1 }));
     vi.unstubAllGlobals();
