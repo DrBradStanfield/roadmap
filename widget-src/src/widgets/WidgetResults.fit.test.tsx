@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // US-74 AC7: a BMI's range word stays out of the cell beside it. jsdom has no layout, so this pins
 // the structure and the CSS; the fit itself is measured in real Chromium and WebKit.
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { cascaded, parseRules, withImports } from '../testing/css-cascade';
-import { PAD, ResultsView } from './WidgetResults';
+import { PAD, ResultsView, WIDTH } from './WidgetResults';
 
 afterEach(cleanup);
 
@@ -28,11 +29,17 @@ describe('US-74 AC7: the range word and the target waist never overlap', () => {
     const root = draw('Overweight range');
     const css = (selector: string, property: string) => cascaded(root.querySelector(selector)!, property, width, RULES);
     expect([css('.hr-widget-grid', 'display'), css('.hr-widget-grid', 'flex-wrap')]).toEqual(['flex', 'wrap']);
-    for (const cell of root.querySelectorAll('.hr-widget-grid > div')) {
-      expect(['flex', 'width', 'min-width'].map((p) => cascaded(cell, p, width, RULES))).toEqual(['1 1 auto', 'min-content', 'calc(50% - 6px)']);
-    }
+    const basis = [...root.querySelectorAll('.hr-widget-grid > div')].map((cell) => ['flex', 'min-width', 'max-width', 'flex-basis'].map((p) => cascaded(cell, p, width, RULES)));
+    expect(basis).toEqual([['1 1 max-content', '0', '100%', undefined], ['1 1 max-content', '0', '100%', '200px']]);
+    expect(['display', 'width', 'max-width'].map((p) => css('.hr-widget-bmi', p))).toEqual(['grid', 'max-content', '100%']);
+    expect(css('.hr-widget-bmi > span', 'grid-area')).toBe('1 / 1');
     expect(['display', 'width', 'max-width', 'white-space'].map((p) => css('.hr-widget-bmi-cat', p))).toEqual(['inline-block', 'max-content', '100%', undefined]);
     expect(css('.hr-widget-bmi-cat .hr-widget-status', 'display')).toBe('inline');
+  });
+
+  it('the longest line holds its room behind every BMI', () => {
+    const css = readFileSync(resolve(__dirname, 'widgets.css'), 'utf8').match(/\.hr-widget-bmi::after \{ content: "([^"]+)"; visibility: hidden;/)![1];
+    expect(css.split('\\a0').join(' ')).toHaveLength('00.0 – '.length + WIDTH.category); // the longest category
   });
 
   it('the block fills its section while these cells are on the page, and is left alone otherwise', () => {

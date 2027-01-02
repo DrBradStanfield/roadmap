@@ -8,7 +8,7 @@ const SCALE = { min: 0.35, max: 0.65, line: 0.5 } as const;
 
 // Clarity records trimmed length and surrounding whitespace. Spaces cannot hide the grade.
 // Pad to the longest value with U+2060 WORD JOINER. Clarity counts it.
-const WIDTH = { grade: 8, category: 17, ratio: 4, bmi: 5, target: 8 } as const;
+export const WIDTH = { grade: 8, category: 17, ratio: 4, bmi: 5, target: 8 } as const;
 export const PAD = '\u2060';
 export const fixed = (text: string | undefined, width: number) => (text ?? '') + PAD.repeat(Math.max(0, width - (text ?? '').length));
 const GREEN = '#0B6B54';
@@ -131,13 +131,13 @@ export function ResultsView({ results }: { results: Results | null }) {
               <div>
                 <div className="hr-widget-k">Body mass index (BMI)</div>
                 {/* Keep blank categories and pad missing dashes so Clarity cannot tell whether a grade is present. */}
-                <div className="hr-widget-s">
+                <div className="hr-widget-s hr-widget-bmi"><span>
                   {fixed(statTileText(results.bmi), WIDTH.bmi)}{' '}
                   <span className="hr-widget-bmi-cat">
                     <span aria-hidden="true">{results.bmi.status?.label ? '– ' : `${PAD} `}</span>
                     <span className="hr-widget-status">{fixed(results.bmi.status?.label, WIDTH.category)}</span>
                   </span>
-                </div>
+                </span></div>
               </div>
             )}
             <div>
