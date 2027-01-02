@@ -3,7 +3,7 @@ import { birthInBounds } from './calc-basic';
 import { fileScreeningRows } from './file-inputs';
 import { computeRecordPlan, type RecordPlan } from './record-plan';
 import { RECORD_SCREENING_ROWS, recordScreeningApplies } from './record-screening';
-import { screeningsToInputs } from './screening-inputs';
+import { screeningDate, screeningsToInputs } from './screening-inputs';
 import { PSA_RAISED_MONTHS } from './psa-schedule';
 import { SCREENING_RULES, screeningAge } from './screening-rules';
 import { formatReminderDate, LIPID_METRICS } from './reminders';
@@ -59,7 +59,8 @@ export function reminderTiming(dueAt: string, today: string) {
 export function reminderRows(file: RoadmapFile, now: Date, plan: RecordPlan | null, sections: FormSection[]) {
   // After a raised PSA the full plan asks for a repeat in 3 months, so a yearly date here would contradict it.
   const followups = followupKinds(file, now);
-  const schedule = recordReminderSchedule(file, now, plan).filter(({ category }) => !followups[category]);
+  const schedule = recordReminderSchedule(file, now, plan).filter(({ category }) =>
+    !followups[category] && (category !== 'screening_dexa' || screeningDate(file.screenings.dexaLastDate ?? '', now)));
   const today = localDay(now);
   const dates: Record<string, string> = {};
   const metrics: Record<string, string[]> = {

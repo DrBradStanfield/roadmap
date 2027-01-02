@@ -73,7 +73,8 @@ const clears: Record<string, Record<string, string>> = {
 function expectedPick(key: string, value: string, answers: Answers) {
   if (!value || value === 'not_yet_started' || value === 'never_smoked' || value === 'not_organized' || value === 'agreed_not_having') return clears[key] ?? {};
   if (key.endsWith('_result') && value !== 'abnormal') return clears[key];
-  if (key === 'colorectal_method' && answers[key] !== value) return interval;
+  if ((key === 'colorectal_followup_date' || (key === 'colorectal_last_date' && answers.colorectal_method === 'colonoscopy_10yr'))
+    && answers.colorectal_followup_date && value > answers.colorectal_followup_date) return interval;
   if (key === 'colorectal_followup_status' && (value !== 'completed' || answers[key] !== value)) return interval;
   return {};
 }
@@ -275,7 +276,7 @@ it('US-30 AC17: draws the groups, notes, questions, words, options and order the
 });
 
 it.each([
-  ['colorectal-method', 'fit_annual', { colorectal_method: 'fit_annual', colorectal_followup_interval_years: '' }],
+  ['colorectal-method', 'fit_annual', { colorectal_method: 'fit_annual' }],
   ['colorectal-result', 'normal', { colorectal_result: 'normal', colorectal_followup_status: '', colorectal_followup_date: '', colorectal_followup_interval_years: '' }],
   ['breast-result', 'normal', { breast_result: 'normal', breast_followup_status: '', breast_followup_date: '' }],
   ['cervical-result', 'normal', { cervical_result: 'normal', cervical_followup_status: '', cervical_followup_date: '' }],
