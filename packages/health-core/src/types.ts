@@ -25,7 +25,7 @@ export interface HealthInputs {
   // The lab's printed creatinine eGFR (mL/min/1.73m²). Set only when newer than creatinine or same day.
   labEgfr?: number;
   labEgfrDate?: string; // YYYY-MM-DD
-  // A newer creatinine cannot be read yet without sex or age.
+  // The plan cannot calculate from a newer creatinine: no sex or age, a limit, taken by a known minor, or too high to be real.
   // The lab eGFR still sets the protein target but opens no potassium advice.
   labEgfrOutdated?: true;
   // The newest saved potassium closes advice under highPotassiumOf.
