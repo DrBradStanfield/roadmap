@@ -64,6 +64,13 @@ describe('US-06 AC43: fluvastatin and lovastatin count as a statin being taken',
     expect(medicines(planOf({ ...PERSON, apoB: 1.2 }, [row('statin', name)])).map((c) => c.id)).toEqual(['med-statin']);
   });
 
+  it.each(['lovastatin', 'FLUVASTATIN', 'pravastatin'])('a %s saved as weekly prints no daily dose on the Lp(a) card (AC42)', (name) => {
+    const lpa = (doseUnit: string) => planOf({ ...PERSON, apoB: 1.2 }, [{ medicationKey: 'statin', drugName: name, doseValue: 40, doseUnit }]).find((c) => c.id === 'lpa-elevated')!.description;
+    const shown = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+    expect(lpa('mg')).toContain(`Statin: ${shown} 40mg\n`);
+    expect(lpa('mg weekly')).toContain(`Statin: ${shown}\n`);
+  });
+
   it('the saved row keeps the form it had', () => {
     expect(savedByChat('Lovastatin 20mg')).toEqual({ medicationKey: 'statin', drugName: 'Lovastatin', doseValue: 20, doseUnit: 'mg' });
     expect(recordMedicationWrite({}, 'statin', 'lovastatin')).toEqual({ medicationKey: 'statin', drugName: 'lovastatin', doseValue: null, doseUnit: null });
