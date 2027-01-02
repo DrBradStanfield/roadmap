@@ -25,6 +25,11 @@ describe.each(screenCallers(now, device))('US-73 AC30 $name', ({ draw }) => {
       .toEqual({ id: 'prostate', text: 'PSA test is due and 1 more' });
   });
 
+  it('US-17 AC15 #1903: a review without a scan month adds no My health badge', () => {
+    const rows = data({ dexaScreening: 'dexa_scan', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: '2024-03' }, 1950);
+    expect([rows.firstDue, rows.testDates.dexa]).toEqual([undefined, undefined]);
+  });
+
   it('dates the next DEXA scan from the newest scan when the treatment review is older', () => {
     const scan = (dexaLastDate: string, dexaFollowupDate: string) =>
       data({ dexaScreening: 'dexa_scan', dexaLastDate, dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate }, 1950);

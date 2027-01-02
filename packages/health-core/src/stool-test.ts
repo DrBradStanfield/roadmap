@@ -1,3 +1,4 @@
+import { distinctLabRows } from './distinct-lab-rows';
 import type { StoolTest } from './lab-extraction-parse';
 import { isCalendarDay } from './measurement-history';
 
@@ -126,7 +127,9 @@ const advice = /^\s*if you\b/i;
 const orderedFor = (symptoms: string) => (symptoms.match(/[^.;\n]+[.;]*/g) ?? []).filter(part => !advice.test(part)).join('').trim();
 
 export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
-  const current = rows.filter(row => !row.previous);
+  const current = distinctLabRows(rows.filter(row => !row.previous), [
+    'name', 'result', 'unit', 'flag', 'range', 'day', 'symptoms', 'previous',
+  ]);
   const kinds = current.map(identify);
   const done = current.filter((row, i) => kinds[i] !== 'other' && !noResult.test(fold(row.result + ' ' + row.flag)));
   if (!done.length) return { kind: 'none' };

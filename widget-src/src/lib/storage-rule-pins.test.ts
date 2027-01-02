@@ -31,15 +31,18 @@ afterEach(() => {
 describe('mirror writes and reads', () => {
   it('a full or refused storage never throws out of a mirror write', () => {
     saveGuestMirror(PROFILE, SAVED, [], []);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('synthetic text', 'QuotaExceededError'); });
     expect(() => saveGuestMirror(PROFILE, SAVED, [], [])).not.toThrow();
-    expect(warn).toHaveBeenCalled();
+    saveUnitPreference('si');
+    // US-15 AC7e: the console line names the error.
+    expect(warn.mock.calls).toEqual([['Failed to save to localStorage:', 'QuotaExceededError'], ['Failed to save unit preference:', 'QuotaExceededError']]);
   });
 
   it('a corrupt mirror reads as null and never throws', () => {
     localStorage.setItem(MIRROR_KEY, '{not json');
     expect(() => loadFromLocalStorage()).not.toThrow();
     expect(loadFromLocalStorage()).toBeNull();
+    expect(warn).toHaveBeenLastCalledWith('Failed to load from localStorage:', 'SyntaxError');
   });
 
   it('a saved value of 0 (an undetectable PSA or Lp(a)) is kept', () => {

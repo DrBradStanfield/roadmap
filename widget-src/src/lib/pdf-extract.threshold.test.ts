@@ -7,16 +7,25 @@
  *
  * pdf.js is faked: one page with the runs given, a page box and a render; the canvas is jsdom's.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OPS } from 'pdfjs-dist';
+import { labImportRequestSchema } from '@roadmap/health-core/validation';
+import { pagesToContentBlocks } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 
-const doc = vi.hoisted(() => ({ runs: [] as Array<{ str: string }> }));
-vi.mock('pdfjs-dist', () => ({
+const doc = vi.hoisted(() => ({ size: 0, count: 1, runs: [] as Array<{ str: string }> }));
+vi.mock('pdfjs-dist', async importOriginal => ({
+  ...await importOriginal<typeof import('pdfjs-dist')>(),
   GlobalWorkerOptions: {},
   getDocument: () => ({
     promise: Promise.resolve({
-      numPages: 1,
+      get numPages() { return doc.count; },
       getPage: async () => ({
+        view: [0, 0, 612, 792],
+        getOperatorList: async () => doc.size < 0 ? Promise.reject(new Error('measurement failed')) : ({
+          fnArray: [OPS.transform, OPS.paintImageXObject],
+          argsArray: [[doc.size, 0, 0, doc.size, 0, 0], ['img', 2000, 2000]],
+        }),
         getTextContent: async () => ({ items: doc.runs }),
         getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale }),
         render: () => ({ promise: Promise.resolve() }),
@@ -28,6 +37,11 @@ vi.mock('pdfjs-dist', () => ({
 }));
 const { extractFromPdf } = await import('./pdf-extract');
 const { PDF_READ_RULES } = await import('./pdf-read-rules');
+
+beforeEach(() => {
+  doc.size = 0;
+  doc.count = 1;
+});
 
 const proto = HTMLCanvasElement.prototype;
 const original = { getContext: proto.getContext, toDataURL: proto.toDataURL };
@@ -54,5 +68,46 @@ describe('US-52 AC24: the website reads its PDF text threshold from health-core'
   it('reads a page of 51 joined characters as text and one of 50 as a scan, as before', async () => {
     expect(await pageType(51)).toBe('text');
     expect(await pageType(50)).toBe('image');
+  });
+});
+
+it.each([
+  [600, ['text', 'text', 'image']],
+  [60, ['text']],
+] as const)('US-12: a typed header above a raster drawn %i points wide', async (size, types) => {
+  doc.size = size;
+  doc.runs = [{ str: 'x'.repeat(84) }];
+  const result = await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES);
+  expect(result.pages.map(page => page.type)).toEqual(types);
+  expect(result.truncated).toBe(false);
+  const request = labImportRequestSchema.parse(result);
+  expect(pagesToContentBlocks(request.pages).map(block => block.type)).toEqual(types);
+});
+
+it('US-12: each mixed page takes one source page and one picture, flagged truncated past the cap', async () => {
+  doc.size = 600;
+  doc.runs = [{ str: 'x'.repeat(84) }];
+  const limit = PDF_READ_RULES.maxPages;
+  doc.count = limit + 1;
+  const result = await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES);
+  expect(result.truncated).toBe(true);
+  expect(result.pages.map(page => page.type)).toEqual(Array(limit).fill(['text', 'text', 'image']).flat());
+  expect(result.pages[3 * limit - 3].content).toContain(`[Page ${limit}/${doc.count}]`);
+  const blocks = pagesToContentBlocks(labImportRequestSchema.parse(result).pages);
+  expect(blocks).toHaveLength(3 * limit);
+  for (let i = 0; i < blocks.length; i += 3) {
+    expect(blocks[i + 1]).toEqual({
+      type: 'text', text: 'The picture shows the same page as the text above. Return each result once.',
+    });
+    expect(blocks[i + 2].type).toBe('image');
+  }
+});
+
+it('US-12 AC35: a failed picture measurement keeps the labelled text', async () => {
+  doc.size = -1;
+  const str = 'x'.repeat(84);
+  doc.runs = [{ str }];
+  expect(await extractFromPdf(new File([], 'r.pdf'), PDF_READ_RULES)).toEqual({
+    pages: [{ type: 'text', content: '[Page 1/1]\n' + str }], truncated: false,
   });
 });

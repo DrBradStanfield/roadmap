@@ -22,7 +22,7 @@ vi.mock('./InputPanel', () => ({ InputPanel: (props: InputPanelProps) => { scree
 vi.mock('./ChatEmbed', () => ({ ChatEmbed: () => null }));
 vi.mock('./FloatingChat', () => ({ FloatingChat: () => null }));
 useHealthToolLifecycle();
-afterEach(stopLiveRefresh);
+afterEach(() => { stopLiveRefresh(); vi.useRealTimers(); });
 
 it('US-34 AC14: one read on mount and fresh reads after a correction save, unit change, cloud change and erase', async () => {
   trackLiveRefresh();
@@ -49,21 +49,23 @@ it('US-34 AC14: one read on mount and fresh reads after a correction save, unit 
     vitals.mockClear();
     extra.mockClear();
   }
+  // A form save still waiting its 500 ms comes due before React shows the refresh.
+  // The store's 800 ms write never does: each edit starts it again.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const step = (run: () => unknown) => act(async () => { await run(); await vi.advanceTimersByTimeAsync(500); });
   await act(async () => { render(<HealthTool />); });
   once('mount');
   expect(screen.vitalsHistory).toEqual(history);
   expect(screen.labValues).toEqual(labs);
   expect(loadFromLocalStorage()?.labEgfr?.labEgfr).toBe(55);
-  await act(async () => { await screen.onCorrectValue!('w10949', 74, getShownErase()); });
+  await step(() => screen.onCorrectValue!('w10949', 74, getShownErase()));
   once('save');
   expect(screen.vitalsHistory).toEqual(loadAllHistorySync());
   vitals.mockClear();
   expect(screen.previousMeasurements[0].value).toBe(74);
   expect(loadFromLocalStorage()?.previousMeasurements[0].value).toBe(74);
 
-  const remote = async (erase?: string) => {
-    await act(async () => { window.dispatchEvent(new CustomEvent(REMOTE_CHANGED_EVENT, { detail: { erase } })); });
-  };
+  const remote = (erase?: string) => step(() => window.dispatchEvent(new CustomEvent(REMOTE_CHANGED_EVENT, { detail: { erase } })));
   await saveChangedMeasurements({ unitSystem: 'conventional' }, { unitSystem: 'si' }, getShownErase());
   await remote();
   once('unit change');
@@ -72,6 +74,7 @@ it('US-34 AC14: one read on mount and fresh reads after a correction save, unit 
   await remote();
   once('cloud change');
   expect(screen.inputs.heightCm).toBe(175);
+  expect(screen.unitSystem).toBe('conventional');
   const before = getEraseIdentity();
   await deleteUserData();
   expect(getEraseIdentity()).not.toBe(before);

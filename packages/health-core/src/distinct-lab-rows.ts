@@ -1,0 +1,10 @@
+// Parsed cells are strings, finite numbers, booleans or null. Key order can differ across clients.
+export function distinctLabRows<T extends object>(rows: readonly T[], fields?: (keyof T & string)[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter(row => {
+    const key = JSON.stringify(row, fields ?? Object.keys(row).sort());
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

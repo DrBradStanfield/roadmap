@@ -329,7 +329,7 @@ describe('US-41 AC8 — get_article: one entry, size-capped, sections on request
         if (!h || h.length > SECTION_CAP) continue; // Limits: an empty heading, or one past the section cap, cannot be asked for.
         asked++;
         const s = read(e.handle, h).structured as { section: string; body: string } | undefined;
-        if (s?.section !== h || s.body.split('\n')[0].slice(3).trim() !== h) misses.push(`${e.handle}: ${h} -> ${s?.section ?? 'refused'}`);
+        if (s?.section !== h || s.body.replace(/^\*\*Update, .*\n\n/, '').split('\n')[0].slice(3).trim() !== h) misses.push(`${e.handle}: ${h} -> ${s?.section ?? 'refused'}`);
       }
     }
     expect(misses).toEqual([]);
@@ -550,5 +550,18 @@ describe('US-41 AC7 — url is the file\'s own link, never the index\'s (adversa
     const { date } = callKnowledgeTool('get_article', { handle: article.handle }).structured as { date: string | null };
     expect(date).toBe(article.publishedAt.slice(0, 10));
     expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('US-41 AC8: an update note at the top of an entry', () => {
+  it('goes with every section read on its own, and only for an entry that has one', () => {
+    const handle = 'lean-mass-hyper-responders-see-rapid-plaque-progression';
+    const read = (args: object) => JSON.parse(callKnowledgeTool('get_article', args).text) as { body: string; sections: string[] };
+    const sections = read({ handle }).sections;
+    expect(sections.length).toBeGreaterThan(1);
+    for (const section of sections) {
+      expect(read({ handle, section: section.slice(0, 60) }).body, section).toMatch(/^\*\*Update, January 2027:\*\* the journal has since retracted this study/);
+    }
+    expect(read({ handle: MAGNESIUM, section: 'Safety' }).body).toMatch(/^## /);
   });
 });
