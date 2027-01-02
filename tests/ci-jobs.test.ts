@@ -106,23 +106,25 @@ describe('ci.yml jobs (US-64 AC12)', () => {
   it('`test` always runs and passes only when the checks and every shard succeeded', () => {
     const test = job('test');
     expect(test).toMatch(/if: always\(\)/);
-    expect(test).toMatch(/needs: \[checks, unit\]/);
+    expect(test).toMatch(/needs: \[checks, unit, proof\]/);
     expect(test).toContain('CHECKS: ${{ needs.checks.result }}');
+    expect(test).toContain('PROOF: ${{ needs.proof.result }}');
     expect(test).toContain('UNIT: ${{ needs.unit.result }}');
-    expect(test).toMatch(/\[ "\$\{CHECKS\}" = success \] && \[ "\$\{UNIT\}" = success \]/);
+    expect(test).toMatch(/\[ "\$\{CHECKS\}" = success \] && \[ "\$\{UNIT\}" = success \] && \[ "\$\{PROOF\}" = success \]/);
     // A job or step allowed to fail reports success to `needs`, so `test` would go green over a red shard.
     expect(job('checks')).not.toMatch(/continue-on-error/);
     expect(job('unit')).not.toMatch(/continue-on-error/);
+    expect(job('proof')).not.toMatch(/continue-on-error/);
   });
 
   it("`test`'s own step exits non-zero unless both results are success, whatever its text says", () => {
     const step = gateStep('test', /CHECKS/);
     const results = ['success', 'failure', 'cancelled', 'skipped'];
     for (const CHECKS of results) {
-      for (const UNIT of results) {
+      for (const UNIT of results) for (const PROOF of results) {
         // GitHub runs a step with no `shell:` as `bash -e`.
-        const r = spawnSync('bash', ['-e', '-c', step.run!], { env: { PATH: process.env.PATH, CHECKS, UNIT }, encoding: 'utf8' });
-        expect(r.status === 0, `${CHECKS} ${UNIT}`).toBe(CHECKS === 'success' && UNIT === 'success');
+        const r = spawnSync('bash', ['-e', '-c', step.run!], { env: { PATH: process.env.PATH, CHECKS, UNIT, PROOF }, encoding: 'utf8' });
+        expect(r.status === 0, `${CHECKS} ${UNIT} ${PROOF}`).toBe([CHECKS, UNIT, PROOF].every((result) => result === 'success'));
       }
     }
   });
@@ -146,7 +148,7 @@ describe('ci.yml jobs (US-64 AC12)', () => {
       expect(j['timeout-minutes'], name).toBeGreaterThan(0);
     }
     expect(ciYaml.jobs.test.if).toBe('always()');
-    expect(ciYaml.jobs.test.needs).toEqual(['checks', 'unit']);
+    expect(ciYaml.jobs.test.needs).toEqual(['checks', 'unit', 'proof']);
   });
 
   it('each shard writes its timing and a warn-only step reads it, whatever the tests did (US-64 AC36)', () => {

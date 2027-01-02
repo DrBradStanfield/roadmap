@@ -26,10 +26,10 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# Three jobs (US-64 AC12, Brad 2026-11-04): the suite took 7.6 of CI's 9
+# Four jobs (US-64 AC12, Brad 2026-11-04): the suite took 7.6 of CI's 9
 # minutes on one runner, and every PR waited on it. `checks` runs the builds
 # and storefront bundle tests; `unit` splits the suite by file over 6 runners per zone; `test` passes
-# only when both did. Its name is the check auto-ship.yml waits for, so keep it.
+# only when the other three did. Its name is the check auto-ship.yml waits for, so keep it.
 # The suite runs twice, in UTC and in Los Angeles (US-64 AC22, Brad 2026-11-06):
 # a test that assumes UTC passed CI and failed on Brad's Mac in Auckland (PR 911),
 # and 153 failed in a US zone. Since 2026-11-12 (Brad) a PR runs UTC only, 6
@@ -197,9 +197,30 @@ jobs:
           LABEL: shard ${{ matrix.shard }}/6, ${{ matrix.tz }}
         run: node tools/test-time-budget.mjs test-timing.json "${LABEL}"
 
+  # The merge, erase and sync rules stay proved (US-64 AC63, Brad 2027-01-02): Lean checks each proof,
+  # then 20,000 random histories must give the same answer in the proof's model and in our code.
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Get Lean 4.37.1, and refuse any other file
+        run: |
+          curl -sSfL --retry 3 --retry-all-errors --connect-timeout 20 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo "dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst" | sha256sum -c
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf lean.tar.zst -C "$RUNNER_TEMP/lean" --strip-components=1
+          rm lean.tar.zst
+      - run: LEAN_BIN="$RUNNER_TEMP/lean/bin/lean" node tools/prove.mjs
+
   test:
     if: always()
-    needs: [checks, unit]
+    needs: [checks, unit, proof]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -207,9 +228,10 @@ jobs:
         env:
           CHECKS: ${{ needs.checks.result }}
           UNIT: ${{ needs.unit.result }}
+          PROOF: ${{ needs.proof.result }}
         run: |
-          echo "checks: ${CHECKS}, unit shards: ${UNIT}"
-          [ "${CHECKS}" = success ] && [ "${UNIT}" = success ]
+          echo "checks: ${CHECKS}, unit shards: ${UNIT}, proof: ${PROOF}"
+          [ "${CHECKS}" = success ] && [ "${UNIT}" = success ] && [ "${PROOF}" = success ]
 
   # A rerun that turned main green (US-64 AC36): names the jobs that failed on an earlier attempt and
   # the test files that failed there, in this job's summary and as a warning on the run. It reads
