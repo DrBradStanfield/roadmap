@@ -241,7 +241,7 @@ class EngineClient internal constructor(initial: EngineParts, private val device
     @Serializable
     private class EraseEnvelope(val value: PhoneErase)
 
-    suspend fun moveTest(record: String, seen: Seen, ask: JsonObjectBuilder.() -> Unit): MoveTestAnswer? {
+    suspend fun moveTest(record: String, seen: Seen, ask: JsonObjectBuilder.() -> Unit): EngineResult<MoveTestAnswer?> {
         val request = buildJsonObject {
             put("record", record)
             put("deviceId", deviceId)
@@ -252,13 +252,13 @@ class EngineClient internal constructor(initial: EngineParts, private val device
             ask()
         }
         val answer = host.call(EngineDoor.MOVE_TEST_JSON, listOf("$request"))
-        val made = answer.read(MoveTestAnswer.serializer().nullable).valueOrNull()
-        if (made is MoveTestAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        val made = answer.read(MoveTestAnswer.serializer().nullable)
+        if (made.valueOrNull() is MoveTestAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
         return made
     }
 
     /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
-    suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {
+    suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): EngineResult<RemoveValueAnswer?> {
         val request = buildJsonObject {
             put("record", record)
             put("deviceId", deviceId)
@@ -266,8 +266,8 @@ class EngineClient internal constructor(initial: EngineParts, private val device
             ask()
         }
         val answer = host.call(EngineDoor.REMOVE_VALUE_JSON, listOf("$request"))
-        val made = answer.read(RemoveValueAnswer.serializer().nullable).valueOrNull()
-        if (made is RemoveValueAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        val made = answer.read(RemoveValueAnswer.serializer().nullable)
+        if (made.valueOrNull() is RemoveValueAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
         return made
     }
 

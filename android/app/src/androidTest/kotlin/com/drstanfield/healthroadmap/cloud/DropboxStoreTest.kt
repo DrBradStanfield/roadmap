@@ -108,6 +108,7 @@ import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -1049,9 +1050,9 @@ class DropboxStoreTest {
     private suspend fun Phone.letter(scope: CoroutineScope, line: ChatLine) =
         UploadRunner(scope, store, store.opened().seen, UploadRunnerTest.Held(), line) { _, _, _ -> letterRead() }
 
-    private fun review(cache: File? = null, check: suspend Phone.(UploadRunner, Upload.Running) -> Unit) = runBlocking<Unit> {
+    private fun review(cache: File? = null, extra: String = "", check: suspend Phone.(UploadRunner, Upload.Running) -> Unit) = runBlocking<Unit> {
         withTimeout(60_000) {
-            val phone = Phone(cache = cache).apply { connect() }
+            val phone = Phone(cache = cache, extra = extra).apply { connect() }
             val line = phone.uploadLine()
             val runner = phone.letter(this, line)
             try {
@@ -1207,6 +1208,26 @@ class DropboxStoreTest {
         assertEquals(Upload.NotConfirmed, runner.state.first { it == Upload.NotConfirmed || it == Upload.Closed ||
             it is Upload.Running && it.view.done != null })
         assertTrue("## Plan" in text)
+    }
+
+    /** US-83 AC5 */
+    @Test fun anUnreadableUploadAnswerStillShowsAsWaiting() = review(extra = """
+        ;(() => {
+          const save = HealthEngine.uploadSaveJson;
+          HealthEngine.uploadSaveJson = (...args) => {
+            const answer = save(...args);
+            return answer && answer.then ? answer.then(() => '{') : '{';
+          };
+        })();
+    """) { runner, shown ->
+        remote.before = { request ->
+            HttpReply.Unreached(-1009).takeIf { request.headers["dropbox-api-arg"].orEmpty().contains("health-roadmap.json") }
+        }
+        runner.save(shown)
+        assertEquals(Upload.NotConfirmed, runner.state.first { it == Upload.NotConfirmed || it == Upload.Closed ||
+            it is Upload.Running && it.view.done != null })
+        assertTrue("## Plan" in text)
+        assertTrue(store.latestSync?.answer?.status in listOf("saving", "problem"))
     }
 
     internal fun withOriginal(bytes: ByteArray, show: (RecordStore) -> Unit) = review(instrumentation.targetContext.cacheDir) { runner, shown ->
@@ -2302,7 +2323,7 @@ class DropboxStoreTest {
         remote.before = { HttpReply.Unreached(-1009) }
         val seen = phone.store.opened().seen
         val next = if (seen.units == "si") "conventional" else "si"
-        phone.store.save(EngineEdit.Units(next), seen)
+        assertEquals(SaveResult.Saved, phone.store.save(EngineEdit.Units(next), seen))
         assertTrue(phone.box.files.pending("get") > 0)
         assertTrue(phone.store.latestSync?.answer?.status in listOf("saving", "problem"))
         phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
@@ -2325,6 +2346,49 @@ class DropboxStoreTest {
         phone.status("onPhone")
         assertNull(phone.store.opened().session)
         assertEquals(phone.switch(), units(phone.text))
+    }
+
+    @Test fun anUnlinkedPhoneIsDisconnectedWhenItsCleanUpFailsUS83AC6() = runBlocking {
+        val phone = Phone().apply { connect() }
+        File(phone.stage.folder, ".inbox.json.tmp").writeText("{}")
+        val stuck = File(phone.stage.folder, ".inbox-off.tmp").apply { assertTrue(mkdir()) }
+        assertEquals(Disconnect.Done, phone.disconnect())
+        assertEquals(Link.None, phone.box.files.link())
+        phone.status("onPhone")
+        assertTrue(stuck.exists())
+    }
+
+    private suspend fun linkedWeight(extra: String): Pair<Phone, com.drstanfield.healthroadmap.health.Removal> {
+        remote.files["/health-roadmap.json"] = FakeDropbox.Kept("seed", StoreStage.sample.encodeToByteArray())
+        val phone = Phone(extra = extra).apply { connect() }
+        val record = phone.store.opened()
+        val page = checkNotNull(phone.store.reader(record).measure(record.health.screen.myData.rows.first { it.metric == "weight" }))
+        return phone to page.removals.values.first()
+    }
+
+    private fun removeAnswers(answer: String) = """
+        ;(() => {
+          const remove = HealthEngine.removeValueJson;
+          HealthEngine.removeValueJson = request => {
+            if (JSON.parse(request).kind !== 'remove') return remove(request);
+            $answer
+          };
+        })();
+    """
+
+    @Test fun anUnreadableLinkedRemovalIsNotConfirmedUS83AC5() = runBlocking {
+        val (phone, removal) = linkedWeight(removeAnswers("remove(request); return '{';"))
+        val before = phone.text
+        assertEquals(SaveResult.NotConfirmed, phone.store.remove(removal))
+        assertNotEquals(before, phone.text)
+    }
+
+    @Test fun aRefusedLinkedRemovalIsNotSavedUS83AC5() = runBlocking {
+        val (phone, removal) = linkedWeight("")
+        val before = phone.text
+        phone.disk.isFull = true
+        assertTrue(phone.store.remove(removal) is SaveResult.NotSaved)
+        assertEquals(before, phone.text)
     }
 
     @Test fun unreadableLinkedAnswerUS83AC5() = runBlocking {

@@ -500,8 +500,10 @@ class RecordStore internal constructor(
                 uploaded(answer, current.seen)
             }
             // The engine commits to the phone before flushing. Sync reports what Dropbox still owes.
-            if (saved == SaveResult.Saved && record.session != null) {
-                attempt { cloud?.flushUpload() }
+            if (record.session != null) when (saved) {
+                SaveResult.Saved -> attempt { cloud?.flushUpload() }
+                SaveResult.NotConfirmed -> attempt { cloud?.publishStatus() }
+                else -> Unit
             }
             saved
         }
@@ -572,7 +574,7 @@ class RecordStore internal constructor(
         put("kind", "preview")
         put("from", from)
         put("to", to)
-    }
+    }.valueOrNull()
 
     suspend fun moveTest(seen: Seen, plan: MoveTestAnswer.Preview, answers: Map<String, String>): MoveResult {
         var refusal: MoveResult = MoveResult.Changed
@@ -588,12 +590,13 @@ class RecordStore internal constructor(
                 put("erase", seen.erase)
                 put("epoch", epoch)
             }
-            when (answer) {
-                is MoveTestAnswer.Saved -> Made(answer.record)
-                is MoveTestAnswer.Changed -> Made(null, SaveResult.Refused(answer.message, null))
+            if (answer is EngineResult.Failure) return@save Made(null)
+            when (val moved = answer.valueOrNull()) {
+                is MoveTestAnswer.Saved -> Made(moved.record)
+                is MoveTestAnswer.Changed -> Made(null, SaveResult.Refused(moved.message, null))
                 is MoveTestAnswer.Invalid -> {
-                    refusal = MoveResult.Invalid(answer.reason, answer.message)
-                    Made(null, SaveResult.Refused(answer.message, null))
+                    refusal = MoveResult.Invalid(moved.reason, moved.message)
+                    Made(null, SaveResult.Refused(moved.message, null))
                 }
                 else -> unreadable(record)
             }
@@ -615,8 +618,9 @@ class RecordStore internal constructor(
             put("erase", removal.seen.erase)
             put("epoch", epoch)
         }
-        if (answer == null) return@save unreadable(record)
-        Made((answer as? RemoveValueAnswer.Saved)?.record, (answer as? RemoveValueAnswer.Changed)?.let { SaveResult.Refused(it.message, null) })
+        if (answer is EngineResult.Failure) return@save Made(null)
+        val removed = answer.valueOrNull() ?: return@save unreadable(record)
+        Made((removed as? RemoveValueAnswer.Saved)?.record, (removed as? RemoveValueAnswer.Changed)?.let { SaveResult.Refused(it.message, null) })
     }
 
     internal suspend fun chatEdit(at: Long, asked: Seen, edit: EngineEdit,
