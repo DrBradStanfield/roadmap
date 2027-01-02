@@ -1,5 +1,6 @@
 import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs } from './types';
 import { STAGE1_POTASSIUM } from './evidence-flags';
+import { statinRead } from './medication-options';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { adultsOnlyCard, attachEvidence, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
@@ -24,7 +25,7 @@ export function generateSuggestions(
   inputs: SuggestionInputs,
   results: HealthResults,
   unitSystem: UnitSystem = 'si',
-  medications?: MedicationInputs,
+  savedMedications?: MedicationInputs,
   screenings?: ScreeningInputs,
   unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
   now = new Date(),
@@ -50,6 +51,10 @@ export function generateSuggestions(
     const limit = limitOf(inputs, field);
     return limit ? limitSIText(field, limit) : field === 'lpa' ? formatGradedReading('lpa', value, 'si') : String(Math.round(value));
   };
+
+  // Every medicine card reads the statin's name here, once.
+  const statin = savedMedications?.statin;
+  const medications = statin ? { ...savedMedications, statin: { ...statin, drug: statinRead(statin.drug) } } : savedMedications;
 
   const potassiumSafe = potassiumAdviceSafe(results.eGFR, inputs);
 
