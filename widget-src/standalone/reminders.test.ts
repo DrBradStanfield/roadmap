@@ -1307,3 +1307,36 @@ it('US-17 only calls an unanswered enrolment uncertain', async () => {
   flushRoadmapStore.mockRejectedValueOnce(Object.assign(new Error('sync'), { cause: 'unconfirmed-mirrored' }));
   await expect(optInToReminders('github')).rejects.toThrow('Not synced yet. Your changes are on this browser.');
 });
+
+describe('US-17 AC9 / US-23: reminder choices on this device', () => {
+  beforeEach(async () => { await loadReminders(); });
+
+  it.each([
+    [null, 1], ['1', 0], ['', 0], ['{', 0], ['unknown', 0],
+  ] as const)('reads %j before automatic enrolment', async (saved, posts) => {
+    if (saved !== null) localStorage.setItem('hr_reminders_autoenrol_blocked', saved);
+    const post = mockFetchOk({ email: '' });
+    await reminders.autoEnrolReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(posts);
+  });
+
+  it('keeps automatic enrolment off on a read error and accepts a manual choice', async () => {
+    const read = localStorage.getItem;
+    localStorage.getItem = key => {
+      if (key === 'hr_reminders_autoenrol_blocked') throw new Error();
+      return read(key);
+    };
+    const post = mockFetchOk({ email: '' });
+    await reminders.autoEnrolReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(0);
+    await reminders.optInToReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['unknown', 'cancelled', undefined])('keeps a saved row with status %s off', async status => {
+    getReminderOptIn.mockReturnValue({ ...ACTIVE, status } as FileReminderOptIn);
+    const post = mockFetchOk({ email: '' });
+    await reminders.autoEnrolReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(0);
+  });
+});

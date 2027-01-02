@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { leftover } from '../lib/after-jump';
 import { refuseTypedPast } from '../lib/blood-test-cell';
 import { formatShortDate } from '../lib/constants';
-import type { useAutoAdvance } from '../lib/useAutoAdvance';
+import { type useAutoAdvance, weightAdvance } from '../lib/useAutoAdvance';
 import type { FieldUnitToggle } from '../lib/useBloodDraftUnits';
 import type { PanelOnboarding } from '../hooks/useOnboarding';
 import { CommitTickButton } from './CommitTickButton';
@@ -71,8 +71,7 @@ export function LongitudinalField({
     typeIn(field, raw);
     setRawInputs(prev => ({ ...prev, [field]: raw }));
     const { number: n, refused } = read(field, raw);
-    const complete = n !== undefined && /^\d{2,3}$/.test(raw) && n >= r.min && n <= r.max;
-    if (field === 'weightKg' && rested) advanceToMyHealth(complete ? { ambiguous: /^\d{2}$/.test(raw) && n * 10 <= r.max, advance: rested } : null);
+    if (field === 'weightKg' && rested) advanceToMyHealth(weightAdvance(raw, n, r, rested));
     // Text it cannot read drops the number typed before. A saved weight stays.
     updateField(field, toStored(field, n), fieldUnit(field));
     if (field === 'weightKg' && !refused) answered?.('weightKg');

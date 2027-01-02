@@ -118,16 +118,18 @@ actor HealthEngine {
 
     // screen, plan and history take per-test units as JSON. Use "{}" for none.
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
+        // Only an engine that also sends the labels lays out a page for this app.
+        let laysOut: Bool? = sendsPhoneWords ? true : nil
         let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units,
-                                     isUS: storefront == AppStoreCountry.us, market: storefront)
+                                     isUS: storefront == AppStoreCountry.us, market: storefront, includeLayout: laysOut, hasSettings: laysOut)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
-                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions, erase: answer.erase)
+                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions, layout: answer.layout?.value, erase: answer.erase)
     }
 
     struct Drawn: Sendable {
         let myData: MyData
         let plan: PlanState
-        // If layout is missing or unreadable, draw every card under Other.
+        // If missing or unreadable, draw every card under Other.
         let topics: TopicLayout?
         // Persist the migrated record once if reading moved blood tests into one table.
         let movedRecord: String?
@@ -135,6 +137,8 @@ actor HealthEngine {
         var screeningViews: [ScreeningView] = []
         // Nil if missing or unreadable. Show no question row.
         var questions: QuestionCards?
+        // The engine's order for My health. Nil if missing or unreadable, and the app draws its own.
+        var layout: HealthLayout?
         // The record's erase identity. Older engines leave it out.
         var erase: String?
     }

@@ -3,6 +3,8 @@ package com.drstanfield.healthroadmap.engine
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.RefusalReason
+import com.drstanfield.healthroadmap.chat.ChatTable
+import com.drstanfield.healthroadmap.chat.Question
 import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
 import com.drstanfield.healthroadmap.record.Seen
 import com.drstanfield.healthroadmap.record.changed
@@ -33,6 +35,24 @@ class EngineClientTest {
         Place.HOME.moveIn()
         Locale.setDefault(spoken)
         host.close()
+    }
+
+    @Test
+    fun chatKeepsOnlyTheLabDateMark() = runBlocking {
+        val table = ChatTable(appText("shared-chat.json"))
+        val records = Json.parseToJsonElement(testText("chat-records.json")).jsonObject
+        suspend fun sent(key: String): JsonObject {
+            val summary = client.chatContext(records.getValue(key).toString(), now)
+            val body = table.body(Question("test"), summary)
+            return Json.parseToJsonElement(body.decodeToString()).jsonObject.getValue("guestInputs").jsonObject
+        }
+        val current = sent("current")
+        assertTrue("labEgfr" in current)
+        assertTrue(current == sent("baseline"))
+        assertTrue("highPotassium" !in current && "labEgfrOutdated" !in current)
+        val outdated = sent("outdated")
+        assertTrue("highPotassium" !in outdated)
+        assertEquals(JsonPrimitive(true), outdated["labEgfrOutdated"])
     }
 
     @Test

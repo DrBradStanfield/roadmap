@@ -5,7 +5,8 @@ import { fileResultsBundle } from './mcp-import-file-results';
 import { latestDayOnEarth } from './merge';
 import { createEmptyFile } from './roadmap-file';
 import { runRoadmap } from './run-roadmap';
-import type { MetricType } from './units';
+import { UNIT_SWAP_FLOORS, unitSwapQuestion } from './units-reported';
+import { fromCanonicalValue, UNIT_DEFS, type MetricType } from './units';
 
 const NOW = '2026-12-02T09:00:00Z';
 const AGENT = { now: NOW, latestDay: latestDayOnEarth(NOW) };
@@ -61,5 +62,21 @@ describe('US-36 AC4a: file_results asks about an HbA1c or creatinine under 20 in
       .toBe('12 µmol/L is below any usual result in µmol/L; was the printed unit mg/dL?');
     expect(firstValue('ldl', 'LDL Cholesterol', 3.4, 'mg/dL').question)
       .toBe('3.4 mg/dL is 0.09 mmol/L, below any usual result; was the printed unit mmol/L?');
+  });
+});
+
+describe('US-03 AC7 typed unit questions', () => {
+  it.each(Object.keys(UNIT_SWAP_FLOORS) as MetricType[])('%s asks below its floor in mg/dL only', metric => {
+    const floor = UNIT_SWAP_FLOORS[metric]!;
+    const below = fromCanonicalValue(metric, floor / 2, 'conventional');
+    expect(unitSwapQuestion(metric, below, 'mg/dL')).toContain(`was the printed unit ${UNIT_DEFS[metric].label.si}?`);
+    expect(unitSwapQuestion(metric, floor / 2, UNIT_DEFS[metric].label.si)).toBeNull();
+    expect(unitSwapQuestion(metric, fromCanonicalValue(metric, floor * 2, 'conventional'), 'mg/dL')).toBeNull();
+  });
+
+  it('leaves the boundary and the file-only questions alone', () => {
+    expect(unitSwapQuestion('lpa', 0.2, 'mg/dL')).toBeNull();
+    expect(unitSwapQuestion('lpa', 0.1, 'mg/L')).toBeNull();
+    expect(unitSwapQuestion('creatinine', 12, 'µmol/L')).toBeNull();
   });
 });

@@ -123,3 +123,13 @@ describe('the three cases that blocked (owner\'s diagnosis, 2026-11-15)', () => 
     expect(real.outcomes).toEqual(['refused', 'refused']);
   });
 });
+
+it('US-12: Save writes each result once when both text and scan returned it in one file', () => {
+  const file = lab({ values: [core(), core()], additionalValues: [extra(), extra()] });
+  const { rows, values } = classifyImportValues([file], EMPTY, NOW);
+  expect(values.filter(v => 'duplicate' in v && v.duplicate)).toHaveLength(2);
+  const saved = bulkAppendValues(EMPTY, rows, NOW);
+  expect(saved.outcomes).toEqual(['written', 'written']);
+  expect(saved.file.labValues).toHaveLength(2);
+  expect(new Set(saved.file.labValues.map(row => row.metricName)).size).toBe(2);
+});
