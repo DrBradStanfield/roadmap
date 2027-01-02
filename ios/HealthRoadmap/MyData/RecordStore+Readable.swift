@@ -64,6 +64,7 @@ extension RecordStore {
     var plan: PlanState? { readable?.drawn?.plan }
     var topics: TopicLayout? { readable?.drawn?.topics }
     var questions: QuestionCards? { readable?.drawn?.questions }
+    var layout: HealthLayout? { readable?.drawn?.layout }
     var screeningViews: [ScreeningView] { readable?.drawn?.screeningViews ?? [] }
     /// A sheet's pin reads units here even when the record cannot be read.
     /// Read its eraseEpoch from `landedEpoch`, never from here.

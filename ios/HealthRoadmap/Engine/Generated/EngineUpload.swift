@@ -40,10 +40,8 @@ extension HealthEngine {
     func doorUploadStepJson(stateJson: String, eventJson: String, recordJson: String, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {
         var arguments: [Any] = [stateJson, eventJson, recordJson, deviceId]
         if let fits { arguments.append(fits) }
-        if let letters {
-            while arguments.count < 5 { arguments.append(undefinedArgument) }
-            arguments.append(letters)
-        }
+        while letters != nil, arguments.count < 5 { arguments.append(undefinedArgument) }
+        if let letters { arguments.append(letters) }
         return try optionalCall("uploadStepJson", arguments)
     }
 
@@ -56,10 +54,8 @@ extension HealthEngine {
     func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {
         var arguments: [Any] = [stateJson, recordJson, nowIso, cloudConnected, deviceId]
         if let fits { arguments.append(fits) }
-        if let letters {
-            while arguments.count < 6 { arguments.append(undefinedArgument) }
-            arguments.append(letters)
-        }
+        while letters != nil, arguments.count < 6 { arguments.append(undefinedArgument) }
+        if let letters { arguments.append(letters) }
         return try optionalCall("uploadViewJson", arguments)
     }
 
@@ -72,10 +68,8 @@ extension HealthEngine {
     func doorUploadSavePlanJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {
         var arguments: [Any] = [stateJson, recordJson, nowIso, cloudConnected, deviceId]
         if let fits { arguments.append(fits) }
-        if let letters {
-            while arguments.count < 6 { arguments.append(undefinedArgument) }
-            arguments.append(letters)
-        }
+        while letters != nil, arguments.count < 6 { arguments.append(undefinedArgument) }
+        if let letters { arguments.append(letters) }
         return try optionalCall("uploadSavePlanJson", arguments)
     }
 
@@ -88,10 +82,8 @@ extension HealthEngine {
     func doorUploadSaveJson(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, fits: Bool? = nil, letters: Bool? = nil) async throws -> String? {
         var arguments: [Any] = [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal]
         if let fits { arguments.append(fits) }
-        if let letters {
-            while arguments.count < 8 { arguments.append(undefinedArgument) }
-            arguments.append(letters)
-        }
+        while letters != nil, arguments.count < 8 { arguments.append(undefinedArgument) }
+        if let letters { arguments.append(letters) }
         return try await optionalCall("uploadSaveJson", arguments, read: HealthEngine.text)
     }
 
@@ -99,10 +91,8 @@ extension HealthEngine {
     func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, fits: Bool? = nil, letters: Bool? = nil, read: @escaping (JSValue) throws -> T) async throws -> T? {
         var arguments: [Any] = [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal]
         if let fits { arguments.append(fits) }
-        if let letters {
-            while arguments.count < 8 { arguments.append(undefinedArgument) }
-            arguments.append(letters)
-        }
+        while letters != nil, arguments.count < 8 { arguments.append(undefinedArgument) }
+        if let letters { arguments.append(letters) }
         return try await optionalCall("uploadSaveJson", arguments, read: read)
     }
 

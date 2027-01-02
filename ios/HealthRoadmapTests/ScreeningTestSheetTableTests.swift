@@ -6,7 +6,7 @@ final class ScreeningTestSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
     private let checkedCounts = ["transitions": 146, "starts": 6, "latestAndPast": 7, "lines": 6, "choices": 33]
     // Check the Swift against each changed row before updating this pin.
-    static let tableSHA256 = "c16776f40e4928876b69a10e75326c79583f07a8ede379865668efa54f4d3d2f"
+    static let tableSHA256 = "9889686cc91545a1e47889882256f20792d8fd177e75d729585ac5893f11c0cf"
 
     private enum Unknown: Error { case name(String) }
 

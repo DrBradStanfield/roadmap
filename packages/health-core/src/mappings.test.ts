@@ -380,14 +380,14 @@ describe('screeningsToInputs', () => {
     expect(inputs.breastResult).toBe('normal');
   });
 
-  it('converts cervical screening fields', () => {
+  it.each(['hpv_every_5yr', 'hpv_self_every_3yr', 'cotest_every_5yr', 'pap_every_3yr'])('converts cervical screening fields for %s', (method) => {
     const screenings: ApiScreening[] = [
-      { id: '1', screeningKey: 'cervical_method', value: 'hpv_every_5yr', updatedAt: '' },
+      { id: '1', screeningKey: 'cervical_method', value: method, updatedAt: '' },
       { id: '2', screeningKey: 'cervical_last_date', value: '2022-09', updatedAt: '' },
       { id: '3', screeningKey: 'cervical_result', value: 'normal', updatedAt: '' },
     ];
     const inputs = screeningsToInputs(screenings);
-    expect(inputs.cervicalMethod).toBe('hpv_every_5yr');
+    expect(inputs.cervicalMethod).toBe(method);
     expect(inputs.cervicalLastDate).toBe('2022-09');
     expect(inputs.cervicalResult).toBe('normal');
   });

@@ -6049,12 +6049,16 @@
  },
  "checkArgs.screenJson": {
   "edges": [
+   "[\"hasSettings:right\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"4\":true,\"5\":\"2026-01-15\",\"7\":true}]",
+   "[\"hasSettings:wrong\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"4\":true,\"5\":\"2026-01-15\",\"7\":1}]",
    "[\"includeLayout:right\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"4\":true,\"5\":\"2026-01-15\",\"6\":true}]",
    "[\"includeLayout:wrong\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"4\":true,\"5\":\"2026-01-15\",\"6\":1}]",
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"3\":\"2026-01-15\",\"4\":true,\"5\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
    "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"3\":\"2026-01-15\",\"4\":true,\"5\":\"2026-01-15\",\"constructor\":\"abc\"}]"
   ],
   "edgeResults": [
+   "hasSettings:right returned \"accepted\"",
+   "hasSettings:wrong threw screenJson: hasSettings is not the contract's type",
    "includeLayout:right returned \"accepted\"",
    "includeLayout:wrong threw screenJson: includeLayout is not the contract's type",
    "0/:own-__proto__ returned \"accepted\"",

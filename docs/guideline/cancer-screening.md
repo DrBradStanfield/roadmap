@@ -59,7 +59,7 @@ The Health Roadmap shows screening cards by age and sex (the health tool's rules
 
 A pack-year is one pack a day for one year [13].
 
-**When the next test is due** (the health tool): a yearly stool test (FIT) after 12 months, colonoscopy after 10 years, a mammogram after 12 or 24 months as you choose, an HPV test after 5 years, a smear (Pap) test alone after 3 years and low-dose CT after 12 months.
+**When the next test is due** (the health tool): a yearly stool test (FIT) after 12 months, colonoscopy after 10 years, a mammogram after 12 or 24 months as you choose, an HPV test collected by your doctor after 5 years, a self-collected HPV test after 3 years, an HPV and Pap co-test after 5 years, a smear (Pap) test alone after 3 years and low-dose CT after 12 months.
 
 **After an abnormal result** (the health tool): an urgent card shows until the follow-up is organised, then a reminder to keep the appointment. Once it is done, the next colonoscopy is due when your colonoscopy report advises, or 3 years after it if the report gave no follow-up time (Dr Brad's recommendation); the next test is due 1 year after an abnormal HPV or smear test, and at the usual interval for breast and lung.
 
