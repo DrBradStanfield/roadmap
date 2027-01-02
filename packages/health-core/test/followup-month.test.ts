@@ -57,6 +57,16 @@ const mine = (id: Id, f: RoadmapFile, day: string) => own(id, computeRecordPlan(
 const email = (id: Id, f: RoadmapFile, day = '2026-12-20') => computeReminderSchedule(f, new Date(`${day}T12:00:00Z`)).filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt);
 const phoneDue = (id: Id, f: RoadmapFile) => phoneReminders(f, new Date('2026-12-20T12:00:00Z')).upcoming.filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt);
 
+it('US-07 AC1, US-17 AC15: the phone follows the completed colposcopy until a newer routine test', () => {
+  const file = web(person('female', 1985), 2, [
+    ['cervical_method', 'pap_every_3yr'], ['cervical_last_date', '2023-01'], ['cervical_result', 'abnormal'],
+    ['cervical_followup_status', 'completed'], ['cervical_followup_date', '2025-06'],
+  ]);
+  expect(phoneDue('cervical', file)).toEqual(['2026-06-01']);
+  const newer = web(file, 3, [['cervical_last_date', '2025-11'], ['cervical_result', 'normal']]);
+  expect(phoneDue('cervical', newer)).toEqual(['2028-11-01']);
+});
+
 const BREAST = "[attention] Add your breast follow-up date: You've marked your breast follow-up as done. Add the month it was done to see when your next screening is due.";
 const CERVICAL = "[attention] Add your colposcopy date: You've marked your colposcopy as done. Add the month it was done to see when your next screening is due.";
 const LUNG = "[attention] Add your follow-up scan date: You've marked your follow-up scan as done. Add the month it was done to see when your next screening is due.";
@@ -115,8 +125,8 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
   it('the month, a later normal result, "Not having it" and an erase each end the card, and the reminder moves', () => {
     const dated = web(asked, 12, [[`${id}_followup_date`, '2026-08']]);
     expect(cards(dated).every((c) => c.startsWith('[info]') && c.endsWith('up to date'))).toBe(true);
-    // 12 months after the follow-up (24 for a two-yearly mammogram), or, but not for lung, the routine date when that comes first.
-    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', hpv_self_every_3yr: '2027-08-01', cotest_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-06-01', annual_ldct: '2027-08-01' }[method]]);
+    expect(email(id, dated)).toEqual([{ annual: '2027-06-01', biennial: '2028-06-01', hpv_every_5yr: '2027-08-01', hpv_self_every_3yr: '2027-08-01', cotest_every_5yr: '2027-08-01', pap_every_3yr: '2027-08-01', other: '2027-08-01', annual_ldct: '2027-08-01' }[method]]);
+    expect(phoneDue(id, dated)).toEqual(email(id, dated));
     const normal = web(asked, 12, [[`${id}_last_date`, '2026-11'], [`${id}_result`, 'normal']]);
     expect(cards(normal).join()).not.toMatch(/Add your/);
     expect(email(id, normal)).toEqual([{ annual: '2027-11-01', biennial: '2028-11-01', hpv_every_5yr: '2031-11-01', hpv_self_every_3yr: '2029-11-01', cotest_every_5yr: '2031-11-01', pap_every_3yr: '2029-11-01', other: '2027-11-01', annual_ldct: '2027-11-01' }[method]]);

@@ -150,9 +150,10 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
   const done = answer(s, `${row.id}_followup_date`);
   const asks = routine && followupMonthCard(row.id, result, status, done, method);
   if (asks) return [{ ...asks, ...named }];
-  const after = raised && routine ? followupCardDue(row.id, method, result, status, done, s) : null;
+  const otherCervical = row.id === 'cervical' && method === 'other' && !!last;
+  const after = raised && (routine || otherCervical) ? followupCardDue(row.id, method, result, status, done, s) : null;
   const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s)
-    : row.id === 'cervical' && routine && after && routine < after ? routine : after ?? routine;
+    : after ?? routine;
   // Ask for a date only where one gives a due card.
   if (!due) return raised || !months ? [] : addDateCards(rule, method).map((card) => ({ ...card, ...named }));
   const overdue = now > due;
