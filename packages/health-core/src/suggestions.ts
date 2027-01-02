@@ -54,7 +54,7 @@ export function generateSuggestions(
 
   // Every medicine card reads the statin's name here, once.
   const statin = savedMedications?.statin;
-  const medications = statin ? { ...savedMedications, statin: { ...statin, drug: statinRead(statin.drug) } } : savedMedications;
+  const medications = statin?.drug ? { ...savedMedications, statin: { ...statin, drug: statinRead(statin.drug) } } : savedMedications;
 
   const potassiumSafe = potassiumAdviceSafe(results.eGFR, inputs);
 
