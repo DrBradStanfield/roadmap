@@ -182,7 +182,7 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
   const taken = (options: ReadonlyArray<{ value: string }>) => options.map((o) => o.value).filter(isTakingDrug);
   const WEEKLY = ['tirzepatide', 'semaglutide_injection', 'dulaglutide'];
   const DAILY: Array<[string, string, number]> = [
-    ...Object.entries(STATIN_DRUGS).map(([drug, d]): [string, string, number] => ['statin', drug, d.doses[0]]),
+    ...Object.entries(STATIN_DRUGS).map(([drug, d]): [string, string, number] => ['statin', drug, d.doses[0] ?? 20]),
     ...Object.entries(SGLT2I_DRUGS).map(([drug, d]): [string, string, number] => ['sglt2i', drug, d.doses[0]]),
     ...Object.entries(GLP1_DRUGS).filter(([drug]) => !WEEKLY.includes(drug)).map(([drug, d]): [string, string, number] => ['glp1', drug, d.doses[0]]),
     ...taken(BEMPEDOIC_ACID_OPTIONS).map((drug): [string, string, number] => ['bempedoic_acid', drug, 180]),

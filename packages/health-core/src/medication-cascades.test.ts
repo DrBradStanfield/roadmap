@@ -172,7 +172,7 @@ describe('US-06 AC8: a listed GLP-1 or statin with no dose recorded asks for the
     }
   });
 
-  it.each(Object.keys(STATIN_DRUGS))('%s with no dose, ezetimibe answered: the statin dose step (no bempedoic acid on a statin, US-06 AC20)', (drug) => {
+  it.each(Object.keys(STATIN_DRUGS).filter((drug) => STATIN_DRUGS[drug]!.doses.length > 0))('%s with no dose, ezetimibe answered: the statin dose step (no bempedoic acid on a statin, US-06 AC20)', (drug) => {
     for (const ezetimibe of ['yes', 'not_tolerated', 'ezetimibe'] as MedicationInputs['ezetimibe'][])
       for (const statinEscalation of statinAnswers) {
         const label = `${ezetimibe} ${statinEscalation}`;

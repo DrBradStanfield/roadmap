@@ -7,6 +7,7 @@ import {
   healthInputSchema, healthInputSchemaAt, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields,
 } from './validation';
 import { MEDICATION_KEYS } from './upsert-schemas';
+import { STATIN_DRUGS, statinRead } from './medication-options';
 import {
   FIELD_TO_METRIC, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, screeningsToInputs, withPsaMeasurement,
   type ApiMedication, type ApiScreening,
@@ -295,6 +296,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
 // Ezetimibe and PCSK9i rows with a dose carry the FHIR drug name.
 const DRUG_NAMES: ReadonlyMap<string, ReadonlySet<string>> = new Map(MEDICATION_KEYS.map((key) => [key, new Set([
   ...MEDICATION_ANSWERS[key].map(o => o.value), ...(key === 'ezetimibe' || key === 'pcsk9i' ? [key] : []),
+  ...(key === 'statin' ? Object.keys(STATIN_DRUGS) : []),
 ])]));
 
 // Largest dose in mg the prompt shows.
@@ -311,10 +313,11 @@ type MedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseVal
 function medicationRows(raw: unknown): MedicationRow[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((row) => {
-    const { medicationKey, drugName, doseValue, doseUnit } = fields(row);
+    const { medicationKey, drugName: saved, doseValue, doseUnit } = fields(row);
     const names = typeof medicationKey === 'string' ? DRUG_NAMES.get(medicationKey) : undefined;
     if (typeof medicationKey !== 'string' || !names) return [];
-    if (typeof drugName !== 'string') return [];
+    if (typeof saved !== 'string') return [];
+    const drugName = medicationKey === 'statin' ? statinRead(saved) : saved;
     const listed = names.has(drugName);
     const bounded = UNLISTED_NAME.test(drugName);
     const dose = typeof doseValue === 'number' && Number.isFinite(doseValue) ? doseValue : null;

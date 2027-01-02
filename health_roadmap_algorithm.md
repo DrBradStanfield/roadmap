@@ -989,7 +989,7 @@ Both conditions must hold:
 
 ### Step 1: Start Statin (`med-statin`)
 
-**Condition:** Statin is null, undefined, `'none'`, or has an invalid drug name (handles old tier-based migration data).
+**Condition:** Statin is null, undefined, `'none'`, or has an invalid drug name (handles old tier-based migration data). Fluvastatin and lovastatin, which have no listed doses, stay here once ezetimibe is taken or not tolerated: the step after it is not decided (US-06 AC43).
 
 **Title:** "Consider discussing a statin with your doctor" (Brad 2026-11-20; it read "Consider starting a statin"). **Card text** (after the lipid reason sentence): "Guidelines name a statin first. Dr Brad suggests a low-dose statin, such as Rosuvastatin. Consider discussing a statin with your doctor. If you are pregnant or planning a pregnancy, talk to your doctor before starting a statin." (US-07 AC14, Brad 2026-11-02: "no statins in pregnancy"; wording Brad 2026-11-09, the line reworded 2026-11-20.) The cards for someone already on a statin (`med-statin-dose`, `med-statin-increase`, `med-statin-switch`) end: "The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor." On a listed statin, the `med-ezetimibe` and `med-pcsk9i` cards end with the same line, after their own pregnancy line (Brad 2026-11-09); with the statin not tolerated they do not carry it. The reason adds: "The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive." The categorical "Statins are not used in pregnancy" was dropped on 2026-11-09: the FDA removed the contraindication. Sources: FDA Drug Safety Communication, 20 July 2021 (it asked for the contraindication in all pregnant patients to be removed, but "most patients should stop statins once they learn they are pregnant"); NICE NG238 recommendation 1.5.10 (verified 2026-11-09: stop 3 months before attempting to conceive).
 
@@ -1001,7 +1001,7 @@ Both conditions must hold:
 
 Taking Nexlizet (`bempedoic_acid_ezetimibe`) counts as ezetimibe 'yes' throughout the steps and Lp(a) checklist. Stopped or not tolerated leaves the separate answer in force.
 
-**Condition:** On a listed statin AND ezetimibe is `undefined`, `'no'`, or `'not_yet'`. With the statin not tolerated, ezetimibe comes after the PCSK9 inhibitor instead (below).
+**Condition:** On a listed statin, fluvastatin or lovastatin AND ezetimibe is `undefined`, `'no'`, or `'not_yet'`. With the statin not tolerated, ezetimibe comes after the PCSK9 inhibitor instead (below).
 
 ### Step 3: Statin Escalation (`med-statin-increase` or `med-statin-switch`)
 

@@ -6,6 +6,7 @@ import { birthKept, type MetricTypeValue } from './validation';
 import { datedPsa, type Birth } from './psa-band';
 import { comparatorOf, limitOf, withRowValue } from './lab-limits';
 import { BLOOD_KEYS } from './roadmap-file';
+import { statinRead } from './medication-options';
 
 export const FIELD_TO_METRIC: Record<string, string> = MEASURED_FIELD_METRIC;
 
@@ -120,7 +121,7 @@ export function medicationsToInputs(
     switch (m.medicationKey) {
       case 'statin':
         inputs.statin = {
-          drug: m.drugName,
+          drug: statinRead(m.drugName),
           dose: readDose(m),
         };
         break;

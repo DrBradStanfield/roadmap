@@ -51,7 +51,7 @@ export function recordMedicationWrite(meds: MedicationInputs, field: string, val
     ({ medicationKey, drugName, doseValue, doseUnit });
   const pickDrug = (key: RecordDrugKey, drugs: Record<string, { doses: number[] }>) => {
     const drug = Object.prototype.hasOwnProperty.call(drugs, value) ? drugs[value] : undefined;
-    return drug ? save(key, value, drug.doses[0], 'mg') : save(key, value);
+    return drug?.doses[0] ? save(key, value, drug.doses[0], 'mg') : save(key, value);
   };
   switch (field) {
     case 'statin': return pickDrug('statin', STATIN_DRUGS);

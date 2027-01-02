@@ -2,6 +2,7 @@ import {
   GLP1_DRUGS,
   STATIN_DRUGS,
   canIncreaseDose,
+  getStatinDoses,
   shouldSuggestSwitch,
   canIncreaseGlp1Dose,
   shouldSuggestGlp1Switch,
@@ -84,10 +85,11 @@ export function lipidCascade(meds: MedicationInputs): LipidCascade {
   const statin = meds.statin;
   const statinDrug = statin?.drug;
   // Legacy values like 'tier_1' must keep the statin step open.
-  const onStatin = listed(STATIN_DRUGS, statinDrug);
+  const ezetimibeAnswered = answered(ezetimibe);
+  // What follows ezetimibe is not decided for a statin with no listed doses, so its statin step stays open.
+  const onStatin = listed(STATIN_DRUGS, statinDrug) && (!ezetimibeAnswered || getStatinDoses(statinDrug ?? '').length > 0);
   const intolerant = statinDrug === 'not_tolerated';
   const pcsk9iAnswered = settled(meds.pcsk9i);
-  const ezetimibeAnswered = answered(ezetimibe);
 
   const dose = statin?.dose ?? null;
   const doseMissing = onStatin && dose === null;
