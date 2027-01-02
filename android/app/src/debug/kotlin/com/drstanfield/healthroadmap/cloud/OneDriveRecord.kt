@@ -6,6 +6,9 @@ import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpRequest
 import com.drstanfield.healthroadmap.engine.HttpSender
 
+/** A Drive file id holds no dot, so it is never the file's name. */
+internal const val DAYS = "days"
+
 internal class OneDriveRecord(initial: String) : HttpSender, GoogleAuthorization {
     val hints = java.util.Collections.synchronizedList(mutableListOf<String?>())
     @Volatile var before: suspend (HttpRequest) -> HttpReply? = { null }
@@ -40,7 +43,8 @@ internal class OneDriveRecord(initial: String) : HttpSender, GoogleAuthorization
             "/about?" in url -> said(200, """{"user":{"permissionId":"first","emailAddress":"hint"}}""")
             "/files?q=" in url -> {
                 val ids = when {
-                    "health-roadmap.json" in url -> copies.keys.toList()
+                    "health-roadmap.json" in url -> copies.keys.filter { it != DAYS }
+                    "apple-health.json" in url -> copies.keys.filter { it == DAYS }
                     "google-apps.folder" in url -> listOf("folder")
                     else -> emptyList()
                 }

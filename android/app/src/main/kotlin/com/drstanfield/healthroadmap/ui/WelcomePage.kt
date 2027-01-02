@@ -99,7 +99,7 @@ internal fun WelcomePage(
         val ready = state is FirstRun.Welcome
         val sync = LocalSync.current
         Foot((state as? FirstRun.Welcome)?.words) {
-            MainButton(copy.start, ready && (sync == null || sync.status.status == "onPhone" && sync.canStart), start)
+            MainButton(phoneWord("welcome.start"), ready && (sync == null || sync.status.status == "onPhone" && sync.canStart), start)
             if (ready && sync != null) SyncButton(existing = true)
         }
     }
@@ -143,9 +143,8 @@ private fun Story(frame: WelcomeFrame, words: WelcomeWords, place: String, examp
     val panel = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
         .background(Brush.verticalGradient(listOf(tint.copy(alpha = .10f), tint.copy(alpha = .03f))))
     // One stable description, moving or still, so nothing reads out the made-up measurements as the person's own.
-    val told = Modifier.clearAndSetSemantics {
-        contentDescription = listOf(words.numbers, words.record, words.privacy, place, words.never).joinToString(". ")
-    }
+    val description = listOf(phoneWord("welcome.numbers"), phoneWord("welcome.record"), words.privacy, place, words.never).joinToString(". ")
+    val told = Modifier.clearAndSetSemantics { contentDescription = description }
     if (frame == WelcomeFrame.Still) {
         Column(panel.then(told).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Readings(words, examples, wide, WelcomeFrame.Numbers(SCENE_MS))
@@ -181,7 +180,7 @@ private fun Scene(ms: Int, content: @Composable () -> Unit) {
 
 @Composable
 private fun Readings(words: WelcomeWords, examples: List<WelcomeWords.Example>, wide: Boolean, frame: WelcomeFrame) {
-    StoryHeading(if (frame is WelcomeFrame.Record) words.record else words.numbers)
+    StoryHeading(if (frame is WelcomeFrame.Record) phoneWord("welcome.record") else phoneWord("welcome.numbers"))
     examples.forEachIndexed { index, example ->
         val shown = when (frame) {
             is WelcomeFrame.Numbers -> frame.ms.progress(200 + index * 400, 450)
@@ -201,18 +200,18 @@ private fun Readings(words: WelcomeWords, examples: List<WelcomeWords.Example>, 
             ReadingIcon(if (frame is WelcomeFrame.Record) (index + 1) % 3 else index)
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (frame is WelcomeFrame.Record) FontWeight.Medium else FontWeight.Normal)
-                if (!wide) ReadingResult(frame, words, example)
+                if (!wide) ReadingResult(frame, example)
             }
-            if (wide) ReadingResult(frame, words, example)
+            if (wide) ReadingResult(frame, example)
         }
     }
 }
 
 @Composable
-private fun ReadingResult(frame: WelcomeFrame, words: WelcomeWords, example: WelcomeWords.Example) {
+private fun ReadingResult(frame: WelcomeFrame, example: WelcomeWords.Example) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (frame is WelcomeFrame.Record) {
-            Caption(words.recorded)
+            Caption(phoneWord("welcome.recorded"))
             Icon(painterResource(R.drawable.check_circle), null, Modifier.size(18.dp), tint = Color(0xff219653))
         } else {
             Text(example.value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

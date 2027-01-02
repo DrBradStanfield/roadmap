@@ -322,4 +322,7 @@ export function main(argv: string[], overrides: Partial<Options> = {}): number {
   return results.some((r) => r.status === "FAIL") ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  process.stdout.on("error", (e: NodeJS.ErrnoException) => { if (e.code !== "EPIPE") throw e; }); // the reader closed the pipe early
+  process.exitCode = main(process.argv.slice(2)); // process.exit drops text that still waits for a pipe
+}

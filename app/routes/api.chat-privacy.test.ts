@@ -150,7 +150,7 @@ describe('US-15 AC4 — chat identifiers and persistence diagnostics', () => {
     failOperation = operation;
     const existing = operation !== 'chat_conversations:insert:';
     const res = await request(method, { message: marker, conversationId: existing ? id : null }, operation === 'chat_messages:select' ? `&conversationId=${id}` : '');
-    const fatal = method !== 'POST' || ['chat_conversations:insert:', 'chat_messages:insert:user'].includes(operation);
+    const fatal = method !== 'POST' || ['chat_messages:select', 'chat_conversations:insert:', 'chat_messages:insert:user'].includes(operation);
     expect(res.status).toBe(fatal ? 500 : 200);
     await assertPrivateDiagnostics();
   });

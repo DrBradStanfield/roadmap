@@ -49,6 +49,9 @@ export function ChatMessageList({ chat: { state, actions, refs }, className, emp
   );
 }
 
+// The box's name in every state, and the placeholder of an empty chat.
+const ASK = 'Ask a question';
+
 // `gate` is the BYOK gate on Pages and null on Shopify.
 // `onGateChange` must re-render the surface after the key is cleared.
 export function ChatComposer({ chat: { state, actions, refs }, className, gate, onGateChange }: {
@@ -70,7 +73,8 @@ export function ChatComposer({ chat: { state, actions, refs }, className, gate, 
           value={state.inputText}
           onChange={e => actions.handleInputChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={state.messages.length === 0 ? 'Ask a question' : 'Ask a follow-up…'}
+          aria-label={ASK}
+          placeholder={state.messages.length === 0 ? ASK : 'Ask a follow-up…'}
           disabled={state.isLoading}
           rows={1}
         />

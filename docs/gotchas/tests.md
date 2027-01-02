@@ -2,6 +2,8 @@
 
 ## Android engine answers
 
+The Swift document test pins the bytes of `document-text-cases.json`. Android and health-core also replay `document-escapes.json` for escaped stars inside italics (US-14 AC19).
+
 Call `placeName('phone')` before collecting Node answers for Android. The same bundle defaults to the iPhone’s shop links and failure messages.
 
 ## Android engine trials and saved rows

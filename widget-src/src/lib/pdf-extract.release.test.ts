@@ -12,7 +12,8 @@
  * The browser check in the PR body counts the workers themselves.
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PDFWorker, type PDFDocumentLoadingTask } from 'pdfjs-dist';
+import { largestImageShare } from './pdf-image-share';
+import { getDocument, PDFWorker, type PDFDocumentLoadingTask } from 'pdfjs-dist';
 
 const tasks: PDFDocumentLoadingTask[] = [];
 /** Runs as each loading task is made: a test aborts its read there, mid-read. */
@@ -136,4 +137,20 @@ describe('US-12 AC7b (U15): a PDF read stopped at the upload\'s time limit relea
     expect(pages).toEqual([expect.objectContaining({ type: 'text', content: expect.stringContaining('LDL 3.1 mmol/L') })]);
     expect(tasks[0].destroyed).toBe(true);
   });
+});
+
+it('US-12: real pdf.js measures a rotated inline raster under nested transforms', async () => {
+  const file = onePagePdf([
+    'q 2 0 0 2 0 0 cm',
+    'q 0 300 -200 0 200 0 cm',
+    'BI /W 1 /H 1 /CS /RGB /BPC 8 ID abc EI',
+    'Q Q',
+  ].join('\n'));
+  const task = getDocument({ data: await file.arrayBuffer() });
+  try {
+    const page = await (await task.promise).getPage(1);
+    expect(await largestImageShare(page)).toBeCloseTo(400 * 600 / (612 * 792));
+  } finally {
+    await task.destroy();
+  }
 });

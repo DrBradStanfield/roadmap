@@ -48,7 +48,15 @@ class CloudEraseTest {
             Triple(listOf("test-token"), true, ""), Triple(listOf("test-token"), false, " emailReminder"), Triple(null, false, ""),
         )) {
             val answer = CloudEraseAnswer(true, erased = true, cloudChatErased = true, cancel = cancel)
-            assertEquals("done/true/erased$line", answer.outcome(true, stopped).words { it })
+            assertEquals("done/true/erased$line", answer.outcome(true, "", answer.notes(stopped, "")).words { it })
+        }
+    }
+
+    /** US-83 AC58 */
+    @Test fun theDailySummariesAreNamedOnlyWhenTheyMayRemain() {
+        for ((days, line) in listOf("" to " warning", "days" to " warning days", null to " warning healthDays")) {
+            val answer = CloudEraseAnswer(true, erased = true, cloudChatErased = true, warning = "warning")
+            assertEquals("done/true/erased$line", answer.outcome(true, days, answer.notes(true, days)).words { it })
         }
     }
 

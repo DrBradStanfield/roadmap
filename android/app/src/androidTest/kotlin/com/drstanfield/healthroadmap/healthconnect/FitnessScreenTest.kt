@@ -62,6 +62,49 @@ class FitnessScreenTest {
         mark.delete()
     }
 
+    @Test fun settingsAccessUS83AC62() {
+        var opened = 0
+        val controls = LiveControls(table, model, settings, {}, { opened++ })
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent { RoadmapTheme { controls.Settings() } }
+        }
+        stage.runOnIdle { model.resume() }
+        word("connect").assertExists()
+        word("disclosure").assertExists()
+        stage.onNodeWithText(settings).performClick()
+        stage.runOnIdle {
+            assertEquals(1, opened)
+            mark.createNewFile()
+            reader.allowed = grants
+            model.refresh()
+        }
+        stage.onNodeWithText("Connected to Health Connect").assertExists()
+        stage.runOnIdle {
+            reader.beforeRead = { error("failed") }
+            model.refresh()
+        }
+        word("failure").assertExists()
+        reader.beforeRead = {}
+        word("failure").performClick()
+        stage.onNodeWithText("Connected to Health Connect").assertExists()
+        for (reason in listOf(Availability.Missing.Install, Availability.Missing.Update)) {
+            stage.runOnIdle {
+                reader.status = reason
+                model.refresh()
+            }
+            word(reason.name.lowercase()).performClick()
+            word("unavailable").assertDoesNotExist()
+            stage.onNodeWithText(settings).assertDoesNotExist()
+        }
+        stage.runOnIdle {
+            assertEquals(3, opened)
+            reader.status = Availability.Missing.Unsupported
+            model.refresh()
+        }
+        word("unavailable").assertExists()
+        stage.onNodeWithText(settings).assertDoesNotExist()
+    }
+
     private fun show(dark: Boolean) {
         val screen = runBlocking { openSample().use { checkNotNull(it.health()).screen } }
         val lines = checkNotNull(healthOf(screen, true)).lines

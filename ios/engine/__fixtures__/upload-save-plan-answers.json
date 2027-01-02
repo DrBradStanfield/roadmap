@@ -10,9 +10,46 @@
             "documentType": "clinic_letter",
             "title": "Letter",
             "documentDate": null,
-            "contentMd": "# Letter",
+            "contentMd": "# Letter\n## Notes\nText\n- Item\n1. Step\n| Column |\n| --- |\n| Cell |",
             "metadata": {},
-            "sourceFileName": "letter.pdf"
+            "sourceFileName": "letter.pdf",
+            "blocks": [
+              {
+                "kind": "heading",
+                "level": 2,
+                "text": "Notes"
+              },
+              {
+                "kind": "paragraph",
+                "text": "Text"
+              },
+              {
+                "kind": "bullets",
+                "items": [
+                  "Item"
+                ]
+              },
+              {
+                "kind": "numbered",
+                "items": [
+                  {
+                    "marker": "1.",
+                    "text": "Step"
+                  }
+                ]
+              },
+              {
+                "kind": "table",
+                "rows": [
+                  [
+                    "Column"
+                  ],
+                  [
+                    "Cell"
+                  ]
+                ]
+              }
+            ]
           }
         }
       ],

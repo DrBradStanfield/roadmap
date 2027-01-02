@@ -103,7 +103,7 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { out.push(`log: ${a.join(' ')}`); });
   vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { out.push(`error: ${a.join(' ')}`); });
   vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => { out.push(`warn: ${a.join(' ')}`); });
-  vi.spyOn(process.stdout, 'write').mockImplementation(((s: string) => { out.push(`stdout: ${JSON.stringify(s)}`); return true; }) as typeof process.stdout.write);
+  vi.spyOn(process.stdout, 'write').mockImplementation(((s: string, done?: () => void) => { out.push(`stdout: ${JSON.stringify(s)}`); done?.(); return true; }) as typeof process.stdout.write);
   vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new ExitCalled(code); }) as typeof process.exit);
 });
 

@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.engine
 
+import com.drstanfield.healthroadmap.bridge.AppleHealthDaysAnswer
 import com.drstanfield.healthroadmap.bridge.BloodTestSearch
 import com.drstanfield.healthroadmap.bridge.BpAdvance
 import com.drstanfield.healthroadmap.bridge.ChatEditsPreview
@@ -49,12 +50,16 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class EngineClient(host: EngineHost, private val deviceId: String) {
-    @Volatile private var host = host
+class EngineClient internal constructor(initial: EngineParts, private val deviceId: String) {
+    constructor(host: EngineHost, deviceId: String) : this(EngineParts(host), deviceId)
 
-    internal fun replace(next: EngineHost) {
+    @Volatile private var parts = initial
+    private val host get() = parts.host
+    internal val words get() = parts.words
+
+    internal fun replace(next: EngineParts) {
         lastEditOrder = 0L
-        host = next
+        parts = next
     }
     internal suspend fun documentOriginal(id: String) = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf(id))
 
@@ -145,6 +150,11 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
         return result
     }
 
+    /** What to tell the person about the daily summaries an iPhone may keep in this cloud, empty when they are gone. No answer is null. */
+    internal suspend fun emptyHealthDays(): String? =
+        (host.call(EngineDoor.APPLE_HEALTH_DAYS_JSON, listOf("""{"kind":"erase"}""")).read(AppleHealthDaysAnswer.serializer()).valueOrNull()
+            as? AppleHealthDaysAnswer.Erased)?.warning
+
     internal suspend fun cloudClose(copyDown: Boolean = false) = host.call(EngineDoor.CLOUD_CLOSE, listOf(copyDown))
 
     internal suspend fun eraseHeld() = (host.call(EngineDoor.CLOUD_ERASE_HELD, emptyList()).valueOrNull() as? DoorAnswer.Text)?.text
@@ -231,7 +241,7 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
     @Serializable
     private class EraseEnvelope(val value: PhoneErase)
 
-    suspend fun moveTest(record: String, seen: Seen, ask: JsonObjectBuilder.() -> Unit): MoveTestAnswer? {
+    suspend fun moveTest(record: String, seen: Seen, ask: JsonObjectBuilder.() -> Unit): EngineResult<MoveTestAnswer?> {
         val request = buildJsonObject {
             put("record", record)
             put("deviceId", deviceId)
@@ -242,13 +252,13 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
             ask()
         }
         val answer = host.call(EngineDoor.MOVE_TEST_JSON, listOf("$request"))
-        val made = answer.read(MoveTestAnswer.serializer().nullable).valueOrNull()
-        if (made is MoveTestAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        val made = answer.read(MoveTestAnswer.serializer().nullable)
+        if (made.valueOrNull() is MoveTestAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
         return made
     }
 
     /** `ask` is the rest of `value-doors.ts`'s request, after the record, the phone and the time. */
-    suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): RemoveValueAnswer? {
+    suspend fun removeValue(record: String, ask: JsonObjectBuilder.() -> Unit): EngineResult<RemoveValueAnswer?> {
         val request = buildJsonObject {
             put("record", record)
             put("deviceId", deviceId)
@@ -256,8 +266,8 @@ class EngineClient(host: EngineHost, private val deviceId: String) {
             ask()
         }
         val answer = host.call(EngineDoor.REMOVE_VALUE_JSON, listOf("$request"))
-        val made = answer.read(RemoveValueAnswer.serializer().nullable).valueOrNull()
-        if (made is RemoveValueAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
+        val made = answer.read(RemoveValueAnswer.serializer().nullable)
+        if (made.valueOrNull() is RemoveValueAnswer.Saved) lastEditOrder = (answer.valueOrNull() as DoorAnswer.Text).order
         return made
     }
 

@@ -3,7 +3,7 @@ package com.drstanfield.healthroadmap.chat
 import com.drstanfield.healthroadmap.bridge.ChatMessage
 import com.drstanfield.healthroadmap.entry.Unprinted
 import com.drstanfield.healthroadmap.health.InlineRun
-import com.drstanfield.healthroadmap.health.inlinePattern
+import com.drstanfield.healthroadmap.health.InlinePattern
 import com.drstanfield.healthroadmap.health.inlineRuns
 import java.util.UUID
 import kotlinx.serialization.json.*
@@ -23,13 +23,13 @@ internal class ChatTable(text: String) {
     private val https by lazy { Regex(link("https")) }
     private val address by lazy { Regex(link("email")) }
 
-    private val inline by lazy { inlinePattern("(${tokens.pattern})") }
+    private val inline by lazy { InlinePattern(tokens) }
 
-    /** A star between two digits is a lab unit (10*3/uL), never emphasis (US-14 AC19). Code keeps its own. */
-    private val units = Regex("""(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|([0-9])\*(?=[0-9])""")
+    /** Two stars need the unit slash so **Ward 10**3 stays bold (US-14 AC19). */
+    private val units = Regex("""(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|10\*\*(?=[0-9]+ ?/)|[0-9]\*(?=[0-9])""")
 
     fun answer(text: String, show: (InlineRun, String?) -> Unit) {
-        val kept = text.replace(units) { found -> found.groups[2]?.let { "${it.value}\\*" } ?: found.value }
+        val kept = text.replace(units) { found -> if (found.groups[1] == null) found.value.replace("*", "\\*") else found.value }
         for (run in inlineRuns(kept, pattern = inline)) {
             val token = if (run.code) null else tokens.matchEntire(run.text)
             if (token == null) {

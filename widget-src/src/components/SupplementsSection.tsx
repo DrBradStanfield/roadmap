@@ -265,6 +265,7 @@ useEffect(() => {
           <input
             ref={supplementSearchRef}
             type="text"
+            aria-label={layout.add}
             placeholder={layout.add + '...'}
             value={supplementSearch}
             onFocus={() => send({ type: 'focused' })}

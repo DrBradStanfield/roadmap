@@ -1,4 +1,8 @@
 {
+  "editTestHint": "Edits this test",
+  "stopHint": "Stops it in your supplements",
+  "addHint": "Adds it to your supplements",
+  "healthConnected": "Connected to Health Connect",
   "correct": "Correct",
   "correctionHint": "Opens a correction",
   "guideHint": "Opens a short guide",

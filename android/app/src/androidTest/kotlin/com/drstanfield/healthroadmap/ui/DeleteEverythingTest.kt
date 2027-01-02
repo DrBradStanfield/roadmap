@@ -64,7 +64,7 @@ class DeleteEverythingTest : DeletePages() {
         askTwice()
         waitFor(DELETED)
         assertTrue(OnFile(files.record.readText()).isEmpty)
-        assertEquals("the questions wait for OK", FirstRun.Done, held.firstRun.state)
+        assertEquals("the questions wait for OK", FirstRun.WaitingForIdle, held.firstRun.state)
         assertEquals("no page is left under the answer", emptyList<Page>(), held.record.state.value.pages)
         assertEquals(emptyMap<String, List<Any?>>(), held.record.kept)
         tapInDialog("OK")
@@ -108,7 +108,7 @@ class DeleteEverythingTest : DeletePages() {
         assertEquals("never said to be deleted", 0, count(hasText(DELETED)))
         tapInDialog("OK")
         waitFor("This deletes your health record and reminders on this phone.")
-        assertEquals(FirstRun.Done, held.firstRun.state)
+        waitUntil("the questions are ready behind Delete") { held.firstRun.state is FirstRun.Asking }
         files.disk.folderSyncFails = false
         askTwice()
         waitFor(DELETED)

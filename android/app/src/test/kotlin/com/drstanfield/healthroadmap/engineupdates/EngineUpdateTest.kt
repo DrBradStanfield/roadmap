@@ -25,7 +25,10 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -242,7 +245,7 @@ class EngineUpdateTest {
         val retired = Update.Retired
         val rows = mapOf(
             idle to listOf(check, pull, idle, idle, idle, idle),
-            check to listOf(check, check, pending, check, check, idle),
+            check to listOf(check, pull, pending, check, check, idle),
             pull to listOf(pull, pull, requested, pull, pull, idle),
             requested to listOf(check, pull, requested, frozen, requested, idle),
             pending to listOf(check, pull, pending, frozen, pending, idle),
@@ -370,6 +373,89 @@ class EngineUpdateTest {
             assertEquals(facts.motion is ListMotion.Still, facts.quiet(Update.Requested(30000), 501))
             assertFalse(facts.quiet(Update.Checking, 20100))
         }
+    }
+
+    @Test fun pullJoinsTheCheckAndRequestsItsFindUS83AC59() = runBlocking {
+        val client = downloader(temp.newFolder())
+        val loop = UpdateLoop({ 100L }) { client }
+        val result = CompletableDeferred<Boolean>()
+        val swapped = CompletableDeferred<Update>()
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+            loop.run({ if (paths.isEmpty()) false else result.await() }) {
+                swapped.complete(loop.state.value)
+                awaitCancellation()
+            }
+        }
+        try {
+            assertEquals(Update.Checking, loop.state.value)
+            withTimeout(5000) {
+                val caller = launch(start = CoroutineStart.UNDISPATCHED) { loop.pull() }
+                assertFalse(caller.isCompleted)
+                result.complete(true)
+                caller.join()
+                assertEquals(Update.Requested(30100), swapped.await())
+            }
+            assertEquals(files.keys.toList(), paths)
+        } finally {
+            owner.cancelAndJoin()
+        }
+    }
+
+    @Test fun pullAsTheAppReturnsChecksBeforeItIsDueUS83AC59() = runBlocking {
+        val folder = temp.newFolder()
+        store(folder).locked(bundled.version) { checked(now.epochSecond) }
+        val loop = UpdateLoop({ 0L }) { downloader(folder) }
+        val held = CompletableDeferred<Boolean>()
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) { loop.run({ held.await() }) {} }
+        try {
+            val caller = launch(start = CoroutineStart.UNDISPATCHED) { loop.pull() }
+            held.complete(false)
+            withTimeout(5000) { caller.join() }
+            assertTrue(paths.isNotEmpty())
+        } finally {
+            owner.cancelAndJoin()
+        }
+    }
+
+    @Test fun pullFromIdleSwapsAtOnceAndIgnoresTheCoverUS83AC59() = runBlocking {
+        val folder = temp.newFolder()
+        store(folder).locked(bundled.version) { checked(now.epochSecond) }
+        val client = downloader(folder)
+        val loop = UpdateLoop({ 0L }) { client }
+        withTimeout(5000) { loop.pull() }
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+            loop.run({ paths == files.keys.toList() }) {
+                assertEquals(Update.Requested(30000), loop.state.value)
+                loop.send(Update.Action.Freeze)
+                awaitCancellation()
+            }
+        }
+        try {
+            withTimeout(5000) {
+                loop.pull()
+                while (loop.state.value != Update.Frozen) yield()
+                loop.pull()
+            }
+            assertEquals(files.keys.toList(), paths)
+        } finally {
+            owner.cancelAndJoin()
+        }
+    }
+
+    @Test fun cancellationReleasesAQueuedPullUS83AC59() = runBlocking {
+        val client = downloader(temp.newFolder())
+        val loop = UpdateLoop { client }
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+            loop.run({ true }) { awaitCancellation() }
+        }
+        assertEquals(Update.Pending, loop.state.value)
+        withTimeout(5000) {
+            val caller = launch(start = CoroutineStart.UNDISPATCHED) { loop.pull() }
+            assertFalse(caller.isCompleted)
+            owner.cancelAndJoin()
+            caller.join()
+        }
+        assertEquals(Update.Idle, loop.state.value)
     }
 
     @Test fun foregroundRepeatsAfterFailureAndStopsWithItsOwner() = runBlocking {

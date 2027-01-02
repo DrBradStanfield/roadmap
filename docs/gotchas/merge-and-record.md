@@ -8,6 +8,10 @@ After access is revoked, Drive can reject a cached token and Google can ask for 
 
 The Drive account hint belongs to the link. Keep it through record cleanup so Google can renew access for a waiting erase after a restart. Drive’s permission ID still decides which account can receive it. See `DropboxStoreTest.driveDeliversAnOwedEraseAfterRestart` (US-83 AC21).
 
+## Android can lose the edit notice after a save
+
+`cloudEdit` marks the change pending and queues the session save. The separate `edited` step updates Sync and tells an opening connection to read again. If that step fails, ask the engine for status with the pending mark and guard against an older opening answer. See `DropboxStoreTest` (US-83 AC6).
+
 ## Android retries a refused write
 
 `record-session.ts` sets the pending marker once and can try the phone write twice. Each try reads the record again. If the marker failed, `CloudFiles` must refuse both writes until a `set` succeeds. See `CloudFilesTest.aChangeThatCannotBeMarkedIsNotWritten` (US-83 AC6).

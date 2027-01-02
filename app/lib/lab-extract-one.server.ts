@@ -4,13 +4,17 @@ import * as Sentry from '@sentry/react-router';
 import { labImportRequestSchema, type LabImportRequest } from '../../packages/health-core/src/validation';
 import { UNDATED_PREVIOUS } from '../../packages/health-core/src/lab-extraction';
 import { extractOrClassify, ExtractionStopError, reportExtractionStop } from './anthropic.server';
+import { partsWithin } from './json-parts.server';
 import { safeErrorFields } from './safe-error-fields.server';
 
 export type LabOutcome = 'success' | ExtractionStopError['code'] | 'timeout' | 'failure';
 const TOO_SLOW = 'The server took too long to read this report. Please try again.';
 
+// A full request (100 pages of three fields) has about 400 brackets and commas.
+const MAX_PARTS = 2_000;
+
 export function parseLabRequest(body: Buffer): LabImportRequest | null {
-  if (!isUtf8(body)) return null;
+  if (!isUtf8(body) || !partsWithin(body, MAX_PARTS)) return null;
   try { return labImportRequestSchema.safeParse(JSON.parse(body.toString('utf8'))).data ?? null; }
   catch { return null; }
 }

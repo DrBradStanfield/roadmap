@@ -91,6 +91,8 @@ class AlcoholQuestionTest : DeletePages() {
     fun dismissSavesAnAnswerAndIStillDrinkSavesNothing() {
         show()
         openCard()
+        // US-83 AC65
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), touches)
         ask()
         waitFor("Your answer is kept in your record. You can change it in About you.")
         stage.assertNothingIsCut()

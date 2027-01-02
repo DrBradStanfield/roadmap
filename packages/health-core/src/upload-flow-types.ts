@@ -54,7 +54,8 @@ export type RefusedCode =
 
 // started and firstRead are ISO times.
 // The web sets reader once at upload start to word a failed read.
-export interface Pick { inbox?: { account: string; erase: string }; platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
+// shownFits explains lost rows on Done. Only reviewedFits authorizes writes.
+export interface Pick { shownFits?: string[]; inbox?: { account: string; erase: string }; platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
 export type UploadState =
   | { phase: 'choosing'; platform: UploadPlatform; reader?: UploadReader; run: number }
   | (Pick & { phase: 'consent' })
@@ -87,6 +88,7 @@ export type UploadEvent =
   | { type: 'retry'; id: string | 'all' }
   | { type: 'stop' }
   | { type: 'chose'; id: string; change: ChoiceChange; now: string }
+  | { type: 'fitsShown'; ids: string[] }
   | { type: 'replacesLost'; lost: Array<{ id: string; ref: string }> }
   | { type: 'saveStarted'; reviewed?: ReviewedValue[]; reviewedFits?: string[]; reviewedLetters?: string[]; erase?: string }
   | { type: 'saved'; run: number; attempt: number; outcome: SaveOutcome }

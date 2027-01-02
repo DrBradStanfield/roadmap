@@ -92,7 +92,7 @@ const bands = z.object({
 }).check(z.meta({ id: 'Vo2MaxBands' }));
 
 const numberedItem = z.object({ marker: text, text }).check(z.meta({ id: 'ShelfNumberedItem' }));
-const block = z.discriminatedUnion('kind', [
+export const block = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('heading'), level: integer, text }),
   z.object({ kind: z.literal('paragraph'), text }),
   z.object({ kind: z.literal('bullets'), items: strings }),

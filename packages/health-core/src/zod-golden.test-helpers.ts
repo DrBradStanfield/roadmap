@@ -1,10 +1,21 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { expect } from 'vitest';
 
 type Def = Record<string, unknown> & { type: string };
 export interface Schema { _zod: { def: object }; safeParse(v: unknown, p?: object): { success: boolean; data?: unknown; error?: { issues: unknown[] } } }
-export interface Target { seeds: () => unknown[]; run: (input: unknown) => unknown | Promise<unknown>; schema?: Schema }
+export interface Target {
+  seeds: () => unknown[];
+  /** `asked` is an app that asks for rows older apps do not draw. Only a target with `asks` gets it. */
+  run: (input: unknown, asked: boolean) => unknown | Promise<unknown>;
+  asks?: true;
+  schema?: Schema;
+  /** Fields that need no input: the end of the path the check prints, and the reason. */
+  untried?: Record<string, string>;
+  /** For a schema whose keys are a function's arguments by position. */
+  argNames?: readonly string[];
+}
 
 const TAG = '$golden';
 // Uses defineProperty so `__proto__` is set as an own data key instead of mutating the prototype.
@@ -75,8 +86,9 @@ export const schemaTarget = (schema: Schema, params?: object): Target => ({
   run: (input) => parseResult(schema.safeParse(input, params)),
 });
 
-const STRINGS = ['2026-01-15', 'abc', 'medium', 'Test name', '2026-01-15T10:00:00.000Z', 'a', '123', 'https://example.com/x', ''];
+const STRINGS = ['2026-01-15', 'abc', 'medium', 'Test name', '2026-01-15T10:00:00.000Z', 'a', '123', 'https://example.com/x', '', 'ferritin', 'mg/L'];
 const NUMBERS = [1, 5, 50, 100, 0, 0.5, 2, 10, 1000, 1971, 120, 3.5, 7, 2026, -1];
+const defOf = (s: Schema) => s._zod.def as Def;
 const accepts = (s: Schema, v: unknown) => { try { return s.safeParse(v).success; } catch { return false; } };
 const first = (s: Schema, xs: unknown[]) => xs.find((x) => accepts(s, x)) ?? xs[0];
 
@@ -180,16 +192,20 @@ export function cases(seeds: unknown[]): Array<[string, unknown]> {
   return out;
 }
 
+/** The schema inside `optional` and the other wrappers. */
+function bare(s: Schema): Schema {
+  const d = defOf(s);
+  if (['optional', 'nullable', 'default', 'prefault', 'catch', 'nonoptional', 'readonly'].includes(d.type)) return bare(d.innerType as Schema);
+  // Zod preprocess pipes have a transform in `in` and validate with `out`.
+  if (d.type === 'pipe') return bare((defOf(d.in as Schema).type === 'transform' ? d.out : d.in) as Schema);
+  return s;
+}
 function schemaAt(s: Schema | undefined, value: unknown, path: Array<string | number>): Schema | undefined {
   let node = s;
   for (let i = 0; node && i <= path.length; i++) {
-    for (;;) {
-      const d = node._zod.def as Def;
-      if (['optional', 'nullable', 'default', 'prefault', 'catch', 'nonoptional', 'readonly'].includes(d.type)) node = d.innerType as Schema;
-      // Zod preprocess pipes have a transform in `in` and validate with `out`.
-      else if (d.type === 'pipe') node = ((d.in as Schema)._zod.def as Def).type === 'transform' ? (d.out as Schema) : (d.in as Schema);
-      else if (d.type === 'union') { const at = valueAt(value, path.slice(0, i)); node = (d.options as Schema[]).find((o) => accepts(o, at)) ?? (d.options as Schema[])[0]; }
-      else break;
+    for (node = bare(node); defOf(node).type === 'union'; node = bare(node)) {
+      const at = valueAt(value, path.slice(0, i)), options = defOf(node).options as Schema[];
+      node = options.find((o) => accepts(o, at)) ?? options[0];
     }
     if (i === path.length) return node;
     const d = node._zod.def as Def, k = path[i];
@@ -239,29 +255,122 @@ export function edgeCases(seeds: unknown[], schema?: Schema): Array<[string, unk
   return out;
 }
 
+/** One place in one accepted input. */
+interface Spot { root: unknown; at: string[]; v: unknown }
+/** A field, a union arm or an array's item that no accepted input holds. */
+interface Gap { path: string; schema: Schema; spots: Spot[]; node: Schema; part: string }
+const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+function armOf(s: Schema): { name: string; tags: (v: unknown) => boolean } {
+  const d = defOf(s), fields = Object.entries((d.shape ?? {}) as Record<string, Schema>), tag = fields.find(([, v]) => defOf(v).type === 'literal');
+  if (!tag) return { name: fields[0]?.[0] ?? String((d.values as unknown[] | undefined)?.[0] ?? d.type), tags: () => false };
+  return { name: `${tag[0]}=${String((defOf(tag[1]).values as unknown[])[0])}`, tags: (v) => isPlain(v) && accepts(tag[1], v[tag[0]]) };
+}
+/** What `schema` knows and no spot holds. What is inside a gap is looked at once it is tried. A schema used in several places is tried in one.
+ * It does not see a new member of a fixed set, or a rule inside a refinement or a transform. */
+function gapsOf({ schema: top, argNames }: Target, accepted: Spot[]): Gap[] {
+  const held = new Map<Schema, Set<string>>(), gaps: Gap[] = [];
+  const mark = (node: Schema, part: string) => { const parts = held.get(node) ?? new Set(); const had = parts.has(part); held.set(node, parts.add(part)); return had; };
+  const walk = (schema: Schema, spots: Spot[], path: string) => {
+    const node = bare(schema), d = defOf(node);
+    const look = (part: string, sub: Schema, within: Spot[], beside: Spot[]) => {
+      if (within.length) { mark(node, part); walk(sub, within, path + part); } else gaps.push({ path: path + part, schema: sub, spots: beside, node, part });
+    };
+    const inside = (k: string) => spots.flatMap(({ root, at, v }): Spot[] => (Object.keys(Object(v)).includes(k) ? [{ root, at: [...at, k], v: (v as Record<string, unknown>)[k] }] : []));
+    if (d.type === 'union') {
+      const arms = (d.options as Schema[]).map(bare), named = arms.map(armOf);
+      arms.forEach((arm, i) => {
+        const { name, tags } = named[i], nth = named.slice(0, i).filter((n) => n.name === name).length;
+        // An app's event can lack a field that the engine adds, so its tag alone names the arm.
+        look(`[${name}${nth ? ` ${nth + 1}` : ''}]`, arm, spots.filter(({ v }) => accepts(arm, v) || (!accepts(node, v) && tags(v))), spots);
+      });
+    } else if (d.type === 'object') {
+      for (const [k, sub] of Object.entries(d.shape as Record<string, Schema>)) {
+        look(`${path ? '.' : ''}${argNames && !path ? argNames[Number(k)] : k}`, sub, inside(k).filter(({ v }) => accepts(bare(sub), v)), spots.filter(({ v }) => isPlain(v)).map((s) => ({ ...s, at: [...s.at, k] })));
+      }
+    } else if (d.type === 'array' || d.type === 'record') {
+      const item = (d.element ?? d.valueType) as Schema;
+      look('[]', item, [...new Set(spots.flatMap(({ v }) => Object.keys(Object(v))))].flatMap(inside).filter(({ v }) => accepts(item, v)), spots.map((s) => ({ ...s, at: [...s.at, '0'] })));
+    } else if (['tuple', 'intersection', 'lazy', 'map', 'set'].includes(d.type)) throw new Error(`gapsOf in zod-golden.test-helpers.ts cannot look into ${d.type} at ${path}. Teach it that type.`);
+  };
+  if (top) walk(top, accepted, '');
+  return gaps.filter(({ node, part }) => !mark(node, part));
+}
+/** Each limit and a step past it, else a value of the wrong kind or outside the set. For the field and for each field in it. */
+function besides(s: Schema, right: unknown): Array<[string, unknown]> {
+  if (right && typeof right === 'object') {
+    return Object.entries(right).flatMap(([k, v]) => {
+      const sub = schemaAt(s, right, [k]), isTag = sub && typeof v === 'string' && defOf(sub).type === 'literal';
+      return sub && !isTag ? besides(sub, v).map(([name, x]): [string, unknown] => [`${k}.${name}`, mutate(right, [k], x)]) : [];
+    });
+  }
+  const limits = edgeValues(bare(s), right).filter(([name]) => /(less_than[\d.]+(\+1(e-9)?)?|greater_than[\d.]+(-1(e-9)?)?|@\d+)$/.test(name));
+  return limits.length ? limits : [['wrong', typeof right === 'boolean' ? !right : 'not-in-the-set'], ['wrong', 1]].filter(([, x]) => !accepts(s, x)).slice(0, 1) as Array<[string, unknown]>;
+}
+
 // Replay fixed mutations of saved seeds and reuse saved edge inputs. Do not regenerate either on read.
+// ZOD_GOLDEN_WRITE=add puts cases for what no saved input tries before the saved `edges`, and stops if a saved answer changed.
+// ZOD_GOLDEN_WRITE=1 keeps every saved input too, and saves today's answers.
+const ASKED = 'asked ';
 type Golden = Record<string, { edges: string[]; edgeResults: string[]; seeds: string[]; results: string[] }>;
 export async function checkGolden(file: string, targets: Record<string, Target>): Promise<void> {
-  const writing = process.env.ZOD_GOLDEN_WRITE === '1';
-  if (writing && process.env.CI) throw new Error('ZOD_GOLDEN_WRITE rewrites the golden: never under CI, where it would pass whatever the schemas do.');
-  const golden: Golden = !writing && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  if (!writing) expect(Object.keys(golden).sort()).toEqual(Object.keys(targets).sort());
-  const next: Golden = {};
+  const mode = process.env.ZOD_GOLDEN_WRITE;
+  if (mode && process.env.CI) throw new Error('ZOD_GOLDEN_WRITE rewrites the golden: never under CI, where it would pass whatever the schemas do.');
+  const golden: Golden = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  if (mode !== '1') expect(Object.keys(golden).filter((name) => !(name in targets)), 'entries that the test no longer has').toEqual([]);
+  const next: Golden = {}, changed: string[] = [], untried: string[] = [], unneeded: string[] = [];
   for (const [name, target] of Object.entries(targets)) {
-    const seeds = writing ? target.seeds().map((s) => JSON.stringify(encode(s))) : golden[name].seeds;
+    const old = golden[name];
+    if (!old && !mode) { untried.push(`${name}: every field`); continue; }
+    const seeds = old?.seeds ?? target.seeds().map(text);
     const read = (s: string) => decode(JSON.parse(s));
-    const edges = writing ? edgeCases(seeds.map(read), target.schema).map(([label, input]) => JSON.stringify([label, encode(input)])) : golden[name].edges;
-    const results: string[] = [];
-    for (const [label, input] of cases(seeds.map(read))) results.push(`${label} ${await target.run(input)}`);
-    const edgeResults: string[] = [];
-    for (const [label, input] of edges.map((e) => JSON.parse(e) as [string, unknown])) edgeResults.push(`${label} ${await target.run(decode(input))}`);
-    next[name] = { edges, edgeResults, seeds, results };
-    if (!writing) {
-      for (const [kind, now, was] of [['results', results, golden[name].results], ['edgeResults', edgeResults, golden[name].edgeResults]] as const) {
-        const changed = now.filter((r, i) => r !== was[i]).slice(0, 5);
-        expect({ target: name, kind, count: now.length, changed }).toEqual({ target: name, kind, count: was.length, changed: [] });
+    const edges = old?.edges ?? edgeCases(seeds.map(read), target.schema).map(([label, input]) => JSON.stringify([label, encode(input)]));
+    const accepted: Spot[] = [];
+    const answer = async (label: string, input: unknown) => {
+      const result = String(await target.run(input, label.startsWith(ASKED)));
+      if (/^(ok|returned) /.test(result)) accepted.push({ root: input, at: [], v: input });
+      return `${label} ${result}`;
+    };
+    const results: string[] = [], edgeResults: string[] = [];
+    for (const [label, input] of cases(seeds.map(read))) results.push(await answer(label, input));
+    for (const [label, input] of edges.map((e) => JSON.parse(e) as [string, unknown])) edgeResults.push(await answer(label, decode(input)));
+    if (old && mode !== '1') {
+      const was = [...old.results, ...old.edgeResults], now = [...results, ...edgeResults];
+      if (now.length !== was.length) changed.push(`${name}: ${was.length} saved answers, ${now.length} now`);
+      changed.push(...now.flatMap((r, i) => (r === was[i] ? [] : [`${name}: ${r}\n      it was: ${was[i]}`])).slice(0, 5));
+    }
+    const listed = Object.keys(target.untried ?? {}), seen = new Set<string>();
+    const open = () => gapsOf(target, accepted).filter(({ path }) => !listed.some((end) => path.endsWith(end)));
+    for (let gap: Gap | undefined; mode && (gap = open().find(({ path }) => !seen.has(path)));) {
+      const { path, schema, spots } = gap, put = ({ root, at }: Spot, x: unknown) => (at.length ? mutate(root, at, x) : x);
+      seen.add(path);
+      // Some functions answer a refused input too, so an input that the schema accepts goes first, then the shortest.
+      const rank = (x: unknown) => (accepts(target.schema as Schema, x) ? 0 : 1e9) + text(x).length;
+      const tries = [sample(schema), sample(schema, 0, false)].filter((right) => accepts(schema, right))
+        .flatMap((right) => spots.map((spot) => ({ spot, right, rank: rank(put(spot, right)) })).sort((a, b) => a.rank - b.rank).slice(0, 20));
+      search: for (const asked of target.asks ? ['', ASKED] : ['']) for (const { spot, right } of tries) {
+        const before = accepted.length;
+        await answer(asked, put(spot, right));
+        if (accepted.length === before) continue;
+        const added = [['right', right], ...besides(schema, right)].map(([label, x]) => [`${asked}${path}:${label}`, put(spot, x)] as const);
+        edges.unshift(...added.map(([label, input]) => JSON.stringify([label, encode(input)])));
+        edgeResults.unshift(...await Promise.all(added.map(([label, input]) => answer(label, input))));
+        break search;
       }
     }
+    untried.push(...open().map(({ path }) => `${name}: ${path}`));
+    unneeded.push(...listed.filter((end) => !gapsOf(target, accepted).some(({ path }) => path.endsWith(end))).map((end) => `${name}: ${end}`));
+    next[name] = { edges, edgeResults, seeds, results };
   }
-  if (writing) writeFileSync(file, `${JSON.stringify(next, null, 1)}\n`);
+  if (mode && !changed.length) writeFileSync(file, `${JSON.stringify(next, null, 1)}\n`);
+  const test = relative(process.cwd(), String(expect.getState().testPath));
+  const list = (xs: string[]) => xs.map((x) => `    ${x}`).join('\n');
+  const faults = [
+    changed.length && `Saved inputs get another answer now:\n${list(changed)}\n  Repair the schema. If the change is meant, the top of packages/health-core/src/zod-golden.test.ts says how to save it.`,
+    untried.length && `No saved input tries these fields:\n${list(untried)}\n${changed.length ? '  Settle the changed answers first. Saving them adds an input for each of these too.'
+      : `  ${mode ? 'None could be built. Add a value that the field takes to STRINGS or NUMBERS in packages/health-core/src/zod-golden.test-helpers.ts, then' : 'To add an input for each,'} run this and commit the golden:
+  ZOD_GOLDEN_WRITE=add npx vitest run ${test}
+  If a field needs no input, add the end of its path and the reason to \`untried\` of that target in ${test}.`}`,
+  ].filter(Boolean);
+  if (faults.length) throw new Error(faults.join('\n'));
+  expect(unneeded, `take these out of \`untried\` in ${test}: each is tried or gone`).toEqual([]);
 }

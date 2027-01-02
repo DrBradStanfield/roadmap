@@ -50,7 +50,12 @@ class EraseControls(val state: Erase, val words: QuestionWords, val send: (Erase
 fun DeletePage(erase: EraseControls, back: () -> Unit) {
     val words = erase.words.eraseWords
     val sync = LocalSync.current
-    val detail = if (sync == null || sync.status.status == "onPhone") words.detail else sync.words.getValue("deleteCloud")
+    val detail = when {
+        sync == null -> words.detail
+        sync.earlier != null -> words.detail + sync.word(sync.earlier, "deleteEarlier")
+        sync.status.status == "onPhone" -> words.detail
+        else -> sync.words.getValue("deleteCloud")
+    }
     val erasing = erase.state == Erase.Erasing
     var asking by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

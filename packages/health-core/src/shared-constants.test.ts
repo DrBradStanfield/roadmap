@@ -24,6 +24,7 @@
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { APPLE_HEALTH_WARNING } from './erase-outcome';
 import { DOCUMENT_FOLDERS } from './document-path';
 import { ORIGINAL_WORDS } from './entry-words';
 import { sleepRules } from './live-sleep';
@@ -178,7 +179,7 @@ const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/Hea
   });
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
-  it('US-83 AC13, AC14, AC16, AC28, AC29 and AC30: record pages use the words on the iPhone', async () => {
+  it('US-83 AC13, AC14, AC16, AC28, AC29, AC30, AC62 and AC64: record pages use the words on the iPhone', async () => {
     const said = ['RecordSection', 'RecordExport', 'MetricRead', 'MetricDetailView', 'MoveTestFlow', 'MoveTestSheet', 'Library/LibraryLabels'].map(name => swiftSource(name + '.swift')).join('\n').replace('\\(label)', '{label}').replace('\\(RecordExport.fileName)', '{file}');
     const { exportFailed, ...iphone } = PAGE_WORDS;
     expect(exportFailed).toBe('Your record could not be exported.');
@@ -194,7 +195,11 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       uploadTip: liveWords.tour.bloodTests + /( You can upload[^"]+)"/.exec(swiftSource('Onboarding/TourTips.swift'))![1],
     };
     const hint = (file: string) => /\.accessibilityHint\("([^"]+)"\)/.exec(swiftSource(file + '.swift'))![1];
+    const connected = /"Connected to"/.exec(swiftSource('Sync/SyncView.swift'))![0].slice(1, -1);
+    const ticks = /\.accessibilityHint\(ticked \? "([^"]+)" : "([^"]+)"/.exec(swiftSource('SuggestedSupplements.swift'))!;
     const actions = {
+      editTestHint: hint('ScreeningSheet'), stopHint: ticks[1], addHint: ticks[2],
+      healthConnected: connected + liveDisplay.words.connect.slice('Connect'.length),
       correct: /Button\("([^"]+)", action: open\)/.exec(swiftSource('MetricDetailView.swift'))![1],
       correctionHint: hint('HistoryRow'), guideHint: hint('QuestionCardButton'),
       browserHint: hint('SupplementProductBody'), uploadHint: hint('MyDataView+Sections'), undoHint: hint('Chat/ChatEdits'),
@@ -209,6 +214,8 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     const page = swiftSource('DocumentPage.swift');
     for (const key of ['open', 'offline', 'signIn', 'opening', 'missing'] as const)
       expect(page).toContain(ORIGINAL_WORDS[key]);
+    expect(page).toContain(ORIGINAL_WORDS.kind.replace('this phone', 'the iPhone'));
+    expect(ORIGINAL_WORDS.page).toBe('Page {page} of {count}');
     const originals = { words: ORIGINAL_WORDS, folders: [...new Set(Object.values(DOCUMENT_FOLDERS))] };
     await expect(JSON.stringify(originals, null, 2) + '\n').toMatchFileSnapshot('./__fixtures__/originals.json');
   });
@@ -464,7 +471,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 });
 
 // The Swift table's digest covers its original keys. Pack the additional phone rows separately.
-it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () => {
+it('US-83 AC6, AC21, AC23, AC60: both cloud pages use the iPhone’s words', async () => {
   const provider = 'Dropbox';
   const line = (file: string, prefix: string, both = false) => {
     const source = swiftSource(file.includes('/') ? file : `Sync/${file}.swift`);
@@ -525,10 +532,13 @@ it('US-83 AC6, AC21, AC23: both cloud pages use the iPhone’s words', async () 
     disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
     deleteCloud: erase('This deletes your health') + erase(' It also erases your') +
       erase('\\n\\nA value another') + erase('\\n\\nThis cannot reach').replace('\\(history)', erase(" \\($0.label)'s version").replace('\\($0.label)', provider)),
+    earlier: status('Kept on this iPhone').replace('\\(earlier.label)', provider),
+    deleteEarlier: erase(" Your record's copy").split('\\(earlier.label)').join(provider),
     damagedCloud: erase("This app can't read"),
     'unreachable/erase': erase('\\(provider.label) could not be reached'),
     websiteDeleted: erase(' Any website chat history in \\(provider.label) was'),
     emailReminder: 'To stop email reminders, use the unsubscribe link in the email.',
+    healthDays: APPLE_HEALTH_WARNING.unreached,
     'incomplete/erase': 'The erase started, but the app could not confirm every copy. Sync with Dropbox and check again.',
     'unknown/erase': 'The app could not confirm what was deleted. Sync with Dropbox and try again.',
     ...outcomes,
@@ -616,6 +626,15 @@ it('US-83 AC20: upload consent follows the five phone paragraphs in order', () =
   expect(uploadConsent.paragraphs).toEqual([...lab.matchAll(/Text\("([^"]+)"\)/g)].map(m => m[1].split('this iPhone').join('this phone')));
   expect(swift).toContain(` : "${uploadConsent.title}"`);
   expect(swift).toContain(`Text("${uploadConsent.agree}")`);
+});
+
+it('US-83 AC67: upload pictures and source rows follow the phone', () => {
+  const { uploadConsent: words } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/shared-chat.json'), 'utf8'));
+  const picture = swiftSource('LabUpload/LabUploadExplainer.swift').split('\\n').join('\n');
+  for (const key of ['aboutUpload', 'reportCaption', 'recordCaption', 'chip1', 'chip2', 'chip3'])
+    expect(picture).toContain(`"${words[key]}"`);
+  const sheet = swiftSource('LabUpload/LabUploadSheet.swift').replace(', ZIP or folder', ' or ZIP');
+  for (const key of ['filesDetail', 'photosDetail', 'scanDetail']) expect(sheet).toContain(`detail: "${words[key]}"`);
 });
 
 it('US-83 AC50–52: folder bounds and upload words follow the phone', () => {

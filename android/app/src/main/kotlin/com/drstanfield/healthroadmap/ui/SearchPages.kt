@@ -55,17 +55,16 @@ fun SearchPage(title: String, placeholder: String, text: String, turn: Turn, can
 /** The iPhone's Add blood test, over the whole screen. */
 @Composable
 fun TestSearchPage(search: TestSearch, controls: ValueControls) {
-    val words = controls.words.bloodTestWords
     val close = { controls.send(ValuesEvent.Closed) }
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
-        val cancel = @Composable { TextButton(close) { Text(controls.words.entryWords.cancel, style = MaterialTheme.typography.bodyLarge) } }
-        SearchPage(words.addTitle, words.search, search.text, search.turn, cancel, { controls.send(ValuesEvent.SearchTyped(it)) }) {
+        val cancel = @Composable { TextButton(close) { Text(phoneWord("common.cancel"), style = MaterialTheme.typography.bodyLarge) } }
+        SearchPage(phoneWord("bloodTest.addTitle"), phoneWord("bloodTest.search"), search.text, search.turn, cancel, { controls.send(ValuesEvent.SearchTyped(it)) }) {
             items(search.found.tests) { test ->
                 Beside(test.name, test.units.firstOrNull(), Modifier.clickable(role = Role.Button) { controls.pick(test) }, opens = R.drawable.chevron_right)
             }
             search.found.add?.let { name ->
-                item { AddRow(words.addName.replace("{name}", name), search.turn.canSave) { controls.pick(BloodTestFound(null, name, emptyList())) } }
+                item { AddRow(phoneWord("bloodTest.addName").replace("{name}", name), search.turn.canSave) { controls.pick(BloodTestFound(null, name, emptyList())) } }
             }
         }
     }

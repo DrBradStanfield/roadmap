@@ -44,7 +44,6 @@ import java.time.LocalDate
 @Composable
 fun MoveTestSheet(sheet: Values.Moving, values: ValueControls) {
     val words = pageWords()
-    val entry = values.words.entryWords
     val send = values.send
     val busy = sheet.flow is MoveFlow.Saving
     val panel = sheet.flow.panelOrNull
@@ -60,18 +59,18 @@ fun MoveTestSheet(sheet: Values.Moving, values: ValueControls) {
     BackHandler { send(ValuesEvent.Closed) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
         SheetBar(sheet.source.title,
-            cancel = { TextButton({ send(ValuesEvent.Closed) }, enabled = !busy) { Text(entry.cancel) } },
+            cancel = { TextButton({ send(ValuesEvent.Closed) }, enabled = !busy) { Text(phoneWord("common.cancel")) } },
             save = { TextButton({ send(MoveAction.Press) }, enabled = sheet.canMove) { Text(words.move) } },
         )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SheetCard {
-                TextButton({ send(MoveAction.Calendar) }, enabled = !busy) { Text("${entry.day} ${LocalDates.current.day(day)}") }
+                TextButton({ send(MoveAction.Calendar) }, enabled = !busy) { Text("${phoneWord("entry.day")} ${LocalDates.current.day(day)}") }
                 when (val failure = (sheet.flow as? MoveFlow.Open)?.failure) {
                     MoveResult.Error -> Problem(words.moveFailed)
                     is MoveResult.Invalid -> Problem(failure.message)
                     null -> Unit
                 }
-                if (sheet.view == MoveView.Unavailable) TextButton({ pick(day) }) { Text(words.retry) }
+                if (sheet.view == MoveView.Unavailable) TextButton({ pick(day) }) { Text(phoneWord("common.retry")) }
                 if (first != null) Text(first)
                 if (answer is MoveTestAnswer.Preview) {
                     answer.rows.forEach { Text(it.text) }
@@ -81,7 +80,7 @@ fun MoveTestSheet(sheet: Values.Moving, values: ValueControls) {
             if (answer is MoveTestAnswer.Preview) ClashChoices(answer, sheet, send)
         }
     }
-    if (sheet.flow is MoveFlow.Calendar) DayDialog(LocalDate.parse(day), entry.cancel, { send(MoveAction.Back) }) {
+    if (sheet.flow is MoveFlow.Calendar) DayDialog(LocalDate.parse(day), phoneWord("common.cancel"), { send(MoveAction.Back) }) {
         pick(it.toString())
     }
     val ready = sheet.view as? MoveView.Ready

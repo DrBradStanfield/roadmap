@@ -36,6 +36,7 @@ internal fun ChatTabs(model: ChatModel, consent: ChatConsent, kept: SaveableStat
     val historyScroll = key(state.generation, place == ChatPlace.History) { rememberScrollState() }
     val consentScroll = key(sharing) { rememberScrollState() }
     val home = place == ChatPlace.Health
+    SelectionFeedback(home)
     Surface {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             Box(Modifier.weight(1f)) {
@@ -57,7 +58,7 @@ internal fun ChatTabs(model: ChatModel, consent: ChatConsent, kept: SaveableStat
             }
             Row(Modifier.fillMaxWidth().selectableGroup()) {
                 TabLabel(stringResource(R.string.my_health), home) { model.go(Tap.Health) }
-                TabLabel(table.words("chat"), !home) { model.go(Tap.Chat) }
+                TabLabel(phoneWord("chat.chat"), !home) { model.go(Tap.Chat) }
             }
         }
     }
@@ -99,11 +100,11 @@ private fun Consent(sharing: Sharing, table: ChatTable, consent: ChatConsent, sc
 private fun Toolbar(state: ChatState, table: ChatTable, model: ChatModel, consent: ChatConsent) {
     val words = table::words
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        TextButton({ model.history(); model.go(Tap.History) }, enabled = !state.busy) { Text(words("history")) }
+        TextButton({ model.history(); model.go(Tap.History) }, enabled = !state.busy) { Text(phoneWord("chat.history")) }
         Box {
             TextButton({ model.go(Tap.Menu) }, enabled = !state.busy) { Text(words("menu")) }
             DropdownMenu(state.place == ChatPlace.Menu, { model.go(Tap.Chat) }) {
-                DropdownMenuItem({ Text(words("newChat")) }, { model.go(Tap.Chat); model.newChat() })
+                DropdownMenuItem({ Text(phoneWord("chat.newChat")) }, { model.go(Tap.Chat); model.newChat() })
                 DropdownMenuItem({ Text(words("withdraw")) }, { model.go(Tap.Chat); consent.change(Sharing.Action.Withdraw) })
             }
         }
@@ -115,18 +116,18 @@ private fun History(state: ChatState, table: ChatTable, model: ChatModel, scroll
     val words = table::words
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(words("history"), style = MaterialTheme.typography.titleMedium)
-        TextButton(close) { Text(words("done")) }
+        Text(phoneWord("chat.history"), style = MaterialTheme.typography.titleMedium)
+        TextButton(close) { Text(phoneWord("common.done")) }
     }
     Column(Modifier.verticalScroll(scroll)) {
         when (val list = state.history) {
             HistoryList.Unavailable -> Text(words("unavailable"))
             is HistoryList.Loaded -> {
-                if (list.rows.isEmpty()) Text(words("empty"))
+                if (list.rows.isEmpty()) Text(phoneWord("chat.empty"))
                 for (row in list.rows) key(row.id) {
                     val swipe = rememberSwipeToDismissBoxState()
                     val remove = { model.delete(row.id) }
-                    val title = row.title.ifEmpty { words("chat") }
+                    val title = row.title.ifEmpty { phoneWord("chat.chat") }
                     val delete = words("delete")
                     SwipeToDismissBox(swipe, backgroundContent = {
                         Box(Modifier.fillMaxSize().clearAndSetSemantics {}, Alignment.CenterEnd) { Text(delete) }

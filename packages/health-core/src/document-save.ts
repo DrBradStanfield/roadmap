@@ -13,7 +13,7 @@ export { documentView, isLabArchiveDocument, writtenLabRows, type DocumentView }
 
 /** `contentHash` is used only when `file` is omitted; with `file`, `io.hash` supplies it. */
 export interface DocumentPayload<F> extends DocumentFields {
-  file?: F;
+  file?: F | undefined;
   contentHash?: string;
 }
 
@@ -113,7 +113,7 @@ export async function saveDocuments<F>(
   const metadataOnly = hashed.filter((d) => !d.fileRef).map(documentView);
   const labRowsOf = (hash: string) => hashed.filter((d) => d.contentHash === hash && isLabArchiveDocument(documentView(d)));
 
-  const writes: Array<{ doc: FileDocument; ref: string; file: F; lab: boolean; held?: DocumentView; failed?: DocumentView }> = [];
+  const writes: Array<{ doc: FileDocument; ref: string; file: F; lab: boolean; held?: DocumentView | undefined; failed?: DocumentView | undefined }> = [];
   const filed: Array<{ doc: FileDocument; lab: boolean; replaces: string[] }> = [];
   const seen = new Set<string>();
   for (const d of payloads) {

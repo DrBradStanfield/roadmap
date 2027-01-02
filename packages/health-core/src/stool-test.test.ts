@@ -144,9 +144,22 @@ describe('US-13 AC29 invented FIT cells', () => {
     expect(readStoolTest([{ ...measured, ...row }])).toEqual({ kind: 'unclear' });
   });
 
-  it('requires exactly one current sample even when both agree', () => {
+  it.each([['Negative', 'normal'], ['Positive', 'abnormal']])('US-12 AC35: reads a repeated %s once', (result, expected) => {
+    const row = { ...sample, result };
+    expect(readStoolTest([row, { ...row }])).toEqual({
+      kind: 'clear', result: expected, printed: result, day: sample.day, symptoms: '',
+    });
+  });
+
+  it.each<Partial<StoolTest>>([
+    { name: 'fit' }, { result: 'negative' }, { flag: 'N' }, { unit: measured.unit },
+    { range: measured.range }, { day: '' }, { symptoms: 'yes' }, { previous: null },
+  ])('US-12 AC35: a difference in %j keeps two current samples unclear', change => {
+    expect(readStoolTest([sample, { ...sample, ...change }])).toEqual({ kind: 'unclear' });
+  });
+
+  it('requires exactly one distinct current sample', () => {
     const positive = { ...sample, result: 'Positive' };
-    expect(readStoolTest([sample, sample])).toEqual({ kind: 'unclear' });
     expect(readStoolTest([sample, positive])).toEqual({ kind: 'unclear' });
     expect(readStoolTest([{ ...sample, previous: null }, positive])).toEqual({ kind: 'unclear' });
     expect(readStoolTest([{ ...sample, previous: true }])).toEqual({ kind: 'none' });

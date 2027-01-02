@@ -10,14 +10,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BusyError } from '@roadmap/health-core/adapter';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
-import { NO_CHOICES } from '@roadmap/health-core/upload-choices';
-import type { UploadFile, UploadState } from '@roadmap/health-core/upload-flow';
+import { NO_CHOICES, type DocumentFix } from '@roadmap/health-core/upload-choices';
+import { transition, type UploadFile, type UploadState } from '@roadmap/health-core/upload-flow';
 import { reviewedWrites, uploadReview } from '@roadmap/health-core/upload-review';
 import { uploadSave } from '@roadmap/health-core/upload-save';
 import type { RecordSession } from '@roadmap/health-core/record-session';
 import { Sentry } from '../lib/sentry';
 import { emptyHeld, type Held } from '../lib/upload-read';
 import { webUploadIO } from '../lib/upload-save-io';
+import { uploadScreens } from '../lib/upload-screens';
 import { RoadmapStore } from './roadmap-store';
 import { stamped } from '../testing/upload-save-kit';
 import { BACKEND_KEY } from './web-record-host';
@@ -377,4 +378,40 @@ it('US-13 AC30: the numeric lab value still saves with or without the FIT tick',
     expect(store.file.screenings.colorectalLastDate).toBe(ticked ? '2025-09-01' : undefined);
     expect(answer.ok && answer.outcome.labScreenings).toBe(ticked ? 1 : undefined);
   }
+});
+
+describe('US-12/US-14: a bowel letter never hides a FIT refused after screening answers change', () => {
+  const SAID = ['Your screening answers changed during review, so the FIT was not saved.'];
+  const fit = read('fit', { ...labX, values: [], additionalValues: [], stoolTests: [{ name: 'FIT', result: 'Negative', day: '2025-09-01', previous: false, unit: '', flag: '', range: '', symptoms: '' }] });
+  const scope = (id: string, document: DocumentFix = { result: 'normal' }) => read(id, letterX, { status: { s: 'read', choices: { ...NO_CHOICES, document },
+    extraction: { ...letterX, document: { ...letterX.document!, metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } } } } });
+  // Another tab names a colonoscopy as the method before Save, so the FIT is refused and a colonoscopy letter still counts.
+  // `meanwhile` is a later colonoscopy saved while the originals upload, so the letter is refused too.
+  it.each<[string, UploadFile[], string | undefined, { meanwhile?: string; fail?: boolean }?]>([
+    ['ticked and saved', [scope('a')], '2025-06-12'],
+    ['ticked and saved, its original not stored', [scope('a')], '2025-06-12', { fail: true }],
+    ['not ticked', [scope('a', { screening: false, result: 'normal' })], undefined],
+    ['no answer', [scope('a', {})], undefined],
+    ['awaiting results', [scope('a', { result: 'awaiting' })], undefined],
+    ['ticked, then refused', [scope('a')], '2025-10', { meanwhile: '2025-10' }],
+    ['two letters, the second saved', [scope('a', { screening: false }), scope('b')], '2025-06-12'],
+    ['two letters, the first saved', [scope('a'), scope('b', {})], '2025-06-12'],
+    ['two letters, none saved', [scope('a', { screening: false }), scope('b', {})], undefined],
+    ['no letter', [], undefined],
+  ])('%s', async (_name, letters, date, { meanwhile, fail } = {}) => {
+    const { adapter, store } = await opened();
+    const files = [fit, ...letters], open: UploadState = { phase: 'open', platform: 'web', run: 1, files, started: NOW, firstRead: NOW };
+    const screens = (s: UploadState) => uploadScreens(ENGINE, s, store.file, NOW, true, () => 'si', PERSON);
+    const reviewedFits = screens(open).page.fits!.filter((f) => f.ready).map((f) => f.fileId);
+    expect(reviewedFits).toEqual(['fit']);
+    const s = stamped(transition(open, { type: 'saveStarted', reviewed: [], reviewedFits }).state, store.shownErase);
+    store.saveScreening('colorectal_method', 'colonoscopy_10yr', store.eraseIdentity);
+    adapter.fail = !!fail;
+    if (meanwhile) adapter.reached = () => store.saveScreening('colorectal_last_date', meanwhile, store.eraseIdentity);
+    const answer = await store.saveUpload(ENGINE, s, NOW, true, webUploadIO(held(Object.fromEntries(files.map((f) => [f.id, pdf(f.id)])))), PERSON);
+    if (!answer.ok) throw new Error(answer.message);
+    expect(answer.outcome.labScreenings).toBeUndefined();
+    expect(store.file.screenings.colorectalLastDate).toBe(date);
+    expect(screens({ ...s, phase: 'done', outcome: answer.outcome }).view.done).toMatchObject({ unstored: fail ? expect.any(String) : null, notSaved: SAID });
+  });
 });

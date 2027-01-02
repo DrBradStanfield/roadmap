@@ -4,6 +4,7 @@ import { METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import type { MetricType, UnitSystem } from '@roadmap/health-core/units';
 import type { UploadState } from '@roadmap/health-core/upload-flow';
+import { readyFits } from '@roadmap/health-core/upload-list-page';
 import { lostReplaces, reviewedWrites } from '@roadmap/health-core/upload-review';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import type { useUploadFlow } from '../hooks/useUploadFlow';
@@ -55,6 +56,11 @@ export function UploadReviewList({ flow, engine, unitSystem, metricUnitOverrides
   }, [record, engine]);
 
   const { send } = flow;
+  useEffect(() => {
+    const ids = readyFits(page);
+    if (ids.length && flow.live.current === flow.upload) send({ type: 'fitsShown', ids });
+  }, [page.fits, flow.live, flow.upload, send]);
+
   return (
     <UploadList
       list={list} view={view} page={page}
@@ -65,8 +71,7 @@ export function UploadReviewList({ flow, engine, unitSystem, metricUnitOverrides
         const s = flow.live.current;
         // Pass what the reviewed page would write so Save can name anything skipped on the current record.
         const shown = see(s);
-        const fits = shown.page.fits?.filter(row => row.ready).map(row => row.fileId) ?? [];
-        flow.save(reviewedWrites(shown.review), counts(true), fits);
+        flow.save(reviewedWrites(shown.review), counts(true), readyFits(shown.page));
       }}
       stop={() => send({ type: 'stop' })}
       retry={() => send({ type: 'retry', id: 'all' })}

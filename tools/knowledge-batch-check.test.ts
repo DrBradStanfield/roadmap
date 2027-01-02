@@ -8,6 +8,7 @@ import {
   type Report, type Result, REPORT_SCHEMA, applyAddenda, exampleReport, isGuideText, keySafetyErrors, main, normQuote, productMentions, renderReport, runBatch, validateExceptions,
   sentences, sha256, tokenise, validateReport,
 } from "./knowledge-batch-check";
+import { REPO_ROOT, readLate, refuseWrites } from "./test-helpers";
 // Build the licensed supplement-testing site from parts so this public repo never spells it.
 const TESTER_HOST = [["consumer", "lab"].join(""), "com"].join(".");
 
@@ -189,6 +190,33 @@ describe("US-42 AC1-AC7 clean batch", () => {
     for (const id of ["AC1", "AC2", "AC3", "AC4", "AC6", "AC7"]) expect(fails(r[id]), id).toEqual([]);
     expect(Object.values(r).every((x) => x.status !== "FAIL")).toBe(true);
     expect(r.AC6.evidence.join("\n")).toContain("Shopify updated_at snapshot: separate tool");
+  });
+});
+
+describe("US-64 AC61 a long answer through a pipe", () => {
+  const tool = join(REPO_ROOT, "tools/knowledge-batch-check.ts");
+  const longBatch = () => {
+    put("docs/blog/alpha.md", `${fx("alpha.base.md")}\n## Made up\n\n${Array.from({ length: 3000 }, (_, i) => `Made up sentence ${i}.`).join("\n")}\n`);
+    sh(["commit", "-q", "-m", "long", "--", "docs/blog/alpha.md"]);
+    put("docs/blog/alpha.md", fx("alpha.new.md"));
+    const handles = join(reports, "handles.txt");
+    writeFileSync(handles, "alpha\n");
+    return [tool, "--batch", "t", "--handles", handles, "--base", "HEAD", "--reports", reports];
+  };
+  it("reaches a late reader whole, with exit code 1 for a failed batch", () => {
+    const r = readLate(longBatch(), root);
+    expect(r.stdout.match(/Made up sentence \d+\./g)).toHaveLength(3000);
+    expect(r.stdout.endsWith("    alpha: 2 references, 2 cited\n")).toBe(true);
+    expect([r.status, r.stderr]).toEqual([1, ""]);
+  });
+  it("leaves no stack when the reader stops early, and keeps exit code 1", () => {
+    const r = readLate(longBatch(), root, "head -n 1");
+    expect([r.status, r.stderr]).toEqual([1, ""]);
+  });
+  it("ends with 1 when the answer cannot be written", () => {
+    const r = refuseWrites([tool, "--print-schema"], root);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("EBADF");
   });
 });
 

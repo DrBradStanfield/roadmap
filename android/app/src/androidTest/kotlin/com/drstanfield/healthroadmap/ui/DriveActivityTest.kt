@@ -5,9 +5,12 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.ConnectivityManager
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,6 +22,7 @@ import com.drstanfield.healthroadmap.cloud.Authorization
 import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.cloud.NetworkEvent
 import com.drstanfield.healthroadmap.cloud.NetworkReturn
+import com.drstanfield.healthroadmap.cloud.DAYS
 import com.drstanfield.healthroadmap.cloud.OneDriveRecord
 import com.drstanfield.healthroadmap.cloud.SignInFailure
 import com.drstanfield.healthroadmap.cloud.SignInStage
@@ -30,10 +34,13 @@ import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.record.Link
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.record.erases
+import com.drstanfield.healthroadmap.record.recordDeleted
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,6 +108,29 @@ class DriveActivityTest {
         connect()
         stage.waitUntil(20_000) { launches.size == 1 }
         return launches.single()
+    }
+
+    @Test fun syncHasOneSpokenPictureUS83AC67() {
+        waitFor("existing")
+        row("existing").performClick()
+        stage.onNodeWithContentDescription(words.getValue("both.picture")).performScrollTo().assertIsDisplayed()
+        stage.onNodeWithTag("explanation", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun deleteEmptiesDriveDaysUS83AC68() {
+        google.copies[DAYS] = """{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},
+            "sharing":{"on":true,"generation":1,"floor":0,"writer":"source","from":null},
+            "days":{"2026-10-20":{"g":1,"w":"source","n":1,"at":"2026-10-20T00:00:00Z"}}}"""
+        fun days() = Json.parseToJsonElement(google.copies.getValue(DAYS)).jsonObject.getValue("days").jsonObject
+        val code = launched()
+        scenario.onActivity { it.activityResultRegistry.dispatchResult(code, Activity.RESULT_OK, Intent()) }
+        val store = stage.activity.model.store
+        stage.waitUntil(20_000) { store.latestSync?.answer?.status == "synced" }
+        assertTrue(box.files.link() is Link.Connected)
+        google.ask = { google.returned(Intent()) }
+        assertEquals(1, days().size)
+        assertTrue(runBlocking { store.erases() }.recordDeleted)
+        assertTrue(days().isEmpty())
     }
 
     @Test fun anotherTapCannotReplaceTheLiveGooglePageUS83AC21() {

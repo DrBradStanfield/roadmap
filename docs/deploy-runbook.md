@@ -165,6 +165,10 @@ it: records are already saved in the new form. Fix forward.
 older edu server drops the marks the connector's refresh rotation needs, and people can be signed out once the newer
 server is back (Hosted MCP, below).
 
+**When only the servers go back (A), do not go behind `11ff89071` (deployed 2026-12-31) unless you accept this:** on a
+newer page that holds a guest's chat token, the History list says "Chat history unavailable" and an earlier chat does
+not open (US-15 AC7f). The chats are kept, and a new chat works. Accept it and tell Brad, or roll back the pages with B too.
+
 **Only run with stubs so far:** the `fly` commands in A, and everything in B after step 0. The `gh`, `git merge-base` and
 `git show` lines have been run for real. Neither A nor B undoes SQL, Fly secrets, GitHub Pages or an engine already on phones.
 
@@ -177,6 +181,8 @@ gh run list --workflow deploy.yml
 gh run view <run id> --json headSha --jq .headSha
 # This must print ok. If it does not, the commit is behind the limit: stop.
 git merge-base --is-ancestor 979aa66c7 <good commit> && echo ok
+# For A only. If this does not print "ok for A", read the line on `11ff89071` above first:
+git merge-base --is-ancestor 11ff89071 <good commit> && echo ok for A
 # These must print the same number. If not, the record version has gone up since: stop.
 git show <good commit>:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='
 git show origin/main:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='

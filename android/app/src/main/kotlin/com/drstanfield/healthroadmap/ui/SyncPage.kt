@@ -5,13 +5,13 @@ import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -53,6 +53,7 @@ import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.cloud.signInTab
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.record.Disconnect
+import com.drstanfield.healthroadmap.record.Erase
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -134,15 +135,20 @@ internal class SyncControls(
     private val table: Map<String, String>,
     val status: Status,
     val signIn: SignInState,
-    val choices: List<String> = listOf(provider),
+    choices: List<String> = listOf(provider),
     val hint: String? = null,
+    val earlier: String? = null,
+    unavailable: String? = null,
     val send: (SyncEvent) -> Unit,
 ) {
+    val choices = choices.filterNot { it == unavailable }
+    val canOffer get() = status.status != "onPhone" || choices.isNotEmpty()
+
     fun word(id: String, key: String) = table["$id.$key"] ?: table.getValue(key)
 
     val words = table.mapValues { (key, _) ->
         val variant = if (key == "consent" && BuildConfig.UPLOADS_ENABLED) "consentUploads" else key
-        val common = if (choices.size > 1 && status.status == "onPhone") table["both.$variant"] else null
+        val common = if (this.choices.size > 1 && status.status == "onPhone") table["both.$variant"] else null
         common ?: word(provider, key)
     }
 
@@ -166,7 +172,7 @@ internal val LocalSync = compositionLocalOf<SyncControls?> { null }
 
 @Composable
 internal fun SyncButton(ready: Boolean = true, existing: Boolean = false) {
-    val sync = LocalSync.current ?: return
+    val sync = LocalSync.current?.takeIf { it.canOffer } ?: return
     TextButton({ sync.send(if (existing) SyncEvent.Existing else SyncEvent.Open) }, enabled = ready) {
         Text(sync.words.getValue(if (existing) "existing" else "title"))
     }
@@ -193,7 +199,10 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
         val google = attempts.getValue(drive.provider)
         if (model.sheet != SyncSheet.Closed || google is SignInState.Launched) DriveConsent(drive, google, store::consentReturned)
     }
-    val provider = snapshot?.provider ?: attempts.entries.firstOrNull { it.value != SignInState.None }?.key ?: signIns.keys.first()
+    val lifecycle = activity?.lifecycle?.currentStateFlow?.collectAsState()?.value
+    val unavailable = remember(drive, lifecycle) { drive?.takeUnless { it.available() }?.provider }
+    val provider = snapshot?.provider ?: attempts.entries.firstOrNull { it.key != unavailable && it.value != SignInState.None }?.key
+        ?: signIns.keys.firstOrNull { it != unavailable } ?: signIns.keys.first()
     val state = attempts.getValue(provider)
     val attempt = if (provider == drive?.provider && state == SignInState.Failed(SignInFailure.DECLINED)) SignInState.None else state
     val context = LocalContext.current
@@ -207,10 +216,14 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
     }
     LaunchedEffect(first) { if (first == FirstRun.Done || first is FirstRun.Asking || first == FirstRun.Failed) send(SyncEvent.Opened) }
     val status = snapshot?.answer ?: return content()
-    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, ::send)
-    if (model.sheet == SyncSheet.Closed) return CompositionLocalProvider(LocalSync provides sync, content = content)
+    val sync = SyncControls(provider, words, status, attempt, signIns.keys.toList(), snapshot?.hint, snapshot?.earlier, unavailable, ::send)
+    val sheet = model.sheet
+    if (sheet == SyncSheet.Closed || (!sync.canOffer && sheet !is SyncSheet.NothingCopied && sheet != SyncSheet.Disconnecting)) {
+        if (sheet != SyncSheet.Closed) LaunchedEffect(sheet) { send(SyncEvent.Close) }
+        return CompositionLocalProvider(LocalSync provides sync, content = content)
+    }
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-        SyncPage(sync, model.sheet, store::syncNow) { selected ->
+        SyncPage(sync, sheet, store::syncNow, store.eraser.state.collectAsState().value) { selected ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 model.sync(SyncEvent.Retry)
                 val address = store.beginSignIn(selected, sync.signIn)
@@ -230,7 +243,7 @@ internal fun SyncHost(model: RecordModel, first: FirstRun, content: @Composable 
 }
 
 @Composable
-internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, connect: (String) -> Unit) {
+internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, erase: Erase = Erase.Idle, connect: (String) -> Unit) {
     val back = { sync.send(SyncEvent.Close) }
     BackHandler(onBack = back)
     val words = sync.words
@@ -243,19 +256,21 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
         is SyncSheet.RecoveryQuestion -> sheet.prompt
         else -> null
     }
+    val canLeave = !working && status.status != "disconnecting" && erase != Erase.Erasing && sync.signIn !is SignInState.Exchanging
     val ready = !working && status.status !in listOf("connecting", "saving", "disconnecting")
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
             PageBar(words.getValue(if (existing) "record" else "title"), back)
-            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) body@{
                 if (existing) Diagram(words)
                 StatusCard(sync, sheet)
+                if (!sync.canOffer) return@body
                 if (prompt != null && status.status != "onPhone") {
                     if (prompt.ask.step == "notErased") Text(words.getValue("notErased")) else {
                         Text(words.getValue("question"))
                         if (!existing) Quiet(words.getValue("stays"))
                     }
-                    MainButton(words.getValue("yes"), ready) { sync.send(SyncEvent.Confirm(prompt)) }
+                    MainButton(words.getValue("yes"), canLeave) { sync.send(SyncEvent.Confirm(prompt)) }
                     TextButton({ sync.send(if (existing) SyncEvent.Existing else SyncEvent.Open) }) { Text(words.getValue("cancel")) }
                 } else if (status.status == "onPhone") {
                     if (!existing) {
@@ -274,11 +289,11 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                         Beside(words.getValue("location"), words.getValue("folder"))
                         Quiet(words.getValue("privacy"))
                     }
-                    if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart && !working) { connect(sync.provider) }
+                    if (kind == "sign-in" && sync.provider in sync.choices) MainButton(words.getValue("again"), sync.canStart && !working) { connect(sync.provider) }
                     if (!existing || status.status == "problem") {
                         MainButton(words.getValue(if (existing) "retry" else "now"), ready, now)
                         if (!existing) Quiet(words.getValue("reads"))
-                        TextButton({ sync.send(SyncEvent.Leave) }, enabled = ready && sync.canStart) { Text(words.getValue("disconnect")) }
+                        TextButton({ sync.send(SyncEvent.Leave) }, enabled = canLeave) { Text(words.getValue("disconnect")) }
                     }
                 }
             }
@@ -323,13 +338,24 @@ private fun Diagram(words: Map<String, String>) {
     val ink = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = words.getValue("picture") }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(words.getValue("cloud"), style = MaterialTheme.typography.labelLarge)
-        Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        Explanation(140.dp, 2400, .35f / 2.4f) { time ->
             val x = size.width / 2
-            val y = 18.dp.toPx()
+            val y = 23.dp.toPx()
             val stroke = 2.dp.toPx()
             for (side in listOf(-1, 1)) {
                 val end = x + side * x / 2
-                drawLine(ink.copy(alpha = 0.5f), Offset(x, y), Offset(end, 4 * y), stroke)
+                val cloud = x + side * y * 1.3f
+                val path = Path().apply {
+                    moveTo(end, 4 * y)
+                    quadraticTo(end, y, cloud, y)
+                }
+                val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
+                drawPath(path, ink.copy(.35f), style = Stroke(stroke, pathEffect = dash))
+                repeat(4) {
+                    val t = bead(time, it)
+                    val point = Offset(end + (cloud - end) * t * t, y + 3 * y * (1 - t) * (1 - t))
+                    drawCircle(ink.copy(minOf(1f, t * 6, (1 - t) * 6)), 4.5.dp.toPx(), point)
+                }
                 drawCircle(ink, y * .55f, Offset(x + side * y * .65f, y * 1.4f))
                 val width = if (side < 0) y else 2 * y
                 drawRect(ink, Offset(end - width / 2, 4 * y), Size(width, 1.5f * y), style = Stroke(stroke))

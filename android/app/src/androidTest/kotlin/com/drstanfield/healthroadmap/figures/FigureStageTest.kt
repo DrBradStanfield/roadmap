@@ -1,5 +1,8 @@
 package com.drstanfield.healthroadmap.figures
 
+import androidx.activity.compose.setContent
+import androidx.compose.ui.unit.dp
+import com.drstanfield.healthroadmap.ui.Explanation
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -284,6 +287,19 @@ class StillFigureTest {
     val stage = createAndroidComposeRule<MainActivity>(object : MotionDurationScale { override val scaleFactor = 0f })
 
     private val library by lazy { Library(stage) }
+
+    @Test fun explanationRestsWithoutStartingALoopUS83AC67() {
+        val frames = mutableListOf<Float>()
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                Explanation(100.dp, 2400, .62f, loop = { error("unexpected animation") }) { frames.add(it) }
+            }
+        }
+        stage.onNodeWithTag("explanation").captureToImage()
+        stage.mainClock.advanceTimeBy(10_000)
+        stage.waitForIdle()
+        assertEquals(setOf(.62f), frames.toSet())
+    }
 
     @Test
     fun aDrawingIsItsLastFrameAndNeverMoves() {

@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.MyDataRow
+import com.drstanfield.healthroadmap.engine.ResolvedWords
 import com.drstanfield.healthroadmap.onboarding.ALCOHOL_ANSWERS
 import com.drstanfield.healthroadmap.values.SYSTEMS
 import com.drstanfield.healthroadmap.values.hasOwnUnit
@@ -17,6 +18,7 @@ import org.junit.Test
 
 /** Each rule and word Kotlin holds, against health-core's own table or source. */
 class SharedRulesTest {
+    private val labels = ResolvedWords(fixture("phone-words.json"))
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
@@ -96,7 +98,7 @@ class SharedRulesTest {
         for (words in listOf(SharedWords.BIRTH_YEAR, SharedWords.BIRTH_MONTH)) assertTrue(words, details.contains("Picker(\"$words\""))
         assertTrue(details.contains("Text(\"${SharedWords.NOT_SET}\")"))
         assertTrue(details.contains("Picker(\"${SharedWords.ALCOHOL}\""))
-        val units = QuestionWords.read(fixture("shared-constants.json")).questionWords.units
+        val units = labels.phoneWord("common.units")
         assertTrue(details.contains("LabeledContent(\"$units\")"))
         for ((system, name) in SYSTEMS) assertTrue(name, details.contains("Text(\"$name\").tag(\"$system\")"))
         assertTrue(source("health-layout.ts").contains("in ${SharedWords.ABOUT_YOU}, and your cards"))
@@ -106,7 +108,7 @@ class SharedRulesTest {
     fun theWordsOfATestsPageAreTheIPhones() {
         fun phone(vararg names: String) = names.joinToString("\n") { iPhone("MyData/$it.swift") }
         val page = phone("MetricDetailView", "HistoryRow", "ValueRow", "SheetSave")
-        val words = ValueWords.run { listOf(ADD, ADD_SPOKEN, ADD_DATA, NO_DATA, ADD_FIRST, UNIT, METRIC, US, HOW_TO_CORRECT, HOW_TO_REMOVE, MISTAKE, NOT_USED, IN_USE, CORRECTED, NOT_SAVED) }
+        val words = ValueWords.run { listOf(labels.phoneWord("common.add"), ADD_SPOKEN, ADD_DATA, NO_DATA, ADD_FIRST, labels.phoneWord("entry.unit"), METRIC, US, HOW_TO_CORRECT, HOW_TO_REMOVE, MISTAKE, NOT_USED, IN_USE, CORRECTED, NOT_SAVED) }
         for (word in words) assertTrue(word, page.contains("\"$word\""))
         assertTrue(iPhone("App/MessageAlert.swift").contains("Button(\"${ValueWords.OK}\""))
     }

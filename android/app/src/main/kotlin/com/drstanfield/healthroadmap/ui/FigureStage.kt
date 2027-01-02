@@ -149,7 +149,7 @@ fun FigureStage(loop: FigureLoop, modifier: Modifier = Modifier) {
 @Composable
 private fun Modifier.pressed(loop: FigureLoop, still: Boolean): Modifier {
     val now = loop.now
-    val paused = LocalFigures.current.words.paused
+    val paused = phoneWord("guides.paused")
     val moving = now is FigurePlayback.Playing || now is FigurePlayback.Resting
     val press = if (still || now is FigurePlayback.Ready || now is FigurePlayback.Away) this else
         clickable(interactionSource = null, indication = null, onClickLabel = loop.figure.pauseLabel.takeIf { moving }, role = Role.Button) { loop.send(PlaybackEvent.Pressed) }

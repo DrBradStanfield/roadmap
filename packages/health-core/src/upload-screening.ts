@@ -11,7 +11,7 @@ import { localDay } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule } from './reminder-schedule';
-import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, SCREENING_RULES, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, ruleOf, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
 import { followupCardDue, getScreeningNextDueDate } from './followup-due';
@@ -21,7 +21,7 @@ import { SCREENING_KEYS } from './upsert-schemas';
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
 
 /** `letters`: a phone app that draws a letter's box. The web always draws it. */
-export interface ScreeningPerson { age?: number; sex?: 'male' | 'female'; letters?: boolean }
+export interface ScreeningPerson { age?: number | undefined; sex?: 'male' | 'female' | undefined; letters?: boolean }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
 export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string; disabled?: boolean }
@@ -225,6 +225,14 @@ export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox
   if (!ticked || date === null || result === null) return null;
   const { options } = SCREENING_RULES.find((r) => r.dateKey === key)!.result!;
   return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(hint ? { hint } : {}) };
+}
+
+export function answersBlockFit(rows: StoolTest[], fix: DocumentFix, record: RoadmapFile, now: string): boolean {
+  const read = readStoolTest(rows);
+  // A phone can draw the review from before an untick after it, so read the tick here too.
+  if (read.kind !== 'clear' || fix.screening === false) return false;
+  const day = validDay(fix.date === undefined ? read.day : fix.date, { now });
+  return !!day && !takesLetter(record, ruleOf('colorectal'), FIT, day, now);
 }
 
 export function fitReview(rows: StoolTest[], fix: DocumentFix, person: ScreeningPerson, record: RoadmapFile, now: string) {

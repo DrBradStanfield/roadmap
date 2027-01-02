@@ -41,12 +41,12 @@ case "$*" in
   *"conclusion,headSha,jobs"*) [ -n "\${JOBS_FAIL:-}" ] && exit 1; [ -n "\${JOBS:-}" ] && { json "$JOBS"; exit; }; printf 'conclusion=%b\\n' "$CONCLUSION"; echo "head=abc123"; echo "job deploy=$CONCLUSION" ;;
   *statusCheckRollup*) pend='[{"__typename":"CheckRun","name":"t","workflowName":"CI","status":"IN_PROGRESS","conclusion":""}]'
     [ -n "\${ROLLUP:-}" ] && pend=$ROLLUP
-    # MERGE_SEQ: one mergeability per poll, '|'-separated; the last repeats.
+    # MERGE_SEQ: one mergeability per poll, '|'-separated; the last repeats. An entry may name its own rollup.
     if [ -n "\${MERGE_SEQ:-}" ]; then rest=$MERGE_SEQ; i=$((n+1))
       while [ $i -gt 1 ]; do case $rest in *'|'*) rest=\${rest#*|} ;; esac; i=$((i-1)); done; MERGE=\${rest%%|*}; fi
     if poll_n && [ -z "\${MERGE:-}" ]; then pend='[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]'; fi
     head=abc123; [ -z "\${VIEW_FAIL:-}" ] || head=
-    json "{\\"headRefOid\\":\\"$head\\",\\"state\\":\\"OPEN\\",\\"mergeable\\":\\"MERGEABLE\\",\\"mergeStateStatus\\":\\"CLEAN\\",\${MERGE:+$MERGE,}\\"statusCheckRollup\\":$pend}" ;;
+    json "{\\"headRefOid\\":\\"$head\\",\\"state\\":\\"OPEN\\",\\"mergeable\\":\\"MERGEABLE\\",\\"mergeStateStatus\\":\\"CLEAN\\",\\"statusCheckRollup\\":$pend\${MERGE:+,$MERGE}}" ;;
   # After the rollup case: its filter names the runs path too.
   *actions/runs/*) if poll_n; then json "{\\"status\\":\\"completed\\",\\"head_sha\\":\\"def456\\",\\"conclusion\\":\\"\${RUN_CONCLUSION:-success}\\"}"; else json "{\\"status\\":\\"\${RUN_STATUS:-in_progress}\\"}"; fi ;;
   *"pass="*) [ -n "\${CHECKS_FAIL:-}" ] && exit 1
@@ -408,6 +408,18 @@ describe('wait-run.sh (US-64 AC26)', () => {
     expect(reset.sleeps).toEqual([20, 20, 20]);
     const polls = reset.calls.filter((c) => c.includes('statusCheckRollup'));
     expect(polls.length).toBe(4); // one gh call per poll
+  });
+  it('US-64 AC26: a finished read resets the conflict count: a check pending again, then one conflict read, keeps waiting', () => {
+    const DONE = `${M},"statusCheckRollup":[{"name":"test","status":"COMPLETED","conclusion":"SUCCESS"}]`;
+    const r = run(['pr', '42'], { MERGE_SEQ: `${C}|${DONE}|${C}|${DONE}`,
+      CHECKS: JSON.stringify([{ name: 'test', bucket: 'pending' }]), CHECKS_UNTIL: '1' });
+    expect(status(r.stdout).wait_run).toBe('success');
+    expect(r.sleeps).toEqual([20, 20, 20]);
+  });
+  it('US-64 AC26: a gh error between two conflict reads keeps the count', () => {
+    const r = run(['pr', '42'], { MERGE: C, FAIL_AT: '2' });
+    expect(status(r.stdout).wait_run).toBe('conflict');
+    expect(r.sleeps).toEqual([20, 20]);
   });
   it('US-64 AC26: finished checks on a PR that now conflicts still print counts, head and mergeability', () => {
     const done = JSON.stringify([{ __typename: 'CheckRun', name: 't', workflowName: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS' }]);

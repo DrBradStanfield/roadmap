@@ -296,6 +296,31 @@ it.each(['typing', 'dialog'])('US-82 AC12 waits for %s and asks once', async why
   expect(requests).toHaveBeenCalledTimes(2);
 });
 
+it.each(['Not now', 'Escape', 'Agree'])('US-14 AC15 the question opened by the Settings switch gives it the focus back on %s', async how => {
+  const cloud = source();
+  cloud.write(false);
+  const controller = new InboxController(cloud, () => 'si');
+  render(<><button>Earlier</button><Inbox place="settings" controller={controller}/></>);
+  screen.getByText('Earlier').focus();
+  fireEvent.click(screen.getByRole('switch')); // Safari's click moves no focus to it
+  const agree = await screen.findByText('Agree');
+  if (how === 'Escape') fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+  else fireEvent.click(how === 'Agree' ? agree : screen.getByText(how));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.activeElement).toBe(screen.getByRole('switch'));
+});
+
+it('US-14 AC15 a question that opened by itself returns to the place the person was at', async () => {
+  count = 1;
+  render(<><button>Reading here</button><Inbox place="plan" controller={new InboxController(source(), () => 'si')}/></>);
+  screen.getByText('Reading here').focus();
+  const no = await screen.findByText('Not now');
+  no.focus();
+  fireEvent.click(no);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.activeElement).toBe(screen.getByText('Reading here'));
+});
+
 it('US-82 AC12 ignores a closed dialog a shop theme keeps in the page', async () => {
   count = 1;
   const shown = Element.prototype.checkVisibility;

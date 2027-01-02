@@ -60,7 +60,8 @@ import com.drstanfield.healthroadmap.engineupdates.Update
 import com.drstanfield.healthroadmap.onboarding.Tour
 import com.drstanfield.healthroadmap.ui.ListWatch
 import com.drstanfield.healthroadmap.ui.LocalListWatch
-import com.drstanfield.healthroadmap.ui.LocalUpdates
+import com.drstanfield.healthroadmap.ui.LocalPhoneWords
+import com.drstanfield.healthroadmap.ui.LocalRefresh
 import com.drstanfield.healthroadmap.ui.Waiting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -166,7 +167,7 @@ open class MainActivity : ComponentActivity() {
     @Composable
     private fun ObserveHealth() {
         val state by model.state.collectAsState()
-        if (state is HealthState.Shown && (state.pages.isEmpty() || state.pages.last() is Page.Fitness) && firstRun.state == FirstRun.Done) {
+        if (state is HealthState.Shown && (state.pages.isEmpty() || state.pages.last() is Page.Fitness || state.pages.last() == Page.AboutYou) && firstRun.state == FirstRun.Done) {
             DisposableEffect(live) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) live.resume()
@@ -326,8 +327,9 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
         CompositionLocalProvider(
             LocalInbox provides model.inboxEntry,
             LocalPrompts provides model.store.takeIf { quiet && model.store.inbox?.review == null && model.store.inbox?.view?.ask != true },
-            LocalTour provides controls, LocalUpdates provides loop,
-            LocalOriginals provides model.store, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
+            LocalTour provides controls,
+            LocalRefresh provides model.takeIf { loop != null || it.store.live != null || it.store.syncPage != null },
+            LocalOriginals provides model, LocalUploads provides model.uploads, LocalSaveableStateRegistry provides registry,
         ) {
             RoadmapApp(
                 state, model.tints, ValueControls(values.state, model.words, values::pick, values::send), EraseControls(erase, model.words, model.store.eraser::send),
@@ -338,7 +340,7 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
                 aboutYou = { health ->
                     AboutYouPage(health, aboutYou, model.words, model.export, { model.open(Page.Delete) }) {
                         model.store.reminders?.let { ReminderRow(it, model.words.reminderWords, toggle) }
-                        LocalLive.current?.Manage()
+                        LocalLive.current?.Settings()
                     }
                 },
                 dismiss = if (aboutYou.state is AboutYou.Saving) null else aboutYou::askAboutAlcohol,
@@ -346,11 +348,14 @@ internal fun Screens(model: RecordModel, values: ValuesModel, firstRun: FirstRun
             ) { model.send(HealthEvent.Back) }
             model.uploads?.let { UploadSheet(it) }
         }
-        AlcoholOver(aboutYou.state, model.words, aboutYou::send)
+        AlcoholOver(aboutYou.state, aboutYou::send)
     }
     SyncHost(model, firstRun.state) {
         val tabs = BuildConfig.CHAT_ENABLED && state is HealthState.Shown && firstRun.state == FirstRun.Done && erase == Erase.Idle
-        if (tabs) ChatTabs(model.chat, model.consent, kept, health) else health(kept)
+        val words = (state as? HealthState.Shown)?.health?.words ?: model.store.words
+        CompositionLocalProvider(LocalPhoneWords provides words) {
+            if (tabs) ChatTabs(model.chat, model.consent, kept, health) else health(kept)
+        }
         model.inboxEntry?.let {
             val home = !tabs || model.chat.state.collectAsState().value.place == ChatPlace.Health
             val settings = state.pages.lastOrNull() == Page.AboutYou

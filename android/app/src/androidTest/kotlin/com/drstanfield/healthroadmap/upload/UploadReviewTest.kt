@@ -11,9 +11,12 @@ import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.ui.InboxSheets
 import com.drstanfield.healthroadmap.ui.InboxNotice
 import com.drstanfield.healthroadmap.ui.InboxSection
+import com.drstanfield.healthroadmap.ui.Dates
 import com.drstanfield.healthroadmap.ui.LocalSync
 import com.drstanfield.healthroadmap.ui.SyncControls
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import com.drstanfield.healthroadmap.engine.appText
 import kotlinx.serialization.json.*
 import androidx.compose.ui.platform.LocalDensity
@@ -195,6 +198,23 @@ class UploadReviewTest {
         }
     }
 
+    @Test fun sourceDetailsUS83AC67() {
+        val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
+        fun word(key: String) = words.getValue(key).jsonPrimitive.content
+        stage.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                Column(Modifier.verticalScroll(rememberScrollState())) { UploadSources(::word, {}, {}, {}, {}) }
+            }
+        }
+        val picture = stage.onNodeWithTag("explanation", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(emptyList<Any>(), picture.children)
+        assertEquals(false, SemanticsProperties.Text in picture.config)
+        assertEquals(false, SemanticsProperties.ContentDescription in picture.config)
+        assertEquals(false, SemanticsActions.OnClick in picture.config)
+        for (key in listOf("aboutUpload", "filesDetail", "photosDetail", "scanDetail"))
+            stage.onNodeWithText(word(key)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun menuWithdrawsAtSources() {
         val words = Json.parseToJsonElement(appText("shared-chat.json")).jsonObject.getValue("uploadConsent").jsonObject
         fun word(key: String) = words.getValue(key).jsonPrimitive.content
@@ -214,7 +234,7 @@ class UploadReviewTest {
                 CompositionLocalProvider(LocalSync provides sync, LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     UploadReview(page, controls, "close", { id, change -> taps.add(id + change) },
                         { taps.add("stop") }, { taps.add("retry") }, { taps.add("save"); taps.addAll(it.values) }, { taps.add("finish") },
-                        mapOf("letter" to "**Body**"), unsupported)
+                        mapOf("letter" to UploadLetterFields("# Body", listOf(ShelfBlock.Heading(1, "Body")))), unsupported)
                 }
             }
         }
@@ -337,11 +357,18 @@ class UploadReviewTest {
         find("explanation")
     }
 
+    @Test fun chosenDayUsesThePhoneFormatUS83AC20() {
+        val day = checkNotNull(document.day)
+        val undated = UploadViewSection.Undated("file", "missing", "day", "undated", chosen = day)
+        show(review.copy(sections = listOf(undated)))
+        find("day ${Dates(java.util.Locale.getDefault()).day(day)}")
+    }
+
     @Test fun letterDayAndResultUseItsOwnId() {
         val letter = fit.copy(fileId = "letter", day = document.day, dayLabel = "day")
         val other = document.copy(fileId = "other", title = "other")
         show(review.copy(documents = group.copy(rows = listOf(other, document)), letters = listOf(letter)))
-        find("day ${document.day}").performClick()
+        find("day ${Dates(java.util.Locale.getDefault()).day(document.day!!)}").performClick()
         stage.onNodeWithText("finish").performClick()
         find("first").performClick()
         stage.onNodeWithText("second").performClick()

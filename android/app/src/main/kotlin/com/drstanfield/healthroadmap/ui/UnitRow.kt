@@ -21,13 +21,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.drstanfield.healthroadmap.R
-import com.drstanfield.healthroadmap.health.ValueWords
 import com.drstanfield.healthroadmap.values.UnitMenu
 
 /** A test's unit. A test with more than one opens a menu of them. */
 @Composable
 fun UnitRow(unit: String, menu: UnitMenu?, ready: Boolean, choose: (String) -> Unit) =
-    if (menu == null) Beside(ValueWords.UNIT, unit) else MenuRow(ValueWords.UNIT, unit, menu.names, menu.chosen, ready, choose)
+    if (menu == null) Beside(phoneWord("entry.unit"), unit) else MenuRow(phoneWord("entry.unit"), unit, menu.names, menu.chosen, ready, choose)
 
 /** A name and its answer, which open a menu of `choices`. One already chosen can be chosen again, after a save that was not confirmed. */
 @Composable

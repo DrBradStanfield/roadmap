@@ -1,5 +1,6 @@
 // US-07 AC1m: a chosen test with no last date gets a card that asks for the date.
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { phoneReminders } from '../../../ios/engine/reminders';
 import { screenCallers } from './record-screen.test-helpers';
 import { buildChatContextJson, chatContextOf } from '../src/chat-context';
 import { fileScreeningRows, screeningFieldName } from '../src/file-inputs';
@@ -65,6 +66,48 @@ it.each(ROWS)('US-07 AC1m %s, %s %s: a date or "Not yet started" ends it, and it
   }
   for (const schedule of [computeReminderSchedule, recordReminderSchedule]) {
     expect(schedule(person({ [key]: method }), NOW)).toEqual(schedule(person({ [key]: 'not_yet_started' }), NOW));
+  }
+});
+
+it.each(ROWS)('US-17 AC15 #1903: %s %s %s without a last date follows the full plan', (id, key, method, name) => {
+  const result = ruleOf(id).result!.options.find((o) => o.followup)!.value;
+  const dates = (file: RoadmapFile) => [computeReminderSchedule(file, NOW), phoneReminders(file, NOW).upcoming].map((items) =>
+    items.filter((item) => item.category === `screening_${id}`).map((item) => item.dueAt));
+  for (const status of ['not_organized', 'scheduled', 'completed']) {
+    const file = person({ [key]: method, [`${id}Result`]: result, [`${id}FollowupStatus`]: status, [`${id}FollowupDate`]: '2025-03' });
+    if (id === 'dexa' && status === 'completed') {
+      expect(full(id, file)).toEqual([expect.stringContaining('was due Mar 2026')]);
+      expect(dates(file)).toEqual([['2026-03-01'], ['2026-03-01']]);
+    } else {
+      if (id !== 'dexa') expect(full(id, file)).toEqual(id === 'colorectal' && status === 'completed' ? [] : [dateOnly(id, name)]);
+      expect(dates(file)).toEqual([[], []]);
+    }
+  }
+});
+
+it('US-17 AC15 #1903, US-77 AC18: before the phone\'s own ages a reviewed bone density reaches email alone', () => {
+  const file = person({ dexaScreening: 'dexa_scan', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: '2025-03' }, 60);
+  const due = (items: Array<{ category: string; dueAt: string }>) => items.filter((item) => item.category === 'screening_dexa').map((item) => item.dueAt);
+  expect([due(computeReminderSchedule(file, NOW)), due(phoneReminders(file, NOW).upcoming)]).toEqual([['2026-03-01'], []]);
+});
+
+it('US-17 AC15 #1903: a future scan month is missing and the dated review still sets the due month', () => {
+  const file = person({ dexaScreening: 'dexa_scan', dexaLastDate: '2026-11', dexaResult: 'osteoporosis',
+    dexaFollowupStatus: 'completed', dexaFollowupDate: '2026-03' });
+  expect(full('dexa', file)).toEqual([expect.stringContaining('next screening due Mar 2027')]);
+  for (const items of [computeReminderSchedule(file, NOW), phoneReminders(file, NOW).upcoming]) {
+    expect(items.find((item) => item.category === 'screening_dexa')?.dueAt).toBe('2027-03-01');
+  }
+});
+
+it('US-17 AC15 #1903: no PSA or endometrial reminder without a test date', () => {
+  for (const schedule of [computeReminderSchedule, recordReminderSchedule]) {
+    const male = person({ prostateDiscussion: 'will_screen' }, 60, 'male');
+    expect(full('prostate', male)).toEqual([]);
+    expect(schedule(male, NOW).map((item) => item.category)).not.toContain('screening_prostate');
+    const female = person({ endometrialAbnormalBleeding: 'yes_need_to_report' });
+    expect(full('endometrial', female).length).toBeGreaterThan(0);
+    expect(schedule(female, NOW).map((item) => item.category)).not.toContain('screening_endometrial');
   }
 });
 

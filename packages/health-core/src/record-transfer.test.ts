@@ -5,6 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { stampProfile } from './state-edits';
+import { medicationDigest } from './medication-digest';
+import { RECORDS } from './record-preservation.fixtures';
+import { newId } from './record-edit-rules';
 import { migrateFile } from './migrate';
 import { mergeFiles } from './merge';
 import { importDeviceSamples } from './device-import';
@@ -161,6 +164,7 @@ describe('liftDeviceCopy with a join rule (US-25 AC87)', () => {
   const text = (a: MemoryAdapter) => a.cloud.files.get(ROADMAP_FILE_NAME)?.json;
   const erase = (own: RoadmapFile) => buildErasedFile({ stored: null, own, device: null, ctx });
   function pair(phone: RoadmapFile | null, account: RoadmapFile | null, cloud = new MemoryAdapter(new MemoryCloud())) {
+    Object.defineProperty(cloud, 'id', { value: 'dropbox' });
     const device = new MemoryAdapter(new MemoryCloud());
     if (phone) put(device, phone);
     if (account) put(cloud, account);
@@ -213,6 +217,131 @@ describe('liftDeviceCopy with a join rule (US-25 AC87)', () => {
         expect(pending.value).toBe(false);
       }
     }
+  });
+
+  describe('US-83 AC6: first Dropbox connection after an erase', () => {
+    const shared = '3c82b8de-f886-463c-a50f-d7df4f19778a';
+    const listed = (rows: string[], epoch: number, ...gone: string[]) => ({
+      ...record(rows, epoch), erasedRows: { fromEpoch: 1, ids: gone },
+    });
+
+    async function refuse(a: RoadmapFile, b: RoadmapFile) {
+      for (const [phone, account] of [[a, b], [b, a]] as const) {
+        const { host: h, cloud, device, pending } = pair(phone, account);
+        const before = [text(device), text(cloud)];
+        await expect(liftDeviceCopy(h, 'never-erased')).rejects.toBeInstanceOf(DifferentRecordError);
+        expect([text(device), text(cloud)]).toEqual(before);
+        expect(cloud.cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
+        expect(pending.value).toBe(false);
+      }
+    }
+
+    it.each([[1, 0], [0, 1], [1, 1], [1, 2], [2, 1]])('shared live row at epochs %i and %i', async (a, b) => {
+      const side = (epoch: number, own: string, gone: string) => epoch
+        ? listed([shared, own], epoch, gone) : record([shared, own]);
+      const { host: h, cloud } = pair(side(a, 'p', 'old'), side(b, 'a', 'gone'));
+      expect(await liftDeviceCopy(h, 'never-erased')).toBe('lifted');
+      const joined = get(cloud);
+      expect(joined.meta.eraseEpoch).toBe(Math.max(a, b));
+      expect(joined.erasedRows?.ids).toEqual([...(b ? ['gone'] : []), ...(a ? ['old'] : [])]);
+      expect(ids(joined)).toEqual([shared, 'a', 'p']);
+      await refuse(a ? listed(['p'], a, 'old') : record(['p']), b ? listed(['a'], b, 'gone') : record(['a']));
+    });
+
+    it.each([true, false])('a shared listed root stays deleted (phone first: %s)', async (first) => {
+      const a = listed(['p'], 2, shared, 'old');
+      for (const b of [record([shared, shared + '#si', 'a']), listed(['a'], 1, shared, 'gone')]) {
+        const { host: h, cloud } = first ? pair(a, b) : pair(b, a);
+        expect(await liftDeviceCopy(h, 'never-erased')).toBe('lifted');
+        const joined = get(cloud);
+        expect(joined.meta.eraseEpoch).toBe(2);
+        expect(joined.erasedRows?.ids).toEqual(b.erasedRows ? [shared, 'gone', 'old'] : [shared, 'old']);
+        expect(ids(joined)).toEqual(['a', 'p']);
+      }
+    });
+
+    it.each([
+      ['measurements', 'manual, pressure pairs, device samples, Health Records and bulk edits'],
+      ['labValues', 'manual, Health Records and bulk edits'],
+      ['medications', 'medicine save'],
+      ['medicationHistory', 'medicine change'],
+      ['medicationDecisions', 'medicine review'],
+      ['supplements', 'supplement save'],
+      ['supplementHistory', 'supplement change'],
+      ['screeningHistory', 'screening save or adoption'],
+      ['documents', 'document save or import'],
+    ] as const)('%s (%s) with a fresh app UUID matches its erase list', async (key, _path) => {
+      const id = key === 'documents' ? crypto.randomUUID() : newId();
+      const row = RECORDS.male()[key][0]!;
+      const file = { ...record([]), [key]: [{ ...row, id }] };
+      const { host: h, cloud } = pair(listed([], 1, id), file);
+      expect(await liftDeviceCopy(h, 'never-erased')).toBe('lifted');
+      const joined = get(cloud);
+      expect(joined[key]).toEqual([]);
+      expect(joined.erasedRows?.ids).toEqual([id]);
+    });
+
+    it.each([
+      ['seed', 'seed-' + shared],
+      ['default', 'default'],
+      ['imported id', 'import-' + shared],
+      ['Health Records medication digest', medicationDigest(['medicationRecords', 1, shared])],
+      ['move', shared + '#mv-0123abcd'],
+      ['unit conversion', shared + '#si'],
+      ['core fold', shared + '#core'],
+      ['quarantined duplicate', shared + '#dup-0123abcd'],
+      ['other suffix', shared + '-copy'],
+      ['wrong version', shared.replace('-463c', '-563c')],
+      ['wrong variant', shared.replace('-a50f', '-750f')],
+    ])('%s cannot establish a match', async (_, id) => {
+      await refuse(listed([id], 1, 'old'), record([id]));
+      await refuse(listed([], 1, id), listed([], 2, id));
+      await refuse(listed([], 1, id), record([shared]));
+      await refuse(listed([], 1, shared), record([id]));
+    });
+
+    it('a provider medication record cannot supply a personal id', async () => {
+      const file = record([]);
+      file.medicationRecords = [{ ...RECORDS.male().medicationRecords[0]!, id: shared }];
+      await refuse(listed([], 1, shared), file);
+    });
+
+    it('ignores a common provider id on independently imported rows', async () => {
+      const imported = (epoch: number) => {
+        const file = record([newId()], epoch);
+        Object.assign(file.measurements[0]!, { source: 'apple_health', externalId: shared });
+        return file;
+      };
+      await refuse(imported(1), imported(0));
+    });
+
+    it.each([0, undefined])('legacy erase with count %s needs a positive epoch', async (epoch) => {
+      const list = listed([], 0, shared);
+      const dated = record([shared]);
+      dated.meta.erasedAt = NOW_ISO;
+      if (epoch === undefined) {
+        delete dated.meta.eraseEpoch;
+        delete list.meta.eraseEpoch;
+      }
+      await refuse(list, record([shared]));
+      await refuse(dated, record([shared]));
+    });
+
+    it('checks the replacement after a conflict on a matching copy', async () => {
+      const replacement = record(['other']);
+      class Raced extends MemoryAdapter {
+        async write(...args: Parameters<MemoryAdapter['write']>) {
+          if (args[2] === '1') await super.write(ROADMAP_FILE_NAME, replacement, '1');
+          return super.write(...args);
+        }
+      }
+      const { host: h, cloud, device, pending } = pair(listed([], 1, shared), record([shared]), new Raced());
+      const before = text(device);
+      await expect(liftDeviceCopy(h, 'never-erased')).rejects.toBeInstanceOf(DifferentRecordError);
+      expect(get(cloud)).toEqual(replacement);
+      expect(text(device)).toBe(before);
+      expect(pending.value).toBe(false);
+    });
   });
 
   it('refuses two different records with rows, and writes neither', () => expectRefused(record(['p']), record(['a'])));

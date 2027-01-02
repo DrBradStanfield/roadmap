@@ -48,7 +48,7 @@ fun SupplementPageShown(page: SupplementPage, controls: SupplementControls) {
 
 @Composable
 private fun Cancel(page: SupplementPage, controls: SupplementControls) =
-    TextButton({ controls.send(SupplementsEvent.Closed) }, enabled = !page.turn.busy) { Text(controls.words.entryWords.cancel, style = MaterialTheme.typography.bodyLarge) }
+    TextButton({ controls.send(SupplementsEvent.Closed) }, enabled = !page.turn.busy) { Text(phoneWord("common.cancel"), style = MaterialTheme.typography.bodyLarge) }
 
 @Composable
 private fun SheetShown(sheet: SupplementPage.Sheet, controls: SupplementControls, ask: (EntryEvent) -> Unit) {
@@ -57,16 +57,16 @@ private fun SheetShown(sheet: SupplementPage.Sheet, controls: SupplementControls
     val turn = sheet.turn
     val change = { next: SupplementDraft -> ask(SupplementEvent.DraftChanged(next)) }
     SheetBar(taken.entry.name, { Cancel(sheet, controls) }) {
-        TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(words.entryWords.save, style = MaterialTheme.typography.titleMedium) }
+        TextButton({ ask(EntryEvent.Continued(turn.revision)) }, enabled = turn.canSave) { Text(phoneWord("common.save"), style = MaterialTheme.typography.titleMedium) }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         SheetCard {
-            Text(words.supplementWords.dose, style = MaterialTheme.typography.bodyLarge)
-            NumberBox(draft.dose, words.supplementWords.dose, null, words.entryWords.placeholder, TypedNumber.DOSE, Modifier.fillMaxWidth()) { change(draft.copy(dose = it)) }
+            Text(phoneWord("supplement.dose"), style = MaterialTheme.typography.bodyLarge)
+            NumberBox(draft.dose, phoneWord("supplement.dose"), null, words.entryWords.placeholder, TypedNumber.DOSE, Modifier.fillMaxWidth()) { change(draft.copy(dose = it)) }
         }
         Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
             val units = taken.units(SharedWords.NOT_SET)
-            MenuRow(words.entryWords.unit, units[draft.unit], units, draft.unit, turn.open) { change(draft.copy(unit = it)) }
+            MenuRow(phoneWord("entry.unit"), units[draft.unit], units, draft.unit, turn.open) { change(draft.copy(unit = it)) }
         }
         Problem(turn.entry.problem(), Modifier.padding(horizontal = 16.dp), TextAlign.Start, otherwise = taken.day)
         if (taken.own != null) taken.words?.let { which ->
@@ -86,14 +86,13 @@ private fun SheetShown(sheet: SupplementPage.Sheet, controls: SupplementControls
 
 @Composable
 private fun SearchShown(search: SupplementPage.Search, controls: SupplementControls, ask: (EntryEvent) -> Unit) {
-    val words = controls.words.supplementWords
-    SearchPage(words.addTitle, words.search, search.text, search.turn, { Cancel(search, controls) }, { ask(SupplementEvent.TextChanged(it)) }) {
+    SearchPage(phoneWord("supplement.addTitle"), phoneWord("supplement.search"), search.text, search.turn, { Cancel(search, controls) }, { ask(SupplementEvent.TextChanged(it)) }) {
         items(search.found) { option ->
             val featured = search.opened.choices.any { it.key == option.key && it.featured }
             Beside(
-                if (option.key == null) words.addName.replace("{name}", option.name) else option.name, null,
+                if (option.key == null) phoneWord("supplement.addName").replace("{name}", option.name) else option.name, null,
                 Modifier.clickable(!search.turn.busy, role = Role.Button) { ask(SupplementEvent.Chosen(option)) },
-                under = words.featured.takeIf { featured }, opens = R.drawable.add.takeUnless { largeText() },
+                under = phoneWord("supplement.featured").takeIf { featured }, opens = R.drawable.add.takeUnless { largeText() },
             )
         }
     }

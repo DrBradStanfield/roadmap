@@ -17,11 +17,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.drstanfield.healthroadmap.engineupdates.Update
-import com.drstanfield.healthroadmap.engineupdates.UpdateLoop
+import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.RecordModel
+import com.drstanfield.healthroadmap.record.Pull
+import com.drstanfield.healthroadmap.record.PullParts
+import com.drstanfield.healthroadmap.record.StoreState
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,7 +92,7 @@ fun RoadmapApp(
                     BackHandler(state.pages.isNotEmpty(), back)
                     when (state.pages.lastOrNull()) {
                         Page.Delete -> DeletePage(erase, back)
-                        Page.AboutYou -> SettingsFrame(erase, back) {
+                        Page.AboutYou -> SettingsFrame(back) {
                             SettingsList(erase.words, null, true, { open(Page.Delete) }) {
                                 Text(state.record.heading, style = MaterialTheme.typography.titleMedium)
                                 Quiet(state.record.words)
@@ -166,23 +171,23 @@ private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, va
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue(page.read.available, values) }) {
         if (page.read == Load.Loading) Waiting() else MeasurePage(page, state.health, tints, values, open)
     }
-    is Page.AllData -> PageFrame(values.words.chartWords.allTitle, leave) {
+    is Page.AllData -> PageFrame(phoneWord("history.allTitle"), leave) {
         val read = page.read.available
         if (read != null) AllDataPage(page.row, read, values, values.ready && page.read is Load.Shown)
         else if (page.read is Load.Loading || page.read is Load.Reading) Waiting() else Unavailable()
     }
     is Page.Document -> PageFrame(page.document.typeLabel, leave) { DocumentPage(page.document, values.words.documentWords) }
     is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
-    is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(screenings.words.screeningWords.done, style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
+    is Page.Screening -> PageFrame(page.content.line.title, null, { TextButton(leave) { Text(phoneWord("common.done"), style = MaterialTheme.typography.titleMedium) } }) { page.content.line.page?.let { ScreeningPage(page, it, state.health, tints, screenings, open) } }
     is Page.Fitness -> LocalLive.current?.PageFor(page.metric, leave) ?: Unit
-    Page.AboutYou -> SettingsFrame(erase, leave) { aboutYou(state.health) }
+    Page.AboutYou -> SettingsFrame(leave) { aboutYou(state.health) }
     Page.Delete -> DeletePage(erase, leave)
     is Page.Guide -> PageFrame(page.link.title, leave) { if (page.read == Load.Failed) MissingGuide() else page.read.Shown { GuidePage(it) } }
 }
 
 @Composable
-private fun SettingsFrame(erase: EraseControls, done: () -> Unit, content: @Composable () -> Unit) {
-    PageFrame(pageWords().settings, null, { TextButton(done) { Text(erase.words.screeningWords.done) } }, content)
+private fun SettingsFrame(done: () -> Unit, content: @Composable () -> Unit) {
+    PageFrame(pageWords().settings, null, { TextButton(done) { Text(phoneWord("common.done")) } }, content)
 }
 
 @Composable
@@ -220,14 +225,25 @@ private fun Message(heading: String?, words: String? = null, under: @Composable 
 
 private const val MY_HEALTH = "myHealth"
 
-internal val LocalUpdates = staticCompositionLocalOf<UpdateLoop?> { null }
+internal val LocalRefresh = staticCompositionLocalOf<RecordModel?> { null }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RefreshList(list: @Composable () -> Unit) {
-    val loop = LocalUpdates.current
-    if (loop == null) list() else {
-        val mode = loop.state.collectAsState().value
-        PullToRefreshBox(isRefreshing = mode is Update.Pulling, onRefresh = loop::pull) { list() }
+    val model = LocalRefresh.current ?: return list()
+    val store = model.store
+    val seen = if (store.syncPage == null) null else (store.state.collectAsState().value as? StoreState.Open)?.record?.seen
+    val parts = PullParts(
+        seen?.takeIf { it.session != null }?.let { suspend { store.pullCloud(it) } },
+        LocalLive.current?.let { it::refresh },
+        store.updater?.let { it::pull },
+    )
+    val refreshing = store.pulls.state.collectAsState().value == Pull.Refreshing
+    val state = rememberPullToRefreshState()
+    Box(Modifier.pullToRefresh(refreshing, state, enabled = parts.available) {
+        store.pulls.start(model.viewModelScope, parts)
+    }) {
+        list()
+        PullToRefreshDefaults.Indicator(state, refreshing, Modifier.align(Alignment.TopCenter))
     }
 }

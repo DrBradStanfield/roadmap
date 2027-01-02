@@ -20,6 +20,8 @@ vi.mock('pdfjs-dist', () => ({
     promise: Promise.resolve({
       numPages: pages.length,
       getPage: (i: number) => ({
+        view: [0, 0, 1, 1],
+        getOperatorList: async () => ({ fnArray: [], argsArray: [] }),
         getTextContent: () => ({ items: [{ str: pages[i - 1].text }] }),
         getViewport: () => ({ width: 1, height: 1 }),
         render: () => ({ promise: Promise.resolve() }),

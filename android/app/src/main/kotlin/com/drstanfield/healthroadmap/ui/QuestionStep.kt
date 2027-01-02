@@ -50,9 +50,9 @@ fun QuestionStep(question: Question, words: QuestionWords, back: (() -> Unit)?, 
             val birth = question.draft.birth
             val latest = latestBirthMonth(birth.year ?: 0, Instant.now())
             SideBySide(
-                { MonthPicker(w.month, birth.month, latest, !question.busy, it) { month -> send(QuestionEvent.BirthPicked(birth.copy(month = month))) } },
+                { MonthPicker(phoneWord("questions.month"), birth.month, latest, !question.busy, it) { month -> send(QuestionEvent.BirthPicked(birth.copy(month = month))) } },
                 {
-                    YearPicker(w.year, birth.year, words.birthYearMin, !question.busy, it) { year ->
+                    YearPicker(phoneWord("questions.year"), birth.year, words.birthYearMin, !question.busy, it) { year ->
                         send(QuestionEvent.BirthPicked(birth.copy(year = year, month = birth.month?.coerceAtMost(latestBirthMonth(year, Instant.now()).toLong()))))
                     }
                 },
@@ -82,8 +82,8 @@ private fun StepPage(
     answer: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) { back?.let { PageBar(null, it) } }
-        Progress(question.step, words.questionWords.progress)
+        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) { back?.let { PageBar(null, it, backLabel = phoneWord("questions.back")) } }
+        Progress(question.step, phoneWord("questions.progress"))
         val explained = @Composable {
             Text(detail, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
