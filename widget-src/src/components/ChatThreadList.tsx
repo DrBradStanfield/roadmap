@@ -1,4 +1,4 @@
-import React, { Fragment, useId } from 'react';
+import React, { Fragment, useId, useState } from 'react';
 import type { ChatConversation } from '../lib/chat-api';
 import type { List } from '@roadmap/health-core/chat-turn';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
@@ -28,11 +28,13 @@ interface ChatThreadListProps {
 export function ChatThreadList({ conversations, list, undeleted, activeConversationId, className, onSelect, onNew, onDelete }: ChatThreadListProps) {
   // A thread's title is the person's text. Never copy it into an attribute.
   const id = useId();
+  const [asking, setAsking] = useState<string | null>(null);
   return (
     <div className={className}>
       <span id={`${id}delete`} hidden>Delete conversation</span>
+      <span id={`${id}confirm`} className="chat-delete-asks" aria-live="polite">{asking && 'Confirm Delete'}</span>
       <button className="chat-new-btn" onClick={onNew}>+ New Chat</button>
-      {list === 'failed' ? <div className="chat-thread-empty" role="status">{HISTORY_UNAVAILABLE}</div> : conversations.map((conv, i) => { const title = conv.title || 'Untitled', why = undeleted?.[conv.id]; return (
+      {list === 'failed' ? <div className="chat-thread-empty" role="status">{HISTORY_UNAVAILABLE}</div> : conversations.map((conv, i) => { const title = conv.title || 'Untitled', why = undeleted?.[conv.id], asks = asking === conv.id; return (
         <Fragment key={conv.id}>
         <div
           className={`chat-thread-item ${conv.id === activeConversationId ? 'active' : ''}`}
@@ -43,11 +45,20 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
         >
           <span id={`${id}${i}`} className="chat-thread-title">{title}</span>
           <button
-            className="chat-thread-delete"
-            onClick={(e) => onDelete(conv.id, e)}
+            className={`chat-thread-delete${asks ? ' chat-thread-delete--confirm' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              // Safari does not focus a clicked button, and only a focused one can be left.
+              e.currentTarget.focus({ preventScroll: true });
+              setAsking(asks ? null : conv.id);
+              if (asks) onDelete(conv.id, e);
+            }}
+            onMouseDown={(e) => { if (asks) e.preventDefault(); }}
+            onBlur={() => setAsking(null)}
+            onKeyDown={(e) => { if (asks && e.key === 'Escape') { e.stopPropagation(); setAsking(null); } }}
             title="Delete conversation"
-            aria-labelledby={`${id}delete ${id}${i}`}
-          >✕</button>
+            aria-labelledby={`${id}${asks ? 'confirm' : 'delete'} ${id}${i}`}
+          >{asks ? 'Confirm Delete' : '✕'}</button>
         </div>
         {why && <div className="chat-error" role="alert">{NOT_DELETED[why]}</div>}
         </Fragment>

@@ -47,6 +47,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a connected key (Pages) 
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -263,6 +268,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a conversation that fail
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -475,6 +485,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a subscription change ca
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -722,6 +737,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a thread with an answer 
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -950,6 +970,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > an error 1`] = `
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -1146,6 +1171,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > another tab is replying 
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -1348,6 +1378,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > empty 1`] = `
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -1539,6 +1574,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > history open 1`] = `
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -1749,6 +1789,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > loading a conversation 1
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -1937,6 +1982,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > muted (before the onboar
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -2125,6 +2175,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > offline 1`] = `
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -2318,6 +2373,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > streaming the answer 1`]
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -2531,6 +2591,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the key gate (Pages) 1`]
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -2733,6 +2798,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the rate limit 1`] = `
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -2929,6 +2999,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > thinking (this tab asked
           >
             Delete conversation
           </span>
+          <span
+            aria-live="polite"
+            class="chat-delete-asks"
+            id=":id0:confirm"
+          />
           <button
             class="chat-new-btn"
           >
@@ -3961,6 +4036,11 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > history open 1`] = `
         >
           Delete conversation
         </span>
+        <span
+          aria-live="polite"
+          class="chat-delete-asks"
+          id=":id0:confirm"
+        />
         <button
           class="chat-new-btn"
         >

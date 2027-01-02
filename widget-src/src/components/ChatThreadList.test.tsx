@@ -79,3 +79,52 @@ describe('US-15 AC46 — the Delete control in the chat History list', () => {
     expect(cascaded(del, 'opacity', { width: 1280, hover: false })).toBe('1'); // no hover: always shown
   });
 });
+
+describe('US-15 AC46e: Delete asks once, as a document\'s does', () => {
+  function asked() {
+    const all = list();
+    const del = all.view.getByRole('button', { name: 'Delete conversation Old thread' });
+    const said = all.view.container.querySelector('[aria-live="polite"]')!;
+    fireEvent.click(del);
+    return { ...all, del, said };
+  }
+
+  it('the first press turns the same button into "Confirm Delete", says so, and keeps the focus on it', () => {
+    const { view, del, said, onDelete, onSelect } = asked();
+    expect(view.getByRole('button', { name: 'Confirm Delete Old thread' })).toBe(del);
+    expect([del.textContent, said.textContent]).toEqual(['Confirm Delete', 'Confirm Delete']);
+    expect(document.activeElement).toBe(del);
+    expect([onDelete.mock.calls, onSelect.mock.calls]).toEqual([[], []]);
+  });
+
+  it('the second press deletes that chat once and the question is gone', () => {
+    const { del, said, onDelete } = asked();
+    fireEvent.click(del);
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith('c1', expect.anything());
+    expect([del.textContent, said.textContent]).toEqual(['✕', '']);
+  });
+
+  it.each<[string, (del: HTMLElement) => void]>([
+    ['Escape', (del) => { fireEvent.keyDown(del, { key: 'Escape' }); }],
+    ['moving the focus away', (del) => { fireEvent.blur(del); }],
+  ])('%s takes the question back, and the next press asks again', (_name, leave) => {
+    const { del, said, onDelete } = asked();
+    leave(del);
+    expect([del.textContent, said.textContent]).toEqual(['✕', '']);
+    fireEvent.click(del);
+    expect(del.textContent).toBe('Confirm Delete');
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('a mouse press on "Confirm Delete" does not move the focus, so Safari keeps the question', () => {
+    const { del } = asked();
+    expect(fireEvent.mouseDown(del)).toBe(false);
+  });
+
+  it('styles.css: the question is shown without hover, and its row keeps its height', () => {
+    const { del } = asked();
+    const mouse = { width: 1280, hover: true };
+    expect(cascaded(del, 'opacity', mouse)).toBe('1');
+    expect([cascaded(del, 'height', mouse), cascaded(del, 'width', mouse)]).toEqual(['20px', 'auto']);
+  });
+});

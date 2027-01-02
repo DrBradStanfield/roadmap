@@ -21,12 +21,14 @@ const WORDS = 'This chat may not have been deleted. Please try again.';
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const alerts = () => screen.queryAllByRole('alert').map((el) => [el.previousElementSibling!.querySelector('.chat-thread-title')!.textContent, el.textContent]);
 const click = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await wait(0); };
-const press = (title: string) => click(`Delete conversation ${title}`);
+const ask = (title: string) => click(`Delete conversation ${title}`);
+const press = async (title: string) => { await ask(title); await click(`Confirm Delete ${title}`); };
 
 const settle: Array<{ answer: (outcome: DeleteOutcome) => void; fail: (e: Error) => void }> = [];
 const answer = (outcome: DeleteOutcome) => act(async () => { settle.at(-1)!.answer(outcome); });
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.mocked(deleteConversation).mockClear();
   vi.mocked(deleteConversation).mockImplementation(() => new Promise((yes, fail) => { settle.push({ answer: yes, fail }); }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -36,6 +38,18 @@ describe.each([
   ['the chat bubble', () => <ChatSection isLoggedIn />, 'History'],
 ])('US-15 AC46b: %s', (_name, chat, open) => {
   const openHistory = async () => { const view = render(chat()); await wait(0); await click(open); return view; };
+
+  it('US-15 AC46e: the first press deletes nothing, the second deletes that chat', async () => {
+    await openHistory();
+    await ask('Thread A');
+    await ask('Thread B');
+    expect(deleteConversation).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Confirm Delete Thread A' })).toBeNull();
+    await click('Confirm Delete Thread B');
+    expect(vi.mocked(deleteConversation).mock.calls).toEqual([['B']]);
+    await answer('deleted');
+    expect([screen.queryByText('Thread A') !== null, screen.queryByText('Thread B')]).toEqual([true, null]);
+  });
 
   it('each chat whose delete fails gets one alert under its own row, a redraw keeps it, and a new try clears it', async () => {
     const view = await openHistory();
@@ -98,4 +112,17 @@ it('US-15 AC46b: a failure that lands while History is closed shows when it is o
   expect(alerts()).toEqual([]);
   await click('History');
   expect(alerts()).toEqual([['Thread A', WORDS]]);
+});
+
+it('US-15 AC46e: Escape takes the question back and leaves the chat bubble open', async () => {
+  const onClose = vi.fn();
+  render(<ChatSection isLoggedIn onClose={onClose} />);
+  await click('History');
+  await ask('Thread A');
+  const confirm = screen.getByRole('button', { name: 'Confirm Delete Thread A' });
+  fireEvent.keyDown(confirm, { key: 'Escape' });
+  expect(screen.getByRole('button', { name: 'Delete conversation Thread A' })).toBe(confirm);
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(confirm, { key: 'Escape' }); // with nothing asked, Escape closes the chat as before
+  expect(onClose).toHaveBeenCalledOnce();
 });

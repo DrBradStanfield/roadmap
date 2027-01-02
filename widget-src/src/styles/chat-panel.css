@@ -190,6 +190,24 @@
   color: var(--color-error);
 }
 
+/* The same height as the ✕, so the list does not move. */
+.chat-thread-delete.chat-thread-delete--confirm {
+  width: auto;
+  padding: 0 8px;
+  background: #dc3545;
+  color: #fff;
+  opacity: 1;
+}
+
+/* Read aloud, never seen. */
+.chat-delete-asks {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .chat-thread-empty {
   padding: 16px 8px;
   font-size: 13px;
