@@ -4,6 +4,7 @@ import type { IpKey } from './ip-key.server';
 import { captureAllowListedWarning } from './sentry-allow-listed.server';
 
 const MB = 1024 * 1024;
+export const LAB_UPLOAD_LIMIT = 8;
 export const LAB_BODY_CAP = 25 * MB;
 // With the wait, a body's time stays inside the 300 s Node gives a whole request.
 export const LAB_BODY_TIME = { idleMs: 30_000, totalMs: 240_000 };
@@ -15,6 +16,7 @@ interface Waiting { address: IpKey; bytes: number; start: (release: Release | nu
 export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, waitMs = 25_000, waitingMax = 200, waitingPerAddress = 50 } = {}) {
   let held = 0;
   const byAddress = new Map<IpKey, number>();
+  const active = new Set<Release>();
   const line: Waiting[] = [];
   const heldBy = (address: IpKey) => byAddress.get(address) ?? 0;
 
@@ -27,7 +29,7 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
   // Each address waits in its own order. The address that holds the least is next.
   // While the next upload has no room on the machine, the others wait too.
   function startNext() {
-    for (;;) {
+    while (active.size < LAB_UPLOAD_LIMIT) {
       const heads = new Map<IpKey, Waiting>();
       for (const w of line) if (!heads.has(w.address)) heads.set(w.address, w);
       let next: Waiting | undefined;
@@ -40,12 +42,16 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
       line.splice(line.indexOf(next), 1);
       add(address, bytes);
       let counted = bytes;
-      start((keep = 0) => {
-        if (keep >= counted) return;
-        add(address, keep - counted);
-        counted = keep;
+      const release: Release = (keep) => {
+        if (keep === undefined) {
+          if (!active.delete(release)) return;
+        } else if (keep >= counted) return;
+        add(address, (keep ?? 0) - counted);
+        counted = keep ?? 0;
         startNext();
-      });
+      };
+      active.add(release);
+      start(release);
     }
   }
 

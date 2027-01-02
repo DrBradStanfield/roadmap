@@ -17,7 +17,7 @@ import { appLimits } from './app-gate.server';
 import { appLabRead } from './app-lab-read.server';
 import { appLabImport } from './app-routes.server';
 import type { IpKey } from './ip-key.server';
-import { createReadPlaces, LAB_BODY_CAP, labReadPlaces } from './lab-read-places.server';
+import { createReadPlaces, LAB_BODY_CAP, LAB_UPLOAD_LIMIT, labReadPlaces } from './lab-read-places.server';
 import { machineFiles } from './rate-limiter';
 
 const MB = 1024 * 1024;
@@ -70,7 +70,7 @@ let cancelled = 0;
 let open: Array<(answer: unknown) => void>;
 const answerAll = () => { open.splice(0).forEach((answer) => answer(LETTER)); };
 /** Takes every place. Returns one release for each 25 MB. */
-const fill = () => Promise.all(Array.from({ length: 10 }, (_, i) => labReadPlaces.take(at(`fill-${i >> 2}`), 25 * MB, never)));
+const fill = () => Promise.all(Array.from({ length: LAB_UPLOAD_LIMIT }, (_, i) => labReadPlaces.take(at(`fill-${i >> 2}`), 25 * MB, never)));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -151,7 +151,7 @@ describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
     expect(left()).toEqual(before);
     expect(labReadPlaces.waiting()).toBe(200);
     releases.forEach((release) => release!());
-    (await Promise.all(line)).forEach((release) => release!());
+    await Promise.all(line.map(async place => (await place)!()));
   });
 
   it.each([
@@ -239,35 +239,38 @@ describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
 });
 
 describe('US-12 AC17d: one count, shared fairly', () => {
-  it('the website and the iPhone share the 250 MB', async () => {
+  async function finishReads(count: number) {
+    while (count > 0) {
+      const batch = Math.min(count, LAB_UPLOAD_LIMIT);
+      await vi.waitFor(() => expect(open).toHaveLength(batch));
+      count -= batch;
+      answerAll();
+    }
+  }
+
+  it('the website and both phone routes share the same places', async () => {
     const { body, finish } = arriving();
-    const web = [1, 2].flatMap((a) => Array.from({ length: 5 }, () => send('the website', { address: `10.21.0.${a}`, bytes: 25 * MB, body: body() })));
-    await vi.waitFor(() => expect(labReadPlaces.held()).toBe(250 * MB));
+    const web = Array.from({ length: LAB_UPLOAD_LIMIT }, (_, i) =>
+      send('the website', { address: `10.21.0.${1 + i % 2}`, bytes: LAB_BODY_CAP, body: body() }));
+    await vi.waitFor(() => expect(labReadPlaces.held()).toBe(LAB_UPLOAD_LIMIT * LAB_BODY_CAP));
     const phones = [send('/lab-read', { address: '10.21.0.3' }), send('/lab-import', { address: '10.21.0.3' })];
     await vi.advanceTimersByTimeAsync(1_000);
     expect([open.length, labReadPlaces.waiting()]).toEqual([0, 2]);
     finish();
-    await vi.waitFor(() => expect(open).toHaveLength(12));
-    answerAll();
-    expect(await Promise.all([...web, ...phones].map(async (read) => ends(await read)))).toEqual(Array(12).fill(200));
+    const reads = [...web, ...phones];
+    await finishReads(reads.length);
+    expect(await Promise.all(reads.map(async read => ends(await read)))).toEqual(Array(reads.length).fill(200));
   });
 
-  it('ten phones at one address, five files of 3 MB each: all are read with no wait', async () => {
+  it.each([3 * MB, null])('ten phones at one address share the places with stated length %s', async bytes => {
     const { body, finish } = arriving();
-    const reads = Array.from({ length: 50 }, (_, i) => send('/lab-read', { address: '10.22.0.1', bytes: 3 * MB, phone: `phone-${i % 10}`, body: body() }));
-    await vi.waitFor(() => expect([labReadPlaces.held(), labReadPlaces.waiting()]).toEqual([150 * MB, 0]));
+    const reads = Array.from({ length: 50 }, (_, i) => send('/lab-read', { address: '10.22.0.1', bytes, phone: `phone-${i % 10}`, body: body() }));
+    const size = bytes ?? LAB_BODY_CAP;
+    const admitted = Math.min(LAB_UPLOAD_LIMIT, Math.floor(150 * MB / size));
+    await vi.waitFor(() => expect([labReadPlaces.held(), labReadPlaces.waiting()]).toEqual([admitted * size, reads.length - admitted]));
     finish();
-    await vi.waitFor(() => expect(open).toHaveLength(50));
-    answerAll();
-    expect(await Promise.all(reads.map(async (read) => ends(await read)))).toEqual(Array(50).fill(200));
-  });
-
-  it('ten phones at one address with no stated length: each file that has arrived makes room for the next', async () => {
-    const reads = Array.from({ length: 50 }, (_, i) => send('/lab-read', { address: '10.22.0.2', bytes: null, phone: `phone-${i % 10}` }));
-    await vi.waitFor(() => expect(open).toHaveLength(50));
-    expect(labReadPlaces.held()).toBe(50 * UPLOAD.length);
-    answerAll();
-    expect(await Promise.all(reads.map(async (read) => ends(await read)))).toEqual(Array(50).fill(200));
+    await finishReads(reads.length);
+    expect(await Promise.all(reads.map(async read => ends(await read)))).toEqual(Array(reads.length).fill(200));
   });
 
   it('a lowered count lets the next ones go at once and in order, and the rest comes back once', async () => {
@@ -299,7 +302,7 @@ describe('US-12 AC17d: one count, shared fairly', () => {
     const other = send('the website', { address: '10.24.0.2' });
     await vi.waitFor(() => expect(labReadPlaces.waiting()).toBe(51));
     releases.forEach((release) => release!());
-    (await Promise.all(fifty)).forEach((release) => release!());
+    await Promise.all(fifty.map(async place => (await place)!()));
     await vi.waitFor(() => expect(open).toHaveLength(1));
     answerAll();
     expect((await other).status).toBe(200);
@@ -410,4 +413,22 @@ describe('US-12 AC17d: one count, shared fairly', () => {
   it('a caller already gone takes no place', async () => {
     expect(await labReadPlaces.take(at('a'), 1, AbortSignal.abort())).toBeNull();
   });
+});
+
+it('US-12 AC17d: eight uploads hold their places through resizing until release', async () => {
+  const places = createReadPlaces();
+  expect(LAB_UPLOAD_LIMIT).toBe(8);
+  const held = await Promise.all(Array.from({ length: LAB_UPLOAD_LIMIT }, () => places.take(at('a'), 2, never)));
+  expect(places.waiting()).toBe(0);
+  const next = places.take(at('b'), 1, never);
+  held[0]!(1);
+  expect(places.waiting()).toBe(1);
+  held[0]!();
+  const last = places.take(at('c'), 0, never);
+  held[0]!();
+  expect(places.waiting()).toBe(1);
+  (await next)!();
+  (await last)!();
+  held.slice(1).forEach(release => release!());
+  expect(places.held()).toBe(0);
 });
