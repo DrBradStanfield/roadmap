@@ -28,7 +28,7 @@ export interface HealthInputs {
   // A newer creatinine cannot be read yet without sex or age.
   // The lab eGFR still sets the protein target but opens no potassium advice.
   labEgfrOutdated?: true;
-  // The newest saved potassium is HIGH_POTASSIUM or more, so no potassium advice.
+  // The newest saved potassium closes advice under highPotassiumOf.
   highPotassium?: true;
   // Stored as 1=si, 2=conventional in DB.
   unitSystem?: 'si' | 'conventional';
@@ -129,7 +129,7 @@ export interface ScreeningInputs {
   breastFollowupStatus?: ScreeningFollowupStatus;
   breastFollowupDate?: string;
 
-  cervicalMethod?: 'hpv_every_5yr' | 'pap_every_3yr' | 'other' | 'not_yet_started';
+  cervicalMethod?: 'hpv_every_5yr' | 'hpv_self_every_3yr' | 'cotest_every_5yr' | 'pap_every_3yr' | 'other' | 'not_yet_started';
   cervicalLastDate?: string;
   cervicalResult?: ScreeningResult;
   cervicalFollowupStatus?: ScreeningFollowupStatus;

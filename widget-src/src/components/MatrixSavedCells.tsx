@@ -1,5 +1,4 @@
-
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
 import { numberText } from '@roadmap/health-core/typed-number';
 import type { MetricType } from '@roadmap/health-core/units';
@@ -23,6 +22,7 @@ import {
   trendGeometry,
   validateTypedValue,
 } from '../lib/blood-test-cell';
+import { checkCellUnit } from './UnitCheck';
 import { cellProblem, NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import type { MoveHeaders } from './MoveTestPanel';
@@ -47,6 +47,8 @@ export function BatchDateCell({ date, pinned, move }: { date: string; pinned: bo
 }
 
 interface ValueCellProps {
+  cellId?: string;
+  unitChecks?: RefObject<HTMLDivElement | null>;
   historyRow?: boolean;
   // Absent for a lab value, which is edited in its stored unit.
   metric?: MetricType;
@@ -64,6 +66,7 @@ interface ValueCellProps {
   onDeactivate?: () => void;
   onCorrect?: CorrectFn;
   say?: (message: string) => () => void;
+  ask?: (question: string) => () => void;
   // Spoken before the value, and as the editor's name. `name` is an attribute, so never a value or a lab
   // test's name: `labelledBy` points at that text on the page, and `unitId` at the row's unit.
   name?: string;
@@ -94,9 +97,10 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
+  cellId, unitChecks, historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, ask = say, name, labelledBy, unitId,
 }: ValueCellProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = cellId ?? generatedId;
   const context = describedBy(labelledBy, name && id);
   const [state, setState] = useState<ValueCellState>(CLOSED);
   const machine = useRef(state);
@@ -198,7 +202,7 @@ export function ValueCell({
     ? !!validateTypedValue(core.metric, text, core.display).error
     : readLab(text) === undefined;
 
-  const verdict = (how: 'enter' | 'leave'): Verdict => {
+  const verdict = (how: 'enter' | 'leave', confirmedText?: string): Verdict => {
     const now = machine.current;
     if (!isOpen(now)) return 'unchanged';
     const { typed } = now;
@@ -209,14 +213,26 @@ export function ValueCell({
     if (unusable(typed)) return 'unusable';
     const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readLab(typed))!;
     const newValue = core ? cellToSI(core.metric, parsed, core.display) : parsed;
-    return sameAsSaved(parsed, initialDisplay, newValue, value) ? 'unchanged' : { save: newValue };
+    if (sameAsSaved(parsed, initialDisplay, newValue, value)) return 'unchanged';
+    if ((unitChecks !== undefined || historyRow) && core && typed !== confirmedText) {
+      const check = checkCellUnit(core.metric, parsed, core.display);
+      if (check) return { check };
+    }
+    return { save: newValue };
   };
   latest.current = { leaveForUnit, verdict, onCorrect };
 
   if (open) {
     const submit = () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter') });
+    const result = !!core && state.kind !== 'saving' && verdict('enter');
+    const unitNotice = typeof result === 'object' && 'check' in result ? {
+      target: unitChecks, name, check: result.check, say: ask,
+      save: () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter', state.typed) }),
+      edit: () => inputRef.current?.focus(),
+    } : undefined;
     const input = (
       <NumericInputCell
+        unitNotice={unitNotice}
         metric={core?.metric}
         display={core?.display}
         isOwnUnit={isOwnUnit}
@@ -250,7 +266,7 @@ export function ValueCell({
         <div className="md-correction-actions" onPointerDown={e => {
           if (e.target instanceof HTMLButtonElement) e.target.focus();
         }}>
-          <button type="button" disabled={state.kind === 'saving'} className="md-add-save" onClick={submit}>Save</button>
+          <button type="button" disabled={state.kind === 'saving'} className="md-add-save" onClick={e => { if (unitNotice) e.currentTarget.focus(); submit(); }}>Save</button>
           <button type="button" disabled={state.kind === 'saving'} className="md-history-correct" onClick={cancel}>Cancel</button>
         </div>
       </div>

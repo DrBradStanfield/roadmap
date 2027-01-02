@@ -61,12 +61,14 @@ function isBloodPotassium(name: string): boolean {
   return words.every((w) => POTASSIUM_WORDS.has(w)) && words.some((w) => w === 'potassium' || w === 'k');
 }
 
-// "> 5.5" is high and "< 5.5" is not.
+// A lower bound of 5 can include the high line. An upper bound never closes advice.
 export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
   const entry = resolveLabCatalogEntry('potassium')!;
   const rows = labValues.filter((l) => isBloodPotassium(l.metricName) && displayLabUnit(l.unit, entry) === entry.unit);
   const newest = latestActivePerMetric(rows.map((l) => ({ ...l, metricType: 'potassium' })))[0];
-  return newest && newest.value >= HIGH_POTASSIUM && !newest.comparator?.startsWith('<') ? { highPotassium: true } : {};
+  if (!newest || newest.comparator?.startsWith('<')) return {};
+  const threshold = newest.comparator?.startsWith('>') ? 5 : HIGH_POTASSIUM;
+  return newest.value >= threshold ? { highPotassium: true } : {};
 }
 
 export function labEgfrFrom(value: number, labEgfrDate: string, comparator?: Comparator): LabEgfr {

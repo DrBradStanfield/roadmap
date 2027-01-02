@@ -1,6 +1,7 @@
 import { SUPPLEMENT_OPTIONS, type Suggestion, type SuggestionReference } from './types';
 import { firstSentence } from './card-wording-general';
 import { newestSupplement, supplementNameKey } from './input-form';
+import type { Comparator } from './lab-limits';
 import { EGFR_THRESHOLDS } from './units';
 
 export interface SupplementPoint { text: string; sources: SuggestionReference[] }
@@ -152,11 +153,18 @@ export function tickSave(row: Pick<ShownSupplementRow, 'key' | 'name' | 'dose' |
 
 /** Use the potassium gate's eGFR.
  *  potassiumMedicine includes current medicines and active supplements named in the warning. */
-export interface DrinkWarningRecord { eGFR: number | undefined; potassiumMedicine: boolean; highPotassium?: boolean }
+export interface DrinkWarningRecord {
+  eGFR: number | undefined;
+  egfrComparator?: Comparator | undefined;
+  potassiumMedicine: boolean;
+  highPotassium?: boolean;
+}
 
 // Hide the drink below the potassium gate’s eGFR threshold of 45, even if outdated.
-export function drinkWarningApplies({ eGFR, potassiumMedicine, highPotassium }: DrinkWarningRecord): boolean {
-  return potassiumMedicine || !!highPotassium || (eGFR !== undefined && eGFR < EGFR_THRESHOLDS.mildlyDecreased);
+export function drinkWarningApplies({ eGFR, egfrComparator, potassiumMedicine, highPotassium }: DrinkWarningRecord): boolean {
+  // Even an upper bound above the cutoff can include a value below it.
+  return potassiumMedicine || !!highPotassium || !!egfrComparator?.startsWith('<')
+    || (eGFR !== undefined && eGFR < EGFR_THRESHOLDS.mildlyDecreased);
 }
 
 export function shownSupplements(menu: SupplementMenu, records: readonly SupplementRecordRow[]): ShownSupplements {

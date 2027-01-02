@@ -379,7 +379,8 @@ export function engineDoorsSwift(schema = contractSchema()): string {
     if (!schema.doors[name]?.optionalDoor) throw new Error(`Expected ${name} to exist as an optional medicine door`);
   }
   lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
-    ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
+    ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }',
+    '', `    var sendsPhoneWords: Bool { ${WORD_DOORS.map((name) => `optionalCall(${quote(name)})`).join(' && ')} }`);
   for (const [name, door] of Object.entries(schema.doors)) if (!APART.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${capitalized(name)}Event`;
@@ -405,11 +406,8 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   if (door.optionalArgs?.length) {
     body.push(`        var arguments: [Any] = ${fixed}`);
     door.optionalArgs.forEach((a, index) => {
-      const append = `arguments.append(${value({ ...a, nullable: undefined })})`;
-      if (!index) body.push(`        if let ${a.name} { ${append} }`);
-      else body.push(`        if let ${a.name} {`,
-        `            while arguments.count < ${door.args.length + index} { arguments.append(undefinedArgument) }`,
-        `            ${append}`, '        }');
+      if (index) body.push(`        while ${a.name} != nil, arguments.count < ${door.args.length + index} { arguments.append(undefinedArgument) }`);
+      body.push(`        if let ${a.name} { arguments.append(${value({ ...a, nullable: undefined })}) }`);
     });
     args = 'arguments';
   }

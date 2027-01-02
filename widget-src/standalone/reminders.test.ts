@@ -1042,6 +1042,19 @@ describe('US-17 AC1b, US-11 AC4c — erasing your data reaches the server row to
     expect((f.mock.calls[0][1] as RequestInit).keepalive).toBe(true);
   });
 
+  it('US-11 AC15: a Drive row whose status cannot be read is cancelled with the Drive proof too', async () => {
+    const unclear = { ...ACTIVE, status: 'paused' as 'active' };
+    getReminderOptIn.mockReturnValue(unclear);
+    const f = mockFetchOk({ ok: true });
+    const { cancelRemindersForErase } = await loadReminders();
+
+    const commit = await cancelRemindersForErase();
+    getReminderOptIn.mockReturnValue(undefined);
+    await commit({ observed: unclear, landed: undefined });
+
+    expect(postedBody(f)).toEqual({ op: 'cancel', token: 'cap-token', idToken: 'signed-id-token' });
+  });
+
   it('is not counted as an opt-out — they erased everything, they did not judge reminders', async () => {
     getReminderOptIn.mockReturnValueOnce(ACTIVE).mockReturnValue(undefined); // the erased record holds no token
     const f = mockFetchOk({ ok: true });
@@ -1111,6 +1124,8 @@ describe('US-11 AC4c, AC15 — the EraseCancel transition and what the commit se
     ['not a token active in the copy that took the write', set(on('test-token-a'), on('test-token-b')), [on('test-token-a'), undefined], ['test-token-b']],
     ['a standing token never observed changes nothing', on('test-token-a'), [on('test-token-c')], ['test-token-a']],
     ['nothing observed, nothing sent', undefined, [undefined], []],
+    ['a row whose status cannot be read is cancelled', set(on('test-token-a', 'paused' as 'active'), { ...on('test-token-b'), status: undefined } as unknown as FileReminderOptIn), [undefined], ['test-token-a', 'test-token-b']],
+    ['a standing row whose status cannot be read is no consent', on('test-token-a'), [on('test-token-a', 'paused' as 'active')], ['test-token-a']],
   ];
   it.each(sends)('toCancel: %s', async (_name, observed, standing, out) => {
     await loadReminders();
@@ -1306,4 +1321,37 @@ it('US-17 only calls an unanswered enrolment uncertain', async () => {
   await expect(optInToReminders('github')).rejects.toThrow('Reminders may already be on. Please try again.');
   flushRoadmapStore.mockRejectedValueOnce(Object.assign(new Error('sync'), { cause: 'unconfirmed-mirrored' }));
   await expect(optInToReminders('github')).rejects.toThrow('Not synced yet. Your changes are on this browser.');
+});
+
+describe('US-17 AC9 / US-23: reminder choices on this device', () => {
+  beforeEach(async () => { await loadReminders(); });
+
+  it.each([
+    [null, 1], ['1', 0], ['', 0], ['{', 0], ['unknown', 0],
+  ] as const)('reads %j before automatic enrolment', async (saved, posts) => {
+    if (saved !== null) localStorage.setItem('hr_reminders_autoenrol_blocked', saved);
+    const post = mockFetchOk({ email: '' });
+    await reminders.autoEnrolReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(posts);
+  });
+
+  it('keeps automatic enrolment off on a read error and accepts a manual choice', async () => {
+    const read = localStorage.getItem;
+    localStorage.getItem = key => {
+      if (key === 'hr_reminders_autoenrol_blocked') throw new Error();
+      return read(key);
+    };
+    const post = mockFetchOk({ email: '' });
+    await reminders.autoEnrolReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(0);
+    await reminders.optInToReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['unknown', 'cancelled', undefined])('keeps a saved row with status %s off', async status => {
+    getReminderOptIn.mockReturnValue({ ...ACTIVE, status } as FileReminderOptIn);
+    const post = mockFetchOk({ email: '' });
+    await reminders.autoEnrolReminders('google-drive');
+    expect(post).toHaveBeenCalledTimes(0);
+  });
 });

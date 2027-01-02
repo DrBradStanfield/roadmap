@@ -154,6 +154,10 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     choice: { key: 'cervical_method', options: [
       { value: 'hpv_every_5yr', label: 'HPV test every 5 years (preferred)', testName: 'HPV test', months: 60, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'HPV positive result' } },
+      { value: 'hpv_self_every_3yr', label: 'Self-collected HPV test every 3 years', testName: 'self-collected HPV test', months: 36, postMonths: 12,
+        followup: { name: 'follow-up cervical test', abnormalMeans: 'positive self-collected HPV test' } },
+      { value: 'cotest_every_5yr', label: 'HPV and Pap co-test every 5 years', testName: 'HPV and Pap co-test', months: 60, postMonths: 12,
+        followup: { name: 'colposcopy', abnormalMeans: 'abnormal co-test result', opening: 'Your screening showed an abnormal co-test result.' } },
       { value: 'pap_every_3yr', label: 'Pap test every 3 years', testName: 'Pap test', months: 36, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'abnormal Pap test' } },
       { value: 'other', label: 'Other method', testName: 'cervical screening', months: 12, postMonths: 12,
@@ -167,7 +171,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     newAbnormalRestarts: 'discuss',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
     cards: {
-      start: { title: 'Start cervical cancer screening', description: 'HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.' },
+      start: { title: 'Start cervical cancer screening', description: 'An HPV test collected by your doctor every 5 years is preferred. A self-collected HPV test every 3 years, or an HPV and Pap co-test every 5 years, are also options. If none of these is possible, a Pap test every 3 years. Discuss with your doctor.' },
       overdue: { title: 'Cervical screening overdue', description: 'Your next cervical screening was due {due}. Please schedule your screening.' },
       upToDate: { title: 'Cervical screening up to date', description: 'Next screening due {due}.' },
     },
@@ -368,13 +372,6 @@ export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key:
   if (!q || status !== 'completed') return [];
   const years = Array.from({ length: q.maxYears }, (_, i) => ({ value: String(i + 1), label: `${i + 1} year${i ? 's' : ''}` }));
   return [{ key: q.key, label: q.label, options: [{ value: '', label: q.notGiven }, ...years] }];
-}
-
-// `before` is the stored answer. The result and "Not yet started" close the interval with the chain.
-export function intervalClosedBy(key: string, value: string, before = ''): string[] {
-  const r = SCREENING_RULES.find((x) => x.choice.key === key || `${x.id}_followup_status` === key);
-  if (!r?.followupInterval) return [];
-  return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
 }
 
 /** A follow-up of this result is booked or done. */

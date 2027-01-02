@@ -67,3 +67,31 @@ it.each(['erase', 'account'])('US-11 AC6 ignores the old reply after %s', async 
   await finish();
   expect(weight.value).toBe(mode === 'erase' ? '82' : '81');
 });
+
+it.each(['72', '106'])('US-62 AC25b matrix weight waits for a decimal after %s', whole => {
+  vi.useFakeTimers();
+  try {
+    const rested = vi.fn();
+    const view = render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" rested={rested}
+      onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4} unitOverrides={{}} onToggleFieldUnit={vi.fn()}/>);
+    const weight = view.container.querySelector<HTMLInputElement>('.bt-row .bt-cell-draft input:not([type=date])')!;
+    act(() => weight.focus());
+    const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    change(weight, whole);
+    tick(799);
+    expect(rested).not.toHaveBeenCalled();
+    change(weight, whole + '.');
+    tick(801);
+    expect(rested).not.toHaveBeenCalled();
+    change(weight, whole + '.5');
+    tick(32);
+    expect(rested).toHaveBeenCalledTimes(1);
+    change(weight, whole);
+    tick(799);
+    expect(rested).toHaveBeenCalledTimes(1);
+    tick(1);
+    expect(rested).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});

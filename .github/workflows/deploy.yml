@@ -650,6 +650,16 @@ jobs:
           done
           [ -z "${failed}" ] || { echo "::error::Live WebKit smoke failed on:${failed}"; exit 1; }
 
+      - name: Ask both servers from outside
+        # US-46 AC25: free, no key, saves nothing. One more try after 30 seconds, as one dropped answer is no outage.
+        # Runs after a failed page check too, so one run shows both.
+        if: ${{ !cancelled() && inputs.surfaces != 'shopify-only' }}
+        run: |
+          node tools/server-probes.mjs && exit 0
+          echo "::warning::A server probe failed; asking again in 30 seconds"
+          sleep 30
+          node tools/server-probes.mjs || { echo "::error::A server does not answer as it should"; exit 1; }
+
       - name: Close veto-window issue (deploy verified live)
         if: needs.gate.outputs.notify_issue != ''
         env:

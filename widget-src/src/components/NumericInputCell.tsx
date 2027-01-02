@@ -6,6 +6,7 @@ import { type Comparator } from '@roadmap/health-core/lab-limits';
 import { numberText } from '@roadmap/health-core/typed-number';
 import type { MetricType } from '@roadmap/health-core/units';
 import { describedBy } from '../lib/aria';
+import { UnitCheck, type UnitNotice } from './UnitCheck';
 import { useRangeWait } from '../lib/useRangeWait';
 import {
   type CellUnit,
@@ -36,6 +37,7 @@ export function insertedText(value: string, onText: (text: string) => void) {
 
 export interface NumericInputCellProps {
   /** Omit for free-form lab rows. Local range checks need both metric and display. */
+  unitNotice?: UnitNotice;
   metric?: MetricType;
   display?: CellUnit;
   /** For a free-form lab row: whether the text spells the row's own unit. */
@@ -73,7 +75,7 @@ export function cellProblem({ metric, display, isOwnUnit = () => false, value }:
 }
 
 export function NumericInputCell({
-  metric, display, isOwnUnit, value, onChange,
+  metric, display, isOwnUnit, value, onChange, unitNotice,
   wrapperClass, inputClass = 'bt-input',
   active, autoFocus, disabled, placeholder, id, ariaLabel, ariaLabelledBy, externalError, validationResult,
   onFocus, onBlur, onKeyDown, inputRef, comparator,
@@ -81,8 +83,10 @@ export function NumericInputCell({
   const errorId = useId();
   const limitId = useId();
   const validationError = validationResult !== undefined ? validationResult : cellProblem({ metric, display, isOwnUnit, value });
-  const rangeWait = useRangeWait();
-  const waits = !!validationError && rangeWait.waits('cell', value);
+  const questionId = useId();
+  const rangeWait = useRangeWait(unitNotice?.check.question);
+  const waits = rangeWait.waits('cell', value);
+  const notice = !waits && unitNotice;
   const error = externalError ?? (waits ? null : validationError);
   const input = (
     <input
@@ -111,9 +115,9 @@ export function NumericInputCell({
       id={id}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      aria-invalid={!!error}
+      aria-invalid={!!error || !!notice}
       // Use aria-describedby instead of title: title attributes are captured with the page.
-      aria-describedby={describedBy(comparator && limitId, error && errorId)}
+      aria-describedby={describedBy(comparator && limitId, error && errorId, notice && questionId)}
       autoFocus={autoFocus}
       disabled={disabled}
       className={`${inputClass}${active ? ` ${ACTIVE_CELL}` : ''}${error ? ' bt-input-error' : ''}`}
@@ -129,6 +133,7 @@ export function NumericInputCell({
       <div className="bt-cell-foot">
         {error && <span className="bt-input-error-text" id={errorId}>{error}</span>}
       </div>
+      {notice && <UnitCheck {...notice} questionId={questionId}/>}
     </div>
   );
 }

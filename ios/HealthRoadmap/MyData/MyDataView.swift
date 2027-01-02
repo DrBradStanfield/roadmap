@@ -222,7 +222,7 @@ struct MyDataView: View {
         .environment(\.listVisibleFrame, presented.sheetUp ? .zero : listFrame)
         .task(id: Self.pageKey(store)) {
             let key = Self.pageKey(store)
-            _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
+            if store.layout == nil { _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr") }
             guard !Task.isCancelled, key == Self.pageKey(store) else { return }
             self.page = HealthPage(store)
             pageBuiltFor = key
