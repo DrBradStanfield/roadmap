@@ -5,6 +5,7 @@ import { render, fireEvent, act, within } from '@testing-library/react';
 import { useState } from 'react';
 import { BloodTestTimeline } from './BloodTestTimeline';
 import { hidePage, press, pressMouse, pressWithoutFocus, releaseMouse } from '../testing/matrix-gestures';
+import { toCanonicalValue } from '@roadmap/health-core/units';
 import { getShownErase } from '../lib/roadmap-data';
 
 // US-04 AC1 / US-05 AC2: a typed correction is saved only in the unit that
@@ -73,6 +74,33 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     const region = () => view.container.querySelector('.bt-timeline [role="status"].bt-cell-messages') as HTMLElement;
     return { view, ldl, input, chip, hdlChip, pill, title, click, clickNoFocus, remote, editorOpen, region, onCorrectValue };
   }
+
+  it('US-03 AC7 waits for Enter before announcing an unfinished correction', async () => {
+    const p = ldlPage(3.2, 'conventional');
+    fireEvent.change(p.input, { target: { value: '1' } });
+    expect(p.view.container.querySelector('.lpa-check')).toBeNull();
+    fireEvent.keyDown(p.input, { key: 'Enter' });
+    await wait(0);
+    expect(p.onCorrectValue).not.toHaveBeenCalled();
+    const question = document.getElementById(p.input.getAttribute('aria-describedby')!);
+    expect(question?.textContent).toBeTruthy();
+    expect(p.region().textContent).toContain(question?.textContent);
+  });
+
+  it('US-03 AC7 holds a correction for its unit answer on Enter and blur', async () => {
+    const p = ldlPage(3.2, 'conventional');
+    fireEvent.change(p.input, { target: { value: '3.4' } });
+    fireEvent.keyDown(p.input, { key: 'Enter' });
+    await wait(0);
+    expect(p.onCorrectValue).not.toHaveBeenCalled();
+    await p.click(p.title);
+    await wait(300);
+    expect(p.onCorrectValue).not.toHaveBeenCalled();
+    fireEvent.click(p.view.getByRole('button', { name: 'Save 3.4 mg/dL' }));
+    await wait(0);
+    expect(p.onCorrectValue).toHaveBeenCalledTimes(1);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', toCanonicalValue('ldl', 3.4, 'conventional'), getShownErase());
+  });
 
   it('a slow press on its own chip (held 200 ms) writes nothing and says to choose the unit first: the press takes the focus, as in Chrome', async () => {
     const p = ldlPage(3.2);

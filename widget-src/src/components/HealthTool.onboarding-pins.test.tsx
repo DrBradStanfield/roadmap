@@ -579,6 +579,21 @@ describe('US-62 AC25b: the weight or year that ends the onboarding lands once it
     return row?.querySelector('.bt-cell-draft input') ?? null;
   };
 
+  it.each(['.', ','])('US-62 AC25b keeps focus through %s and saves the full weight', async mark => {
+    const view = await weightLast();
+    const box = q(view, '#weightKg');
+    type(box, '72');
+    await wait(600);
+    expect(document.activeElement === box).toBe(true);
+    type(box, '72' + mark);
+    await wait(900);
+    expect(landed()).toBe(false);
+    type(box, '72' + mark + '5');
+    await waitFor(() => expect(landed()).toBe(true), { timeout: 500 });
+    await wait(1000);
+    expect(await activeWeights()).toEqual([[72.5, localToday()]]);
+  });
+
   it('a: "25" backspaced to "2" waits out its 800 ms with no landing; "82" then lands', async () => {
     const view = await weightLast();
     const box = q(view, '#weightKg');
@@ -588,6 +603,8 @@ describe('US-62 AC25b: the weight or year that ends the onboarding lands once it
     expect(landed()).toBe(false);
     expect(document.activeElement).toBe(box);
     type(box, '82');
+    await wait(799);
+    expect(landed()).toBe(false);
     await waitFor(() => expect(landed()).toBe(true), { timeout: 500 });
   });
 
@@ -600,6 +617,8 @@ describe('US-62 AC25b: the weight or year that ends the onboarding lands once it
     expect(landed()).toBe(false);
     expect(document.activeElement).toBe(box);
     type(box, '82');
+    await wait(799);
+    expect(landed()).toBe(false);
     await waitFor(() => expect(landed()).toBe(true), { timeout: 500 });
   });
 
@@ -740,6 +759,20 @@ describe('US-62 AC13, AC25b: the matrix weight and its frames', () => {
     expect(calls('onboarding_done')).toHaveLength(1);
     fireEvent.click(within(page).getByRole('button', { name: /Back/ }));
     await waitFor(() => expect(q(view, '.mh-ready')).toBeTruthy());
+  });
+
+  it('US-62 AC25b the matrix waits for the decimal before the weight is committed', async () => {
+    const view = await matrixWeightLast();
+    const cell = weightRow(view)!.querySelector('.bt-cell-draft input')!;
+    type(cell, '72');
+    await wait(600);
+    expect(document.activeElement === cell).toBe(true);
+    type(cell, '72.');
+    await wait(900);
+    type(cell, '72.5');
+    commit(cell);
+    await waitFor(() => expect(landed()).toBe(true), { timeout: 2000 });
+    expect(await activeWeights()).toEqual([[72.5, localToday()]]);
   });
 
   it('US-62 AC25b (R5): the matrix weight\'s rest heard before the commit that ends the onboarding still lands', async () => {

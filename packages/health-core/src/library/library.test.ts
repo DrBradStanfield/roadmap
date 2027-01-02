@@ -177,7 +177,7 @@ describe('library pages: each quoted threshold equals its engine constant', () =
     ['screening-colorectal', `repeating the colonoscopy every ${years(POST_FOLLOWUP_INTERVALS.colorectal_fit_annual)} years`],
     ['screening-breast', `breast screening from ${(ages('breast') as readonly number[])[0]}`],
     ['screening-cervical', `from ${(ages('cervical') as readonly number[]).join(' to ')}`],
-    ['screening-cervical', `an HPV test every ${years(SCREENING_INTERVALS.hpv_every_5yr)} years (preferred), or a Pap smear every ${years(SCREENING_INTERVALS.pap_every_3yr)} years`],
+    ['screening-cervical', `an HPV test collected by your doctor every ${years(SCREENING_INTERVALS.hpv_every_5yr)} years (preferred), or a self-collected HPV test every ${years(SCREENING_INTERVALS.hpv_self_every_3yr)} years (ordered by your doctor), or an HPV and Pap co-test every ${years(SCREENING_INTERVALS.cotest_every_5yr)} years, or a Pap smear every ${years(SCREENING_INTERVALS.pap_every_3yr)} years`],
     ['screening-lung', `from ${(ages('lung') as readonly number[]).join(' to ')} for people who smoke or used to smoke and have a smoking history of ${LUNG_PACK_YEARS} pack-years`],
     ['screening-prostate', `from ${(ages('prostate') as readonly number[])[0]} for every man`],
     ['screening-prostate', `PSA of ${PSA_LINES.under70} ng/mL under 70, and from ${PSA_LINES.from70} ng/mL at 70 and over`],

@@ -116,18 +116,16 @@ function screeningSchedule(
   // Outside the routine gate only a follow-up is left to remind of (Dr Brad's rule).
   const followupKeeps = (r: ScreeningRule, status: string | undefined, ...answers: [method: string | undefined, lastDate: string | undefined, result: string | undefined]) =>
     status !== AGREED_NOT_HAVING && followupRuns(r, age, sex, ...answers);
-  // Outside the routine gate, a completed, dated follow-up sets the reminder alone, as on its card.
-  const followupDue = (routine: boolean, after: Date | null, ...others: Array<Date | null>) => (!routine && after) || earliest(after, ...others);
 
   if ((takes(COLORECTAL) || followupKeeps(COLORECTAL, s.colorectalFollowupStatus, s.colorectalMethod, s.colorectalLastDate, s.colorectalResult))
-    && s.colorectalMethod && s.colorectalMethod !== 'not_yet_started') {
+    && s.colorectalLastDate && s.colorectalMethod && s.colorectalMethod !== 'not_yet_started') {
     push(COLORECTAL, s.colorectalMethod, onColonoscopySchedule(s) ? nextColonoscopyDue(s) : earliest(
       getScreeningNextDueDate(s.colorectalLastDate, s.colorectalMethod),
       followupDueDate(COLORECTAL, s.colorectalResult, s.colorectalFollowupStatus, s.colorectalLastDate),
     ));
   }
 
-  if (takes(BREAST) && s.breastFrequency && s.breastFrequency !== 'not_yet_started') {
+  if (takes(BREAST) && s.breastLastDate && s.breastFrequency && s.breastFrequency !== 'not_yet_started') {
     push(BREAST, s.breastFrequency, completedFollowupDue(
       'breast', s.breastFrequency, s.breastResult, s.breastFollowupStatus, s.breastFollowupDate, s.breastLastDate, s,
     ) ?? earliest(
@@ -137,9 +135,10 @@ function screeningSchedule(
   }
 
   if ((takes(CERVICAL) || followupKeeps(CERVICAL, s.cervicalFollowupStatus, s.cervicalMethod, s.cervicalLastDate, s.cervicalResult))
-    && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
-    push(CERVICAL, s.cervicalMethod, followupDue(takes(CERVICAL),
-      completedFollowupDue('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate, s),
+    && s.cervicalLastDate && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
+    push(CERVICAL, s.cervicalMethod, completedFollowupDue(
+      'cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate, s,
+    ) ?? earliest(
       getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
       followupDueDate(CERVICAL, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalLastDate),
     ));
@@ -150,7 +149,7 @@ function screeningSchedule(
   const lungRoutine = takes(LUNG) && SCREENING_REFS.lungPackYears(s);
   if (
     SCREENING_REFS.lungSmoker(s) && (lungRoutine || followupKeeps(LUNG, s.lungFollowupStatus, s.lungScreening, s.lungLastDate, s.lungResult)) &&
-    s.lungScreening && s.lungScreening !== 'not_yet_started'
+    s.lungLastDate && s.lungScreening && s.lungScreening !== 'not_yet_started'
   ) {
     push(LUNG, s.lungScreening, completedFollowupDue(
       'lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate, s.lungLastDate, s,
@@ -164,7 +163,7 @@ function screeningSchedule(
 
   if (
     takes(DEXA) &&
-    s.dexaScreening && s.dexaScreening !== 'not_yet_started' && s.dexaLastDate &&
+    s.dexaScreening && s.dexaScreening !== 'not_yet_started' &&
     s.dexaResult !== 'awaiting'
   ) {
     let due: Date | null;

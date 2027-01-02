@@ -101,7 +101,7 @@ struct HealthPage {
     private(set) var bloodTests: [MyData.Row] = []
     /// The lab tests, less the lab eGFR when it sits under creatinine.
     private(set) var labs: [MyData.Row] = []
-    /// Every topic as My health draws it, in order.
+    /// Every topic as My health draws it: in the engine's order when that holds everything, else in the app's own (US-73 AC33).
     private(set) var order: [DrawnTopic] = []
     /// Cancer screening shows: a note, a question or a card.
     private(set) var showsScreening = false
@@ -113,14 +113,16 @@ struct HealthPage {
 
     /// The waist-to-height row asks the `whtr` series for its newest two rows and the trend (US-25 AC61).
     /// An engine before it ignores the name and answers with every row, which draws the same row.
+    /// An answer with a layout already carries the ratio (`myData.whtr`).
     static let whtrSummary = "whtr-summary"
 
     @MainActor init(_ store: RecordStore) {
         self.init(data: store.myData, plan: store.plan, layout: store.topics, whtr: store.shownChart(for: Self.whtrSummary, series: "whtr")?.history,
-                  questions: store.questions)
+                  questions: store.questions, engine: store.layout)
     }
 
-    init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?, questions: QuestionCards? = nil) {
+    init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?, questions: QuestionCards? = nil,
+         engine: HealthLayout? = nil) {
         tiles = PlanTiles(plan)
         self.questions = Questions.placed(questions)
         if case .planned(_, let sections) = plan {
@@ -166,7 +168,7 @@ struct HealthPage {
         labs = (data.labTests ?? []).filter { !(egfr != nil && $0.id == given?.egfrHides) }
 
         showsScreening = data.screeningNote != nil || !data.screenings.isEmpty || !self[.screening].isEmpty
-        order = today(data)
+        order = Self.engineOrder(engine, data, plan, layout, questions) ?? today(data)
     }
 
     /// A topic's heading: the engine's words beside the topic's symbol.

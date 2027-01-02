@@ -14,7 +14,7 @@ import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { FIELD_OF, vitalsCellsOf, type VitalsKey } from '../lib/vitals-cells';
 import { buildColumns } from '../lib/vitals-columns';
 import { useMatrixDraft, type MatrixPrefill } from '../lib/useMatrixDraft';
-import { useAutoAdvance } from '../lib/useAutoAdvance';
+import { useAutoAdvance, weightAdvance } from '../lib/useAutoAdvance';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
@@ -113,8 +113,9 @@ export function StartingInfoVitals({
     type([null, metric], typed, unitFor(metric));
     if (metric !== 'weight') return;
     onWeightAnswered?.();
-    const valid = (text: string) => !validateTypedValue(metric, text, unitFor(metric)).error;
-    if (rested) advanceToRest(/^\d{2,3}$/.test(typed) && valid(typed) ? { ambiguous: /^\d{2}$/.test(typed) && valid(`${typed}0`), advance: rested } : null);
+    if (!rested) return;
+    const { number, range } = validateTypedValue(metric, typed, unitFor(metric));
+    advanceToRest(weightAdvance(typed, number, range, rested));
   };
 
   const setBpDraft = (which: 'sys' | 'dia', typed: string) => type([null, which], typed);

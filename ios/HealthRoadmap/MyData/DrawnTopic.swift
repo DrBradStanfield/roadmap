@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One topic of My health as it is drawn: what stands in it, in order (US-73 AC32). Two pure producers make this value,
-/// today's order (`HealthPage.today`) and the engine's layout (`HealthLayout.drawn`), and one view draws it.
+/// the engine's layout (`HealthLayout.drawn`) and the app's own order (`HealthPage.today`), and one view draws it.
 struct DrawnTopic: Equatable, Identifiable {
     let topic: HealthTopic
     let parts: [Part]
@@ -130,6 +130,12 @@ extension DrawnTopic.Value {
                   previous: previous, trend: trend, tint: "waist")
     }
 
+    /// The ratio as an answer with a layout sends it.
+    init?(ratio: MyDataRow, waist: MyData.Row) {
+        guard let latest = ratio.latest else { return nil }
+        self.init(ratio: ratio.label, latest: latest.value, day: latest.day, previous: ratio.previous, trend: ratio.trend ?? [], waist: waist)
+    }
+
     /// What the value column must hold.
     var width: HealthPage.Reading { (value, previous, unit, nil) }
 
@@ -140,12 +146,12 @@ extension DrawnTopic.Value {
 }
 
 extension HealthPage {
-    /// Today's order, which the app holds itself.
+    /// The app's own order, drawn when the engine's is missing or not whole.
     func today(_ data: MyData) -> [DrawnTopic] {
         HealthTopic.allCases.compactMap { topic in
             let parts: [DrawnTopic.Part]
             switch topic {
-            case .weight: parts = advice(topic, rows: [.values(weightValues)], after: [.medicines(data.medicineRows("weight"))])
+            case .weight: parts = advice(topic, rows: [.values(weightValues(data))], after: [.medicines(data.medicineRows("weight"))])
             case .sleep, .fitness: parts = advice(topic, rows: [.live])
             case .bloodPressure:
                 let kidneys = [creatinine.map { .init($0, tint: $0.metric) }, egfrValue].compactMap { $0 }
@@ -168,8 +174,9 @@ extension HealthPage {
 
     private var egfrValue: DrawnTopic.Value? { egfr.map { .init(egfr: $0.data, opens: $0.page) } }
 
-    private var weightValues: [DrawnTopic.Value] {
+    private func weightValues(_ data: MyData) -> [DrawnTopic.Value] {
         let first: DrawnTopic.Value? = waist.map { waist in
+            if let ratio = data.whtr?.value, let sent = DrawnTopic.Value(ratio: ratio, waist: waist) { return sent }
             guard let ratio = whtr else { return .init(waist, id: MyDataView.firstRow, tint: waist.metric) }
             return .init(ratio: ratio.history.label, latest: ratio.latest.value, day: ratio.latest.day, previous: ratio.previous, trend: ratio.trend, waist: waist)
         }
